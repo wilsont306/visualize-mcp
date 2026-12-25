@@ -1,11 +1,11 @@
 // The electric motor on the first screen of the site, worked out again from where its parts are: which way the current goes through it, which way its field pushes, and which way it turns; that page and 3D lie over each other; and that what one sees when it is switched on is at every moment what the plan says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
+import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, PUSH, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
 import motor from '../site/hero/scenes/motor.js';
 import { parts } from '../site/hero/scenes/motor-parts.js';
 import { story, turnedBy } from '../site/hero/scenes/motor-story.js';
-import { T, reader } from '../site/hero/sheets.js';
+import { T, even, reader } from '../site/hero/sheets.js';
 
 const DEGREE = Math.PI / 180;
 const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -13,6 +13,13 @@ const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const way = ([from, to]) => to.map((v, i) => v - from[i]);
 const unit = (v) => v.map((x) => x / Math.hypot(...v));
 const near = (is, should, by, what) => assert.ok(Math.hypot(...is.map((v, i) => v - should[i])) <= by, `${what}: ${is.map((v) => v.toFixed(3))}, not ${should}`);
+
+// Whether a point is within an outline
+const inside = ([x, z], outline) =>
+  outline.reduce((is, [a, b], i) => {
+    const [c, d] = outline.at(i - 1);
+    return b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a ? !is : is;
+  }, false);
 
 // Where on the plan the reader sees a point of the scene
 function seen({ eye: { at, rise }, axis }, point) {
@@ -130,11 +137,6 @@ for (const phone of [false, true]) {
   test(`${where} nothing that turns touches what stands still, wherever it is`, () => {
     // An outline at the height of its upper face, seen straight from above; from there a thing goes straight down
     const above = (outline, h) => outline.map((p) => place(L, p, h)).map(([x, , z]) => [x, z]);
-    const inside = ([x, z], outline) =>
-      outline.reduce((is, [a, b], i) => {
-        const [c, d] = outline.at(i - 1);
-        return b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a ? !is : is;
-      }, false);
     const wall = above(can(WALL), UP.housing);
     const still = [-1, 1].flatMap((side) => [
       { what: 'a brush', outline: above(brush(side).outer, UP.brush), foot: UP.brush - DEEP.brush },
@@ -167,6 +169,7 @@ for (const phone of [false, true]) {
     const light = { put: (name, list) => name === 'three' && (three = list), mark() {} };
     assert.deepEqual(things.filter(({ player }) => player === 'three').map(({ part }) => part).sort(), names);
     assert.ok(things.every(({ from, upto }) => !from && !upto), 'nothing else comes just because one is near');
+    for (const { part, bare } of things) if (names.includes(part)) assert.ok(bare, `the ${part} is only a sign, and throws no shadow`);
     for (const part of there)
       for (const side of [-1, 1]) {
         const view = motor.layout(phone).near(part, place(L, [side * 2, side], 0));
@@ -203,7 +206,7 @@ for (const phone of [false, true]) {
   });
 
   // What the story puts where at a moment
-  const { end, steps, put } = story(phone);
+  const { end, steps, put, names: told } = story(phone);
   const shown = (t) => {
     const all = {};
     put({ put: (name, things) => (all[name] = things), mark() {} }, t);
@@ -239,6 +242,35 @@ for (const phone of [false, true]) {
       if (current(1, by) === -was) [was, swaps] = [-was, swaps + 1];
     }
     assert.equal(swaps, 6, 'in three turns it swaps six times');
+  });
+
+  test(`${where} the arrows that say which way it turns stand still, and nothing covers them`, () => {
+    for (const side of [1, -1]) {
+      const i = ROTOR.spin + nth(side);
+      for (let t = begins + 1; t < end; t += 0.1) near(shown(t).rotor[i].m.elements, new T.Matrix4().elements, 1e-9, 'they stand still');
+      const { paper, position } = things.find(({ part, player }) => part === 'push' && player === 'rotor').sheets;
+      const low = Math.min(...position.filter((_, k) => k % 3 === 1 && paper[((k - 1) / 3) * 4 + 3] === i));
+      assert.ok(low > Math.max(UP.lead, UP.coil + 0.036), 'what turns under them stays under them');
+      for (const p of even(around(...spin(side)).outer, 0.04)) {
+        assert.ok(Math.hypot(...p) > RING.r + 0.1 && Math.hypot(...p) < CORE, 'they lie over the core, beside the ring');
+        for (const { outer } of [-1, 1].flatMap((end) => [brush(end), holder(end)])) assert.ok(!inside(p, outer), 'no brush and no holder is over them');
+      }
+    }
+  });
+
+  test(`${where} where a step waits and names the push, its arrow stands clear, and the line of its name ends at its tail`, () => {
+    const named = steps.map(({ still }) => ({ still, name: told(still).find(({ part }) => part === 'push') })).filter(({ name }) => name);
+    assert.deepEqual(named.map(({ still }) => turnedBy(still) > 0), [false, true], 'before it turns, and while it does');
+    for (const { still, name } of named) {
+      const by = turnedBy(still);
+      const now = (p) => seen(L, new T.Vector3(...place(L, p, UP.push)).applyMatrix4(shown(still).rotor[ROTOR.push].m).toArray());
+      for (const p of even(arrow(push(1), ...PUSH).outer.map(now), 0.04)) {
+        for (const { at } of WIRES) assert.ok(Math.hypot(...way([turned(at, by), p])) > WIRE + 0.03, `${(by / DEGREE).toFixed(0)} degrees on it lies on the wires`);
+        for (const { outer } of [brush(1), holder(1), magnet(1)]) assert.ok(!inside(p, outer), `${(by / DEGREE).toFixed(0)} degrees on it lies on something`);
+      }
+      const [tail, tip] = push(1).map(now);
+      assert.ok(Math.hypot(...way([tail, seen(L, name.at)])) < Math.hypot(...way([tail, tip])) / 5, 'the dot of its name covers no more of it than its end');
+    }
   });
 
   test(`${where} a cross looks like a cross, and like no plus, from wherever one goes near`, () => {

@@ -14,7 +14,7 @@ export function place({ eye, axis: [a, b] }, [u, v], h) {
   return [ex + (x + a + u - ex) * k, h, ez + (z + (b + v) * Math.sin(t) - ez) * k];
 }
 // How high all stands above the page, or lies below it: each at its upper face; and how far some of it goes down from there. What turns goes under all that stands still in front of it: the coil with its signs and its wires to the ring under brushes, springs and holders, and only the ring itself is as high as the brushes.
-export const FLOOR = -.84, UP = { housing: .26, magnet: .18, core: .3, coil: .42, lead: .46, sleeve: .72, brush: .77, holder: .78, ring: .79, cable: .84, shaft: .96, push: .98 }, DEEP = { lead: .06, ring: .45, sleeve: .42, brush: .25, holder: .27 };
+export const FLOOR = -.84, UP = { housing: .26, magnet: .18, core: .3, coil: .42, lead: .46, spin: .53, sleeve: .72, brush: .77, holder: .78, ring: .79, cable: .84, shaft: .96, push: .98 }, DEEP = { lead: .06, ring: .45, sleeve: .42, brush: .25, holder: .27 };
 
 /* ---- Lines and outlines ---- */
 export const turned = ([u, v], t) => { const c = Math.cos(t), s = Math.sin(t); return [u * c - v * s, u * s + v * c]; };
@@ -82,9 +82,10 @@ export const LINES = [-1, 1].flatMap((side) => [-3, -2, -1, 0, 1, 2, 3].map((k) 
   const at = (r) => { let i = 1; while (i < AWAY.length - 1 && AWAY[i] < r) i++; const [a, b] = BENT[Math.abs(k)].slice(i - 1), t = Math.sign(k) * mix(a, b, (r - AWAY[i - 1]) / (AWAY[i] - AWAY[i - 1])) * RAD; return [side * r * Math.cos(t), r * Math.sin(t)]; }, line = AWAY.map(at);
   return { side, k, line: side < 0 ? line.reverse() : line, head: side < 0 ? [at(2.17), at(1.98)] : [at(1.99), at(2.18)] };   // `head`: where its arrow head is, where nothing is before it
 }));
-// The push on each side of the coil, as an arrow from the end of its wires: up at the left, down at the right. So all turns with the clock, as the arrows on the core say (`spin`), there where nothing else lies on it.
-export const push = (side) => [[side * 1.25, side * .97], [side * 1.25, side * 1.88]];
-export const spin = (side) => [1.02, (side > 0 ? 0 : TAU / 2) + 6 * RAD, (side > 0 ? 0 : TAU / 2) + 70 * RAD];
+// The push on each side of the coil, as an arrow from the end of its wires: up at the left, down at the right. `PUSH`: how broad it is, and how long and how broad its head.
+export const push = (side) => [[side * 1.25, side * .97], [side * 1.25, side * 1.88]], PUSH = [.17, .38, .42];
+// So all turns with the clock, as two arrows over the core say, bent as `around` has it. They stand still, there where nothing ever comes before them: between the brushes, and over the wires to the ring, that go by below.
+export const spin = (side) => { const m = side > 0 ? 0 : TAU / 2; return [1.02, m + 10 * RAD, m + 61 * RAD, .1, .3, .3]; };
 
 // Up close one wire of each side shows how the three stand to each other: the current goes along it, the field across it, and the push at right angles to both. Arrows from place to place in the scene, all through one point over the end of the wire.
 export const rule = (L, side) => { const c = place(L, WIRES.find((w) => w.side === side && w.row && !w.t).at, UP.coil), over = (x, y, z) => [c[0] + x, c[1] + y, c[2] + z], up = current(side) > 0, h = .46; return { at: over(0, h, 0), field: [over(-.34, h, 0), over(.5, h, 0)], current: up ? [over(0, .02, 0), over(0, .98, 0)] : [over(0, .94, 0), over(0, .03, 0)], push: [over(0, h, 0), over(0, h, side * .62)] }; };

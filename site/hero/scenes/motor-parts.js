@@ -1,7 +1,7 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
 import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
+import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, PUSH, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in (of the poles the third one). North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
 const INK = 0x1f2f57, P = {
@@ -86,9 +86,9 @@ export function* parts(phone) {
   /* The push on both sides of the coil, and which way all turns by it */
   {
     const p = pile(), h = UP.push; for (const side of [-1, 1]) {
-      p.one(ROTOR.push + nth(side)); for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .38, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
-      const [r, from, to] = spin(side), y = UP.core + .045; p.one(ROTOR.spin + nth(side)).sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
-    } yield thing('push', p, { player: 'rotor' });
+      p.one(ROTOR.push + nth(side)); for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), ...PUSH), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
+      p.one(ROTOR.spin + nth(side)).sheet(on(around(...spin(side)), UP.spin), { y: UP.spin, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
+    } yield thing('push', p, { player: 'rotor', bare: true });
     const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xffc862, print: 0xf7c86a, pen: [P.goldInk, .9, 1.1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
     for (const name in three) { const p = pile(); for (const side of [-1, 1]) dart(p.one(nth(side)), rule(L, side)[name], three[name]); yield thing(name, p, { player: 'three', bare: true }); }
   }

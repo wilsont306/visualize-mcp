@@ -1,6 +1,6 @@
 // What happens in the motor when it is switched on, step by step: how far the current has come, how the coil is pushed, how far it has turned, and where one looks from. Times are in seconds, angles go with the clock.
 import { TAU, V, between, clamp, mix, smooth } from '../sheets.js';
-import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, rule, shaft, sign, spin, strand, turned } from '../plans/motor.js';
+import { BEND, LEAD, LOOPS, POINTS, PUSH, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, rule, shaft, sign, spin, strand, turned } from '../plans/motor.js';
 
 const RAD = TAU / 360, SIDES = [1, -1], soft = (t, a, b) => smooth(a, b, t);
 
@@ -17,12 +17,12 @@ export const turnedBy = (t) => (t < LAST ? reached(film(t)) : TURNS * TAU); cons
 // When each begins, what is said, and the moment that shows it best, where it waits. From the fourth on it is one movement: there each begins where the one before it waits.
 const STEPS = [
   [0, 'Current comes in through a brush', 2.4], [2.4, 'Cross: it goes away. Dot: it comes back', 5.2], [5.2, 'The field pushes one side up, one down', 6.8],
-  [6.8, 'So it turns, and the push gets weaker', at(48)], [at(48), 'Upright: no push, but it swings on', at(90)], [at(90), 'Past the gap, the current is swapped', at(132)], [at(132), ['So the push goes on the same way round', 'Most motors have several coils, not one'], LAST],
+  [6.8, 'So it turns, and the push gets weaker', at(42)], [at(42), 'Upright: no push, but it swings on', at(90)], [at(90), 'Past the gap, the current is swapped', at(132)], [at(132), ['So the push goes on the same way round', 'Most motors have several coils, not one'], LAST],
 ], END = LAST + 1, step = (t) => Math.max(0, STEPS.findLastIndex(([from]) => t > from));   // `step`: the one that is told then; where one waits it is still the one before
 // Where one looks from in each: which place of the plan is in the middle, how much one sees around it, and how steeply and from which side one looks. The last one is the whole picture.
 const SIGHTS = {
   wide: [{ to: [.5, -.8], r: 1.34, rise: 56, turn: -.1 }, { to: [.55, .15], r: 2.02, rise: 47 }, { to: [.55, 0], r: 2.14 }, { to: [.55, 0], r: 2.14 }, { to: [-.4, 0], r: 1.68 }, { to: [-.4, 0], r: 1.68 }, { to: [0, 0], r: 2, whole: 1 }],
-  phone: [{ to: [.3, -.85], r: 1.36, rise: 56, turn: -.1 }, { to: [0, .2], r: 2.3, rise: 47 }, { to: [0, 0], r: 2.3 }, { to: [0, 0], r: 2.3 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 2, whole: 1 }],
+  phone: [{ to: [.3, -.85], r: 1.36, rise: 56, turn: -.1 }, { to: [0, .2], r: 2.55, rise: 47 }, { to: [0, 0], r: 2.55 }, { to: [0, 0], r: 2.55 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 2, whole: 1 }],
 };
 // When the current comes to each piece of its way, before anything turns: from the plus to the upper brush, through the ring and the coil, and back to the minus. LIT: how yellow it is where the current has come to
 const LIT = .8, WAY = { wire: [.35, 1.65], spring: [1.6, 1.8], brush: [1.75, 1.95], half: [1.9, 2.1], link: [2.5, 2.9], turns: [2.8, 4.2], 'link back': [4.1, 4.45], 'half back': [4.4, 4.6], 'brush back': [4.55, 4.7], 'spring back': [4.65, 4.8], 'wire back': [4.7, 5.15] };
@@ -34,17 +34,17 @@ export function story(phone) {
   /* What turns, thing by thing: how each lies at rest, and where the plan takes it */
   // Something flat that lies so high up, within these places of the plan: where it is when all has turned so far, and `k` times as large
   const rigid = (within, h) => { const go = carried(L, within, h), c = [0, 1].map((i) => within.reduce((s, p) => s + p[i], 0) / within.length); return (by, k = 1) => (k > .01 ? { m: go(within.map((p) => turned(p.map((v, i) => mix(c[i], v, k)), by))) } : null); }, square = ([u, v], r, turn = 0) => [[-r, -r], [r, -r], [r, r], [-r, r]].map((p) => turned(p, turn)).map(([a, b]) => [u + a, v + b]);
-  const halves = SIDES.map((side) => rigid(half(side).outer, UP.ring)), axle = rigid(shaft().outer, UP.shaft), arcs = SIDES.map((side) => { const [r, from, to] = spin(side); return rigid(around(r, from, to, .1, .3, .3).outer, UP.core); });
+  const halves = SIDES.map((side) => rigid(half(side).outer, UP.ring)), axle = rigid(shaft().outer, UP.shaft), arcs = SIDES.map((side) => rigid(around(...spin(side)).outer, UP.spin));
   // The end of a wire goes along, but does not turn. The sign on it, a dot or a cross, turns only with the reader when he goes round it: so a cross always looks like a cross to him, and never like a plus. `signs`: where each is, and how large, or null; `round`: how far he has gone
   const wires = WIRES.map(({ side, at }) => { const go = carried(L, square(at, .1), UP.coil); return { side, at, go: (to, k = 1, turn = 0) => (k > .01 ? { m: go(square(to, .1 * k, turn)) } : null) }; }), signs = []; let round = 0, large = 0; const write = (light) => light.put('signs', signs.map((one, i) => one && wires[i % WIRES.length].go(one.to, one.k, -round)));
   const links = SIDES.map((side) => link(side).map(({ p, h }) => rigid(square(p, .05), h))), heads = [-1, 1].map((end) => { const { at, h } = sign(L, end); return rigid(square(at, .17), h); });
-  // The push on a side of the coil. Its arrow begins at the front end of the wires, and where the field ends it stays behind and lets them pass; it points where they are pushed, and is as long as that is strong. `middle`: the place half way along it
+  // The push on a side of the coil. Its arrow begins at the front end of the wires; when they come on it stays behind and stands aside, farther out, where nothing covers it. It points where they are pushed, and is as long as that is strong, but not as much thinner. `tail`: where it begins
   const pushes = SIDES.map((side) => {
-    const [from, to] = push(side), out = arrow([from, to], .17, .38, .42).outer, go = carried(L, out, UP.push), r = Math.hypot(...from), rest = Math.atan2(from[1], from[0]), [a, b] = to.map((v, i) => v - from[i]), way = Math.atan2(b, a);
+    const [from, to] = push(side), out = arrow([from, to], ...PUSH).outer, go = carried(L, out, UP.push), r = Math.hypot(...from), rest = Math.atan2(from[1], from[0]), way = Math.atan2(to[1] - from[1], to[0] - from[0]);
     return (by, k = 1) => {
       const { push: f } = pushed(side, by), s = Math.hypot(...f) * flow(by) * k; if (s < .12) return null;
-      const past = Math.round(by / TAU * 2) * TAU / 2, ahead = by - past, w = rest + past + .6 * ahead - .4 * Math.sqrt(ahead * ahead + .01) + .04, turn = Math.atan2(f[1], f[0]) - way, on = ([u, v]) => { const [x, y] = turned([(u - from[0]) * s, (v - from[1]) * s], turn); return [r * Math.cos(w) + x, r * Math.sin(w) + y]; };
-      return { m: go(out.map(on)), middle: on([from[0] + a / 2, from[1] + b / 2]) };
+      const past = Math.round(by / TAU * 2) * TAU / 2, ahead = by - past, w = rest + past + .58 * ahead - .42 * Math.sqrt(ahead * ahead + .01) + .042, far = mix(r, 2.05, smooth(0, .7, ahead)), turn = Math.atan2(f[1], f[0]) - way, on = ([u, v]) => { const [x, y] = turned([(u - from[0]) * Math.sqrt(s), (v - from[1]) * s], turn); return [far * Math.cos(w) + x, far * Math.sin(w) + y]; };
+      return { m: go(out.map(on)), tail: on([from[0], mix(from[1], to[1], .07)]) };
     };
   });
   // A turn of the coil was cut at the points `was`, each a thing of its own, and they have gone to `now`: every piece of it, round as it is, is turned as the wire itself is there. In the bends at its ends that is as it is where they end.
@@ -60,7 +60,7 @@ export function story(phone) {
       const shown = (from, to) => (begins ? 1 - soft(t, 0, .3) + soft(t, from, to) : 1), stay = begins ? 1 - soft(t, 5.3, 5.9) : 0, first = told ? on * (1 - soft(t, LAST, END)) : 0, lit = (name, s) => (stay && comes(t, name, s) * stay), enters = (side, name, s) => (turns ? (current(side, by) < 0 ? LIT * first : 0) : !told ? 0 : side > 0 ? comes(t, name, s) : lit(`${name} back`, 1 - s));
       const things = []; things[ROTOR.shaft] = axle(by); things[ROTOR.sleeve] = {};
       for (const [i, side] of SIDES.entries()) {
-        things[ROTOR.ring + i] = { ...halves[i](by), lit: enters(side, 'half', .5) }; things[ROTOR.push + i] = pushes[i](by, shown(5.9, 6.6)); things[ROTOR.spin + i] = arcs[i](by, told ? shown(START, START) + (turns ? soft(t, START, START + .8) - 1 : 0) : 1);
+        things[ROTOR.ring + i] = { ...halves[i](by), lit: enters(side, 'half', .5) }; things[ROTOR.push + i] = pushes[i](by, shown(5.9, 6.6)); things[ROTOR.spin + i] = arcs[i](0, told ? shown(START, START) + (turns ? soft(t, START, START + .8) - 1 : 0) : 1);
         links[i].forEach((piece, k) => { things[ROTOR.lead + i * LEAD + k] = { ...piece(by), lit: enters(side, 'link', k / (LEAD - 1)) }; });
       }
       wires.forEach(({ side, at, go }, i) => { const to = turned(at, by), way = current(side, by), one = { to, k: on * (current(side) < 0 ? shown(2.9, 3.2) : shown(3.9, 4.2)) }; things[ROTOR.wire + i] = { ...go(to), lit: lit('turns', side > 0 ? 0 : 1) }; signs[i] = way > 0 ? one : null; signs[WIRES.length + i] = way < 0 ? one : null; });
@@ -81,10 +81,10 @@ export function story(phone) {
     },
     // The names in a step: the place on the plan where the line of each ends, how high, and where it stands, from the middle of what one sees. On a phone they stand in a row, with their lines going down.
     names(t) {
-      const i = step(t), by = turnedBy(t), arrow = pushes[0](by, by ? 1 : soft(t, 5.9, 6.6))?.middle, side = phone ? [2.15, .5] : [2.8, 1.5]; if (t < STEPS[i][0] + .5) return [];
+      const i = step(t), by = turnedBy(t), arrow = pushes[0](by, by ? 1 : soft(t, 5.9, 6.6))?.tail, side = phone ? [1.95, 1.25] : [2.8, 1.5]; if (t < STEPS[i][0] + .5) return [];
       const all = [
         [['brush', [-.08, -.96], UP.brush, phone ? [-1.05, -.63] : [-1.3, -.3]]], phone ? [] : [['back', [-.7, 1.62], -.3, [-3.7, 1.75]]], [['field', [-1.84, 1], UP.coil + .09, phone ? [-2.2, .5] : [-3.7, 1.25]], ['push', arrow, UP.push, side]],
-        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [-1.4, -.9] : [-.36, -.13]]], [['commutator', turned([0, .55], by), UP.ring, phone ? [-.95, -1.02] : [-.15, -1.38]]], [],
+        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [.5, -.72] : [.9, -.72]]], [['commutator', turned([-.06, .55], by), UP.ring, phone ? [-.55, -1.42] : [-.15, -1.42]]], [],
       ][i];
       return all.filter(([, p]) => p).map(([part, p, h, to]) => ({ part, at: place(L, p, h), to }));
     },
