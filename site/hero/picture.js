@@ -28,7 +28,7 @@ const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object
 //   story(phone), action: what happens in it, and what its button says; without them there is no button. A story is
 //     { end, steps: [{ from, says, still }] }: when each step begins, in seconds, what is said (of several, another one each time), and the moment that shows it best, where it waits for the reader; and when all is over, and everything lies where it does when nothing is told
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
-//     face(light, turn): turns signs that one shall read from wherever one stands, as the reader has gone round them (`turn` as in near()); a story without such signs has none
+//     face(light, turn, shows): turns signs that one shall read from wherever one stands, as the reader has gone round them (`turn` as in near()), and puts there what one sees only up at some parts: `shows` is 1 at those whose near() says so, 0 at all others, and in between on the way; a story without either has none
 //     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture. With { farther, aside } that is seen from so many
 //       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring }]: what is not said of one is as it is from far
@@ -44,14 +44,14 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   let share = 1, best = 1, slow = 0;    // which part of its dots a picture gets, across and down: now, and at best while something moves; and how long a picture took lately
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
-  const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, door = null, home = null;   // `close`: what one has gone up to; `door`: the name or the button by which one went there; `home`: that it gets the focus back, and whether one sees it
+  const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, shows: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, door = null, home = null;   // `close`: what one has gone up to; `door`: the name or the button by which one went there; `home`: that it gets the focus back, and whether one sees it
   const look = () => {
-    const a = view.rise * Math.PI / 180, { at: [x, y, z], far, turn } = view; camera.position.set(x + Math.sin(turn) * Math.cos(a) * far, y + Math.sin(a) * far, z + Math.cos(turn) * Math.cos(a) * far); camera.lookAt(x, y, z);
-    camera.near = Math.max(.2, far - 9); camera.far = far + 14; camera.setViewOffset(W, H, -view.aside[0] * W, -view.aside[1] * H, W, H); camera.updateMatrixWorld(); told?.face?.(light, turn); stale = true;
+    const a = view.rise * Math.PI / 180, { at: [x, y, z], far, turn, shows } = view; camera.position.set(x + Math.sin(turn) * Math.cos(a) * far, y + Math.sin(a) * far, z + Math.cos(turn) * Math.cos(a) * far); camera.lookAt(x, y, z);
+    camera.near = Math.max(.2, far - 9); camera.far = far + 14; camera.setViewOffset(W, H, -view.aside[0] * W, -view.aside[1] * H, W, H); camera.updateMatrixWorld(); told?.face?.(light, turn, shows); stale = true;
   };
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
-  const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(tale ? (H - FOOT) * .46 : H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, -FOOT / 2 / H] : [.11, 0] });
+  const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(tale ? (H - FOOT) * .46 : H * .43, W * .27)), beside = ({ at, r, rise, turn, shows = 0 }) => ({ at, far: FAR * k * r / room(), rise, turn, shows, aside: phone ? [0, -.07] : tale ? [0, -FOOT / 2 / H] : [.11, 0] });
   // Where a place on the ground of the scene is in the box, as a matrix; and `laid`: the way back from there, for the whole picture. So the book knows how to lie when one has left that.
   const ground = () => { const [a, b, , d, , , , , i, j, , l, m, n, , p] = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements, w = W / 2, h = H / 2; return new T.Matrix4().set((a + d) * w, (i + l) * w, 0, (m + p) * w, (d - b) * h, (l - j) * h, 0, (p - n) * h, 0, 0, 1, 0, d, l, 0, p); }; let laid = null;
   // The drawing has whole dots of the screen, else all its lines would be a little blurred: the rest of the last one is cut off by the box. Says whether it had another size before.
@@ -62,7 +62,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   // Part of the way from one view to another, so that one comes nearer at an even pace and what one goes up to stays before one.
   const toward = (from, to, u) => {
     const far = Math.exp(mix(Math.log(from.far), Math.log(to.far), u)), v = Math.abs(from.far - to.far) < .05 * to.far ? u : (far - from.far) / (to.far - from.far), all = (a, b) => a.map((c, i) => mix(c, b[i], v));
-    return { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), aside: all(from.aside, to.aside) };
+    return { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), shows: mix(from.shows, to.shows, u), aside: all(from.aside, to.aside) };
   };
   const fly = (ms) => { const { from, to, long, t } = glide; glide.t = Math.min(1, t + ms / long); view = glide.t < 1 ? toward(from, to, ease(glide.t)) : to; look(); if (view === to) { glide = null; show(); } };
   const go = (to, long) => { glide = { from: view, to, t: 0, long }; stage.classList.add('flies'); wake(); };

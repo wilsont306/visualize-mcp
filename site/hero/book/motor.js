@@ -31,6 +31,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   for (const side of [-1, 1]) { black([arrow(push(side), .085, .3, .25).outer]); write('F', side * 1.02, side * 1.42, .44); }
 
   p.letters(letters.map(({ part, end }) => { const [x, y] = on(phone ? [ROW[part], -2.74] : SIGNS[part]); return { part, end, x, y }; }), { signs: '123456' });
-  if (phone) p.caption('17.3', ['Name 1 to 3.']); else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?'], ['Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
+  // On a phone the question stands over the last number: under the caption the line would push the first one over it.
+  if (phone) { const [x, y] = on([3.1, -2.74]); p.caption('17.3', ['Name 1 to 3.']); p.text(x - 75, y - 31, ['Which way', 'does it turn?'], { size: 13 }); } else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?'], ['Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
   return p.page;
 }

@@ -26,7 +26,7 @@ Tools: `research_plan`, `save_research`, `teach`, `practice`, and the prompt `le
 | `docs/handoff-t3-code.md` | The handoff for an agent on the owner's computer (T3 Code): first jobs, checks, gotchas, open items |
 | `docs/releases/` | Release notes, for `gh release create --notes-file` |
 | `docs/examples/` | Worked examples: balisong Y2K, quicksort, Python first steps (with code exercises) |
-| `site/` | The website, live at https://learn-mcp.pages.dev: `index.html`, `style.css` and `main.js`, the drawn pictures of the first screen in `hero/`, four real lessons in `lessons/`, and in `tools/` its checks and what makes some of its files |
+| `site/` | The website, live at https://learn-mcp.pages.dev: `index.html`, `style.css` and `main.js`, the drawn pictures of the first screen in `hero/`, five real lessons in `lessons/`, and in `tools/` its checks and what makes some of its files |
 | `docs/design/` | Five UI redesign options and a comparison (`README.md`): calm focus here, the other four in `variants/`, with tools to check and screenshot them (see Open decisions) |
 | `docs/business/plan.md` | Positioning, business model, pricing, launch plan and risks |
 
