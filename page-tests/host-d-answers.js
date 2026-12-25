@@ -146,7 +146,9 @@ function drawn({ phone, least, k: scale = 1 }) {
     const words = field ? null : name ?? row.querySelector('.key + span');
     is(`${what}, from the text's edge`, start - box(row).left, 12);
     is(`${what}, past the text's end`, box(row).right - right, 12);
-    if (list) is(`the line under ${what}`, line(style, 'Bottom'), '1px hair');
+    // The last row leaves it to the foot's line, 16px on, while nothing stands between them.
+    const ends = list && row === list.lastElementChild && ![...card.querySelectorAll('.comment, .foot > *')].some(shown);
+    if (list) is(`the line under ${what}`, line(style, 'Bottom'), ends ? '1px none' : '1px hair');
     is(`the sides of ${what}`, `${line(style, 'Left')}, ${line(style, 'Right')}, ${named(style.backgroundColor)}`, 'none, none, none');
     if (box(row).height < 44) off.push(`${what} is ${box(row).height}px tall`);
     const said = [];

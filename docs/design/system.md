@@ -391,8 +391,9 @@ Five kinds. One state set for all of them.
 ### Answer options
 
 - Anatomy: a ruled list; each row is a 24px ring with its letter, then the answer.
-- Sizes: rows at least 44 tall, padding 8 × 12, reaching 12px into the margins; hairlines above, between and below; ring
-  1px `--ds-control`, letter `--ds-cap`/600 `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
+- Sizes: rows at least 44 tall, padding 8 × 12, reaching 12px into the margins; hairlines above, between and below (not
+  below while nothing is said under them: the foot's own ends the list); ring 1px `--ds-control`, letter `--ds-cap`/600
+  `--ds-text-2`; answer `--ds-body`/400. 16px under the question.
 - Options that are code (`len(x)`, `[1, 2]`) are set in `--ds-code`. A number is not code: it reads as one the student types.
 - An answer to type is one field, 44 tall, `--ds-body`, half the measure wide at most; under 600px as wide as the card
   lets it. A number's unit (`--ds-cap`, `--ds-text-2`) stands 8px after the field while that leaves it room for eight
