@@ -8,7 +8,7 @@ const STEPS = [
   [9.6, 'The Grand Gallery is 8.6 m high', 12], [13, 'Its walls step in seven times', 15.3], [16, 'The King’s Chamber, all of red granite', 18.2], [18.5, 'The stone coffin in it is empty', 19.6],
   [20.6, 'All nine beams over it are cracked', 22.2], [23, 'Five low spaces, and a leaning roof', 25.5], [26, ['Nobody has reached this space yet', 'Cosmic rays found this space in 2017', 'What this space is for, nobody knows'], 28.4],
 ], [, , SHUT, CUT, , SEVEN, , EMPTY, CRACKED, FIVE, UNKNOWN] = STEPS.map(([from]) => from), END = 29.6;
-const HERE = [{ p: V() }], ALL = ['thigh', 'shin', 'coat', 'arm', 'head', 'dash', 'cut', 'ledge', 'lamp', 'mark'];   // "where it was cut"; and all that is only there while it is told
+const HERE = [{ p: V() }], ALL = ['walker', 'dash', 'cut', 'ledge', 'lamp', 'mark'];   // "where it was cut"; and all that is only there while it is told
 const soft = (t, a, b) => smooth(a, b, t), during = (t, a, b, long = .4) => soft(t, a, a + long) * (1 - soft(t, b, b + long)), turned = (dx, dz) => Math.atan2(-dx, dz);   // `during`: there from a to b; `turned`: how far something that hangs down is turned when it points there
 // A value that goes through one [time, value] after the other, without a jerk and never beyond them.
 const through = (keys) => {
@@ -23,13 +23,13 @@ const low = (n) => Math.max(...LOW.map(([a, b, c, d]) => smooth(a, b, n) * smoot
 function walker(t) {
   const n = where(t), h = ground(n), pace = (where(t - .05) - where(t + .05)) * 10, far = .42 * clamp(pace / 3), stoop = low(n), deep = stoop * falls(n), looks = during(t, EMPTY, CRACKED - .4, .7), shows = during(t, CRACKED, UNKNOWN, .6);   // `far`: how far he steps; and whether he looks into the coffin, and points up
   const lean = mix(.05, 1.16, stoop) + .5 * deep + .5 * looks, hip = [-.12 * stoop - .1 * looks, mix(.86, .62, stoop) - .1 * deep], on = ([x, up], a, long) => [x + Math.sin(a) * long, up + Math.cos(a) * long], neck = on(hip, lean, BACK), head = on(neck, lean * .6, .22);
-  const pieces = { thigh: [], shin: [], coat: [], arm: [], head: [] }, put = (what, [x, up], turn, y) => { const [px, pz] = at([n - x, h + up]); pieces[what].push({ px, pz, y, turn }); };
+  const pieces = [], put = ([x, up], turn, y) => { const [px, pz] = at([n - x, h + up]); pieces.push({ px, pz, y, turn }); };   // in the order they have in his pile
   for (const k of [0, 1]) {
     const u = (t * 2.2 + (101.75 - n) * .12 + k / 2) % 1, y = k ? .3 : -.3, step = u < .5 ? 1 - 4 * u : 4 * u - 3, x = step * far + .02, foot = [x, tread(n - x) - h + .07 + (u < .5 ? 0 : .5 * far * Math.sin(u * TAU - Math.PI))];   // on the ground it goes back, and through the air it comes forward again
     const [dx, dh] = [foot[0] - hip[0], foot[1] - hip[1]], long = Math.min(hyp(dx, dh), 2 * LIMB - .004), bend = Math.sqrt(LIMB * LIMB - long * long / 4), knee = [hip[0] + dx / 2 - dh / long * bend, hip[1] + dh / 2 + dx / long * bend];
-    put('thigh', hip, turned(knee[0] - hip[0], hip[1] - knee[1]), y); put('shin', knee, turned(foot[0] - knee[0], knee[1] - foot[1]), y + .02); put('arm', on(neck, lean, -.05), mix(-step * far * 1.3 - .25 * lean, -2.6, k ? 0 : shows), -1.6 * y);
+    put(hip, turned(knee[0] - hip[0], hip[1] - knee[1]), y); put(knee, turned(foot[0] - knee[0], knee[1] - foot[1]), y + .02); put(on(neck, lean, -.05), mix(-step * far * 1.3 - .25 * lean, -2.6, k ? 0 : shows), -1.6 * y);
   }
-  put('coat', hip, lean, 0); put('head', head, 0, .05); return pieces;
+  put(hip, lean, 0); put(head, 0, .05); return pieces;
 }
 
 /* ---- Where one looks: [time, the middle of what is seen, how much around it, how steeply]. At the end one sees the way he came, or on a phone what lies over it. ---- */
@@ -52,7 +52,7 @@ export function story(phone) {
     put(light, t) {
       const told = t !== undefined; light.put('folk', told ? null : HERE); if (!told) { for (const name of ALL) light.put(name, null); light.balls = []; return; }
       const n = where(t), y = high(n), gone = 1 - soft(t, END - .3, END), many = (name, list, size) => light.put(name, list.map((one) => { const s = size(one); return s > .001 ? { ...one, size: s * METRE } : null; }));   // `gone`: at the end it all goes away
-      for (const [name, list] of Object.entries(walker(t))) light.put(name, list.map(({ px, pz, y: up, turn }) => { const p = V(...to(px, pz, y)); p.y += up * METRE; return { p, turn, size: METRE }; }));
+      light.put('walker', walker(t).map(({ px, pz, y: up, turn }) => { const p = V(...to(px, pz, y)); p.y += up * METRE; return { p, turn, size: METRE }; }));
       const back = clamp((look(t).r - .54) / .5); many('dash', [...way, ...ring], ({ n: from, i }) => gone * (from ? mix(1, 1.7, back) * smooth(.7, 1.9, from - n) : 2.5 * soft(t, UNKNOWN + .4 + i * .08, UNKNOWN + .7 + i * .08)));   // larger when one goes back, so that one still sees them
       many('ledge', ledges, ({ k, i }) => during(t, SEVEN + .2 + k * .28 + i * .008, SEVEN + 2.9, .2)); many('lamp', lamps, ({ k, i }) => during(t, FIVE + .1 + k * .3 + i * .03, UNKNOWN + .1, .25)); many('mark', [crack], () => during(t, CRACKED + .4, FIVE, .5));
       light.put('cut', AROUND.slice(1).map((_, i) => (t > CUT + i * .025 ? {} : null)));
