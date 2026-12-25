@@ -354,7 +354,7 @@ Five kinds. One state set for all of them.
   page is scrolled under it), at a press of the Contents tool, at a press of "+N", and while the keyboard is on a step.
 - They go 400ms after the mouse has left them, and at once at a press on a step (which opens it), a press beside them, Esc,
   the Contents tool, and as the keyboard goes on to something else or types. Put away under the mouse,
-  they stay away until it has been elsewhere. Opened by a press, the first press beside them only puts them away.
+  they stay away until it has been elsewhere. Opened by a press, a press on the card only puts them away.
 - By touch the Contents tool brings them out, and a press on a number opens its step at once.
 - States: current: a 3px `--ds-text` bar at the left, 20px tall, number in `--ds-text`/600. Right ✓ / missed ✗ / unsure ?:
   the number stays and its disc sits beside it, filled in the result's colour, the glyph in `--ds-on-mark`. Done with

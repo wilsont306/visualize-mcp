@@ -3167,7 +3167,7 @@ export function start() {
   const TYPED = 'textarea, select, input:not([type="radio"], [type="checkbox"], [type="range"])'; // what is written in
   let namesOut = false;
   let pointer = null; // the mouse on the rail or its names: 'on', or 'done' where they were put away under it
-  let byPress = false; // they came by a press, so the press that puts them away does nothing else
+  let byPress = false; // they came by a press, so a press on the card that puts them away does nothing else
   let shutting = false; // that press is under way
   let turning = null; // the timer that brings the names, or takes them away
   const rail = $('ol-box');
@@ -3215,7 +3215,7 @@ export function start() {
   addEventListener(
     'pointerdown',
     (e) => {
-      shutting = byPress && !rail.contains(e.target);
+      shutting = byPress && $('steps').contains(e.target);
       if (!rail.contains(e.target)) nameSteps(false);
     },
     true,
@@ -3992,14 +3992,16 @@ export function start() {
   // Tells the stylesheet how much of the view the two cover (--bar-h and --foot-h, for what is brought into view and the 3D
   // model to stay clear of), which of them, or of the pictures with a question, is out of its place in the page now (.stuck, for the ground behind it), and
   // whether the host leaves little of the view clear, as with a phone's keyboard up (.low, for the model to give its room to
-  // the count). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
+  // the count) or next to nothing, as at 400% zoom (.lowest, for it to give its room to the words). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
   // card's, too: each time a rule came or went by it, the browser would lay the code out again, with a bar at its side.
   function markStuck() {
     const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : null];
     const { style } = document.documentElement;
     style.setProperty('--bar-h', `${topClear() - insets.top}px`);
     style.setProperty('--foot-h', `${footCover()}px`);
-    nb.classList.toggle('low', !inlineInChat() && innerHeight - insets.top - insets.bottom < 550);
+    const clear = inlineInChat() ? Infinity : innerHeight - insets.top - insets.bottom;
+    nb.classList.toggle('low', clear < 550);
+    nb.classList.toggle('lowest', clear < 340);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const look of document.querySelectorAll('.with-look > .look')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.parentElement.getBoundingClientRect().top + 0.5);

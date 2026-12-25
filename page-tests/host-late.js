@@ -195,6 +195,7 @@ test('a run that ends after the student has gone on is said when they are back, 
   await until(() => loads.length, Boolean, 'Python to be asked for');
   await guess(frame, '99');
   await goTo(frame, 'sums');
+  await until(() => frame.locator('#announce').textContent(), (t) => /Sums/.test(t), 'the step to be named');
   await listen(frame);
   await now(frame).locator('.answer').click();
   loads[0](true);
