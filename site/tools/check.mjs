@@ -365,7 +365,7 @@ const lessons = () => {
       assert.ok(sources.length >= BRIEF_LIMITS.sources[0] && sites.size >= BRIEF_LIMITS.domains);
       for (const { title, url } of one.read) assert.ok(sources.some((source) => source.title === title && source.url === url), title);
       const credits = await read('lessons/photos.txt'), photos = Object.values(media).filter((photo) => photo?.src);
-      for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/licenses\/by/, `no credit for ${src}`);
+      for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/(licenses\/by|publicdomain\/zero)/, `no credit for ${src}`);
       const sent = await Promise.all([...['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(SITE, 'lessons', file))).length), ...photos.map(async ({ src }) => (await readFile(join(SITE, 'lessons', src))).length)]);
       assert.ok(Math.abs(sent.reduce((a, b) => a + b) / 1e6 - Number.parseFloat(one.size)) < .06, `it says ${one.size}`);
       assert.equal(one.size.includes('Python'), lesson.blocks.some(({ type }) => type === 'code'), `it says ${one.size}`);

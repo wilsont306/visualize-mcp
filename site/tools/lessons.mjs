@@ -59,7 +59,7 @@ for (const { data } of found) {
   }
 }
 for (const file of have) if (file.startsWith('photo-') && !photos.has(file)) await rm(join(to, file));
-const terms = (license) => license.replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where a Creative Commons licence can be read
+const terms = (license) => license.replace(/^CC0$/, 'https://creativecommons.org/publicdomain/zero/1.0/').replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where what Creative Commons says of it can be read
 await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n${terms(license) === license ? '' : `  ${terms(license)}\n`}  ${page}\n`).join('\n')}`);
 
 /* ---- A page for each ---- */
