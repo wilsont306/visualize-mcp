@@ -197,9 +197,9 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     renderer, camera, parts, add, draw,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
     async prepare() { await (learning = learn()); const light = bake(); while (!gone && !light.next().done) await frame(); },
-    // What is only there up close would be new to the graphics card when one goes there for the first time. So it gets that before: a piece at a time, each drawn on a single dot. Then it draws all once more, and says how many milliseconds that took.
+    // What is only there up close, or in a story, would be new to the graphics card when it comes for the first time. So that gets it before: a piece at a time, each drawn on a single dot. Then it draws all once more, and says how many milliseconds that took.
     async rehearse(scale) {
-      const late = [...solids, ...lines].filter((m) => m.userData.from), all = [...solids, ...lines]; let since = performance.now();
+      const all = [...solids, ...lines], late = all.filter(({ userData: { from, player } }) => from || player); let since = performance.now();
       for (const m of late) { for (const one of all) one.visible = one === m; const { frustumCulled, count } = m; m.frustumCulled = false; if (count) m.count = 1; drawn.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); Object.assign(m, { frustumCulled, count }); if (performance.now() - since > 6) { await frame(); if (gone) return 0; since = performance.now(); } }
       const dot = new Uint8Array(4), done = () => renderer.readRenderTargetPixelsAsync(drawn, 0, 0, 1, 1, dot); await done(); if (gone) return 0; since = performance.now(); draw(scale); await done(); return performance.now() - since;
     },

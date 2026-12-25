@@ -89,9 +89,9 @@ export function picture(frame, scene, { calm, phone }) {
     const v = n.at.clone().project(camera), s = n.inner ? room() : scale(), x = W * (.5 + view.aside[0]) + n.to[0] * s; n.wide ||= n.b.offsetWidth; n.px = (v.x + 1) / 2 * W; n.py = (1 - v.y) / 2 * H; n.r = n.ring && Math.max(6, n.ring * scale());
     n.left = close && !phone ? about.wide + 34 : 8; n.row = over && !n.inner; n.right = x > n.px; n.x = n.row ? x - n.wide / 2 : n.right ? x : x - n.wide; n.y = H * (.5 + view.aside[1]) + n.to[1] * s;
   };
-  // Puts a name there, and draws its line: from its side to its part, or straight from its border, if the part lies over or under it.
+  // Puts a name there, and draws its line: from its side to its part, or straight from its border, if the part lies over or under it, or another name stands at that side.
   const tie = (n, there) => {
-    const { px, py, x, y, r } = n, say = (...at) => at.map((v) => v.toFixed(1)).join(' '), upon = clamp(px, x + 6, x + n.wide - 6), right = px < x + n.wide / 2, from = right ? x - 5 : x + n.wide + 5, beside = clamp(px, x - 19, x + n.wide + 19), over = beside > x - 5 && beside < x + n.wide + 5, down = py > y ? 12 : -12;
+    const { px, py, x, y, r } = n, say = (...at) => at.map((v) => v.toFixed(1)).join(' '), upon = clamp(px, x + 6, x + n.wide - 6), right = px < x + n.wide / 2, from = right ? x - 5 : x + n.wide + 5, beside = clamp(px, x - 19, x + n.wide + 19), over = there.some((m) => Math.abs(m.y - y) < 24 && beside > m.x - 5 && beside < m.x + m.wide + 5), down = py > y ? 12 : -12;
     const way = n.row ? under(n, there) : over ? [upon, y + down] : [beside, y], long = Math.hypot(px - way[0], py - way[1]) || 1, rim = (a, b) => b + (a - b) * Math.min(1, r / long), start = n.row ? `${say(way[0], y + 12)}V${say(way[1])}` : over ? say(...way) : `${say(from, y)}H${say(way[0])}`;
     const d = `M${start}L${say(rim(way[0], px), rim(way[1], py))}${r ? `M${say(px - r, py)}a${say(r, r)} 0 1 0 ${say(2 * r, 0)}a${say(r, r)} 0 1 0 ${say(-2 * r, 0)}` : ''}`;
     n.b.style.transform = `translate(${say(x)}px, ${say(y)}px) translateY(-50%)`; n.b.classList.toggle('before', !n.right); for (const l of n.lines) l.setAttribute('d', d); n.dot.setAttribute('cx', say(px)); n.dot.setAttribute('cy', say(py)); n.dot.classList.toggle('off', !!r);
