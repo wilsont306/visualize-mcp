@@ -24,8 +24,35 @@ function origin(request) {
   return `${proto}://${host}`;
 }
 
+// How many calls one request may hold. Each can be a lesson to check, and all of them together keep the server from others.
+const MOST_CALLS = 5;
+// A request's body, read once: { body } as the value it holds, { broken } its text where that is no JSON, for the answer
+// MCP has for it, or { large } where it is over MAX_CALL bytes, and then the rest is not read.
+async function readBody(request) {
+  if (request.method !== 'POST' || !request.body) return {};
+  const pieces = [];
+  let size = 0;
+  for await (const piece of request.body) {
+    size += piece.length;
+    if (size > MAX_CALL) return { large: true };
+    pieces.push(piece);
+  }
+  const whole = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    whole.set(piece, at);
+    at += piece.length;
+  }
+  const written = new TextDecoder().decode(whole);
+  try {
+    return { body: JSON.parse(written) };
+  } catch {
+    return { broken: written };
+  }
+}
+
 export function createWebApp({ store, page, addresses, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page, addresses }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
+  const mcp = createMcpHandler(createLearn(store, { page, addresses, log }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {
@@ -33,8 +60,10 @@ export function createWebApp({ store, page, addresses, log = (msg) => console.er
       if (pathname === '/' && request.method === 'GET') return text(200, HOME(origin(request)), 'text/html; charset=utf-8');
       if (pathname !== '/mcp') return text(404, 'Not found. The MCP endpoint is /mcp.\n');
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-      const response = await mcp.fetch(request);
-      if (response.status === 413) return text(413, `${TOO_LARGE}\n`);
+      const { body, large, broken } = await readBody(request);
+      if (large) return text(413, `${TOO_LARGE}\n`);
+      if (body?.length > MOST_CALLS) return text(400, `A request can hold ${MOST_CALLS} calls at most, not ${body.length}. Send them one after the other.\n`);
+      const response = await (broken === undefined ? mcp.fetch(request, { parsedBody: body }) : mcp.fetch(new Request(request.url, { method: 'POST', headers: request.headers, body: broken })));
       const headers = new Headers(response.headers);
       for (const [k, v] of Object.entries(CORS)) headers.set(k, v);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

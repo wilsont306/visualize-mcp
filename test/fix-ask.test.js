@@ -85,9 +85,14 @@ test('content-6, content-14: teach asks for short summaries and questions, and s
   assert.match(line(/^- Add "ask"/), /about 60 characters, two lines on a button/);
 
   const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
+  assert.match(teach.inputSchema.properties.lesson.properties.blocks.description, /id, title, summary, ask and sources are the same on each as on a note/);
   for (const b of blocks) {
-    // One short line each, twelve times over: how to write them is said above, once.
+    // One short line each, on the first alone: how to write them is said above, once.
     const { summary, ask } = b.properties;
+    if (b !== blocks[0]) {
+      assert.deepEqual([summary.description, ask.description], [undefined, undefined]);
+      continue;
+    }
     assert.match(summary.description, /about 40 characters \(100 at most\)/);
     assert.match(ask.description, /Up to 2 questions .* at most 120 characters each/, 'the limit stays');
     for (const { description } of [summary, ask]) assert.ok(description.length <= 80, description);

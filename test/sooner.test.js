@@ -12,7 +12,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { BRIEF_LIMITS, KINDS, PLAN, checkBrief } from '../src/research/brief.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
-import { hostedStore, userDataDir } from '../src/store.js';
+import { hostedStore, localStore, userDataDir } from '../src/store.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const BALI = await load('balisong-y2k');
@@ -220,8 +220,9 @@ for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'cor
     if (s.type === 'string' && !s.enum) {
       if (s.maxLength === undefined) return open.push(at(path));
       stated.push(at(path));
-      assert.deepEqual(says(path, 'x'.repeat(s.maxLength)), [], `${at(path)} at ${s.maxLength}`);
-      assert.equal(says(path, 'x'.repeat(s.maxLength + 1)).length, 1, `${at(path)} past ${s.maxLength}`);
+      const start = path.at(-1) === 'url' ? 'https://a.org/' : '';
+      assert.deepEqual(says(path, start.padEnd(s.maxLength, 'x')), [], `${at(path)} at ${s.maxLength}`);
+      assert.equal(says(path, start.padEnd(s.maxLength + 1, 'x')).length, 1, `${at(path)} past ${s.maxLength}`);
     }
     if (s.type === 'array') {
       const n = (k) => says(path, Array.from({ length: k }, () => value[0])).filter((p) => /entries|must list/.test(p)).length;
@@ -241,7 +242,7 @@ for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'cor
   const { inputSchema } = await tool('save_research');
   walk(inputSchema, full, []);
   assert.deepEqual(missing, absent);
-  assert.deepEqual(open, ['sources[0].url'].filter((f) => !absent.includes(f)), 'every text but an address says how long it may be');
+  assert.deepEqual(open, [], 'every text says how long it may be');
   for (const list of ['sources', 'facts', 'misconceptions', 'steps', 'corrections', 'examples', 'references', 'safety', 'prerequisites']) assert.ok(stated.includes(list) || absent.includes(list), `${list} says how many it may have`);
   for (const list of ['sources', 'facts', 'misconceptions']) assert.equal(inputSchema.properties[list].minItems, BRIEF_LIMITS[list][0], `${list} says how many it needs`);
   // Too much of everything at once reaches the check, which lists it all.
@@ -458,6 +459,65 @@ test('a hosted server with a folder does the same, by the days it keeps research
   const store = hostedStore({ dir, days: 2 });
   await until(async () => (await readdir(dir)).length === 1, 'the old brief is deleted');
   assert.deepEqual(await store.loadBrief(newer), { id: newer });
+});
+
+test('lessons and research in the temporary folders of earlier servers go after 30 days, with an empty folder; all else stays', async () => {
+  const temps = join(tmp, 'temps');
+  const page = (c) => `lesson-${c.repeat(8)}-${c.repeat(4)}-${c.repeat(4)}-${c.repeat(4)}-${c.repeat(12)}.html`;
+  const brief = `r-${'a'.repeat(24)}.json`;
+  // folder/file: how old, in days
+  const files = { [`learn-mcp-AAAAAA/${page('a')}`]: 31, [`learn-mcp-AAAAAA/${brief}`]: 31, [`learn-mcp-BBBBBB/${page('b')}`]: 31, [`learn-mcp-BBBBBB/${page('c')}`]: 29, [`learn-mcp-CCCCCC/${page('a')}`]: 31, 'learn-mcp-CCCCCC/my-lesson.html': 31, [`learn-mcp-other/${page('a')}`]: 31, [`theirs/${page('a')}`]: 31 };
+  for (const [name, days] of Object.entries(files)) {
+    await mkdir(join(temps, name, '..'), { recursive: true });
+    await writeFile(join(temps, name), 'x');
+    await aged(join(temps, name), days);
+  }
+  for (const d of await readdir(temps)) await aged(join(temps, d), 31);
+  const store = localStore({ temps });
+  await store.cleaned;
+  const left = (await readdir(temps, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath ?? f.path, f.name).slice(temps.length + 1));
+  assert.deepEqual(left.sort(), [`learn-mcp-BBBBBB/${page('c')}`, 'learn-mcp-CCCCCC/my-lesson.html', `learn-mcp-other/${page('a')}`, `theirs/${page('a')}`].sort());
+  assert.ok(!(await readdir(temps)).includes('learn-mcp-AAAAAA'), 'the empty folder too');
+  // What the server writes itself is what is deleted, a month on.
+  const file = await store.saveLesson(page('d'), 'x');
+  await localStore({ temps, now: () => Date.now() + 31 * DAY }).cleaned;
+  await assert.rejects(stat(file));
+});
+
+test('research past its days is deleted when it is asked for, and memory holds only so many letters of it', async () => {
+  const dir = join(tmp, 'late');
+  let now = Date.now();
+  const id = (c) => `r-${c.repeat(24)}`;
+  await hostedStore({ dir, now: () => now }).saveBrief(id('a'), { x: 1 });
+  const store = hostedStore({ dir, now: () => now });
+  await store.ready;
+  now += 31 * DAY;
+  assert.equal(await store.loadBrief(id('a')), null);
+  assert.deepEqual(await readdir(dir), []);
+  const small = hostedStore({ memory: 250 });
+  for (const c of ['a', 'b', 'c']) await small.saveBrief(id(c), { x: 'x'.repeat(90) });
+  assert.equal(await small.loadBrief(id('a')), null, 'the oldest is dropped');
+  for (const c of ['b', 'c']) assert.ok(await small.loadBrief(id(c)), c);
+});
+
+test('when the store fails, the model hears what to do, and the log what went wrong', async () => {
+  const logged = [];
+  const down = async () => { throw new Error('EIO: secret-path'); };
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await (await createLearn({ saveBrief: down, loadBrief: down }, { page: () => '<!doctype html><title>Lesson</title>', log: (m) => logged.push(m) })()).connect(a);
+  const c = new Client({ name: 'learn-sooner-test', version: '0.0.0' });
+  await c.connect(b);
+  try {
+    for (const [name, args] of [['save_research', QUICK.research], ['teach', { research: `r-${'a'.repeat(24)}`, lesson: QUICK.lesson }]]) {
+      const r = await c.callTool({ name, arguments: args });
+      assert.equal(r.isError, true);
+      assert.match(r.content[0].text, /same call once more/);
+      assert.doesNotMatch(r.content[0].text, /secret-path/);
+    }
+    assert.equal(logged.filter((m) => /secret-path/.test(m)).length, 2);
+  } finally {
+    await c.close();
+  }
 });
 
 test('a data folder that can’t be made or written: research goes to the private temporary one, and the server works', async () => {

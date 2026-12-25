@@ -12,6 +12,7 @@
 // the few words and sentences that can be something.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { clip, quoted } from '../page/asks.js';
+import { isOwn } from '../research/brief.js';
 import { EVERYDAY } from './everyday.js';
 
 // A sentence is asked to have about twelve words. A stretch ends at a full stop, a colon, a semicolon or a dash.
@@ -296,7 +297,8 @@ export function hardSentences(lesson, brief = {}) {
     }
   }
   const keys = (...all) => new Set(all.flatMap((one) => one.words.map((w) => w.key)));
-  const topic = keys(...sentences(lesson.topic));
+  // The words of the topic, and of what the student's own material is about, are theirs already.
+  const topic = keys(...[lesson.topic, ...(brief.sources ?? []).filter(isOwn).map((s) => s.title)].flatMap(sentences));
   let researched;
   const inResearch = (key) => (researched ??= keys(read(JSON.stringify(RESEARCHED.map((k) => brief[k] ?? '')).replace(/\\[nrt]/g, ' '), known))).has(key);
   const lookUp = new Map(); // whether somebody may have to look a word up
@@ -336,15 +338,20 @@ export function hardSentences(lesson, brief = {}) {
   return found;
 }
 
-// The same in lines for teach's result, or none. The lesson is shown all the same. A word that comes too early is no reason
-// to have the student wait for the whole lesson once more: the model can say what it is in the chat.
+// The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
+// what they have done, so it is asked for only when MANY sentences are hard; a word that comes too early is no reason for
+// one either: the model can say what it is in the chat.
+const MANY = 4;
 export function plainNotes(lesson, brief) {
   const hard = hardSentences(lesson, brief);
   if (!hard.length) return [];
-  const again = hard.some(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA)));
+  const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
+  const one = hard.length === 1;
   return [
-    again
-      ? `Hard to follow, in what teaches (the page shows the lesson all the same). Say ${hard.length === 1 ? 'this' : 'these'} again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay.`
+    heavy >= MANY
+      ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
+      : heavy
+      ? `The lesson is fine as it is: don't send it again for this. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`
       : `The lesson is fine as it is: don't send it again for this. ${hard.length === 1 ? 'A word' : 'Some words'} may come before the student knows what ${hard.length === 1 ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),

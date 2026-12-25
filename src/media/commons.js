@@ -22,12 +22,14 @@ export const COMMONS = {
   // most.
   within: 45_000,
   days: 1, // how long what it said about a photo is kept
+  searches: 10, // the most searches one lesson makes: each takes Commons a while, and the student too
 };
 // What find_photos shows: up to 6 photos, each with a copy 250 px wide (one of Wikimedia's standard widths) of a type
 // Claude reads. All the copies together are at most 120,000 characters of base64, since claude.ai and Claude Desktop put
-// a reply of about 150,000 in a file instead. A copy over 3,000 px tall is left out too: Claude refuses a chat with more
+// a reply of about 150,000 in a file instead. One or two asked for by name come 500 px wide, to look at closely, where
+// that is not too big. A copy over 3,000 px tall is left out too: Claude refuses a chat with more
 // than 20 pictures when it holds one.
-export const LOOK = { photos: 6, width: 250, height: 3000, characters: 120_000, types: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] };
+export const LOOK = { photos: 6, width: 250, close: 500, height: 3000, characters: 120_000, types: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] };
 // Wikimedia asks every client to say who it is.
 const USER_AGENT = 'learn-mcp (https://github.com/wilsont306/visualize-mcp)';
 const HEADERS = { 'user-agent': USER_AGENT, 'api-user-agent': USER_AGENT };
@@ -133,25 +135,31 @@ function creditOf(page) {
   };
 }
 // What the lesson page shows of a photo, and what Commons says it shows (says): kept as it is in the store.
+const isWikimedia = (address) => URL.canParse(address ?? '') && COMMONS.domains.includes(new URL(address).origin);
 function factsOf(page) {
   const info = page.imageinfo[0];
   return {
     file: nameOf(page),
     ...sized(page),
-    page: info.descriptionurl ?? filePage(nameOf(page)),
+    page: isWikimedia(info.descriptionurl) ? info.descriptionurl : filePage(nameOf(page)),
     ...creditOf(page),
     says: saysOf(page),
   };
 }
 // The address and size of the copy a lesson shows, also for a file looked up with a smaller one (find_photos): the
 // address of a copy has its width in it. A drawing has a copy of any width; a photo none wider than itself.
+function copyOf(info, width) {
+  if (!info.thumburl) return null;
+  const at = info.thumburl.indexOf(`${info.thumbwidth}px-`, info.thumburl.lastIndexOf('/')); // the file's own name may hold a width too
+  if (at < 0) return null;
+  return { ...info, thumburl: `${info.thumburl.slice(0, at)}${width}${info.thumburl.slice(at + String(info.thumbwidth).length)}`, thumbheight: Math.round((info.height * width) / info.width) };
+}
 function sized(page) {
   const info = page.imageinfo[0];
   if (info.thumbwidth === undefined || info.thumbwidth >= COMMONS.width || (info.thumbwidth >= info.width && info.mime !== 'image/svg+xml'))
     return { src: info.thumburl ?? info.url, width: info.thumbwidth ?? info.width ?? null, height: info.thumbheight ?? info.height ?? null };
   const width = info.mime === 'image/svg+xml' ? COMMONS.width : Math.min(COMMONS.width, info.width);
-  const at = info.thumburl.indexOf(`${info.thumbwidth}px-`, info.thumburl.lastIndexOf('/')); // the file's own name may hold a width too
-  const wider = at < 0 ? filePath(nameOf(page)) : `${info.thumburl.slice(0, at)}${width}${info.thumburl.slice(at + String(info.thumbwidth).length)}`;
+  const wider = copyOf(info, width)?.thumburl ?? filePath(nameOf(page));
   return {
     src: width === info.width ? info.url : wider,
     width,
@@ -175,6 +183,8 @@ function pause(res) {
   const ms = /^\d+$/.test(after ?? '') ? after * 1000 : Date.parse(after ?? '') - Date.now();
   return res.status === 429 || res.status === 503 ? Math.max(ms, 0) : NaN;
 }
+// What went wrong with Commons, in words: one that answers that it has too much to do was reached.
+export const trouble = (err) => `${err.busy || err.status === 429 || err.status === 503 ? 'was too busy' : 'could not be reached'} (${err.message})`;
 async function ask(params, by) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
@@ -195,7 +205,7 @@ async function ask(params, by) {
   if (!res.ok) throw Object.assign(new Error(`it answered ${res.status}`), { status: res.status });
   const answer = await res.json();
   // Commons also answers 200 with an error in the body, for example when its search is too busy.
-  if (answer.error) throw new Error(`it answered ${answer.error.code}`);
+  if (answer.error) throw Object.assign(new Error(`it answered ${answer.error.code}`), { busy: /busy/.test(answer.error.code) });
   return answer;
 }
 // What to ask about each file, with the address of a copy of the width given.
@@ -260,12 +270,13 @@ function base64(bytes) {
   return out;
 }
 
+const TOO_BIG = 'it is too big';
 // A photo's small copy, as { data (base64), type }. Throws when there is none to show, with the reason.
 async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
   const src = new URL(thumburl ?? url);
-  if (!COMMONS.domains.includes(src.origin)) throw new Error('it is not on Wikimedia');
+  if (!isWikimedia(src)) throw new Error('it is not on Wikimedia');
   // A file narrower than the width asked for comes as it is, though Commons gives its height as if it were scaled up.
-  if (Math.min(thumbheight, height) > LOOK.height) throw new Error('it is too big');
+  if (Math.min(thumbheight, height) > LOOK.height) throw new Error(TOO_BIG);
   // A redirect could lead anywhere, so none is followed.
   const res = await fetchImpl(src, { headers: HEADERS, redirect: 'manual', signal: AbortSignal.timeout(COMMONS.timeout) });
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
@@ -276,7 +287,7 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
   const bytes = new Uint8Array(LOOK.characters * (3 / 4));
   let size = 0;
   for await (const part of res.body ?? []) {
-    if (size + part.length > bytes.length) throw new Error('it is too big'); // the rest is not fetched
+    if (size + part.length > bytes.length) throw new Error(TOO_BIG); // the rest is not fetched
     bytes.set(part, size);
     size += part.length;
   }
@@ -292,10 +303,10 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
 export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
   const by = asker(fetchImpl);
   const notes = [];
+  const names = [...new Set(files.map(fileName))];
   const lists = []; // { pages, words }: the files named, or what each search found
   if (files.length) {
-    const names = [...new Set(files.map(fileName))];
-    const found = await pagesNamed(names, LOOK.width, by);
+    const found = await pagesNamed(names, names.length > 2 ? LOOK.width : LOOK.close, by);
     for (const name of names) {
       if (!found.get(name)) notes.push(`There is no file "${name}" on Wikimedia Commons.`);
       else if (!isPhoto(found.get(name))) notes.push(`"${name}" on Wikimedia Commons is not a picture a lesson can show.`);
@@ -331,7 +342,12 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
       const { width, height, mime } = page.imageinfo[0];
       const photo = { file: nameOf(page), says: saysOf(page), width, height, moves: mime === 'image/gif', ...creditOf(page), searched: words ?? null, picture: null, without: null };
       try {
-        photo.picture = await smallCopy(page.imageinfo[0], fetchImpl);
+        const info = page.imageinfo[0];
+        photo.picture = await smallCopy(info, fetchImpl).catch((err) => {
+          const smaller = !words && names.length < 3 && copyOf(info, LOOK.width);
+          if (!smaller || err.message !== TOO_BIG) throw err;
+          return smallCopy(smaller, fetchImpl);
+        });
       } catch (err) {
         photo.without = err.message;
       }
@@ -379,9 +395,10 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, 
     await keep(store, [...pages.keys()].map((name) => [name, found.get(name)]).filter(([, facts]) => facts.file));
   } catch (err) {
     reached = false;
-    notes.push(`Wikimedia Commons could not be reached (${err.message}), so ${unknown.length === names.length ? 'the named photos' : unknown.map((n) => `"${n}"`).join(', ')} are shown unchecked, with a link to where their author and licence are, and photos asked for by search are left out.`);
+    notes.push(`Wikimedia Commons ${trouble(err)}, so ${unknown.length === names.length ? 'the named photos' : unknown.map((n) => `"${n}"`).join(', ')} are shown unchecked, with a link to where their author and licence are, and photos asked for by search are left out.`);
   }
 
+  const searches = new Map(); // words -> what Commons has for them: the same words are asked for once
   for (const [key, image, place] of refs) {
     if (image.file) {
       const name = fileName(image.file);
@@ -397,7 +414,11 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, 
     }
     if (!reached) continue;
     try {
-      const [best] = await picturesFor(image.search, { width: COMMONS.width, first: 8 }, by);
+      if (!searches.has(image.search)) {
+        if (searches.size === COMMONS.searches) throw new Error(`a lesson has ${COMMONS.searches} searches at most: name the files`);
+        searches.set(image.search, await picturesFor(image.search, { width: COMMONS.width, first: 8 }, by));
+      }
+      const [best] = searches.get(image.search);
       if (best) {
         use(key, place, factsOf(best), image);
         media[key].searched = image.search;

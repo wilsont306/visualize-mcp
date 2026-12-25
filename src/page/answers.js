@@ -371,13 +371,17 @@ const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc
 // A fraction is a number, too: "1/2" is 0.5, and "1 1/2" 1.5. But not one the question gives, which it asks to work out
 // ("What is 1/2 as a decimal?", "Divide 7 by 2"), nor one that is a whole number: "12/4" is a sum still to do.
 function divided(t, question) {
+  // And so is a power of ten alone: "10^3" for 1000.
+  const [power, minus, n] = t.match(/^(-?)10\^([-+]?\d{1,2})(?![\d.,^])/) ?? [];
+  if (power && !raised(question).includes(`10^${n}`)) return `${minus}1e${n}${t.slice(power.length)}`;
   const [all, sign, whole = 0, a, b] = t.match(/^([-+]? ?)(?:(\d+) )?(\d+) ?\/ ?(\d+)(?![\d.,/])/) ?? [];
   if (!all || !(+b) || a % b === 0 || new RegExp(`(?<!\\d)${a}(?!\\d)\\D{1,16}(?<!\\d)${b}(?!\\d)`).test(spelled(question))) return t;
   return `${sign}${+whole + a / b}${t.slice(all.length)}`;
 }
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
-// to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing.
+// to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing
+// ("20 comparisons"), but a sign or a lone letter does: "5x" is not 5.
 export function readNumber(text, { unit = '', question = '' } = {}) {
   const typed = divided(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
@@ -388,12 +392,20 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
     const own = unitOf(thing);
-    if (own === null ? /\d/.test(thing) : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
+    if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
   }
   return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
 }
-// A fraction typed for a rounded answer, "1/3" for 0.33, is the more exact of the two.
-export const roundsTo = (typed, given, answer) => /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(String(answer).match(/\.(\d+)$/)?.[1].length ?? 0) === String(answer) && !Number.isInteger(answer);
+// Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
+export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+// Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
+// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two.
+export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
+  if (isNear(given, answer, tolerance)) return true;
+  if (/[%％٪]/.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
+  const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
+  return decimals > 0 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
+}
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
 

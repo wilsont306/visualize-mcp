@@ -129,7 +129,7 @@ test('a noun for a deed is named with a verb to say it with; the same noun for a
 });
 
 test('an everyday word is known in its forms, and a word some course teaches is not one', () => {
-  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas']) assert.ok(everyday(w), w);
+  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve']) assert.ok(everyday(w), w);
   for (const w of ['atom', 'cell', 'molecule', 'electron', 'pivot', 'index', 'mutable', 'variable', 'function', 'vesicle', 'membrane', 'integral', 'photosynthesis', 'enzyme', 'recursion', 'commutator', 'velocity', 'catalyst', 'subjunctive', 'ion']) assert.ok(!everyday(w), w);
   for (const w of EVERYDAY) assert.match(w, /^[a-z]+$/, 'the list is words, in lower case');
 });
@@ -206,12 +206,15 @@ test('a sentence ends where its own language ends it, with a space after it or n
   assert.deepEqual(whys(notes(`${Array(LONG + 1).fill('पौधे').join(' ')}। वे पानी लेते हैं।`)), [`${LONG + 1} words in one go: make it two sentences`], 'one that is long is still named');
 });
 
-test('a word that comes too early is no reason to send the whole lesson again', () => {
+test('a word that comes too early, or a few hard sentences, are no reason to send the whole lesson again', () => {
   const early = notes('Hydroxide comes from the left. Then hydroxide pushes the ball, and that is the end of it.');
   const [head, line] = plainNotes(early, brief(CHEMISTRY));
   assert.match(head, /don't send it again/);
   assert.match(line, /"Hydroxide" comes before what it is/);
-  assert.match(plainNotes({ ...early, blocks: [...early.blocks, ...notes(LONG_ONE).blocks] }, brief(CHEMISTRY))[0], /call teach once more/);
+  // One to three hard sentences are for the next lesson too: a new round is for many, and not once they have begun.
+  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief())[0];
+  for (const n of [1, 3]) assert.match(some(n), /don't send it again for this.*next time write so/);
+  assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
 
 test('reading a lesson for hard sentences costs little beside checking it', () => {
@@ -269,6 +272,7 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     const { structuredContent } = await client.callTool({ name: 'save_research', arguments: QUICK.research });
     const lesson = copy(QUICK.lesson);
     lesson.blocks.find((b) => b.type === 'note').text = LONG_ONE;
+    lesson.blocks.find((b) => b.type === 'practice').problems[0].solution = [LONG_ONE, `So: ${LONG_ONE}`, `Then: ${LONG_ONE}`];
     const taught = await client.callTool({ name: 'teach', arguments: { research: structuredContent.research, lesson } });
     assert.notEqual(taught.isError, true, 'the lesson is shown');
     assert.deepEqual(taught.structuredContent.lesson, lesson);
@@ -282,7 +286,6 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     const said = plainNotes(hard, brief());
     assert.equal(said.length, 10);
     assert.equal(said.at(-1), '- and 4 more like these.');
-    assert.match(plainNotes(notes(LONG_ONE), brief())[0], /Say this again/);
 
     const problems = [{ kind: 'number', q: 'How many?', answer: 1, solution: [LONG_ONE], hint: LONG_ONE }];
     const practised = await client.callTool({ name: 'practice', arguments: { research: structuredContent.research, problems, sources: [1] } });
@@ -327,4 +330,14 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
 
 test('the lessons built here are ones the server takes', () => {
   assert.deepEqual(checkLesson(notes(...PLAIN)), []);
+});
+
+test('a word that names a part of the student’s own notes is theirs already', () => {
+  const lesson = notes('Osmosis starts here. Then osmosis pushes water in, and that is the end of it.');
+  const source = { id: 1, title: 'Osmosis in short', part: 'page 1', type: 'notes', note: 'x' };
+  assert.equal(whysOf(lesson, [{ ...source, url: 'https://example.org/a' }]).length, 1);
+  assert.deepEqual(whysOf(lesson, [source]), []);
+  function whysOf(l, sources) {
+    return hardSentences(l, { ...brief('Osmosis moves water.'), sources });
+  }
 });

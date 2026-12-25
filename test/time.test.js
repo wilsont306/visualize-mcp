@@ -76,8 +76,8 @@ test('the time is said in steps that grow, never more than a tenth too short', (
 
 test('teach says when a lesson takes longer than about ten minutes, or than the student has, and where the time goes', async () => {
   const taught = async (ex, minutes) => {
-    const { data, text } = await call('save_research', { ...ex.research, ...(minutes ? { minutes } : {}) });
-    assert.match(text, minutes ? /Keep it to 5 minutes\./ : /Keep it to about ten minutes\./);
+    const { data, text } = await call('save_research', { ...ex.research, minutes });
+    assert.match(text, minutes < 8 ? /Keep it to 5 minutes\./ : /Keep it to about (ten minutes|fifteen minutes, since it covers what they gave you)\. In minutes: the opening/);
     const r = await call('teach', { research: data.research, lesson: ex.lesson });
     assert.equal(r.refused, false, r.text);
     return r.text.split('\n').filter((l) => /^It takes about/.test(l));
@@ -86,6 +86,12 @@ test('teach says when a lesson takes longer than about ten minutes, or than the 
   const [long, ...more] = await taught(PY);
   assert.deepEqual(more, []);
   assert.match(long, /^It takes about 20 min, more than the ten or so a lesson should take\. Unless they have begun, cut it and send it again: .* Most of the time goes to "practice" \(about 6 min\), "check" \(about 3 min\), "\w+" \(about 2 min\)\.$/);
+  // Both longer examples are for a student who has the time, and one on the student's own notes may take fifteen.
+  for (const ex of [PY, await load('balisong-y2k'), await load('photosynthesis-notes')]) assert.deepEqual(await taught(ex, ex.research.minutes), [], ex.lesson.topic);
+  const quarter = { ...PY.lesson, blocks: [...PY.lesson.blocks.slice(0, 9), PY.lesson.blocks.at(-1)] };
+  assert.ok(Math.abs(secondsOf(quarter).all / 60 - 14) < 1.5, `${secondsOf(quarter).all / 60}`);
+  assert.match(timeNote(quarter, { sources: [{ url: 'https://a.org' }] }), /more than the ten or so a lesson should take/);
+  assert.equal(timeNote(quarter, { sources: [{ type: 'notes', part: 'page 1' }] }), null);
   const [short] = await taught(QUICK, 5);
   assert.match(short, /^It takes about 12 min, more than the 5 they have\. /);
   assert.equal(timeNote({ goal: 'x', blocks: PY.lesson.blocks.slice(0, 2) }), null);

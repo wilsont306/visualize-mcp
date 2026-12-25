@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, roundsTo, holdsOne, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -55,8 +55,13 @@ test('a number may be typed as a fraction, but not as the sum the question sets,
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed, { unit: 'kg' }), value, typed);
   for (const [typed, question] of [['12/4', 'How many each?'], ['1/2', 'What is 1/2 as a decimal?'], ['1/2', 'What is ½ as a decimal?'], ['7/2', 'Divide 7 by 2.'], ['7/2', 'What is 7 ÷ 2?']]) assert.ok(Number.isNaN(readNumber(typed, { question })), `${typed}: ${question}`);
   assert.equal(readNumber('7/2', { question: 'A rope of 14 m is cut into 4. How long is a piece?' }), 3.5);
-  assert.ok(roundsTo('1/3', 1 / 3, 0.33));
-  for (const [typed, given, answer] of [['0.334', 0.334, 0.33], ['2/5', 0.4, 0.33], ['1/3', 1 / 3, 0], ['0.334 km/h', 0.334, 0.33]]) assert.ok(!roundsTo(typed, given, answer), typed);
+  const powers = { '10^3': 1000, '10³': 1000, '10^-3': 0.001, '3 x 10^5': 3e5, '- 8': -8, '2/4': 0.5, '7/64': 0.109375 };
+  for (const [typed, value] of Object.entries(powers)) assert.equal(readNumber(typed), value, typed);
+  for (const typed of ['5x', '5 π', '5+', '2^3', '5 = x']) assert.ok(Number.isNaN(readNumber(typed)), typed);
+  assert.ok(Number.isNaN(readNumber('10^3', { question: 'What is 10³?' })));
+  const right = (typed, q) => isRightNumber(typed, readNumber(typed, { unit: q.unit, question: q.q }), q);
+  for (const [typed, q] of [['1/3', { answer: 0.33 }], ['50 %', { answer: 0.5 }], ['50%', { answer: 50, unit: '%' }], ['50%', { answer: 50, q: 'How big is it, in percent?' }], ['0.4', { answer: 0.33, tolerance: 0.1 }]]) assert.ok(right(typed, q), typed);
+  for (const [typed, q] of [['0.334', { answer: 0.33 }], ['2/5', { answer: 0.33 }], ['1/3', { answer: 0 }], ['0.334 km/h', { answer: 0.33 }], ['2/4', { answer: 2 }], ['50%', { answer: 0.5, unit: '%' }]]) assert.ok(!right(typed, q), typed);
 });
 
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {

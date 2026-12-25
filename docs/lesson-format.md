@@ -34,7 +34,7 @@ A text is at most 500 characters, and the topic, a title or a prerequisite at mo
 
 The page names such a source in words and with no link, before the others: "Your notes, page 3 · Source 5" under a step, and "Your notes, page 3" with the part's title in the recap's list. Two headings of one page may be two sources with the same `part`: a step names the page once, and their titles tell them apart in the list and in `teach`'s reply. An `algorithm`, `rig` or `footage` block takes no `sources`, so the block before it says which part it shows, and cites that part. A picture on the student's own pages can't be shown, since the page can't get at it: the lesson draws what matters in it as a diagram.
 
-Of the material, only what stands in the brief is kept: its facts in short and its exercises, for 30 days, on the student's own computer, or on a hosted server under an id nobody can guess. The reply to `save_research` says so in a line. A server on the student's own computer also writes each lesson there, as a page in a private temporary folder.
+Of the material, only what stands in the brief is kept: its facts in short and its exercises, for 30 days, on the student's own computer, or on a hosted server under an id nobody can guess. The reply to `save_research` says so in a line. A server on the student's own computer also writes each lesson there, as a page in a private temporary folder, and keeps it as long. What is past its days is deleted when the server starts, and once a day while it runs.
 
 ## Lesson (`teach`)
 

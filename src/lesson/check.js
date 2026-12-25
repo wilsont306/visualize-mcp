@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
-import { sameText } from '../page/answers.js';
+import { sameText, isNear } from '../page/answers.js';
 import { checkWords } from '../scene/words.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
@@ -146,7 +146,7 @@ export function lessonNotes(lesson) {
   if (told) notes.push(`The photo's "alt" on ${told} says the right answer, and it is read out and stands in for a photo that does not load. Next time say what can be seen without naming it.`);
   // How long an option is for the student: the page shows code without its backticks.
   const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
-  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) * 1.2 <= seen(q.options[q.answer]))).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
   // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
@@ -178,21 +178,21 @@ const reads = (l, answers) => answers.some((a) => typeof a === 'string' && same(
 // thousand pairs, and has a server for itself meanwhile: so each pair is compared once, and only so many are compared in
 // full, which are more than any lesson has that was not made for it. After them, two texts are the same letter for letter.
 const COMPARED = 200;
-let compared = { left: 0, letters: new Map(), pairs: new Map() };
-const compareAfresh = () => (compared = { left: COMPARED, letters: new Map(), pairs: new Map() });
+let compared = { left: 0, pairs: new Map() };
+const compareAfresh = () => (compared = { left: COMPARED, pairs: new Map() });
 function same(a, b) {
   if (a === b) return a.trim() !== '';
   if (Math.max(a.length, b.length) > LIMITS.short) return false;
-  const [x, y] = [a, b].map((t) => {
-    if (!compared.letters.has(t)) compared.letters.set(t, letters(t));
-    return compared.letters.get(t);
-  });
-  // All signs, or, with a number each, a time: "18:00", "6 pm".
-  const maySay = (x === '' && y === '') || (/\d/.test(x) && /\d/.test(y) && /[ap]m$|:/i.test(a + b));
-  if (!alike(x, y) && !maySay) return false;
-  const pair = JSON.stringify([a, b]);
-  if (!compared.pairs.has(pair)) compared.pairs.set(pair, compared.left-- > 0 && sameText(a, b));
-  return compared.pairs.get(pair);
+  let known = compared.pairs.get(a);
+  if (known === undefined) compared.pairs.set(a, (known = new Map()));
+  let answer = known.get(b);
+  if (answer === undefined) known.set(b, (answer = mayBeSame(a, b) && compared.left-- > 0 && sameText(a, b)));
+  return answer;
+}
+// They end alike, or are all signs, or have a number each and may be a time: "18:00", "6 pm".
+function mayBeSame(a, b) {
+  const [x, y] = [letters(a), letters(b)];
+  return alike(x, y) || (x === '' && y === '') || (/\d/.test(x) && /\d/.test(y) && /[ap]m$|:/i.test(a + b));
 }
 // Whether a text has all the words of another in a row, but for a leading article.
 const spaced = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
@@ -741,8 +741,7 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
       // As the page marks a number (typedView, in page/lesson.js).
-      const same = (a, b) => Math.abs(a - b) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(b));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) }));
     }
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);

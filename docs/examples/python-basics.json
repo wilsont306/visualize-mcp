@@ -2,6 +2,7 @@
   "research": {
     "topic": "Python first steps: numbers, strings, lists and for loops",
     "kind": "concept",
+    "minutes": 20,
     "summary": "Python's basic values are numbers and strings, and the most versatile container is the list. Strings and lists are indexed from 0 and sliced with the start included and the end excluded. Lists can change; strings cannot. Assigning a list to a second name does not copy it. A for loop runs its body once for each item of a sequence, and range() makes the sequence of numbers to loop over, never including its end point.",
     "sources": [
       {

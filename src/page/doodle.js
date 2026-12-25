@@ -567,8 +567,12 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
       if (small >= best.cost || (best.at && work.done > MOST)) return;
       if (!size.names) {
         Object.assign(size, { across: w * S, down: h * S, slack: room - w * S, tall: height, line: type.line, rows, solid });
-        size.names = names.map((n) => {
-          const own = placeIn(n, plan.inked, S);
+        const owns = names.map((n) => placeIn(n, plan.inked, S));
+        size.names = names.map((n, i) => {
+          // Those asked to one side are in their shapes only when all of them are, and their shapes are of one size: under
+          // the bars of a chart they are its axis, and in the bars that have room they would read as values.
+          const apart = n.side && !n.number && names.some((m, k) => m.side === n.side && (!owns[k] || (m !== n && !n.like.has(m.on))));
+          const own = apart ? null : owns[i];
           return { ...n, own, places: [...(own ? [own] : []), ...placesBy(n, plan.inked, size)] };
         });
         // Each in its best place, whatever the others do, would cost this much.

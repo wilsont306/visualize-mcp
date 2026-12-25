@@ -797,7 +797,8 @@ stands higher in the picture than the level it has.
   puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
   may add about a quarter.
 - A label stands in its own shape where its words fit, with no line, and hatching stops behind it: the number in a tree's
-  circle, the name in a box. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
+  circle, the name in a box. Labels a lesson asks to one side do so only when all of them fit and their shapes are of one
+  size. Else all go to that side: under the bars of a chart they are its axis, and in a bar one would read as its value. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
 - A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
   be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge

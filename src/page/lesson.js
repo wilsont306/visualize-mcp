@@ -23,7 +23,7 @@ import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, isAccepted, readNumber, roundsTo, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1007,9 +1007,11 @@ export function start() {
   // The lesson's own words, for a model whose parts they tell apart ("gear a", "gear b").
   const saidOf = () => JSON.stringify(lesson.blocks).replaceAll('\\n', ' ');
   // What a rig's parts are called, in its picture and its key: the label on the shape of the same id in a diagram, the
-  // steps' own diagram first, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
+  // steps' own diagram, without an aside in brackets ("safe handle (on the back of the blade)" is the safe handle).
   function partNames(rb, diagramId) {
-    const labels = [diagrams.get(diagramId), ...diagrams.values()].flatMap((d) => d?.labels ?? []);
+    // A model on a card of its own takes the names from the steps that play it.
+    const own = diagramId ?? lesson.blocks.find((x) => x.type === 'steps' && x.diagram && x.items.some((s) => s.rig === rb.id))?.diagram;
+    const labels = diagrams.get(own)?.labels ?? [];
     const names = {};
     for (const p of rb.parts) {
       const text = labels.find((l) => l.on === p.id)?.text;
@@ -1481,7 +1483,7 @@ export function start() {
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
     // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
     // by the same rule (lesson/check.js).
-    const same = number ? (x, a) => Math.abs(x - a) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(a)) : sameText;
+    const same = number ? (x, a) => isNear(x, a, q.tolerance) : sameText;
     const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
     const v = {
       q: q.q,
@@ -1498,7 +1500,7 @@ export function start() {
         const given = number ? read(said) : said;
         const count = number ? given : countOnly(said, q.q);
         const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const right = number ? is(q.answer) || roundsTo(said, given, q.answer) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
+        const right = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
         return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => is(w.answer))?.why) || '' };
       },
       mark: typed.mark,
@@ -1984,7 +1986,7 @@ export function start() {
       return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' ? btn('More problems like these') : null;
-    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${brief.topic}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
+    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
       const q = list[j];

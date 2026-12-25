@@ -120,20 +120,26 @@ export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1
 // What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
 // the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
 const TEN = 10;
+// One on the student's own material covers all of it, in its order: two halves would teach it worse than five more minutes.
+export const OWN = 15;
+// One who says they have longer may have it, up to LONGEST: no one takes in more in one go.
+const LONGEST = 25;
 // The least a lesson can be cut to: the opening, a note, a question and the recap take about four minutes.
 export const SHORTEST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
-export function timeNote(lesson, { minutes, references } = {}) {
+export function timeNote(lesson, { minutes, references, sources = [] } = {}) {
   const { all, steps } = secondsOf(lesson, references);
   const said = minutesSaid(all);
   const few = isFew(minutes);
-  if (all <= (few ? Math.max(minutes, SHORTEST) : TEN) * 60 * 1.25) return null; // about as long is near enough
+  const usual = sources.some((s) => !s.url) ? OWN : TEN; // what the student gave has no address
+  const most = few ? Math.max(minutes, SHORTEST) : Math.max(usual, Math.min(minutes ?? 0, LONGEST));
+  if (all <= most * 60 * 1.25) return null; // about as long is near enough
   const longest = lesson.blocks
     .filter(isStep)
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
-  return `It takes about ${said} min, more than the ${few ? `${minutes} they have` : 'ten or so a lesson should take'}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+  return `It takes about ${said} min, more than the ${most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
 }

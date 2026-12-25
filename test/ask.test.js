@@ -94,10 +94,11 @@ test('teach asks for them: its description in a sentence, and its input schema o
     assert.match(teach.description, /^- Add "ask" to the blocks where a curious student would wonder something: up to 2 questions\b.*not every block needs one\.$/m);
     const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
     assert.equal(blocks.length, 12);
+    assert.match(blocks[0].properties.ask.description, /Up to 2 questions .* at most 120 characters each/);
     for (const block of blocks) {
       const { ask } = block.properties;
       assert.equal(ask?.type, 'array', `a ${block.properties.type.const} block takes "ask"`);
-      assert.match(ask.description, /Up to 2 questions .* at most 120 characters each/);
+      assert.deepEqual([ask.maxItems, ask.items.maxLength], [2, 120]);
       assert.ok(!block.required.includes('ask'), 'and does not need it');
     }
     const l = copy(QUICK.lesson);

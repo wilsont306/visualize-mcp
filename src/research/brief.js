@@ -38,6 +38,7 @@ export const BRIEF_LIMITS = {
   prerequisites: [0, 10],
   text: 500,
   short: 160,
+  url: 2000, // a page's address
   part: 60, // where in the student's own material: "page 3"
   name: 32, // a reference's id
 };
@@ -149,6 +150,7 @@ export function checkBrief(brief) {
       else if (!SOURCE_TYPES.includes(s.type)) bad(`${at}.type`, `must be one of ${SOURCE_TYPES.join(', ')}`);
       else if (s.part) bad(`${at}.part`, `must be left out: it is for what the student gave you (${OWN_TYPES.join(', ')})`);
       const d = typeof s.url === 'string' && /^https?:\/\//.test(s.url) ? domainOf(s.url) : null;
+      if (d && s.url.length > L.url) bad(`${at}.url`, `must be at most ${L.url} characters, not ${s.url.length}`);
       if (!d) bad(`${at}.url`, 'must be the full http(s) address of the page');
       else domains.add(d);
     });

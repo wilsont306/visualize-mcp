@@ -102,7 +102,7 @@ test('when Commons cannot be reached, named photos are shown unchecked and searc
   const { lesson } = await example('balisong-y2k');
   const { media, problems, notes } = await findPhotos(withPhotos(lesson), { fetch: commons({ status: 429 }).fetch });
   assert.deepEqual(problems, []);
-  assert.match(notes.join(), /could not be reached \(it answered 429\)/);
+  assert.match(notes.join(), /was too busy \(it answered 429\)/);
   assert.deepEqual(Object.keys(media), ['lesson']);
   assert.equal(media.lesson.src, filePath('Balisong closed.jpg'));
   assert.equal(media.lesson.unchecked, true);
