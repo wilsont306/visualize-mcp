@@ -82,7 +82,7 @@ const crisp = async (page) => {
 function check(name, { three = true, sizes: [size], ...options }, run) {
   test(name, async () => {
     const context = await (three ? solid : flat).newContext({ viewport: box(size), ...options }), page = await context.newPage(), trouble = []; context.setDefaultTimeout(three ? 40000 : 5000); await context.addInitScript({ content: `(${watch})(); window.clashes = ${clashes};` });
-    page.on('pageerror', (error) => trouble.push(error.message)); page.on('response', (response) => { if (response.status() >= 400) trouble.push(`${response.status()} for ${response.url()}`); });
+    page.on('pageerror', (error) => trouble.push(error.message)); page.on('request', (request) => { if (/\/hero\/book\/.*\.js$/.test(request.url())) trouble.push(`only tools/book.mjs needs ${request.url()}`); }); page.on('response', (response) => { if (response.status() >= 400) trouble.push(`${response.status()} for ${response.url()}`); });
     page.on('console', (message) => { if (['error', 'warning'].includes(message.type()) && !(three ? /GPU stall/ : /WebGL/).test(message.text())) trouble.push(message.text()); });
     let failed; try { await page.goto(site.address); await run(page); } catch (error) { failed = error; }
     await context.close(); assert.deepEqual(trouble, []); if (failed) throw failed;   // the trouble first, since it is often why the rest failed
