@@ -14,6 +14,7 @@ const END = 4; // a dot stands at least so many cells from the end of something 
 const FINE = 13; // a thing less than so many pixels wide and high is lost under a dot
 const SPOIL = 36; // what it costs a line to run over such a thing, in pixels of its own length
 const LAST = 12000; // what a place costs that is only taken when another dot lies on the better one
+const COVERED = 0.65; // a copy behind the cut with less room for its word than this share of what another has is half covered
 const LETTERS = 'ABCDEFGH';
 export const BEND = 9; // a line runs straight on from its name for so long, then to its part
 const ROW = 28; // two letters above each other don't touch
@@ -189,7 +190,8 @@ function fits(text, mine, who, W, { n, x, y, x0, x1, y0, y1 }, clear) {
   return null;
 }
 /** Words printed on the parts themselves, at every moment: a row's all in one size, that of the copies in front. The others show theirs
- *  where there is room for it, so it doesn't matter that some stand behind. small: the parts whose word doesn't fit. */
+ *  where there is room for it, so it doesn't matter that some stand behind. Nor does it when something covers a copy behind the cut.
+ *  small: the parts whose word doesn't fit. */
 export function prints(seen) {
   const small = new Set();
   const at = seen.map((s) => {
@@ -205,13 +207,15 @@ export function prints(seen) {
         const room = (sizes[side] ??= extents(s[side], s.W, s.pieces.length))[i + 1];
         return fits(g.print, i + 1, s[side], s.W, room, clear) ?? fits(g.print, i + 1, s[side], s.W, room, () => true);
       };
-      return [{ id: g.id, text: g.print, behind: further(g), page: place('page'), solid: place('flat') ?? place('solid') }];
+      return [{ id: g.id, text: g.print, behind: further(g), rear: g.rear, page: place('page'), solid: place('flat') ?? place('solid') }];
     });
     for (const id of new Set(out.map((w) => w.id))) {
       const row = out.filter((w) => w.id === id);
       const front = row.filter((w) => !w.behind);
-      if (front.some((w) => !w.page || !w.solid)) small.add(id);
-      const size = Math.min(...front.flatMap((w) => [w.page, w.solid].filter(Boolean).map((p) => p[2])));
+      if (front.some((w) => !w.rear && (!w.page || !w.solid))) small.add(id);
+      const room = front.flatMap((w) => [w.page, w.solid].filter(Boolean).map((p) => ({ size: p[2], rear: w.rear })));
+      const most = Math.max(...room.map((r) => r.size));
+      const size = Math.min(...room.filter((r) => !r.rear || r.size > COVERED * most).map((r) => r.size));
       for (const w of row)
         for (const side of ['page', 'solid']) {
           if (w[side]?.[2] < size) w[side] = null;
@@ -220,6 +224,8 @@ export function prints(seen) {
     }
     return out;
   });
+  const fit = new Set(at.flat().flatMap((w) => (w.page || w.solid ? [w.id] : [])));
+  for (const { id } of at.flat()) if (!fit.has(id)) small.add(id);
   return { at: at.map((l) => l.filter((w) => !small.has(w.id))), small };
 }
 
@@ -232,7 +238,7 @@ function isThere(pieces, v, mine, [x, y]) {
   return who.reduce((sum, w) => sum + mine[w], 0) > who.length / 6;
 }
 /** Where the lines can point: for every named part, at every moment, on the page and in 3D. */
-function points(m, v, seen, words) {
+function* points(m, v, seen, words) {
   const free = (got, s, side) => {
     const out = got.out.filter((q) => words[s].every(({ text, [side]: w }) => !w || Math.abs(q[0] - w[0]) > w[2] * text.length * 0.3 + 5 || Math.abs(q[1] - w[1]) > w[2] * 0.5 + 4));
     return out.length ? { ...got, out } : got;
@@ -252,37 +258,39 @@ function points(m, v, seen, words) {
   };
   const by = letters(m);
   const fine = []; // the page dot by dot, at the moments where that is asked for
-  return m.scene.parts
-    .filter((p) => by.has(p.id))
-    .map((p) => {
-      const when = seen.map((s, n) => {
-        const there = s.pieces.filter((g) => g.id === p.id && present(g));
-        if (!there.length) return null;
-        if (inked(p)) {
-          const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...pointAlong(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
-          return { page: both, solid: both, both: both.out };
+  const out = [];
+  for (const p of m.scene.parts) {
+    if (!by.has(p.id)) continue;
+    yield;
+    const when = seen.map((s, n) => {
+      const there = s.pieces.filter((g) => g.id === p.id && present(g));
+      if (!there.length) return null;
+      if (inked(p)) {
+        const both = { most: 4, out: there.flatMap((g) => [0.3, 0.4, 0.5, 0.6].map((t) => [...pointAlong(g.run.map(([x, y]) => v.px(x, y)), t), 3])) };
+        return { page: both, solid: both, both: both.out };
+      }
+      const page = middles(free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page'), s, 'page');
+      if (!page.most) {
+        // Thinner than a cell, and perhaps still to be seen. If not, nothing points at it at this moment.
+        fine[n] ??= flatWho(s.pieces, v);
+        const dots = [];
+        fine[n].forEach((w, o) => page.mine[w] && dots.push(o));
+        if (dots.length) {
+          const o = dots[dots.length >> 1];
+          page.out = [[(o % v.W) + 0.5, Math.floor(o / v.W) + 0.5, 1]];
+          page.most = 1;
         }
-        const page = middles(free(own(s.pieces, p.id, s.page, s.W, s.H), n, 'page'), s, 'page');
-        if (!page.most) {
-          // Thinner than a cell, and perhaps still to be seen. If not, nothing points at it at this moment.
-          fine[n] ??= flatWho(s.pieces, v);
-          const dots = [];
-          fine[n].forEach((w, o) => page.mine[w] && dots.push(o));
-          if (dots.length) {
-            const o = dots[dots.length >> 1];
-            page.out = [[(o % v.W) + 0.5, Math.floor(o / v.W) + 0.5, 1]];
-            page.most = 1;
-          }
-        }
-        const solid = middles(free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid'), s, 'solid');
-        // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the one turns into the other.
-        const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
-        return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
-      });
-      // A hair of something that is larger at another moment: it is not there yet, or no longer, and has no name now.
-      if (when.some((w) => w?.page.most && !w.hair)) for (const w of when) if (w?.hair) [w.page, w.both] = [{ ...w.page, most: 0, out: [] }, []];
-      return { p, when, first: when.findIndex((w) => w?.page.most) };
+      }
+      const solid = middles(free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid'), s, 'solid');
+      // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the one turns into the other.
+      const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
+      return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
     });
+    // A hair of something that is larger at another moment: it is not there yet, or no longer, and has no name now.
+    if (when.some((w) => w?.page.most && !w.hair)) for (const w of when) if (w?.hair) [w.page, w.both] = [{ ...w.page, most: 0, out: [] }, []];
+    out.push({ p, when, first: when.findIndex((w) => w?.page.most) });
+  }
+  return out;
 }
 /** The line of a name, straight on from its end and then to its part, and the dot there, if any. way: 1 to the left, -1 to the right, 0 not
  *  at all. to: a place from above. At something fine it ends at the edge and has no dot, which would hide it. */
@@ -297,7 +305,7 @@ export function lead([a, b], way, [x, y, , , far]) {
 const rowOf = (tall) => Math.max(ROW, 7 + 17 * tall);
 /** tall: how many lines each name takes. small: only letters stand here, the names are a list under the picture. */
 function* put(m, v, seen, words, { small, rim, tall }) {
-  const info = points(m, v, seen, words);
+  const info = yield* points(m, v, seen, words);
   const shown = info.filter((i) => i.first >= 0);
   const n = shown.length;
   const high = shown.map((i) => (small ? ROW : rowOf(tall.get(i.p.id))));

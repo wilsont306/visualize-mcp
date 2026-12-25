@@ -1640,6 +1640,34 @@ test('in the whole lesson each picture has its own answer, and is drawn once the
   });
 });
 
+test('a picture is built while the student is on a card before it, so that the press that opens it has none of that to do', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [note('before'), block('roman-bath')] }, async ({ frame }) => {
+    // How much is worked out is seen by how often the page asks for a distance: a slow machine doesn't change that.
+    await frame.evaluate(() => {
+      const { hypot } = Math;
+      window.asked = 0;
+      Math.hypot = (...sides) => {
+        window.asked++;
+        return hypot(...sides);
+      };
+    });
+    const rest = () => frame.evaluate(async () => {
+      const before = window.asked;
+      await new Promise((go) => setTimeout(go, 500));
+      return window.asked - before;
+    });
+    await until(rest, (more) => more === 0, 'the picture to be built');
+    const pressed = await frame.evaluate(() => {
+      const before = window.asked;
+      document.querySelector('.step[data-state="now"] [data-primary]').click();
+      return window.asked - before;
+    });
+    assert.equal(await now(frame).getAttribute('id'), 'step-roman-bath');
+    assert.ok(pressed < 200, `the press asked for ${pressed} distances`);
+    assert.deepEqual((await at(frame, 0)).letters, wordsOf('roman-bath').letters(0));
+  });
+});
+
 test('what the student asks about a picture has the parts by name', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ frame, seen }) => {
     const { guess } = PICTURES.lock;

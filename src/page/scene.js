@@ -4,7 +4,7 @@
 // What a picture shows is worked out in src/scene/; the question round it is in lesson.js.
 import { drawing, growing, printing, rgb as channels } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
-import { inked, model, modelling, whole } from '../scene/model.js';
+import { inked, modelling, whole } from '../scene/model.js';
 import { CELL, frame, lead as leading, placing } from '../scene/names.js';
 import { itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
@@ -82,8 +82,8 @@ function alone(work) {
   return work;
 }
 /** Runs long work in pieces. Gives { value, took }: what came of it and its milliseconds; or nothing in it, once it is no longer wanted.
- *  waits: it gives way to what needs to be alone. */
-async function inPieces(make, wanted, waits = false) {
+ *  after(): what it gives way to. */
+async function inPieces(make, wanted, after = null) {
   if (!wanted()) return {}; // then what it would be made from can be gone too: the picture has another size
   const work = make();
   let took = 0;
@@ -94,7 +94,7 @@ async function inPieces(make, wanted, waits = false) {
     took += performance.now() - from;
     if (step.done) return { value: step.value, took };
     await pause();
-    if (waits) await still;
+    if (after) await after();
   }
   work.return();
   return {};
@@ -102,9 +102,29 @@ async function inPieces(make, wanted, waits = false) {
 let queue = Promise.resolve();
 /** The same in its turn, after what the other pictures are drawing. */
 function inTurn(make, wanted) {
-  const mine = queue.then(() => inPieces(make, wanted, true));
+  const mine = queue.then(() => inPieces(make, wanted, () => still));
   queue = mine.catch(() => {}); // a fault is its own picture's: the next one is drawn all the same
   return mine;
+}
+
+const models = new WeakMap(); // of each picture { work, m }: what builds its model, and the model once that is over
+const building = (given) => models.get(given) ?? models.set(given, { work: modelling(given) }).get(given);
+/** The model of a picture. What isn't built yet is built at once. */
+function modelOf(given) {
+  const it = building(given);
+  return (it.m ??= whole(it.work));
+}
+let ahead = null; // the pictures of the lesson that is open
+/** Builds the models of a lesson's pictures one after another while nothing else is drawn, so that no card has to wait for its own. */
+export async function buildAhead(pictures) {
+  ahead = pictures;
+  await painted();
+  for (const given of pictures) {
+    const it = building(given);
+    const { value } = await inPieces(() => it.work, () => ahead === pictures && !it.m, () => queue.then(() => still)).catch(() => ({})); // a fault is told by its card
+    if (value) it.m = value;
+    else if (!it.m) models.delete(given); // the work on it is over: whoever needs it begins again
+  }
 }
 
 /** A movement of so many milliseconds. each(t), from 0 to 1, draws it; false ends it. */
@@ -147,7 +167,7 @@ function between(a, b, t) {
  * null, back. onFault(error): it can't be drawn, and from then on it does nothing.
  */
 export function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
-  const m = model(given);
+  const m = modelOf(given);
   let fine = null; // the same with more points on its curves, for the drawings from near
   const ground = svg('svg', { class: 'scene-ground' });
   // The two sides: the page, and the thing in 3D. Each lies there drawn, and only the one that shows is seen. A third shows the frames

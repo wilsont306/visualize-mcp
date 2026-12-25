@@ -568,15 +568,23 @@ test('a pipe that goes back on its way keeps its depth: with more points or fewe
 });
 
 test('signs show on what stands behind the cut too, and of a row on the nearest ones', () => {
-  const signs = (parts) => {
+  const signs = (parts, W = 620) => {
     const m = model(drawnFrom(parts));
-    const { words, cramped } = layout(m, 620, measure);
+    const { words, cramped } = layout(m, W, measure);
     return [words[0].flatMap((w) => (w.page && w.solid ? [w.text] : [])).sort(), [...cramped]];
   };
   const poles = ['+', '-'].map((sign, i) => box(`pole${i}`, [i * 6 - 3, 0], [3, 3], { print: sign, back: 1 }));
   assert.deepEqual(signs([box('floor', [0, -3], [14, 1], { deep: 7 }), ...poles]), [['+', '-'], []]);
   assert.deepEqual(signs([box('cell', [-4, 0], [2.4, 2.4], { print: ['A', 'B', 'C'], back: 2, row: { n: 3, step: 4 } })]), [['A', 'B', 'C'], []]);
   assert.deepEqual(signs([pipe('wire', [[-6, 0], [0, 1], [6, 0]], 0.4, { back: 4 }), oval('e', undefined, [1.6, 1.6], { print: '-', along: 'wire', row: { n: 4 } })]), [['-', '-', '-', '-'], []]);
+  // Something stands before them: what it covers has none, and the others keep theirs.
+  const post = (wide) => box('post', [0, 0], [wide, 8], { deep: 1 });
+  const wire = pipe('wire', [[-7, 0], [-3, 0.2], [3, 0.4], [7, 0]], 1.8, { back: 4, cut: true, smooth: true });
+  const electrons = oval('e', undefined, [1.4, 1.4], { print: '-', along: 'wire', row: { n: 6 } });
+  for (const W of [345, 420, 620, 900]) assert.deepEqual(signs([post(2), wire, electrons], W), [Array(W < 620 ? 4 : 6).fill('-'), []]);
+  const letters = box('k', [-6, 0], [2, 2], { print: ['A', 'B', 'C', 'D', 'E'], back: 9, row: { n: 5, step: 3 } });
+  assert.deepEqual(signs([post(2), letters]), [['A', 'B', 'D', 'E'], []]);
+  assert.deepEqual(signs([post(4), box('k', [0, 0], [2, 2], { print: 'C', back: 9 })]), [[], ['k']]);
   assert.equal(prints([]).small.size, 0);
 });
 
@@ -763,6 +771,7 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
       'the page': () => printing(last, v),
       '3D': () => drawing(last, v, { lit: true }),
       'the change': () => growing(last, once, { lit: true }),
+      'the picture itself': () => modelling(picture),
       'the finer one for near': () => modelling(picture, 4),
       'the names near': () => {
         const [far, slip, back] = [survey(m, m.count, layout(m, 620, measure).seen[m.count]), [12, once.H - 92, 242, once.H - 12], [10, 10, 138, 42]];

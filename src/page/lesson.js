@@ -17,7 +17,7 @@ import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
-import { scenePicture } from './scene.js';
+import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, readNumber, asTyped, looksLikeCode } from './answers.js';
@@ -4048,6 +4048,7 @@ export function start() {
     addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());
+    buildAhead(lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : []))));
     at = 0;
     setView(!showsWhole());
     document.documentElement.dataset.ready = 'true';

@@ -552,7 +552,7 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   const Y = [0, 0, 0, 0];
   const Q = [0, 0, 0, 0];
   for (let k = 0; k < count; k++) {
-    if (k % 1500 === 1499) yield;
+    if (k % 500 === 499) yield;
     for (let i = 0, o = k * 4; i < 4; i++, o++) {
       X[i] = (U[o] - a0) * m + 4;
       Y[i] = (V[o] - b0) * m + 4;
@@ -563,8 +563,10 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   }
   for (const { g, z, less, and } of faces) {
     if (less.length || and) continue;
+    yield;
     for (const l of g.loops)
       for (let i = 1; i + 1 < l.length; i++) {
+        if (i % 32 === 31) yield;
         [l[0], l[i], l[i + 1]].forEach(([x, y], j) => {
           X[j] = (across(x, z) - a0) * m + 4;
           Y[j] = (up(x, y, z) - b0) * m + 4;

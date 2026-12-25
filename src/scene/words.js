@@ -31,7 +31,8 @@ export const LIMITS = {
   say: 200,
 };
 /** What a ready-made picture may have more of: it was made and looked at before anyone uses it. The page draws it in time all the same, in short
- *  stretches; only a step whose frames take too long is there at once, without moving. */
+ *  stretches, and builds it in such stretches too while the student is on a card before it; what is still to build when its card
+ *  opens is built in one go. A step whose frames take too long is there at once, without moving. */
 export const STOCK = { ...LIMITS, small: 8, parts: 90, points: 320, things: 140 };
 /** Nobody counts letters exactly. A text so many times as long as it may be is still taken, and the author hears of it: the page has room for that. */
 const MORE = 1.2;

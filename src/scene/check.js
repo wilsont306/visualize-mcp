@@ -406,7 +406,8 @@ function* looks(picture, notes) {
   // A word that has no room is left out there. Only when nothing else says what is what, that is too much.
   const mute = scene.parts.filter((part) => part.name).length < L.named[0] && scene.parts.every((part) => !part.print || laid.cramped.has(part.id));
   for (const id of laid.cramped) {
-    const help = `Make ${id} larger or the word shorter, or give ${id} a name instead.`;
+    const rear = m.at(0).some((piece) => piece.id === id && piece.rear); // then all of it can be covered
+    const help = `Make ${id} larger or the word shorter,${rear ? ' move it out from behind what stands before it,' : ''} or give ${id} a name instead.`;
     if (mute) out.add(`The word on ${id} doesn't fit on a phone, and hardly anything has a name. ${help}`);
     else notes.push(`On a phone the word on ${id} has no room and is left out. ${help}`);
   }
