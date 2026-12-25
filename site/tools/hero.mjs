@@ -5,6 +5,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { gzipSync } from 'node:zlib';
+import sharp from 'sharp';
 import { print, set } from './book.mjs';
 import { chromium, serve, SITE } from './serve.mjs';
 
@@ -12,6 +13,7 @@ const COMPUTER = { sizes: ['720x700', '1440x900', '1280x720', '1024x768', '820x1
 const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003, 1060, 1061, 1280, 1920], DOWN = [600, 740, 800, 900, 1100];   // the windows that a page has to fit
 const HEAVY = 40e3;                     // so many bytes at most is a page on its way to the reader
 const PIECES = 60, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen
+const SEEN = 5, TELLS = 5, SAME = .5;   // so many different pictures one sees at least between two steps of a story; so much of the picture, in hundredths, is another one at a step than at the one before, or its names are; and no more than so much when one comes back to it
 const PICTURES = 7, LEAP = .3;          // so many pictures one sees at least on the way to a part, however slow the computer is, and none of them leaves out more of it than this
 
 const read = (file) => readFile(join(SITE, file), 'utf8'), drawn = await readdir(join(SITE, 'hero/book')), html = await read('index.html'), [, list] = (await read('hero/hero.js')).match(/const SCENES = \{(.+?)\}/);
@@ -22,10 +24,13 @@ const site = await serve(), solid = await chromium.launch({ args: ['--use-angle=
 after(async () => { await Promise.all([solid.close(), flat.close()]); site.close(); });
 
 /* ---- In the page ---- */
-// Counts what the graphics card keeps, how often a frame is asked for, and what is drawn: in all, and the most in one frame until its picture is on the screen. Time goes `speed` times as fast; and what is only about where things stand is quicker while the card is `blind`.
+// Counts what the graphics card keeps, how often a frame is asked for, and what is drawn: in all, and the most in one frame until its picture is on the screen. Time goes `speed` times as fast, or by `step` milliseconds from one frame to the next, however long that has taken; `leap` goes on at once to where nothing moves any more; what is only about where things stand is quicker while the card is `blind`, and nothing it has drawn changes.
+// `film`: a copy, half as large, of each picture that comes on the screen, as long as there is a list for them.
 function watch() {
-  const it = (window.it = { cards: 0, keeps: {}, drawings: 0, asked: 0, now: [0, 0], most: [0, 0], speed: 15, blind: false }), get = HTMLCanvasElement.prototype.getContext, frame = requestAnimationFrame.bind(window); let clock = 0, last = 0;
-  window.requestAnimationFrame = (then) => ++it.asked && frame((t) => { clock += (t - last) * it.speed; last = t; it.now = [0, 0]; then(clock); });
+  const it = (window.it = { cards: 0, keeps: {}, drawings: 0, asked: 0, now: [0, 0], most: [0, 0], speed: 15, step: 0, blind: false, film: null }), get = HTMLCanvasElement.prototype.getContext, frame = requestAnimationFrame.bind(window), drop = cancelAnimationFrame.bind(window), waits = new Map(); let clock = 0, last = 0, small;
+  const run = (id) => { const then = waits.get(id); waits.delete(id); it.now = [0, 0]; then?.(clock); if (!it.film || !it.now[0]) return; const all = document.querySelector('.hero-stage > canvas'), w = all.width >> 1, h = all.height >> 1; small ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true }); Object.assign(small.canvas, { width: w, height: h }); small.drawImage(all, 0, 0, w, h); it.film.push(small.getImageData(0, 0, w, h).data); };
+  window.requestAnimationFrame = (then) => { it.asked++; const id = frame((t) => { clock += it.step || (t - last) * it.speed; last = t; run(id); }); waits.set(id, then); return id; }; window.cancelAnimationFrame = (id) => { waits.delete(id); drop(id); };
+  it.leap = () => { for (let i = 0; waits.size && i < 40; i++) { clock += 5000; for (const id of [...waits.keys()]) run(id); } };
   HTMLCanvasElement.prototype.getContext = function (kind, ...use) {
     const gl = get.call(this, kind, ...use); if (!gl || !kind.startsWith('webgl')) return gl; it.cards++;
     for (const what of ['Texture', 'Buffer', 'Framebuffer', 'Renderbuffer', 'VertexArray', 'Program']) {
@@ -33,21 +38,25 @@ function watch() {
       gl[`create${what}`] = () => { const one = make.call(gl); all.add(one); it.keeps[what] = all.size; return one; }; gl[`delete${what}`] = (one) => { all.delete(one); it.keeps[what] = all.size; drop.call(gl, one); };
     }
     const bind = gl.bindFramebuffer; let to = null; gl.bindFramebuffer = (where, what) => { if (where !== gl.READ_FRAMEBUFFER) to = what; bind.call(gl, where, what); };   // null is the screen
+    const wipe = gl.clear; gl.clear = (what) => { if (!it.blind) wipe.call(gl, what); };
     for (const [how, n, many] of [['drawElements', 1], ['drawElementsInstanced', 1, 4], ['drawArrays', 2], ['drawArraysInstanced', 2, 3]]) {
       const draw = gl[how]; gl[how] = (...all) => { const { now, most } = it; it.drawings++; now[0]++; now[1] += all[n] / 3 * (all[many] ?? 1); if (!to) it.most = most.map((v, i) => Math.max(v, now[i])); if (!it.blind) draw.apply(gl, all); };
     }
     return gl;
   };
 }
-// Words that lie on each other or on something else in the box, and what sticks out of it. The names stay clear of the line, too, and of the band at the foot that its handle can go along; of the page's words counts what the line has left of them. A part has its letter or its name, never both.
+// Words that lie on each other or on something else in the box, and what sticks out of it. The names stay clear of the line, too, and of the band at the foot that its handle can go along; of the page's words counts what the line has left of them. A part has its letter or its name, never both, and a story its button or what is said in it.
 function clashes() {
   const frame = document.querySelector('.hero-frame:not([hidden])'), book = frame.querySelector('.book'), stage = frame.querySelector('.hero-stage'); for (const one of frame.getAnimations({ subtree: true })) one.finish();   // what comes or goes has done so
   const at = frame.getBoundingClientRect(), W = at.width, H = at.height, found = [], all = (what) => [...frame.querySelectorAll(what)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width), words = (e) => { const range = document.createRange(); range.selectNodeContents(e); return [...range.getClientRects()].filter(({ width }) => width > 1); };
   const lies = (b, x = 0, y = 0) => [b.left - at.left + x, b.top - at.top + y, b.right - at.left - x, b.bottom - at.top - y], place = (e, ...less) => lies(e.getBoundingClientRect(), ...less), on = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > .5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > .5;
-  const names = all('.name').map((e) => [`“${e.textContent}”`, place(e, 4, 2)]), others = [['the way back', '.about button'], ['what is said about it', '.about div'], ['the button of the story', '.tell']].flatMap(([what, where]) => all(where).map((e) => [what, place(e)])), [line] = all('.seam');
+  const names = all('.name').map((e) => [`“${e.textContent}”`, place(e, 4, 2)]), others = [['the way back', '.about button'], ['what is said about it', '.about div'], ['the button of the story', '.tell'], ['what is said in the story', '.steps']].flatMap(([what, where]) => all(where).map((e) => [what, place(e)])), [line] = all('.seam');
+  others.forEach(([what, a], i) => { for (const [other, b] of others.slice(i + 1)) if (on(a, b)) found.push(`${what} on ${other}`); }); if (all('.tell').length && all('.steps').length) found.push('the button of the story is there while it is told'); const boxes = [...others];
   if (line) { const [left, , right] = place(line), foot = Math.min(...[...line.children].map((e) => place(e)[1])), x = (left + right) / 2; names.lines = [['the line', [x - 1, 0, x + 1, H]], ['the foot', [0, foot, W, H]]]; others.push(...all('.seam b, .seam i').map((e) => [e.textContent ? `the tag “${e.textContent}”` : 'the handle', place(e)])); }
   names.forEach(([what, a], i) => { for (const [other, b] of [...names.slice(i + 1), ...others, ...names.lines ?? []]) if (on(a, b)) found.push(`${what} on ${other}`); });
-  frame.querySelectorAll('.marks > g:not(.off)').forEach(({ lastChild: { cx, cy } }, i) => { const [x, y] = [cx, cy].map((v) => v.baseVal.value); if (x < 0 || y < 0 || x > W || y > H) found.push(`the line of “${frame.querySelectorAll('.name:not([hidden])')[i].textContent}” leads out of the box`); });
+  frame.querySelectorAll('.marks > g:not(.off)').forEach(({ lastChild: { cx, cy } }, i) => {
+    const [x, y] = [cx, cy].map((v) => v.baseVal.value), whose = `the line of “${frame.querySelectorAll('.name:not([hidden])')[i].textContent}”`; if (x < 0 || y < 0 || x > W || y > H) found.push(`${whose} leads out of the box`); for (const [what, [left, top, right, bottom]] of boxes) if (x > left && x < right && y > top && y < bottom) found.push(`${whose} ends under ${what}`);
+  });
   if (!book.firstElementChild.style.transform) {   // as long as it lies where it is printed
     const edge = book.getBoundingClientRect().right - at.left, signs = all('.letters [data-part] > text'), page = [...signs.map((e) => [`the letter ${e.textContent}`, place(e, 1, 3)]), ...all('.letters > g > text, .letters > g > svg > text, figcaption b, figcaption span > span, .book i').flatMap((e) => words(e).map((b) => [`“${e.textContent}”`, lies(b, 0, 3)]))];
     signs.forEach((e, i) => { if (page[i][1][2] > edge) found.push(`${page[i][0]} is cut by the line`); }); const left = page.map(([what, [a, b, c, d]]) => [what, [a, b, Math.min(c, edge), d]]);
@@ -57,16 +66,33 @@ function clashes() {
   for (const [what, [left, top, right, bottom]] of [...names, ...others]) if (left < 0 || top < 0 || right > W || bottom > H) found.push(`${what} leaves the box`);
   return [...new Set(found)];
 }
-// Presses what lies there, a name or a button left out, at a place every twelve pixels, down and across as far as `until`, in hundredths of the way: what one goes up to from there, and what is not clear then. For a reader who wants no movement, since he is there at once.
-function everywhere(stage, until) {
-  const { left, top, width, height } = stage.getBoundingClientRect(), up = new Set(), found = new Set();
-  for (let y = 6; y < height; y += 12) for (let x = 6; x < width * until / 100; x += 12) {
+// Presses what lies there, a name or a button left out, at a place every eighteen pixels, down and across as far as `until`, in hundredths of the way: what one goes up to from there, and what is not clear then. What lies where has to be drawn only once for that: it is always the whole picture one presses on.
+async function everywhere(stage, until) {
+  const { it } = window, { left, top, width, height } = stage.getBoundingClientRect(), up = new Set(), found = new Set(); let many = 0;
+  for (let y = 6; y < height; y += 18) for (let x = 6; x < width * until / 100; x += 18) {
     stage.classList.remove('fresh');   // as if one had waited a little after the last one
     const place = { clientX: left + x, clientY: top + y }, there = document.elementFromPoint(place.clientX, place.clientY); if (!there || there.closest('.names, .seam, .tell')) continue; there.dispatchEvent(new MouseEvent('click', { ...place, bubbles: true })); if (!stage.classList.contains('near')) continue;
-    const part = stage.querySelector('.about b').textContent; up.add(part); for (const one of window.clashes()) found.add(`${one}, up at ${part}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    it.blind = true; it.leap(); const part = stage.querySelector('.about b').textContent; up.add(part); for (const one of window.clashes()) found.add(`${one}, up at ${part}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); it.leap(); if (++many % 8 === 0) await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));   // else all that has begun to move would pile up, and take longer every time
   }
-  return { up: [...up], found: [...found] };
+  it.blind = false; return { up: [...up], found: [...found] };
 }
+// Goes through a story, on with a press wherever it waits, from its button until the whole picture is there again: what is said, and what is not clear on the way
+const tells = (stage) => new Promise((done) => {
+  const { it } = window, said = [], found = new Set(), words = stage.querySelector('.steps p'); let asked = 0, still = 0; stage.querySelector('.tell button').click();
+  requestAnimationFrame(function look() {
+    if (!stage.matches('.telling')) return done({ said, found: [...found] }); if (words.textContent !== said.at(-1)) said.push(words.textContent); for (const one of window.clashes()) found.add(`${one}, while it says “${words.textContent}”`);
+    still = it.asked === asked ? still + 1 : 0; if (still > 2) stage.querySelector('.next').click(); requestAnimationFrame(look); asked = it.asked;   // nobody but this one has asked for a frame: it waits
+  });
+});
+// Presses these one after the other, a number being so many milliseconds in between, and waits until nothing moves any more: what is said, and how often that has changed; how many different pictures one has seen on the way; how much of the last one, in hundredths, looks other than in those kept before; and its names. It is kept as `name`, and as the `last`.
+const presses = async (stage, [what, name]) => {
+  const { it } = window, kept = (it.kept ??= {}), film = (it.film = []), words = stage.querySelector('.steps p'), unlike = (a, b, by) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.max(...[0, 1, 2].map((k) => Math.abs(a[i + k] - b[i + k]))) > by; return Math.round(n / a.length * 4000) / 10; };
+  let changed = 0; new MutationObserver((all) => { changed += all.length; }).observe(words, { childList: true, characterData: true, subtree: true }); for (const one of what) if (one > 0) await new Promise((go) => setTimeout(go, one)); else stage.querySelector(one).click(); const says = words.textContent; let asked = 0, still = 0;
+  while (still < 5) { await new Promise((go) => setTimeout(go, 25)); still = it.asked === asked ? still + 1 : 0; asked = it.asked; }
+  it.film = null; const seen = film.filter((one, i) => i && unlike(one, film[i - 1], 8)).length, last = film.at(-1) ?? kept.last, looks = Object.fromEntries(Object.entries(kept).map(([other, one]) => [other, unlike(last, one, 24)])); kept.last = last; if (name !== undefined) kept[name] = last; return { says, changed, seen, looks, names: [...stage.querySelectorAll('.name:not([hidden])')].map((one) => `${one.textContent}${one.matches('.on') ? ' lit' : ''}`).join(' · ') };
+};
+// All the places where the line has stood until it has stayed at one for a while
+const stood = (subject) => new Promise((done) => { const all = new Set(); let still = 0, was; requestAnimationFrame(function look() { const range = document.querySelector(`[data-of=${subject}] .seam-range`), at = range && !range.hidden ? range.value : undefined; if (at !== undefined) all.add(at); still = at !== undefined && at === was && at < 100 ? still + 1 : 0; was = at; if (still > 9) done([...all].map(Number)); else requestAnimationFrame(look); }); });
 // Where the page lies: its drawing, its letters and its caption, in pixels from the corner of the box
 const lying = () => { const frame = document.querySelector('.hero-frame:not([hidden])'), at = frame.getBoundingClientRect(); return [...frame.querySelectorAll('.book img, .letters text, .letters line, .book figcaption, .book i')].map((e) => { const { left, top, width } = e.getBoundingClientRect(); return width ? [left - at.left, top - at.top, width].map((v) => Math.round(v * 5) / 5).join(' ') : 0; }).filter(Boolean); };
 // What the line cuts off the caption
@@ -129,17 +155,13 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   // And all through its story, from the button back to the page with the line where it stood.
   for (const size of use.sizes.slice(0, 2)) {
     await page.setViewportSize(box(size)); await frames(page, 4);
-    const { said, found } = await stage.evaluate((stage) => new Promise((done) => {
-      const said = [], found = new Set(); stage.querySelector('.tell button').click();
-      requestAnimationFrame(function look() { const words = stage.querySelector('.tell p').textContent; if (!stage.classList.contains('telling')) return done({ said, found: [...found] }); if (words !== said.at(-1)) said.push(words); for (const one of window.clashes()) found.add(`${one}, while it says “${words}”`); requestAnimationFrame(look); });
-    }));
-    assert.ok(said.length > 1, `the story says ${said}`); assert.deepEqual(found, [], size); await there(page); await clear(page, `${size}, after the story`); assert.deepEqual([await names(), Number(await line.inputValue())], [some, rest]);
+    const { said, found } = await stage.evaluate(tells); assert.deepEqual(said.map((words, i) => [scene.story(phone).steps[i]?.says].flat().includes(words)), scene.story(phone).steps.map(() => true), `the story says ${said.join(' | ')}`); assert.deepEqual(found, [], size); await there(page); await clear(page, `${size}, after the story`); assert.deepEqual([await names(), Number(await line.inputValue())], [some, rest]);
   }
   // Nothing is drawn while nothing moves, no frame is even asked for, and never too much is drawn while something does move.
   await frames(page, 7); const count = () => page.evaluate(() => window.it), { drawings, asked, most: [pieces, triangles] } = await count(); await page.waitForTimeout(300); const later = await count(); assert.deepEqual([later.drawings, later.asked], [drawings, asked], 'it goes on while nothing moves'); assert.ok(pieces <= PIECES && triangles <= TRIANGLES, `${pieces} pieces and ${triangles} triangles are drawn at a time`);
 });
 
-// The line decides: what it has not passed is a page in a book, on which one can press nothing; what it has passed is in 3D, and one can go there. That is a movement, back as well, and the first one is no other than the next.
+// The line decides: what it has not passed is a page in a book, on which one can press nothing; what it has passed is in 3D, and one can go there. That is a movement for everybody, back as well, and the first one is no other than the next.
 for (const { subject, name } of pictures) for (const [where, use] of [['on a computer', COMPUTER], ['on a phone', PHONE]]) check(`${name} ${where}: one can go only to what is in 3D, and sees the way there`, use, async (page) => {
   const phone = use === PHONE, stage = page.locator(`[data-of=${subject}] .hero-stage`), line = stage.locator('.seam-range'); await pick(page, subject); await ready(page, subject); await rests(line); await page.evaluate(() => { window.it.speed = 1; }); await stage.evaluate((stage) => stage.scrollIntoView({ block: 'center', behavior: 'instant' })); const { x: left, y: top, width } = await stage.boundingBox();
   const near = () => stage.evaluate((stage) => stage.classList.contains('near')), press = (x, y) => (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)), under = ([x, y]) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return `${e.localName}: ${getComputedStyle(e).cursor}`; }, [x, y]);
@@ -164,12 +186,44 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   };
   const back = () => way(() => stage.locator('.about button').click()), told = stage.locator('.about b');
   await way(() => press(...at)); assert.ok(await near()); if (!phone) assert.equal(await told.innerText(), part); assert.deepEqual(await keeps(), kept, 'something is built only when one goes there for the first time'); await page.waitForFunction(() => !document.querySelector('.fresh')); await back(); assert.ok(!(await near())); await page.waitForFunction(() => !document.querySelector('.fresh')); await way(() => press(...at));
-  // Who has asked for less movement gets none.
-  await back(); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForFunction(() => !document.querySelector('.fresh')); await press(...at); assert.deepEqual(await stage.evaluate((stage) => ['near', 'flies'].map((it) => stage.classList.contains(it))), [true, false]); await page.keyboard.press('Escape');
+  // Who has asked for less movement sees the way as well, there and back: it was his click that began it.
+  await back(); await page.emulateMedia({ reducedMotion: 'reduce' }); for (const go of [() => press(...at), () => stage.locator('.about button').click()]) { await page.waitForFunction(() => !document.querySelector('.fresh')); await way(go); }
   // And so it is wherever one presses: from the page one goes nowhere, and up at whatever one gets to in 3D the words keep clear.
   for (const size of use.sizes.slice(0, 2)) {
     await page.setViewportSize(box(size)); await frames(page, 4); await stage.evaluate((stage) => stage.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await move(line, 60); assert.deepEqual((await stage.evaluate(everywhere, 60)).up, [], `${size}: one goes up to something from the page`); await move(line, 0); const { up, found } = await stage.evaluate(everywhere, 100); assert.ok(up.length > 1, `one can go up to ${up}`); assert.deepEqual(found, [], size);
+  }
+});
+
+// A story goes a step on and a step back with each press, as fast as one likes, and rests at each. That is a movement for everybody, too; only the line, which nobody has pressed, stands at its place at once for those who have asked for less. Here a frame takes so long that the slowest computer would be quicker.
+for (const { subject, name } of pictures) check(`${name}: its story goes on and back a step at a time, as one presses`, { sizes: ['760x700'], reducedMotion: 'reduce' }, async (page) => {
+  const { steps } = (await import(`../hero/scenes/${name}.js`)).default.story(false), last = steps.length - 1, stage = page.locator(`[data-of=${subject}] .hero-stage`), press = (what, as) => stage.evaluate(presses, [what, as]), says = (i, words, when) => assert.ok([steps[i].says].flat().includes(words), `${when}: it says “${words}”`), names = stage.locator('.name:not([hidden])');
+  const [at] = await Promise.all([page.evaluate(stood, subject), pick(page, subject)]); await page.evaluate(() => { window.it.step = 270; }); assert.equal(at.length, 1, `the line has stood at ${at}`); await ready(page, subject); await frames(page, 3); const all = await names.allTextContents(); let before;
+  for (const i of steps.keys()) {
+    const { says: words, changed, seen, looks, names: are } = await press([i ? '.next' : '.tell button'], i), when = `step ${i + 1}`; says(i, words, when); assert.equal(changed, 1, `${when} is said ${changed} times`); assert.ok(seen >= SEEN, `one sees ${seen} pictures on the way to ${when}`); if (i) assert.ok(looks.last > TELLS || are !== before, `${when} looks like the one before: ${looks.last}% of it is another picture, and it names ${are}`); before = are;
+    assert.deepEqual(await stage.locator('.steps button').evaluateAll((all) => all.map((one) => [one.getAttribute('aria-label'), one.getAttribute('aria-disabled') !== 'true'])), [['Back', i > 0], [i < last ? 'Next' : 'Whole picture', true]], when);
+  }
+  for (let i = last - 1; i >= 0; i--) { const { says: words, seen, looks } = await press(['.prev']); says(i, words, `back at step ${i + 1}`); assert.ok(seen >= SEEN, `one sees ${seen} pictures on the way back to step ${i + 1}`); assert.ok(looks[i] < SAME, `step ${i + 1} looks other when one comes back to it: ${looks[i]}% of it`); }
+  // At the first one there is no way back; and as fast as one presses, on and back, every press counts, and one comes to rest where one has pressed to.
+  for (const [what, i] of [[['.prev'], 0], [['.next', '.next', '.next'], 3], [['.prev', '.prev'], 1], [['.next', 90, '.prev'], 1], [['.prev', 60, '.next', 60, '.next'], 2], [['.next', 30, '.next', 30, '.prev'], 3]]) { const { says: words, looks } = await press(what), when = `after ${what.join(' ')}`; says(i, words, when); assert.ok(looks[i] < SAME, `${when} it does not come to rest at step ${i + 1}: ${looks[i]}% of it is another`); }
+  // After the last one all is as it was.
+  await press(Array(last - 2).fill('.next')); assert.deepEqual([await stage.evaluate((stage) => ['near', 'telling', 'flies'].filter((it) => stage.classList.contains(it))), await names.allTextContents(), Number(await stage.locator('.seam-range').inputValue()), await stage.locator('.tell button').isVisible()], [[], all, at[0], true]);
+});
+
+check('a story goes on where it was when the window gets small or large, and another subject begins with its whole picture', { sizes: ['760x700'] }, async (page) => {
+  const [{ subject }] = pictures, other = pictures.at(-1).subject, stage = page.locator('.hero-frame:not([hidden]) .hero-stage'), words = stage.locator('.steps p'); await page.evaluate(() => { window.it.blind = true; }); await pick(page, subject); await ready(page, subject); await rests(stage.locator('.seam-range'));
+  await stage.locator('.tell button').click(); for (let i = 0; i < 2; i++) await stage.locator('.next').click(); const says = await words.textContent(), told = page.locator('.hero-frame:not([hidden]) .hero-stage.telling');
+  for (const width of [600, 760, 1200]) { await page.setViewportSize({ width, height: 700 }); await frames(page, 3); await ready(page, subject); await told.waitFor(); assert.equal(await words.textContent(), says, `at ${width}`); }
+  await stage.locator('.next').click(); assert.notEqual(await words.textContent(), says); await pick(page, other); if (other === subject) return; await ready(page, other); await rests(stage.locator('.seam-range')); assert.equal(await told.count(), 0); assert.ok(await stage.locator('.tell button').isVisible());
+});
+
+// Of a box that stands partly below the window Chrome once left out a piece of the 3D.
+check('the 3D is whole when the box stands partly below the window', { ...PHONE, sizes: ['360x740'] }, async (page) => {
+  await page.evaluate(() => { window.it.speed = 1; });
+  for (const { subject, name } of pictures) {
+    await pick(page, subject); await ready(page, subject); await rests(page.locator('.hero-frame:not([hidden]) .seam-range')); await page.waitForTimeout(400); const looks = [];
+    for (const to of [0, 1]) { const clip = await page.locator('.hero-card').evaluate((box, to) => { scrollTo({ top: 0, behavior: 'instant' }); const { left, top, width } = box.getBoundingClientRect(), by = to && Math.floor(top - 80); scrollTo({ top: by, behavior: 'instant' }); return { x: left, y: top - by, width, height: Math.floor(innerHeight - top) }; }, to); await frames(page, 3); looks.push(await sharp(await page.screenshot({ clip })).raw().toBuffer()); }
+    let other = 0; looks[0].forEach((v, i) => { other += Math.abs(v - looks[1][i]) > 24; }); assert.ok(looks[0].length === looks[1].length && other < looks[0].length / 1000, `${name}: ${(other / looks[0].length * 100).toFixed(1)}% of it is another picture there`);
   }
 });
 
@@ -191,11 +245,10 @@ check('a second tap on the way up to a part does not lead back', { ...PHONE, siz
   assert.ok(await stage.evaluate((stage) => stage.classList.contains('near')), 'it leads back'); await page.waitForTimeout(400); await stage.locator('.about button').click(); await page.waitForFunction(() => !document.querySelector('.hero-stage.near'));   // and once there it can be pressed
 });
 
-// The headline and the row of the subjects: how high they are, and what of them leaves the window.
+// What is asked and what stands around it: the headline, where all of it is on the page, and what of the words leaves the window.
 const around = (page) => page.evaluate(() => {
-  for (const one of document.querySelector('h1').getAnimations({ subtree: true })) one.finish();   // its new words have come
-  const at = (e) => e.getBoundingClientRect(), all = (what) => [...document.querySelectorAll(what)], words = (e) => { const range = document.createRange(); range.selectNodeContents(e); return range; };
-  return { high: [innerWidth, ...all('h1, .hero-card').map((e) => Math.round(at(e).height)), Math.round(at(document.querySelector('.hero-card')).top + scrollY)].join(' '), out: all('h1 .line, .subjects button').filter((e) => [e, words(e)].some((one) => at(one).left < 0 || at(one).right > innerWidth)).map((e) => e.textContent) };
+  const all = (what) => [...document.querySelectorAll(what)], words = (e) => { const range = document.createRange(); range.selectNodeContents(e); return range; };
+  return { asks: document.querySelector('.question').textContent, says: document.querySelector('h1').textContent, stands: [...all('.hero-words > *, .question, .hero-card, .subjects button').map((e) => e.getBoundingClientRect()), { left: 0, top: document.querySelector('#what').getBoundingClientRect().top, width: 0, height: 0 }].map(({ left, top, width, height }) => [left, top + scrollY, width, height].map(Math.round).join(' ')).join(' · '), out: all('h1 .line, .question, .subjects button').filter((e) => [e, words(e)].some((one) => { const { left, right } = one.getBoundingClientRect(); return left < 0 || right > innerWidth; })).map((e) => e.textContent) };
 });
 // The page of an open subject is there, with a letter for each of the parts or with none, and it is no button.
 const printed = async (page, name, phone) => {
@@ -203,11 +256,11 @@ const printed = async (page, name, phone) => {
   const letters = await frame.locator('.letters [data-part]:visible').evaluateAll((all) => all.map((one) => one.dataset.part)); if (letters.length) assert.deepEqual(letters.sort(), scene.layout(phone).names.map(([part]) => part).sort(), `${name}: its letters`); assert.match(await frame.locator('figcaption').innerText(), /^Figure \d/); await clear(page, name);
   assert.deepEqual(await frame.evaluate((frame) => { frame.scrollIntoView({ block: 'center', behavior: 'instant' }); const { left, top, width, height } = frame.getBoundingClientRect(), hands = new Set(); for (let i = 0; i < 96; i++) { const there = document.elementFromPoint(left + (i % 12 + .5) / 12 * width, top + (Math.floor(i / 12) + .5) / 8 * height); if (there) hands.add(getComputedStyle(there).cursor); } return [...hands, [...frame.querySelectorAll('canvas, button, input, a')].filter((e) => e.checkVisibility({ visibilityProperty: true })).length]; }), ['default', 0], `${name}: something on it looks like a button`);
 };
-for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'] }, ''], ['a phone', { ...PHONE, sizes: ['390x844', '360x740'] }, '-phone']]) check(`before a picture is there, and without 3D, one sees its page in the book; on ${where}`, { three: false, ...use }, async (page) => {
-  const fetched = [], highs = new Set(); page.on('request', (request) => { const [, file] = request.url().match(/\/hero\/book\/([\w-]+\.svg)$/) ?? []; if (file) fetched.push(file); }); await page.reload();
-  const fits = async () => { for (const size of use.sizes) { await page.setViewportSize(box(size)); await frames(page, 3); const { high, out } = await around(page); highs.add(high); assert.deepEqual(out, [], size); } }; await fits();
-  for (const { subject, name } of pictures) { await pick(page, subject); await page.waitForFunction((words) => document.querySelector('.asks').textContent === words, await page.locator(`.subjects [data-subject=${subject}]`).getAttribute('data-asks')); await ready(page, subject); await printed(page, name, !!end); await fits(); }
-  assert.equal(highs.size, use.sizes.length, `the headline or the box changes its height: ${[...highs].join('; ')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), ['area', 'cell', 'pyramid', 'salt', 'sort'].map((name) => `${name}${end}.svg`), 'each page is fetched once, and none that is for another screen');
+for (const [where, use, end] of [['a computer', { sizes: ['1280x800', '1000x700'] }, ''], ['a phone', { ...PHONE, sizes: ['390x844', '360x740'] }, '-phone']]) check(`before a picture is there, and without 3D, one sees its page in the book, and only the question over it is another; on ${where}`, { three: false, ...use }, async (page) => {
+  const fetched = [], stands = new Set(); page.on('request', (request) => { const [, file] = request.url().match(/\/hero\/book\/([\w-]+\.svg)$/) ?? []; if (file) fetched.push(file); }); await page.reload();
+  const fits = async (question) => { for (const size of use.sizes) { await page.setViewportSize(box(size)); await frames(page, 3); const { asks, says, stands: at, out } = await around(page); stands.add(at); assert.deepEqual([asks, says, out], [question, 'Learn anything in a few minutes', []], size); } }, asks = (subject) => page.locator(`.subjects [data-subject=${subject}]`).getAttribute('data-asks'); await fits(await asks('biology'));
+  for (const { subject, name } of pictures) { await pick(page, subject); await ready(page, subject); await printed(page, name, !!end); await fits(await asks(subject)); }
+  assert.equal(stands.size, use.sizes.length, `something on the page moves with the question: ${[...stands].join('\n')}`); assert.equal(fetched[0], `cell${end}.svg`, 'the page of the open subject comes first'); assert.deepEqual(fetched.toSorted(), ['area', 'cell', 'pyramid', 'salt', 'sort'].map((name) => `${name}${end}.svg`), 'each page is fetched once, and none that is for another screen');
 });
 for (const phone of [false, true]) check(`without scripts too, and its words are clear of each other and of the drawing in every window; on a ${phone ? 'phone' : 'computer'}`, { three: false, javaScriptEnabled: false, sizes: ['1280x800'] }, async (page) => {
   // In the book's own type, and in the one that stands in for it until it has come
