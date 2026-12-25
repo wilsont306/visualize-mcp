@@ -1,6 +1,6 @@
 # Features
 
-What the lesson page does for a student. Each part names the page tests that walk there in a stand-in chat, and shows the picture one of them takes.
+What the lesson page does for a student. Each part names the tests that hold it, and shows a picture that one of them takes. Those in `page-tests/` walk there in a stand-in chat; those in `test/` try the rules behind it, without a page.
 
 - [The goal and the way there](#the-goal-and-the-way-there)
 - [Finding your way](#finding-your-way)
@@ -48,7 +48,7 @@ Tests: `page-tests/host-notes.js`, "each step says which part of their notes it 
 
 ## Answers that say why
 
-You say how sure you are, then check. After a first miss you can try again, take a hint or see the answer. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "the stroma" for "stroma".
+You say how sure you are, then check. After a first miss you can try again, or take a hint. The answer is there to see once you had the hint, or at once where there is none. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "the stroma" for "stroma".
 
 Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point"
 
@@ -56,7 +56,7 @@ Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and 
 
 ## Questions with a picture, an order or names
 
-A question can show a drawing or a photo. A name in the drawing that would give the answer away is a question mark until you have answered. When you put things in order or give the parts of a drawing their names, what is right stays after a miss, and a hint puts the first missed one right.
+A question can show a drawing or a photo. A name in the drawing that would give the answer away is a question mark until you have answered. When you put things in order or give the parts of a drawing their names, what is right stays after a miss. The hint is the lesson's own. Where it has none, the page puts the first missed one right for you, unless only two are left.
 
 Tests: `page-tests/host-questions.js`, "a question shows its drawing", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"
 
@@ -116,7 +116,7 @@ Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every q
 
 ## In the chat, beside it or full screen
 
-A lesson asks to open beside the chat, where the app can do that. In the chat it is as tall as its step. Where the chat gives it less room, the step says so, with **Expand** beside it for full screen. Your place and your answers stay as it moves.
+A lesson asks to open beside the chat, where the app can do that. In the chat it is as tall as its step. Where the chat gives it less room, the step says so, with **Expand** beside it: that opens it beside the chat, or full screen where the app can't do that. Your place and your answers stay as it moves.
 
 Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then shown beside it" and "beside a light chat the lesson takes"; `page-tests/host-fit.js`, "inline, the frame is as tall as the step" and "a step taller than the chat lets the view be says so"
 

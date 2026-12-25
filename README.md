@@ -36,7 +36,7 @@ Nothing to install. In Claude on the web or in Claude Desktop, open [Plugins](ht
 https://learn-mcp.wilstang306.workers.dev/mcp
 ```
 
-Once added, it is there in Claude on your phone too. There is no sign-in.
+Once added, it is there in Claude on your phone too. There is no sign-in. The Free plan allows one custom connector. On a Team or Enterprise plan an owner adds it for everyone, and then you press **Connect** on it.
 
 ### Claude Desktop, one file
 
@@ -60,7 +60,7 @@ A terminal can't show the page, so the server also writes each lesson as an HTML
 
 ### Any other app, with npx
 
-Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Desktop it goes into `claude_desktop_config.json` (Settings → Developer → Edit Config), then restart the app:
+Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Desktop it goes into the file `claude_desktop_config.json`: open Settings → Desktop app → **Manage** beside Extensions, and look under Local MCP servers. In the older settings that is Settings → Developer → Edit Config. Then restart the app.
 
 ```json
 {

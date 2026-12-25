@@ -20,7 +20,11 @@ test('every test FEATURES.md names is in the file it names', async () => {
   const wrong = [];
   let count = 0;
   // A file in backticks, and after it, in quotation marks, the tests of that file
-  for (const [, file, after] of PARTS.flatMap((part) => [...part.matchAll(/`((?:page-tests|test)\/[^`]+\.js)`([^`]*)/g)])) {
+  const named = PARTS.flatMap((part) => [...part.matchAll(/`((?:page-tests|test)\/[^`]+\.js)`([^`]*)/g)].map(([, file, after]) => [file, after]));
+  // A command that runs one test: its name, then its file
+  const run = [...TEXT.matchAll(/--test-name-pattern=("[^"]+") (\S+\.js)/g)].map(([, name, file]) => [file, name]);
+  assert.ok(run.length, 'the command that runs one test is read');
+  for (const [file, after] of [...named, ...run]) {
     if (!(await there(file))) { wrong.push(`${file} is not there`); continue; }
     const names = await namesIn(file);
     for (const [, name] of after.matchAll(/"([^"]+)"/g)) {

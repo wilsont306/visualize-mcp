@@ -32,7 +32,7 @@ for (const one of LESSONS) {
   found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
 }
 for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
-const WRITING = 'Claude is writing your lesson…'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
+const WRITING = 'Writing your lesson'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
 if (!found[0].body.includes(WRITING)) throw new Error(`The lesson page no longer says “${WRITING}”: see what it says while it loads.`);
 
 /* ---- What they share ---- */
@@ -109,8 +109,8 @@ for (const { subject, name, ask, data } of found) {
     const page = await browser.newPage({ viewport: { width: wide, height: tall }, deviceScaleFactor: dots, bypassCSP: true, reducedMotion: 'reduce' });
     await page.route(`${cdn}**`, (route) => route.abort()); // Python is not in the picture
     await page.goto(`${site.address}lessons/lesson.css`); await page.setContent(`<style>body { margin: 0; } iframe { display: block; width: ${wide}px; height: ${tall}px; border: 0; }</style><iframe src="/lessons/${name}.html"></iframe>`);
-    const lesson = page.frames()[1]; await lesson.locator('.plan-h').waitFor(); if (data.lesson.image) await lesson.locator('.photo img').first().evaluate((img) => img.decode()); await lesson.evaluate(() => document.fonts.ready.then(() => {}));
-    says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
+    const lesson = page.frames()[1]; await lesson.locator('#cell-goal .plan-h').waitFor(); if (data.lesson.image) await lesson.locator('.photo img').first().evaluate((img) => img.decode()); await lesson.evaluate(() => document.fonts.ready.then(() => {}));
+    says ??= await lesson.evaluate(() => document.querySelector('#cell-goal .plan-h').textContent);
     await webp(await page.screenshot(), `${name}${end}.webp`); await page.close();
   }
   const { sources } = data.brief, siteOf = ({ url }) => domainOf(url), sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');

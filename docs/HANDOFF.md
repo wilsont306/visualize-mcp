@@ -26,7 +26,7 @@ A lesson comes about like this:
 3. `save_research` checks the brief (`src/research/brief.js`) and keeps it for 30 days under a random id.
 4. `find_photos` shows the model photos from Wikimedia Commons (`src/media/commons.js`).
 5. `teach` checks the lesson against the brief (`src/lesson/check.js`) and looks up its photos. It refuses a lesson that breaks a rule and lists every problem. Otherwise it answers with the lesson as data, and tells the model what to write better: hard sentences (`plain.js`), a lesson that takes too long (`time.js`), questions with no reason (`lessonNotes`).
-6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/`, `src/engines/`, `src/lesson/`, `src/scene/`, three.js and the MCP Apps bundle. It runs the sorting, the 3D, the Python and the comparison of two clips by itself.
+6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/lesson.html`, `src/page/lesson.js` with every module it imports, three.js and the MCP Apps bundle. Those modules are in `src/page/`, `src/engines/`, `src/lesson/` and `src/scene/`, and one is `src/research/brief.js`: a change to the code of any of them changes the page and its address. The page runs the sorting, the 3D, the Python and the comparison of two clips by itself.
 7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own.
 
 The same tools run in three places:
@@ -72,7 +72,7 @@ node site/tools/check.mjs   # the website, as its visitors use it
 node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 checks only that one
 ```
 
-The page tests and the last two need Playwright and its Chromium, in the project or in the global npm folder.
+The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
 On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 34 files, and 18 of them took 19 minutes one after another. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
@@ -102,7 +102,9 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 
 ### The website's files
 
-`site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). `lessons.mjs` takes in new lessons and runs `vendor.mjs` itself. Run again without a change, they change nothing.
+`site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). Run again without a change, they change nothing.
+
+`node site/tools/lessons.mjs <folder>` takes in new lessons and runs `vendor.mjs` itself. The folder holds `cell/lesson.html`, `sort/lesson.html`, `sn2/lesson.html`, `area/lesson.html` and `motor/lesson.html`: the files that `teach` writes on one's own computer, all five made with one version. The tool looks for words and parts of the lesson page, so a change to the page can stop it; it then says what it did not find. The five on the website are from an older page. Made again with this one, each says about 20 minutes where it says 6 to 8 now, because the page counts more; the headline there says "in a few minutes".
 
 ## Never tried
 
@@ -111,7 +113,7 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 - **A real phone.** Phones were a narrow window with touch.
 - **A real graphics card.** The 3D was drawn by software.
 - **A screen reader.** The tests read the names and the order of the parts, not what is said aloud.
-- **Python, the hand and body tracker and photos from their real addresses** in the page. Python was the real one, from a local copy. The tracker saw made-up clips, and the photos were stand-ins.
+- **Python, the hand and body tracker and photos from their real addresses** in the page. Python was the real one, from a local copy. The tracker was a stand-in that makes up a hand in each frame, so no test compares two clips with the real one. The photos were stand-ins too.
 - **Cloudflare's own processor time** for this version, and whether it ends a request that takes more than 10 ms.
 - **The Docker image** of this version was not built, and the bundle was not opened in Claude Desktop.
 

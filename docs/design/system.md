@@ -969,13 +969,13 @@ All use the card, the type and the spacing above, at most two short sentences an
 
 ## 6. Styles
 
-Three styles instead of sixteen (the owner: "Cut to 3 or 4"), picked from a visible row in Settings. Each is a set of
+Three styles instead of sixteen, picked from a visible row in Settings. Each is a set of
 tokens and nothing else.
 
 | Style | Feel | Sets |
 |---|---|---|
 | **Claude** (default everywhere, and always in the chat) | Claude's own look | nothing: Claude's variables |
-| **Paper** | the owner's "white wallpaper grid": a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the rail: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
+| **Paper** | a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the rail: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
 | **Bold** | "bold and clear" | edges 2px in `--ds-text` on the card, answers and outlined buttons; strong weight 700; card fill `--ds-surface` |
 
 **What a style may set:** the page ground (none, a colour role, or one with the 24px squares, which stay outside the
@@ -1015,7 +1015,7 @@ Where the directions, the judge and the fixes of this round pulled apart, this i
 - **Later names are to be had while a question is open.** The judge suggested hiding them, since one could give an answer
   away. The owner asked for titles and summaries of every step. The lesson's author is told instead that no name, summary
   or goal may answer a question. Only the Next line waits until the question is settled.
-- **How sure keeps three choices**, in the owner's words (Not sure, Think so, Sure).
+- **How sure keeps three choices**: Not sure, Think so, Sure.
 - **The recap keeps its text box.** Explaining in your own words is the most useful thing on that page.
 - **The rail keeps the number beside the mark**, since the owner asked for 1, 2, 3, 4 down the side.
 - **The card is 880px at most** (600 in the mock, 696 until the names left the side), so a picture has its words beside it,

@@ -1,7 +1,7 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
 // docs/examples/scenes: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
-// cone, whose last step does. SHOTS=docs/screenshots saves what a student sees of them.
+// cone, whose last step does. SHOTS=<a folder of your own> saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
