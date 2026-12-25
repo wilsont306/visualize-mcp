@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { openHost, useHost, now, primary, until, mediaFor, results, opened, picture, browser } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
+import { readLesson } from '../src/lesson/check.js';
 
 useHost(['quicksort']);
 
@@ -157,6 +158,8 @@ test('a chat that takes no messages offers the text to copy, as before, and open
 
 // The quicksort lesson with these blocks in place of its own, opened in the frame at its first step.
 async function showing(blocks, { level = 'intermediate', ...size } = {}) {
+  const { problems } = readLesson({ ...results.quicksort.result.structuredContent.lesson, level, blocks: blocks.map((b) => ({ summary: 'Short.', sources: [1], ...b })) }, results.quicksort.result.structuredContent);
+  assert.deepEqual(problems, []);
   const host = await openHost({ openLinks: {}, message: { text: {} } }, undefined, { width: 760, ...size });
   const { args, result } = results.quicksort;
   await host.bridge.sendToolInput({ arguments: args });
@@ -178,6 +181,30 @@ test('a worked solution whose answer ends in a full stop has one', { timeout: 60
       assert.ok(said.includes(words) && !/\.[.:]/.test(said), said);
       await primary(frame).click();
     }
+  } finally {
+    await tab.close();
+  }
+});
+
+const OVERLAP = {
+  type: 'diagram', id: 'parts', title: 'Two parts', view: [160, 80],
+  shapes: [{ kind: 'path', id: 'rod', points: [[10, 40], [100, 40]] }, { kind: 'circle', id: 'ball', at: [60, 40], r: 20, style: 'filled' }, { kind: 'circle', id: 'other', at: [130, 40], r: 14, style: 'shaded' }],
+  labels: [{ on: 'ball', text: 'ball' }, { on: 'other', text: 'other' }],
+};
+test('a filled part that steps back is paler, and what is behind it still does not show through', { timeout: 60000 }, async () => {
+  const { tab, frame } = await showing([OVERLAP, { type: 'steps', id: 'how', title: 'Look', diagram: 'parts', items: [{ text: 'Look at the other one.', highlight: ['other'] }, { text: 'Look at the ball.', highlight: ['ball'] }] }]);
+  try {
+    const ball = () => now(frame).locator('[data-shape="ball"] .fill').evaluate((e) => {
+      let seen = 1;
+      for (let at = e; at; at = at.parentElement) seen *= Number(getComputedStyle(at).opacity);
+      return [seen, getComputedStyle(e).fill];
+    });
+    const [, whole] = await ball();
+    await primary(frame).click();
+    await now(frame).locator('.drawing.dim [data-shape="ball"] .fill').waitFor();
+    const [seen, paler] = await until(ball, ([, fill]) => fill !== whole, 'the ball to step back');
+    assert.equal(seen, 1, 'nothing shows through it');
+    assert.notEqual(paler, whole);
   } finally {
     await tab.close();
   }

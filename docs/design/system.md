@@ -643,7 +643,7 @@ Five kinds. One state set for all of them.
 ### Diagrams
 
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
-  orange. A part that is not in play steps back; its label keeps its contrast, in `--ds-text-2`.
+  orange. A part that is not in play steps back: it is paler, never see-through, so what it covers stays covered; its label keeps its contrast, in `--ds-text-2`.
 - Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
   puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
   may add about a quarter.
