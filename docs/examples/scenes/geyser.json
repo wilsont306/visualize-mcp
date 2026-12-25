@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "geyser",
+  "caption": "A geyser, cut through the ground.",
+  "simplified": "Real tubes are crooked and can be more than 20 m deep.",
+  "guess": {"q": "Bubbles push a little water out of {tube}. What does {low}, hotter than 100 °C, do then?", "options": ["It cools down slowly", "Part of it bursts into steam", "Nothing: it all stays liquid"], "answer": 1, "because": "Only the weight of the water above kept it liquid. With less weight on it, it is too hot for that: part of it bursts into steam, and the steam throws the rest out.", "after": 2},
+  "parts": [
+    {"id": "rock", "name": "Rock", "about": "Rain and melted snow sink down through its cracks.", "shape": "box", "at": [0, -7], "size": [20, 14], "tone": "grey"},
+    {"id": "heat", "name": "Hot rock", "about": "Magma far below heats it, and it heats the water.", "in": "rock", "shape": "box", "at": [0, -12.5], "size": [20, 3], "tone": "red"},
+    {"id": "room", "small": "Chamber", "about": "Here the water collects and heats up.", "empty": true, "in": ["rock", "heat"], "shape": "oval", "at": [0, -10], "size": [6, 4], "round": "standing"},
+    {"id": "tube", "name": "Tube", "about": "So narrow that the water in it can hardly turn over and cool.", "empty": true, "in": "rock", "shape": "box", "at": [0, -4.05], "size": [1, 8.1], "round": "standing"},
+    {"id": "low", "name": "Hot water", "about": "Hotter than water ever gets in a kettle: well over 100 °C.", "in": "room", "shape": "fill", "level": 1, "tone": "rose"},
+    {"id": "high", "name": "Cooler water", "about": "The more of it stands in the tube, the harder it presses on the hot water.", "in": "tube", "shape": "fill", "level": 1, "tone": "blue"},
+    {"id": "rise", "in": "tube", "shape": "fill", "level": 1, "hide": true, "tone": "sky"},
+    {"id": "jet", "name": "Steam and water", "about": "Steam takes more than a thousand times the room of the water it came from.", "on": "rock", "x": 0, "hide": "below", "shape": "path", "points": [[-0.5, 0], [0.5, 0], [1, 6], [2.4, 9.6], [1, 9], [0, 10.4], [-1, 9], [-2.4, 9.6], [-1, 6]], "round": "standing", "smooth": true, "tone": "sky"}
+  ],
+  "stages": [
+    {"do": "Let the first bubbles rise", "then": "They push some water out at the top", "say": "Now less water presses on the hot water below.", "change": {"high": {"level": 0.6}}},
+    {"do": "Wait one second", "then": "Steam bursts out and throws the water up", "show": ["jet", "rise"], "hide": "high", "change": {"low": {"level": 0.35}}}
+  ]
+}

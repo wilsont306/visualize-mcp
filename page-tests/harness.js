@@ -109,10 +109,11 @@ const answered = new WeakMap();
 // Opens the host with these capabilities and connects the bridge. Returns the tab, the frame and the bridge, plus
 // what the page told the host, and setContext(changes), which changes the host context as a chat would. width: the
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
-// touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource } = {}) {
+// touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page;
+// dots: how many of the screen there are to a pixel.
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource, dots = SHOTS ? 2 : 1 } = {}) {
   // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
-  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: 'reduce', hasTouch: touch });
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: dots, reducedMotion: 'reduce', hasTouch: touch });
   const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
@@ -522,9 +523,10 @@ export const lowContrast = (frame, parts, chats) =>
         return (hi + 0.05) / (lo + 0.05);
       };
       // The text's colour and its background as drawn: each element is painted over its parent's background, and an
-      // element with an opacity fades with all it holds.
-      const drawn = (e, ink) => {
+      // element with an opacity fades with all it holds. made: the style of its ::before or ::after, if the text is there.
+      const drawn = (e, ink, made) => {
         let bg = read(getComputedStyle(e).backgroundColor);
+        if (made) bg = over(read(made.backgroundColor), bg);
         let text = over(ink, bg);
         for (let n = e; n.parentElement; n = n.parentElement) {
           const fade = Number(getComputedStyle(n).opacity);
@@ -544,10 +546,10 @@ export const lowContrast = (frame, parts, chats) =>
       };
       const low = [];
       let texts = 0;
-      const measure = (e, words, style, ink) => {
+      const measure = (e, words, style, ink, made) => {
         const size = parseFloat(style.fontSize);
         const least = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
-        const worst = Math.min(...drawn(e, read(ink)).map(([text, bg]) => ratio(text, bg)));
+        const worst = Math.min(...drawn(e, read(ink), made).map(([text, bg]) => ratio(text, bg)));
         texts += 1;
         if (worst < least) low.push(`${name(e)} "${words.trim().replace(/\s+/g, ' ').slice(0, 40)}" ${worst.toFixed(2)}:1`);
       };
@@ -567,7 +569,7 @@ export const lowContrast = (frame, parts, chats) =>
           }
           for (const pseudo of ['::before', '::after']) {
             const made = getComputedStyle(e, pseudo);
-            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color);
+            if (/[^\s"']/.test(made.content.replace(/^(none|normal)$/, '').replace(/counter\([^)]*\)/g, '1'))) measure(e, `${pseudo} ${made.content}`, made, made.color, made);
           }
         }
       }

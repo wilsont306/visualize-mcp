@@ -125,6 +125,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
+| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and answers leave, and never less than 190 |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -195,6 +196,9 @@ there too, beside what scrolls.
 Only opacity and colour animate. Nothing slides, grows or moves. A diagram's labels show with its lines, not after them.
 After Continue the new step's heading takes focus and sits at the top of the view (within 120px on a phone). With reduced
 motion every duration is 0.
+
+There is one exception. In a 3D picture the change from page to 3D, the steps and going near move, because the movement is
+what is being taught. It is described under "Pictures in 3D" in section 4.
 
 ---
 
@@ -456,7 +460,8 @@ Five kinds. One state set for all of them.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
 - Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
-  an answer.
+  an answer. Where the row is too short for all of it, as beside "Check in 3D" in a window of 620px, the label goes over
+  the segments and the main button stays beside them.
 - The first check of a question asks it: not a second try, and not a practice problem, which has its own hints.
 - On a segment, the arrows choose and Enter checks, as on an answer.
 - Off in Settings ("Just check"): no segments, and Skip stays.
@@ -678,6 +683,109 @@ Five kinds. One state set for all of them.
 - A choice inside a step (a speed) is a segment group, never a menu. Its segments are at least as wide as they are tall.
 - Must not: put the explanation far from the bars; make Continue louder than the run's own move.
 
+### Pictures in 3D
+
+A question beside a flat page, as a textbook prints it. The press that takes the answer turns the page into 3D: the thing
+grows out of it. `src/scene/` works the picture out and knows no page; `src/page/scene.js` puts it on one.
+
+- **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
+  answers, the comment.
+- **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
+  answers have numbers for that reason. No name, no switch, and nothing about what is drawn simpler than it is. The
+  question has room for the names from the start, so that nothing moves the picture when they come.
+- **One press does both.** The main button says "Check in 3D": it takes the answer and turns the page into 3D. The other
+  answers go, names take the letters' places, and the button says what comes next. It keeps the keyboard and can't be
+  pressed until the thing stands there.
+- **The change** is the moment that teaches. The drawing stays where it is, dot for dot, because the eye looks straight at the
+  cut. The body grows out of the page: every depth goes from nothing to full, ink and greys turn into the colours, the
+  shadows and the squared paper come. It begins at the page and ends at the 3D picture, without a jump at either. Beside the
+  thing a letter is gone before its name comes, so that no word lies on another.
+- **The switch** "Textbook | 3D" lies on the picture from then on, at its foot in the middle: segments as anywhere, but in the
+  picture's colours and lower to the eye. One press goes to the other side, and one on the way turns it round. It stays
+  through the steps, each of which moves on the side that shows. One finger on the picture scrolls the page.
+- **The proof comes before the verdict.** Until the picture has shown the answer (`guess.after`), no word and no mark says
+  how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
+  "Skip": it goes the same way and counts as skipped.
+- **In view:** at each press the picture comes into view with the words of its step and the buttons. Where they don't all fit the
+  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words.
+- **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
+  the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
+- **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
+  only the page or only the 3D shows has its name on that side alone. A name's line ends in a dot on its part. At something
+  under 13px a dot would hide it: there the line ends at the edge, and other lines go round it.
+- **Near a part.** As soon as the thing stands in 3D, before the proof too, a press on a part goes near it, from the
+  page as well, and so does a press on its name, which is a button (in the list under a narrow picture it is `--ds-tap`
+  high). Near is always 3D. From then on the caption of a lesson's first picture ends with "Press a part to go nearer.",
+  and has room for that from the answer on. The part gets 2 to 6 times as large, and all of it is in view if it fits:
+  one that fits at 1.7 times is shown whole there, not cut off at 2. A slip of paper at the foot says its name and what
+  it is or does; what else is in view keeps its name, on a scrap of paper, and small names show that are not there from
+  far. A press on any of them goes on to it, and one farther along a part that is cut off goes on there. "Whole picture"
+  (secondary, compact) at the top left, Esc, or a press on the same part again or beside it leads back to the side the
+  student was on; the next step and Back go back first, and then begin. The switch is away meanwhile. In the whole
+  lesson Esc leads back in the picture the keyboard is in, else in the one where the student went near a part last.
+- **Settings or Contents in the card's place** change nothing in it: the picture is as it was when the card is back, near a part
+  or on its way to the proof, and how the answer went is not said before that. Going on to another step before the proof does
+  settle the answer, as it was given; the picture is at its proof when the student is back.
+- **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
+  that moved 5px is none: it was for the page. Nor is the second of two within 300ms in one place: what it meets has only
+  just come up under the hand. A finger's press counts where the finger was, even if the browser gives it to a button beside
+  that, and on the dot at the end of a name's line it means that name. No part is pressed while the picture changes, or while
+  a step waits or moves.
+- **Movement:** the change takes 1100ms with the answer and 500ms by the switch; a step takes 700ms, and so do the ways to a
+  part and back (260ms before a step). A step waits for a change that is not over, and a change for a step. On a device too
+  slow to draw it, a step is there at once. With reduced motion everything is. The words change first, before anything is
+  drawn.
+- **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
+  the thing stands there, and each step's words. The switch is two radio buttons, "Textbook page" and "3D". From then on
+  the names are buttons, in reading order: down the left, then down the right. Near a part it hears the name and the line
+  about it, and the focus is on "Whole picture"; on the way back it is on the name it left from. The drawing itself is silent.
+- **A picture that can't be drawn** has the note for a part that couldn't be shown in its place, and Continue works.
+
+A picture has one look in every style, that of the website's first screen: a sheet of squared paper with ink lines, or the
+same sheet in the dark. Only `src/scene/look.js` holds its colours and line widths. The page sets them on the picture as
+properties of its own, and no rule outside `.scene` uses them:
+
+| Property | Light | Dark | Used for |
+|---|---|---|---|
+| `--scene-paper` | #FBFCFE | #1D1E21 | the sheet, and behind a letter and the switch |
+| `--scene-ink` | #1D2433 | #ECEDF0 | names, letters and their lines, arrows, the switch. 7:1 at least on the sheet |
+| `--scene-under` | #FFFFFF | #151618 | the edge under a name's line and an arrow, so that they show on any colour |
+| `--scene-edge` | #1D2433 | #1D2433 | a word printed on a part, a lit name |
+| `--scene-now` | #FFE27A | #FFE27A | what happens now, and what a hand is at: a lit name, a button on the picture. A marker line of the same colour lies round the part itself |
+| `--scene-grown` | | | how far the page has turned into 3D, from 0 to 1 |
+
+| Size | Value |
+|---|---|
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 190px, so that the question, the picture and three answers fit over the foot. It is known from the width and the window, before anything is drawn |
+| Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
+| Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
+| Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |
+| The switch | 28px high, `--ds-tap-main` to a hand. The side that shows is filled in the ink |
+| The slip near a part | name `--ds-body`/600, line `--ds-cap`, edge 1px, radius `--ds-r-md`; at most a third of the width. Where only letters have room, one text of `--ds-cap` across the whole foot |
+
+A part has one of ten tones, the same for one material all through a picture. In 3D it is the colour; on the flat page, which
+is printed in black and white, it is a grey:
+
+| Tone | Colour | Lines inside it | Grey | Such as |
+|---|---|---|---|---|
+| `white` | #FDFDFB | #5A6788 | none | paper, plaster |
+| `cream` | #FBF1CF | #8A6A2C | 5% | a wall, a floor |
+| `straw` | #F0C67C | #7D5116 | 16% | wood, bone, sand, brass |
+| `rose` | #F4BCAB | #93432F | 12% | skin, warm water |
+| `red` | #E58A72 | #7A2A1C | 36% | fire, blood, copper |
+| `sky` | #DBE6FA | #3F5FA5 | 7% | air, steam, glass |
+| `blue` | #A9BFF0 | #2C4A96 | 13% | water |
+| `green` | #8FCBB6 | #1D5B49 | 22% | plants |
+| `violet` | #C6C0EC | #57519A | 18% | what is like none of the others |
+| `grey` | #CBD3E2 | #3F4A63 | 28% | metal, stone |
+
+In 3D the surface of a liquid is paler than its cut face, with a line where the two meet. One looks down on it, so its far edge
+stands higher in the picture than the level it has.
+
+- Must not: show a name, the switch or a verdict early; let a part be pressed before the answer, or say with it how the
+  answer went; use green or red to say right or wrong on a picture; move anything else on the card.
+
 ### Diagrams
 
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
@@ -844,7 +952,7 @@ All use the card, the type and the spacing above, at most two short sentences an
 | Radii | 10 | 3 and round (4, 8, 12, 999) |
 | Border and line widths | 3 (1, 2, 3) | 2 (1 edge, 3 rule) |
 | Text colours | 15 | per look: 2 structural, 1 for what is off, 4 result and help, 2 "on" colours |
-| Shadows | 1 inline, 31 declared | 1 |
+| Shadows | 1 inline, 31 declared | 1, and those drawn in a 3D picture |
 | Icon sizes | 8 | 2 (16, 20), and mark discs at 24, 20 and 16 |
 | Single-line control heights | 11 (26 to 48) | 2 (36 and 44; 44 on touch) |
 | Button looks | main, outline, quiet text, small, how-sure, Ask, Ask list, nav, chips, pills, tabs | 5 kinds, one state set |

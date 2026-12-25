@@ -46,6 +46,12 @@ function missed(q) {
 }
 const asked = (q) => answered(q) + MISSED * missed(q);
 
+// A picture in 3D: a guess at the flat page, then its steps to the proof and past it, each looked at.
+function pictured({ caption, simplified, guess, stages = [] }) {
+  const { q, options, because } = guess;
+  return read(caption, simplified, stages.map((s) => [s.do, s.then, s.say])) + answered({ q, options, because }) + (stages.length + 1) * (LOOK + PRESS);
+}
+
 const SECONDS = {
   note: (b) => read(b.text) + look(b.image),
   diagram: (b) => read(b.text, b.labels?.map((l) => l.text)) + LOOK,
@@ -55,7 +61,9 @@ const SECONDS = {
   cycle: (b) => read(b.stages.map((s) => [s.name, s.text])) + 2 * b.stages.length,
   compare: (b) => read(b.columns, b.rows.map((r) => [r.aspect, r.cells])) + 3,
   flashcards: (b) => (1 + MISSED) * sum(b.cards, (c) => read(c.front, c.back) + 4 + PRESS),
-  quiz: (b) => sum(b.questions, asked),
+  // On the page a picture in 3D is a quiz of one question, which has it (picture).
+  scene: (b) => pictured(b.picture),
+  quiz: (b) => (b.picture ? pictured(b.picture) : sum(b.questions, asked)),
   practice: (b) => sum(b.problems, asked),
   // The first dozen moves are read, the others go by; then a round by hand on new numbers.
   algorithm: (b) => {

@@ -49,6 +49,15 @@ test('words count, wherever the student reads them, and a new case for the revie
   assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
 });
 
+test('a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it', async () => {
+  const picture = await load('scenes/lock');
+  const of = (block) => secondsOf({ goal: 'Say how a lock works.', blocks: [{ id: 'l', title: 'Lock', ...block }] }).steps[0];
+  const given = of({ type: 'scene', picture });
+  assert.equal(of({ type: 'quiz', questions: [{ kind: 'scene', q: picture.guess.q, options: picture.guess.options }], picture }), given);
+  assert.ok(given > 60 && given < 240, `${given.toFixed(0)} s`);
+  assert.ok(given - of({ type: 'scene', picture: { ...picture, stages: picture.stages.slice(1) } }) > 7, 'a step counts');
+});
+
 test('the time is said in steps that grow, never more than a tenth too short', () => {
   assert.deepEqual([30, 150, 300, 600, 660, 661, 800, 1000, 1100].map(minutesSaid), [2, 3, 5, 10, 10, 12, 15, 20, 20]);
   for (let s = 60; s < 7200; s += 7) assert.ok(minutesSaid(s) * 60 * 1.1 >= s, `${s} s`);

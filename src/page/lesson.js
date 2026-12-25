@@ -1,11 +1,11 @@
 // The lesson page: a lesson the model in the chat built from its research, on any topic. Each step is a card, one open
 // at a time, with its own actions at its foot and one filled button that Enter presses; the outline of steps keeps how
 // each went ("you said 3 pear · Python said 4 pear"). Its look is built to docs/design/system.md. Diagrams are drawn by
-// hand (doodle.js); a 3D rig plays a move (rigview.js); the algorithm engine runs for real (algoview.js); footage of the
-// student is tracked and compared with a pro's (footage.js); Python runs in the page (codeview.js). Every written block
-// shows the research sources it came from. What the student does is kept in the host's model context, and their
-// questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
-// the inlined three.js (classic scripts before this).
+// hand (doodle.js); a flat page turns into a picture in 3D that answers a question (scene.js); a 3D rig plays a move
+// (rigview.js); the algorithm engine runs for real (algoview.js); footage of the student is tracked and compared with a
+// pro's (footage.js); Python runs in the page (codeview.js). Every written block shows the research sources it came from.
+// What the student does is kept in the host's model context, and their questions go to the chat from a short list under
+// Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, minutesSaid } from '../lesson/time.js';
@@ -20,6 +20,8 @@ import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS
 import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
+import { scenePicture } from './scene.js';
+import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, readNumber, countOnly, asTyped, looksLikeCode } from './answers.js';
 
@@ -216,8 +218,9 @@ export function start() {
   // missed there again).
   const owed = (key) => needsReview(key) && (!reviewed.has(key) || reviewed.get(key).right === false);
   // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
-  // skipped and reviewed.
-  const itemKeys = (b) => (b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
+  // skipped and reviewed. None in a block the page could not draw (lost).
+  const lost = new Set();
+  const itemKeys = (b) => (lost.has(b?.id) ? [] : b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
   // What became of one, as its mark: 'todo' not answered yet; 'miss' answered wrong and not put right in the review;
   // 'unsure' skipped, guessed, or put right in the review; 'ok' right first time (or a guess the review showed known).
   const itemState = (key) => {
@@ -327,6 +330,7 @@ export function start() {
       for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === settings[k];
     }
     $('style-pick').hidden = inlineInChat();
+    for (const s of steps) s.c.repaint?.();
   };
   darkQuery.addEventListener('change', syncTheme);
   syncTheme();
@@ -575,16 +579,18 @@ export function start() {
           verdict = comment;
         }
         band.hidden = false;
+        if (c.leaving) return;
         say(wordsShown(comment));
         // It comes into view, with the main button after it where both fit, once what told it is done with the card: the
         // answer locked, and the foot with its next buttons.
-        queueMicrotask(() => inView(() => showWithActs(comment)));
+        const { beside } = c;
+        queueMicrotask(() => inView(() => (beside ? showInTurn(c.acts, comment, beside) : showWithActs(comment))));
       },
       // What a comment says in a sentence or two, after its label (lead), if any. back: the review asks it again, and the
-      // last sentence says so. Null with neither.
-      reason(text, { lead = '', back = false } = {}) {
+      // last sentence says so. write: how its words are set. Null with neither.
+      reason(text, { lead = '', back = false, write = lead ? own : rich } = {}) {
         if (!text && !back) return null;
-        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && (lead ? own : rich)(back ? ended(text) : text), text && back && ' ', back && el('bdi', { className: 'later' }, 'It comes back at the end.'));
+        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && write(back ? ended(text) : text), text && back && ' ', back && el('bdi', { className: 'later' }, 'It comes back at the end.'));
       },
       // The last line of a comment, once there is nothing more to answer: what folds away (why each wrong answer is
       // wrong, the worked solution) and the sources, side by side. Null with neither.
@@ -592,6 +598,9 @@ export function start() {
         const parts = [...folds, sources && cites(sources)].filter(Boolean);
         return parts.length ? el('div', { className: 'comment-more' }, ...parts) : null;
       },
+      // While the student goes on to another step, what a comment says is neither read out nor brought into view.
+      leaving: false,
+      beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
       clear({ keepHint = false } = {}) {
@@ -611,11 +620,15 @@ export function start() {
         progress();
       },
       redraw: null, // redraws what the block shows of its results (a quiz's marks) when any result changes
-      leave: null, // stops what the block has going (a run that plays) when its step is left
+      // Stops what the block has going (a run that plays) when its step is left, or while a panel has its place: covered, and
+      // the student will be back on it as it was.
+      leave: null,
+      repaint: null, // draws again what goes by the page's look, its text size and its font (a picture in 3D)
+      back: null, // what Esc does in the card: back from a part of a picture to the whole. True when there was something to do
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
-      seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model) or by touch (lines of code)
+      seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model, how tall a picture in 3D is) or by touch (lines of code)
       next: () => advance(step),
     };
     // A press while the primary is off says why and goes to the field that puts it right, or to the first item to move.
@@ -1152,18 +1165,19 @@ export function start() {
   // that is right but not sure.
   const resultOf = (r, right = r.right) => (!right ? 'wrong' : r.right && r.sure === 'guess' ? 'unsure' : 'right');
 
-  const optionLabel = (text, k, name, mono) => {
+  const optionLabel = (words, k, letter, name, mono) => {
     const radio = el('input', { type: 'radio', name, value: String(k) });
     const tag = el('span', { className: 'tag' });
-    const key = el('span', { className: 'key', ariaHidden: 'true' }, LETTERS[k]);
-    const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, rich(text)), tag);
-    return { row, radio, tag, key, letter: LETTERS[k], out: false, tried: false };
+    const key = el('span', { className: 'key', ariaHidden: 'true' }, letter);
+    const row = el('label', { className: `opt${mono ? ' mono' : ''}` }, radio, key, el('span', {}, words), tag);
+    return { row, radio, tag, key, letter, out: false, tried: false };
   };
 
   // A choice between options: a quiz choice or predict question, or a practice problem answered by a choice.
-  // order: the order the options are shown in (indexes into q.options).
-  function optionView(q, name, order = q.options.map((_, i) => i)) {
-    const mono = looksLikeCode(q.options);
+  // order: the order the options are shown in (indexes into q.options). keys: the letters in their rings, which pick them.
+  // write, texts: how the question's words are set, and those words, where they are not just q's own (a picture's).
+  function optionView(q, name, order = q.options.map((_, i) => i), { keys = LETTERS, write = rich, texts = q } = {}) {
+    const mono = write === rich && looksLikeCode(q.options);
     let lastWrong = -1;
     // Gives an option its mark in its letter's place, where the eye already is, or with none (null) its letter back. word:
     // what its row says at its end, which stays as it is where none is given.
@@ -1173,7 +1187,7 @@ export function start() {
       o.key.replaceChildren(kind ? disc(kind) : o.letter);
       if (word !== null) o.tag.replaceChildren(word);
     };
-    const shown = order.map((k, pos) => ({ k, ...optionLabel(q.options[k], pos, name, mono) }));
+    const shown = order.map((k, pos) => ({ k, ...optionLabel(write(texts.options[k]), pos, keys[pos], name, mono) }));
     // Once checked, the options wait for Try again; one a hint ruled out stays out.
     const setLocked = (on) => shown.forEach((o) => (o.radio.disabled = on || o.out));
     // In practice the options stay open after a miss, and each one tried keeps its ✗. While one of them is picked again it
@@ -1182,16 +1196,18 @@ export function start() {
     // The options are named by their question, so tabbing into them says what they answer.
     const group = el('div', { className: 'answers opts', role: 'radiogroup' }, ...shown.map((o) => o.row));
     group.setAttribute('aria-labelledby', `${name}-q`);
+    group.dataset.keys = keys;
     const v = {
       q: q.q,
       kind: q.kind === 'predict' ? 'Predict' : '',
-      node: el('div', {}, el('p', { className: 'q', id: `${name}-q` }, rich(q.q)), group),
+      node: el('div', {}, el('p', { className: 'q', id: `${name}-q` }, write(texts.q)), group),
+      group,
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
       picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
       grade() {
         const k = v.picked();
-        return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '', because: q.because ?? null };
+        return { right: k === q.answer, said: q.options[k], truth: q.options[q.answer], why: k === q.answer ? '' : q.why?.[k] ?? '', because: texts.because ?? null };
       },
       mark(r) {
         const o = shown.find((x) => x.radio.checked);
@@ -1202,6 +1218,11 @@ export function start() {
         lastWrong = o.k;
       },
       reveal: () => setMark(shown.find((x) => x.k === q.answer), 'right', 'Answer'),
+      // Of the options, only these.
+      only(...ks) {
+        for (const o of shown) o.row.hidden = !ks.includes(o.k);
+        group.hidden = shown.every((o) => o.row.hidden);
+      },
       reset() {
         for (const o of shown) {
           setMark(o, null, o.out ? aside('ruled out') : '');
@@ -1486,24 +1507,29 @@ export function start() {
   }
 
   // Runs one question in a cell. hooks: first(result) on the first check, done(state) when it is over ('right',
-  // 'miss' after a second miss or the answer shown, 'shown' for a worked solution, 'skipped'); hint and solution for
+  // 'miss' after a second miss or the answer shown, 'shown' for a worked solution, 'skipped', 'seen'); hint and solution for
   // practice; sources: the ones to name once it is settled (right, or its answer shown), which could give it away
   // before; later: say that one not right, or not sure, comes back in the review. Returns how far the student is with
   // it, for Ask: their latest answer (r), and whether the answer is on the card (shown).
+  // A picture shows how an answer went before the page says it: v.prove(told) does that, and calls told once it has. Until
+  // then the page gives no sign of it. It is the answer, so there is one try, and Show me, the way there without one, stands
+  // in the place of Skip (state 'seen'). v.after(): what else the picture has to show, once all is said.
   function ask(c, v, { first, done, hint = null, solution = null, sources = null, practice = false, later = false, onHint = () => {} }) {
     let tries = 0;
     let hinted = false;
+    let proving = false;
     let over = false;
     let shown = false;
     let last = null;
     let missed = false; // the last check was a miss, and the next try has yet to start
     let beside = null; // what stands beside the main button
+    const write = v.write;
     const hintBtn = btn('Need a hint?');
     const mayHint = () => Boolean(hint || v.canHint?.());
     const solBtn = solution ? btn('Show solution') : null;
     const showBtn = btn('Show answer');
     // Any question can be skipped: it comes back in the review.
-    const skipBtn = btn('Skip');
+    const skipBtn = btn(v.prove ? 'Show me' : 'Skip');
     // How sure, for the first check of a question (not practice, which has its own hints): a lucky guess comes back
     // later, and a confident mistake is named as a surprise, the kind of error feedback corrects best. Think so is
     // picked already, so an answer and Enter are enough.
@@ -1511,10 +1537,10 @@ export function start() {
     sure?.classList.add('sure');
 
     // Where the question comes back in the review, what a comment says of it ends by saying so.
-    const reason = (text, { lead, back = false } = {}) => c.reason(text, { lead, back: back && later });
+    const reason = (text, { lead, back = false } = {}) => c.reason(text, { lead, back: back && later, write });
     // Why the right answer is right (the question's because), wherever the answer is confirmed or shown: the reason is
     // what the student keeps. Not after a first miss, where it would give the answer away.
-    const because = (opts) => reason(last.because, { lead: 'Why:', ...opts });
+    const because = (opts) => reason((last ?? v.grade()).because, { lead: 'Why:', ...opts });
     const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
     // What ends a comment once the question is settled: the diagram it reveals, then what folds away and the sources.
     const settled = (...folds) => [v.figure?.(), c.more([v.fold?.(), ...folds], sources)];
@@ -1526,7 +1552,7 @@ export function start() {
     // not), or after the first when there is no hint to give.
     const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !mayHint());
     function secondaries() {
-      const next = over ? null : !tries ? (sure && v.ready() ? sure : skipBtn) : offersSolution() ? solBtn : !hinted && mayHint() ? hintBtn : showBtn;
+      const next = over || proving ? null : !tries ? (sure && v.ready() ? sure : skipBtn) : offersSolution() ? solBtn : !hinted && mayHint() ? hintBtn : showBtn;
       if (next === beside) return;
       beside = next;
       c.secondary(next);
@@ -1538,7 +1564,7 @@ export function start() {
       secondaries();
     };
     function pose() {
-      c.primary('Check', check, needs());
+      c.primary(v.prove ? 'Check in 3D' : 'Check', check, needs());
       secondaries();
     }
     function again() {
@@ -1556,13 +1582,27 @@ export function start() {
       v.lock();
       secondaries();
       done(state);
+      v.after?.();
       c.refocus();
     }
     function check() {
       const r = v.grade();
-      last = r;
       tries += 1;
       r.sure = tries === 1 && sure ? sure.value : null;
+      if (v.prove) prove(() => judge(r));
+      else judge(r);
+    }
+    function prove(told) {
+      proving = true;
+      v.lock();
+      secondaries();
+      v.prove(() => {
+        proving = false;
+        told();
+      });
+    }
+    function judge(r) {
+      last = r;
       if (tries === 1) first(r);
       v.mark(r);
       if (r.right) {
@@ -1572,8 +1612,14 @@ export function start() {
         c.tell('right', 'Correct', because(), ...settled(practice && solution && el('details', { open: Boolean(v.picked) }, el('summary', {}, 'Compare with the worked solution'), workedSteps())));
         return finish('right');
       }
+      const head = r.sure === 'sure' ? 'Not quite, and you were sure' : 'Not quite';
+      if (v.prove) {
+        v.reveal();
+        c.tell('wrong', head, because({ back: true }), ...settled());
+        return finish('miss');
+      }
       const why = [r.why || (r.sure === 'sure' && 'Plenty of people are sure of this one. Look again.'), offersSolution() && 'The worked solution is there when you want it.'].filter(Boolean);
-      c.tell('wrong', r.sure === 'sure' ? 'Not quite, and you were sure' : 'Not quite', reason(why.map(ended).join(' '), { back: tries === 1 }));
+      c.tell('wrong', head, reason(why.map(ended).join(' '), { back: tries === 1 }));
       // Where what was right stays (an order, a drawing's parts), each try is nearer, so a second miss is not the end.
       if (!practice && tries >= 2 && !v.narrows) return giveAnswer();
       missed = true;
@@ -1590,8 +1636,8 @@ export function start() {
     // The answer, and why it is right, under what was said of the student's own: after a second miss, or when asked for.
     function giveAnswer() {
       v.reveal();
-      c.tell('answer', 'The answer', last.truth, because(), ...settled());
-      finish('miss');
+      c.tell('answer', 'The answer', v.answer?.() ?? last.truth, because({ back: !last }), ...settled());
+      finish(last ? 'miss' : 'seen');
     }
     hintBtn.addEventListener('click', () => {
       hinted = true;
@@ -1611,7 +1657,7 @@ export function start() {
       c.tell('hint', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
       finish('shown');
     });
-    skipBtn.addEventListener('click', () => finish('skipped'));
+    skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
     showBtn.addEventListener('click', giveAnswer);
     // Correct but not sure: a question mark, and the student says why it is right before moving on (explaining it is
     // what turns a lucky pick into knowing). Then their reason sits beside the lesson's, and the tutor can check it.
@@ -1640,7 +1686,7 @@ export function start() {
         finish('right');
       });
       c.secondary(skipWhy);
-      box.focus();
+      box.focus({ preventScroll: Boolean(v.prove) }); // a picture stays in view
     }
     pose();
     return () => ({ r: last, shown });
@@ -1675,10 +1721,11 @@ export function start() {
   }
 
   // The view for a quiz question or a practice problem, with its picture. again: a copy for the review, with the options in
-  // a new order; fresh: it is the lesson's new case.
-  function viewFor(b, q, i, { again = false, fresh = false } = {}) {
+  // a new order; fresh: it is the lesson's new case. c: its cell, for a picture in 3D.
+  function viewFor(c, b, q, i, { again = false, fresh = false } = {}) {
     const name = `${b.id}-${i}${again ? '-again' : ''}`;
     const offerSeed = `${seed}:${b.id}:${i}${again ? ':again' : ''}`;
+    const order = () => (again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
     const v =
       q.kind === 'order'
         ? orderView(q, name, shuffle(q.items, offerSeed))
@@ -1686,7 +1733,9 @@ export function start() {
           ? labelView(q, name, offerSeed)
           : q.kind === 'number' || q.kind === 'text'
             ? typedView(q)
-            : optionView(q, name, again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
+            : q.kind === 'scene'
+              ? sceneView(c, q, name, order(), again)
+              : optionView(q, name, order());
     v.look ??= pictureOf(q, `${b.id}:${i}${fresh ? ':again' : ''}`);
     if (v.look) {
       v.look.node.classList.add('look');
@@ -1710,6 +1759,187 @@ export function start() {
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
+  }
+
+  // ---- A picture in 3D ---------------------------------------------------------------------------------------------
+  // A question beside a picture (scene.js): the flat page of a textbook, a ringed letter on each part, and the answers by
+  // number. The press that takes the answer shows it too: the thing grows out of the page and stands there in 3D, and the
+  // steps of the picture go on, a press each, up to the one that proves it (guess.after). Then comes the verdict (ask), and
+  // the steps after it, there and back. In the review it ends with the proof.
+
+  // A picture block as the lesson gives it is a quiz of one question. Its texts name a part by its id, {plug}: here they
+  // have its name, for the lists of steps, the review and the chat. The card sets them itself, with letters (sceneView).
+  function asQuestion(b) {
+    const { guess, parts } = b.picture;
+    const names = new Map(parts.map((p) => [p.id, p.name]));
+    const named = (text) => text.replace(/\{([^}]*)\}/g, (_, id) => names.get(id));
+    return { ...b, type: 'quiz', questions: [{ kind: 'scene', q: named(guess.q), options: guess.options.map(named), answer: guess.answer, because: named(guess.because), picture: b.picture }] };
+  }
+  // How the page looks now, for a picture: its mode, how much larger than usual its text is, and its font.
+  function pageLook() {
+    const root = getComputedStyle(document.documentElement);
+    const family = getComputedStyle(document.body).fontFamily;
+    return {
+      dark: document.documentElement.dataset.theme === 'dark',
+      text: Number(root.getPropertyValue('--k')) * Number(root.getPropertyValue('--kf')),
+      family,
+      loaded: document.fonts.check(`1em ${family}`),
+    };
+  }
+
+  let nearTold = false; // the lesson has said that a part can be pressed
+  let nearLast = null; // the step with the picture in which the student went near a part last
+
+  function sceneView(c, q, name, order, again) {
+    const { guess, caption, simplified, parts, stages = [] } = q.picture;
+    const proof = guess.after ?? 0;
+    const picture = scenePicture(q.picture, { style: pageLook, onNear: toldNear, onFault: fault });
+    const letters = lettersOf(picture.model);
+    const names = new Map(parts.map((p) => [p.id, p.name]));
+    let answered = false; // from here on the parts have their names
+    let proved = null; // what to call once the proof is there
+    const part = (letter, text, named) => {
+      const node = el('span', { className: 'part' }, named ? text : el('span', { className: 'sr-only' }, text));
+      node.dataset.letter = letter;
+      return node;
+    };
+    const write = (text, named = answered) => {
+      const frag = document.createDocumentFragment();
+      text.split(/\{([^}]*)\}/).forEach((words, i) => frag.append(i % 2 ? part(letters.get(words), names.get(words), named) : rich(words)));
+      return frag;
+    };
+    const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
+    const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
+    const told = el('div', { className: 'scene-told', hidden: true });
+    const back = btn('Back');
+    const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
+    const { reveal } = v;
+    // The question has room for the names from the start: the picture under it stays where it is when they come.
+    const asked = v.node.querySelector('.q');
+    asked.classList.add('roomy');
+    asked.replaceChildren(el('span', {}, ...asked.childNodes), el('span', { className: 'sizer', ariaHidden: 'true' }, write(guess.q, true)));
+    v.group.setAttribute('aria-describedby', about.id);
+    v.group.before(picture.node, about, picture.list);
+    v.node.append(told);
+
+    // The student has gone near a part, from its name under the picture perhaps: it is read out, and the picture in view.
+    function toldNear(part) {
+      if (!part) return;
+      nearLast = c.step;
+      say([part.name ?? part.small, part.about].filter(Boolean).map(ended).join(' '));
+      inView(() => (inlineInChat() ? toScreen(picture.node) : showPart(picture.node)));
+    }
+    // What happens at step k: in bold, then more about it. At the proof, the verdict says more.
+    function tellStep(k) {
+      const { then, say: more } = stages[k - 1] ?? {};
+      told.replaceChildren(...[then && el('p', {}, el('b', {}, rich(then))), more && k !== proof && el('p', {}, rich(more))].filter(Boolean));
+      told.hidden = !told.childElementCount;
+    }
+    // The picture is in view, and with it the words of its step and the buttons, as far as there is room.
+    const bring = () => inView(() => showInTurn(c.acts, told, picture.node));
+    // The picture goes to step k. Its words are there at once, before anything moves.
+    function turnTo(k) {
+      tellStep(k);
+      if (!told.hidden) say(wordsShown(told));
+      bring();
+      return picture.show(k);
+    }
+    // What the main button says at step k: what the next one does.
+    const nextAfter = (k) => (k < (again ? proof : stages.length) ? stages[k].do : 'Continue');
+    // On to the proof, a step at a time. What the main button does next stands on it from the start. It waits while the page
+    // turns into 3D, and for the verdict.
+    async function toProof(k) {
+      const over = k ? turnTo(k) : picture.enter();
+      c.primary(nextAfter(k), () => k < proof && toProof(k + 1));
+      c.busy(k === 0 || k === proof);
+      await over;
+      await cardBack();
+      if (!proved || picture.stage !== k) return;
+      if (!k) say(`Now in 3D: ${[...letters.keys()].filter((id) => picture.model.at(0).some((g) => g.id === id && !g.hidden)).map((id) => names.get(id)).join(', ')}.`);
+      c.busy(false);
+      if (k === proof) verdict();
+    }
+    function verdict() {
+      const then = proved;
+      proved = null;
+      c.leave = ({ covered } = {}) => !covered && picture.leave(0);
+      c.beside = picture.node; // the student sees what the verdict rests on
+      then();
+      c.beside = null;
+    }
+    // After the proof: on to the picture's other steps, and back. The answer and the verdict go with the proof.
+    function foot(k) {
+      v.group.hidden = c.band.hidden = k !== proof;
+      c.primary(nextAfter(k), k < stages.length ? () => walk(k + 1) : NEXT);
+      c.secondary(k > proof && back);
+    }
+    function walk(k) {
+      foot(k);
+      turnTo(k);
+    }
+    back.addEventListener('click', () => walk(picture.stage - 1));
+    // The picture can't be drawn: the note stands in its place, and the lesson goes on. An answer that is given still gets its
+    // verdict.
+    function fault(err) {
+      cannotShow(c.step, err, answered ? picture.node : null);
+      if (!answered) return;
+      hint.remove();
+      picture.list.remove();
+      told.remove();
+      c.busy(false);
+      if (proved) return verdict();
+      v.group.hidden = c.band.hidden = false;
+      c.secondary();
+      c.primary('Continue');
+    }
+
+    c.repaint = picture.repaint;
+    c.seat = picture.fit;
+    c.back = () => {
+      if (!picture.near) return false;
+      picture.leave();
+      return true;
+    };
+    return Object.assign(v, {
+      write,
+      answer: () => el('p', {}, write(guess.options[guess.answer])),
+      canHint: () => false,
+      reveal() {
+        v.only(v.picked(), guess.answer);
+        reveal();
+      },
+      prove(then) {
+        proved = then;
+        answered = true;
+        for (const hidden of c.body.querySelectorAll('.part > .sr-only')) hidden.replaceWith(hidden.textContent);
+        if (simplified) {
+          about.append(' ', rich(simplified));
+          say(simplified);
+        }
+        if (!nearTold) about.append(hint);
+        nearTold = true;
+        v.only(v.picked());
+        // The student goes to another step before the proof is there: the answer counts as it was given, and the picture is at
+        // its proof when they are back.
+        c.leave = ({ covered } = {}) => {
+          if (covered) return;
+          c.leaving = true;
+          c.busy(false);
+          picture.jump(proof);
+          tellStep(proof);
+          verdict();
+          c.leaving = false;
+        };
+        toProof(0);
+        c.refocus();
+        bring();
+      },
+      after() {
+        if (again || picture.failed || proof === stages.length) return;
+        c.free = true;
+        foot(proof);
+      },
+    });
   }
 
   // Questions and practice problems, one at a time, with a mark for each.
@@ -1751,7 +1981,7 @@ export function start() {
     function show(j) {
       k = j;
       const q = list[j];
-      const v = viewFor(b, q, j);
+      const v = viewFor(c, b, q, j);
       kindNow = v.kind;
       holder.replaceChildren(v.node);
       if (kind === 'practice') c.foot.replaceChildren(...earlier(b, j));
@@ -1772,7 +2002,7 @@ export function start() {
         },
         done: (state) => {
           finished.add(j);
-          if (state === 'skipped') skippedKeys.add(keys[j]);
+          if (state === 'skipped' || state === 'seen') skippedKeys.add(keys[j]);
           progress();
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
@@ -2105,7 +2335,7 @@ export function start() {
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
       c.body.append(el('p', { className: 'was' }, wasLine(o, Boolean(variant))));
-      const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(b, asked, i, { again: true, fresh: Boolean(variant) });
+      const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(c, b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);
       if (kind === 'practice' && !variant) c.foot.append(...earlier(b, i));
@@ -2121,8 +2351,8 @@ export function start() {
         },
         done: (state) => {
           const right = reviewed.get(key)?.right;
-          if (state === 'skipped') step.skipped = true;
-          c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : state === 'skipped' ? 'skipped' : 'not yet', right ? 'ok' : state === 'skipped' ? 'unsure' : 'miss');
+          if (state === 'skipped' || state === 'seen') step.skipped = true;
+          c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : step.skipped ? 'skipped' : 'not yet', right ? 'ok' : step.skipped ? 'unsure' : 'miss');
           c.primary('Continue');
           if (state === 'skipped') c.next();
         },
@@ -2566,17 +2796,23 @@ export function start() {
     setState(step);
   }
   // A step that throws while it is drawn keeps its heading and says it couldn't be shown; Continue still moves on, and
-  // the model hears what was left out and why, so the tutor can teach it in the chat.
-  function cannotShow(step, err) {
+  // the model hears what was left out and why, so Claude can teach it in the chat. part: where only this much of the card
+  // is gone, and the rest of it goes on.
+  function cannotShow(step, err, part = null) {
     console.error(err);
     const c = step.c;
-    const kept = c.body.querySelector(':scope > .left-out'); // the blocks left out before it
-    c.body.replaceChildren(...(kept ? [kept] : []), el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask Claude about it.')));
-    c.clear();
-    c.secondary();
-    c.primary('Continue');
-    c.asks = () => ({ about: 'It couldn’t be shown on my screen.', list: UNSHOWN_ASKS });
-    c.setOutcome('couldn’t be shown', 'unsure');
+    const note = el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask Claude about it.'));
+    if (part) part.replaceWith(note);
+    else {
+      const kept = c.body.querySelector(':scope > .left-out'); // the blocks left out before it
+      c.body.replaceChildren(...(kept ? [kept] : []), note);
+      c.clear();
+      c.secondary();
+      c.primary('Continue');
+      c.asks = () => ({ about: 'It couldn’t be shown on my screen.', list: UNSHOWN_ASKS });
+      lost.add((step.block ?? step.of)?.id); // nothing in it is left to answer
+      c.setOutcome('couldn’t be shown', 'unsure');
+    }
     notShown.push(`${step.block ? `block "${step.block.id}" (${step.block.type})` : `the ${step.kind} card`}: couldn’t be shown on this page: ${err?.message ?? err}`);
     tellHost();
   }
@@ -2830,7 +3066,7 @@ export function start() {
     cycle: (b) => `${b.stages.length} stages ${b.loop ? 'that repeat' : 'in order'}`,
     compare: (b) => `${b.columns.length} things side by side`,
     flashcards: (b) => `${some(b.cards.length, 'A card', 'cards')} to recall`,
-    quiz: (b) => `${some(b.questions.length, 'A question', 'questions')} to ${b.questions.every((q) => q.kind === 'predict') ? 'predict' : 'answer'}`,
+    quiz: (b) => (b.picture ? 'A guess, then the answer in 3D' : `${some(b.questions.length, 'A question', 'questions')} to ${b.questions.every((q) => q.kind === 'predict') ? 'predict' : 'answer'}`),
     practice: (b) => `${some(b.problems.length, 'A problem', 'problems')} to work out`,
     algorithm: (b) => `${ALGORITHMS[b.algorithm].short.replace(/^./, (c) => c.toUpperCase())}${b.input ? ` on ${b.input.length} numbers` : ''}, one move at a time`,
     rig: () => 'The move in 3D, to watch slowly',
@@ -3051,6 +3287,8 @@ export function start() {
   // has the frame as tall as the page: it scrolls the frame, out of the page's sight.
   let behind = null;
   const cardTop = () => steps[at].row.getBoundingClientRect().top;
+  const forCard = []; // what goes on once the card has its place back
+  const cardBack = () => panel && new Promise((go) => forCard.push(go));
   function openPanel(name) {
     const due = inlineInChat() && Math.abs(frameOff()) > 1; // the chat has yet to fit the frame to the card
     closeAsk();
@@ -3058,7 +3296,7 @@ export function start() {
     if (!panel) {
       const inside = !inlineInChat() || document.documentElement.scrollHeight > innerHeight + 1;
       behind = { y: inside ? scrollY : null, top: cardTop(), height: $('cards').offsetHeight };
-      for (const s of steps) s.c.leave?.();
+      for (const s of steps) s.c.leave?.({ covered: true });
     }
     panel = name;
     placePanels();
@@ -3083,6 +3321,7 @@ export function start() {
     panel = behind = null;
     placePanels();
     fit(); // the card may have changed behind it
+    for (const go of forCard.splice(0)) go();
     if (!back) return;
     const place = () => (y ? scrollY + cardTop() - top : 0);
     if (paced) inView(() => land(steps[at], place()));
@@ -3573,6 +3812,7 @@ export function start() {
   function fontCame() {
     fontsIn += 1;
     fit();
+    for (const s of steps) s.c.repaint?.();
   }
 
   // Parts of a card that go by where the page is shown (c.seat) are put right when the frame changes size, when its mode
@@ -3784,10 +4024,10 @@ export function start() {
 
   // ---- Keys --------------------------------------------------------------------------------------------------------
   // The page's own keys work from the open card, or the panel in its place, and from the page itself: Enter presses its main
-  // button (Ctrl or Cmd+Enter in a text box of lines), A to H pick an option, and Alt+← → go to the step before or after. A
-  // key pressed in a control acts on that control only: a choice in the settings, a box, a clip, the 3D model, a button
-  // other than the main one, a step in a list, Ask's list. Esc closes what is open, the innermost first. A key held down
-  // acts once.
+  // button (Ctrl or Cmd+Enter in a text box of lines), A to H pick an option (1 to 4 beside a picture, whose parts have the
+  // letters), and Alt+← → go to the step before or after. A key pressed in a control acts on that control only: a choice in
+  // the settings, a box, a clip, the 3D model, a button other than the main one, a step in a list, Ask's list. Esc closes
+  // what is open, the innermost first. A key held down acts once.
   //
   // What a key pressed on t is pressed on, for the page's keys: what is open, and t's part in it: 'option' for an option,
   // or how sure the student is of it, 'main' for its main button, 'box' for a one-line answer, which the main button
@@ -3837,7 +4077,7 @@ export function start() {
       return;
     }
     if (onCard && bare && e.key.length === 1) {
-      const k = LETTERS.indexOf(e.key.toUpperCase());
+      const k = (cell.querySelector('.opts')?.dataset.keys ?? LETTERS).indexOf(e.key.toUpperCase());
       if (k < 0) return;
       const radio = cell.querySelectorAll('.opt input')[k];
       if (!radio || radio.disabled) return;
@@ -3858,8 +4098,9 @@ export function start() {
     true,
   );
   // Esc closes what is open, the one on top first: the steps' names, Ask's list (its own listener, by openAsk), then
-  // Contents or the settings. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the
-  // card, Esc is its own (in the code, it lets Tab leave).
+  // Contents or the settings. Then a picture that shows one part from near goes back to the whole of it, first the one the
+  // keyboard is in. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc
+  // is its own (in the code, it lets Tab leave).
   function escape(e) {
     if (namesOut) {
       e.preventDefault();
@@ -3871,7 +4112,12 @@ export function start() {
       e.preventDefault();
       return putAway();
     }
-    const inBox = e.target.matches?.(TYPED);
+    const t = e.target;
+    if ([steps.find((s) => s.cell.contains(t)), nearLast, ...steps].some((s) => s?.c.back?.())) {
+      e.preventDefault();
+      return;
+    }
+    const inBox = t.matches?.(TYPED);
     if (display === 'fullscreen' && MODES.includes('inline') && !inBox) {
       e.preventDefault();
       askMode('inline', $('full-btn')); // as Back to the chat does
@@ -3900,6 +4146,9 @@ export function start() {
     outcomes.clear();
     reviewed.clear();
     skippedKeys.clear();
+    lost.clear();
+    nearTold = false;
+    nearLast = null;
     askedKeys.clear();
     cardsMade.clear();
     diagrams.clear();
@@ -4020,6 +4269,7 @@ export function start() {
     $('wait').hidden = $('msg').hidden = true; // first, so the opening page is fitted to the room it has without this card
     input = given;
     ({ lesson, leftOut, problems: notShown } = read);
+    lesson.blocks = lesson.blocks.map((b) => (b.type === 'scene' ? asQuestion(b) : b));
     brief = cleanBrief(given.brief);
     seed = lesson.topic;
     // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.

@@ -50,6 +50,8 @@
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
   /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
   --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  /* A picture in 3D: a low window has room for its question and answers with it, at any size of text. */
+  --ds-scene: clamp(190px, calc(100vh - 496px * var(--k) * var(--kf)), 340px);
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -130,9 +132,10 @@
 /* The page goes by the width it gets, whatever the display mode, at two widths: 600 and 1050px. The narrowest frames
  * (Claude's side panel can be about 320px wide) give a little more of it to the step. */
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
+@media not all and (min-width: 600px) { :root { --ds-scene: clamp(190px, calc(100vh - 584px * var(--k) * var(--kf)), 340px); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-photo: 296px; --ds-bars: 220px; } }
-:root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; }
+:root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; --ds-scene: 340px; }
 /* On a phone the 3D model has what the rest of its card leaves of the height the chat gives the view, where it says. */
 @media not all and (min-width: 600px) { :root[data-display="inline"] { --ds-stage: clamp(130px, calc(var(--cap, 1000px) - 470px), 220px); } }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
@@ -478,7 +481,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
  * longest word. In a narrow panel a name as short as print(len(fruits)) is that long. */
-.answers, .steps-body, .step-list, .stages, .went-wrong, .card-face, .card-face > *, .rig-caption, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .comment .reasons { grid-template-columns: minmax(0, 1fr); }
+.answers, .steps-body, .step-list, .stages, .went-wrong, .card-face, .card-face > *, .rig-caption, .roomy, .rig-poses, .refs, .checkpoints, .moments, .key-points ul, .srcs ol, .comment .reasons { grid-template-columns: minmax(0, 1fr); }
 /* The step's heading: its number, then its words, which hang; over them an eyebrow where there is one. */
 .cell-h { display: flex; align-items: flex-start; gap: var(--ds-s3); margin-bottom: var(--ds-s3); }
 .card-title { flex: 1; min-width: 0; }
@@ -496,6 +499,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .acts { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin: var(--ds-s4) calc(-1 * var(--ds-s3)) 0; padding: var(--ds-s4) var(--ds-s3) 0; border-top: var(--ds-line) solid var(--ds-hair); }
 .acts .sec { display: flex; flex-wrap: wrap; gap: var(--ds-s2); align-items: center; min-width: 0; }
 .acts .sec:empty, .why-off:empty { display: none; }
+.acts .sec:has(> .sure) { flex: 1 1 0; } /* where the row is short, its label goes over it, and the main button stays beside it */
 .acts .btn-go { margin-left: auto; }
 /* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
  * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
@@ -904,8 +908,8 @@ tbody th { font-weight: var(--ds-strong); }
 .merged .off { border-color: transparent; }
 .merged.idle { visibility: hidden; } /* before the first merge and after the last */
 .merged + .algo-caption { margin-top: var(--ds-s2); }
-.algo-caption, .algo-tally, .rig-caption { display: grid; }
-:is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
+.algo-caption, .algo-tally, .rig-caption, .roomy { display: grid; }
+:is(.algo-caption, .algo-tally, .rig-caption, .roomy) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }
 /* What is said of i, each count and each clause of the pseudocode stay on one line where they fit. */
 :is(.algo-caption p, .algo-tally > *, .algo-runs, .pseudo code) > span { display: inline-block; text-indent: 0; }
@@ -991,6 +995,91 @@ tbody th { font-weight: var(--ds-strong); }
 .rig-scrub > input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
 .rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }
 .rig-poses { display: grid; gap: var(--ds-s1); }
+
+/* ---- Pictures in 3D -------------------------------------------------------------------------------------------------- */
+/* The page of a textbook and the thing in 3D lie on each other. --scene-grown, from 0 to 1, is how far the one has turned into
+ * the other. A picture has one look in every style: its colours, its line widths and how high its switch is come with it
+ * (src/scene/look.js), set on it as properties by scene.js, and so does the size of its names. */
+.scene { position: relative; box-sizing: content-box; max-height: var(--ds-scene); overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); color: var(--scene-ink); background: var(--scene-paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.scene > :is(canvas, svg), .scene-world, .scene-world > *, .scene-drawn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The drawings of both sides, and of the way between them, add up to one: each counts as much as it is opaque. */
+.scene-drawn { isolation: isolate; }
+.scene-drawn > canvas { mix-blend-mode: plus-lighter; }
+/* What only one side has comes and goes with it: the squared paper of 3D, a word that is printed elsewhere there, and as long as
+ * the thing grows out of the page for the first time the letters and the names. */
+.scene :is(.scene-ground, [data-on="solid"]) { opacity: var(--scene-grown); }
+.scene [data-on="page"] { opacity: calc(1 - var(--scene-grown)); }
+/* Where a letter turns into a name the one is gone before the other comes: two words on each other can't be read. */
+.scene :is(.scene-name, .ringed)[data-on="solid"] { opacity: calc(2 * var(--scene-grown) - 1); }
+.scene :is(.scene-name, .ringed)[data-on="page"] { opacity: calc(1 - 2 * var(--scene-grown)); }
+.scene :is([data-side="page"] [data-on="solid"], [data-side="solid"] [data-on="page"]) { visibility: hidden; }
+.scene:not([data-turning]) :is(.scene-ground, .scene-prints, .scene-drawn > canvas) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
+/* What is drawn, moved and enlarged as a whole on the way to a part; the drawing from there lies over it. */
+.scene-world { transform-origin: 0 0; }
+.scene:is([data-near], [data-moving]) .scene-world { will-change: transform; }
+.scene-close { background: var(--scene-paper); }
+/* Its words: names beside the drawing, or their letters in rings, and what is printed on a part. What is new is lit. */
+.scene text { fill: var(--scene-ink); dominant-baseline: central; text-anchor: middle; }
+.scene :is(.scene-prints, [data-lit="true"]) text { fill: var(--scene-edge); }
+.scene .ring { fill: var(--scene-paper); stroke: var(--scene-ink); }
+.scene [data-lit="true"] .ring { fill: var(--scene-now); }
+/* Their lines, and arrows, each on an edge that makes it show on any colour. */
+.scene :is(.lead, .run) { fill: none; stroke: var(--scene-ink); stroke-width: var(--scene-lead); }
+.scene .run { stroke-width: var(--scene-arrow); }
+.scene :is(.tip, .head) { fill: var(--scene-ink); }
+.scene .tip { stroke: var(--scene-under); stroke-width: var(--scene-tip); }
+.scene .under { fill: none; stroke: var(--scene-under); stroke-width: var(--scene-lead-under); opacity: .85; }
+.scene .run.under { stroke-width: var(--scene-arrow-under); }
+.scene .head.under { fill: var(--scene-under); stroke-width: var(--scene-head-under); }
+/* A name is a button, centred on the height where its line begins. From near it stands on the drawing: on a scrap of paper. */
+.scene-names { position: absolute; inset: 0; pointer-events: none; }
+.scene-name { --rim: calc(var(--ds-s1) - var(--ds-line)); position: absolute; translate: var(--ds-line) -50%; padding: var(--rim) var(--ds-s1); border-radius: var(--ds-r-sm); white-space: pre; }
+.scene-name.left { translate: calc(-1 * var(--ds-line)) -50%; text-align: right; }
+.scene-name.scrap { translate: 0 -50%; padding: var(--rim) var(--ds-s2); border: var(--ds-line) solid var(--scene-ink); background: var(--scene-paper); }
+/* While a step moves none shows. */
+.scene :is(.mark, .scene-name, .scene-veil) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.scene:is([data-moving], [data-turning]) :is(.mark, .scene-name) { transition: none; }
+.scene[data-moving] :is(.mark, .scene-name) { opacity: 0; }
+.scene:not([data-moving]) .scene-name { pointer-events: auto; }
+.scene-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
+/* The switch: a choice as any other, in the picture's own colours. To a finger it is as tall as a main button, from the foot
+ * of the picture up. */
+.scene-sides { --foot: calc(1.5 * var(--ds-s1)); --below: calc(var(--foot) + var(--ds-line)); position: absolute; bottom: var(--foot); left: 50%; translate: -50%; }
+.scene-sides .seg { min-height: var(--scene-switch); padding-block: 0; border-color: var(--scene-ink); color: var(--scene-ink); background: var(--scene-paper); }
+.scene-sides .seg::before { content: ''; position: absolute; inset: calc(var(--scene-switch) - var(--ds-line) + var(--foot) - var(--ds-tap-main)) 0 calc(-1 * var(--below)); }
+.scene-sides .seg:has(:checked) { color: var(--scene-paper); background: var(--scene-ink); }
+.scene-sides .seg:not(:has(:checked)):hover { color: var(--scene-edge); background: var(--scene-now); }
+/* Near a part all is in 3D, and the switch is away. The slip says what the part is, and there is a way back. */
+.scene[data-near] .scene-sides { display: none; }
+.scene-slip, .scene-back.btn { position: absolute; left: var(--ds-s3); border-color: var(--scene-ink); color: var(--scene-ink); background: var(--scene-paper); }
+.scene-back.btn { top: var(--ds-s3); gap: var(--ds-s1); padding-left: var(--ds-s2); }
+.scene-slip { bottom: var(--ds-s3); max-width: 34%; padding: var(--ds-s2) var(--ds-s3); border: var(--ds-line) solid; border-radius: var(--ds-r-md); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
+.scene-slip b { display: block; font: var(--ds-strong) var(--ds-body) var(--font-ui); }
+.scene.small .scene-slip { right: var(--ds-s2); bottom: var(--ds-s2); left: var(--ds-s2); max-width: none; }
+.scene.small .scene-slip b { display: inline; font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
+/* What a hand or the keyboard is at: its name is lit, and all else a little paler. */
+.scene[data-awake]:not([data-moving], [data-near]) .scene-name, .scene[data-aim="true"] { cursor: zoom-in; }
+.scene[data-near]:not([data-aim="true"]) { cursor: zoom-out; }
+.scene:not([data-aim="true"]) .scene-veil { opacity: 0; }
+.scene[data-aim="true"] :is(.mark, .scene-name):not(.on) { opacity: .5; }
+.scene .scene-name:is(.on, [data-lit="true"]), .scene-back.btn:hover { color: var(--scene-edge); background: var(--scene-now); }
+.scene :is(button, .seg):is(:focus-visible, :has(:focus-visible)) { outline-color: var(--scene-ink); }
+/* Under it: what it shows, the names it has no room for, and what each of its steps did. */
+.scene ~ :is(.caption, .scene-list) { margin-top: var(--ds-s2); }
+/* A lesson's first picture says that its parts can be pressed, once they can. The room for it is there before, so that nothing moves. */
+.scene:not([data-awake]) ~ .caption .scene-hint { visibility: hidden; }
+.scene-list { display: flex; flex-wrap: wrap; column-gap: var(--ds-s4); font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
+.scene-list:empty { display: none; }
+.scene-list .part { min-height: var(--ds-tap); }
+.scene-list .part[data-lit="true"]::before { color: var(--scene-edge); background: var(--scene-now); }
+.scene-list .part[aria-current="true"] { text-decoration: underline; text-underline-offset: var(--ds-s1); }
+.scene-told { margin-top: var(--ds-s4); }
+.scene-told > p + p { margin-top: var(--ds-s1); }
+/* A part, in a text: its letter in a ring, as on the picture, and once the answer is given its name after it. The ring is
+ * not read out: the name is, from the start. */
+.part { white-space: nowrap; }
+.part::before { content: attr(data-letter); content: attr(data-letter) / ''; display: inline-grid; place-content: center; width: var(--ds-cap-row); height: var(--ds-cap-row); border: var(--ds-line) solid; border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
+.part:not(:has(> .sr-only))::before { margin-right: var(--ds-s1); }
 
 /* ---- Footage ----------------------------------------------------------------------------------------------------------- */
 /* What to look for and the pro's moments, a row each, then your try; the pro clip and the comparison folded under them. A
@@ -1152,7 +1241,7 @@ progress { width: 100%; }
   .step-list .btn-row:not([aria-current="step"]), .stages .btn-row:not([aria-pressed="true"]), .ln:not(.on), .pseudo li:not(.on) { border-left-color: Canvas; }
   .top-row.stuck::before { border-image-source: linear-gradient(to top, CanvasText var(--ds-line), Canvas 0); }
   .doodle { forced-color-adjust: none; background: var(--ds-surface); }
-  :is(.bars .bar, .sw):not(.out), .ptr::before, .rig-stage { forced-color-adjust: none; }
+  :is(.bars .bar, .sw):not(.out), .ptr::before, .rig-stage, .scene { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
   #wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
 }
@@ -1161,7 +1250,7 @@ progress { width: 100%; }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask-list, .acts, .tutor, .ol-cell, .segs, #bar, .room, .panel { display: none; }
+  .ask-list, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
   .cols, .cards, .step[data-state] { display: block; }
 }
 }
