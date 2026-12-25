@@ -15,8 +15,8 @@ export function* parts(phone) {
   // What lies on the page at [u, v] from the shaft, there where one sees it so high up. A thing goes straight down from its upper face.
   const spot = (p, h) => place(L, p, h), at = (h) => (p) => { const [x, , z] = spot(p, h); return [x, z]; }, on = ({ outer, holes }, h) => ({ outer: outer.map(at(h)), holes: holes.map((l) => l.map(at(h))) }), beside = ({ outer, holes }, u) => ({ outer: outer.map(([a, b]) => [a + u, b]), holes });
   const print = (p, words, u, v, size, h, top = INK) => { for (const s of shapes(letters(words, u, v + size * rise(words), size, .5))) p.sheet(on(s, h), { y: h, t: .02, top, side: top, bevel: .003 }); };
-  // A wire as a pen draws it: round, with a line along either side of it as the reader sees them, except where it goes straight away from him
-  const wire = (p, points, r, { top, print, pen, sides = 8 }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); const rims = [[[], []]]; l.forEach((q, i) => { const side = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]).normalize().cross(sight(L, q)); if (side.length() < .42) { if (rims.at(-1)[0].length) rims.push([[], []]); return; } side.setLength(thick(i / (l.length - 1))); rims.at(-1)[0].push(q.clone().add(side).toArray()); rims.at(-1)[1].push(q.clone().sub(side).toArray()); }); for (const rim of rims.flat()) if (rim.length > 1) p.pen(rim, pen); };
+  // A wire as a pen draws it: round, with a line along either side of it as the reader sees them, except where it goes straight away from him. `miss`: at which of its points there is no line either
+  const wire = (p, points, r, { top, print, pen, sides = 8, miss = () => false }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); const rims = [[[], []]]; l.forEach((q, i) => { const side = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]).normalize().cross(sight(L, q)); if (side.length() < .42 || miss(Math.min(i, l.length - 1 - i))) { if (rims.at(-1)[0].length) rims.push([[], []]); return; } side.setLength(thick(i / (l.length - 1))); rims.at(-1)[0].push(q.clone().add(side).toArray()); rims.at(-1)[1].push(q.clone().sub(side).toArray()); }); for (const rim of rims.flat()) if (rim.length > 1) p.pen(rim, pen); };
   const dart = (p, [from, to], { top, print, pen }) => { const a = V(...from), b = V(...to), n = a.clone().lerp(b, 1 - .2 / a.distanceTo(b)); wire(p, [a.toArray(), n.toArray()], .03, { top, print, pen, sides: 10 }); wire(p, [n.toArray(), b.toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); wire(p, [n.toArray(), n.clone().lerp(b, -.012).toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); };   // an arrow that stands in space
 
   /* The housing: a rim of thin steel, and inside it goes down to a pale floor */
@@ -42,7 +42,7 @@ export function* parts(phone) {
 
   /* The coil: its wires, cut through, copper in a skin of varnish; each goes round behind the core and comes back at the other side. A dot says where the current comes towards the reader, and a cross where it goes away. */
   {
-    const p = pile(), signs = pile(), h = UP.coil, copper = { top: 0xf0bb73, print: 0xecb974, pen: [P.goldInk, .85, 1] };
+    const p = pile(), signs = pile(), h = UP.coil, copper = { top: 0xf0bb73, print: 0xecb974, pen: [P.goldInk, .85, 1], miss: (i) => i > 1 && i < 8 };
     for (const one of WIRES) {
       if (one.side > 0) wire(p, turn(one).map((q) => { const [x, z] = at(h)(q.p); return [x, q.h, z]; }), WIRE, copper);
       const { side, at: c } = one, [u, v] = c, top = h + .012; p.sheet(on(circle(WIRE, c, 22), h), { y: h, t: .05, top: 0xb9742c, side: 0xe0a458, print: 0xe2ab63, bevel: .006, pen: [P.goldInk, 1, 1.25] }).sheet(on(circle(WIRE - .03, c, 20), top), { y: top, t: .014, top: 0xf6d09a, side: 0xe9b873, print: 0xf3cd92, bevel: .004 });
@@ -74,10 +74,11 @@ export function* parts(phone) {
 
   /* The field: from the north pole into the core, and out of it to the south pole */
   {
-    const p = pile(), h = .3; for (const { k, line, head } of LINES) {
-      p.strip(line.filter(([u, v]) => Math.hypot(u, v) > 1.45 || Math.abs(k) > 2).map((c) => spot(c, h - .02)), .03, { t: .015, top: P.field[0], pen: [P.fieldInk, .6, .8] });
+    const p = pile(); for (const { k, line, head } of LINES) {
+      const by = Math.abs(k) > 2, h = by ? UP.coil + .06 : .3;   // the outermost ones pass beside the coil, and nothing hides them
+      p.strip(line.filter(([u, v]) => by || Math.hypot(u, v) > 1.45).map((c) => spot(c, h - .02)), .03, { t: .015, top: P.field[0], pen: [P.fieldInk, .6, .8] });
       p.sheet(on(arrow(head, 0, .2, .17), h), { y: h, t: .03, top: 0x8b86c9, side: P.field[0], print: P.field[1], pen: [P.fieldInk, .9, 1.1], bevel: .006 });
-    } yield thing('field', p);
+    } yield thing('field', p, { bare: true });
   }
 
   /* The push on both sides of the coil, and which way all turns by it */
