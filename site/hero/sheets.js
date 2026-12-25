@@ -99,6 +99,7 @@ export class Pile {
   }
   // A line drawn along points [x, y, z]. `first`: each of its points is a thing of its own, from this number on, and what lies between two of them goes with the second.
   pen(line, [colour, weight, flat = weight], closed = false, first = null) {
+    if (!weight) return this;
     const L = this.pens, { m } = this, tone = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]), n = q.length;
     // Each piece also knows the points before and after it, so that two that meet share their corner. Where the line ends it goes straight on.
     const at = (i) => q[closed ? (i + n) % n : i], on = (a, b) => b.map((v, i) => 2 * v - a[i]);

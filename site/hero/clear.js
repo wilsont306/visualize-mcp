@@ -2,7 +2,7 @@
 import { clamp } from './sheets.js';
 
 const HIGH = 24, ASIDE = 8, OVER = 2, EDGE = 16;   // how high a name is, how far apart two of them stand side by side and one over the other, and how near to the upper and lower edge the middle of one may come
-const ACROSS = 80;                      // so many pixels further may a name go to stand on the same side of the slider's line as its part
+const BESIDE = 10;                      // how far from the slider's line a name stays
 
 // Names in a line, from the left to the right, between two places: each as near as it goes to where it would like to stand; or nothing, if there is no room for all.
 function line(names, from, upto) {
@@ -10,17 +10,11 @@ function line(names, from, upto) {
   for (let i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i], (i < at.length - 1 ? at[i + 1] - ASIDE : upto) - names[i].wide);
   return at.length && at[0] < from ? null : { at, far: at.reduce((s, x, i) => s + Math.abs(x - names[i].x), 0) };
 }
-// … on both sides of the slider's line, if that is there: from `gap[0]` to `gap[1]` none may stand
-function row(names, W, [gap]) {
-  if (!gap) return line(names, ASIDE, W - ASIDE); let best = null; const wrong = (l, side) => l.filter(({ px }) => (px > gap[0]) !== side).length * ACROSS;
-  for (let i = 0; i <= names.length; i++) { const l = names.slice(0, i), r = names.slice(i), a = line(l, ASIDE, gap[0]), b = line(r, gap[1], W - ASIDE); if (!a || !b) continue; const far = a.far + b.far + wrong(l, false) + wrong(r, true); if (!best || far < best.far) best = { at: [...a.at, ...b.at], far }; }
-  return best;
-}
 // The names over a picture stand in one row. If there is no room for that, some of them stand in a second one above it, as few as it takes.
-function rows(names, W, gaps) {
+function rows(names, W) {
   const all = [...names].sort((a, b) => a.x + a.wide / 2 - b.x - b.wide / 2); let best = null;
   for (let up = 0; up < 2 ** all.length; up++) {
-    const two = [0, 1].map((k) => all.filter((_, i) => (up >> i & 1) === k)), [low, high] = two.map((l) => row(l, W, gaps)), far = low && high && two[1].length * 1e4 + low.far + high.far; if (far !== null && (!best || far < best.far)) best = { far, two, at: [low.at, high.at] };
+    const two = [0, 1].map((k) => all.filter((_, i) => (up >> i & 1) === k)), [low, high] = two.map((l) => line(l, ASIDE, W - ASIDE)), far = low && high && two[1].length * 1e4 + low.far + high.far; if (far !== null && (!best || far < best.far)) best = { far, two, at: [low.at, high.at] };
   }
   if (!best) return; const y = Math.max(all[0].y, best.two[1].length ? EDGE + HIGH + OVER : EDGE); best.two.forEach((l, k) => l.forEach((n, i) => { n.x = best.at[k][i]; n.y = y - k * (HIGH + OVER); }));
 }
@@ -28,7 +22,7 @@ function rows(names, W, gaps) {
 // `names`: { x, y, wide } each: its left end and its middle, where it would like to stand, and how wide it is; `px`: where across the box its part is; `left`: how far to the left it may go; `row`: it is one of those over the picture.
 // `blocks`: [x0, y0, x1, y1] of what stands there already. In the end the names say where they stand.
 export function clear(names, blocks, W, H) {
-  const free = names.filter((n) => !n.row), over = names.filter((n) => n.row); if (over.length) rows(over, W, blocks.filter(([, a, , b]) => a <= 0 && b >= H).map(([a, , b]) => [a, b]));
+  const free = names.filter((n) => !n.row), over = names.filter((n) => n.row); if (over.length) rows(over, W);
   const box = ({ x, y, wide }) => [x, y - HIGH / 2, x + wide, y + HIGH / 2], lap = (a, b) => [Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1])], hold = (n) => { n.x = clamp(n.x, n.left, Math.max(n.left, W - ASIDE - n.wide)); n.y = clamp(n.y, EDGE, H - EDGE); };
   free.forEach(hold);
   for (let turn = 0, busy = true; busy && turn < 40; turn++) {
@@ -42,6 +36,17 @@ export function clear(names, blocks, W, H) {
       hold(n);
     }
   }
+}
+// The names of the whole picture and the slider's line. At its left there is the book, so no name stands there. When the line has passed the part of a name (`px`), and there is room for the name beside the others, it comes (`turn`: where the line stands then),
+// and goes along with the line until it is at `home`. Those over the picture get their rows here, in the order in which they come: the lower one, if they need not wait longer for that.
+export function turns(names, W) {
+  const there = [], fits = (x) => { along(there, x); return there.every((n) => n.x + n.wide <= W - ASIDE); }, wait = ({ px }) => { let x = Math.ceil(Math.min(px, W)); while (x > 0 && !fits(x)) x--; return x; }, low = EDGE + HIGH + OVER;
+  for (const n of [...names].sort((a, b) => b.px - a.px)) { n.on = true; there.push(n); if (n.row) n.y = low; n.turn = wait(n); if (!n.row) continue; n.y = EDGE; const turn = wait(n); if (turn > n.turn + 1) n.turn = turn; else n.y = low; }
+}
+// Where they stand while the line is at `x`. They push each other along, and one that is about to come gets its room bit by bit, so that no other one has to jump out of its way.
+export function along(names, x) {
+  const all = [...names].sort((a, b) => a.home - b.home);
+  all.forEach((n, i) => { n.x = Math.max(n.home, x + BESIDE); for (const m of all.slice(0, i)) if (Math.abs(m.y - n.y) < HIGH + OVER) n.x = Math.max(n.x, m.x + (m.wide + ASIDE) * (m.on ? 1 : clamp(1 - (x - m.turn) / (m.wide + ASIDE), 0, 1))); });
 }
 // Where the line of a name over the picture begins: under its middle, or where no other name stands under it; and how far down it has to go straight on.
 export function under(name, names) {

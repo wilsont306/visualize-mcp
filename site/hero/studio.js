@@ -1,30 +1,26 @@
-// The light, the pen and the page that sheets are drawn with. Everything is drawn two ways in one go: as a book prints it, and half printed, half standing in the light. Then the two pictures
-// are put together at a line. They show the same things from the same place, so every outline runs through the line; and to move the line, nothing has to be drawn again.
+// The light, the pen and the squared paper that sheets are drawn with: half as a book prints it, half standing in the light.
 // Nothing in a picture but its players moves, so what darkens and what throws shadows is drawn once and kept; and once more, there where a player has gone.
 import * as T from '../vendor/three.js';
 import { rgb, stand } from './sheets.js';
 
-const BLACK = true;                     // the page is printed in black ink; without this, in the pale colours of the parts
 const PRINT = .5;                       // how much of a thing stays print when it stands in the light: 1 would be a flat page, 0 a model
 const BALLS = 4;                        // how many round shadows can be put anywhere, for players that throw none by themselves
 const MANY = 256;                       // how many things a player can have
-const COLUMNS = 512, COMES = 250;       // how finely the picture remembers what the line has passed, and how many milliseconds that takes to come up
 
-const COLOUR = `const vec3 PAPER = vec3(.984, .988, .996), INK = vec3(.114, .141, .200), MARKER = vec3(1., .863, .373);   // of the page: as it is shown, not as light
+const COLOUR = `const vec3 PAPER = vec3(.984, .988, .996), INK = vec3(.114, .141, .200), MARKER = vec3(1., .863, .373);   // as they are shown, not as light
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 shown(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }`;
-const SQUARES = 'uniform float square; float ruled(vec2 p) { vec2 q = p / square, w = fwidth(q) * .62, d = abs(fract(q - .5) - .5), l = 1. - smoothstep(w * .6, w * 1.6, d); return max(l.x, l.y) * .9; }';   // the page is ruled in squares
-const BOTH = 'layout(location = 0) out vec4 onPage; layout(location = 1) out vec4 inLight;';
+const SQUARES = 'uniform float square; float ruled(vec2 p) { vec2 q = p / square, w = fwidth(q) * .62, d = abs(fract(q - .5) - .5), l = 1. - smoothstep(w * .6, w * 1.6, d); return max(l.x, l.y) * .9; }';   // the paper is ruled in squares
 
 // Where a thing of a player is now: the four columns of its matrix, and in their last row its tone, and how lit it is, or below 0 how pale. `by`: 0 nothing here is a player's, 1 each thing has its number, 2 it is one of a crowd.
 const THING = `uniform highp sampler2D moves; uniform int by;
 mat4 thing(float number) { int i = by > 1 ? gl_InstanceID : int(number * 255. + .5); return mat4(texelFetch(moves, ivec2(0, i), 0), texelFetch(moves, ivec2(1, i), 0), texelFetch(moves, ivec2(2, i), 0), texelFetch(moves, ivec2(3, i), 0)); }`;
-const SHEET = `attribute vec4 paper, print; varying vec3 colour, pale, page, place, lean; varying float mark, none; ${COLOUR} ${THING}
+const SHEET = `attribute vec4 paper, print; varying vec3 colour, pale, place, lean; varying float mark; ${COLOUR} ${THING}
 #ifdef USE_INSTANCING
   attribute vec4 tone;
 #endif
 void main() {
-  vec4 p = vec4(position, 1.); vec3 n = normal; colour = linear(paper.rgb); pale = linear(print.rgb); page = ${BLACK ? 'mix(PAPER, INK, print.a)' : 'print.rgb'}; none = step(print.a, 0.); mark = 0.;
+  vec4 p = vec4(position, 1.); vec3 n = normal; colour = linear(paper.rgb); pale = linear(print.rgb); mark = 0.;
   #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n; colour *= linear(tone.rgb);
   #endif
@@ -52,63 +48,53 @@ vec3 lit(vec3 paper, vec3 n) {
   vec3 deep = pow(paper, vec3(1. + .30 * (1. - s) + .35 * (1. - sky)));                // in shade a colour gets deeper, not grey
   return deep * (vec3(.40, .475, .60) * (.74 + .26 * n.y) * sky + vec3(.60, .525, .40) * s * mix(sky, 1., .55));
 }`;
-// `faint`: how pale a part is while one points at another one; `told`: how lit it is in a story, or below 0 how pale; `none`: nothing of it is printed, so that one sees the squares of the page there.
-const PAINT = `${BOTH} varying vec3 colour, pale, page, lean; varying float mark, none; uniform float faint, told; ${COLOUR} ${SQUARES} ${LIGHT}
+// `faint`: how pale a part is while one points at another one; `told`: how lit it is in a story, or below 0 how pale.
+const PAINT = `varying vec3 colour, pale, lean; varying float mark; uniform float faint, told; ${COLOUR} ${LIGHT}
 void main() {
-  float on = clamp(mark + told, 0., 1.), gone = max(faint, -mark - told); vec3 yellow = linear(MARKER), way = place - cameraPosition, bare = mix(PAPER, INK, ruled(cameraPosition.xz - way.xz / way.y * cameraPosition.y) * .10);
-  onPage = vec4(mix(mix(page, PAPER, gone), bare, none) * mix(vec3(1.), MARKER, on), 1.); inLight = vec4(shown(mix(mix(lit(mix(colour, yellow, on), normalize(lean)), mix(pale, yellow, on), ${PRINT.toFixed(2)}), vec3(.80, .85, .95), gone)), 1.);
+  float on = clamp(mark + told, 0., 1.), gone = max(faint, -mark - told); vec3 yellow = linear(MARKER);
+  gl_FragColor = vec4(shown(mix(mix(lit(mix(colour, yellow, on), normalize(lean)), mix(pale, yellow, on), ${PRINT.toFixed(2)}), vec3(.80, .85, .95), gone)), 1.);
 }`;
-// The page itself, with its squares.
-const GROUND = `${BOTH} ${COLOUR} ${SQUARES} ${LIGHT}
-void main() {
-  float rule = ruled(place.xz); vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), rule);
-  onPage = vec4(${BLACK ? 'mix(PAPER, INK, rule * .10)' : 'shown(c)'}, 1.); inLight = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.);
-}`;
-// A piece of a line, from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. Where it goes on, to the points `before` and `after` it, both end along the middle of the corner, so that
-// nothing is missing there and nothing drawn twice; only a very sharp corner stays open. A line that goes on behind the reader ends where he begins to see, .2 before him: closer by, `nearer` would turn it round. `nearer`: straight towards his eye, so that the edge it runs along does not hide half of it, by four pixels at most: further, and it would show through what lies over it. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
-const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; varying float mark; ${COLOUR} ${THING}
+// The paper itself, with its squares.
+const GROUND = `${COLOUR} ${SQUARES} ${LIGHT}
+void main() { vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), ruled(place.xz)); gl_FragColor = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.); }`;
+// A piece of a line, from a to b, as thick as the pen, in the colour of its part. Where it goes on, to the points `before` and `after` it, both end along the middle of the corner, so that nothing is missing there and nothing drawn twice;
+// only a very sharp corner stays open. A line that goes on behind the reader ends where he begins to see, .2 before him: closer by, `nearer` would turn it round. `nearer`: straight towards his eye, so that the edge it runs along does
+// not hide half of it, by four pixels at most: further, and it would show through what lies over it. `weight`: how thick it is in the light, where it gets thicker close by, and how thick in print; `thick`: how many pixels that makes, and how far off its middle one is.
+const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone; varying vec2 thick; varying float mark; ${COLOUR} ${THING}
 vec4 nearer(vec3 v) { return projectionMatrix * vec4(v * (1. - min(.012 / max(-v.z, .5), 4. * dots / size.y / projectionMatrix[1][1])), 1.); } vec3 seen(vec3 p) { return (modelViewMatrix * vec4(p, 1.)).xyz; } vec3 ahead(vec3 p, vec3 q) { return p.z > -.2 && q.z < -.2 ? mix(p, q, (p.z + .2) / (p.z - q.z)) : p; }
 vec2 across(vec4 p, vec4 q, vec2 none) { vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); return l > .0001 ? vec2(-d.y, d.x) / l : none; }
 void main() {
   bool first = position.x < .5; vec3 from = a, to = b, next = first ? before : after; mark = 0.; if (by > 0) { mat4 m = thing(ink.a); mat3 t = mat3(m); from = t * a + m[3].xyz; to = t * b + m[3].xyz; next = t * next + m[3].xyz; mark = m[3].w; }
   from = seen(from); to = seen(to); next = seen(next); vec3 here = first ? from : to, end = first ? ahead(from, to) : ahead(to, from); next = end == here ? ahead(next, here) : end;
   vec4 p = nearer(ahead(from, to)), q = nearer(ahead(to, from)), o = nearer(next), r = first ? p : q; vec2 n = across(p, q, vec2(0., 1.)), both = n + (first ? across(o, p, n) : across(q, o, n)); float turn = dot(both, n); if (turn > .4) n = both / turn;
-  thick.xy = vec2(weight.y, weight.x > 0. ? mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) : 0.) * dots; float w = max(max(thick.x, thick.y), .9 * dots); thick.z = position.y * (w + 1.5);
-  r.xy += n * thick.z / size * r.w; gl_Position = r; tone = mix(linear(INK), linear(ink.rgb), .575);
+  thick.x = mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) * dots; thick.y = position.y * (max(thick.x, .9 * dots) + 1.5);
+  r.xy += n * thick.y / size * r.w; gl_Position = r; tone = mix(linear(INK), linear(ink.rgb), .575);
 }`;
-const INK = `${BOTH} varying vec3 tone, thick; varying float mark; uniform float faint, told, dots; ${COLOUR}
-float covers(float w) { return clamp(max(w, .9 * dots) / 2. - abs(thick.z) + .5, 0., 1.) * min(1., w / dots / .9); }
-void main() {
-  float a = covers(thick.x), b = covers(thick.y), gone = max(faint, -mark - told); if (max(a, b) < .01) discard;
-  onPage = vec4(mix(${BLACK ? 'INK' : 'shown(tone * .5)'}, PAPER, gone), a); inLight = vec4(shown(mix(tone, vec3(.6, .66, .78), gone)), b);
-}`;
+const INK = `varying vec3 tone; varying vec2 thick; varying float mark; uniform float faint, told, dots; ${COLOUR}
+void main() { float a = clamp(max(thick.x, .9 * dots) / 2. - abs(thick.y) + .5, 0., 1.) * min(1., thick.x / dots / .9); if (a < .01) discard; gl_FragColor = vec4(shown(mix(tone, vec3(.6, .66, .78), max(faint, -mark - told))), a); }`;
 const FULL = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-// The page at the left of the line, the light at its right. `passed` says of every column of the picture how far it has come up since the line passed it.
-const JOIN = `uniform sampler2D page, light, passed; uniform float line; varying vec2 at;
-void main() {
-  float n = ${COLUMNS}., next = (floor(line * n + .5) + .5) / n, u = texture2D(passed, vec2(at.x > line ? max(at.x, next) : min(at.x, next - 1. / n), .5)).r; ivec2 p = ivec2(gl_FragCoord.xy);
-  gl_FragColor = vec4(texelFetch(light, p, 0).rgb, 1.);
-}`;
+// What has been drawn, onto the screen. `part`: how much of its picture the drawing fills, across and down; one that has fewer dots than the screen is drawn out.
+const SHOW = 'varying vec2 at; uniform sampler2D drawn; uniform vec2 part; void main() { gl_FragColor = vec4(texture2D(drawn, min(at * part, part - .5 / vec2(textureSize(drawn, 0)))).rgb, 1.); }';
 const BLUR = 'varying vec2 at; uniform sampler2D from; uniform vec2 by; void main() { float s = 0., w = 0.; for (int i = -12; i <= 12; i++) { float k = exp(-float(i * i) / 60.); s += texture2D(from, at + by * float(i)).r * k; w += k; } gl_FragColor = vec4(s / w, 0., 0., 1.); }';
 
 // One graphics card for all pictures, one after the other. Its programs are the same for all of them, so the first picture leaves its own `known` when it goes, and no other one has to wait for them.
 let card = null, known = null;
 const start = () => { try { return new T.WebGLRenderer({ powerPreference: 'high-performance' }); } catch { return null; } };
 
-// `bounds`: [x0, z0, x1, z1] of all that stands there, and `heights`: the lowest and the highest of it; `hole`: outlines the page is open along; `square`: how large its squares are
+// `bounds`: [x0, z0, x1, z1] of all that stands there, and `heights`: the lowest and the highest of it; `hole`: outlines the paper is open along; `square`: how large its squares are
 export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, .6], hole, square = .62, fine = true }) {
   const camera = new T.PerspectiveCamera(22, 2, 1, 60), renderer = card ??= start(); if (!renderer) return { camera, resize() {}, off() {} };   // no 3D on this computer: nobody can draw, but one still knows where everything would stand
   const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
   const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture
-  const both = target(1, 1, { count: 2, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), up = new Uint8Array(COLUMNS), passed = mine(new T.DataTexture(up, COLUMNS, 1, T.RedFormat)); passed.minFilter = passed.magFilter = T.LinearFilter; passed.needsUpdate = true; renderer.info.autoReset = false;
+  const drawn = target(1, 1, { samples: 4 }); renderer.info.autoReset = false;
   const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: new T.Vector2(), size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
-  const materials = [], material = (vertexShader, fragmentShader, uniforms = {}, use = {}) => { const m = new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...uniforms }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }); materials.push(m); return m; }, two = { glslVersion: T.GLSL3 };
+  const materials = [], material = (vertexShader, fragmentShader, uniforms = {}, use = {}) => { const m = new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...uniforms }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }); materials.push(m); return m; };
   const only = new T.Mesh(new T.PlaneGeometry(2, 2)), front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), cover = (material, to) => { only.material = material; renderer.setRenderTarget(to); renderer.render(only, front); };
-  const join = material(FULL, JOIN, { page: { value: both.textures[0] }, light: { value: both.textures[1] }, passed: { value: passed }, line: { value: 1 } }, { depthTest: false });
+  const show = material(FULL, SHOW, { drawn: { value: drawn.texture }, part: { value: new T.Vector2(1, 1) } }, { depthTest: false });
 
   /* ---- What is in the picture ---- */
   const parts = {}, players = {}, names = ['page'], lines = [], solids = [], scattered = [], quad = [0, -.5, 0, 1, -.5, 0, 0, .5, 0, 1, .5, 0];
-  const part = (name) => (parts[name] ??= (() => { const own = { faint: { value: 0 }, told: { value: 0 } }; names.push(name); return { id: names.length - 1, ...own, paint: material(SHEET, PAINT, own, two), ink: material(LINE, INK, own, { ...two, transparent: true, depthWrite: false }) }; })());
+  const part = (name) => (parts[name] ??= (() => { const own = { faint: { value: 0 }, told: { value: 0 } }; names.push(name); return { id: names.length - 1, ...own, paint: material(SHEET, PAINT, own), ink: material(LINE, INK, own, { transparent: true, depthWrite: false }) }; })());
   const geometry = (g, all, Kind) => { for (const [name, array, n, whole] of all) g.setAttribute(name, new Kind(array, n, whole)); return g; };
   const set = (m, use, id = 0, to = solids) => {
     Object.assign(m.userData, use); if (use.player) m.frustumCulled = false; to.push(m); scene.add(m); const { player, by = 0 } = use, moves = player ? players[player].moves : null;
@@ -123,7 +109,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
       const box = one.size[one.crowds.length ? 0 : i]; if (!box || next.subarray(o, o + 15).every((v, k) => k % 4 === 3 || v === one.now[o + k])) continue;
       const { min, max } = box.clone().applyMatrix4(it.fromArray(next, o)), at = next[o + 15] ? [min.x, min.z, max.x, max.z] : null; moved = span(span(moved, one.reach[i]), at); one.reach[i] = at;
     }
-    one.now.set(next); one.moves.needsUpdate = true; asked = false;
+    one.now.set(next); one.moves.needsUpdate = true; seen = coming = null;
   }
   // What sheets.js made: a pile, or a crowd of one small thing. `from`, `upto`: only drawn when a unit is at least so many pixels large, or less than that; `bare`: it throws no shadow;
   // `player`: its name in a story, where its things are somewhere else every moment: those of a pile are not there at all until `put` says where. `stays`: a player that hardly moves, so that its shadow may stay.
@@ -142,10 +128,10 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     if (many) { for (const [g, n] of one.crowds) g.instanceCount = count * n; one.away = false; one.now.fill(0); next.fill(0); next.set(place); seat(one); for (let i = 0; i < count; i++) dye(one, i, tone.subarray(i * 4)); }
   }
-  // The page: as far as something stands on it, and a wide frame around that. In one piece it would have long thin triangles that reach behind the reader, which graphics cards draw askew.
+  // The paper: as far as something stands on it, and a wide frame around that. In one piece it would have long thin triangles that reach behind the reader, which graphics cards draw askew.
   {
     const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], points = (l) => l.map((p) => new T.Vector2(...p)), shape = (outer, holes) => Object.assign(new T.Shape(points(outer)), { holes: holes.map((l) => new T.Path(points(l))) }), here = box(x0, z0, x1, z1);
-    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), shape(box(-30, -30, 30, 30), [here])]).rotateX(Math.PI / 2), material(SHEET, GROUND, {}, two)), {}).renderOrder = 2;
+    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), shape(box(-30, -30, 30, 30), [here])]).rotateX(Math.PI / 2), material(SHEET, GROUND)), {}).renderOrder = 2;
   }
 
   /* ---- The light: what stands where as seen from straight above, the same blurred three times for the darkening, and the shadows. Drawn once, and again there where a player has gone ---- */
@@ -165,7 +151,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   // A piece of the plan is [x0, z0, x1, z1]. `within`: only so much of a target is drawn, and the rest of it stays.
   const wider = ([a, b, c, d], x, z = x) => [a - x, b - z, c + x, d + z], within = (t, [a, b, c, d]) => { const w = t.width / W, h = t.height / D, x = Math.floor((a - x0) * w), y = Math.floor((z1 - d) * h); t.scissorTest = true; t.scissor.set(x, y, Math.max(0, Math.ceil((c - x0) * w) - x), Math.max(0, Math.ceil((z1 - b) * h) - y)); return t; };
   const smear = (from, x, z, to) => { blur.uniforms.from.value = from.texture; blur.uniforms.by.value.set(x / 12 / W, z / 12 / D); cover(blur, to); }, softer = (from, by, [a, b], piece) => { const to = wider(piece, by * 1.1); smear(from, by, 0, within(a, wider(to, 0, by * 1.1))); smear(a, 0, by, within(b, to)); return to; };
-  let lively = false, moved = null, asked = false;   // `lively`: some players throw shadows; `moved`: the piece of the plan where these have moved since it was drawn; `asked`: `seen` is still right
+  let lively = false, moved = null, seen = null, coming = null;   // `lively`: some players throw shadows; `moved`: the piece of the plan where these have moved since it was drawn; `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`; `coming`: that is on its way
   function follow(piece) {
     if (lively) { smear(fixed, 0, 0, within(all, wider(piece, .02))); take(highest, above, all, goes, true); } const from = lively ? all : fixed;
     softer(from, .075, near, piece); softer(mid[1], .9, wide, softer(from, .27, mid, piece)); if (lively) take(shadow, lamp, follows, goes); moved = null;
@@ -178,11 +164,11 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   let learning = null, learned = false, gone = false;
   async function learn() {
     const all = new T.Scene(), { geometry: g } = only, how = renderer.extensions.has('KHR_parallel_shader_compile') ? 'compileAsync' : 'compile'; all.add(new T.Mesh(g, blur), new T.Mesh(g, highest)); for (const m of [height, which]) all.add(new T.Mesh(g, m), new T.InstancedMesh(g, m, 1));
-    for (const [what, to] of [[scene, both], [all, both], [new T.Mesh(g, join), null]]) { renderer.setRenderTarget(to); await renderer[how](what, camera); } for (const p of renderer.info.programs) { p.getUniforms(); p.getAttributes(); } learned = true;
+    for (const [what, to] of [[scene, drawn], [all, drawn], [new T.Mesh(g, show), null]]) { renderer.setRenderTarget(to); await renderer[how](what, camera); } for (const p of renderer.info.programs) { p.getUniforms(); p.getAttributes(); } learned = true;
   }
 
   /* ---- Asked by the picture ---- */
-  const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let seen = null, across = 1, tall = 1;   // `seen`: of every place on the screen, how high that is and which part, as numbers, as one saw it `then`
+  const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let across = 1, tall = 1, dots = 1;   // how large the box is, and how many dots the screen has to a pixel
   let size = 1; const shown = ({ from = 0, upto = 1e9 }) => size >= from && size < upto;   // `size`: how many pixels a unit was large when it was last drawn
   // Of a crowd that is only there up close (`scattered`) few things are in sight then, and only those are drawn.
   const sight = new T.Frustum(), round = new T.Sphere();
@@ -193,15 +179,28 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
       for (let i = 0; i < tone.length / 4; i++) if (sight.intersectsSphere(round.copy(boundingSphere).applyMatrix4(it.fromArray(place, i * 16)))) { at.array.set(place.subarray(i * 16, i * 16 + 16), m.count * 16); tones.array.set(tone.subarray(i * 4, i * 4 + 4), m.count++ * 4); }
     }
   }
+  // All of it, `share` of the dots across and down that it could have, and then on the screen
+  function draw(scale, share = 1) {
+    const { width, height } = drawn, w = Math.round(width * share), h = Math.round(height * share); drawn.viewport.set(0, 0, w, h); drawn.scissor.set(0, 0, w, h); U.size.value.set(w / 2, h / 2); U.dots.value = dots * share; show.uniforms.part.value.set(w / width, h / height);
+    renderer.info.reset(); if (moved) follow(moved); size = scale; gather(); for (const m of [...solids, ...lines]) m.visible = here(m.userData) && shown(m.userData); renderer.setClearColor(0xfbfcfe, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); cover(show, null);
+  }
+  const same = () => then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), number = () => { same(); then.copy(now); seen = coming = null; gather(); take(which, camera, ids, (use) => here(use) && shown(use)); return new Uint8Array(across * tall * 4); };   // all of it as numbers
+  const frame = () => new Promise(requestAnimationFrame);
   return {
-    renderer, camera, parts, add,
+    renderer, camera, parts, add, draw,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
-    async prepare() { await (learning = learn()); const light = bake(); while (!gone && !light.next().done) await new Promise(requestAnimationFrame); },
-    // The part one sees at a place on the screen (from -1 to 1), and where on it that is. All of it is drawn once more for that, as numbers, when one first asks after the reader or a player has moved.
-    pick(x, y) {
-      if (!asked || !then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))) {
-        then.copy(now); asked = true; const n = across * tall * 4; if (seen?.length !== n) { seen = new Uint8Array(n); ids.setSize(across, tall); } gather(); take(which, camera, ids, (use) => here(use) && shown(use)); renderer.readRenderTargetPixels(ids, 0, 0, across, tall, seen);
-      }
+    async prepare() { await (learning = learn()); const light = bake(); while (!gone && !light.next().done) await frame(); },
+    // What is only there up close would be new to the graphics card when one goes there for the first time. So it gets that before: a piece at a time, each drawn on a single dot. Then it draws all once more, and says how many milliseconds that took.
+    async rehearse(scale) {
+      const late = [...solids, ...lines].filter((m) => m.userData.from), all = [...solids, ...lines]; let since = performance.now();
+      for (const m of late) { for (const one of all) one.visible = one === m; const { frustumCulled, count } = m; m.frustumCulled = false; if (count) m.count = 1; drawn.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); Object.assign(m, { frustumCulled, count }); if (performance.now() - since > 6) { await frame(); if (gone) return 0; since = performance.now(); } }
+      const dot = new Uint8Array(4), done = () => renderer.readRenderTargetPixelsAsync(drawn, 0, 0, 1, 1, dot); await done(); if (gone) return 0; since = performance.now(); draw(scale); await done(); return performance.now() - since;
+    },
+    // What `pick` has to know, worked out beside the page while nothing moves.
+    look() { if ((seen || coming) && same()) return coming; const all = number(), mine = coming = renderer.readRenderTargetPixelsAsync(ids, 0, 0, across, tall, all).then(() => { if (coming === mine) { seen = all; coming = null; } }, () => {}); return mine; },
+    // The part one sees at a place on the screen (from -1 to 1), and where on it that is. `now`: if nobody knows that yet, it is worked out at once; otherwise one is told nothing until it is there.
+    pick(x, y, now = true) {
+      if (!seen || !same()) { if (!now) return; const all = number(); renderer.readRenderTargetPixels(ids, 0, 0, across, tall, all); seen = all; }
       const q = (Math.min(tall - 1, Math.floor((y + 1) / 2 * tall)) * across + Math.min(across - 1, Math.floor((x + 1) / 2 * across))) * 4; if (!seen[q + 1]) return null;
       const h = seen[q] / 255 * (high - low) + low, { x: ex, y: ey, z: ez } = camera.position; ray.set(x, y, .5).unproject(camera).sub(camera.position); const far = (h - ey) / ray.y; return { part: names[seen[q + 1]], at: [ex + ray.x * far, h, ez + ray.z * far] };
     },
@@ -215,16 +214,9 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     mark(part, { lit = 0, pale = 0 } = {}) { parts[part].told.value = lit - pale; },
     // Round shadows of players that throw none by themselves: [x, y, z, r]
     set balls(list) { U.balls.value.forEach((v, i) => v.set(...(list[i] ?? [0, 0, 0, 0]))); },
-    // `scale`: how many pixels a unit is large; what would only be specks is left out
-    draw(scale) { renderer.info.reset(); if (moved) follow(moved); size = scale; gather(); for (const m of [...solids, ...lines]) m.visible = here(m.userData) && shown(m.userData); renderer.setClearColor(0xfbfcfe, 1); renderer.setRenderTarget(both); renderer.render(scene, camera); this.join(); },
-    /* The line: where it is, from 0 at the left edge to 1 at the right one … */
-    set line(at) { join.uniforms.line.value = at; },
-    // … what it has passed comes up, and what it has gone back over lies down again: true until all of it has …
-    settle(ms) { const step = Math.ceil(ms / COMES * 255), { value: line } = join.uniforms.line; let busy = false; for (let i = 0; i < COLUMNS; i++) { const to = (i + .5) / COLUMNS > line ? 255 : 0; if (up[i] !== to) { up[i] = to ? Math.min(255, up[i] + step) : Math.max(0, up[i] - step); busy = true; } } if (busy) passed.needsUpdate = true; return busy; },
-    // … and the page and the light, put together there.
-    join() { cover(join, null); },
     // Gives back all that the graphics card keeps for this picture, but not while it is still busy with its programs.
     async off() { gone = true; await learning; for (const m of [only, ...solids, ...lines]) { m.geometry.dispose(); m.dispose?.(); } for (const one of own) one.dispose(); if (learned && !known) known = materials; else for (const m of materials) m.dispose(); },
-    resize(w, h, dots) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); asked = false; const { domElement: canvas } = renderer, [width, height] = [w, h].map((v) => Math.round(v * dots)); renderer.setSize(width, height, false); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` }); both.setSize(width, height); U.size.value.set(width / 2, height / 2); U.dots.value = dots; },
+    // `w`, `h`: how large the box is, `to`: how many dots a pixel gets
+    resize(w, h, to) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); dots = to; seen = coming = null; ids.setSize(across, tall); const { domElement: canvas } = renderer, [width, height] = [w, h].map((v) => Math.round(v * dots)); renderer.setSize(width, height, false); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` }); drawn.setSize(width, height); drawn.scissorTest = true; },
   };
 }

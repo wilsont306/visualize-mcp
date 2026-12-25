@@ -1,21 +1,27 @@
-// A drawing in the box, and a line through it: at the left of the line it is printed as in a textbook, at the right it stands there in 3D. One can move the line, and go up to each part.
-import { FAR, V, mix, smooth } from './sheets.js';
-import { clear, under } from './clear.js';
+// A thing in the box, and a line through it: at the left of the line lies the page of a textbook, at the right the thing stands there in 3D. One can move the line; and in 3D, only there, one can go up to each part.
+import { FAR, T, V, clamp, mix } from './sheets.js';
+import { along, clear, turns, under } from './clear.js';
+import { leaf } from './leaf.js';
 import { LOW, ROW, slider } from './slider.js';
 import { slip } from './slip.js';
 import { studio } from './studio.js';
 
-const THERE = 820, ON = 640;            // how long the way up to a part takes, and from one to the next
+const WAIT = 600;                       // how long the whole page lies there before the line sets out
+const THERE = 1050, ON = 850;           // how long the way up to a part takes, and from one to the next
+const STEP = 90;                        // so many milliseconds of it may one picture take, that one sees a movement and no jumps; a slow computer takes longer on the way
+const SMOOTH = 14, LEAST = .35;         // while something moves a picture gets only so many of its dots that it is drawn in as many milliseconds, but at least this part of them across and down
+const AGAIN = 3;                        // so many pixels further back goes the line before a name gives its place back to the letter, so that they do not take turns under a hand that trembles
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
 const BESIDE = 16, END = 9;             // what moves in a story is hard to hit: a click so many pixels beside it still counts; and so far around the dot at the end of a name's line one means that name
 const FRESH = 400;                      // so long after something else has come up nothing there can be pressed, and on the way up to a part until one is there: a second press in that time was meant for what stood there before
-const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
+const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
 // `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
 //   name, and with it scenes/<name>-parts.js, which cuts the parts · ground(phone): the page under them, as studio.js asks for it
 //   parts: { part: [what it is called, what it does] } · own: { a small part: the larger one that it counts as from far }
 //   layout(phone): where the reader stands (eye, fit), where the line comes to rest (rest, and grip: how many pixels its handle stands above the lower edge), the names from far (names, over), and
 //     near(part, place): what one sees when one goes up to a part. What the layout says of the things above goes before what the scene says.
+//   Its page in the book is printed beforehand out of hero/book/<name>.js.
 //   story(phone), action: what happens in it, and what its button says; without them there is no button. A story is
 //     { end, steps: [{ from, says, still }] }: when it is over, and when each step begins, what is said, and the moment that shows it best, in seconds
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
@@ -25,11 +31,12 @@ const ease = (u) => smooth(0, 1, u), html = (tag, name) => Object.assign(documen
 // A name is [part, at, to, ring]: the place its line goes to; where it stands, counted from the middle of what one looks at, in units from far and in parts of what one sees up close; and for a small thing, how large the ring
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
 export function picture(frame, scene, { calm, phone }) {
-  const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone;
-  const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), book = stage.appendChild(svg('svg', { class: 'book', 'aria-hidden': 'true' })), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', rest: () => .5 + rest * k / W, grip, moved(at) { light.line = here = at; book.style.clipPath = `inset(0 ${((1 - at) * 100).toFixed(3)}% 0 0)`; pass(); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); cut = true; wake(); }, through: (e) => press(e) });
+  const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone, book = leaf(frame);
+  const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
+  const line = slider(stage, { calm, page: 'Textbook', corner: () => (W < 960 ? 14 : 56), rest: () => .5 + rest * k / W, grip, moved(at) { here = at; book.cut(at * W); if (!close && !tale) follow((glide ? line.goal : at) * W); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
-  let here = 1, W = 0, H = 0, k = 1, on = false, built = false, begun = false, stale = true, cut = false, asked = 0, last = 0, slow = 0, full = 0, dots = 0;   // `stale`: the picture has to be drawn again; `cut`: only the line has moved; `full`: how many dots a pixel has, and `dots`: how many just now
+  let here = 1, W = 0, H = 0, k = 1, dots = 0, on = false, built = false, tried = false, begun = false, came = 0, stale = true, asked = 0, last = 0;   // `here`: where the line is; `dots`: how many the screen has to a pixel; `built`, `tried`: what is there can be drawn, and all of it has been once; `came`: when it was drawn first; `stale`: it has to be drawn again
+  let share = 1, best = 1, slow = 0;    // which part of its dots a picture gets, across and down: now, and at best while something moves; and how long a picture took lately
 
   /* ---- Where the reader stands: what he looks at, how far off, how steeply, from which side, and how far aside of the middle that is shown ---- */
   const whole = { at: eye.at, far: FAR, rise: eye.rise, turn: 0, aside: [0, 0] }; let view = whole, glide = null, close = null, home = null;   // `close`: what one has gone up to; `home`: the name that gets the focus back
@@ -40,25 +47,12 @@ export function picture(frame, scene, { calm, phone }) {
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
   const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
-  /* ---- The textbook page: printed once for a size, flat, and cut off at the line. A letter gives way to its name as soon as the line has passed the part. While the reader goes nearer the page goes along, as one sheet, until the line has taken it away ---- */
-  const place3 = (q) => [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H], clock = ({ x, y }) => (Math.atan2(x - W / 2, H / 2 - y) + 2.9 * Math.PI) % (2 * Math.PI); let laid = null, sheet = null, passed = '';   // `clock`: around the figure, from its foot at the left
-  const print = () => {
-    view = whole; look(); laid = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse); const spot = (at) => place3(V(...at).applyMatrix4(laid)), u = k, foot = whole.aside[1] * H;
-    for (const n of named) if (!n.inner && !n.told) [n.from] = spot(n.at.toArray());
-    const letters = names.map(([part, at, to]) => ({ part, end: spot(at), x: W / 2 + to[0] * u, y: Math.max(20, H / 2 + foot + to[1] * u) })).sort((a, b) => clock(a) - clock(b));
-    book.setAttribute('viewBox', `0 0 ${W} ${H}`); book.innerHTML = (scene.page ?? (() => ""))({ spot, u, W, H, phone, foot: -2 * foot, letters }); sheet = book.querySelector('.sheet'); passed = '';
-  };
-  const pass = () => { if (!sheet) return; const now = named.filter((n) => !n.told && !n.inner && solid(n)).map((n) => n.part).join(); if (now === passed) return; passed = now; for (const g of sheet.querySelectorAll('[data-part]')) g.classList.toggle('off', now.split(',').includes(g.dataset.part)); if (!glide && !close && !tale && on !== null) show(); };
-  const along = () => {
-    if (!sheet || here < .001) return; if (view === whole) { sheet.removeAttribute('transform'); return; }
-    const [x, y, z] = view.at, three = [[x - 1, .1, z], [x + 1, .1, z], [x, .1, z + 1]], [[x0, y0], [x1, y1], [x2, y2]] = three.map((q) => place3(V(...q).applyMatrix4(laid))), [[X0, Y0], [X1, Y1], [X2, Y2]] = three.map((q) => place3(V(...q).project(camera)));
-    const a = x1 - x0, b = y1 - y0, c = x2 - x0, d = y2 - y0, det = a * d - c * b, by = (p, q) => [(p * d - q * b) / det, (q * a - p * c) / det], [A, C] = by(X1 - X0, X2 - X0), [B, D] = by(Y1 - Y0, Y2 - Y0);
-    sheet.setAttribute('transform', `matrix(${[A, B, C, D, X0 - A * x0 - C * y0, Y0 - B * x0 - D * y0].map((v) => v.toFixed(5)).join(' ')})`);
-  };
+  // Where a place on the ground of the scene is in the box, as a matrix; and `laid`: the way back from there, for the whole picture. So the book knows how to lie when one has left that.
+  const ground = () => { const [a, b, , d, , , , , i, j, , l, m, n, , p] = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements, w = W / 2, h = H / 2; return new T.Matrix4().set((a + d) * w, (i + l) * w, 0, (m + p) * w, (d - b) * h, (l - j) * h, 0, (p - n) * h, 0, 0, 1, 0, d, l, 0, p); }; let laid = null;
   // The drawing has whole dots of the screen, else all its lines would be a little blurred: the rest of the last one is cut off by the box. Says whether it had another size before.
   const size = () => {
-    const dot = devicePixelRatio, sharp = Math.min(2, dot), { width, height } = stage.getBoundingClientRect(), [w, h] = [width, height].map((v) => Math.ceil(v * dot - .05) / dot); if (!w || (w === W && h === H && sharp === full)) return false;
-    W = w; H = h; dots = full = sharp; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; print(); view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize(); return true;
+    const dot = devicePixelRatio, sharp = Math.min(2, dot), { width, height } = stage.getBoundingClientRect(), [w, h] = [width, height].map((v) => Math.ceil(v * dot - .05) / dot); if (!w || (w === W && h === H && sharp === dots)) return false;
+    W = w; H = h; dots = sharp; const foot = H < LOW ? ROW : 0; whole.aside = [0, -foot / 2 / H]; k = Math.min((H - foot) / fit.tall, (W - fit.words) / fit.wide); camera.aspect = W / H; camera.fov = 2 * Math.atan(H / k / 2 / FAR) * 180 / Math.PI; light.resize(W, H, dots); glide = null; arrange(); view = tale ? watch(tale.t) : close ? beside(close) : whole; look(); line.resize(); return true;
   };
   // Part of the way from one view to another, so that one comes nearer at an even pace and what one goes up to stays before one.
   const toward = (from, to, u) => {
@@ -66,42 +60,52 @@ export function picture(frame, scene, { calm, phone }) {
     return { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), aside: all(from.aside, to.aside) };
   };
   const fly = (ms) => { glide.t = Math.min(1, glide.t + ms / glide.long); view = toward(glide.from, glide.to, ease(glide.t)); look(); if (glide.t === 1) { glide = null; show(); } };
-  const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; hide(); } wake(); };
+  const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; if (tale) hide(); else stage.classList.add('flies'); } wake(); };
   let fresh = 0, soon; const renew = (long = FRESH) => { fresh = performance.now() + long; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), long); };   // `fresh`: until when that is so
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
   function visit(part, place) {
     const to = near(part, place); if (!to || (part === close?.part && V(...to.at).distanceTo(V(...close.at)) < to.r / 2)) return leave();
-    const long = close ? ON : THERE; renew(calm.matches ? FRESH : long); begin(true); stop(); about.tell(...parts[part], layer); for (const { b, g } of named.splice(names.length)) { b.remove(); g.remove(); } close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
+    const long = close ? ON : THERE; renew(calm.matches ? FRESH : long); begin(true); stop(); about.tell(...parts[part], layer); past.push(...named.splice(names.length)); close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
   }
-  function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close(); point(null); line.back(); go(whole, THERE); }
+  function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close(); point(null); line.back(); follow(line.goal * W); go(whole, THERE); }
 
   /* ---- Names: real buttons, each with a line to a dot on its part ---- */
   // `inner`: one of those that are there up close; `told`: one of a story
   const name = ([part, at, to, ring = 0], inner = false, told = false) => {
     const b = layer.appendChild(html('button', inner ? 'name inner' : 'name')), g = marks.appendChild(svg('g', {})), lines = [svg('path', { class: 'under' }), svg('path', {})], dot = svg('circle', { r: 3.4 }); g.append(...lines, dot);
     b.type = 'button'; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part, at)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
-    return { part, at: V(...at), to, ring, inner, told, b, g, lines, dot, from: 0 };
+    return { part, at: V(...at), to, ring, inner, told, b, g, lines, dot };
   };
-  let named = names.map((n) => name(n)), blocks = [];   // those from far, and after them those of what one has gone up to; `blocks`: what else stands in the box
-  const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); }, solid = (n) => n.inner || n.from > here * W, hide = () => { for (const n of named) if (!n.told) seen(n, false); };
-  // From far that is the line where it comes to rest, and its handle, which can go anywhere along the foot; else the way back, and what is said.
-  const block = () => {
-    const x = W * .5 + rest * k, box = (e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4];
-    blocks = close || tale ? [...about.there, ...(tale ? [tell] : [])].map(box) : [[x - 7, 0, x + 7, H], [0, H - line.foot.high, W, H]];
+  let named = names.map((n) => name(n)), past = [], blocks = []; const far = named.slice();   // `far`: those of the whole picture, and after them in `named` those of what one has gone up to; `past`: those that are fading away; `blocks`: what else stands in the box
+  const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); }, hide = () => { for (const n of named) if (!n.told) seen(n, false); };
+  const block = () => { blocks = [...about.there, ...(tale ? [tell] : [])].map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4]); };
+  function show() {
+    for (const { b, g } of past.splice(0)) { b.remove(); g.remove(); } for (const n of named) if (!n.told) seen(n, !tale && (close ? n.inner : !n.inner && n.on)); if (close || tale) { block(); lay(); } else follow(here * W);
+    stage.classList.remove('flies'); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; }
+  }
+  // Where its part is in the box, and where it would like to stand. `right`: on which side of its part that is
+  const stand = (n) => {
+    const v = n.at.clone().project(camera), s = n.inner ? room() : scale(), x = W * (.5 + view.aside[0]) + n.to[0] * s; n.wide ||= n.b.offsetWidth; n.px = (v.x + 1) / 2 * W; n.py = (1 - v.y) / 2 * H; n.r = n.ring && Math.max(6, n.ring * scale());
+    n.left = close && !phone ? about.wide + 34 : 8; n.row = over && !n.inner; n.right = x > n.px; n.x = n.row ? x - n.wide / 2 : n.right ? x : x - n.wide; n.y = H * (.5 + view.aside[1]) + n.to[1] * s;
   };
-  function show() { for (const n of named) if (!n.told) seen(n, !tale && n.inner === !!close && solid(n)); block(); lay(); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; } }
-  function lay() {
-    const cx = W * (.5 + view.aside[0]), cy = H * (.5 + view.aside[1]), left = close && !phone ? about.wide + 34 : 8, there = named.filter((n) => !n.b.hidden), say = (...at) => at.map((v) => v.toFixed(1)).join(' ');
-    for (const n of there) {
-      const v = n.at.clone().project(camera), s = n.inner ? room() : scale(), x = cx + n.to[0] * s; n.wide ||= n.b.offsetWidth;
-      Object.assign(n, { px: (v.x + 1) / 2 * W, py: (1 - v.y) / 2 * H, left, row: over && !n.inner }); n.right = x > n.px; n.x = n.row ? x - n.wide / 2 : n.right ? x : x - n.wide; n.y = cy + n.to[1] * s;   // `right`: on which side of its part it stands
-    }
-    clear(there, blocks, W, H);
-    for (const n of there) {
-      const { px, py, x, y, right } = n, r = n.r = n.ring && Math.max(6, n.ring * scale()), from = right ? x - 5 : x + n.wide + 5, way = n.row ? under(n, there) : [from + (right ? -14 : 14), y], far = Math.hypot(px - way[0], py - way[1]) || 1, rim = (a, b) => b + (a - b) * r / far;
-      const d = `M${n.row ? `${say(way[0], y + 12)}V${say(way[1])}` : `${say(from, y)}H${say(way[0])}`}L${say(rim(way[0], px), rim(way[1], py))}${r ? `M${say(px - r, py)}a${say(r, r)} 0 1 0 ${say(2 * r, 0)}a${say(r, r)} 0 1 0 ${say(-2 * r, 0)}` : ''}`;
-      n.b.style.transform = `translate(${say(x)}px, ${say(y)}px) translateY(-50%)`; n.b.classList.toggle('before', !right); for (const l of n.lines) l.setAttribute('d', d); n.dot.setAttribute('cx', say(px)); n.dot.setAttribute('cy', say(py)); n.dot.classList.toggle('off', !!r);
-    }
+  // Puts a name there, and draws its line: from its side to its part, or straight from its border, if the part lies over or under it.
+  const tie = (n, there) => {
+    const { px, py, x, y, r } = n, say = (...at) => at.map((v) => v.toFixed(1)).join(' '), upon = clamp(px, x + 6, x + n.wide - 6), right = px < x + n.wide / 2, from = right ? x - 5 : x + n.wide + 5, beside = clamp(px, x - 19, x + n.wide + 19), over = beside > x - 5 && beside < x + n.wide + 5, down = py > y ? 12 : -12;
+    const way = n.row ? under(n, there) : over ? [upon, y + down] : [beside, y], long = Math.hypot(px - way[0], py - way[1]) || 1, rim = (a, b) => b + (a - b) * Math.min(1, r / long), start = n.row ? `${say(way[0], y + 12)}V${say(way[1])}` : over ? say(...way) : `${say(from, y)}H${say(way[0])}`;
+    const d = `M${start}L${say(rim(way[0], px), rim(way[1], py))}${r ? `M${say(px - r, py)}a${say(r, r)} 0 1 0 ${say(2 * r, 0)}a${say(r, r)} 0 1 0 ${say(-2 * r, 0)}` : ''}`;
+    n.b.style.transform = `translate(${say(x)}px, ${say(y)}px) translateY(-50%)`; n.b.classList.toggle('before', !n.right); for (const l of n.lines) l.setAttribute('d', d); n.dot.setAttribute('cx', say(px)); n.dot.setAttribute('cy', say(py)); n.dot.classList.toggle('off', !!r);
+  };
+  // The names up close and those of a story: clear of each other, and of what else stands there
+  function lay() { const there = named.filter((n) => !n.b.hidden && (n.inner || n.told)); there.forEach(stand); clear(there, blocks, W, H); for (const n of there) tie(n, there); }
+  // Those of the whole picture: worked out once for a size, clear of each other and of the foot of the box, where the handle can go. With them the book, whose letters they take over from
+  function arrange() {
+    view = whole; look(); laid = ground().invert(); const { high, handle } = line.foot; book.resize({ W, u: k, phone, handle: handle.map((up) => H - up) });
+    for (const n of far) { const { hidden } = n.b; n.b.hidden = false; n.wide = n.b.offsetWidth; n.b.hidden = hidden; stand(n); } clear(far, [[0, H - high, W, H]], W, H); for (const n of far) n.home = n.x; turns(far, W); for (const n of far) n.on = here * W < n.turn;
+  }
+  // The line stands at `x`. As soon as it has passed a part the letter in the book gives way to the name in 3D.
+  function follow(x) {
+    for (const n of far) { const yes = x < n.turn + (n.on ? AGAIN : -AGAIN); if (yes !== n.on) seen(n, n.on = yes); }
+    book.push(x, (part) => far.some((n) => n.on && n.part === part)); along(far, x); const there = far.filter((n) => n.on); for (const n of there) tie(n, there);
   }
 
   /* ---- What happens in it, told in steps (`story` of the scene): one button low at the right, there as long as the page does not lie over its place, and beside it what is said. Where one looks from goes along ---- */
@@ -135,15 +139,16 @@ export function picture(frame, scene, { calm, phone }) {
   let lit = null, aim = null, down = null; const pale = {};
   function point(part) { if (part === lit) return; lit = part; stage.classList.toggle('aim', !!part); for (const n of named) { const it = n.part === part; n.b.classList.toggle('on', it || !!n.lit); for (const e of [n.b, n.g]) e.classList.toggle('dim', !!part && !it); } wake(); }
   // The part at a place in the box, and where on it that is: at the end of a name's line, or in its ring, the part with that name. A small part counts as the one it belongs to, until one is near enough to see it. `story` is what moves in a story.
-  const found = ([x, y]) => {
+  // `now`: it has to be known at once; otherwise the answer may be that nobody knows yet.
+  const found = ([x, y], now = true) => {
     const n = !tale && !glide && named.find((n) => !n.b.hidden && Math.hypot(n.px - x, n.py - y) < Math.max(END, n.r)); if (n) return { part: n.part, at: n.at.toArray() };
-    const { part: id, at } = light.pick(x / W * 2 - 1, 1 - y / H * 2) ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null;
+    const it = light.pick(x / W * 2 - 1, 1 - y / H * 2, now); if (it === undefined) return; const { part: id, at } = it ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null;
   };
   const fade = (ms) => {
-    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
+    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || best < 1 || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
   const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
-  // While a story is told, a click on what it is about, or beside everything, is one on its button.
+  // In the book nothing can be pressed. While a story is told, a click on what it is about, or beside everything, is one on its button.
   const press = (e) => {
     aim = null; if (place(e)[0] < here * W) return; const [x, y] = place(e), it = found([x, y]), around = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => found([x + BESIDE * Math.cos(i * Math.PI / 4), y + BESIDE * Math.sin(i * Math.PI / 4)])?.part === 'story');
     if (tale && (!it || it.part === 'story' || around())) act.click(); else if (it) visit(it.part, it.at); else leave();
@@ -154,27 +159,29 @@ export function picture(frame, scene, { calm, phone }) {
   for (const type of ['pointerdown', 'mousedown', 'click']) stage.addEventListener(type, (e) => { if ((e.detail || type === 'pointerdown') && (e.timeStamp < fresh || (e.detail > 1 && !(calm.matches && act.contains(e.target))))) { e.preventDefault(); e.stopPropagation(); } }, true);
   stage.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 
-  /* ---- Drawing: only while something moves. A computer that cannot keep up gets a softer picture until everything stands still again. ---- */
-  const draw = () => { stale = cut = false; along(); if (glide || tale) lay(); light.draw(scale()); };
+  /* ---- Drawing: only while something moves, and not for the line, which only cuts the book. A computer that cannot keep up gets a softer picture until everything stands still again ---- */
+  const draw = () => { stale = false; book.lie(view === whole ? null : ground().multiply(laid).elements); if (tale) lay(); light.draw(scale(), share); };
   function wake() { if (!asked && built) asked = requestAnimationFrame(turn); }
   function turn(t) {
-    asked = 0; const gap = last ? t - last : 16, ms = Math.min(250, gap); last = t; if (aim && !glide && !tale) { const it = found(aim); point(it && it.part !== close?.part ? it.part : null); aim = null; }
-    const crossing = line.turn(ms), coming = light.settle(calm.matches ? Infinity : ms), plays = !!tale?.goes && on; if (plays) play(ms); if (glide) fly(ms); const moving = fade(ms) || !!glide || plays; if (moving) slow = mix(slow, gap, .1);
-    const sharp = !moving ? full : slow > 26 && dots > 1 ? Math.max(1, dots - .5) : dots; if (sharp !== dots) { dots = sharp; slow = 0; light.resize(W, H, dots); stale = true; }
-    if (stale) draw(); else if (cut || coming) { cut = false; light.join(); } if (crossing || coming || moving) wake(); else last = 0;
+    asked = 0; const gap = last ? t - last : 16, ms = gap < STEP ? gap : Math.max(STEP, gap * .45); last = t; if (aim && !glide && !tale) { const it = found(aim, false); if (it !== undefined) { point(it && it.part !== close?.part ? it.part : null); aim = null; } }
+    const crossing = line.turn(ms), plays = !!tale?.goes && on; if (plays) play(ms); if (glide) fly(ms); const goes = !!glide || plays, fades = fade(ms);
+    if (goes) { slow = mix(slow || gap, gap, .15); if (slow > 30 && best > LEAST) { best = Math.max(LEAST, best * .8); slow = 0; } } else slow = 0; if (share !== (goes ? best : 1)) { share = goes ? best : 1; stale = true; }
+    if (stale) draw(); if (crossing || goes || fades) wake(); else { last = 0; light.look()?.then(() => { if (aim) wake(); }); }
   }
   // The line sets out when the picture is there and someone looks at it.
-  const begin = (now) => { if (built && !begun && (on || now || calm.matches)) { begun = true; line.open(); } };
+  const begin = (now) => { if (tried && !begun && (on || now || calm.matches)) { begun = true; line.open(Math.max(0, WAIT - performance.now() + came)); } };
   const still = (yes) => { layer.inert = yes; if (tell) tell.inert = yes; }; size(); show(); still(true);
-  // Until now one sees the still picture, with the names on it, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn.
+  // Until now one sees the page in the book, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn, under the page.
   let worker = null; const ready = new Promise((done, fail) => {
-    if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); begin(); done(); };
+    if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); done(); await rehearse(); };
     worker.postMessage({ scene: scene.name, phone });
   });
   async function prepare() { built = false; told?.put(light); await light.prepare(); if (signal.aborted) return; if (tale) told.put(light, tale.t); built = true; draw(); }
-  canvas.addEventListener('webglcontextrestored', prepare, { signal });
+  // While the page still lies there: all that one would otherwise wait for when one goes near for the first time.
+  async function rehearse() { near(...names[0]); const long = await light.rehearse(scale()); if (signal.aborted) return; best = clamp(Math.sqrt(SMOOTH / long), LEAST, 1); tried = true; begin(); wake(); }
+  canvas.addEventListener('webglcontextrestored', async () => { await prepare(); if (!signal.aborted) rehearse(); }, { signal });
   return {
     ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (size()) { show(); if (built) draw(); } },
-    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); },
+    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); book.off(); },
   };
 }

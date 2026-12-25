@@ -1,6 +1,6 @@
 // Cuts an animal cell, open at the page, out of sheets. Runs in the worker; the plan says where everything lies.
 import { T, TAU, V, Pile, clamp, crowd, cut, disc, field, hyp, mix, random, ringed, smooth, steps, tint } from '../sheets.js';
-import { FLOOR, LEDGES, MITO, ball, carried, curve, door, edgeOf, gene, golgi, ledge, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, track, turned } from '../plans/cell.js';
+import { FLOOR, LEDGES, SHOULDER, ball, body, carried, curve, door, edgeOf, gene, golgi, lace, ledge, matrix, mito, nucleus, onNucleus, outward, plan, pores, reach, ribosomes, roughHigh, round, runs, skin, smax, smin, track, turned } from '../plans/cell.js';
 
 // One box of pigments: [low, high] of each family, and the colour its lines are drawn in. NEAR: things too small for the whole picture are only drawn when a unit is at least so many pixels large.
 const NEAR = 250, INK = 0x1f2f57, P = {
@@ -9,7 +9,6 @@ const NEAR = 250, INK = 0x1f2f57, P = {
   rough: [0x5577c4, 0xa9c0ee], roughInk: 0x243c80, smooth: [0x8b86c9, 0xc3bfe9], smoothInk: 0x57519a,
   golgi: [0xc98a3c, 0xf3cd92], golgiInk: 0x74480f, mito: [0x3d8f86, 0x86cbbd], mitoInk: 0x0f4744, lyso: [0x8a4776, 0xcf9cc0], lysoInk: 0x5d2a50, bone: 0xf7f3e8, boneInk: 0x4a5a86, message: 0xd9566a, motor: 0x7a58b0,
 };
-const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return mix(b, a, h) - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k);
 const around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i));
 
 export function* parts(phone) {
@@ -31,8 +30,8 @@ export function* parts(phone) {
   /* The nucleus: shoulders stepping up to the cut, then down inside. In the cut its envelope: two skins with a space between them, which run into each other at every pore. */
   {
     const p = pile(), f = field(nuc, [nx - nr - .3, nz - nr - .3, nx + nr + .3, nz + nr + .3], .04), ring = (o, i) => cut(f.map((v) => Math.max(v - o, -(v - i)))), at = round(L);
-    const out = Array.from({ length: 8 }, (_, i) => { const t = i * .193; return [-.24 + .27 * Math.cos(t), -.575 + .62 * Math.sin(t)]; }), tone = steps(P.nucleus[0], P.nucleus[1], out.length + 1);
-    out.forEach(([d, y], i) => p.sheet(ring(d, i === 7 ? -.405 : d - .12), { y, t: .04, top: tone[i], print: 0xe9a08c, pen: [P.nucleusInk, i ? .45 : 1.1, i ? 0 : 1.5], inside: i === 7 }));
+    const tone = steps(P.nucleus[0], P.nucleus[1], SHOULDER.length + 1);
+    SHOULDER.forEach(([d, y], i) => p.sheet(ring(d, i === 7 ? -.405 : d - .12), { y, t: .04, top: tone[i], print: 0xe9a08c, pen: [P.nucleusInk, i ? .45 : 1.1, i ? 0 : 1.5], inside: i === 7 }));
     const lip = field((x, z) => { const k = at(x, z) * L.gaps - .5; return smax(Math.abs(nuc(x, z) + .335) - .056, .050 - Math.abs(k - Math.round(k)) / L.gaps * TAU * nr, .045); }, [nx - nr - .2, nz - nr - .2, nx + nr + .2, nz + nr + .2], .022);
     p.sheet(cut(lip), { y: .145, t: .05, top: tone[8], side: 0xf3aaa2, print: 0xe07f68, pen: [P.nucleusInk, 1.05, 1.1] }); p.sheet(cut(lip, -.024), { y: .149, t: .003, top: 0xc9575c, bevel: 0, print: 0xf6d3c8, pen: [0x9c2534, .3, .5] });
     const inn = [[-.435, -.05], [-.475, -.14], [-.53, -.23]], deep = steps(P.inside[1], P.inside[0], inn.length + 1);
@@ -104,21 +103,16 @@ export function* parts(phone) {
 
   /* The smooth ER: a net of tubes, two storeys of paper lace. */
   {
-    const p = pile(), xs = L.smooth.flatMap(([x, , a]) => [x - a, x + a]), zs = L.smooth.flatMap(([, z, a, b, t]) => [z - b - a * Math.sin(Math.abs(t)), z + b + a * Math.sin(Math.abs(t))]), box = [Math.min(...xs) - .15, Math.min(...zs) - .15, Math.max(...xs) + .15, Math.max(...zs) + .15], cols = Math.ceil((box[2] - box[0]) / .225) + 1, rows = Math.ceil((box[3] - box[1]) / .235) + 1;
-    const oval = (x, z) => L.smooth.map(([q, s, a, b, t]) => { const [u, w] = turned(x, z, [q, s], t); return (hyp(u / a, w / b) - 1) * b; }).reduce((a, b) => smin(a, b, .2)), inside = (x, z, k) => oval(x, z) + .04 * Math.sin(x * 5 + k * 2) * Math.cos(z * 6 + k);
-    for (let k = 0; k < 2; k++) {
-      const r = random(11 + k), pts = []; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) pts.push([box[0] + (i + (j % 2) / 2 + r() * .6) * .225, box[1] + (j + r() * .6) * .235]);
-      const f = field((x, z) => { const e = Math.max(inside(x, z, k), .12 - nuc(x, z)); if (e > .1) return e; let a = 9, b = 9; for (const q of pts) { const d = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (d < a) { b = a; a = d; } else if (d < b) b = d; } return smax((Math.sqrt(b) - Math.sqrt(a)) / 2 - .034, e, .05); }, box, .024);
-      p.sheet(cut(f, 0, { least: .002 }), { y: k ? -.17 : -.38, t: .05, top: P.smooth[k], print: 0xcfcbee, pen: [P.smoothInk, .5, k ? .7 : 0] });
-    }
+    const p = pile(), { bounds, inside, net } = lace(L);
+    for (let k = 0; k < 2; k++) p.sheet(cut(field(net(k), bounds, .024), 0, { least: .002 }), { y: k ? -.17 : -.38, t: .05, top: P.smooth[k], print: 0xcfcbee, pen: [P.smoothInk, .5, k ? .7 : 0] });
     taken.push((x, z) => inside(x, z, 1)); yield thing('smooth', p);
   }
 
   /* The Golgi: a stack of shallow curved sacs with swollen ends, from which vesicles bud off. */
   {
-    const { c, sacs, at } = golgi(L), n = sacs.length, tone = steps(P.golgi[0], P.golgi[1], 7), p = pile(), x0 = c[0] - sacs[0].r - .2, box = [x0, c[1] - 1.45, c[0] - .6, c[1] + 1.45], buds = { 1: [-1, .05], 3: [1, .055], 4: [-1, .06], 6: [1, .05] };
+    const { c, sacs, sac, bounds } = golgi(L), n = sacs.length, tone = steps(P.golgi[0], P.golgi[1], 7), p = pile();
     sacs.forEach(({ r: R, half, y }, k) => {
-      const [s, wide] = buds[k] ?? [], [bx, bz] = s ? at(k, s * (half + .075), .03 * s) : [], f = field((x, z) => { const a = Math.atan2(z - c[1], c[0] - x), r = hyp(x - c[0], z - c[1]), w = .078 + .040 * smooth(.55, 1, Math.abs(a) / half), d = Math.abs(a) < half ? Math.abs(r - R) - w : hyp(x - c[0] + Math.cos(half) * R, z - c[1] - Math.sign(a) * Math.sin(half) * R) - w; return s ? smin(d, hyp(x - bx, z - bz) - wide, .05) : d; }, box, .035), top = tone[k + 7 - n];
+      const f = field(sac(k), bounds, .035), top = tone[k + 7 - n];
       p.sheet(cut(f, -.034), { y: y + .020, t: .02, bevel: .006, top: tint(top, P.golgi[1], .35), print: 0xf0cd97 }).sheet(cut(f, .012), { y: y - .045, t: .03, top, side: 0xf7dcae, print: 0xf0cd97 }).sheet(cut(f), { y, t: .03, top, print: 0xf0cd97, pen: [P.golgiInk, k ? .6 : .9, 1] });
       taken.push((x, z) => Math.abs(hyp(x - c[0], z - c[1]) - R) - .13 + (Math.abs(Math.atan2(z - c[1], c[0] - x)) > half + .06 ? 9 : 0));
     });
@@ -127,8 +121,7 @@ export function* parts(phone) {
 
   /* The mitochondria: an outer skin, and inside it one skin folded again and again. On the folds stand the machines that make the fuel: a stalk with a round head. */
   {
-    const [long, wide] = MITO, body = (x, z) => hyp(Math.max(0, Math.abs(x) - long), z - .05 * x * x + .004) - wide, box = [-.8, -.4, .8, .45], f = field(body, box, .02), folds = Array.from({ length: 9 }, (_, i) => [-.52 + i * .13, i % 2 ? 1 : -1]);
-    const space = field((x, z) => { let d = body(x, z) + .085; for (const [q, up] of folds) { const tip = .045, s = z * up; d = smax(d, .030 - (s > -tip ? Math.abs(x - q) : hyp(x - q, s + tip)), .025); } return d; }, box, .014);
+    const box = [-.8, -.4, .8, .45], f = field(body, box, .02), space = field(matrix, box, .014);
     const [a, b, c] = steps(P.mito[0], P.mito[1], 3), ways = cut(space, 0, { gap: .036 }), lists = L.mitos.map(() => []), p = pile();
     const sheets = [[cut(f, -.03), { y: -.14, t: .04, top: a, print: 0x9fd0c6 }], [cut(f, .008), { y: -.05, t: .04, top: b, print: 0x9fd0c6 }], [cut(f), { y: .03, t: .04, top: b, print: 0x9fd0c6, pen: [P.mitoInk, 1.1, 1.2] }], [cut(f.map((v) => Math.max(v + .012, -(v + .045)))), { y: .1, t: .035, top: c, print: 0x9fd0c6, pen: [P.mitoInk, .5, 0] }],
       [cut(f, -.05), { y: .045, t: .02, top: 0x74bcae, print: 0xe9f6f1 }], [cut(space.map((v, x, z) => Math.max(-v, body(x, z) + .06))), { y: .11, t: .06, top: 0xb4dccf, print: 0x57a79b, side: 0x7fbcaf, pen: [P.mitoInk, .4, .6] }]];

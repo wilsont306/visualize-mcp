@@ -1,5 +1,6 @@
 // The plan of the cell: where each part lies, seen from above. x to the right, z towards the reader, y up; the page is y = 0, and the cell is let into it.
-import { T, TAU, V, disc, even, hyp, mix, random, smooth, toLine } from '../sheets.js';
+// The outlines of what lies in it are fields, as sheets.js cuts them: the 3D and the textbook page (book/cell.js) are cut from the same ones.
+import { T, TAU, V, clamp, disc, even, hyp, mix, random, smooth, toLine } from '../sheets.js';
 
 const WIDE = {
   cell: [4.72, 2.72, 2.32], bounds: [-5.6, -3.6, 5.6, 3.6],                                   // half axes, and how much fuller than an ellipse; all that stands there
@@ -22,6 +23,8 @@ const PHONE = {
   vesicles: [[.75, .02, .1, -.47], [2.28, .35, .11, -.40], [-.2, 1.45, .09, -.5]], tracks: [[.7, 1.1, .3], [1.5, 1, -.2], [2.62, 1.2, .1], [-.5, 1.6, -.3], [-1.3, 1.5, .2], [.17, 1.72, .12]], rider: [1, .3, .1], ways: [[2, .8, .3]], door: [2.72, 1.36], gates: [.03, .12, .215, .33, .43, .505, .59, .69, .81, .9],
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
+// two fields joined, or cut by each other, with a round corner
+export const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return mix(b, a, h) - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k);
 
 /* ---- The bowl of the cell ---- */
 export const FLOOR = -.70, LEDGES = [[.37, .11], [.47, -.01], [.60, -.13], [.77, -.27], [.97, -.41], [1.20, -.55]];   // how far in from the edge each step begins, and how high it lies
@@ -45,6 +48,8 @@ export const nucleus = ({ nucleus: [nx, nz, r] }) => (x, z) => { const [u, w] = 
 // the angle at which a place lies on it, from 0 to 1, and the place at an angle, `out` from its edge
 export const round = ({ nucleus: [nx, nz] }) => (x, z) => { const [u, w] = turned(x, z, [nx, nz], LEAN); return Math.atan2(w / SHORTER, u / WIDER) / TAU; };
 export const onNucleus = ({ nucleus: [nx, nz, r] }) => (a, out = 0) => { const c = Math.cos(LEAN), s = Math.sin(LEAN), x = Math.cos(a) * (r + out) * WIDER, z = Math.sin(a) * (r + out) * SHORTER; return [nx + x * c - z * s, nz + x * s + z * c]; };
+// It bulges below the place where it is cut open: how far out it reaches on its way down, and how high that is.
+export const SHOULDER = Array.from({ length: 8 }, (_, i) => { const t = i * .193; return [-.24 + .27 * Math.cos(t), -.575 + .62 * Math.sin(t)]; });
 export const outward = (a) => { const c = Math.cos(LEAN), s = Math.sin(LEAN), x = Math.cos(a), z = Math.sin(a); return [x * c - z * s, x * s + z * c]; };
 // Its pores, in rows around the shoulder: the angle, how far out, how high, and how steeply each looks up. One more hangs in every gap of the cut.
 export const pores = [[21, -.145, .01, .85, 0], [23, -.018, -.17, .62, .5], [23, .055, -.38, .25, 0]].map(([n, out, y, up, o]) => Array.from({ length: n }, (_, i) => ({ a: (i + o + .2 * Math.sin(i * 5)) / n * TAU, out, y, up })));
@@ -71,11 +76,31 @@ export const ribosomes = (L) => {
   } }); return lists;
 };
 
-/* ---- The Golgi: sacs on circles around a place to the right of it, the first one next to the nucleus ---- */
-export const golgi = ({ golgi: [x, z, n] }) => { const c = [x + 1.62, z - .1], bend = [-.03, .05, -.02, .04, 0, .02, -.06], sacs = Array.from({ length: n }, (_, k) => ({ r: 2.02 - k * .143, half: .5 - .01 * k + bend[k], y: -.56 + k * .078 })); return { c, sacs, at: (k, a, out = 0) => { const r = sacs[k].r + out; return [c[0] - Math.cos(a) * r, c[1] + Math.sin(a) * r]; } }; };
+/* ---- The smooth ER: a net of tubes in two storeys, `k`. `bounds`: the piece of the plan it lies in; `inside`: how far a place is from its edge; `net`: the net, cut off there; `meshes`: as a book draws it, only the meshes that lie in it whole, so that no tube ends in nothing ---- */
+export const lace = (L) => {
+  const xs = L.smooth.flatMap(([x, , a]) => [x - a, x + a]), zs = L.smooth.flatMap(([, z, a, b, t]) => [z - b - a * Math.sin(Math.abs(t)), z + b + a * Math.sin(Math.abs(t))]), bounds = [Math.min(...xs) - .15, Math.min(...zs) - .15, Math.max(...xs) + .15, Math.max(...zs) + .15], cols = Math.ceil((bounds[2] - bounds[0]) / .225) + 1, rows = Math.ceil((bounds[3] - bounds[1]) / .235) + 1, nuc = nucleus(L);
+  const oval = (x, z) => L.smooth.map(([q, s, a, b, t]) => { const [u, w] = turned(x, z, [q, s], t); return (hyp(u / a, w / b) - 1) * b; }).reduce((a, b) => smin(a, b, .2)), inside = (x, z, k) => oval(x, z) + .04 * Math.sin(x * 5 + k * 2) * Math.cos(z * 6 + k), edge = (x, z, k) => Math.max(inside(x, z, k), .12 - nuc(x, z));
+  const middles = (k) => { const r = random(11 + k), pts = []; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) pts.push([bounds[0] + (i + (j % 2) / 2 + r() * .6) * .225, bounds[1] + (j + r() * .6) * .235]); return pts; }, tube = (a, b, wide = .034) => (Math.sqrt(b) - Math.sqrt(a)) / 2 - wide;
+  const net = (k) => { const pts = middles(k); return (x, z) => { const e = edge(x, z, k); if (e > .1) return e; let a = 9, b = 9; for (const q of pts) { const d = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (d < a) { b = a; a = d; } else if (d < b) b = d; } return smax(tube(a, b), e, .05); }; };
+  const meshes = (k) => { const pts = middles(k).map(([x, z]) => [x, z, edge(x, z, k) < -.05]); return (x, z) => { let a = 9, b = 9, whole = 9, first; for (const q of pts) { const d = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (d < a) { b = a; a = d; first = q[2]; } else if (d < b) b = d; if (q[2] && d < whole) whole = d; } return tube(a, first ? b : whole, .026); }; };
+  return { bounds, inside, net, meshes };
+};
+
+/* ---- The Golgi: sacs on circles around a place to the right of it, the first one next to the nucleus. `sac`: the outline of one, `wide` to each side of its circle and wider at its ends, and with it the vesicle that buds off from it; `buds`: at which end, and how large ---- */
+export const golgi = ({ golgi: [x, z, n] }) => {
+  const c = [x + 1.62, z - .1], buds = { 1: [-1, .05], 3: [1, .055], 4: [-1, .06], 6: [1, .05] }, bend = [-.03, .05, -.02, .04, 0, .02, -.06], sacs = Array.from({ length: n }, (_, k) => ({ r: 2.02 - k * .143, half: .5 - .01 * k + bend[k], y: -.56 + k * .078 })), at = (k, a, out = 0) => { const r = sacs[k].r + out; return [c[0] - Math.cos(a) * r, c[1] + Math.sin(a) * r]; };
+  const sac = (k, { wide = .078, out = 0, bud: [s, bud] = buds[k] ?? [] } = {}) => {
+    const { r, half } = sacs[k], R = r + out, [bx, bz] = s ? at(k, s * (half + .075), .03 * s) : [];
+    return (x, z) => { const a = Math.atan2(z - c[1], c[0] - x), w = wide + .040 * smooth(.55, 1, Math.abs(a) / half), d = Math.abs(a) < half ? Math.abs(hyp(x - c[0], z - c[1]) - R) - w : hyp(x - c[0] + Math.cos(half) * R, z - c[1] - Math.sign(a) * Math.sin(half) * R) - w; return s ? smin(d, hyp(x - bx, z - bz) - bud, .05) : d; };
+  };
+  return { c, sacs, buds, at, sac, bounds: [c[0] - sacs[0].r - .2, c[1] - 1.45, c[0] - .6, c[1] + 1.45] };
+};
 
 /* ---- What rests on the floor. Mitochondria: how high each lies, and a place on it, `u` along and `w` across from its middle; round things, [x, z, size, height]: the place of their middle ---- */
 export const MITO = [.40, .27];         // half the length of the straight part of a mitochondrion, and how wide it is to each side
+// Its outer skin, and what its inner skin encloses, which is folded again and again
+export const body = (x, z) => { const [long, wide] = MITO; return hyp(Math.max(0, Math.abs(x) - long), z - .05 * x * x + .004) - wide; };
+export const matrix = (x, z) => { let d = body(x, z) + .085; for (let i = 0; i < 9; i++) { const q = -.52 + i * .13, tip = .045, s = z * (i % 2 ? 1 : -1); d = smax(d, .030 - (s > -tip ? Math.abs(x - q) : hyp(x - q, s + tip)), .025); } return d; };
 export const mito = (L) => ([x, z, turn, low, size]) => { const c = Math.cos(turn), s = Math.sin(turn), on = (u, w) => [x + (u * c - w * s) * size, z + (u * s + w * c) * size], [long, wide] = MITO; return { on, y: rest(L)(Array.from({ length: 63 }, (_, i) => on(Math.cos(i / 10) * (long + wide), Math.sin(i / 10) * (wide + .02))), low - .19 * size) + .19 * size }; };
 export const ball = (L) => ([x, z, size, low]) => [x, rest(L)(disc(x, z, size, 12).outer, low - size * .3) + size * .3, z];
 

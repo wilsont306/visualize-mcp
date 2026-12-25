@@ -1,6 +1,5 @@
 // An animal cell: what its parts are called and do, where their names stand, and what one sees when one goes up to them.
 import { even, hyp } from '../sheets.js';
-import page from '../book/cell.js';
 import { story } from './cell-story.js';
 import { ball, carried, gene, golgi, mito, onNucleus, onRough, outward, plan, pores, ribosomes, skin, track, wall } from '../plans/cell.js';
 
@@ -47,7 +46,7 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'cell', page, parts: PARTS, own: OWN, story, action: 'Send a protein out',
+  name: 'cell', parts: PARTS, own: OWN, story, action: 'Send a protein out',
   layout(phone) { let views; return { ...LAYOUTS[phone ? 'phone' : 'wide'], near: (...asked) => (views ??= near(plan(phone), phone))(...asked) }; },
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, hole: [even(wall(L), .06).reverse()] }; },
 };
