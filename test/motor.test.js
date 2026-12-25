@@ -160,6 +160,27 @@ for (const phone of [false, true]) {
   const things = [...parts(phone)];
   const there = [...new Set(things.map(({ part }) => part))];
 
+  test(`${where} those three are there only where one looks at them, whole, and none before another`, () => {
+    const names = ['current', 'field', 'push'];
+    const tale = story(phone);
+    let three = null;
+    const light = { put: (name, list) => name === 'three' && (three = list), mark() {} };
+    assert.deepEqual(things.filter(({ player }) => player === 'three').map(({ part }) => part).sort(), names);
+    assert.ok(things.every(({ from, upto }) => !from && !upto), 'nothing else comes just because one is near');
+    for (const part of there)
+      for (const side of [-1, 1]) {
+        const view = motor.layout(phone).near(part, place(L, [side * 2, side], 0));
+        tale.face(light, view.turn, view.shows);
+        assert.equal(!!three?.some(Boolean), ['coil', ...names].includes(part), `up at the ${part} they are ${three ? '' : 'not '}there`);
+        if (!three) continue;
+        for (const { p, size } of three) near([...p.toArray(), size], [0, 0, 0, 1], 1e-9, 'where the plan has them');
+        const all = names.map((name) => rule(L, side)[name].map((at) => lies(view, at)));
+        for (const v of all.flat(2)) assert.ok(Math.abs(v) < 0.9, `up at the ${part} one of them is cut off`);
+        const slopes = all.map((ends) => Math.atan2(way(ends)[1], way(ends)[0]) / DEGREE);
+        slopes.forEach((a, i) => slopes.slice(0, i).forEach((b, k) => assert.ok(Math.abs(((a - b + 540) % 180) - 90) < 65, `up at the ${part} the ${names[i]} stands before the ${names[k]}`)));
+      }
+  });
+
   test(`${where} one goes up to what one has clicked on, and it is what the slip says`, () => {
     const { own, near: up } = { ...motor, ...motor.layout(phone) }; // as picture.js reads them
     const points = things.filter(({ sheets }) => sheets).flatMap(({ part, sheets: { position } }) => Array.from({ length: position.length / 3 }, (_, i) => ({ part: own[part] ?? part, at: [...position.subarray(i * 3, i * 3 + 3)] })));

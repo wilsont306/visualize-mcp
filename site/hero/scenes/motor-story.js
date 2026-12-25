@@ -1,6 +1,6 @@
 // What happens in the motor when it is switched on, step by step: how far the current has come, how the coil is pushed, how far it has turned, and where one looks from. Times are in seconds, angles go with the clock.
 import { TAU, V, between, clamp, mix, smooth } from '../sheets.js';
-import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, shaft, sign, spin, strand, turned } from '../plans/motor.js';
+import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, rule, shaft, sign, spin, strand, turned } from '../plans/motor.js';
 
 const RAD = TAU / 360, SIDES = [1, -1], soft = (t, a, b) => smooth(a, b, t);
 
@@ -36,7 +36,7 @@ export function story(phone) {
   const rigid = (within, h) => { const go = carried(L, within, h), c = [0, 1].map((i) => within.reduce((s, p) => s + p[i], 0) / within.length); return (by, k = 1) => (k > .01 ? { m: go(within.map((p) => turned(p.map((v, i) => mix(c[i], v, k)), by))) } : null); }, square = ([u, v], r, turn = 0) => [[-r, -r], [r, -r], [r, r], [-r, r]].map((p) => turned(p, turn)).map(([a, b]) => [u + a, v + b]);
   const halves = SIDES.map((side) => rigid(half(side).outer, UP.ring)), axle = rigid(shaft().outer, UP.shaft), arcs = SIDES.map((side) => { const [r, from, to] = spin(side); return rigid(around(r, from, to, .1, .3, .3).outer, UP.core); });
   // The end of a wire goes along, but does not turn. The sign on it, a dot or a cross, turns only with the reader when he goes round it: so a cross always looks like a cross to him, and never like a plus. `signs`: where each is, and how large, or null; `round`: how far he has gone
-  const wires = WIRES.map(({ side, at }) => { const go = carried(L, square(at, .1), UP.coil); return { side, at, go: (to, k = 1, turn = 0) => (k > .01 ? { m: go(square(to, .1 * k, turn)) } : null) }; }), signs = []; let round = 0; const write = (light) => light.put('signs', signs.map((one, i) => one && wires[i % WIRES.length].go(one.to, one.k, -round)));
+  const wires = WIRES.map(({ side, at }) => { const go = carried(L, square(at, .1), UP.coil); return { side, at, go: (to, k = 1, turn = 0) => (k > .01 ? { m: go(square(to, .1 * k, turn)) } : null) }; }), signs = []; let round = 0, large = 0; const write = (light) => light.put('signs', signs.map((one, i) => one && wires[i % WIRES.length].go(one.to, one.k, -round)));
   const links = SIDES.map((side) => link(side).map(({ p, h }) => rigid(square(p, .05), h))), heads = [-1, 1].map((end) => { const { at, h } = sign(L, end); return rigid(square(at, .17), h); });
   // The push on a side of the coil. Its arrow begins at the front end of the wires, and where the field ends it stays behind and lets them pass; it points where they are pushed, and is as long as that is strong. `middle`: the place half way along it
   const pushes = SIDES.map((side) => {
@@ -72,7 +72,8 @@ export function story(phone) {
       light.put('heads', [['wire', .4], ['wire back', .6]].map(([name, s], i) => { const head = heads[i](0, begins ? 1 - soft(t, 0, .3) + comes(t, name, s) / LIT : on); return head && { ...head, lit: lit(name, s) }; }));
       light.mark('field', { lit: begins ? .9 * soft(t, 5.3, 5.6) * (1 - soft(t, 6, 6.5)) : 0 });
     },
-    face(light, turn) { if (turn !== round) { round = turn; write(light); } },
+    // The three arrows at right angles are only there where one looks at them. On the way they grow out of the place where they meet.
+    face(light, turn, shows = 0) { if (turn !== round) { round = turn; write(light); } const size = smooth(.5, 1, shows); if (size !== large) { large = size; light.put('three', size ? SIDES.map((side) => ({ p: V(...rule(L, side).at).multiplyScalar(1 - size), size })) : null); } },
     // Where one looks at `t`: from one step's place to the next one's
     view(t) {
       const i = step(t), a = sights[Math.max(0, i - 1)], b = sights[i], [from] = STEPS[i], s = i ? soft(t, from, from + (b.whole ? 2 : 1.1)) : 1, { at, ...rest } = b;

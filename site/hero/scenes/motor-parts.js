@@ -4,8 +4,7 @@ import { letters, shapes } from '../letters.js';
 import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in (of the poles the third one). North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
-// NEAR: how far off the reader stands when what is only there up close begins to come, and when it has.
-const NEAR = [5.1, 4.85], INK = 0x1f2f57, P = {
+const INK = 0x1f2f57, P = {
   N: [0xb8463f, 0xee8f7f, 0x7a2323], S: [0x5577c4, 0xa9c0ee, 0x243c80], gold: [0xc98a3c, 0xf3cd92], goldInk: 0x74480f, field: [0x6f69b5, 0x9a95d2], fieldInk: 0x57519a, push: [0x3d8f86, 0x86cbbd], pushInk: 0x0f4744,
   steel: [0x9cb3da, 0xf7f9fe], steelInk: 0x5d77a8, rim: 0xf6f8fd, floor: 0xd3dff3, cream: [0xe6d5a6, 0xfaf1d8], creamInk: 0x7d6a35, carbon: [0x55607f, 0x7f8aa8],
 };
@@ -91,7 +90,7 @@ export function* parts(phone) {
       const [r, from, to] = spin(side), y = UP.core + .045; p.one(ROTOR.spin + nth(side)).sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
     } yield thing('push', p, { player: 'rotor' });
     const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xffc862, print: 0xf7c86a, pen: [P.goldInk, .9, 1.1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
-    for (const name in three) { const one = pile(); for (const side of [-1, 1]) dart(one, rule(L, side)[name], three[name]); yield thing(name, one, { from: NEAR, bare: true }); }
+    for (const name in three) { const p = pile(); for (const side of [-1, 1]) dart(p.one(nth(side)), rule(L, side)[name], three[name]); yield thing(name, p, { player: 'three', bare: true }); }
   }
 
   /* The battery, or the two ends of the wires where one belongs */
