@@ -102,7 +102,7 @@ test('the foot over what scrolls has its rule from edge to edge, and a Check tha
   assert.equal(rule.drawn, '1px');
   assert.ok(rule.same && rule.wide >= 0, JSON.stringify(rule));
   await goTo(frame, 'one');
-  assert.notEqual(await primary(frame).evaluate((go) => (go.getAttribute('aria-disabled') ? getComputedStyle(go).boxShadow : 'on')), 'none');
+  assert.ok(await primary(frame).evaluate((go) => { const { borderTopColor, borderTopWidth } = getComputedStyle(go); return go.getAttribute('aria-disabled') && borderTopWidth === '1px' && !/, 0\)$/.test(borderTopColor); }));
 });
 
 test('the numbers of ten steps or more stand clear of their marks', async () => {

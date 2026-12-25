@@ -6,6 +6,7 @@
 // which are not dependencies of the package: it looks for them locally, then in the global npm folder.
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -35,7 +36,7 @@ export const HOST = 'https://host.test/';
 // A 1×1 PNG, to answer image requests with.
 export const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
 export const FRAME = 'https://sandbox.test/lesson.html';
-// SHOTS=docs/screenshots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
+// SHOTS=/tmp/shots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
 export const SHOTS = process.env.SHOTS;
 
 // The host page: one sandboxed frame, this wide. What the frame posts goes to Node; Node's messages go in with
@@ -76,6 +77,7 @@ export function useHost(examples = ['quicksort', 'balisong-y2k']) {
     // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
     // its page loses 15px of width to one.
     browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
+    await pressApart(browser);
   })()));
 
   after(async () => {
@@ -200,17 +202,9 @@ export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
 // The main button, pressed once the frame has the height the page asked for: as the frame changes, a press can miss.
-// Two presses closer than a double tap count as one there (src/page/presses.js), so the next waits until the last is over.
-const pressedAt = new WeakMap();
-export async function apart(frame) {
-  const since = Date.now() - (pressedAt.get(frame) ?? 0);
-  if (since < 350) await new Promise((done) => setTimeout(done, 350 - since));
-}
 export async function press(frame) {
   await answered.get(frame)?.();
-  await apart(frame);
   await primary(frame).click();
-  pressedAt.set(frame, Date.now());
 }
 // Checks the answer on a card, the open one if none is named, saying how sure: 'Not sure', 'Think so', which is picked
 // already, or 'Sure'.
@@ -219,9 +213,7 @@ export async function checkAs(frame, sure, card = now(frame)) {
   const choice = card.locator('.sure').getByRole('radio', { name: sure, exact: true });
   if (sure === 'Think so') assert.ok(await choice.isChecked(), 'Think so is picked already');
   else await choice.check();
-  await apart(frame);
   await card.locator('[data-primary]').click();
-  pressedAt.set(frame, Date.now());
 }
 export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.

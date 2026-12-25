@@ -1,7 +1,7 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
 // docs/examples/scenes: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
-// cone, whose last step does. SHOTS=docs/screenshots saves what a student sees of them.
+// cone, whose last step does. SHOTS=/tmp/shots saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -202,6 +202,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
+    await new Promise((done) => setTimeout(done, 350)); // a press of its own, not the second of two
     const next = await primary(frame).evaluate((go) => {
       go.click();
       return go.querySelector('.go-label').textContent;

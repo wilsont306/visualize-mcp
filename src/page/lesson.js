@@ -506,6 +506,7 @@ export function start() {
     step.cell.append(el('div', { className: 'cell-h' }, el('div', { className: 'card-title' }, over, heading)), body, band, foot, asks, acts);
 
     let onGo = NEXT;
+    let often = false;
     let off = '';
     let offField = null; // where a press of the primary while it is off goes, if not the body's first field
     const c = {
@@ -515,7 +516,9 @@ export function start() {
       foot,
       acts,
       // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
-      primary(text, fn = NEXT, offText = '') {
+      // often: it is for pressing fast, again and again.
+      primary(text, fn = NEXT, offText = '', { often: fast = false } = {}) {
+        often = fast;
         label.textContent = text;
         onGo = fn;
         acts.classList.toggle('is-next', fn === NEXT);
@@ -642,7 +645,7 @@ export function start() {
       (offField ?? open.find((field) => !field.value) ?? open[0])?.focus();
     };
     go.addEventListener('click', (e) => {
-      if (!counts(e) || go.hasAttribute('aria-busy')) return;
+      if (go.hasAttribute('aria-busy') || !counts(e, often)) return; // one that did nothing is not the first of two
       if (off) return whyOff();
       if (onGo === NEXT) advance(step);
       else onGo?.();
@@ -1196,6 +1199,7 @@ export function start() {
     const shown = order.map((k, pos) => ({ k, ...optionLabel(write(texts.options[k]), pos, keys[pos], name, mono) }));
     // Once checked, the options wait for Try again; one a hint ruled out stays out.
     const setLocked = (on) => shown.forEach((o) => (o.radio.disabled = on || o.out));
+    const untried = () => shown.filter((o) => o.k !== q.answer && o.k !== lastWrong && !o.out && !o.tried);
     // In practice the options stay open after a miss, and each one tried keeps its ✗. While one of them is picked again it
     // looks picked, as any other does.
     const showTried = (again = null) => shown.filter((o) => o.tried).forEach((o) => setMark(o, o === again ? null : 'wrong'));
@@ -1241,12 +1245,12 @@ export function start() {
         showTried();
       },
       focus: (how) => (shown.find((o) => o.radio.checked && !o.radio.disabled) ?? shown.find((o) => !o.radio.disabled)).radio.focus(how),
-      // A hint after a miss: the question's own, or else one more wrong option ruled out, with why (only with four or
-      // more options, so the hint never leaves just the answer).
-      canHint: () => Boolean(q.hint) || q.options.length >= 4,
+      // A hint after a miss: the question's own, or else one more wrong option ruled out, with why: one not tried yet, and
+      // only while there is another such, so the hint never leaves just the answer.
+      canHint: () => Boolean(q.hint) || untried().length > 1,
       hint() {
         if (q.hint) return q.hint;
-        const out = shown.find((o) => o.k !== q.answer && o.k !== lastWrong && !o.out);
+        const [out] = untried();
         if (!out) return null;
         out.out = true;
         out.row.classList.add('out');

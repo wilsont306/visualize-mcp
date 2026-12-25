@@ -9,6 +9,7 @@
 // page opened as a file cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -96,6 +97,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
+  await pressApart(browser);
   page = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
@@ -201,7 +203,8 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
   await primary().click();
   await settled();
-  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution after two misses');
+  await now().getByRole('button', { name: 'Need a hint?' }).click();
+  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution once the hint was read');
   await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
   await primary().click();
   await settled();
@@ -533,7 +536,12 @@ test('the worked solution seen, then the code written again as the card says to:
       await settled(90000, tab);
       assert.match(await now(tab).locator('.band').textContent(), /^Not quite/);
     };
-    const showSolution = () => now(tab).getByRole('button', { name: 'Show solution' }).click();
+    // The solution, once the hint was read, where there is one.
+    const showSolution = async () => {
+      const hint = now(tab).getByRole('button', { name: 'Need a hint?' });
+      if (await hint.count()) await hint.click();
+      await now(tab).getByRole('button', { name: 'Show solution' }).click();
+    };
     await jump(total.id, tab);
     await miss('print(1)');
     await miss('print(2)');

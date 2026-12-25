@@ -522,7 +522,7 @@ const drawn = (part) =>
   });
 // Section 4: each kind at rest.
 const KINDS = {
-  main: { ground: 'go', words: 'on-go', edge: 'none' },
+  main: { ground: 'go', words: 'on-go', edge: '1px none' },
   secondary: { ground: 'none', words: 'text', edge: '1px control' },
   compact: { ground: 'none', words: 'text-2', edge: '1px control' },
   tool: { ground: 'none', words: 'text-2', edge: 'none' },
@@ -614,7 +614,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     for (const point of [() => tab.mouse.move(0, 0), () => main.hover()]) {
       await point();
       const { ground, words: ink, edge, opacity } = await drawn(main);
-      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: 'none', opacity: '1' }, words);
+      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: '1px hair', opacity: '1' }, words);
     }
     const why = card.locator('.why-off');
     assert.deepEqual([await signs(main), await why.textContent()], [[], words]);

@@ -2,7 +2,7 @@
 //
 // The opening page, the recap, and the card that stands in for a lesson (docs/design/system.md, section 4): what each
 // shows and says, where its parts stand, and that it reads on every ground a chat may have, in each place Claude shows
-// the page. SHOTS=docs/screenshots saves them all (d-pages-*.png).
+// the page. SHOTS=/tmp/shots saves them all (d-pages-*.png).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

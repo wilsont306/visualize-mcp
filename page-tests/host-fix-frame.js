@@ -1516,13 +1516,13 @@ test('the practice page in the chat says a step taller than the cap goes on belo
     const main = () => frame.locator('.step[data-state="now"] .acts [data-primary]');
     await main().click();
     assert.equal(await at(frame), 'step-practice');
-    // Missed twice: the hint, then the worked solution, make the step taller than the cap.
+    // Missed twice: the hint, then the worked solution in its place, make the step taller than the cap.
     for (const [said, help] of [['3', 'Need a hint?'], ['4', 'Show solution']]) {
       await frame.locator('.step[data-state="now"] input.answer').fill(said);
       await main().click();
       await frame.locator('.step[data-state="now"] .acts .sec').getByRole('button', { name: help, exact: true }).click();
     }
-    assert.deepEqual(await frame.locator('.step[data-state="now"] .band-h').allTextContents(), ['Not quite', 'Hint', 'Worked solution']);
+    assert.deepEqual(await frame.locator('.step[data-state="now"] .band-h').allTextContents(), ['Not quite', 'Worked solution']);
     const room = frame.locator('#room');
     await until(() => room.isVisible(), Boolean, 'the line, once the step is taller than the cap');
     assert.match(await room.textContent(), /^This step goes on below/);
