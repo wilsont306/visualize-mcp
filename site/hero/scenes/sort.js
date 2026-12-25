@@ -48,5 +48,5 @@ const LAYOUTS = {
 export default {
   name: 'sort', parts: PARTS, own: OWN, action: 'Run it', story,
   layout(phone) { const L = plan(phone); let views; return { ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: (...asked) => (views ??= near(L, phone))(...asked) }; },
-  ground: (phone) => ({ bounds: plan(phone).bounds, heights: [0, .8], hole: [] }),
+  ground: (phone) => ({ bounds: plan(phone).bounds, heights: [0, .8] }),
 };

@@ -97,7 +97,7 @@ export const golgi = ({ golgi: [x, z, n] }) => {
 };
 
 /* ---- What rests on the floor. Mitochondria: how high each lies, and a place on it, `u` along and `w` across from its middle; round things, [x, z, size, height]: the place of their middle ---- */
-export const MITO = [.40, .27];         // half the length of the straight part of a mitochondrion, and how wide it is to each side
+const MITO = [.40, .27];                // half the length of the straight part of a mitochondrion, and how wide it is to each side
 // Its outer skin, and what its inner skin encloses, which is folded again and again
 export const body = (x, z) => { const [long, wide] = MITO; return hyp(Math.max(0, Math.abs(x) - long), z - .05 * x * x + .004) - wide; };
 export const matrix = (x, z) => { let d = body(x, z) + .085; for (let i = 0; i < 9; i++) { const q = -.52 + i * .13, tip = .045, s = z * (i % 2 ? 1 : -1); d = smax(d, .030 - (s > -tip ? Math.abs(x - q) : hyp(x - q, s + tip)), .025); } return d; };

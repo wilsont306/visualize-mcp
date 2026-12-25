@@ -19,8 +19,6 @@ const unlab = ([L, a, b]) => { const l = (L + .3963 * a + .2158 * b) ** 3, m = (
 export const tint = (from, to, t) => { const a = lab(from), b = lab(to); return unlab(a.map((v, i) => mix(v, b[i], t))); };
 export const steps = (from, to, n) => Array.from({ length: n }, (_, i) => tint(from, to, n > 1 ? i / (n - 1) : 0));
 const paler = (c, t) => c.map((v) => shown(mix(light(v), 1, t)));
-// How much black ink stands for a colour on a page without colours, from 0 to 1: light ones become a few light greys, dark ones stay ink. White has a trace of it, as 0 is no print at all.
-const inked = (c) => { const [l] = lab(c); return l > .72 ? Math.max(.004, (1 - l) * .75) : l > .62 ? .42 : .82; };
 
 /* ---- Cutting: a field on a grid, and the outlines where it passes a level (inside is below it, and on the left hand) ---- */
 export function field(f, [x0, z0, x1, z1], step) {
@@ -67,12 +65,11 @@ export class Pile {
   at(x = 0, y = 0, z = 0, turn = 0, size = 1) { this.m = { x, y, z, c: Math.cos(turn), s: Math.sin(turn), size }; return this; }
   put(x, y, z, nx, ny, nz, paper, print) {
     const { m, place } = this; place.push(m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size); this.normal.push((nx * m.c - nz * m.s) * 127, ny * 127, (nx * m.s + nz * m.c) * 127, 0);
-    this.paper.push(paper[0], paper[1], paper[2], this.i); this.print.push(print[0], print[1], print[2], print[3]); return place.length / 3 - 1;
+    this.paper.push(paper[0], paper[1], paper[2], this.i); this.print.push(print[0], print[1], print[2], 0); return place.length / 3 - 1;
   }
-  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them; on the flat page `print`, its colour, and `ink`, how black it is there without colours, or 0: nothing is printed there, and the squares of the page go on through it;
-  // `pen`: [colour, weight in 3D, on the page] of the line along the edge.
-  sheet(shapes, { y, t = .04, top, side, lip, print = top, ink = inked(print), pen, bevel = Math.min(.009, t * .3), inside = true }) {
-    top = rgb(top); print = [...rgb(print), ink * 255]; side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);
+  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them, `print`: that of all of it in print, where no light changes it; `pen`: [colour, weight in the light, in print] of the line along the edge.
+  sheet(shapes, { y, t = .04, top, side, lip, print = top, pen, bevel = Math.min(.009, t * .3), inside = true }) {
+    top = rgb(top); print = rgb(print); side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);
     const rows = bevel ? [[bevel, 0, .75, .66, lip], [0, bevel, .75, .66, lip], [0, bevel, 1, .02, side], [0, t, 1, .02, side]] : [[0, 0, 1, .02, side], [0, t, 1, .02, side]], m = rows.length;
     for (const { outer, holes } of [shapes].flat()) {
       const loops = [outer, ...holes], start = [], lean = loops.map((l) => l.map((_, i) => { const a = l[(i + l.length - 1) % l.length], b = l[(i + 1) % l.length], x = b[1] - a[1], z = a[0] - b[0], d = hyp(x, z) || 1; return [x / d, z / d]; }));
@@ -87,8 +84,8 @@ export class Pile {
     return this;
   }
   // A strip along points [x, y, z], `broad` wide, that goes up and down with them, with a pen line along both its edges. `first`: each of its points is a thing of its own, from this number on, so that a story can roll it out.
-  strip(line, broad, { t = .03, top, side, print = top, ink = inked(print), pen, first = null }) {
-    top = rgb(top); side = side ? rgb(side) : paler(top, .28); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, end = line.length - 1, rims = [[], []];
+  strip(line, broad, { t = .03, top, side, print = top, pen, first = null }) {
+    top = rgb(top); side = side ? rgb(side) : paler(top, .28); print = rgb(print); const from = this.place.length / 3, end = line.length - 1, rims = [[], []];
     line.forEach(([x, y, z], i) => {
       const a = line[Math.max(0, i - 1)], b = line[Math.min(end, i + 1)], d = hyp(b[0] - a[0], b[2] - a[2]) || 1, u = (b[0] - a[0]) / d, v = (b[2] - a[2]) / d, edges = [1, -1].map((s) => [x + s * v * broad / 2, y, z - s * u * broad / 2]); if (first !== null) this.one(first + i);
       edges.forEach(([p, , q], k) => { const s = k ? -1 : 1; this.put(p, y, q, 0, 1, 0, top, print); for (const h of [y, y - t]) this.put(p, h, q, s * v, .1, -s * u, side, print); rims[k].push([p, y, q]); });
@@ -99,15 +96,14 @@ export class Pile {
   }
   // A line drawn along points [x, y, z]. `first`: each of its points is a thing of its own, from this number on, and what lies between two of them goes with the second.
   pen(line, [colour, weight, flat = weight], closed = false, first = null) {
-    if (!weight) return this;
     const L = this.pens, { m } = this, tone = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]), n = q.length;
     // Each piece also knows the points before and after it, so that two that meet share their corner. Where the line ends it goes straight on.
     const at = (i) => q[closed ? (i + n) % n : i], on = (a, b) => b.map((v, i) => 2 * v - a[i]);
     for (let i = 0; i < n - !closed; i++) { const a = q[i], b = at(i + 1); L.a.push(...a); L.b.push(...b); L.before.push(...at(i - 1) ?? on(b, a)); L.after.push(...at(i + 2) ?? on(a, b)); L.ink.push(...tone, first === null ? this.i : first + i + 1); L.weight.push(weight, flat); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
-  rod(line, r, { top, print = top, ink = inked(print), sides = 6, pen = null }) {
-    top = rgb(top); print = [...rgb(print), ink * 255]; const from = this.place.length / 3, n = line.length, thick = typeof r === 'function' ? r : () => r, up = V(0, 1), along = V(), s = V(), u = V();
+  rod(line, r, { top, print = top, sides = 6, pen = null }) {
+    top = rgb(top); print = rgb(print); const from = this.place.length / 3, n = line.length, thick = typeof r === 'function' ? r : () => r, up = V(0, 1), along = V(), s = V(), u = V();
     line.forEach((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], R = thick(i / (n - 1)); along.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); s.crossVectors(along, Math.abs(along.y) > .9 ? V(1) : up).normalize(); u.crossVectors(s, along); for (let k = 0; k < sides; k++) { const w = k / sides * TAU, c = Math.cos(w), d = Math.sin(w), [x, y, z] = ['x', 'y', 'z'].map((q) => s[q] * c + u[q] * d); this.put(p[0] + x * R, p[1] + y * R, p[2] + z * R, x, y, z, top, print); } });
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) { const a = from + i * sides + k, b = from + i * sides + (k + 1) % sides; this.index.push(a, a + sides, b, b, a + sides, b + sides); }
     if (pen) this.pen(line.map(([x, y, z], i) => [x, y + thick(i / (n - 1)), z]), pen); return this;

@@ -4,12 +4,12 @@
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ACROSS, DOWN } from '../hero/leaf.js';
 import { letters as outlines } from '../hero/letters.js';
 import { FAR, reader } from '../hero/sheets.js';
 
 const SITE = dirname(dirname(fileURLToPath(import.meta.url))), PAGE = join(SITE, 'index.html');
 export const NAMES = ['cell', 'sort', 'salt', 'area', 'pyramid'];
-const ACROSS = 24, DOWN = 10;           // how many units a drawing shows, which is more than any box has: `.book img` in hero.css is as large
 const NARROW = 30;                      // so many pixels to a unit make a paper on which a page says its shorter caption
 const KINDS = [{ kind: 'wide', end: '', phone: false, u: 76 }, { kind: 'phone', end: '-phone', phone: true, u: 56 }];   // `u`: pixels to a unit where the pens and the dots are just as they are meant
 
@@ -51,7 +51,7 @@ export async function print(name) {
     }
     files[`${name}${end}.svg`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${drawing}</svg>\n`;
     around += `\n          <g class="${kind}">${free}${Object.entries(signs).map(([part, { words, at: [x, y], end, marks }]) => `<g data-part="${part}">${marks && `<svg viewBox="0 0 ${W} ${H}">${marks}</svg>`}<line x1="${share(x, W)}" y1="${share(y, H)}" x2="${share(end[0], W)}" y2="${share(end[1], H)}"/><text x="${share(x, W)}" y="${share(y, H)}" dy="5.5">${words}</text></g>`).join('')}</g>`;
-if (phone) caption += `<span class="phone">${say(still)}</span>`; else { const full = say(still), short = say(edge(NARROW)); leaf = still.find((w) => /^\d+$/.test(w)) ?? ''; caption = `<b>${still.find((w) => w?.startsWith('Figure'))}</b> <span class="wide">${full}</span>${short === full ? '' : `<span class="narrow">${short}</span>`}`; }
+    if (phone) caption += `<span class="phone">${say(still)}</span>`; else { const full = say(still), short = say(edge(NARROW)); leaf = still.find((w) => /^\d+$/.test(w)) ?? ''; caption = `<b>${still.find((w) => w?.startsWith('Figure'))}</b> <span class="wide">${full}</span>${short === full ? '' : `<span class="narrow">${short}</span>`}`; }
   }
   return { files, words: `\n        <svg class="letters" aria-hidden="true">${around}\n        </svg>\n        <figcaption>${caption}</figcaption>${leaf && `<i>${leaf}</i>`}\n      ` };
 }

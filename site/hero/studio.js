@@ -89,7 +89,7 @@ let card = null, known = null;
 const start = () => { try { return new T.WebGLRenderer({ powerPreference: 'high-performance' }); } catch { return null; } };
 
 // `bounds`: [x0, z0, x1, z1] of all that stands there, and `heights`: the lowest and the highest of it; `hole`: outlines the paper is open along; `square`: how large its squares are
-export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, .6], hole, square = .62, fine = true }) {
+export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, .6], hole = [], square = .62, fine = true }) {
   const camera = new T.PerspectiveCamera(22, 2, 1, 60), renderer = card ??= start(); if (!renderer) return { camera, resize() {}, off() {} };   // no 3D on this computer: nobody can draw, but one still knows where everything would stand
   const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
   const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture

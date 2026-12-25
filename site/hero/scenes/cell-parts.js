@@ -35,14 +35,14 @@ export function* parts(phone) {
     const lip = field((x, z) => { const k = at(x, z) * L.gaps - .5; return smax(Math.abs(nuc(x, z) + .335) - .056, .050 - Math.abs(k - Math.round(k)) / L.gaps * TAU * nr, .045); }, [nx - nr - .2, nz - nr - .2, nx + nr + .2, nz + nr + .2], .022);
     p.sheet(cut(lip), { y: .145, t: .05, top: tone[8], side: 0xf3aaa2, print: 0xe07f68, pen: [P.nucleusInk, 1.05, 1.1] }); p.sheet(cut(lip, -.024), { y: .149, t: .003, top: 0xc9575c, bevel: 0, print: 0xf6d3c8, pen: [0x9c2534, .3, .5] });
     const inn = [[-.435, -.05], [-.475, -.14], [-.53, -.23]], deep = steps(P.inside[1], P.inside[0], inn.length + 1);
-    inn.forEach(([d, y], i) => p.sheet(ring(d + .2, d), { y, t: .035, top: deep[i], side: tint(deep[i], P.nucleus[1], .5), print: 0xf6d3c8, ink: .02, pen: [P.nucleusInk, .45, 0] }));
-    p.sheet(cut(f, -.38), { y: -.32, t: .03, top: deep.at(-1), print: 0xf6d3c8, ink: .02 }); taken.push((x, z) => nuc(x, z) - .05); yield thing('nucleus', p);
+    inn.forEach(([d, y], i) => p.sheet(ring(d + .2, d), { y, t: .035, top: deep[i], side: tint(deep[i], P.nucleus[1], .5), print: 0xf6d3c8, pen: [P.nucleusInk, .45, 0] }));
+    p.sheet(cut(f, -.38), { y: -.32, t: .03, top: deep.at(-1), print: 0xf6d3c8 }); taken.push((x, z) => nuc(x, z) - .05); yield thing('nucleus', p);
   }
 
   /* DNA: one long thread to each part of the nucleus. Every few steps it is wound around a bead, one turn and two thirds; from far one only sees that there are beads. As one comes nearer they go from the red of the thread to the pale of their protein. */
   {
     const thread = pile(), line = pile(), bead = pile(), helix = pile(), list = [], paler = (from, to) => steps(from, to, 7).slice(1), tops = paler(0xb43d50, P.bead), sides = paler(0x7d1f35, 0xe9a79c), prints = paler(P.dna, P.bead);
-    bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, ink: .92, bevel: .007 });
+    bead.sheet(disc(0, 0, .026, 12), { y: .021, t: .042, top: 0xb43d50, side: 0x7d1f35, lip: 0xc9606c, print: P.dna, bevel: .007 });
     const wound = (step) => pile().sheet(disc(0, 0, .024, 14), { y: .023, t: .046, top: tops[step], side: sides[step], print: prints[step], bevel: .006 }).rod(Array.from({ length: 18 }, (_, i) => { const a = i / 17 * TAU * 1.67; return [Math.cos(a) * .027, i / 17 * .026 - .013, Math.sin(a) * .027]; }), .0066, { top: P.dna, sides: 4 });
     const string = (points) => {
       const c = curve(points), n = Math.round(c.getLength() / .072), l = c.getSpacedPoints(n * 2); thread.rod(l.map((v, i) => [v.x, v.y + (i % 2 ? 0 : .012), v.z]), .0066, { top: P.dna, sides: 4 }); line.pen(l.map((v) => [v.x, v.y + .021, v.z]), [P.dna, 1, 1.3]);
@@ -54,7 +54,7 @@ export function* parts(phone) {
     /* On its last thread one gene lies open, so that one sees what the thread is: two strands around each other, and the steps between them, ten to a turn. */
     const { first, open, more, way: c } = gene(L); string([...first, open[0]]); string([open.at(-1), ...more.flat()]);
     const turns = 7, at = (u, turn) => { const p = c.getPointAt(u), t = c.getTangentAt(u), r = .038 * smooth(0, .07, u) * smooth(1, .93, u), a = u * turns * TAU + turn; return [p.x + t.z * Math.cos(a) * r, p.y + .03 + Math.sin(a) * r, p.z - t.x * Math.cos(a) * r]; };   // a right-handed screw
-    for (const [turn, top] of [[0, P.dna], [Math.PI, 0xc64a5a]]) helix.rod(Array.from({ length: turns * 18 + 1 }, (_, i) => at(i / turns / 18, turn)), .010, { top, ink: .92, sides: 5 });
+    for (const [turn, top] of [[0, P.dna], [Math.PI, 0xc64a5a]]) helix.rod(Array.from({ length: turns * 18 + 1 }, (_, i) => at(i / turns / 18, turn)), .010, { top, sides: 5 });
     for (let i = 1; i < turns * 10; i++) { const e = at(i / turns / 10, 0), g = at(i / turns / 10, Math.PI), m = e.map((v, k) => (v + g[k]) / 2), [one, two] = i % 2 ? [0xf3c14d, 0x7fc0b0] : [0x6f9fd8, 0xf4b7a8]; helix.rod([e, m], .005, { top: one, sides: 3 }).rod([m, g], .005, { top: two, sides: 3 }); }
     const near = tops.map((_, i) => (.8 + i / 10) * NEAR);
     yield thing('dna', helix); yield thing('dna', thread, { from: near[0] }); yield thing('dna', line, { upto: near[0] }); yield many('dna', bead, list, { upto: near[0] });
@@ -75,9 +75,9 @@ export function* parts(phone) {
   /* The pores: a ring of eight in the envelope with eight spokes to its middle; inside hangs a basket of eight threads. */
   {
     const face = pile(), hang = pile(), eight = (k) => (a) => 1 + k * Math.cos(8 * a), list = [], nets = [];
-    face.sheet(ringed(0, 0, 1, .56, 40, eight(.10), eight(.06)), { y: .32, t: .3, top: 0xe9958b, side: 0xc46060, lip: 0x9c3b3b, ink: .4, bevel: .05 }).sheet(disc(0, 0, .8, 24), { y: .06, t: .1, top: 0x6b1a1f, ink: .9 });
-    for (const [c, s] of around(8, (a) => [Math.cos(a), Math.sin(a)])) { face.sheet(disc(c * .79, s * .79, .15, 8), { y: .42, t: .12, top: 0xf6bdb2, side: 0xe08f86, ink: .4, bevel: .03 }).rod([[c * .6, .2, s * .6], [c * .17, .24, s * .17]], .055, { top: 0xf0b09a, sides: 4 }); hang.rod([[c * .72, 0, s * .72], [c * .62, .8, s * .62], [c * .34, 1.5, s * .34]], .06, { top: 0xe59a92, ink: .4, sides: 4 }); }
-    face.sheet(disc(0, 0, .19, 10), { y: .32, t: .16, top: 0xfbdccb, bevel: .03 }); hang.sheet(ringed(0, 0, .44, .26, 20), { y: 1.56, t: .12, top: 0xf3b9b0, ink: .4, bevel: .03 }).sheet(ringed(0, 0, 1, .6, 32, eight(.08)), { y: .06, t: .12, top: 0xe9a099, ink: .3, bevel: .03 });
+    face.sheet(ringed(0, 0, 1, .56, 40, eight(.10), eight(.06)), { y: .32, t: .3, top: 0xe9958b, side: 0xc46060, lip: 0x9c3b3b, bevel: .05 }).sheet(disc(0, 0, .8, 24), { y: .06, t: .1, top: 0x6b1a1f });
+    for (const [c, s] of around(8, (a) => [Math.cos(a), Math.sin(a)])) { face.sheet(disc(c * .79, s * .79, .15, 8), { y: .42, t: .12, top: 0xf6bdb2, side: 0xe08f86, bevel: .03 }).rod([[c * .6, .2, s * .6], [c * .17, .24, s * .17]], .055, { top: 0xf0b09a, sides: 4 }); hang.rod([[c * .72, 0, s * .72], [c * .62, .8, s * .62], [c * .34, 1.5, s * .34]], .06, { top: 0xe59a92, sides: 4 }); }
+    face.sheet(disc(0, 0, .19, 10), { y: .32, t: .16, top: 0xfbdccb, bevel: .03 }); hang.sheet(ringed(0, 0, .44, .26, 20), { y: 1.56, t: .12, top: 0xf3b9b0, bevel: .03 }).sheet(ringed(0, 0, 1, .6, 32, eight(.08)), { y: .06, t: .12, top: 0xe9a099, bevel: .03 });
     const at = ({ a, out, y, up }, inward) => { const [x, z] = onNucleus(L)(a, out), [ox, oz] = outward(a), c = Math.cos(up) * (inward ? -1 : 1); return { p: V(x, y, z), q: new T.Quaternion().setFromUnitVectors(V(0, 1), V(ox * c, Math.sin(up), oz * c).normalize()) }; };
     const er = L.rough[0]; for (const pore of pores.flat()) { const e = at(pore), a = angle(e.p.x, e.p.z); if (a < er[0] - .03 || a > er[1] + .05) list.push({ ...e, size: .064 }); }   // the rough ER lies over the others
     for (let i = 0; i < L.gaps; i++) nets.push({ ...at({ a: (i + .5) / L.gaps * TAU, out: -.385, y: .085, up: .35 }, true), size: .056 });
@@ -152,11 +152,11 @@ export function* parts(phone) {
   {
     const p = pile(), v = pile(), wave = (a) => 1 + .02 * Math.sin(3 * a);
     for (const one of L.lysos) {
-      const [x, z, r] = one, tone = steps(P.lyso[0], P.lyso[1], 4), bit = (shape, top, y) => p.sheet(shape, { y, t: .13, bevel: .03, top, ink: .8, pen: [P.lysoInk, .5, .5] }); p.at(...ball(L)(one), r * 9, r);
+      const [x, z, r] = one, tone = steps(P.lyso[0], P.lyso[1], 4), bit = (shape, top, y) => p.sheet(shape, { y, t: .13, bevel: .03, top, pen: [P.lysoInk, .5, .5] }); p.at(...ball(L)(one), r * 9, r);
       p.sheet(disc(0, 0, 1, 30, wave), { y: 0, t: .16, bevel: .03, top: tone[0], print: 0xd7aecb, pen: [P.lysoInk, .45, 0] }).sheet(disc(0, 0, 1.02, 30, wave), { y: .3, t: .16, bevel: .03, top: 0xdba6cb, side: tone[1], print: 0xecd3e3, pen: [P.lysoInk, .9, 1] });
       for (const [i, wide] of [[2, .97], [3, .86]]) p.sheet(ringed(0, 0, wide, .70, 30, wave), { y: i * .3, t: .16, bevel: .03, top: tone[i], print: 0xd7aecb, pen: [P.lysoInk, .45, i - 2] });
-      bit(oval(-.26, .12, .30, .17, .9), 0x7cc2b2, .47); p.sheet(oval(-.26, .12, .17, .055, .9), { y: .50, t: .03, bevel: .01, top: 0xc9e8dc, ink: .1 }); bit(oval(.22, -.26, .22, .15, .3), 0xf2a08c, .47); bit(disc(.31, .23, .13, 12, (a) => 1 + .14 * Math.cos(3 * a)), 0x7d97dc, .47); bit(oval(-.02, .45, .15, .09, -.2), 0xf2a08c, .44); bit(disc(-.22, -.40, .10, 10), 0x7d97dc, .44);
-      for (let k = 0; k < 9; k++) { const a = k * 2.4 + .7, d = .16 + .048 * k; p.sheet(disc(Math.cos(a) * d, Math.sin(a) * d, .045, 9), { y: .62, t: .07, bevel: .015, top: 0xfff4fb, ink: .3, pen: [P.lysoInk, .35, 0] }); }
+      bit(oval(-.26, .12, .30, .17, .9), 0x7cc2b2, .47); p.sheet(oval(-.26, .12, .17, .055, .9), { y: .50, t: .03, bevel: .01, top: 0xc9e8dc }); bit(oval(.22, -.26, .22, .15, .3), 0xf2a08c, .47); bit(disc(.31, .23, .13, 12, (a) => 1 + .14 * Math.cos(3 * a)), 0x7d97dc, .47); bit(oval(-.02, .45, .15, .09, -.2), 0xf2a08c, .44); bit(disc(-.22, -.40, .10, 10), 0x7d97dc, .44);
+      for (let k = 0; k < 9; k++) { const a = k * 2.4 + .7, d = .16 + .048 * k; p.sheet(disc(Math.cos(a) * d, Math.sin(a) * d, .045, 9), { y: .62, t: .07, bevel: .015, top: 0xfff4fb, pen: [P.lysoInk, .35, 0] }); }
       taken.push((q, s) => hyp(q - x, s - z) - r);
     }
     for (const one of L.vesicles) { const at = ball(L)(one); cup(v.at(...at, at[0] * 5, one[2])); load(v); taken.push((q, s) => hyp(q - at[0], s - at[2]) - one[2]); }
@@ -185,14 +185,14 @@ export function* parts(phone) {
   if (L.hub) {
     const [cx, cz] = L.hub, tracks = pile(), threads = pile(), hub = pile();
     for (const i of L.tracks.keys()) {
-      const way = Array.from({ length: 22 }, (_, k) => track(L, i, (k - 1) / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8, pen: [P.boneInk, 0, .8] });
+      const way = Array.from({ length: 22 }, (_, k) => track(L, i, (k - 1) / 20)).filter(([x, , z]) => edge(x, z) < -.75 && nuc(x, z) > .05); if (way.length < 3) continue; tracks.rod(way, .014, { top: P.bone, print: 0x8fa6d3, sides: 8 });
       for (const a of [.5, 1.05, 1.57, 2.1, 2.64]) threads.pen(way.map(([x, y, z], k) => { const [px, , pz] = way[Math.max(0, k - 1)], [qx, , qz] = way[Math.min(way.length - 1, k + 1)], d = hyp(qx - px, qz - pz); return [x - (qz - pz) / d * Math.cos(a) * .0145, y + Math.sin(a) * .0145, z + (qx - px) / d * Math.cos(a) * .0145]; }), [0x8b98bd, .5, 0]);
     }
     const blade = (a, r, w) => { const tubes = [0, 1, 2].map((j) => { const b = a + j * .25, q = r + j * .012; return [Math.cos(b) * q, Math.sin(b) * q]; }); return cut(field((x, z) => tubes.reduce((d, [q, t]) => smin(d, hyp(x - q, z - t) - w, .012), 9), [Math.min(...tubes.map((t) => t[0])) - .05, Math.min(...tubes.map((t) => t[1])) - .05, Math.max(...tubes.map((t) => t[0])) + .05, Math.max(...tubes.map((t) => t[1])) + .05], .008), 0, { soft: 1 }).map((q) => ({ ...q, tubes })); };
     hub.at(cx, 0, cz).sheet(disc(0, 0, .19, 30), { y: -.60, t: .06, top: 0xb7c6e6, print: P.floor });
-    for (const q of around(9, (a) => blade(a, .13, .021)).flat()) { hub.sheet(q, { y: -.34, t: .27, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .7, .9], bevel: .005 }); for (const [x, z] of q.tubes) hub.sheet(disc(x, z, .010, 8), { y: -.337, t: .002, top: 0x8fa3d0, print: 0x8fa6d3, bevel: 0 }); }
-    for (const [c, s] of around(9, (a) => [Math.cos(a), Math.sin(a)])) hub.rod([[c * .03, -.40, s * .03], [c * .115, -.40, s * .115]], .006, { top: P.bone, sides: 4 }); hub.sheet(disc(0, 0, .034, 14), { y: -.385, t: .1, top: P.bone, side: 0xc9d3ea, ink: .13, pen: [P.boneInk, .5, .7] });
-    hub.at(); const q = .5, u = [Math.cos(q), Math.sin(q)], bx = cx + .25, bz = cz - .26; for (const [c, s] of around(9, (a) => [Math.cos(a + .2), Math.sin(a + .2)])) { const y = -.50 + s * .115, o = c * .115, from = [bx - u[1] * o, y, bz + u[0] * o]; hub.rod([from, [from[0] + u[0] * .34, y, from[2] + u[1] * .34]], .034, { top: P.bone, ink: .13, sides: 9, pen: s > -.2 ? [P.boneInk, .7, .9] : null }); }
+    for (const q of around(9, (a) => blade(a, .13, .021)).flat()) { hub.sheet(q, { y: -.34, t: .27, top: P.bone, side: 0xc9d3ea, pen: [P.boneInk, .7, .9], bevel: .005 }); for (const [x, z] of q.tubes) hub.sheet(disc(x, z, .010, 8), { y: -.337, t: .002, top: 0x8fa3d0, print: 0x8fa6d3, bevel: 0 }); }
+    for (const [c, s] of around(9, (a) => [Math.cos(a), Math.sin(a)])) hub.rod([[c * .03, -.40, s * .03], [c * .115, -.40, s * .115]], .006, { top: P.bone, sides: 4 }); hub.sheet(disc(0, 0, .034, 14), { y: -.385, t: .1, top: P.bone, side: 0xc9d3ea, pen: [P.boneInk, .5, .7] });
+    hub.at(); const q = .5, u = [Math.cos(q), Math.sin(q)], bx = cx + .25, bz = cz - .26; for (const [c, s] of around(9, (a) => [Math.cos(a + .2), Math.sin(a + .2)])) { const y = -.50 + s * .115, o = c * .115, from = [bx - u[1] * o, y, bz + u[0] * o]; hub.rod([from, [from[0] + u[0] * .34, y, from[2] + u[1] * .34]], .034, { top: P.bone, sides: 9, pen: s > -.2 ? [P.boneInk, .7, .9] : null }); }
     yield thing('thread', tracks); yield thing('thread', threads, { from: NEAR }); yield thing('hub', hub); taken.push((x, z) => hyp(x - cx, z - cz) - .24, (x, z) => { const t = clamp((x - bx) * u[0] + (z - bz) * u[1], 0, .34); return hyp(x - bx - u[0] * t, z - bz - u[1] * t) - .18; },
       (x, z) => { const r = hyp(x - cx, (z - cz) / .9); return Math.min(...L.tracks.map(([, l], i) => { const [a, , b] = track(L, i, clamp((r - .24) / l)); return hyp(x - a, z - b); })); });
   }

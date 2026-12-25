@@ -47,8 +47,5 @@ function layout(phone) {
 }
 export default {
   name: 'area', parts: PARTS, own: OWN, action: 'Cut it thinner', story, layout,
-  ground(phone) {
-    const L = plan(phone), on = places(L, L.graph), at = places(L, L.sums), [U, V] = L.lying ? [EXACT, 1] : [1, EXACT], line = Array.from({ length: 121 }, (_, i) => on(END - i * END / 120, height(END - i * END / 120)));
-    return { bounds: L.bounds, heights: [-.1, L.high + L.over + .1], hole: [line, [at(0, 0), at(0, V), at(U, V), at(U, 0)]], square: L.square };
-  },
+  ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: [-.1, L.high + L.over + .1], square: L.square }; },
 };
