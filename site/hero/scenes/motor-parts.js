@@ -1,7 +1,7 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
 import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
+import { CELL, CORE, DEEP, EDGES, FLOOR, LEAD, LINES, LOOPS, POINTS, ROTOR, SHARE, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, begins, brush, cable, can, cell, circle, half, holder, link, magnet, nth, outside, place, plan, pole, push, rise, rule, shaft, sight, sign, spin, strand, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in (of the poles the third one). North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
 // NEAR: how far off the reader stands when what is only there up close begins to come, and when it has.
@@ -44,35 +44,35 @@ export function* parts(phone) {
 
   /* The coil: its wires, cut through, copper in a skin of varnish; each goes round behind the core and comes back at the other side. A dot says where the current comes towards the reader, and a cross where it goes away: every wire has both, and the story says which one is there. */
   {
-    const h = UP.coil, ends = pile(), signs = pile(), links = pile(), ink = [P.goldInk, .85, 1], flat = (p, shapes, top) => p.sheet(on(shapes, top), { y: top, t: .012, top: INK, print: INK, bevel: 0 });
+    const h = UP.coil, ends = pile(), signs = pile(), ink = [P.goldInk, .85, 1], flat = (p, shapes, top) => p.sheet(on(shapes, top), { y: top, t: .012, top: INK, print: INK, bevel: 0 });
     WIRES.forEach(({ side, at: c }, i) => {
       const gold = own[side], [u, v] = c, e = .064, w = .012; ends.one(ROTOR.wire + i).sheet(on(circle(WIRE, c, 22), h), { y: h, t: .05, top: gold(0xb9742c), side: gold(0xe0a458), print: gold(0xe2ab63), bevel: .006, pen: [P.goldInk, 1, 1.25] }).sheet(on(circle(WIRE - .03, c, 20), h + .012), { y: h + .012, t: .014, top: gold(0xf6d09a), side: gold(0xe9b873), print: gold(0xf3cd92), bevel: .004 });
       flat(signs.one(ROTOR.dot + i), circle(.043, c, 14), h + .024); for (const s of [-1, 1]) flat(signs.one(ROTOR.cross + i), { outer: [[-e, -w], [e, -w], [e, w], [-e, w]].map(([a, b]) => [u + (a - s * b) * Math.SQRT1_2, v + (s * a + b) * Math.SQRT1_2]), holes: [] }, h + .024);
     });
-    for (const side of [1, -1]) links.strip(link(side).map(({ p, h }) => spot(p, h)), .12, { t: DEEP.lead, top: own[side](0xecb566), side: own[side](P.gold[0]), print: own[side](P.gold[1]), pen: [P.goldInk, 1, 1.25], first: ROTOR.lead + nth(side) * LEAD });
-    yield thing('coil', ends, { player: 'rotor' }); yield thing('coil', signs, { player: 'rotor', bare: true }); yield thing('coil', links, { player: 'rotor' });
+    for (const side of [1, -1]) ends.strip(link(side).map(({ p, h }) => spot(p, h)), .12, { t: DEEP.lead, top: own[side](0xecb566), side: own[side](P.gold[0]), print: own[side](P.gold[1]), pen: [P.goldInk, 1, 1.25], first: ROTOR.lead + nth(side) * LEAD });
+    yield thing('coil', ends, { player: 'rotor' }); yield thing('coil', signs, { player: 'rotor', bare: true });
     for (const row in LOOPS) { const p = pile(); LOOPS[row].forEach((one, i) => { const line = strand(L, one), half = POINTS >> 1, first = i * POINTS; for (const [side, from, to] of [[1, 0, half], [-1, half, POINTS - 1]]) p.rod(line.slice(from, to + 1), WIRE, { top: own[side](0xf0bb73), print: own[side](0xecb974), sides: 8, first: first + from }); }); yield thing('coil', p, { player: `turns ${row}` }); }
     for (let i = 0; i < LOOPS.flat().length; i += SHARE) { const p = pile(), many = Math.min(SHARE, LOOPS.flat().length - i) * EDGES.length * 2; for (let k = 0; k < many; k++) p.one(k).pen([[0, 0, 0], [1, 0, 0]], ink); yield thing('coil', p, { player: `edges ${i / SHARE}` }); }
   }
 
   /* The ring in two halves on a sleeve that lets no current through, and the shaft */
   {
-    const ring = pile(), sleeve = pile(), axle = pile().one(ROTOR.shaft), h = UP.ring, s = UP.sleeve, a = UP.shaft, n = 6; for (const side of [1, -1]) for (let i = 0; i < n; i++) { const gold = own[side]; ring.one(ROTOR.ring + nth(side)).sheet(on(half(side), h), { y: h - i * DEEP.ring / n, t: DEEP.ring / n * .88, top: gold(i ? 0xd49a4c : 0xf0be78), side: gold(i % 2 ? 0xd9a052 : 0xf3cd92), print: gold(0xedbb74), pen: i ? [P.goldInk, .45, 0] : [P.goldInk, 1.3, 1.6] }); }
-    sleeve.sheet(on(circle(SLEEVE), s), { y: s, t: DEEP.sleeve, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, .8, 1] });
-    for (let i = 0; i < 3; i++) axle.sheet(on(shaft(), a), { y: a - i * .085, t: .075, top: i ? 0xb7c5e0 : 0xdde6f5, side: i % 2 ? 0x9fb1d3 : 0xc3cfe6, print: 0xdbe4f4, pen: [INK, i ? .5 : 1.2, i ? 0 : 1.5] }); axle.sheet(on(circle(.05, [0, 0], 14), a + .004), { y: a + .004, t: .004, top: 0x8ea2c9, print: 0xb7c5e0, bevel: 0 });
-    yield thing('commutator', ring, { player: 'rotor' }); yield thing('shaft', sleeve); yield thing('shaft', axle, { player: 'rotor' });
+    const ring = pile(), axle = pile(), h = UP.ring, s = UP.sleeve, a = UP.shaft, n = 6; for (const side of [1, -1]) for (let i = 0; i < n; i++) { const gold = own[side]; ring.one(ROTOR.ring + nth(side)).sheet(on(half(side), h), { y: h - i * DEEP.ring / n, t: DEEP.ring / n * .88, top: gold(i ? 0xd49a4c : 0xf0be78), side: gold(i % 2 ? 0xd9a052 : 0xf3cd92), print: gold(0xedbb74), pen: i ? [P.goldInk, .45, 0] : [P.goldInk, 1.3, 1.6] }); }
+    axle.one(ROTOR.sleeve).sheet(on(circle(SLEEVE), s), { y: s, t: DEEP.sleeve, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, .8, 1] });
+    axle.one(ROTOR.shaft); for (let i = 0; i < 3; i++) axle.sheet(on(shaft(), a), { y: a - i * .085, t: .075, top: i ? 0xb7c5e0 : 0xdde6f5, side: i % 2 ? 0x9fb1d3 : 0xc3cfe6, print: 0xdbe4f4, pen: [INK, i ? .5 : 1.2, i ? 0 : 1.5] }); axle.sheet(on(circle(.05, [0, 0], 14), a + .004), { y: a + .004, t: .004, top: 0x8ea2c9, print: 0xb7c5e0, bevel: 0 });
+    yield thing('commutator', ring, { player: 'rotor' }); yield thing('shaft', axle, { player: 'rotor' });
   }
 
-  /* The brushes, each with its spring, in a holder on the housing. In the story the current lights them up: they are the last three things of its way outside, after the points of the wire (`outside` in the plan), and the first of those is the arrow on that. */
-  const out = { [-1]: outside(L, -1), 1: outside(L, 1) }, lights = (end) => ({ player: end < 0 ? 'way in' : 'way out', stays: true });
+  /* The brushes, each with its spring, in a holder on the housing. In the story the current lights them up. */
+  const ways = [-1, 1].map((end) => ({ end, out: outside(L, end), first: begins(L, end) })), lights = { player: 'outside', stays: true };
   {
-    const hold = pile(), h = UP.brush, middle = UP.brush - DEEP.brush / 2, [a, b] = SPRING, n = 6 * 16;
-    for (const end of [-1, 1]) {
-      const spring = pile().one(out[end].length + 1), p = pile().one(out[end].length + 2); hold.sheet(on(holder(end), UP.holder), { y: UP.holder, t: DEEP.holder, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
-      for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * DEEP.brush / 3, t: DEEP.brush / 3 * .9, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
-      wire(spring, Array.from({ length: n + 1 }, (_, i) => { const w = i / 16 * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, sides: 6, pen: [P.goldInk, .5, .6] }); yield thing('brush', spring, lights(end)); yield thing('brush', p, lights(end));
+    const p = pile(), hold = pile(), h = UP.brush, middle = UP.brush - DEEP.brush / 2, [a, b] = SPRING, n = 6 * 16;
+    for (const { end, out, first } of ways) {
+      hold.sheet(on(holder(end), UP.holder), { y: UP.holder, t: DEEP.holder, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
+      wire(p.one(first + out.length + 1), Array.from({ length: n + 1 }, (_, i) => { const w = i / 16 * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, sides: 6, pen: [P.goldInk, .5, .6] });
+      p.one(first + out.length + 2); for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * DEEP.brush / 3, t: DEEP.brush / 3 * .9, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
     }
-    yield thing('holder', hold);
+    yield thing('brush', p, lights); yield thing('holder', hold);
   }
 
   /* The field: from the north pole into the core, and out of it to the south pole */
@@ -86,27 +86,27 @@ export function* parts(phone) {
 
   /* The push on both sides of the coil, and which way all turns by it */
   {
-    const p = pile(), q = pile(), h = UP.push; for (const side of [-1, 1]) {
-      p.one(ROTOR.push + nth(side)); q.one(ROTOR.spin + nth(side)); for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .38, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
-      const [r, from, to] = spin(side), y = UP.core + .045; q.sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
-    } yield thing('push', p, { player: 'rotor' }); yield thing('push', q, { player: 'rotor' });
+    const p = pile(), h = UP.push; for (const side of [-1, 1]) {
+      p.one(ROTOR.push + nth(side)); for (let i = 0; i < 2; i++) p.sheet(on(arrow(push(side), .17, .38, .42), h), { y: h - i * .06, t: .052, top: i ? P.push[0] : 0x66b3a6, side: i ? P.push[0] : 0x9bd6ca, print: 0x6fbdb0, pen: [P.pushInk, i ? .5 : 1.3, i ? 0 : 1.6] });
+      const [r, from, to] = spin(side), y = UP.core + .045; p.one(ROTOR.spin + nth(side)).sheet(on(around(r, from, to, .1, .3, .3), y), { y, t: .04, top: 0x86cbbd, side: P.push[0], print: 0x9bd6ca, pen: [P.pushInk, 1, 1.2] });
+    } yield thing('push', p, { player: 'rotor' });
     const three = { field: { top: 0x8b86c9, print: P.field[1], pen: [P.fieldInk, .8, 1] }, current: { top: 0xffc862, print: 0xf7c86a, pen: [P.goldInk, .9, 1.1] }, push: { top: 0x66b3a6, print: 0x6fbdb0, pen: [P.pushInk, .8, 1] } };
     for (const name in three) { const one = pile(); for (const side of [-1, 1]) dart(one, rule(L, side)[name], three[name]); yield thing(name, one, { from: NEAR, bare: true }); }
   }
 
   /* The battery, or the two ends of the wires where one belongs */
   {
-    const body = pile(), ends = [-1, 1], x = L.battery;
-    for (const end of ends) {
-      const p = pile(), tip = sign(L, end), [[a], [b]] = tip, y = out[end].reduce((s, o) => (Math.abs(o.p[0] - (a + b) / 2) < Math.abs(s.p[0] - (a + b) / 2) ? o : s)).h + .03; p.strip(out[end].map((o) => spot(o.p, o.h)), .12, { t: .05, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.05, 1.3], first: 0 });
-      p.one(out[end].length).sheet(on(arrow(tip, 0, .34, .32), y), { y, t: .045, top: 0xf0be78, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.1, 1.4] }); yield thing('cable', p, lights(end));
+    const wires = pile(), body = pile(), x = L.battery;
+    for (const { end, out, first } of ways) {
+      const tip = sign(L, end), middle = (tip[0][0] + tip[1][0]) / 2, off = ({ p: [u] }) => Math.abs(u - middle), y = out.reduce((a, b) => (off(b) < off(a) ? b : a)).h + .03; wires.strip(out.map(({ p, h }) => spot(p, h)), .12, { t: .05, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.05, 1.3], first });
+      wires.one(first + out.length).sheet(on(arrow(tip, 0, .34, .32), y), { y, t: .045, top: 0xf0be78, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.1, 1.4] });
     }
     if (x) {
       const n = 7, high = .5, body_ = steps(P.gold[0], P.gold[1], n), cap = steps(0x3f4a68, 0x7f8aa8, n);
       for (let i = 0; i < n; i++) { const a = (i + 1) / n * TAU / 4 * .96, y = high * Math.sin(a), wide = CELL.r * Math.cos(i / n * TAU / 4), pen = [i ? .5 : 1.3, i ? 0 : 1.6]; body.sheet(on(beside(cell(wide, CELL.cap), x), y), { y, t: .075, top: body_[i], print: 0xf3cd92, pen: [P.goldInk, ...pen] }).sheet(on(beside(cell(wide, CELL.top, CELL.cap - .012), x), y), { y, t: .075, top: cap[i], print: 0x7f8aa8, pen: [INK, ...pen] }); }
       for (let i = 0; i < 3; i++) { const y = .22 + i * .055; body.sheet(on(beside(cell(CELL.nub * [1, .92, .7][i], CELL.top - CELL.nub, CELL.top - .012), x), y), { y, t: .05, top: [0xb7c5e0, 0xcbd7ed, 0xe7edf8][i], print: 0xdbe4f4, pen: [INK, i ? .5 : 1.1, i ? 0 : 1.3] }); }
       print(body, '+', x, (CELL.top + CELL.cap) / 2, .56, high + .02, 0xffffff); print(body, '−', x, CELL.foot - .34, .56, high + .02);
-    } else for (const end of ends) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .38; body.sheet(on(circle(.21, c, 30), y), { y, t: .34, top: 0xf0be78, side: P.gold[0], print: 0xedbb74, pen: [P.goldInk, 1.2, 1.4] }); print(body, end < 0 ? '+' : '−', ...c, .44, y + .014); }
-    yield thing('battery', body);
+    } else for (const end of [-1, 1]) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .38; body.sheet(on(circle(.21, c, 30), y), { y, t: .34, top: 0xf0be78, side: P.gold[0], print: 0xedbb74, pen: [P.goldInk, 1.2, 1.4] }); print(body, end < 0 ? '+' : '−', ...c, .44, y + .014); }
+    yield thing('cable', wires, lights); yield thing('battery', body);
   }
 }

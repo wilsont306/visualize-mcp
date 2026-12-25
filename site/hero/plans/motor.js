@@ -105,8 +105,8 @@ export const cell = (wide = CELL.r, from = CELL.top, to = CELL.foot) => ({ outer
 /* ---- For whoever draws it, at rest and while it turns ---- */
 // The line of sight of someone who stands where the reader does, from a place in the scene: for the outlines of round things
 export const sight = ({ eye }, at) => V(...reader(eye)).sub(at).normalize();
-// What turns, or lights up when the current comes, is cut in things that each have a number, as a story needs them. In `rotor`: the two halves of the ring, the shaft, the arrows on the core and those of the push, each for the right side and then for the left one; the ends of the wires, a dot and a cross for each; and the points of the two wires to the ring.
-export const ROTOR = { ring: 0, shaft: 2, spin: 3, push: 5, wire: 7, dot: 29, cross: 51, lead: 73 }, nth = (side) => (side > 0 ? 0 : 1);
+// What turns, or lights up when the current comes, is cut in things that each have a number, as a story needs them. In `rotor`: the two halves of the ring, the shaft and the sleeve on it, the arrows on the core and those of the push, each for the right side and then for the left one; the ends of the wires, a dot and a cross for each; and the points of the two wires to the ring.
+export const ROTOR = { ring: 0, shaft: 2, sleeve: 3, spin: 4, push: 6, wire: 8, dot: 30, cross: 52, lead: 74 }, nth = (side) => (side > 0 ? 0 : 1);
 // The turns of the coil behind that, those of a row together, each with so many points. And where their outline is drawn: not in the bends, where one looks along them. So many of them share one player.
 export const LOOPS = [0, 1].map((row) => WIRES.filter((w) => w.side > 0 && w.row === row)), POINTS = turn(LOOPS[0][0]).length, BEND = 8, EDGES = [0, ...Array.from({ length: POINTS - 1 - 2 * BEND }, (_, i) => i + BEND), POINTS - 2], SHARE = Math.floor(256 / EDGES.length / 2);
 // The points of a turn in the scene when the core has turned so far: [x, y, z]; and of a wire to the ring: [u, v] and how high
@@ -114,8 +114,9 @@ export const strand = (L, loop, by = 0) => turn(loop).map(({ p, h }) => { const 
 export const link = (side) => lead(side).map((p, i, l) => ({ p, h: mix(UP.lead, UP.coil + .02, i / (l.length - 1)) }));
 // The two edges of a turn, as the reader sees them: from where to where each piece of EDGES goes, first on one side, then on the other
 export const edges = (L, line) => { const at = line.map((p) => V(...p)), out = at.map((p, i) => at[Math.min(at.length - 1, i + 1)].clone().sub(at[Math.max(0, i - 1)]).cross(sight(L, p)).setLength(WIRE)); return [1, -1].flatMap((s) => EDGES.map((i) => [i, i + 1].map((k) => at[k].clone().addScaledVector(out[k], s)))); };
-// The way of the current outside: from the spring of the brush above (-1) or below (1) to the battery, in even steps: [u, v] and how high.
-const EVERY = .045; export const outside = (L, end) => { const line = cable(L, end), path = even(end < 0 ? line.toReversed() : line, EVERY, false), far = (path.length - 1) * EVERY, low = L.battery ? .24 : .34; return path.map((p, i) => ({ p, h: mix(UP.cable, low, Math.max(0, (i * EVERY - 1) / (far - 1))) })); };
+// The way of the current outside: from the spring of the brush above (-1) or below (1) to the battery, in even steps: [u, v] and how high. Its points, the arrow on it, the spring and the brush are the things of the player `outside`, and `begins` says at which number those of either way begin.
+const EVERY = .06; export const outside = (L, end) => { const line = cable(L, end), path = even(end < 0 ? line.toReversed() : line, EVERY, false), far = (path.length - 1) * EVERY; return path.map((p, i) => ({ p, h: mix(UP.cable, L.battery ? .24 : .34, Math.max(0, (i * EVERY - 1) / (far - 1))) })); };
+export const begins = (L, end) => (end < 0 ? 0 : outside(L, -1).length + 3);
 // Something cut at these `points` of the plan, so high up: where it is when they have gone `to` other ones. That is a matrix, the one that comes closest: seen from the reader's place what turns about the shaft goes a little askew in the scene.
 export function carried(L, points, h) {
   const at = (p) => { const [x, , z] = place(L, p, h); return [x, z]; }, middle = (l) => [0, 1].map((k) => l.reduce((s, p) => s + p[k], 0) / l.length), from = points.map(at), c = middle(from), off = from.map(([x, z]) => [x - c[0], z - c[1]]), sum = (f) => off.reduce((s, p, i) => s + f(p, i), 0), xx = sum(([x]) => x * x), xz = sum(([x, z]) => x * z), zz = sum(([, z]) => z * z), whole = xx * zz - xz * xz;
