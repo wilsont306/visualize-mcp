@@ -12,7 +12,7 @@ const VERDICT = { type: 'object', required: ['verdict', 'mustFix', 'later', 'see
   verdict: { type: 'string', enum: ['PASS', 'FAIL'] }, mustFix: { type: 'array', items: { type: 'string' }, description: 'what fails one of the five questions: how to see it, its cause, what to do' },
   later: { type: 'array', items: { type: 'string' }, description: 'small and cosmetic things' }, seen: { type: 'string' } } }
 const ALL = {
-  'animal-cell': 'an animal cell and how it makes and sends out a protein: nucleus, ribosomes, rough endoplasmic reticulum, Golgi apparatus, vesicles, mitochondria, cell membrane. The stock has a plant cell already (docs/examples/scenes): this one must ask something else',
+  'animal-cell': 'an animal cell and how it makes and sends out a protein: nucleus, ribosomes, rough endoplasmic reticulum, Golgi apparatus, vesicles, mitochondria, cell membrane. The stock has a plant cell already (/home/user/wt/stock/src/pictures/plant-cell.json): this one must ask something else',
   ear: 'how the ear hears: ear canal, eardrum, the three small bones, cochlea, hearing nerve, and how a sound travels from one to the next',
   lungs: 'how the lungs breathe: windpipe, bronchi, air sacs, diaphragm and ribs, and why air comes in when the diaphragm goes down',
   tooth: 'what a tooth is made of and how a hole in it grows: enamel, dentin, pulp with nerve and vessels, root, gum, jaw bone, and when it begins to hurt',
