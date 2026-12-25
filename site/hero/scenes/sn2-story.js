@@ -6,12 +6,14 @@ import { ATOMS, CHARGES, HALFWAY, POINTS, RADIUS, arrows, aside, beside, bond, c
 // When each step begins, what is said (of several, another one each time), and the moment that shows it best, where it waits.
 const STEPS = [
   [0, 'Hydroxide comes in from behind', 2.1], [2.4, 'Its two electrons go to the carbon', 3.9], [4.2, 'At the same time, two go to the bromine', 5.6], [5.9, 'Halfway, both bonds are half there', 8.6],
-  [8.9, 'The other three flip, like an umbrella', 10.8], [11.1, 'Bromide leaves with both electrons', 12.9], [13.2, ['The hand has changed: from S to R', 'All of it is one move, with no stop', 'This flip is called a Walden inversion'], 15.1],
+  [8.9, 'The three that stay flip, like an umbrella', 10.8], [11.1, 'Bromide leaves with both electrons', 12.9], [13.2, ['From a left hand (S) to a right hand (R)', 'All of it is one move, with no stop', 'This flip is called a Walden inversion'], 15.1],
 ], END = 15.4;
 const soft = (t, a, b) => smooth(a, b, t), HERE = {};
 const HOME = 14.8, RUN = 95, NEAR = 8;   // `HOME`: from then on one sees what one sees when nothing is told; from how much farther the hydroxide comes, in picometres, and there it still is above the paper; and how far off the reader stands from what he looks at
 // How far the reaction has gone at `t`, from 0 to 1: half of it on the way up the hill; then, on the way down, nearly all of the rest; and the last of it when the bromide leaves. And how far over the hill the carbon is
 const gone = (t) => .5 * soft(t, 6.1, 8.4) + .37 * soft(t, 8.9, 10.6) + .13 * soft(t, 11.1, 12), over = (t) => .5 * soft(t, 6.1, 8.4) + .5 * soft(t, 8.9, 10.6);
+// How much one sees of a bond of which `share` is there: of less than LEAST nothing, for a few crumbs look like something else; from MOST on all of it, in one piece; and halfway as much as in the picture. So the old one is gone when the bromide has its whole minus.
+const LEAST = .22, MOST = .85, drawn = (share) => clamp(share < HALFWAY ? (share - LEAST) / (HALFWAY - LEAST) * HALFWAY : mix(HALFWAY, 1, (share - HALFWAY) / (MOST - HALFWAY)));
 
 // The turn of a thing whose x shall go one way, and its z another, square to that
 const turned = (a, b) => { const [x, z] = [a, b].map((v) => v.clone().normalize()); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
@@ -31,7 +33,7 @@ export function story(phone) {
   const eye = (t) => { const { at, rise } = look(t), a = rise * Math.PI / 180; return far.clone().lerp(V(0, Math.sin(a), Math.cos(a)).multiplyScalar(NEAR).add(V(...at)), soft(t, 0, 1) * (1 - soft(t, 13.2, 14.7))); };
 
   // A bond of which `share` is there, in things: at first and at last its three pieces are thin, too
-  const pieces = (eye, m, a, b, share) => (share > .02 ? bond(m, a, b, Math.min(1, share)) : []).map(([p, q]) => { const along = q.clone().sub(p), thick = clamp(share * 2.5); return { p, q: turned(along, flank(eye, p, q)), size: [along.length(), thick, thick] }; }), three = (list) => Object.assign([null, null, null], list);
+  const pieces = (eye, m, a, b, share) => (share > .02 ? bond(m, a, b, share) : []).map(([p, q]) => { const along = q.clone().sub(p), thick = clamp(share * 2.5); return { p, q: turned(along, flank(eye, p, q)), size: [along.length(), thick, thick] }; }), three = (list) => Object.assign([null, null, null], list);
   // An arrow, drawn from `a` to `b` of its way: the points before and beyond that are where it begins and ends, and there is its head, which comes first. `off`: how far the carbon has gone since
   function arrow(i, a, b, off) {
     if (b <= a) return Array(POINTS + 1).fill(null); const line = bows[i], head = .21 / long[i], end = Math.max(a, b - head), on = (u) => { const q = clamp(u) * (POINTS - 1), k = Math.min(POINTS - 2, Math.floor(q)); return line[k].clone().lerp(line[k + 1], q - k); };
@@ -39,10 +41,10 @@ export function story(phone) {
   }
   // All of the molecule at `t`: the things of each player
   function molecule(t) {
-    const u = gone(t), m = at(t), e = eye(t), made = course([0, HALFWAY, 1], u), broken = course([1, HALFWAY, 0], u), middle = (a, b) => { const [[p, q]] = bond(m, a, b); return p.lerp(q, .5); };
+    const u = gone(t), m = at(t), e = eye(t), made = drawn(course([0, HALFWAY, 1], u)), broken = drawn(course([1, HALFWAY, 0], u)), middle = (a, b) => { const [[p, q]] = bond(m, a, b); return p.lerp(q, .5); };
     // the two that the hydroxide brings: beside it, then in the new bond, where they are gone when it is whole; and the two of the old bond, which stay with the bromine
-    const brought = m.O.clone().addScaledVector(way, RADIUS.O + .4), took = m.Br.clone().addScaledVector(way, -RADIUS.Br - .22), pairs = [[brought.clone().lerp(middle('O', 'C'), soft(u, 0, .4)), 1 - soft(u, .6, .84)], [middle('C', 'Br').lerp(took, soft(u, .3, 1)), soft(t, 4.3, 4.6)]];
-    const half = soft(u, .25, .32) * (1 - soft(u, .68, .75)), signs = [1 - soft(u, .18, .25), half, half, soft(u, .75, .82)], hoop = hooped(L, u), off = m.C.clone().sub(before.C), gives = soft(t, 5.9, 6.3), dashed = 1 - soft(t, 2.4, 2.7), round = Math.max(1 - soft(t, 0, .5), soft(t, 5.9, 6.6)) * hoop.size;
+    const brought = m.O.clone().addScaledVector(way, RADIUS.O + .4), took = m.Br.clone().addScaledVector(way, -RADIUS.Br - .22), pairs = [[brought.clone().lerp(middle('O', 'C'), soft(u, 0, .4)), 1 - soft(u, .6, .81)], [middle('C', 'Br').lerp(took, soft(u, .3, 1)), soft(t, 4.3, 4.6)]];
+    const half = soft(u, .25, .32) * (1 - soft(u, .68, .75)), signs = [1 - soft(u, .18, .25), half, half, soft(u, .75, .82)], hoop = hooped(L, u), off = m.C.clone().sub(before.C), gives = soft(t, 5.9, 6.3), dashed = 1 - soft(t, 2.4, 2.7), round = soft(t, 5.9, 6.6) * hoop.size;
     return {
       balls: ATOMS.map((what) => ({ p: m[what] })), lines: ATOMS.map((what) => { const [a, b] = rim(e, what, m[what]); return { p: m[what], q: turned(a, b), size: [a.length(), 1, b.length()] }; }),
       letters: [...(u < .5 ? [] : ATOMS.map(() => null)), ...ATOMS.map((what) => ({ p: aside(e, m[what], discs(what).at(-1)).add(m[what]) }))], shadows: ATOMS.map((what) => ({ p: under(L, e, m[what], RADIUS[what]) })),
@@ -54,24 +56,24 @@ export function story(phone) {
   // One word of the course for each step: from when to when it is there, the place its line goes to, and where it stands, on a computer and on a phone; and at the end which hand it is, before and after
   const words = (t) => {
     const m = at(t), by = (what, right, up) => beside(L, m[what], right, up); return [
-      ['nucleophile', 1.3, 2.4, phone ? by('O', -.08, .32) : by('O', -.3, .02), [[-2.3, .05], [-2, -1.1]]], ['backside', 1.3, 2.4, by('C', -.36, 0), [[-.5, .15], [-.6, .3]], { lit: false }],
-      ['pair', 2.4, 4.2, two(L, m.O.clone().addScaledVector(way, RADIUS.O + .4), 0)[+phone], [[-1.1, .22], [-1, -1.14]]], ['leaving', 4.2, 5.9, by('Br', .35, .1), [[2.9, -1], [1, -1.36]]],
-      ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [-.5, -1.4]]],
-      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .3, -.2), [[3.2, .8], [2.4, -1.34]]], ['backside', 14.7, END, beside(L, before.H, 0, .2), [[-4.45, -1.3], [-3.6, -1.15]], { says: 'Before: S' }], ['bond', 14.7, END, beside(L, after.Me, 0, .32), [[4.03, -.55], [3.6, -1.05]], { says: 'After: R' }],
+      ['nucleophile', 1.3, 2.4, phone ? by('O', -.08, .32) : by('O', -.3, .02), [[-2.3, .05], [-2, -1.1]]], ['backside', 1.3, 2.4, by('C', -.36, 0), [[-.3, .18], [-.6, .3]], { lit: false }],
+      ['pair', 2.4, 4.2, two(L, m.O.clone().addScaledVector(way, RADIUS.O + .4), 0)[1], [[-1, -1.25], [-1, -1.14]]], ['leaving', 4.2, 5.9, by('Br', .36, .28), [[2.9, -1], [1, -1.36]]],
+      ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [.55, -1.4]]],
+      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .27, -.34), [[3.2, .8], [2.4, -1.34]]], ['s', 14.7, END, beside(L, before.C, -.15, .22), [[-3.9, -.9], [-2.35, -1.1]]], ['r', 14.7, END, beside(L, after.C, -.24, -.14), [[2.05, 2.11], [-.45, 3.17]]],
     ].filter(([, a, b]) => t >= a && t < b).map(([part, , , at, to, more]) => ({ part, at: at.toArray(), to: to[+phone], lit: true, ...more }));
   };
   const NONE = Object.fromEntries(['balls', 'lines', 'letters', 'shadows', 'bonds', 'electrons', 'way', 'hoop', 'charges', 'arrows'].map((name) => [name, null]));
 
   return {
     end: END, steps: STEPS.map(([from, says, still]) => ({ from, says, still })),
-    // Everything that moves, put where it is at `t`; without a time, as it is when nothing is told: then the three moments are there, and none of what moves.
+    // Everything that moves, put where it is at `t`; without a time, as it is when nothing is told: then the three moments are there, and none of what moves. On a computer the word on the hill makes room for the last name, and comes back when that goes.
     put(light, t = END) {
       const home = soft(t, 13.7, 14.7), away = 1 - soft(t, 0, .5), { left, right, top, foot } = L.bracket; for (const [name, list] of Object.entries(t < HOME ? molecule(t) : NONE)) light.put(name, list);
       light.put('before', [around(ground[0], home)]); light.put('halfway', [around(ground[1], Math.max(away, home))]); light.put('after', t < HOME ? Array(2).fill(around(ground[2], away)) : [HERE, HERE]);
-      const lit = soft(t, 7.3, 8.3) * (1 - soft(t, 8.9, 9.5)); light.put('bracket', [left, right].map((x, i) => { const it = around(seen(L, x, (top + foot) / 2, .08), [1, 1, Math.max(away, lit, home)], { lit }); if (i && lit) it.p.x += ASIDE; return it; })); light.put('word', [around(word, Math.max(away, phone ? home : soft(t, 8.9, 9.5)))]);
+      const lit = soft(t, 7.3, 8.3) * (1 - soft(t, 8.9, 9.5)); light.put('bracket', [left, right].map((x, i) => { const it = around(seen(L, x, (top + foot) / 2, .08), [1, 1, Math.max(away, lit, home)], { lit }); if (i && lit) it.p.x += ASIDE; return it; })); light.put('word', [around(word, Math.max(away, phone ? home : soft(t, 8.9, 9.5) * (1 - soft(t, 13.2, 13.9)), soft(t, STEPS.at(-1)[2], END)))]);
     },
-    // At the end one is back at the whole picture, on a phone a little farther off, so that what is said lies over nothing.
-    view: (t) => ({ ...look(t), whole: soft(t, 13.2, 14.7), ...(phone && { farther: 1.13 }) }),
+    // At the end one is back at the whole picture, on a phone a little farther off, so that what is said lies over nothing. On a computer one stands so far off in a narrow box that the brackets have room beside the way back, and the names beside the brackets.
+    view: (t) => ({ ...look(t), whole: soft(t, 13.2, 14.7), ...(phone ? { farther: 1.13 } : { wide: 5.8, words: 240 }) }),
     names: words,
   };
 }

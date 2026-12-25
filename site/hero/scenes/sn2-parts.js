@@ -1,5 +1,5 @@
 // Cuts an SN2 reaction out of sheets: the hill of energy, on it the molecules in their three moments, and for the story one more, whose atoms go their own ways. Runs in the worker; the plan says where everything is.
-import { TAU, V, Pile, crowd, cut, disc, field, hyp, reader, steps } from '../sheets.js';
+import { FAR, TAU, V, Pile, crowd, cut, disc, field, hyp, reader, steps } from '../sheets.js';
 import { letters, long, shapes } from '../letters.js';
 import { ARROW, ATOMS, BADGE, CHARGES, FLAT, HALFWAY, HEAD, LOWER, POINTS, RADIUS, SHEETS, TILT, WRITTEN, arrows, aside, block, bond, charge, discs, edge, flank, formula, free, hoop, kept, moments, pair, plan, rim, seen, under } from '../plans/sn2.js';
 
@@ -11,7 +11,7 @@ const INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
 const TEXT = { Ho: 'H', Me: 'CH3', Et: 'C2H5' }, BAR = .075;                   // what is written on a ball, if that is not its name here; and how thick a bond is, from its middle
 
 export function* parts(phone) {
-  const NEAR = phone ? 45 : 87;          // so many pixels to a unit has one up close in every box, and the whole picture only in the largest
+  const NEAR = [.95 * FAR, .87 * FAR];     // on the way from the one distance to the other what is there for close by takes the place of what is there for far: up close and in the story the reader always stands nearer, before the whole picture never, however large his box is
   const L = plan(phone), eye = V(...reader(L.eye)), [before, halfway, after] = moments(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...(p.arrays ?? p), ...use });
 
   /* The hill: sheets one before the other, each a little lower than the one behind it, and on them what it is. */
