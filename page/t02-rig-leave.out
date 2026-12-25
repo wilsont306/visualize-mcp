@@ -1,0 +1,13 @@
+--- settings {"playing":["false@0.00","true@0.17"],"raf":53,"gl":294}
+  step step-how settings true {"playing":["false@0.00","true@0.27"],"raf":80,"gl":456} 2 s later {"playing":["false@0.00","true@0.78"],"raf":201,"gl":1182} frames in 2 s 121 draws 726
+  14 s on {"playing":["false@0.00","false@3.20"],"raf":782,"gl":4674} frames in 2 s 0 draws 0 []
+--- next step {"playing":["false@0.00","true@0.16"],"raf":52,"gl":288}
+  step step-you-vs-pro settings false {"playing":["false@0.00","true@0.26"],"raf":76,"gl":426} 2 s later {"playing":["false@0.00","true@0.76"],"raf":196,"gl":1146} frames in 2 s 120 draws 720
+  14 s on {"playing":["false@0.00","false@3.20"],"raf":782,"gl":4668} frames in 2 s 0 draws 0 []
+--- own card: next step {"playing":["true@0.15"],"raf":49,"gl":246}
+  step step-how settings false {"playing":["false@0.16","false@0.00"],"raf":53,"gl":294} 2 s later {"playing":["false@0.16","false@0.00"],"raf":53,"gl":294} frames in 2 s 0 draws 0
+  14 s on {"playing":["false@0.16","false@0.00"],"raf":53,"gl":294} frames in 2 s 0 draws 0 []
+--- own card: settings {"playing":["true@0.16"],"raf":50,"gl":252}
+  step step-move settings true {"playing":["false@0.18"],"raf":57,"gl":294} 2 s later {"playing":["false@0.18"],"raf":57,"gl":294} frames in 2 s 0 draws 0
+  14 s on {"playing":["false@0.18"],"raf":57,"gl":294} frames in 2 s 0 draws 0 []
+exit 0 after 76 s

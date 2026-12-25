@@ -1,0 +1,10 @@
+cell done
+errors []
+DIFFERENT book motor step-hand move 1 {"size":[717,667,717,667],"n":1459,"box":[115,205,553,538]}
+DIFFERENT book motor step-ring move 1 {"size":[717,696,717,696],"n":8361,"box":[112,191,574,566]}
+motor done
+errors []
+python-basics done
+errors []
+book pictures compared 61 different 2
+exit 0 after 120 s

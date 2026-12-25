@@ -1,0 +1,17 @@
+H3 test me: step-predict-list
+  by the rail to step-intro next line Next 3 Grow a list, then read its end
+  Continue -> step-predict-list
+H4 before: sure row true
+  after Just check: sure row true {"step":"step-guess","nows":1,"main":"Check","off":null,"busy":null,"sec":[],"band":"","focus":"h2#guess-title","said":"Step 1 of 7, How long is the trip?","mode":"inline","settings":false,"map":false,"wide":0}
+  checked {"step":"step-guess","nows":1,"main":"Try again","off":null,"busy":null,"sec":["Need a hint?"],"band":"Not quite A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, and each of these takes its time. It comes back at the end.","focus":"button.btn.btn-go","said":"Not quite. A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, and each of these takes its time. It comes back at the end.","mode":"inline","settings":false,"map":false,"wide":0}
+  on step 3: step-start sure row false
+H9 answered Not quite A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, and each of these takes its time. It comes back at the end.
+  the same result again -> step-goal answers kept? 0
+  cancelled after a lesson -> Claude can make it again when you’re ready. {"step":null,"nows":0,"main":null,"off":null,"busy":null,"sec":[],"band":null,"focus":"body","said":"Step 1 of 7, How long is the trip?","mode":"inline","settings":false,"map":false,"wide":0}
+H7 cards {"foot":["Skip the cards","Show the back"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn-tool","top":259} -> {"foot":["Skip the cards","Show the back"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":259}
+H7 predict-list {"foot":["Skip","Check without running"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":173} -> {"foot":["Skip","Check without running"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":173}
+H7 squares {"foot":["Skip","Check without running"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":249} -> {"foot":["Skip","Check without running"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":249}
+H7 practice {"foot":["Skip","Check"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"btn","top":316} -> {"foot":["Skip","Check"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"answer","top":316}
+H7 check {"foot":["Skip","Check"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"answer","top":60} -> {"foot":["Skip","Check"],"out":"","said":"Step 1 of 12, Three rules that trip up beginners","focus":"","top":60}
+H7 marks ["Goal, seen","Step 1: Three rules that trip up beginners, read","Step 2: A list and its indexes, seen","Step 3: Grow a list, then read its end, skipped","Step 4: Two names, one list, seen","Step 5: Does the copy change?, not started","Step 6: Strings can't change, lists can, not started","Step 7: How a for loop runs, seen","Step 8: Make range reach 5, skipped","Step 9: Ranges, copies, sort() and /, skipped","Step 10: Indexes, slices and loops by hand, skipped","Step 11: Add up a list with a loop, not tried","Step 12: Each rule in one line, skipped","Review, 4 to go over","Recap, not started"]
+exit 0 after 21 s

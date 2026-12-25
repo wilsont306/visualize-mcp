@@ -1,0 +1,14 @@
+cell done
+errors []
+DIFFERENT full motor step-hand move 1 {"size":[1100,1500,1100,1500],"n":8003,"box":[158,185,817,664]}
+DIFFERENT full motor step-ring move 0 {"size":[1100,1500,1100,1500],"n":644,"box":[376,347,464,401]}
+DIFFERENT full motor step-ring move 1 {"size":[1100,1500,1100,1500],"n":14134,"box":[149,212,825,664]}
+motor done
+errors []
+DIFFERENT full balisong-y2k step-move move 1 {"size":[1100,1500,1100,1500],"n":4335,"box":[236,313,689,610]}
+balisong-y2k done
+errors []
+pics done
+errors []
+full pictures compared 60 different 4
+exit 0 after 136 s

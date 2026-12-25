@@ -1,0 +1,13 @@
+STOPPED cell frame.evaluate: Target page, context or browser has been closed
+errors []
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+browser.newContext: Target page, context or browser has been closed
+    at async open (/tmp/claude-0/s/187930985799/scratchpad/whole/page/lib.mjs:40:28)
+    at async file:///tmp/claude-0/s/187930985799/scratchpad/whole/page/t47-live.mjs:41:18 {
+  log: []
+}
+
+Node.js v22.23.5

@@ -1,0 +1,13 @@
+the frame has no process of its own
+balisong-y2k round 0 {"heapMB":9.9,"nodes":1592,"listeners":223} canvases 2 webgl words 2 ["[.WebGL-0x146c0038a200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"]
+balisong-y2k round 4 {"heapMB":13.1,"nodes":2764,"listeners":363} canvases 2 webgl words 4 ["[.WebGL-0x146c027c2c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"]
+balisong-y2k round 8 {"heapMB":15.9,"nodes":3924,"listeners":503} canvases 2 webgl words 6 ["WARNING: Too many active WebGL contexts. Oldest context will be lost."]
+balisong-y2k round 12 {"heapMB":18.3,"nodes":5084,"listeners":643} canvases 2 webgl words 14 ["WARNING: Too many active WebGL contexts. Oldest context will be lost."]
+balisong-y2k round 16 {"heapMB":20.5,"nodes":6244,"listeners":783} canvases 2 webgl words 22 ["WARNING: Too many active WebGL contexts. Oldest context will be lost."]
+balisong-y2k round 20 {"heapMB":22.8,"nodes":7404,"listeners":923} canvases 2 webgl words 30 ["WARNING: Too many active WebGL contexts. Oldest context will be lost."]
+  the model after them {"stage":true,"lost":false} []
+the frame has no process of its own
+quicksort round 0 {"heapMB":9.7,"nodes":1853,"listeners":246} canvases 12 webgl words 0 []
+quicksort round 4 {"heapMB":10.7,"nodes":3565,"listeners":306} canvases 12 webgl words 0 []
+quicksort round 8 {"heapMB":11.1,"nodes":5265,"listeners":366} canvases 12 webgl words 0 []
+exit 0 after 50 s

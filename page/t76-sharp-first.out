@@ -1,0 +1,9 @@
+3D model (zoom while open) before [{"dots":1,"css":[830,360],"screen":1}] after [{"dots":1,"css":[479,359],"screen":2}] []
+3D model (opened so) before [{"dots":2,"css":[479,160],"screen":2}] after [{"dots":2,"css":[479,160],"screen":2}] []
+3D model in steps (zoom while open) before [{"dots":1,"css":[431,360],"screen":1}] after [{"dots":1,"css":[217,217],"screen":2}] []
+3D model in steps (opened so) before [{"dots":2,"css":[217,160],"screen":2}] after [{"dots":2,"css":[217,160],"screen":2}] []
+scene (zoom while open) before [{"dots":1,"css":[828,340],"screen":1},{"dots":1,"css":[828,340],"screen":1},{"dots":0.36,"css":[828,340],"screen":1},{"dots":0.36,"css":[828,340],"screen":1}] after [{"dots":2,"css":[477,282],"screen":2},{"dots":2,"css":[477,282],"screen":2},{"dots":0.63,"css":[477,282],"screen":2},{"dots":0.63,"css":[477,282],"screen":2}] []
+scene (opened so) before [{"dots":2,"css":[477,190],"screen":2},{"dots":2,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2}] after [{"dots":2,"css":[477,190],"screen":2},{"dots":2,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2}] []
+scene in 3D (zoom while open) before [{"dots":1,"css":[828,340],"screen":1},{"dots":1,"css":[828,340],"screen":1},{"dots":0.36,"css":[828,340],"screen":1},{"dots":0.36,"css":[828,340],"screen":1}] after [{"dots":2,"css":[477,282],"screen":2},{"dots":2,"css":[477,282],"screen":2},{"dots":0.63,"css":[477,282],"screen":2},{"dots":0.63,"css":[477,282],"screen":2}] []
+scene in 3D (opened so) before [{"dots":2,"css":[477,190],"screen":2},{"dots":2,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2}] after [{"dots":2,"css":[477,190],"screen":2},{"dots":2,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2},{"dots":0.63,"css":[477,190],"screen":2}] []
+exit 0 after 37 s

@@ -1,0 +1,6 @@
+cell light a step at a time 0 moves, on step-goal | pages 1 characters 522 | steps whose name is not on paper [] []
+cell dark a step at a time 14 moves, on step-start | pages 3 characters 1637 | steps whose name is not on paper [", 2 to go over"] []
+cell light whole lesson 6 moves, on step-goal | pages 5 characters 3447 | steps whose name is not on paper [] []
+python-basics light a step at a time 12 moves, on step-squares | pages 4 characters 3059 | steps whose name is not on paper [", 2 to go over"] []
+balisong-y2k light whole lesson 0 moves, on step-goal | pages 4 characters 3093 | steps whose name is not on paper [] []
+exit 0 after 17 s

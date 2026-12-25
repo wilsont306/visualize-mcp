@@ -1,0 +1,11 @@
+--- Load the pro clip ready {"off":false,"aria":null,"bar":false,"at":0,"says":"","counts":["mine.webm: 3.0 s.","pro.webm: 3.0 s."]}
+tracking {"frames":11,"off":false,"aria":"true","bar":true,"at":0.11,"says":"Tracking the pro clip…","counts":["mine.webm: 3.0 s.","pro.webm: 3.0 s."]}
+1.5 s after another clip {"frames":27,"off":false,"aria":"true","bar":true,"at":0.3,"says":"","counts":["mine.webm: 3.0 s.","another.webm: 3.0 s."]}
+STILL COMPARING after 40 s, nothing moved for 40 s {"frames":27,"off":false,"aria":"true","bar":true,"at":0.3,"says":"","counts":["mine.webm: 3.0 s.","another.webm: 3.0 s."]} heard ["Loading the hand tracker…","Tracking the pro clip…"] errors []
+pressed Track and compare again {"frames":27,"off":false,"aria":"true","bar":true,"at":0.3,"says":"","counts":["mine.webm: 3.0 s.","another.webm: 3.0 s."]} []
+--- Load my clip ready {"off":false,"aria":null,"bar":false,"at":0,"says":"","counts":["mine.webm: 3.0 s.","pro.webm: 3.0 s."]}
+tracking {"frames":46,"off":false,"aria":"true","bar":true,"at":0.5,"says":"Tracking your clip…","counts":["mine.webm: 3.0 s.","pro.webm: 3.0 s."]}
+1.5 s after another clip {"frames":61,"off":false,"aria":"true","bar":true,"at":0.67,"says":"","counts":["another.webm: 3.0 s.","pro.webm: 3.0 s."]}
+STILL COMPARING after 40 s, nothing moved for 40 s {"frames":61,"off":false,"aria":"true","bar":true,"at":0.67,"says":"","counts":["another.webm: 3.0 s.","pro.webm: 3.0 s."]} heard ["Loading the hand tracker…","Tracking the pro clip…","Tracking your clip…"] errors []
+pressed Track and compare again {"frames":61,"off":false,"aria":"true","bar":true,"at":0.67,"says":"","counts":["another.webm: 3.0 s.","pro.webm: 3.0 s."]} []
+exit 0 after 112 s

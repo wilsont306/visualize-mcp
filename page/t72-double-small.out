@@ -1,0 +1,301 @@
+=== this version python-basics fullscreen 1280,600
+  step-goal “Start” twice -> step-intro nothing passed by
+  step-intro “Continue” twice -> step-indexes nothing passed by
+  step-indexes “Continue” twice -> step-predict-list nothing passed by
+  step-predict-list “Check without running” twice -> step-alias nothing passed by
+  step-alias “Continue” twice -> step-predict-copy nothing passed by
+  step-predict-copy “Check without running” twice -> step-strlist nothing passed by
+  step-strlist “Continue” twice -> step-loop nothing passed by
+  step-loop “Continue” twice -> step-squares nothing passed by
+  step-squares “Check without running” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Continue” twice -> step-practice nothing passed by
+  step-practice “Check” twice -> step-practice nothing passed by
+  step-total “Check without running” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Continue” twice -> step-predict-list-0-review nothing passed by
+  step-predict-list-0-review “Check without running” twice -> step-predict-copy-0-review nothing passed by
+  step-predict-copy-0-review “Check without running” twice -> step-squares-0-review nothing passed by
+  step-squares-0-review “Continue” twice -> step-check-1-review nothing passed by
+  step-check-1-review “Check” twice -> step-check-1-review nothing passed by
+  step-check-1-review “Try again” twice -> step-check-1-review nothing passed by
+  step-check-1-review “Check” twice -> step-check-1-review nothing passed by
+  step-check-1-review “Continue” twice -> step-check-2-review nothing passed by
+  step-check-2-review “Check” twice -> step-check-2-review nothing passed by
+  step-check-2-review “Try again” twice -> step-check-2-review nothing passed by
+  step-check-2-review “Check” twice -> step-check-2-review nothing passed by
+  passed by unseen in all: 0 errors []
+=== this version python-basics fullscreen 390,660
+  step-goal “Start” twice -> step-intro nothing passed by
+  step-intro “Continue” twice -> step-predict-list NEVER SEEN: the step “2 A list and its indexes”
+  step-predict-list “Check without running” twice -> step-alias nothing passed by
+  step-alias “Continue” twice -> step-predict-copy nothing passed by
+  step-predict-copy “Check without running” twice -> step-loop NEVER SEEN: the step “6 Strings can't change, lists can”
+  step-loop “Continue” twice -> step-squares nothing passed by
+  step-squares “Continue” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Continue” twice -> step-practice nothing passed by
+  step-practice “Check” twice -> step-practice nothing passed by
+  step-total “Check without running” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  step-cards “Show the back” twice -> step-cards nothing passed by
+  step-cards “Knew it” twice -> step-cards nothing passed by
+  passed by unseen in all: 2 errors []
+=== this version quicksort fullscreen 1280,600
+  step-goal “Start” twice -> step-idea nothing passed by
+  step-idea “Continue” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Continue” twice -> step-vs nothing passed by
+  step-vs “Continue” twice -> step-practice nothing passed by
+  step-practice “Check” twice -> step-practice nothing passed by
+  step-check-0-review “Check” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Try again” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Check” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Continue” twice -> step-practice-0-review nothing passed by
+  step-practice-0-review “Check” twice -> step-practice-0-review nothing passed by
+  passed by unseen in all: 0 errors []
+=== this version quicksort in the chat 717 
+  step-goal “Start” twice -> step-idea nothing passed by
+  step-idea “Continue” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Continue” twice -> step-vs nothing passed by
+  step-vs “Continue” twice -> step-practice nothing passed by
+  step-practice “Check” twice -> step-practice nothing passed by
+  step-check-0-review “Check” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Try again” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Check” twice -> step-check-0-review nothing passed by
+  step-check-0-review “Continue” twice -> step-practice-0-review nothing passed by
+  step-practice-0-review “Check” twice -> step-practice-0-review nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) python-basics fullscreen 1280,600
+  step-goal “Show me step 1 ↵” twice -> step-intro nothing passed by
+  step-intro “Continue ↵” twice -> step-indexes nothing passed by
+  step-indexes “Continue ↵” twice -> step-predict-list nothing passed by
+  step-alias “Continue ↵” twice -> step-predict-copy nothing passed by
+  step-strlist “Continue ↵” twice -> step-loop nothing passed by
+  step-loop “Continue ↵” twice -> step-squares nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Try again ↵” twice -> step-check nothing passed by
+  step-check “Check ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Try again ↵” twice -> step-check nothing passed by
+  step-check “Check ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) python-basics fullscreen 390,660
+  step-goal “Show me step 1 ↵” twice -> step-intro nothing passed by
+  step-intro “Continue ↵” twice -> step-indexes nothing passed by
+  step-indexes “Continue ↵” twice -> step-predict-list nothing passed by
+  step-alias “Continue ↵” twice -> step-predict-copy nothing passed by
+  step-strlist “Continue ↵” twice -> step-loop nothing passed by
+  step-loop “Continue ↵” twice -> step-squares nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Try again ↵” twice -> step-check nothing passed by
+  step-check “Check ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Try again ↵” twice -> step-check nothing passed by
+  step-check “Check ↵” twice -> step-check nothing passed by
+  step-check “Next question ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) quicksort fullscreen 1280,600
+  step-goal “Show me step 1 ↵” twice -> step-idea nothing passed by
+  step-idea “Continue ↵” twice -> step-run nothing passed by
+  step-run “Continue ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-vs nothing passed by
+  step-vs “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) quicksort in the chat 717 
+  step-goal “Show me step 1 ↵” twice -> step-idea nothing passed by
+  step-idea “Continue ↵” twice -> step-run nothing passed by
+  step-run “Continue ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-vs nothing passed by
+  step-vs “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+exit 0 after 177 s

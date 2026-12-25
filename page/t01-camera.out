@@ -1,0 +1,18 @@
+--- next step {"step":"step-you-vs-pro","nows":1,"main":"Film my try","off":null,"busy":null,"sec":[],"band":"","focus":"h2#you-vs-pro-title","said":"Step 5 of 6, Your try beside a pro's","mode":"inline","settings":false,"map":false,"wide":0}
+asked {"asked":1,"real":"a camera stream","live":0,"inPage":0,"status":null} Film my try
+after Allow, 1.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} {"step":"step-check","nows":1,"main":"Check","off":"true","busy":null,"sec":["Skip"],"band":"","focus":"h2#check-title","said":"Filming. Press Stop filming when you are done.","mode":"inline","settings":false,"map":false,"wide":0}
+4.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} errors []
+--- settings {"step":"step-you-vs-pro","nows":1,"main":"Film my try","off":null,"busy":null,"sec":[],"band":"","focus":"h2#you-vs-pro-title","said":"Step 5 of 6, Your try beside a pro's","mode":"inline","settings":false,"map":false,"wide":0}
+asked {"asked":1,"real":"a camera stream","live":0,"inPage":0,"status":null} Film my try
+after Allow, 1.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} {"step":"step-you-vs-pro","nows":1,"main":"Stop filming","off":null,"busy":null,"sec":[],"band":"","focus":"h2#settings-h","said":"Filming. Press Stop filming when you are done.","mode":"inline","settings":true,"map":false,"wide":0}
+4.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} errors []
+--- start over {"step":"step-you-vs-pro","nows":1,"main":"Film my try","off":null,"busy":null,"sec":[],"band":"","focus":"h2#you-vs-pro-title","said":"Step 5 of 6, Your try beside a pro's","mode":"inline","settings":false,"map":false,"wide":0}
+asked {"asked":1,"real":"a camera stream","live":0,"inPage":0,"status":null} Film my try
+restart buttons Clear your answers and start again?
+
+Clear and start again
+Keep my answers
+restart after Start over {"step":"step-you-vs-pro","nows":1,"main":"Film my try","off":null,"busy":null,"sec":[],"band":"","focus":"button.btn.compact","said":"Step 5 of 6, Your try beside a pro's","mode":"inline","settings":true,"map":false,"wide":0}
+after Allow, 1.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} {"step":"step-you-vs-pro","nows":1,"main":"Stop filming","off":null,"busy":null,"sec":[],"band":"","focus":"button.btn.compact","said":"Filming. Press Stop filming when you are done.","mode":"inline","settings":true,"map":false,"wide":0}
+4.5 s later {"asked":1,"real":"a camera stream","live":1,"inPage":1,"status":"Filming…"} errors []
+exit 0 after 32 s

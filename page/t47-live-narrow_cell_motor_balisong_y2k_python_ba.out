@@ -1,0 +1,15 @@
+cell done
+errors []
+DIFFERENT narrow motor step-hand move 1 {"size":[480,787,480,787],"n":400,"box":[84,205,398,381]}
+DIFFERENT narrow motor step-ring move 1 {"size":[480,787,480,787],"n":6560,"box":[82,204,423,388]}
+motor done
+errors []
+DIFFERENT narrow balisong-y2k step-move move 1 {"size":[480,735,480,735],"n":7627,"box":[33,277,422,530]}
+balisong-y2k done
+errors []
+python-basics done
+errors []
+pics done
+errors []
+narrow pictures compared 87 different 3
+exit 0 after 165 s

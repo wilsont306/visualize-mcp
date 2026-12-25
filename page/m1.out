@@ -1,0 +1,16 @@
+inline/mix/1 done at step-practice  messages 1 missed presses 0 []
+phone/mix/2 done at step-cone-0-review  messages 1 missed presses 0 []
+full/mix/3 done at step-practice  messages 2 missed presses 3 ["fold \"Look back at problem 1\" (missed: locator.click: Timeout 1500ms exceeded.)","fold \"Look back at problem 1\" (missed: locator.click: Timeout 1500ms exceeded.)"]
+PROBLEM [panel/mix/4] the keyboard is nowhere after key 1 (step-plant-cell, null) 
+    after on the picture > key Alt+ArrowRight > next line "Next 9 Picture plant-cel" > main "Check in 3D" > key Tab > key Shift+Tab > key 1
+PROBLEM [panel/mix/4] the keyboard is nowhere after key Enter (step-plant-cell, null) 
+    after key Alt+ArrowRight > next line "Next 9 Picture plant-cel" > main "Check in 3D" > key Tab > key Shift+Tab > key 1 > key Enter
+panel/mix/4 done at step-cone-0-review  messages 1 missed presses 0 []
+inline/cell/5 done at step-guess  messages 0 missed presses 0 []
+phone/cell/6 done at step-marks  messages 0 missed presses 0 []
+PROBLEM [full/cell/7] the keyboard is nowhere after key Enter (step-way, null) 
+    after key Escape > rail "2" > key Shift+Tab > ask "Ask" > rail "" > key Shift+Tab > key Enter
+full/cell/7 done at step-break-0-review  messages 1 missed presses 0 []
+panel/cell/8 done at step-guess-1-review  messages 0 missed presses 0 []
+all {"[panel/mix/#] the keyboard is nowhere after key # (step-plant-cell, null)":1,"[panel/mix/#] the keyboard is nowhere after key Enter (step-plant-cell, null)":1,"[full/cell/#] the keyboard is nowhere after key Enter (step-way, null)":1}
+exit 0

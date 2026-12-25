@@ -1,0 +1,15 @@
+cell done
+errors []
+DIFFERENT dark motor step-hand move 1 {"size":[717,685,717,685],"n":931,"box":[112,203,552,556]}
+DIFFERENT dark motor step-ring move 1 {"size":[717,685,717,685],"n":4686,"box":[208,210,574,389]}
+motor done
+errors []
+DIFFERENT dark balisong-y2k step-move move 1 {"size":[717,631,717,631],"n":4421,"box":[136,285,474,502]}
+balisong-y2k done
+errors []
+python-basics done
+errors []
+pics done
+errors []
+dark pictures compared 87 different 3
+exit 0 after 163 s

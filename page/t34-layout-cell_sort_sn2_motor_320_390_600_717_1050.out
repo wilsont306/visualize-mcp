@@ -1,0 +1,72 @@
+AUDIT [cell 320 larger/book fullscreen] step-break after press Check | words over words: "nucleus" (tspan) and "Each of these three cell" (p.q)
+AUDIT [cell 320 larger/book fullscreen] step-break after press Check | words over words: "ER" (tspan) and "Each of these three cell" (p.q)
+AUDIT [cell 320 larger/book fullscreen] step-break after press Check | words over words: "Golgi" (tspan) and "Each of these three cell" (p.q)
+AUDIT [cell 320 larger/book fullscreen] step-break after press Check | words over words: "full vesicles" (tspan) and "Each of these three cell" (p.q)
+AUDIT [cell 320 larger/book fullscreen] step-break after press Check | words over words: "1" (tspan) and "Each of these three cell" (p.q)
+AUDIT [cell 320 larger/book fullscreen] step-break after Alt+Right | past the edge: span#next-text "Read a cell you have never seen" 89..354 of 320
+AUDIT [cell 320 larger/book fullscreen] step-guess-0-review after press Check | past the edge: span#next-text "How long is the trip? (question 2)" 73..355 of 320
+AUDIT [cell 320 larger/book fullscreen] step-start-0-review after press Check | past the edge: span#next-text "What would you see? (question 1)" 73..358 of 320
+AUDIT [cell 320 larger/book fullscreen] step-break-2-review after press Check | past the edge: span#next-text "Read a cell you have never seen (q" 73..446 of 320
+cell 320 larger book fullscreen looked at 120 states, ended at recap 17 s []
+AUDIT [cell 390 larger/book fullscreen] step-break-2-review after press Check | words over words: "3" (tspan) and "leaving the ER" (span.name)
+cell 390 larger book fullscreen looked at 120 states, ended at recap 16 s []
+cell 600 larger book fullscreen looked at 120 states, ended at recap 15 s []
+cell 717 larger book fullscreen looked at 120 states, ended at recap 14 s []
+cell 1050 larger book fullscreen looked at 120 states, ended at recap 14 s []
+AUDIT [sort 320 larger/book fullscreen] step-start after press Check | past the edge: span#next-text "Follow the 2: how many merges does" 89..518 of 320
+AUDIT [sort 320 larger/book fullscreen] step-rounds after Alt+Right | past the edge: span#next-text "How many rounds for a million numb" 89..442 of 320
+AUDIT [sort 320 larger/book fullscreen] step-million after press Check without running | past the edge: span#next-text "What if the list is in order alrea" 89..382 of 320
+AUDIT [sort 320 larger/book fullscreen] step-start-0-review after press Check | past the edge: span#next-text "Merging in rounds (question 1)" 73..337 of 320
+AUDIT [sort 320 larger/book fullscreen] step-work-0-review after press Check | past the edge: span#next-text "Your turn: a playlist (question 1)" 73..348 of 320
+sort 320 larger book fullscreen looked at 112 states, ended at recap 14 s []
+AUDIT [sort 390 larger/book fullscreen] step-start after press Continue | cut off below: div#cell-run.cell "2 Follow the 2: how many merges do" 929>881
+sort 390 larger book fullscreen looked at 112 states, ended at recap 13 s []
+sort 600 larger book fullscreen looked at 112 states, ended at recap 12 s []
+sort 717 larger book fullscreen looked at 112 states, ended at recap 13 s []
+sort 1050 larger book fullscreen looked at 112 states, ended at recap 13 s []
+AUDIT [sn2 320 larger/book fullscreen] step-guess after press Check | words over words: "H" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-guess after press Check | words over words: "CH₃" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-guess after press Check | words over words: "3" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-guess after press Check | words over words: "HO⁻" (tspan) and "1" (span.key)
+AUDIT [sn2 320 larger/book fullscreen] step-speed after press Check | words over words: "CH₃" (tspan) and "Now the carbon. Here are" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-speed after press Check | words over words: "H" (tspan) and "Now the carbon. Here are" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-speed after press Check | words over words: "1" (tspan) and "Now the carbon. Here are" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-new after press Check | words over words: "Br" (tspan) and "Take a pencil. At the le" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-new after press Check | words over words: "H" (tspan) and "Take a pencil. At the le" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-new after press Check | words over words: "1" (tspan) and "Take a pencil. At the le" (p.q)
+AUDIT [sn2 320 larger/book fullscreen] step-new after press Check | past the edge: span#next-text "Two drawings, one molecule" 89..328 of 320
+AUDIT [sn2 320 larger/book fullscreen] step-new after press Check | words over words: "C₃H₇" (tspan) and "4" (span.key)
+AUDIT [sn2 320 larger/book fullscreen] step-guess-0-review after press Check | past the edge: span#next-text "A first guess: which way in? (ques" 73..414 of 320
+AUDIT [sn2 320 larger/book fullscreen] step-guess-1-review after press Check | past the edge: span#next-text "Fast, slow or hardly at all (quest" 73..391 of 320
+AUDIT [sn2 320 larger/book fullscreen] step-guess-1-review after press Check | words over words: "C₂H₅" (tspan) and "C₂H₅" (span.name)
+AUDIT [sn2 320 larger/book fullscreen] step-guess-1-review after press Check | words over words: "CH₃" (tspan) and "CH₃" (span.name)
+AUDIT [sn2 320 larger/book fullscreen] step-speed-1-review after press Check | past the edge: span#next-text "Use it on new molecules (question " 73..384 of 320
+AUDIT [sn2 320 larger/book fullscreen] step-new-2-review after press Check | words over words: "N₃" (tspan) and "Take a pencil. At the le" (p.q)
+sn2 320 larger book fullscreen looked at 124 states, ended at recap 18 s []
+AUDIT [sn2 390 larger/book fullscreen] step-goal open | words over words: "How an SN2 reaction work" (span#title) and "Ask" (span.word)
+AUDIT [sn2 390 larger/book fullscreen] step-guess after press Check | words over words: "Br" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 390 larger/book fullscreen] step-guess after press Check | words over words: "C₂H₅" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 390 larger/book fullscreen] step-guess after press Check | words over words: "Br⁻" (tspan) and "Now the same swap on pap" (p.q)
+AUDIT [sn2 390 larger/book fullscreen] step-new after press Check | words over words: "CH₃" (tspan) and "Take a pencil. At the le" (p.q)
+AUDIT [sn2 390 larger/book fullscreen] step-new after press Check | words over words: "Br" (tspan) and "CH₃" (span.name)
+AUDIT [sn2 390 larger/book fullscreen] step-new after press Check | words over words: "C₃H₇" (tspan) and "CH₃" (span.name)
+AUDIT [sn2 390 larger/book fullscreen] step-new after press Check | words over words: "CH₃" (tspan) and "1" (span.key)
+AUDIT [sn2 390 larger/book fullscreen] step-guess-1-review after press Check | words over words: "H" (tspan) and "CH₃" (span.name)
+AUDIT [sn2 390 larger/book fullscreen] step-speed-1-review after press Check | words over words: "2" (tspan) and "2,000,000" (span.name)
+AUDIT [sn2 390 larger/book fullscreen] step-new-2-review after press Check | words over words: "C₃H₇" (tspan) and "Take a pencil. At the le" (p.q)
+sn2 390 larger book fullscreen looked at 124 states, ended at recap 18 s []
+AUDIT [sn2 600 larger/book fullscreen] step-guess-1-review after press Check | words over words: "HO⁻" (tspan) and "Now the same swap on pap" (p.q)
+sn2 600 larger book fullscreen looked at 124 states, ended at recap 18 s []
+sn2 717 larger book fullscreen looked at 124 states, ended at recap 18 s []
+sn2 1050 larger book fullscreen looked at 124 states, ended at recap 19 s []
+AUDIT [motor 320 larger/book fullscreen] step-guess after press Continue | past the edge: span#next-text "Your right hand knows the way" 89..351 of 320
+AUDIT [motor 320 larger/book fullscreen] step-ring after Alt+Right | past the edge: span#next-text "Motors you have not seen yet" 89..333 of 320
+AUDIT [motor 320 larger/book fullscreen] step-guess-0-review after press Check | past the edge: span#next-text "From one wire to a coil (question " 73..372 of 320
+AUDIT [motor 320 larger/book fullscreen] step-coil-2-review after press Check | past the edge: span#next-text "Motors you have not seen yet (ques" 73..424 of 320
+motor 320 larger book fullscreen looked at 127 states, ended at recap 17 s []
+motor 390 larger book fullscreen looked at 127 states, ended at recap 16 s []
+motor 600 larger book fullscreen looked at 127 states, ended at recap 19 s []
+motor 717 larger book fullscreen looked at 127 states, ended at recap 21 s []
+motor 1050 larger book fullscreen looked at 127 states, ended at recap 22 s []
+different faults 54
+exit 0 after 337 s

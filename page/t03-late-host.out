@@ -1,0 +1,7 @@
+questions 4 {"shown":true,"note":"Sending to the chat…","copy":false,"in":"cell-intro"}
+2 s later Ask again offers 0 expanded false {"shown":true,"note":"Sending to the chat…","copy":false,"in":"cell-intro"} messages 1
+on another step Ask offers 0 {"shown":false,"note":"Sending to the chat…","copy":false,"in":"nb"} Step 10 of 12, Indexes, slices and loops by hand messages 1
+after 57 s more {"shown":true,"note":"If it didn’t reach the chat, you can copy it from here.","copy":true,"in":"cell-practice"} {"step":"step-practice","nows":1,"main":"Check","off":"true","busy":null,"sec":["Skip"],"band":"","focus":"textarea#copy-text","said":"If it didn’t reach the chat, you can copy it from here.","mode":"inline","settings":false,"map":false,"wide":0}
+typing {"step":"step-practice","nows":1,"main":"Check","off":null,"busy":null,"sec":["Skip"],"band":"","focus":"input#answer-qnafz7.answer","said":"Step 10 of 12, Indexes, slices and loops by hand","mode":"inline","settings":false,"map":false,"wide":0}
+after the refusal {"step":"step-practice","nows":1,"main":"Check","off":null,"busy":null,"sec":["Skip"],"band":"","focus":"textarea#copy-text","said":"If it didn’t reach the chat, you can copy it from here.","mode":"inline","settings":false,"map":false,"wide":0} answer box 12 {"shown":true,"note":"If it didn’t reach the chat, you can copy it from here.","copy":true,"in":"cell-practice"}
+exit 0 after 77 s

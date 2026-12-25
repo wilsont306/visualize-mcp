@@ -1,0 +1,14 @@
+the frame has no process of its own
+mix {"width":717} 12 steps looked at []
+the frame has no process of its own
+mix {"mode":"fullscreen","view":[1280,800]} 12 steps looked at []
+the frame has no process of its own
+balisong-y2k {"width":717} 7 steps looked at []
+the frame has no process of its own
+LOUD python-basics {"mode":"fullscreen","view":[1280,800]} step-practice {"raf":0,"gl":0,"paint":0,"timer":0,"post":0,"style":0,"layout":0,"script":0,"task":0.101}
+python-basics {"mode":"fullscreen","view":[1280,800]} 13 steps looked at []
+the frame has no process of its own
+sn2 {"width":390,"touch":true,"view":[390,844]} 8 steps looked at []
+the frame has no process of its own
+motor {"mode":"fullscreen","view":[620,900]} 8 steps looked at []
+exit 0 after 286 s

@@ -1,0 +1,41 @@
+light chat, inline, claude, auto  fine, on 250,249,245
+light chat, inline, claude, dark  fine, on 48,48,46
+light chat, inline, claude, paper  fine, on 250,249,245
+light chat, inline, paper, auto  fine, on 250,249,245
+light chat, inline, paper, dark  fine, on 48,48,46
+light chat, inline, paper, paper  fine, on 250,249,245
+light chat, inline, bold, auto  fine, on 250,249,245
+light chat, inline, bold, dark  fine, on 48,48,46
+light chat, inline, bold, paper  fine, on 250,249,245
+errors []
+light chat, fullscreen, claude, auto  fine, on 250,249,245
+light chat, fullscreen, claude, dark  fine, on 48,48,46
+light chat, fullscreen, claude, paper  fine, on 250,249,245
+light chat, fullscreen, paper, auto  fine, on 255,255,255
+light chat, fullscreen, paper, dark  fine, on 48,48,46
+light chat, fullscreen, paper, paper  fine, on 255,255,255
+light chat, fullscreen, bold, auto  fine, on 255,255,255
+light chat, fullscreen, bold, dark  fine, on 48,48,46
+light chat, fullscreen, bold, paper  fine, on 255,255,255
+errors []
+dark chat, inline, claude, auto  fine, on 24,24,24
+dark chat, inline, claude, dark  fine, on 24,24,24
+dark chat, inline, claude, paper  fine, on 255,255,255
+dark chat, inline, paper, auto  fine, on 24,24,24
+dark chat, inline, paper, dark  fine, on 24,24,24
+dark chat, inline, paper, paper  fine, on 255,255,255
+dark chat, inline, bold, auto  fine, on 24,24,24
+dark chat, inline, bold, dark  fine, on 24,24,24
+dark chat, inline, bold, paper  fine, on 255,255,255
+errors []
+dark chat, fullscreen, claude, auto  fine, on 24,24,24
+dark chat, fullscreen, claude, dark  fine, on 24,24,24
+dark chat, fullscreen, claude, paper  fine, on 255,255,255
+dark chat, fullscreen, paper, auto  fine, on 48,48,46
+dark chat, fullscreen, paper, dark  fine, on 48,48,46
+dark chat, fullscreen, paper, paper  fine, on 255,255,255
+dark chat, fullscreen, bold, auto  fine, on 48,48,46
+dark chat, fullscreen, bold, dark  fine, on 48,48,46
+dark chat, fullscreen, bold, paper  fine, on 255,255,255
+errors []
+exit 0 after 28 s

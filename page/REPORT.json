@@ -1,0 +1,97 @@
+{
+ "verdict": "FAIL",
+ "mustFix": [
+  {
+   "title": "The camera can go on filming with no Stop button in sight.",
+   "where": "src/page/footage.js:158 (film) and :375 (c.leave); any size",
+   "how": "Lesson balisong-y2k, step 5 \"Your try beside a pro's\". Press \"Film my try\". While the browser still asks for the camera, go to the next step, or open Settings, or choose Settings > Start over. Then press Allow. The camera starts and records, and the page says \"Filming. Press Stop filming when you are done.\", but the step is out of sight and no Stop button shows. In the first two cases the student must find the way back to step 5 to stop it. After Start over the old card is gone, so there is no Stop button anywhere: the camera was still on six steps later, at the recap. The code has no time limit. Not new: 0.5.0 also starts filming on the next step (seen).",
+   "proof": "All in /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t01-camera.mjs and .out (next step, Settings, Start over), t01b-camera.mjs and .out (after Start over: live 1, Stop buttons 0, up to the recap), t01c-old.mjs and .out (0.5.0). Camera: Chromium's made-up one, with the permission held back by the script.",
+   "wayOut": "When the permission comes, check that the step is still open and its card is still in the page. If not, stop the tracks and don't start the recorder. c.leave does nothing today while the request is still waiting."
+  },
+  {
+   "title": "When Python takes more than 90 seconds to load, the button offered in its place is dead for up to 90 seconds more.",
+   "where": "src/page/python.js:266, src/page/codeview.js:471, src/page/lesson.js:641; new in this version",
+   "how": "Lesson python-basics, step 3: type a guess and press \"Run to check\" on a very slow line, or one where the CDN never answers. At 90 s the page says \"Python didn't load. Claude can check your answer in the chat.\" and the main button becomes \"Check without running\". That button still counts as busy: pressed every 5 s from 91 s to 180 s it sent nothing and said nothing. It worked at about 182 s. Cause: the waiting run starts a second full load after the first has failed. If that second load works, the card says \"Python didn't load.\" and \"Correct\" together, and the next code step still says Python didn't load and sends the answer to the chat. In 0.5.0 \"Ask Claude to check my guess\" worked at once, at 91 s. A CDN that is refused at once is fine in both.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t31b-python.mjs with t31b-python.out and t31b-python-own.out, picture t31b-after.png; t31c-python.mjs and .out, picture t31c-both.png (second load works); t31d-old.mjs and .out (0.5.0).",
+   "wayOut": "When the load a run waits on fails, end that run too, with no second load of its own, and free the main button in fail(). If Python does come later, take the \"didn't load\" words away."
+  },
+  {
+   "title": "Loading another file for the clip that is being tracked hangs the comparison.",
+   "where": "src/page/tracker.js:39 (seek) and src/page/footage.js:271; lesson balisong-y2k, step 5",
+   "how": "Load both clips and press \"Track and compare\". While it says \"Tracking the pro clip...\", press \"Load the pro clip\" and pick another file (or \"Load my clip\" while it says \"Tracking your clip...\"). The bar stops at 0.30 (or 0.67), the line under it goes empty, and nothing moves for 40 s. Pressing \"Track and compare\" again does nothing. It hung both times. Continue still works, but the comparison can't be used. Both Load buttons stay on while it tracks, so this is easy to do after picking a wrong file. 0.5.0 has the same wait in its code (read, not run).",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t62b-clips.mjs and .out, pictures t62b-pro.png and t62b-mine.png. Real video files, with a stand-in for the hand tracker.",
+   "wayOut": "End the wait for \"seeked\" when the clip is changed (the video's \"emptied\" event) and stop the comparison with a line that says why, or turn the Load and Film buttons off while it tracks."
+  }
+ ],
+ "nice": [
+  {
+   "title": "On a phone in full screen, a double tap on Continue passes a whole step by, and the list marks that step \"seen\".",
+   "where": "390x660 and 390x780, full screen; src/page/lesson.js:2704 (advance)",
+   "how": "The main button now always stands at the bottom of the screen, so the second tap can land on the next step's Continue. Two taps 110, 200 or 300 ms apart took python-basics from step 1 to step 3 (\"A list and its indexes\" never read) and photosynthesis-notes from step 3 to step 5. At 390x660 python-basics also went from step 6 to step 8. No answer or verdict is ever passed by. It did not happen on wide screens, in the chat at 717, or in 0.5.0 on the phone.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t72b-tap.mjs and .out, t72c-mark.mjs and .out (marks and words), t72-double-small.out (0.5.0 beside it), t72-double.out (wide screens and chat).",
+   "wayOut": "Let the main button of a step that has just opened take no press for about 400 ms."
+  },
+  {
+   "title": "A Python run that ends late is counted in a lesson that was started over, and is read aloud on another step.",
+   "where": "src/page/lesson.js:2076 (what is recorded) and :571 (what is said)",
+   "how": "python-basics, step 3: type 99 and press \"Run to check\" while Python still loads. (a) Settings > Start over: when Python comes, the fresh lesson marks step 3 \"not quite\", the recap says \"You predicted 99\", and a right answer given afterwards doesn't change it. (b) Go to step 10 and type, or open Settings: a screen reader hears step 3's verdict there, with the words run together (\"Not quite. You6Python4 pear.\"). Focus and typed text are not touched.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t42-python-late.mjs and .out, picture t42-recap.png.",
+   "wayOut": "Drop a result that belongs to an earlier start. Say a verdict only while its step is open, and otherwise when the student comes back to it."
+  },
+  {
+   "title": "A refusal from the chat that comes late takes the keyboard away from what the student is typing.",
+   "where": "src/page/lesson.js:4601 (offerCopy) and :4349",
+   "how": "Send a question with Ask, go on to step 10 and type 12 in the answer box. The chat refuses after 6 s (or never answers, then after 60 s): the keyboard jumps to the box with the text to copy, and the next keys, 34, never reach the answer. Until then a press on Ask does nothing on any step, and nothing says why.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t03-late-host.mjs and .out, picture t03-late.png.",
+   "wayOut": "Move the keyboard only if it is still where Ask left it. While a message is on its way, let Ask say so."
+  },
+  {
+   "title": "The 3D models stay blank after the browser takes their drawing away and gives it back, and stay blurred after zooming in.",
+   "where": "src/page/rigview.js: nothing listens for webglcontextrestored, and the sharpness is set once at :67",
+   "how": "A browser may take WebGL away from a page, for example on a phone while the app is in the background. After it was taken and given back, motor step 3, sn2 step 2 and balisong-y2k steps 3 and 4 showed only the names over an empty box, until a key was pressed in it. After zooming an open page to 200%, the model has 1 dot where the screen has 2. The drawn scenes redraw sharp. The blank model was made with the browser's own test switch, not on a phone.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t48-context.mjs and .out, pictures t48-motor-3.png and t48-sn2-2.png; t76-sharp.mjs and .out.",
+   "wayOut": "Draw again on webglcontextrestored, and set the pixel ratio again when the size or the zoom changes."
+  },
+  {
+   "title": "On a phone, the motor's 3D model has no names on it, and its key gives one colour to several parts.",
+   "where": "Motor lesson, step 5 \"What the split ring is for\", 390 wide; src/page/rigview.js:167-171 (when most names don't fit, all go to the key)",
+   "how": "The words speak of the brown side, the brown half and the brushes. The key has four brown squares (back of the coil, brown side, brown wire, brown half), three tan, three dark (south pole, top brush, bottom brush) and three grey, so a student can't tell which part is meant. At 717 and wider the names stand on the parts. With Larger text on a phone, step 3 loses its names too.",
+   "proof": "Picture /tmp/claude-0/s/187930985799/scratchpad/whole/page/rigs/motor-5-390-light-normal.png; t46-rigs.mjs and .out in /tmp/claude-0/s/187930985799/scratchpad/whole/page/.",
+   "wayOut": "Where not all names fit, keep the names the words of the moment speak of, or let a press on a name in the key light up its part."
+  },
+  {
+   "title": "A 3D model that stands beside steps goes on playing after the student has left it.",
+   "where": "src/page/rigview.js:367 (this form sets no c.leave); balisong-y2k step 4",
+   "how": "Start the move, then open Settings or go to the next step. The model goes on drawing out of sight, 60 pictures a second, until the move ends (about 13 s at the speed it opens with). It is silent after that. A model on a card of its own stops at once.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t02-rig-leave.mjs and .out (121 frames and 726 draws in 2 s behind Settings, 120 and 720 on the next step).",
+   "wayOut": "Stop it from c.leave, as the other form does."
+  },
+  {
+   "title": "At 400% zoom, the how-to with a 3D model beside it can't be read.",
+   "where": "balisong-y2k step 4, 320x256; src/page/lesson.html:740 (the model stays in place while the page scrolls)",
+   "how": "The head, the model and the row with the main button fill the screen between them. 17 of the step's 30 lines never show, wherever the student scrolls, among them \"On a trainer, start from a basic opening\". The other five lessons tried (cell, sort, sn2, motor, python-basics) can be read in full at this size, and this one can from 360x330 up.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t63-readable.mjs, t63-readable-320x256_360x330_844x300_740x260_balisong.out, picture t33-320-balisong-y2k-3.png.",
+   "wayOut": "Let the model scroll away with the page when the screen is this low."
+  },
+  {
+   "title": "A press beside the opened list of steps also presses what is under it.",
+   "where": "820 wide, touch and mouse; src/page/lesson.js:3165",
+   "how": "Cell lesson, step 1: open the list of steps, then press beside it to close it. It closes, and the third answer under the finger is picked as well.",
+   "proof": "In /tmp/claude-0/s/187930985799/scratchpad/whole/page/: t05-names.mjs and .out, picture t05-names-touch.png.",
+   "wayOut": "Let the first press beside the opened list only close it."
+  }
+ ],
+ "sound": "All tried on the built page in the stand-in host; scripts and outputs are in /tmp/claude-0/s/187930985799/scratchpad/whole/page/.\n- Lessons: 11 lessons and one made of 3D scenes open and run to the end with no page errors. 0.5.0's 3 lessons and 2 practice sets work on the new page with nothing left out. The practice page, review, recap, Start over and the whole lesson view work.\n- Random presses: 16 runs of 90 to 120 moves on six lessons in several sizes gave no crash, no wrong state and no page too wide.\n- Changes while open: to a narrower window, to full screen, light to dark, Larger text and Book font. On 4 or 5 lessons (3 for the font) every step looks the same as when opened so; the only differences are pictures taken while a model was playing. All 36 mixes of the chat's colours, the page's look and its style have good contrast where measured.\n- 3D scenes: the switch, going near a part, sizes, colours and leaving while they move all work, and they are silent at rest. With nothing moving, no step asks for a frame or draws. With less motion asked for, only the student's own Play moves anything.\n- Keyboard and screen reader: a whole lesson by keyboard alone keeps focus, and the right words are said. Arabic lessons are laid out right.\n- Things that fail: photos that never answer or fail, a refused Python, refused storage, hosts that lack features or answer wrongly, and a lesson that is stopped halfway all end in a plain message and a way on.\n- A lesson as a page of its own works: Ask in a new tab, or a copy box if the tab is blocked, and settings kept over a reload.",
+ "notChecked": [
+  "Firefox and Safari: only Chromium was here.",
+  "The real chats (claude.ai, the desktop and phone apps): only the stand-in host.",
+  "A real phone: the keyboard on the screen, the app going to the background, heat and battery.",
+  "A real camera and the real hand tracker: a made-up camera and a stand-in tracker were used.",
+  "Python from the real CDN, which is blocked here: a stand-in answered in its place.",
+  "A real screen reader: I checked only the words put out to be read and where the focus is.",
+  "Whether Start over frees the stuck comparison: by the code it should.",
+  "A guess: pressing Film again while two clips are compared would hang it the same way, since the code waits the same.",
+  "Windows' high contrast colours.",
+  "src/scene/*.js was driven through the page, but not read line by line, except near.js."
+ ]
+}

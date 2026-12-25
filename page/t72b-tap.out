@@ -1,0 +1,7 @@
+390x660 python-basics ["intro: 1 -> 3 PASSED BY A STEP","indexes: 2 -> 3","alias: 4 -> 5","strlist: 6 -> 8 PASSED BY A STEP","loop: 7 -> 8"]
+390x780 python-basics ["intro: 1 -> 3 PASSED BY A STEP","indexes: 2 -> 3","alias: 4 -> 5","strlist: 6 -> 7","loop: 7 -> 8"]
+390x660 photosynthesis-notes ["big: 1 -> 2","rooms: 3 -> 5 PASSED BY A STEP","loop: 4 -> 5","dark: 5 -> 6","table: 6 -> 7"]
+390x780 photosynthesis-notes ["big: 1 -> 2","rooms: 3 -> 4","loop: 4 -> 5","dark: 5 -> 6","table: 6 -> 7"]
+390x660 cell ["way: 2 -> 3","three: 6 -> 7"]
+390x780 cell ["way: 2 -> 3","three: 6 -> 7"]
+exit 0 after 58 s

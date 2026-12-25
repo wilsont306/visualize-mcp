@@ -1,0 +1,21 @@
+mix 51 presses of 11 steps, moved at 0 errors []
+MOVES balisong-y2k: step-move: press Play {"gl":30,"paint":0,"moving":[],"scrolls":1}
+MOVES balisong-y2k: step-move: press Play {"gl":31,"paint":0,"moving":[],"scrolls":1}
+MOVES balisong-y2k: step-move: press Play {"gl":31,"paint":0,"moving":[],"scrolls":1}
+MOVES balisong-y2k: step-move: press Play {"gl":31,"paint":0,"moving":[],"scrolls":1}
+MOVES balisong-y2k: step-move: press Play {"gl":31,"paint":0,"moving":[],"scrolls":1}
+balisong-y2k 43 presses of 8 steps, moved at 5 errors []
+MOVES motor: step-hand: press Play {"gl":25,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-hand: press Play {"gl":27,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-hand: press Play {"gl":27,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-hand: press Play {"gl":32,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-hand: press Play {"gl":26,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-ring: press Play {"gl":21,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-ring: press Play {"gl":24,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-ring: press Play {"gl":22,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-ring: press Play {"gl":26,"paint":0,"moving":[],"scrolls":1}
+MOVES motor: step-ring: press Play {"gl":25,"paint":0,"moving":[],"scrolls":1}
+motor 61 presses of 9 steps, moved at 10 errors []
+sort 56 presses of 9 steps, moved at 0 errors []
+python-basics 53 presses of 14 steps, moved at 0 errors []
+exit 0 after 190 s

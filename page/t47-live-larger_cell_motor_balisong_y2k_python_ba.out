@@ -1,0 +1,15 @@
+cell done
+errors []
+DIFFERENT larger motor step-hand move 1 {"size":[717,761,717,761],"n":2659,"box":[126,208,554,588]}
+DIFFERENT larger motor step-ring move 1 {"size":[717,818,717,818],"n":4081,"box":[118,214,606,645]}
+motor done
+errors []
+DIFFERENT larger balisong-y2k step-move move 1 {"size":[717,730,717,730],"n":4430,"box":[188,322,503,557]}
+balisong-y2k done
+errors []
+python-basics done
+errors []
+pics done
+errors []
+larger pictures compared 87 different 3
+exit 0 after 168 s

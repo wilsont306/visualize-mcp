@@ -1,0 +1,22 @@
+320 fullscreen larger book plain/wide/book nothing wrong
+320 fullscreen larger dyslexia plain/wide/book nothing wrong
+320 fullscreen normal plain plain/wide/book nothing wrong
+390 fullscreen larger book plain/wide/book ["words over words: \"What is going on inside \" (span#title) and \"Ask\" (span.word)"]
+390 fullscreen larger dyslexia plain/wide/book ["words over words: \"What is going on inside \" (span#title) and \"Ask\" (span.word)"]
+390 fullscreen normal plain plain/wide/book nothing wrong
+600 fullscreen larger book plain/wide/book nothing wrong
+600 fullscreen larger dyslexia plain/wide/book nothing wrong
+600 fullscreen normal plain plain/wide/book nothing wrong
+717 fullscreen larger book plain/wide/book nothing wrong
+717 fullscreen larger dyslexia plain/wide/book nothing wrong
+717 fullscreen normal plain plain/wide/book nothing wrong
+1050 fullscreen larger book plain/wide/book nothing wrong
+1050 fullscreen larger dyslexia plain/wide/book nothing wrong
+1050 fullscreen normal plain plain/wide/book nothing wrong
+390 inline larger book plain/wide/book ["words over words: \"What is going on inside \" (span#title) and \"Ask\" (span.word)"]
+390 inline larger dyslexia plain/wide/book ["words over words: \"What is going on inside \" (span#title) and \"Ask\" (span.word)"]
+390 inline normal plain plain/wide/book nothing wrong
+717 inline larger book plain/wide/book nothing wrong
+717 inline larger dyslexia plain/wide/book nothing wrong
+717 inline normal plain plain/wide/book nothing wrong
+exit 0 after 33 s

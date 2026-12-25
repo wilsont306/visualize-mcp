@@ -1,0 +1,152 @@
+=== this version quicksort fullscreen
+  step-goal “Start” twice -> step-idea nothing passed by
+  step-idea “Continue” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+still off {"step":"step-run","nows":1,"main":"Check","off":"true","busy":null,"sec":["Skip"],"band":"","focus":"input#algo-answer-4y0bcw.answer","said":"93 is alone in its part, so it is in place. Sorted, in 17 comparisons and 8 writes.","mode":"fullscreen","settings":false,"map":false,"wide":-15}
+  passed by unseen in all: 0 errors []
+=== this version quicksort in the chat 717
+  step-goal “Start” twice -> step-idea nothing passed by
+  step-idea “Continue” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+  step-run “Next move” twice -> step-run nothing passed by
+still off {"step":"step-run","nows":1,"main":"Check","off":"true","busy":null,"sec":["Skip"],"band":"","focus":"input#algo-answer-kzn5nc.answer","said":"93 is alone in its part, so it is in place. Sorted, in 17 comparisons and 8 writes.","mode":"inline","settings":false,"map":false,"wide":0}
+  passed by unseen in all: 0 errors []
+=== this version python-basics fullscreen
+  step-goal “Start” twice -> step-intro nothing passed by
+  step-intro “Continue” twice -> step-indexes nothing passed by
+  step-indexes “Continue” twice -> step-predict-list nothing passed by
+  step-predict-list “Check without running” twice -> step-alias nothing passed by
+  step-alias “Continue” twice -> step-predict-copy nothing passed by
+  step-predict-copy “Check without running” twice -> step-strlist nothing passed by
+  step-strlist “Continue” twice -> step-loop nothing passed by
+  step-loop “Continue” twice -> step-squares nothing passed by
+  step-squares “Check without running” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Try again” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Next question” twice -> step-check nothing passed by
+  step-check “Check” twice -> step-check nothing passed by
+  step-check “Continue” twice -> step-practice nothing passed by
+  step-practice “Check” twice -> step-practice nothing passed by
+still off {"step":"step-practice","nows":1,"main":"Check","off":"true","busy":null,"sec":["Need a hint?"],"band":"Not quite It comes back at the end.","focus":"input#answer-lgq9lk.answer","said":"Not quite. It comes back at the end.","mode":"fullscreen","settings":false,"map":false,"wide":0}
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) quicksort fullscreen
+  step-goal “Show me step 1 ↵” twice -> step-idea nothing passed by
+  step-idea “Continue ↵” twice -> step-run nothing passed by
+  step-run “Continue ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-vs nothing passed by
+  step-vs “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) quicksort in the chat 717
+  step-goal “Show me step 1 ↵” twice -> step-idea nothing passed by
+  step-idea “Continue ↵” twice -> step-run nothing passed by
+  step-run “Continue ↵” twice -> step-check nothing passed by
+  step-check “Think so ↵” twice -> step-check nothing passed by
+  step-check “Continue ↵” twice -> step-vs nothing passed by
+  step-vs “Continue ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  step-practice “Check ↵” twice -> step-practice nothing passed by
+  passed by unseen in all: 0 errors []
+=== today (0.5.0) python-basics fullscreen
+  step-goal “Show me step 1 ↵” twice -> step-intro nothing passed by
+  step-intro “Continue ↵” twice -> step-indexes nothing passed by
+  step-indexes “Continue ↵” twice -> step-predict-list nothing passed by
+still off {"step":"step-predict-list","nows":1,"main":"Run to check","off":"true","busy":null,"sec":["Skip"],"band":"","focus":"textarea#guess-predict-list.code-guess","said":"Python didn't load, so this can't run here.","mode":"fullscreen","settings":false,"map":false,"wide":-15}
+  passed by unseen in all: 0 errors ["console: Loading the script 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/pyodide.mjs' violates the following Content Security Policy directive: \"script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."]
+exit 0 after 95 s

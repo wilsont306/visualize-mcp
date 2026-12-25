@@ -1,0 +1,12 @@
+phonefull/python-basics/20 done at step-predict-copy  messages 0 missed presses 0 []
+whole/python-basics/21 done at step-squares  messages 4 missed presses 0 []
+narrow/python-basics/22 done at step-predict-list-0-review  messages 1 missed presses 0 []
+panel/python-basics/23 done at step-loop  messages 5 missed presses 2 ["option \"A 4\" (missed: locator.click: Timeout 1500ms exceeded.)","second \"Need a hint?\" (missed: locator.click: Timeout 1500ms exceeded.)"]
+phonefull/balisong-y2k/24 done at step-intro  messages 0 missed presses 0 []
+whole/balisong-y2k/25 done at step-check  messages 2 missed presses 1 ["part button \"Previous pose\" (missed: locator.click: Timeout 1500ms exceeded.)"]
+narrow/balisong-y2k/26 done at step-move  messages 1 missed presses 0 []
+PROBLEM [panel/balisong-y2k/27] the keyboard is nowhere after key Alt+ArrowRight (step-parts, null) 
+    after ask "Ask" > rail "" > key Enter > main "Continue" > key Shift+Tab > key Tab > key Alt+ArrowRight
+panel/balisong-y2k/27 done at step-how  messages 0 missed presses 2 ["second \"Skip\" (missed: locator.click: Timeout 1500ms exceeded.)","option \"B You are going too slow\" (missed: locator.click: Timeout 1500ms exceeded.)"]
+all {"[panel/balisong-y#k/#] the keyboard is nowhere after key Alt+ArrowRight (step-parts, null)":1}
+exit 0 after 151 s
