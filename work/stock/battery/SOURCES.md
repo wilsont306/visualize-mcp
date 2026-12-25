@@ -1,22 +1,30 @@
 # Battery: a galvanic cell of zinc and copper
 
-## Read in full
-1. OpenStax, Chemistry 2e, chapter 17, from the publisher's own files (openstax.org itself can't be reached from here): https://raw.githubusercontent.com/openstax/osbooks-chemistry-bundle/main/modules/ and
-   - `m68822/index.cnxml` (17.2 Galvanic Cells): two half-cells, joined by a tube with an inert salt; the metal of the anode goes into the water as ions; ions from the bridge make up for it (negative ones to the anode's glass, sodium to the cathode's). Its figure: two glasses just over half full, a strip in each, a U-shaped tube upside down between them with a porous plug at each end, the outer circuit above with an arrow "flow of electrons".
-   - `m68825/index.cnxml` (17.5 Batteries): the Daniell cell, Zn + Cu2+ -> Zn2+ + Cu; its figure: zinc on the left (anode), copper on the right (cathode), sulfate goes to the zinc side, plus ions to the copper side. A battery is "dead" when its cell potential is zero.
-   - `m68824/index.cnxml` (17.4): cell potential and equilibrium.
+## The two sources, both read directly on 25 December 2026
+1. **OpenStax, Chemistry 2e, chapter 17** (the publisher's own files; openstax.org can't be reached from here): https://raw.githubusercontent.com/openstax/osbooks-chemistry-bundle/main/modules/ and `m68822/index.cnxml` (17.2 Galvanic Cells), `m68825/index.cnxml` (17.5 Batteries).
+2. **Siyavula, Chemistry, grade 12, chapter 13 Electrochemical reactions** (the publisher's own files; another publisher): https://raw.githubusercontent.com/Siyavula/ieb-chemistry/master/EPUB/xhtml/chemistry-12/ and `13-Electrochemical-reactions.section-01.html`, `-02.html`, `-04.html`. Section 01 is the experiment that the picture shows.
 
-## Read only as a search engine gave it (the pages can't be opened from here)
-2. LibreTexts, Chem 1403, 19.3 Electrochemical Cells: https://chem.libretexts.org/Courses/University_of_Arkansas_Little_Rock/Chem_1403:_General_Chemistry_2/Text/19:_Electron_Transfer_Reactions/19.03:_Electrochemical_Cells : in the zinc and copper cell the anode loses mass and the cathode gains mass.
-3. Nuffield Foundation, Cells and batteries: https://www.nuffieldfoundation.org/wp-content/uploads/2020/01/11_Cells_and_batteries.pdf : zinc dissolves, the copper sulfate gets a lighter blue as copper settles.
-4. ScienceInsights, How does a galvanic cell work: https://scienceinsights.org/how-does-a-galvanic-cell-work-redox-voltage-explained/ : without the bridge charge builds up and the current stops within seconds.
-5. Jack Westin, Electrochemical Cells: https://jackwestin.com/mcat-books/general-chemistry/electrochemistry/electrochemical-cells : sodium sulfate is a usual filling of the bridge.
+| Step | What the picture says | OpenStax | Siyavula |
+|---|---|---|---|
+| start | Zinc strip in zinc sulfate, copper strip in copper sulfate, joined by a U-tube with sodium sulfate jelly and cotton wool at its ends | 17.5, figure of the Daniell cell: zinc is the anode, copper the cathode, "porous plug" | 01: the list of materials: ZnSO4, CuSO4, Na2SO4 or NaCl paste, U-tube, cotton wool |
+| 1 | After a day the zinc is thinner, the copper thicker | 17.2, exercises: an electrode loses mass where it is oxidized, at the anode | 01, observations: left for a day, "the mass of the zinc plate decreased, while the mass of the copper plate increased" |
+| 2, 3 | Zinc goes into the water as ions and leaves two electrons; they run through the wire to the copper; copper ions take two and settle | 17.5: Zn + Cu2+ -> Zn2+ + Cu; figure: "flow of e-" from zinc | 01: electrons flow from the zinc plate towards the copper plate; 04: "The electrons remain on the zinc plate, giving it a negative charge"; ions "deposited onto the plate as atoms" |
+| 4 | Sulfate goes to the zinc side, sodium to the copper side, and the charge is even again | 17.2: minus ions flow to the anode's glass, Na+ to the cathode's; 17.5, figure: sulfate to the zinc | 01: sulfate moves to the zinc half-cell "in order to neutralise the solution" |
+| 5 | Without the bridge the current stops. A shop battery has a thin layer that lets ions through | 17.2: "no current could flow"; 17.5, figure of the alkaline battery: zinc, manganese dioxide, between them an "ion conducting separator" | 01: "Without the salt bridge, the flow of electrons in the outer circuit stops completely"; it lets ions through "without allowing the different solutions to mix" |
+| 6 | Fewer copper ions, more copper, and in the end no current: flat, at equilibrium | 17.5: "dead" when its cell potential is zero | 02: "more and more solid copper and less and less copper ions"; at equilibrium the cell is "said to be 'flat'", "no more current will flow" |
 
-## Reckoned, not looked up
-- Copper gains 77 % of the room that zinc loses: a mole of zinc is 65.4 g / 7.14 = 9.2 cm3, of copper 63.5 g / 8.96 = 7.1 cm3. The strips are drawn so, to about a tenth.
-- One zinc ion out = two electrons round = one copper ion settled = two sodium ions and one sulfate ion from the bridge. The balls are counted so in steps 2 to 4. In steps 1 and 6 only two of each are shown for a great many, and the bridge's share of them is not drawn.
-- From general knowledge: one cell gives 1.1 volts, and with a salt bridge only a small current. It does not light a lamp; `simplified` says so.
+Read only in a search engine's extract: the blue gets paler as copper settles (Nuffield Foundation, https://www.nuffieldfoundation.org/wp-content/uploads/2020/01/11_Cells_and_batteries.pdf). That the blue is the copper ions is in OpenStax's figure (blue solution of copper nitrate).
+
+## Reckoned or from general knowledge, not looked up
+- Copper gains 77 % of the room that zinc loses: a mole of zinc is 65.4 g / 7.14 = 9.2 cm3, of copper 63.5 g / 8.96 = 7.1 cm3. The strips are drawn so in step 1 (0.65 off, 0.5 on).
+- One cell gives about 1.1 volts, and through a salt bridge only a small current. It does not light a lamp like this; `simplified` says so.
+
+## What is drawn otherwise than it is
+- Steps 2 to 4 count true: one zinc ion out = two electrons = one copper ion settled = one sulfate and two sodium ions from the bridge. In steps 1 and 6 one or two ions stand for a great many, and the bridge's share is not drawn.
+- The sulfate that is in both waters from the start is not drawn (`simplified` says so).
+- There are always eleven electrons: two in each strip, seven on the wire. Those that a copper ion takes at the lower end of the copper come in again at the lower end of the zinc, as if from the next zinc atom.
 
 ## How it was made
-`make.mjs` writes `picture.json` (node make.mjs picture.json). It has 62 parts and 65 things: over the limits for an author (24 and 60), and over the 48 at which the check stops looking. Checked with a copy of the kit with `parts: 90, things: 160` in src/scene/words.js: good, no fault. With the limits as they are the tool and the page refuse it. see.mjs draws it either way.
-`steps-620.png`, `steps-620-dark.png`, `steps-300.png`: question page, then the 3D at the start and after each step (300: light, then dark).
+`node make.mjs picture.json` writes the picture; change it there. 47 parts, 7 names, 8 small names, 6 steps. `node tools/check.mjs` in the kit says "good", as a ready-made picture (more than 24 parts). Its notes that a sign has no room are about 230 px; from 260 px on every ball shows its sign, on the page and in 3D, at every step.
+Ions stand off the middle line of their glass: on it the tool makes a ball round with the glass, and so too wide.
+The picture's data has no field for sources (the check refuses one), so they are named here; a lesson names them in its block's `sources`.

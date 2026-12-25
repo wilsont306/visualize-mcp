@@ -1,23 +1,28 @@
 # Volcano: sources
 
-The pages themselves could not be opened from this machine (its network lets none of them through). What stands here was read in the extracts of a web search on 25 December 2026. **A judge who can open them should read them once.**
+## The two that carry the picture
+1. **Physical Geology**, D. Dunnington's edition of the textbooks by K. Panchuk (University of Saskatchewan) and S. Earle (BCcampus), chapter 11 "Volcanism". **Read in full, with its figures**, from the book's own files on 25 December 2026: https://raw.githubusercontent.com/paleolimbot/physical-geology/master/11-volcanism.Rmd (the book's page: https://opentextbc.ca/geology/chapter/4-3-types-of-volcanoes/ and those beside it; not reachable from here). `sill` and `dike` are in chapter 7, `07-igneous-rocks.Rmd`.
+2. **USGS**, two pages, **read only as a search engine quoted them** (the pages can't be opened from here): Soda Bottle Volcano, https://pubs.usgs.gov/gip/19/downloads/Chapter_1/Activities/SodaBottle_volcano.pdf , and Types of Volcanoes, https://pubs.usgs.gov/gip/volc/types.html
+
+`picture.json` has no field for sources (the check refuses one). The lesson's block has `sources`: these two belong there.
 
 | Said or drawn | Where |
 |---|---|
-| Deep down the weight of the rock keeps the gas dissolved. Near the surface the pressure falls and it comes out as bubbles; they swell and drive the magma up the vent | US National Park Service, Volcanic Eruptions: https://www.nps.gov/subjects/volcanoes/volcanic-eruptions.htm ; USGS, Volcanic gases: https://www.usgs.gov/programs/VHP/volcanic-gases-can-be-harmful-health-vegetation-and-infrastructure |
-| The bottle of cola as a comparison; water is the main gas in most explosive eruptions | USGS, Soda Bottle Volcano: https://pubs.usgs.gov/gip/19/downloads/Chapter_1/Activities/SodaBottle_volcano.pdf |
-| Bubbles get larger on the way up: 6 % of water can be dissolved about 8 km down, 0.1 % at the surface. The magma tears to bits when about three quarters of it is bubbles (some give other limits) | Gonnermann and Manga, The Fluid Mechanics Inside a Volcano, 2007: https://gonnermann.rice.edu/publications/gonnermann-2007-the-fluid.pdf and https://gonnermann.rice.edu/publications/hajimirza-2020-the-shape-of.pdf. The search gave these figures for several papers together: which paper has which one is not checked |
-| A cone of alternating layers of lava, ash, cinders and blocks, with steep sides and a conduit that brings magma from a reservoir deep in the crust | USGS, Types of volcanoes: https://pubs.usgs.gov/gip/volc/types.html ; NOAA, Teachers Guide to Stratovolcanoes: https://www.ngdc.noaa.gov/hazard/stratoguide/stratoguide.pdf |
-| Which parts a textbook draws and names: chamber, conduit, sill, dyke, layers of ash and of lava, side vent with its own cone, crater, ash cloud | https://geo.libretexts.org/Courses/Fullerton_College/Introduction_to_Geology/04:_Igneous_Processes_and_Volcanoes/4.05:_Volcanic_Structures ; https://phys.org/news/2015-12-volcano.pdf ; https://www.universetoday.com/articles/parts-of-a-volcano |
-| Real size: slopes of 10 to 30 degrees, up to 10 km across; under Mount St. Helens the chamber lies about 6 to 14 km down | BCcampus, Physical Geology 4.3: https://opentextbc.ca/geology/chapter/4-3-types-of-volcanoes/ |
-| Magma that has lost its gas runs out as lava; after an explosive phase a quiet one often follows (not always in this order) | USGS on Novarupta 1912: https://www.usgs.gov/publications/transition-explosive-effusive-eruptive-regime-example-1912-novarupta-eruption-alaska |
-| Such volcanoes are active for tens to hundreds of thousands of years | US National Park Service, Composite Volcanoes: https://www.nps.gov/articles/000/composite-volcanoes.htm |
+| Under high pressure the gas is dissolved; less pressure lets it out as bubbles, as in an opened bottle of pop. Mostly water vapour | 1, "Volcanic Gas" |
+| The bubbles swell on the way up, because the pressure falls, and drive the magma up the conduit. **This is the answer to the question** | 2, Soda Bottle; also NPS, Volcanic Eruptions (quoted by the search): https://www.nps.gov/subjects/volcanoes/volcanic-eruptions.htm |
+| Bubbles tear the magma to bits; the bits are ash, mineral grains and glass. At about 70 to 80 % bubbles; the picture says no number, since sources differ | 1, "Volcanic Ash" (what ash is); Wikipedia, Volcanic ash, and Gonnermann and Manga 2007 (both quoted by the search): https://en.wikipedia.org/wiki/Volcanic_ash , https://www.eri.u-tokyo.ac.jp/people/ichihara/vp2007plan/Gonnermann_Manga.pdf |
+| Chamber, vent "or conduit", crater "the basin above a volcano's vent", a second way out on the flank, layers of lava and of ash; lava over the rim that ends part of the way down | 1, figures 11-4 and 11-24 |
+| Layers of lava alternate with ash and stones; steeper near the top; not over 10 km across | 1, "Composite Volcanoes"; 2, Types of Volcanoes |
+| Hardened magma fills the vent of a resting volcano, "the volcanic plug" | 2, Types of Volcanoes |
+| After the blast less gas comes; magma that has lost its gas runs out as lava. Often in this order, not always | Reviews and a study of Cordón Caulle (quoted by the search): https://www.nature.com/articles/s41467-018-05293-3.pdf , https://www.sciencedirect.com/science/article/abs/pii/S0012821X19304285 |
+| The chamber gives magma away, the ground over it sinks a little and rises when new magma comes | USGS, Deformation Monitoring at Mount St. Helens (quoted by the search): https://www.usgs.gov/volcanoes/mount-st.-helens/deformation-monitoring-mount-st-helens |
+| A dyke cuts across the layers, a sill lies between them | 1, chapter 7 |
+| Chamber kilometres down: 5 to 14 km under Mount St. Helens | 1, "Mt. St. Helens" |
+| Such volcanoes are active for tens to hundreds of thousands of years | NPS, Composite Volcanoes (quoted by the search): https://www.nps.gov/articles/000/composite-volcanoes.htm |
 
 ## Drawn otherwise than it is
-- The vent is about 2 of 19 parts of the cone's width, in truth far less. The chamber would lie well below the picture. The cone is steeper (about 45 degrees near the top).
-- One eruption adds a coat a tenth as thick as the cone is large. In truth it takes many.
-- The chamber gets smaller after the eruption: the rock over it sinks. By how much is a guess.
-- The dyke, the sill, the green ground and the beds of rock are typical, not those of one volcano.
+- Said in `simplified`: the vent is far too wide, the bubbles too large, the chamber too near, the slope too steep (31 degrees from foot to rim, 51 at the steepest; the first half found 10 to 30 for real ones, in a search extract of BCcampus 4.3), and one eruption adds far too thick a coat.
+- Not said: a chamber is mostly a mush of crystals and melt, not a hall full of liquid. How much smaller it gets is a guess. Dyke, sill, green ground and beds of rock are typical, not those of one volcano. The colours are not those of rock: rose is lava, grey is ash.
 
-## Limits
-83 parts, 90 things with all copies (an author in a chat has 24 and 60): 17 bubbles, 17 balls of cloud, 14 falling grains, 11 torn pieces and 9 coats need them. With these two limits raised in a copy of the kit the check says "good". The kit as it is refuses the picture, for these two alone, and one check takes about 1.1 seconds here.
+## How it was made
+`node make.mjs` writes `picture.json`. 59 parts, 66 things: within the limits of a ready-made picture. `old/` holds the first half.
