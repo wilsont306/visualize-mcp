@@ -10,7 +10,7 @@ const PARTS = {
   spaces: ['Five low spaces', 'Why there are five is not certain'], roof: ['Leaning roof', 'Leads the weight to both sides'], coffin: ['Stone coffin', 'Empty, and its lid is gone'], plug: ['Granite blocks', 'Slid down to close the way up'],
   crack: ['Cracked beams', 'All nine are cracked, and all are still up'], unseen: ['Hidden space', 'Found with cosmic rays in 2017; nobody has reached it yet'], steps: ['Stepped walls', 'Seven courses, each 7.5 cm further in'], shaft: ['Narrow shafts', '20 cm wide: nobody knows what for'], niche: ['Niche', 'What stood in it is not known'], well: ['Rough shaft', 'Maybe the workers’ way out'],
   slabs: ['Leaning slabs', 'Two pairs, seen from the side; likely to keep the weight off the way in'], hidden: ['Hidden corridor', 'About 9 m long; cosmic rays showed that it is there'],
-  way: ['Passage', 'Only 1.2 m high, so one has to stoop'], ante: ['Antechamber', 'Grooves in its walls, likely for slabs that could shut the way'], blind: ['Dead end', '16\u00a0m long and less than 1\u00a0m high; it leads nowhere'], stone: ['Core', 'Limestone from next door, roughly cut'], rock: ['Bedrock', 'The hill of limestone it all stands on'],
+  way: ['Passage', 'Mostly 1.2 m high, so one has to stoop'], ante: ['Antechamber', 'Grooves in its walls, likely for slabs that could shut the way'], blind: ['Dead end', '16\u00a0m long and less than 1\u00a0m high; it leads nowhere'], stone: ['Core', 'Limestone from next door, roughly cut'], rock: ['Bedrock', 'The hill of limestone it all stands on'],
 };
 // From far the small parts count as the one they belong to.
 const OWN = { spaces: 'king', roof: 'king', coffin: 'king', crack: 'king', niche: 'queen', steps: 'gallery', slabs: 'mouth', hidden: 'mouth' };
