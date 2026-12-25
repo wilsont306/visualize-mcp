@@ -1,0 +1,241 @@
+{
+  "topic": "The area under a curve: trapping it between two sums",
+  "kind": "concept",
+  "summary": "Cut the area under a curve into slices. In each slice the curve’s lower side gives a sum that is surely too small, and its higher side a sum that is surely too big, so the area is trapped between them. For a curve that only climbs, the gap between the two sums is the whole climb times the width of one slice, so thinner slices make the trap as tight as you like. The one number that is always inside is the exact area, the integral.",
+  "sources": [
+    {
+      "id": 1,
+      "title": "Calculus Volume 1, 5.1 Approximating Areas (OpenStax)",
+      "url": "https://openstax.org/books/calculus-volume-1/pages/5-1-approximating-areas",
+      "type": "book",
+      "note": "Lower and upper sums: how to be sure that a sum is too small or too big, and why thinner slices fit better. One exercise traps the area under y = x² from 0 to 1 with 100 slices."
+    },
+    {
+      "id": 2,
+      "title": "Calculus Volume 1, 5.2 The Definite Integral (OpenStax)",
+      "url": "https://openstax.org/books/calculus-volume-1/pages/5-2-the-definite-integral",
+      "type": "book",
+      "note": "The integral is one number. The high sum under y = x² from 0 to 2 for any number of slices at once, and from it the exact area. The area under a speed curve is a distance."
+    },
+    {
+      "id": 3,
+      "title": "Calculus Volume 1, 5.3 The Fundamental Theorem of Calculus (OpenStax)",
+      "url": "https://openstax.org/books/calculus-volume-1/pages/5-3-the-fundamental-theorem-of-calculus",
+      "type": "book",
+      "note": "The area under y = x² from 0 to 3 is 9, and the rule that gives such areas exactly."
+    },
+    {
+      "id": 4,
+      "title": "Active Calculus, 4.1 Determining distance traveled from velocity (Boelkins, Grand Valley State University)",
+      "url": "https://activecalculus.org/single/sec-4-1-velocity-distance.html",
+      "type": "book",
+      "note": "The area under a speed curve is the distance travelled. Where the speed falls, the left side gives too much."
+    },
+    {
+      "id": 5,
+      "title": "Active Calculus, 4.3 The definite integral (Boelkins, Grand Valley State University)",
+      "url": "https://activecalculus.org/single/sec-4-3-definite-integral.html",
+      "type": "book",
+      "note": "Sums from the left, the middle and the right all close in on the same number."
+    },
+    {
+      "id": 6,
+      "title": "Isaac Newton, Philosophiae Naturalis Principia Mathematica (1687), Book I, Lemmas II and III",
+      "url": "https://www.gutenberg.org/ebooks/28233",
+      "type": "book",
+      "note": "Newton’s own proof and drawing, in Latin: boxes inside and outside a curve, and their difference pushed together into one rectangle."
+    },
+    {
+      "id": 7,
+      "title": "Isaac Newton, The Mathematical Principles of Natural Philosophy, translated by Andrew Motte (1846), page 95: Lemma II",
+      "url": "https://commons.wikimedia.org/wiki/File:Newton%27s_Principia_(1846).djvu?page=101",
+      "type": "book",
+      "note": "Newton’s Lemma II in English, with the drawing: the boxes inside and outside a curve differ by one rectangle, as wide as one box and as tall as the whole curve."
+    }
+  ],
+  "facts": [
+    {
+      "text": "If every slice is as tall as the lowest point of the curve in it, the sum of the slices is too small (a lower sum). If every slice is as tall as the highest point, the sum is too big (an upper sum). The area lies between them.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "While a curve only climbs or only falls, its lowest and highest points in a slice are at the slice’s two sides. If it turns round inside a slice, they need not be.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "More slices are thinner slices, and thinner slices fit the curve more closely.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "The difference between the slices drawn outside a curve and the slices drawn inside it is a row of small boxes. All slices are equally wide, so the boxes together make one rectangle, as wide as one slice and as tall as the whole climb of the curve.",
+      "sources": [
+        6,
+        7
+      ]
+    },
+    {
+      "text": "When the slices get thinner and more numerous without end, that rectangle becomes smaller than any size you name. So the sum inside, the sum outside and the area between them end up equal.",
+      "sources": [
+        6
+      ]
+    },
+    {
+      "text": "The slices need not be equally wide: it is enough that the widest one keeps getting thinner.",
+      "sources": [
+        6,
+        2
+      ]
+    },
+    {
+      "text": "The definite integral of a curve is a number. For a continuous curve the sums close in on one number only, whichever point of each slice gives its height.",
+      "sources": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "text": "The area under y = x² from 0 to 2 is exactly 8/3, a third of the 2 by 4 box around it. From 0 to 3 it is 9, a third of 3 by 9. From 0 to 6 the rule in source 3 gives 6³/3 = 72, a third of 6 by 36 (worked out with the rule, not printed there).",
+      "sources": [
+        2,
+        3
+      ]
+    },
+    {
+      "text": "For y = x² from 0 to 2, cut into n equal slices as tall as their right side, the sum is 8/3 + 4/n + 8/(6n²): more than 8/3, and as close to it as you like. Worked out from this, not printed there: the box from 0 to 6 is 27 times as big, so the high sum is 72 + 108/n + 36/n² and the low sum, 216/n less, is 72 − 108/n + 36/n². So 72 is between the two for every n.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "With 100 slices, the left sum under y = x² from 0 to 1 is 0.32835 and the right sum is 0.33835. Because the curve climbs, the left sum is an underestimate and the right sum an overestimate, and the area lies between the two.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "The sign ∫ for an integral is a long S, for sum. It goes back to Leibniz in the late 1600s.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "The area under a graph of speed against time is the distance travelled. At a steady speed this is speed times time.",
+      "sources": [
+        2,
+        4
+      ]
+    },
+    {
+      "text": "Where the speed is falling, a slice as tall as the speed at its left side gives more than the real distance.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "Archimedes filled curved shapes with smaller and smaller shapes whose areas he could work out, and came closer and closer to the area.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "Isaac Newton printed this way of trapping an area, with a drawing of the inner and outer boxes, in his Principia of 1687.",
+      "sources": [
+        6
+      ]
+    },
+    {
+      "text": "In Newton’s drawing the curve only falls from left to right, so each box inside is as tall as the curve at its right side, and each box outside as tall as the curve at its left side.",
+      "sources": [
+        6,
+        7
+      ]
+    }
+  ],
+  "misconceptions": [
+    {
+      "text": "A curve from corner to corner leaves half the box under it. That is true of a straight line only.",
+      "sources": [
+        2,
+        3
+      ]
+    },
+    {
+      "text": "An area with a curved edge has no exact value, or sums of slices are only ever an estimate. The sums close in on one exact number.",
+      "sources": [
+        2,
+        5
+      ]
+    },
+    {
+      "text": "The left side of a slice always gives too little. That holds while the curve climbs; where it falls, the left side gives too much.",
+      "sources": [
+        1,
+        4
+      ]
+    },
+    {
+      "text": "The area is exactly halfway between the low sum and the high sum. The trap only says that it is somewhere between them.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "Adding up the heights is enough. Each height has to be multiplied by the width of its slice.",
+      "sources": [
+        1,
+        4
+      ]
+    },
+    {
+      "text": "With enough slices the low sum gets to the exact area. Under a climbing curve it only comes as close as you like.",
+      "sources": [
+        2,
+        6
+      ]
+    },
+    {
+      "text": "Half the width makes a quarter of the gap. The stack of gap boxes gets half as wide but stays as tall.",
+      "sources": [
+        6,
+        7
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "text": "Use both left-endpoint and right-endpoint approximations to approximate the area under the curve of f(x) = x² on the interval [0, 2]; use n = 4.",
+      "source": 1
+    },
+    {
+      "text": "Use the left-endpoint and right-endpoint approximations with n = 6 for the area under f(x) = x²/2 on the interval [0, 3].",
+      "source": 1
+    },
+    {
+      "text": "Find a lower sum for f(x) = 10 − x² on [1, 2]; let n = 4 subintervals.",
+      "source": 1
+    },
+    {
+      "text": "Find a lower sum for f(x) = sin x over the interval [0, π/2]; let n = 6.",
+      "source": 1
+    },
+    {
+      "text": "If a car travels away from its starting position in a straight line at a speed of 70 mph for 2 hours, then it is 140 mi away from its original position.",
+      "source": 2
+    },
+    {
+      "text": "Given that the integral of x² from 0 to 3 is 9, find c such that f(c) equals the average value of f(x) = x² over [0, 3].",
+      "source": 3
+    }
+  ],
+  "prerequisites": [
+    "The area of a rectangle: width times height",
+    "Squares of whole numbers: 5 × 5 = 25"
+  ]
+}

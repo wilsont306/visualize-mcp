@@ -1,0 +1,162 @@
+A topic: What is going on inside a cell?
+A goal: Find the broken step inside a cell that can’t send out what it builds.
+T image.caption: Human cells made to glow. Blue: nucleus. Orange: Golgi, the packing station. Green: transport threads.
+- image.alt: A colour microscope picture of about twenty human cells. Each has an oval blue nucleus, many with orange patches beside it, on a net of fine green threads.
+T keyPoints[0]: The way out: rough ER, small vesicle, Golgi, full vesicle, membrane. In a pancreas cell it takes about an hour to get packed.
+T keyPoints[1]: When one step breaks, proteins pile up right before it, and nothing new reaches the stops after it.
+T keyPoints[2]: So find the pile, then suspect the step that should come next. A full ER can also mean that the proteins in it are badly folded.
+T keyPoints[3]: Where this stops: some cells store full vesicles until a signal comes. And where nothing is built, there is no pile.
+# [0:guess]: quiz | How long is the trip?
+T [0:guess].summary: Guess first, before you look inside.
+A [0:guess].questions[0].q: Cells in your pancreas, just behind the stomach, build proteins: tiny tools, here ones that digest your food. How long does it take to build one and pack it, ready to leave the cell?
+A [0:guess].questions[0].options[0]: About a second
+A [0:guess].questions[0].options[1]: About a minute
+A [0:guess].questions[0].options[2]*: About an hour
+A [0:guess].questions[0].options[3]: About a day
+T [0:guess].questions[0].why[0]: A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, and each of these takes its time.
+T [0:guess].questions[0].why[1]: Building one can be that quick. But then it still has to be folded, carried on, finished and packed.
+T [0:guess].questions[0].why[3]: You are right that it is slow for such a small place. But scientists who followed marked proteins saw the first ones packed long before a day was over.
+T [0:guess].questions[0].because: In 1967 two scientists marked new proteins in pancreas cells of a guinea pig and followed them. The first ones were packed and ready after about an hour. Building one can take about a minute. The rest is folding, carrying, finishing and packing.
+T [0:guess].questions[0].hint: It passes several stops, and at each one something is done to it.
+A [0:guess].questions[0].again.q: You mark the new proteins in a pancreas cell and look again 20 minutes later. How many full vesicles hold marks?
+A [0:guess].questions[0].again.options[0]*: None yet
+A [0:guess].questions[0].again.options[1]: About a third
+A [0:guess].questions[0].again.options[2]: About half
+A [0:guess].questions[0].again.options[3]: All of them
+T [0:guess].questions[0].again.why[1]: It sounds fair: a third of an hour, a third of the way. But the marks travel together, and this batch is not packed yet.
+T [0:guess].questions[0].again.why[2]: Some marks have come a good part of the way by now, but they are not in full vesicles.
+T [0:guess].questions[0].again.why[3]: Those vesicles were packed before you marked anything. New proteins need much longer than this to reach one.
+T [0:guess].questions[0].again.because: The first marks reach full vesicles after about an hour. After 20 minutes they are still on their way, near the Golgi.
+A [0:guess].questions[1].q: On its way out the protein passes these stops. A vesicle is a tiny bag, and the membrane is the cell’s skin. Put the stops in order, from first to last.
+A [0:guess].questions[1].items[0]: Rough ER: building and folding
+A [0:guess].questions[1].items[1]: Small vesicle: riding to the Golgi
+A [0:guess].questions[1].items[2]: Golgi: sorting and packing
+A [0:guess].questions[1].items[3]: Full vesicle: waiting for a signal
+A [0:guess].questions[1].items[4]: Membrane: the exit
+# [1:way]: diagram | The way out, stop by stop
+T [1:way].summary: Check your order against the drawing.
+T [1:way].text: This is the order, from left to right: a protein has to be built before it can be carried, and packed before its vesicle can wait. Ribosomes, the small rings, build the proteins (solid dots) and make the ER look rough. ER is short for endoplasmic reticulum. Vesicles are bags of the same kind of membrane as the cell’s skin. The striped ones are packed full.
+- [1:way].labels: nucleus: holds DNA | rough ER: builds and folds | vesicle: carries | Golgi: sorts and packs | full vesicle: waits | membrane: exit | out
+# [2:start]: quiz | Three minutes in
+T [2:start].summary: How far does a new protein get at first?
+A [2:start].questions[0].q: You can follow new proteins. For 3 minutes you give a pancreas cell building blocks that carry a mark, a little radioactivity. Then you look right away. Where are the marks?
+A [2:start].questions[0].options[0]: In the nucleus
+A [2:start].questions[0].options[1]*: In the rough ER
+A [2:start].questions[0].options[2]: In the Golgi
+A [2:start].questions[0].options[3]: In full vesicles
+T [2:start].questions[0].why[0]: The nucleus holds the DNA with the recipes. But the building is done outside it.
+T [2:start].questions[0].why[2]: They do go there, but it takes them some minutes more.
+T [2:start].questions[0].why[3]: That is where they wait at the end. The first ones need about an hour to get there.
+T [2:start].questions[0].because: Proteins that will leave the cell are built on the rough ER, so the marked ones turn up there first. After 3 minutes the trip has only begun.
+T [2:start].questions[0].hint: Which stop do the building blocks go to?
+A [2:start].questions[0].again.q: You mark new proteins for 3 minutes, wait 7 minutes more and then look. How far have the marks come?
+A [2:start].questions[0].again.options[0]: Into the nucleus
+A [2:start].questions[0].again.options[1]: No further than the rough ER
+A [2:start].questions[0].again.options[2]*: To the small vesicles by the Golgi
+A [2:start].questions[0].again.options[3]: To the full vesicles near the exit
+T [2:start].questions[0].again.why[0]: The way out does not lead through the nucleus. It holds the DNA with the recipes.
+T [2:start].questions[0].again.why[1]: That was so after 3 minutes. Since then many have moved on.
+T [2:start].questions[0].again.why[3]: They will get there, but the first ones need about an hour.
+T [2:start].questions[0].again.because: After about 10 minutes the marks were most crowded in the small vesicles by the Golgi. Many had left the rough ER by then, but none was packed yet.
+# [3:marks]: steps | Follow one marked batch
+T [3:marks].summary: Go along with it, from the first minutes to the exit.
+A [3:marks].ask[0]: How do you see where a radioactive mark is inside a cell?
+T [3:marks].items[0].text: For 3 minutes, give a cell building blocks with a mark.
+T [3:marks].items[0].why: The mark is radioactive, so it can be found again. Three minutes mark one batch. Ribosomes on the rough ER are building it now.
+T [3:marks].items[1].text: By about 10 minutes many marks are in small vesicles.
+T [3:marks].items[1].why: Vesicles from the ER carry them along threads to the Golgi. How proteins then cross its stack of sacs is still argued about.
+T [3:marks].items[2].text: By 40 minutes the Golgi is filling big vesicles with the marked proteins.
+T [3:marks].items[2].mistake: “The Golgi makes proteins.” They arrive already built. It changes, sorts and packs them.
+T [3:marks].items[3].text: After about an hour the first ones sit in full vesicles.
+T [3:marks].items[3].why: They are packed now, and wait near the membrane for a signal.
+T [3:marks].items[3].image.caption: A slice of real pancreas cells. Black balls: full vesicles. Wavy lines: rough ER. The big patchy oval: a nucleus.
+- [3:marks].items[3].image.alt: A grey microscope picture. A big patchy oval fills the middle, fine wavy lines run around it, and round black balls lie along the right edge.
+T [3:marks].items[4].text: Then a meal comes, and the proteins go out.
+T [3:marks].items[4].why: A signal comes from the gut. The vesicles join the membrane and open to the outside.
+# [4:break]: quiz | What would you see?
+T [4:break].summary: Predict a cell after a meal, and a cell with a broken step.
+A [4:break].questions[0].q: Before a meal, a rat’s pancreas cell held about 450 full vesicles. How many were left after it?
+A [4:break].questions[0].options[0]: None: they’ve all gone
+A [4:break].questions[0].options[1]*: About 190: over half gone
+A [4:break].questions[0].options[2]: About 450: all replaced
+A [4:break].questions[0].options[3]: About 600: a meal adds more
+T [4:break].questions[0].why[0]: You are right that a meal calls them out. But the cell keeps a good part of its store.
+T [4:break].questions[0].why[2]: It is true that the cell keeps packing new ones. But a meal calls them out faster than the cell can replace them.
+T [4:break].questions[0].why[3]: Eating does set the pancreas to work. But the signal lets full vesicles out, so there are fewer of them.
+T [4:break].questions[0].because: Before a meal, a rat’s pancreas cell held about 450 full vesicles, and after it about 190. The others had joined the membrane and let their proteins out. One meal does not empty the cell.
+T [4:break].questions[0].hint: The signal lets full vesicles out. Would the cell send off its whole store at once?
+A [4:break].questions[0].again.q: A rat has not eaten for many hours. What do you see in its pancreas cells?
+A [4:break].questions[0].again.options[0]: Hardly any full vesicles
+A [4:break].questions[0].again.options[1]: A pile in the nucleus
+A [4:break].questions[0].again.options[2]: A pile in the rough ER
+A [4:break].questions[0].again.options[3]*: Many full vesicles
+T [4:break].questions[0].again.why[0]: That would fit if they left as soon as they were packed. But without a meal hardly anything calls them out.
+T [4:break].questions[0].again.why[1]: The nucleus holds the DNA with the recipes. The proteins are not built there.
+T [4:break].questions[0].again.why[2]: There would be a pile if the way out of the ER were broken. Here every step works.
+T [4:break].questions[0].again.because: The cell packs its proteins and keeps them. Without a meal the signal stays away, so the full vesicles wait near the exit.
+A [4:break].questions[1].q: Now break one step. Yeast, the one-celled fungus in bread dough, has the same stops as your cells. Some yeast has a fault in one gene, a recipe in its DNA. While it is cool, all is fine. When it gets warm, the full vesicles can’t join the membrane. Where do the new proteins end up then?
+A [4:break].questions[1].options[0]: Nowhere: the building stops
+A [4:break].questions[1].options[1]: Spread along the whole way
+A [4:break].questions[1].options[2]: In the Golgi, not yet packed
+A [4:break].questions[1].options[3]*: In vesicles, more and more
+T [4:break].questions[1].why[0]: That would make sense. But only the last step has a fault, and the ribosomes go on building.
+T [4:break].questions[1].why[1]: Cars in a traffic jam back up like that. But here every stop before the fault still works and passes its proteins on.
+T [4:break].questions[1].why[2]: The Golgi has no fault. It still sorts the proteins, packs them and sends them on.
+T [4:break].questions[1].because: When one step breaks, the stops before it still work. So the proteins get as far as they can, and pile up right before the broken step. Yeast cells whose vesicles can’t join the membrane get crammed with vesicles. So find the pile, then suspect the step after it.
+T [4:break].questions[1].hint: Only the last step has a fault. How far can a new protein still get?
+A [4:break].questions[1].again.q: In other yeast cells the small vesicles leave the rough ER, but they can’t join the Golgi. Where do the new proteins pile up?
+A [4:break].questions[1].again.options[0]: In the rough ER
+A [4:break].questions[1].again.options[1]*: In the small vesicles
+A [4:break].questions[1].again.options[2]: In the Golgi
+A [4:break].questions[1].again.options[3]: In the full vesicles
+T [4:break].questions[1].again.why[0]: The way out of the ER is open here, so the proteins leave it.
+T [4:break].questions[1].again.why[2]: A vesicle has to join the Golgi to hand its proteins over, and that is the step with the fault.
+T [4:break].questions[1].again.why[3]: The Golgi packs those, and here nothing new reaches the Golgi.
+T [4:break].questions[1].again.because: The pile sits right before the broken step, here in the small vesicles between the ER and the Golgi. Yeast with a fault in the gene SEC17 or SEC18 looks like this.
+A [4:break].questions[2].q: Each of these three cells has one broken step. Striped means stuffed with proteins. Which step has broken in each cell?
+T [4:break].questions[2].because: Find the pile first. In these cells the step that should come right after it is the broken one, and nothing new reaches the stops beyond it.
+# [5:three]: diagram | How the broken steps were found
+T [5:three].summary: What broken yeast cells told scientists.
+A [5:three].ask[0]: How do you find one broken yeast cell among thousands?
+T [5:three].text: Each cell is named after the step that broke. Randy Schekman’s team searched for yeast cells that no longer sent their proteins out, and found 23 genes that keep the proteins moving. They sorted the broken cells as you just did, by where the pile sits: in the ER, in the Golgi or in vesicles. Schekman shared the Nobel Prize for it in 2013.
+- [5:three].labels: nucleus | ER | Golgi | full vesicles | joining the membrane | leaving the ER | leaving the Golgi
+# [6:cases]: quiz | Read a cell you have never seen
+T [6:cases].summary: Try the rule on new cells, and see where it stops.
+A [6:cases].questions[0].q: It is early, and you have not had breakfast. One of your pancreas cells is crowded with full vesicles close to the membrane, and nothing comes out. Which step has broken?
+A [6:cases].questions[0].options[0]*: Nothing, as far as you can tell
+A [6:cases].questions[0].options[1]: Building the proteins
+A [6:cases].questions[0].options[2]: Leaving the Golgi
+A [6:cases].questions[0].options[3]: Joining the membrane
+T [6:cases].questions[0].why[1]: The vesicles are full of finished proteins. So they were built.
+T [6:cases].questions[0].why[2]: The Golgi packed these vesicles and they have left it. That step works.
+T [6:cases].questions[0].why[3]: With a break there it would look just like this. But think of the time of day. Has anything told these vesicles to go?
+T [6:cases].questions[0].because: Healthy pancreas cells store full vesicles and wait for the signal that a meal sends. Such a pile means a break only if nothing comes out even after the signal.
+T [6:cases].questions[0].hint: What do full vesicles in the pancreas wait for?
+A [6:cases].questions[0].again.q: An hour after lunch. The signal has come, and the pancreas cells next door have let proteins out. One cell got the signal too, but has let out nothing: not one of its full vesicles has opened. Which step has broken?
+A [6:cases].questions[0].again.options[0]: Nothing, as far as you can tell
+A [6:cases].questions[0].again.options[1]: Leaving the rough ER
+A [6:cases].questions[0].again.options[2]: Leaving the Golgi
+A [6:cases].questions[0].again.options[3]*: Joining the membrane
+T [6:cases].questions[0].again.why[0]: Before a meal you could say so. But here the signal has come, and not one vesicle has opened.
+T [6:cases].questions[0].again.why[1]: Then the pile would be in the ER, far from the membrane.
+T [6:cases].questions[0].again.why[2]: The Golgi packed these vesicles and they have left it. That step works.
+T [6:cases].questions[0].again.because: The signal has come and the full vesicles are in place, yet they stay shut. So suspect the step after the pile: joining the membrane.
+A [6:cases].questions[1].q: A real case: a rare illness in which the soft gaps between a child’s skull bones close late. The skin cells build collagen, a protein that skin and bone need, and the fault is not in the recipe for collagen. But far too little gets out, and collagen fills a swollen rough ER. Which step has broken?
+A [6:cases].questions[1].options[0]: Building in the rough ER
+A [6:cases].questions[1].options[1]*: Leaving the rough ER
+A [6:cases].questions[1].options[2]: Packing in the Golgi
+A [6:cases].questions[1].options[3]: Joining the membrane
+T [6:cases].questions[1].why[0]: The pile is there, so this is tempting. But the collagen was built: it fills the ER. That step works.
+T [6:cases].questions[1].why[2]: The Golgi can only pack what reaches it. Look at where the pile is.
+T [6:cases].questions[1].why[3]: Then full vesicles would crowd at the membrane. Here the pile is much earlier on the way.
+T [6:cases].questions[1].because: The pile is in the ER, so suspect the step after it: leaving the ER in small vesicles. And it fits: these children have a fault in the gene SEC23A, which helps to make those vesicles. Yeast has a gene like it, found in Schekman’s search. But take care: a full ER can have another cause. In some kinds of brittle bone disease the collagen itself is badly folded, and the ER holds it back.
+T [6:cases].questions[1].hint: Where is the pile? What should happen to those proteins next?
+A [6:cases].questions[1].again.q: One of Schekman’s yeast cells no longer sends its proteins out. Its Golgi is crammed with them, and there are hardly any full vesicles. Which step has broken?
+A [6:cases].questions[1].again.options[0]: Leaving the rough ER
+A [6:cases].questions[1].again.options[1]: Joining the Golgi
+A [6:cases].questions[1].again.options[2]*: Leaving the Golgi
+A [6:cases].questions[1].again.options[3]: Joining the membrane
+T [6:cases].questions[1].again.why[0]: Then the pile would be in the ER, and hardly anything new would reach the Golgi.
+T [6:cases].questions[1].again.why[1]: Then the pile would be in the small vesicles in front of the Golgi. These proteins are inside it already.
+T [6:cases].questions[1].again.why[3]: Then full vesicles would crowd at the membrane. Here there are hardly any.
+T [6:cases].questions[1].again.because: The pile is in the Golgi, and the next stop is almost empty. So suspect the step between them: leaving the Golgi. It is one of the three kinds of broken cells in that search.

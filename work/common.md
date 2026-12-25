@@ -1,0 +1,14 @@
+# Rules for the builds of 25 December ("weak spots" and the new features)
+
+Repo /home/user/visualize-mcp (npm `visualize-mcp`, the "learn" MCP server). The newest page is on `claude/rh-next` ; track "page" is changing it right now (the list of steps, the wider card, names in the 3D picture: `lesson.html`, `lesson.js`, `rigview.js`), and track "words" the wording rules (`learn.js`, `docs/lesson-format.md`, `asks.js`, `docs/examples/`, on `claude/rh-eli5`). Stay out of what they own, keep changes close together, move and reformat nothing.
+
+- Own worktree and branch, as your task names them: `cd /home/user/visualize-mcp && git fetch -q origin claude/rh-next <branch> && git worktree add -B <branch> /home/user/wt/<key> origin/<branch> && ln -s /home/user/visualize-mcp/node_modules /home/user/wt/<key>/node_modules` (a branch that is not on origin yet starts from `origin/claude/rh-next`). If the worktree exists, go on in it. No npm install. The tracks are joined afterwards by somebody else: don't merge another track's branch.
+- Read first: `docs/design/system.md`, `docs/HANDOFF.md`, `docs/lesson-format.md`, `join-notes.md`, `wishes.md` and `eli5.md` (what teaches is written for a five-year-old, what asks stays at the course's level), `redesign-common.md` "How to build" and `redesign-wave2.md` (suites). `briefs/` and `next/` are in /home/user/work/.
+- **The list of tools:** `teach`'s entry may have 47,000 letters and has 46,996 (`node entry.mjs <worktree>`). Three branches change it at once, so yours must end **no longer than it began**: what you add, you take out somewhere of your own part, by saying it shorter, not by losing a rule.
+- Colours, sizes and gaps come from the tokens. Copy patterns from the clean parts. Fix timing at the cause. No comment that excuses a workaround. Words short and plain.
+- Lessons made before must still work: every new field may be left out; `docs/examples/*` and `/home/user/work/lessons/*/lesson.json` still pass and look right.
+- Tests for what is new, each seen to fail without it. No check gets weaker.
+- Four processors shared by the other tracks: page test files one at a time; the full page suite once, on your last commit, through `bash /home/user/work/suite.sh npm run -s test:host > /home/user/work/logs/<name>-<commit>.txt 2>&1` in the background; browser pictures through `slot.sh`. Quick suites: `npm test`, `npm run -s test:python`, `npm run -s build:worker && npm run -s test:worker`, `node site/tools/check.mjs`.
+- Open your pictures and judge them as a student: 390, 620, 717, 1280; light and dark.
+- Commit with `git -c user.name=Claude -c user.email=noreply@anthropic.com commit`, ending with the two trailer lines the last commits have; push the branch. No pull request, no merge into `main`, `claude/real-host` or `claude/rh-next`, no deploy, no npm, no version bump. No personal details of the owner anywhere.
+- Say plainly what you did not check, and what only real Claude can show.

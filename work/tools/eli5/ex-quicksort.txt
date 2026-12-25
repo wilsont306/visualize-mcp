@@ -1,0 +1,68 @@
+A topic: Quicksort, with a last-item pivot
+A goal: Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.
+T keyPoints[0]: Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place, and each side is sorted the same way.
+T keyPoints[1]: On a list already in order the last item is always the largest, so each split compares every item left and takes out only the pivot.
+T keyPoints[2]: That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible.
+# [0:idea]: note | Partition around a pivot
+T [0:idea].summary: Smaller ones go left of the last item.
+A [0:idea].ask[0]: Why does the pivot end up in its final place?
+A [0:idea].ask[1]: What happens to items equal to the pivot?
+T [0:idea].text: Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them. The pivot is now in its final place. Then partition each side the same way. Taking the last item as the pivot is called Lomuto partitioning.
+# [1:run]: algorithm | Watch each pivot land in place
+T [1:run].summary: See 8 numbers sorted, move by move.
+A [1:run].ask[0]: What does `i` keep track of during a partition?
+# [2:check]: quiz | Sorted input: how many comparisons?
+T [2:check].summary: Guess first, then see why.
+A [2:check].ask[0]: Why does a sorted list make every split lopsided?
+A [2:check].ask[1]: How often does a real list arrive already sorted?
+A [2:check].questions[0].q: Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93): how many comparisons does Lomuto quicksort make?
+A [2:check].questions[0].options[0]: 8
+A [2:check].questions[0].options[1]: 17
+A [2:check].questions[0].options[2]*: 28
+A [2:check].questions[0].options[3]: 64
+T [2:check].questions[0].why[0]: The first partition alone makes 7 comparisons, one with each of the other items, and more partitions follow.
+T [2:check].questions[0].why[1]: 17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.
+T [2:check].questions[0].why[3]: That is 8 × 8: as if all 8 items were compared each time. The range gets shorter after each partition.
+T [2:check].questions[0].because: In order, the last item is always the largest, so each partition compares every other item with it and peels off only the pivot: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.
+T [2:check].questions[0].hint: The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?
+A [2:check].questions[0].again.q: Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?
+A [2:check].questions[0].again.options[0]: 10
+A [2:check].questions[0].again.options[1]*: 45
+A [2:check].questions[0].again.options[2]: 55
+A [2:check].questions[0].again.options[3]: 100
+T [2:check].questions[0].again.why[0]: The first partition alone makes 9 comparisons, one with each of the other items, and more partitions follow.
+T [2:check].questions[0].again.why[2]: That counts the pivot too, but a pivot is not compared with itself.
+T [2:check].questions[0].again.why[3]: That is 10 × 10: as if all 10 items were compared each time. The range gets shorter after each partition.
+T [2:check].questions[0].again.because: Each pivot is the largest item left, so each partition compares all the others with it and peels off only the pivot: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.
+T [2:check].questions[0].again.hint: The first partition compares the pivot with the other 9. How many are left for the next one?
+# [3:vs]: compare | A random pivot avoids the slow case
+T [3:vs].summary: Two ways to choose, side by side.
+A [3:vs].ask[0]: Can a random pivot still hit the slow case?
+A [3:vs].ask[1]: What does O(n log n) mean in plain words?
+- [3:vs].columns: Quicksort (last-item pivot) | Quicksort (random pivot)
+- [3:vs].rows[0].aspect: Average time
+T [3:vs].rows[0].cells[0]: O(n log n)
+T [3:vs].rows[0].cells[1]: O(n log n)
+- [3:vs].rows[1].aspect: Already sorted input
+T [3:vs].rows[1].cells[0]: O(n²): every partition is lopsided
+T [3:vs].rows[1].cells[1]: O(n log n) expected
+# [4:practice]: practice | Count the cost of a sorted list
+T [4:practice].summary: Two problems to work out by hand.
+A [4:practice].problems[0].q: Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a pivot does it make?
+A [4:practice].problems[0].answer: 15 
+T [4:practice].problems[0].hint: Each partition compares every other item in its range with the pivot, and peels off only the pivot.
+T [4:practice].problems[0].solution[0]: Partition of 6 items: 5 comparisons; the pivot 12 stays at the end.
+T [4:practice].problems[0].solution[1]: Then 5 items: 4; then 4: 3; then 3: 2; then 2: 1.
+T [4:practice].problems[0].solution[2]: 5 + 4 + 3 + 2 + 1 = 15.
+A [4:practice].problems[0].again.q: Lomuto quicksort sorts [5, 10, 15, 20, 25, 30, 35], which is already in order. How many comparisons with a pivot does it make?
+A [4:practice].problems[0].again.answer: 21 
+T [4:practice].problems[0].again.hint: Each partition compares every other item in its range with the pivot, and peels off only the pivot.
+T [4:practice].problems[0].again.solution[0]: Partition of 7 items: 6 comparisons; the pivot 35 stays at the end.
+T [4:practice].problems[0].again.solution[1]: Then 6 items: 5; then 4, 3, 2 and 1.
+T [4:practice].problems[0].again.solution[2]: 6 + 5 + 4 + 3 + 2 + 1 = 21.
+A [4:practice].problems[1].q: Lomuto quicksort sorts 1,000 numbers that are already in order. At each split, how many numbers end up to the right of the pivot?
+A [4:practice].problems[1].accept: none | 0 | zero | no numbers | 0 numbers | nothing | none of them
+T [4:practice].problems[1].hint: In a range that is already in order, which number is the last one?
+T [4:practice].problems[1].solution[0]: In a range already in order, the last number is the largest.
+T [4:practice].problems[1].solution[1]: No number is bigger than the pivot, so none goes to its right.
+T [4:practice].problems[1].solution[2]: Each split removes only the pivot: that is why a sorted list is the slowest case.

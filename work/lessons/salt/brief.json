@@ -1,0 +1,270 @@
+{
+  "topic": "Why salt dissolves in water",
+  "kind": "concept",
+  "summary": "Salt is a stack of plus and minus ions. A liquid takes it apart only if its molecules have charged ends that can hold those ions, as the O–H arms of water do. Carbon chains, as in oil and petrol, hold nothing. So the more O–H arms and the less carbon a molecule has, the more salt the liquid can dissolve. Holding the ions pays back nearly all the energy it costs to pull them out of the crystal.",
+  "sources": [
+    {
+      "id": 1,
+      "title": "OpenStax, Chemistry 2e, 7.6: Molecular Structure and Polarity",
+      "url": "https://openstax.org/books/chemistry-2e/pages/7-6-molecular-structure-and-polarity",
+      "type": "book",
+      "note": "Why water has a minus end and plus ends, and carbon with hydrogen hardly any."
+    },
+    {
+      "id": 2,
+      "title": "OpenStax, Chemistry 2e, 11.2: Electrolytes",
+      "url": "https://openstax.org/books/chemistry-2e/pages/11-2-electrolytes",
+      "type": "book",
+      "note": "How the two ends of water take a salt crystal apart, ion by ion."
+    },
+    {
+      "id": 3,
+      "title": "OpenStax, Chemistry 2e, 11.1: The Dissolution Process",
+      "url": "https://openstax.org/books/chemistry-2e/pages/11-1-the-dissolution-process",
+      "type": "book",
+      "note": "What dissolving costs and gives back, why it happens all the same, what stirring does, and why coral stays solid."
+    },
+    {
+      "id": 4,
+      "title": "OpenStax, Chemistry 2e, 7.1: Ionic Bonding",
+      "url": "https://openstax.org/books/chemistry-2e/pages/7-1-ionic-bonding",
+      "type": "book",
+      "note": "Each ion in the crystal has six neighbours, there are no salt molecules, and what it costs to pull the crystal apart."
+    },
+    {
+      "id": 5,
+      "title": "OpenStax, Chemistry 2e, 2.6: Ionic and Molecular Compounds",
+      "url": "https://openstax.org/books/chemistry-2e/pages/2-6-ionic-and-molecular-compounds",
+      "type": "book",
+      "note": "What ions and molecules are. Salt melts at 801 °C."
+    },
+    {
+      "id": 6,
+      "title": "OpenStax, Chemistry 2e, 11.3: Solubility",
+      "url": "https://openstax.org/books/chemistry-2e/pages/11-3-solubility",
+      "type": "book",
+      "note": "Every liquid has a limit, however long you stir. Oil and petrol have no charged ends."
+    },
+    {
+      "id": 7,
+      "title": "OpenStax, Chemistry 2e, Answer Key, Chapter 11",
+      "url": "https://openstax.org/books/chemistry-2e/pages/chapter-11",
+      "type": "book",
+      "note": "Why the ions of salt stay where they are in hexane, a liquid of plain carbon chains."
+    },
+    {
+      "id": 8,
+      "title": "OpenStax, Chemistry 2e, Chapter 5 Exercises",
+      "url": "https://openstax.org/books/chemistry-2e/pages/5-exercises",
+      "type": "book",
+      "note": "Measured: calcium chloride warms the water it dissolves in."
+    },
+    {
+      "id": 9,
+      "title": "OpenStax, Chemistry 2e, Appendix G: Standard Thermodynamic Properties for Selected Substances",
+      "url": "https://openstax.org/books/chemistry-2e/pages/g-standard-thermodynamic-properties-for-selected-substances",
+      "type": "book",
+      "note": "The energy of solid salt and of its ions in water. The difference is the bit that is missing at the end."
+    },
+    {
+      "id": 10,
+      "title": "OpenStax, Chemistry 2e, 20.1: Hydrocarbons",
+      "url": "https://openstax.org/books/chemistry-2e/pages/20-1-hydrocarbons",
+      "type": "book",
+      "note": "Petrol (gasoline) is a mix of carbon chains with five to nine carbons. In a zigzag line every bend is a carbon."
+    },
+    {
+      "id": 11,
+      "title": "OpenStax, Chemistry 2e, 20.2: Alcohols and Ethers",
+      "url": "https://openstax.org/books/chemistry-2e/pages/20-2-alcohols-and-ethers",
+      "type": "book",
+      "note": "The molecules of the alcohols and of glycerine, with one and with three O‑H arms."
+    },
+    {
+      "id": 12,
+      "title": "OpenStax, Chemistry 2e, 20.3: Aldehydes, Ketones, Carboxylic Acids, and Esters",
+      "url": "https://openstax.org/books/chemistry-2e/pages/20-3-aldehydes-ketones-carboxylic-acids-and-esters",
+      "type": "book",
+      "note": "Vinegar is 3 to 6% acid. Oils are glycerine joined to acids with long carbon chains."
+    },
+    {
+      "id": 13,
+      "title": "OpenStax, Organic Chemistry, Chapter 17: Alcohols and Phenols, Why This Chapter?",
+      "url": "https://openstax.org/books/organic-chemistry/pages/17-why-this-chapter",
+      "type": "book",
+      "note": "Where wood alcohol has its name from, and how poisonous it is."
+    },
+    {
+      "id": 14,
+      "title": "OpenStax, Organic Chemistry, 27.1: Waxes, Fats, and Oils",
+      "url": "https://openstax.org/books/organic-chemistry/pages/27-1-waxes-fats-and-oils",
+      "type": "book",
+      "note": "A molecule of vegetable oil is glycerine joined to three fatty acids, chains of mostly 12 to 20 carbons."
+    },
+    {
+      "id": 15,
+      "title": "PhET, University of Colorado Boulder: Molecule Polarity, model description",
+      "url": "https://raw.githubusercontent.com/phetsims/molecule-polarity/main/doc/model.md",
+      "type": "docs",
+      "note": "The rules behind their simulation: the atom that pulls harder on electrons gets the minus charge. How hard oxygen, carbon and hydrogen pull."
+    },
+    {
+      "id": 16,
+      "title": "Seidell, Solubilities of Inorganic and Organic Substances, 2nd edition, 1919, page 640: sodium chloride in water",
+      "url": "https://commons.wikimedia.org/w/index.php?title=File:Solubilities_of_inorganic_and_organic_compounds;_a_compilation_of_quantitative_solubility_data_from_the_periodical_literature_(IA_solubilinorganic00seidrich).pdf&page=668",
+      "type": "book",
+      "note": "Measured amounts: 100 g of water can dissolve 36 g of salt at 25 °C."
+    },
+    {
+      "id": 17,
+      "title": "Seidell, Solubilities of Inorganic and Organic Substances, 2nd edition, 1919, page 648: sodium chloride in alcohols and glycerine",
+      "url": "https://commons.wikimedia.org/w/index.php?title=File:Solubilities_of_inorganic_and_organic_compounds;_a_compilation_of_quantitative_solubility_data_from_the_periodical_literature_(IA_solubilinorganic00seidrich).pdf&page=676",
+      "type": "book",
+      "note": "Measured amounts at 25 °C: four alcohols (Turner and Bissett, 1913) and glycerine (Herz and Knoch, 1905)."
+    },
+    {
+      "id": 18,
+      "title": "Comey, A Dictionary of Chemical Solubilities: Inorganic, 1896, page 376: sodium chloride",
+      "url": "https://commons.wikimedia.org/w/index.php?title=File:A_dictionary_of_chemical_solubilities-_inorganic_(IA_chemicalsolu00comerich).pdf&page=400",
+      "type": "book",
+      "note": "Measured by Rüdorff: 36 parts of salt in 100 parts of water at 12.6 °C make it 2.5 °C colder."
+    },
+    {
+      "id": 19,
+      "title": "The Pharmacopoeia of the United States of America, 5th revision, 1873, page 32: glycerin",
+      "url": "https://commons.wikimedia.org/w/index.php?title=File:The_pharmacopoeia_of_the_United_States_of_America_-_by_authority_of_the_National_Convention_for_Revising_the_Pharmacopoeia,_held_at_Washington,_A.D._1870_(IA_pharmacopoeiaofu00phil).pdf&page=62",
+      "type": "book",
+      "note": "Glycerine is a clear, sweet liquid like syrup."
+    }
+  ],
+  "facts": [
+    {
+      "text": "An ion is an atom or group of atoms that carries a charge. Table salt is a regular stack of sodium ions (plus) and chloride ions (minus), held together because opposite charges attract. Inside the crystal each ion has six neighbours of the other kind. No single sodium belongs to a single chloride, so there is no salt molecule.",
+      "sources": [4, 5]
+    },
+    {
+      "text": "Without water, salt has to be heated to 801 °C before it melts.",
+      "sources": [5]
+    },
+    {
+      "text": "Of two atoms that share electrons, the one that pulls harder gets a small minus charge and the other a small plus charge. PhET's model works with a pull of 3.44 for oxygen, 2.55 for carbon and 2.20 for hydrogen.",
+      "sources": [1, 15]
+    },
+    {
+      "text": "In a water molecule the shared electrons are pulled towards the oxygen, so oxygen is a little negative and the two hydrogens a little positive. The molecule is bent, at 104.5°, so the two pulls do not cancel.",
+      "sources": [1, 15]
+    },
+    {
+      "text": "Carbon and hydrogen differ only a little in how hard they pull on electrons. A charged object attracts molecules with a plus and a minus end, and does not attract molecules without them.",
+      "sources": [1, 15]
+    },
+    {
+      "text": "The hydrogen ends of water are attracted to the chloride ions at the surface of the solid, and the oxygen ends to the positive ions. Water molecules surround single ions, weaken the pull between them and let them move off. This is a physical change.",
+      "sources": [2]
+    },
+    {
+      "text": "The ions of salt are held strongly by water. Hexane, whose molecules are carbon chains without charged ends, does not interact with the ions of a salt crystal to speak of.",
+      "sources": [7]
+    },
+    {
+      "text": "Oil and petrol are liquids whose molecules have no charged ends (nonpolar).",
+      "sources": [6]
+    },
+    {
+      "text": "Sugar is built of molecules, not ions. It dissolves in water as well: its molecules spread out one by one among the molecules of water.",
+      "sources": [3]
+    },
+    {
+      "text": "Stirring speeds dissolving up, but it is not what makes a solid dissolve. Every solution has a limit, and no matter how long you stir, what is over the limit stays undissolved.",
+      "sources": [3, 6]
+    },
+    {
+      "text": "Dissolving takes energy to pull the ions apart and gives energy back when the liquid grips them. For table salt the two almost cancel: 769 kJ per mole to take the crystal apart, and 3.9 kJ per mole missing in the end (sodium ions −240.1, chloride ions −167.2, solid salt −411.2). So more than 99 parts in 100 come back, and the water ends a little colder.",
+      "sources": [3, 4, 9]
+    },
+    {
+      "text": "Measured: 36 parts of salt mixed with 100 parts of water at 12.6 °C lower the temperature by 2.5 °C. The warmer the water, the less heat is taken up; at 100 °C none is.",
+      "sources": [18]
+    },
+    {
+      "text": "Some solids dissolve although more energy goes in than comes back. They do it because their particles end up spread through the whole liquid. Others give off heat: 3.0 g of calcium chloride took 150 g of water from 22.4 to 25.8 °C.",
+      "sources": [3, 8]
+    },
+    {
+      "text": "The rule has an end. Water cannot take every ionic solid apart: in calcium carbonate, the main part of coral reefs, the ions hold each other too strongly and it hardly dissolves.",
+      "sources": [3]
+    },
+    {
+      "text": "Measured at 25 °C: 100 g of water can dissolve 36 g of salt.",
+      "sources": [16]
+    },
+    {
+      "text": "Measured at 25 °C, all with one O–H group: 100 g of methyl alcohol (1 carbon) can dissolve 1.31 g of salt, ethyl alcohol (2 carbons) 0.065 g, propyl alcohol (3 carbons) 0.012 g, amyl alcohol (5 carbons) 0.002 g. The second carbon alone makes it twenty times less.",
+      "sources": [17]
+    },
+    {
+      "text": "Measured at 25 °C: glycerine full of salt holds 9.78 g of it in 100 cubic centimetres, which weigh 129.64 g. That is about 8 g of salt to 100 g of glycerine.",
+      "sources": [17]
+    },
+    {
+      "text": "Methyl alcohol, called wood alcohol because it was once made by heating wood, has one carbon and one O–H group. It is poisonous: 15 mL can cause blindness.",
+      "sources": [13]
+    },
+    {
+      "text": "Ethyl alcohol, the alcohol in wine and beer, has two carbons and one O–H group. Glycerine, a solvent for cosmetics and medicines, has three carbons and three O–H groups.",
+      "sources": [11]
+    },
+    {
+      "text": "Glycerine is a colourless liquid like syrup, with a sweet taste.",
+      "sources": [19]
+    },
+    {
+      "text": "Cooking oils such as olive oil are glycerine whose three O–H groups are each joined to a fatty acid, an acid with a long unbranched carbon chain, mostly of 12 to 20 carbons.",
+      "sources": [12, 14]
+    },
+    {
+      "text": "Oils are esters: the oxygen that was bonded to a hydrogen is bonded to the first carbon of the chain instead. This carbon holds one more oxygen, by a double bond.",
+      "sources": [12, 14]
+    },
+    {
+      "text": "A carbon chain is often drawn as a zigzag line. There is a carbon at every bend and at every end of the line, and the hydrogens on the carbons are left out.",
+      "sources": [10]
+    },
+    {
+      "text": "Neither handbook of measured solubilities used here (Comey 1896, Seidell 1919) gives a number for table salt in an oil. That oil takes next to none follows from its molecules, not from a measurement cited here.",
+      "sources": [6, 7, 17, 18]
+    },
+    {
+      "text": "Petrol is a mixture of carbon and hydrogen chains with five to nine carbon atoms.",
+      "sources": [10]
+    },
+    {
+      "text": "Acetic acid makes up 3 to 6% of vinegar.",
+      "sources": [12]
+    }
+  ],
+  "misconceptions": [
+    {
+      "text": "Salt dissolves in oil as well, if you stir long enough.",
+      "sources": [3, 7]
+    },
+    {
+      "text": "Dissolving is the same as melting: the salt turns liquid and runs into the water.",
+      "sources": [2, 5]
+    },
+    {
+      "text": "Salt is made of NaCl molecules, and these float about in the water in pairs.",
+      "sources": [2, 4]
+    }
+  ],
+  "examples": [
+    {
+      "text": "Explain why the ions Na+ and Cl− are strongly solvated in water but not in hexane, a solvent composed of nonpolar molecules.",
+      "source": 7
+    },
+    {
+      "text": "Dissolving 3.0 g of CaCl2(s) in 150.0 g of water in a calorimeter at 22.4 °C causes the temperature to rise to 25.8 °C. What is the approximate amount of heat involved in the dissolution, assuming the specific heat of the resulting solution is 4.18 J/g °C? Is the reaction exothermic or endothermic?",
+      "source": 8
+    }
+  ]
+}

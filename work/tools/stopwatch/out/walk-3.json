@@ -1,0 +1,156 @@
+[
+ {
+  "name": "sn2",
+  "total": 1195.3333333333333,
+  "read": 674.3333333333333,
+  "do": 521,
+  "words": 2023,
+  "steps": [
+   {
+    "what": "opening",
+    "read": 54.666666666666664,
+    "do": 2.5,
+    "words": 164
+   },
+   {
+    "what": "quiz guess",
+    "read": 102.99999999999999,
+    "do": 70.5,
+    "words": 309
+   },
+   {
+    "what": "rig swap",
+    "read": 48,
+    "do": 58,
+    "words": 144
+   },
+   {
+    "what": "diagram paper",
+    "read": 30.666666666666664,
+    "do": 17.5,
+    "words": 92
+   },
+   {
+    "what": "quiz speed",
+    "read": 110.33333333333331,
+    "do": 85,
+    "words": 331
+   },
+   {
+    "what": "diagram behind",
+    "read": 20.333333333333332,
+    "do": 13.5,
+    "words": 61
+   },
+   {
+    "what": "quiz new",
+    "read": 164,
+    "do": 106.5,
+    "words": 492
+   },
+   {
+    "what": "diagram both",
+    "read": 33.666666666666664,
+    "do": 19.5,
+    "words": 101
+   },
+   {
+    "what": "speed-0-review",
+    "read": 47.33333333333333,
+    "do": 21.5,
+    "words": 142
+   },
+   {
+    "what": "new-1-review",
+    "read": 32.33333333333333,
+    "do": 21.5,
+    "words": 97
+   },
+   {
+    "what": "recap",
+    "read": 30,
+    "do": 105,
+    "words": 90
+   }
+  ],
+  "said": "",
+  "errors": []
+ },
+ {
+  "name": "salt",
+  "total": 1086.4666666666665,
+  "read": 606.6666666666665,
+  "do": 479.8,
+  "words": 1820,
+  "steps": [
+   {
+    "what": "opening",
+    "read": 50.33333333333333,
+    "do": 2.5,
+    "words": 151
+   },
+   {
+    "what": "quiz guess",
+    "read": 40.66666666666666,
+    "do": 21.5,
+    "words": 122
+   },
+   {
+    "what": "quiz name",
+    "read": 97,
+    "do": 85,
+    "words": 291
+   },
+   {
+    "what": "diagram ends",
+    "read": 29,
+    "do": 14.5,
+    "words": 87
+   },
+   {
+    "what": "quiz four",
+    "read": 95.99999999999999,
+    "do": 58.3,
+    "words": 288
+   },
+   {
+    "what": "quiz new",
+    "read": 93.66666666666666,
+    "do": 95.5,
+    "words": 281
+   },
+   {
+    "what": "diagram glycerine",
+    "read": 28.666666666666664,
+    "do": 11.5,
+    "words": 86
+   },
+   {
+    "what": "quiz last",
+    "read": 59,
+    "do": 21.5,
+    "words": 177
+   },
+   {
+    "what": "name-1-review",
+    "read": 46.33333333333333,
+    "do": 21.5,
+    "words": 139
+   },
+   {
+    "what": "new-0-review",
+    "read": 36.666666666666664,
+    "do": 43,
+    "words": 110
+   },
+   {
+    "what": "recap",
+    "read": 29.333333333333332,
+    "do": 105,
+    "words": 88
+   }
+  ],
+  "said": "",
+  "errors": []
+ }
+]

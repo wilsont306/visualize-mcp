@@ -1,0 +1,122 @@
+
+== /wt/next/docs/examples/balisong-y2k.json (English): 3
+- blocks[0].text: “The Y2K rollover (also called the thumb or zen rollover) is an opening where one handle rolls around your thumb and over your hand before you catch it.”
+    28 words
+- blocks[5].questions[1].because: “The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move.”
+    24 words
+- keyPoints[0]: “As you open, the bite handle rolls around your thumb, which stays still, and you catch it in your normal grip.”
+    21 words
+
+== /wt/next/docs/examples/quicksort.json (English): 5
+- blocks[0].text: “Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them.”
+    24 words | "partitioning" before what it is
+- blocks[2].questions[0].why[3]: “The range gets shorter after each partition.”
+    "range" before what it is
+- blocks[2].questions[0].because: “In order, the last item is always the largest, so each partition compares every other item with it and peels off only the pivot: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled.”
+    24 words
+- blocks[2].questions[0].again.because: “Each pivot is the largest item left, so each partition compares all the others with it and peels off only the pivot: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.”
+    22 words
+- keyPoints[1]: “On a list already in order the last item is always the largest, so each split compares every item left and takes out only the pivot.”
+    26 words
+
+== /wt/next/docs/examples/python-basics.json (English): 2
+- blocks[0].text: “Most beginner surprises come from three rules: counting starts at 0, the end of a slice or range is left out, and giving a list a second name does not copy it.”
+    25 words
+- blocks[1].text: “Counting starts at 0, so the third item, `'lime'` (shaded), is at index 2.”
+    "index" before what it is
+
+== /lessons/sn2/lesson.json (English): 5
+- lesson.image.caption: “A molecule is about to do the same.”
+    "molecule" before what it is
+- blocks[0].questions[0].because: “On its own side the bromine is in the way, and it is rich in electrons, just like hydroxide.”
+    "electrons" before what it is
+- blocks[0].questions[0].because: “There hydroxide’s pair of electrons can make a new bond.”
+    "bond" before what it is
+- blocks[6].text: “Chemists do use azide for such swaps, but leave it on paper: small azides can explode.”
+    "azide" before what it is
+- keyPoints[0]: “The newcomer’s pair of electrons comes in from behind while the old group leaves on the other side with its own pair.”
+    22 words
+
+== /lessons/cell/lesson.json (English): 5
+- blocks[1].text: “This is the order, from left to right: a protein has to be built before it can be carried, and packed before its vesicle can wait.”
+    "protein" before what it is
+- blocks[1].text: “Ribosomes, the small rings, build the proteins (solid dots) and make the ER look rough.”
+    "Ribosomes" before what it is
+- blocks[3].items[3].image.caption: “A slice of real pancreas cells.”
+    "pancreas" before what it is
+- blocks[4].questions[2].because: “In these cells the step that should come right after it is the broken one, and nothing new reaches the stops beyond it.”
+    23 words
+- blocks[5].text: “Randy Schekman’s team searched for yeast cells that no longer sent their proteins out, and found 23 genes that keep the proteins moving.”
+    23 words
+
+== /lessons/sort/lesson.json (English): 1
+- lesson.image.caption: “The IBM 077 of 1937 merged two sorted stacks of cards.”
+    "merged" before what it is
+
+== /lessons/area/lesson.json (English): 10
+- blocks[0].questions[0].why[2]: “A little more than half of it is under the curve, and that is already over a quarter of the whole box.”
+    22 words
+- blocks[0].questions[0].because: “A straight line from corner to corner would leave half the box under it, and this curve sags below that line.”
+    21 words
+- blocks[0].questions[0].again.why[3]: “But a straight line from corner to corner leaves half the box under it, and you can tell on which side of that line this curve runs.”
+    27 words
+- blocks[4].questions[0].why[0]: “But the area itself is one number, and you don’t have to finish before you can throw a wrong one out.”
+    21 words
+- blocks[4].questions[1].because: “If you always take the left side, you miss some going up and get too much going down, and nobody can say whether the sum is too small or too big.”
+    31 words
+- blocks[6].questions[1].why[1]: “But 230 comes from the left side of every slice, and while the bus speeds up that is the lower one.”
+    21 words
+- blocks[6].questions[1].why[3]: “But 230 comes from the left side of every slice, and while the bus slows down that is the higher one.”
+    21 words
+- keyPoints[0]: “In every slice, the curve’s lower side gives a sum that is too small and its higher side a sum that is too big.”
+    24 words
+- keyPoints[1]: “On a curve that only climbs, the gap between the sums is the whole climb times the width of one slice.”
+    21 words
+- keyPoints[3]: “The trap leaks where a curve turns round inside a slice, so put a cut at every top and every dip.”
+    21 words
+
+== /lessons/pyramid/lesson.json (English): 4
+- blocks[0].questions[0].hint: “An archaeologist who measured the room wrote that its ceiling stays up only because the stones stick and push against each other.”
+    22 words | "archaeologist" before what it is
+- blocks[0].questions[0].again.because: “In every one of the spaces Petrie found beams cracked across or pulled a few centimetres out of the wall, at the south side.”
+    24 words
+- blocks[6].questions[0].again.because: “The two slabs lead the weight of the wall above them down to their feet, into the stones on both sides of the gate.”
+    24 words
+- blocks[6].questions[1].why[2]: “But each would stick out 1.5 m with nothing under its end, and two ends in the air do not hold each other up.”
+    24 words
+
+== /lessons/salt/lesson.json (English): 3
+- blocks[0].questions[0].why[3]: “But more time only helps if something is happening to them.”
+    "happening" before what it is
+- blocks[1].questions[0].because: “The hydrogen ends are a little plus and hold chloride (−).”
+    "hydrogen" before what it is
+- blocks[2].text: “In the glass several crowd round each ion and carry it off, so the ions leave one by one, not in pairs.”
+    22 words
+
+== /improve/make/bowline/lesson.json (English): 6
+- blocks[0].text: “The tail (the end you tie with) must cross on top of the long end (the side that takes the pull), as in the drawing on the left.”
+    28 words
+- blocks[1].items[0].text: “Point the long end away from you and hold the tail, with about an arm's length of rope to work with.”
+    21 words
+- blocks[2].questions[0].because: “With the long end on top, the small loop cannot hold the tail, so you get a slip knot or no knot at all.”
+    24 words
+- blocks[2].questions[2].because: “The big loop closes the moment the tail comes up through the small loop, so the handle has to be in before that.”
+    23 words
+- blocks[2].questions[2].again.because: “Once the tail comes up through the small loop, the big loop is closed and nothing more can go inside it.”
+    21 words
+- blocks[4].text: “Hanging slack, it can shake loose, so leave a hand’s width of tail and check it again before you use it.”
+    21 words
+
+== /improve/make/joins/lesson.json (English): 2
+- blocks[0].text: “For each row on the left, it finds every row on the right that passes the `ON` test, and each match becomes one row of the result.”
+    27 words
+- blocks[6].problems[1].hint: “Then test the status of each one.”
+    "status" before what it is
+
+== /improve/make/tides/lesson.json (English): 3
+- blocks[1].questions[0].because: “It pulls Earth itself a little more, so the far water is left behind and piles up in a second bulge.”
+    21 words
+- blocks[1].questions[0].again.because: “The sea on the opposite side is pulled less than Earth is, so it is left behind in a bulge of its own.”
+    23 words
+- blocks[4].keyframes[2].caption: “12 h 25 min: high tide again.”
+    "min" before what it is

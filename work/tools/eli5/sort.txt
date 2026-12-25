@@ -1,0 +1,169 @@
+A topic: How a computer sorts a list
+A goal: Explain how merging sorts a list, and tell how many rounds it takes.
+T image.caption: The IBM 077 of 1937 merged two sorted stacks of cards. Holes in them stood for numbers and letters.
+- image.alt: A grey machine in a museum. Behind clear plastic: belts, gears and wires. A motor hangs below, a stack of cards stands at the top right.
+T keyPoints[0]: One number alone is always in order. Merge sort starts from single numbers and merges neighbours, round by round.
+T keyPoints[1]: Every round makes the sorted parts twice as long. So twice as many numbers need only one round more.
+T keyPoints[2]: A million shuffled numbers take 20 rounds and about 20 million comparisons. Comparing every pair would take 500 billion.
+T keyPoints[3]: There are other ways to sort. Merging needs room for a second list, and Python’s sort first looks for parts already in order.
+# [0:start]: quiz | Where does the order begin?
+T [0:start].summary: A guess before anything is explained
+A [0:start].questions[0].q: The machine in the photo merged two sorted stacks into one. Many programs sort by merging too. But in the list `6 3 9 4 7 1 8 2` neither half is in order, so the halves cannot be merged yet. What does the computer do first?
+A [0:start].questions[0].options[0]: Sort each half in some other way, then merge the two
+A [0:start].questions[0].options[1]: Pick out the smallest number, then the next smallest
+A [0:start].questions[0].options[2]*: Cut the list up until every part is a single number
+A [0:start].questions[0].options[3]: Cut the list in two, so that each half is in order
+T [0:start].questions[0].why[0]: Merging the two halves at the end is right. But then most of the work, sorting each half, is still to be done. Many programs do use another way, but only for very short parts.
+T [0:start].questions[0].why[1]: That does sort a list, and it has a name: selection sort. But it searches everything that is left for each number, and it merges nothing.
+T [0:start].questions[0].why[3]: Cutting is right. But look at the left half, `6 3 9 4`: it is as shuffled as before.
+T [0:start].questions[0].because: One number alone is always in order: nothing in it can be in the wrong place. So the single numbers are the first sorted parts. Merging joins them into longer parts, with the help of a second list. This is merge sort. Programmers call the list an array.
+T [0:start].questions[0].hint: How short must a part be, so that it is in order whatever the numbers are?
+A [0:start].questions[0].again.q: Merge sort has cut the list `5 2 8 3` into four single numbers. Nothing has been compared yet. How many of the four parts are in order?
+A [0:start].questions[0].again.options[0]: None of them
+A [0:start].questions[0].again.options[1]: Only the part with the 2
+A [0:start].questions[0].again.options[2]*: All four parts
+T [0:start].questions[0].again.why[0]: Nothing has been compared, that is true. But look inside one part: what could be in the wrong place there?
+T [0:start].questions[0].again.why[1]: The 2 is the smallest, so it will end up in front. But the question is about each part on its own.
+T [0:start].questions[0].again.because: A part with one number has nothing that could be in the wrong place. So all four are in order, and merging can start.
+# [1:run]: algorithm | Follow the 2: how many merges does it go through?
+T [1:run].summary: Press Play and watch the last bar
+A [1:run].ask[0]: What happens when two numbers are the same?
+# [2:rounds]: quiz | Merging in rounds
+T [2:rounds].summary: From your count to what one round does
+A [2:rounds].questions[0].q: Did a number show twice, or go missing for a moment? In the run every merged part is put together in a second list, which is not drawn, and then copied back number by number. Now your count: how many merges did the 2 go through?
+A [2:rounds].questions[0].options[0]: 2 merges
+A [2:rounds].questions[0].options[1]*: 3 merges
+A [2:rounds].questions[0].options[2]: 4 merges
+A [2:rounds].questions[0].options[3]: 7 merges
+T [2:rounds].questions[0].why[0]: You saw two of them. The first one is easy to miss: the 8 and the 2 were merged too, as two parts of one number each.
+T [2:rounds].questions[0].why[2]: The 2 was compared 4 times, that is right. But two of these belong to one merge: there it met the 1 first, then the 7.
+T [2:rounds].questions[0].why[3]: 7 is right for all the merges of the run. But in four of them the bar of the 2 was faded: it took no part.
+T [2:rounds].questions[0].because: The 2 was merged with the 8, then with `1 7`, then with the left half. Every other number went through 3 merges too. So merging can go in rounds: in each round every part is merged with its neighbour, and the sorted parts get twice as long. A part without a neighbour waits for the next round.
+T [2:rounds].questions[0].hint: Play step 2 once more. In every merge that the 2 goes through, it is copied back once.
+A [2:rounds].questions[0].again.q: A program sorts the list `9 4 6 1` by merging and starts from single numbers. How many merges does the 6 go through?
+A [2:rounds].questions[0].again.options[0]: 1 merge
+A [2:rounds].questions[0].again.options[1]*: 2 merges
+A [2:rounds].questions[0].again.options[2]: 3 merges
+A [2:rounds].questions[0].again.options[3]: 4 merges
+T [2:rounds].questions[0].again.why[0]: The 6 is merged with the 1 first, that is right. But then there are still two parts. What happens to them?
+T [2:rounds].questions[0].again.why[2]: 3 is right for all the merges of this list. But one of them joins the 9 and the 4, without the 6.
+T [2:rounds].questions[0].again.why[3]: There are 4 numbers, that is right. But a merge joins two parts. It is not there for one number alone.
+T [2:rounds].questions[0].again.because: First the 6 is merged with the 1. Then `1 6` is merged with `4 9`, and the list is in order: `1 4 6 9`.
+T [2:rounds].questions[0].again.hint: Write down the parts after each round: first four parts, then two, then one.
+A [2:rounds].questions[1].q: Now do a round yourself. After round 1 a new list has these sorted parts: `3 8`, `2 6`, `5 9` and `1 7`. What does it look like after round 2?
+A [2:rounds].questions[1].options[0]*: 2 3 6 8, 1 5 7 9
+A [2:rounds].questions[1].options[1]: 3 8 2 6, 5 9 1 7
+A [2:rounds].questions[1].options[2]: 1 2 3 5, 6 7 8 9
+A [2:rounds].questions[1].options[3]: 1 2 3 5 6 7 8 9
+T [2:rounds].questions[1].why[1]: The right neighbours are joined, but only one behind the other. Merging compares the front numbers every time: is 3 or 2 smaller?
+T [2:rounds].questions[1].why[2]: Two parts of four is right. But here all eight numbers were sorted first and then cut. One round merges only neighbours, so the 1 cannot reach the left part yet.
+T [2:rounds].questions[1].why[3]: The list does end up like this, but that takes one round more.
+T [2:rounds].questions[1].because: To merge two parts, always take the smaller of the two front numbers. When one part is empty, the rest of the other follows. So `3 8` and `2 6` become `2 3 6 8`.
+T [2:rounds].questions[1].hint: Merge the first part with the second, and the third with the fourth. That is all one round does.
+A [2:rounds].questions[1].again.q: After round 1 a list has these sorted parts: `4 6`, `1 9`, `2 8` and `3 5`. What does it look like after round 2?
+A [2:rounds].questions[1].again.options[0]: 1 2 3 4, 5 6 8 9
+A [2:rounds].questions[1].again.options[1]: 4 6 1 9, 2 8 3 5
+A [2:rounds].questions[1].again.options[2]*: 1 4 6 9, 2 3 5 8
+A [2:rounds].questions[1].again.options[3]: 1 2 3 4 5 6 8 9
+T [2:rounds].questions[1].again.why[0]: Two parts of four is right. But here all eight numbers were sorted first and then cut. One round merges only neighbours.
+T [2:rounds].questions[1].again.why[1]: The right neighbours are joined, but only one behind the other. Compare the front numbers: 4 or 1?
+T [2:rounds].questions[1].again.why[3]: The list does end up like this, but that takes one round more.
+T [2:rounds].questions[1].again.because: `4 6` and `1 9` become `1 4 6 9`, and `2 8` and `3 5` become `2 3 5 8`. The next round merges these two.
+T [2:rounds].questions[1].again.hint: Merge the first part with the second, and the third with the fourth.
+A [2:rounds].questions[2].q: Eight numbers took 3 rounds. Now take 16 numbers, twice as many. How many rounds do they need?
+A [2:rounds].questions[2].options[0]: 3 rounds, the same as before
+A [2:rounds].questions[2].options[1]: 6 rounds, twice as many
+A [2:rounds].questions[2].options[2]: 16 rounds, one for each number
+A [2:rounds].questions[2].options[3]*: 4 rounds, one more than before
+T [2:rounds].questions[2].why[0]: Three rounds do make sorted parts of 8 numbers. But this list is longer than 8.
+T [2:rounds].questions[2].why[1]: There is twice as much to merge in each round, that is right. But look at how fast the sorted parts grow.
+T [2:rounds].questions[2].why[2]: Every number does go through the merging. But one round merges all the parts, not one number.
+T [2:rounds].questions[2].because: Twice as many numbers need only one round more. After 3 rounds there are two sorted parts of 8, and one more round merges them.
+A [2:rounds].questions[2].again.q: Merging a list of 64 names takes 6 rounds. How many rounds does a list of 32 names take?
+A [2:rounds].questions[2].again.options[0]: 3 rounds
+A [2:rounds].questions[2].again.options[1]*: 5 rounds
+A [2:rounds].questions[2].again.options[2]: 6 rounds
+T [2:rounds].questions[2].again.why[0]: Half as many names do not mean half as many rounds. What does the last of the 6 rounds merge?
+T [2:rounds].questions[2].again.why[2]: The last of the 6 rounds merges two parts of 32 names. Is there anything like that to do in a list of 32?
+T [2:rounds].questions[2].again.because: The sixth round merges two sorted parts of 32 into one of 64. A list of 32 names is ready before that round.
+# [3:picture]: diagram | See the order grow
+T [3:picture].summary: Sixteen numbers, one row for each round
+T [3:picture].text: On top are 16 shuffled numbers, below them the 4 rounds. Every step of a shape is a number, every shape a sorted part. How many rounds would a million numbers need? Guess, then let a program count.
+- [3:picture].labels: 16 parts of 1 | 8 parts of 2 | 4 parts of 4 | 2 parts of 8 | 1 part of 16
+# [4:million]: code | How many rounds for a million numbers?
+T [4:million].summary: Guess what a real program prints
+A [4:million].prompt: This Python program doubles the sorted parts until one part can hold all million numbers, and counts the rounds. What does it print? After your guess you can change line 1 and run it again.
+A [4:million].code: 
+numbers = 1000000
+part = 1
+rounds = 0
+while part < numbers:
+    part = part * 2
+    rounds = rounds + 1
+print(rounds)
+T [4:million].notes[0] (line 1): The list has a million numbers. With three more zeros it is a thousand times as long. How many rounds more would that take?
+T [4:million].notes[1] (line 2): At the start every sorted part is one number long.
+T [4:million].notes[2] (line 4): As long as a part is shorter than the whole list, there is something left to merge.
+T [4:million].notes[3] (line 5): One round makes the parts twice as long: 2, 4, 8, 16 and so on. Ten rounds make them 1,024 numbers long, ten more make them over a million long.
+# [5:work]: quiz | What if the list is in order already?
+T [5:work].summary: Python’s own sort, with its real counts
+A [5:work].ask[0]: Can a computer sort without comparing anything?
+A [5:work].questions[0].q: Python and the Chrome browser sort by merging too. But they do not cut the list up: they go along it and look for parts that are in order already. Now Python gets a million numbers, all in order. How many times does it compare two numbers?
+A [5:work].questions[0].options[0]: None: the list is in order
+A [5:work].questions[0].options[1]*: About 1 million: one walk along the list
+A [5:work].questions[0].options[2]: About 20 million: a million in each of 20 rounds
+A [5:work].questions[0].options[3]: About 500 billion: every number with every other
+T [5:work].questions[0].why[0]: There is nothing to move, that is right. But Python does not know that yet. How can it find out?
+T [5:work].questions[0].why[2]: That is what a shuffled list costs. This list has a very long sorted part, and Python looks for those first.
+T [5:work].questions[0].why[3]: There are about that many pairs. But even a shuffled list needs only about 20 million comparisons, because merging never compares most of the pairs.
+T [5:work].questions[0].because: Python compares each number with the one before it. After one walk it knows that the whole list is one sorted part, with nothing to merge. Merging a shuffled list would cost about 20 million comparisons: at most one for each number in each of 20 rounds.
+T [5:work].questions[0].hint: What must Python do to find out that the list is in order?
+A [5:work].questions[0].again.q: Python’s own sort looks for parts that are already in order and merges them. Now it gets a million numbers in random order. About how many times does it compare two numbers?
+A [5:work].questions[0].again.options[0]: About 1 million
+A [5:work].questions[0].again.options[1]: About 500 billion
+A [5:work].questions[0].again.options[2]*: About 20 million
+T [5:work].questions[0].again.why[0]: That is enough for the walk along the list. But in a random list the sorted parts it finds are short, so there is a lot left to merge.
+T [5:work].questions[0].again.why[1]: There are about that many pairs. But merging never compares most of them.
+T [5:work].questions[0].again.because: In a random list the sorted parts are short, so nearly all the merging has to be done. The author of this sort counted 19,606,028 comparisons for 1,048,576 random numbers, and 1,048,575 when they were in order.
+# [6:yours]: quiz | Your turn: a playlist
+T [6:yours].summary: Two last questions, on a new list
+A [6:yours].questions[0].q: Put these songs in order by name: `Rain`, `Echo`, `Moon`, `Dawn`. Which explanation tells how merging does it?
+A [6:yours].questions[0].options[0]: Cut the four songs in two halves. Now each half is in order. So merge them: of two front songs, always take the one that comes first
+A [6:yours].questions[0].options[1]: Look through all the songs for the one that comes first, then through the rest for the next one, and so on to the last song
+A [6:yours].questions[0].options[2]*: Start from single songs. Merge neighbours: of two front songs, always take the one that comes first. Go on until one part is left
+A [6:yours].questions[0].options[3]: Start from single songs. Join neighbours: put the second part right behind the first. Go on until one part is left
+T [6:yours].questions[0].why[0]: Merging by the front songs is right. But cutting moves nothing. The left half is `Rain Echo`: is that in order?
+T [6:yours].questions[0].why[1]: This does put the songs in order. But it looks through all the songs that are left, again and again, and it merges nothing.
+T [6:yours].questions[0].why[3]: Starting from single songs is right, and so is going on until one part is left. But no two songs are compared here, so they would stay as they were.
+T [6:yours].questions[0].because: A single song is always in order. Round 1 makes `Echo Rain` and `Dawn Moon`. Round 2 compares the front songs, Echo and Dawn, and takes Dawn. Then come Echo, Moon and Rain.
+T [6:yours].questions[0].hint: Try each way with the four songs. Which one gives `Dawn Echo Moon Rain`, and merges on the way?
+A [6:yours].questions[0].again.q: Merging puts the words `tiger`, `bear`, `zebra` and `cat` in alphabetical order. Which way does it go?
+A [6:yours].questions[0].again.options[0]: First `tiger bear` and `zebra cat`, then `tiger bear zebra cat`
+A [6:yours].questions[0].again.options[1]*: First `bear tiger` and `cat zebra`, then `bear cat tiger zebra`
+A [6:yours].questions[0].again.options[2]: First `bear`, then `cat`, then `tiger`, then `zebra`: each time the first of all the words that are left
+T [6:yours].questions[0].again.why[0]: The right neighbours are joined, but only one behind the other. Which comes first, tiger or bear?
+T [6:yours].questions[0].again.why[2]: The order at the end is right. But this looks through all the words that are left, again and again, and it merges nothing.
+T [6:yours].questions[0].again.because: Round 1 merges neighbours: `bear tiger` and `cat zebra`. Round 2 always takes the front word that comes first: bear, cat, tiger. Then only zebra is left, and it follows.
+T [6:yours].questions[0].again.hint: Every word is a part of its own at the start. Merge the first two words, then the last two.
+A [6:yours].questions[1].q: Now a whole playlist: 500 songs, shuffled. You put them in order by merging and start from single songs. How many rounds does it take?
+A [6:yours].questions[1].options[0]: 500 rounds
+A [6:yours].questions[1].options[1]: 250 rounds
+A [6:yours].questions[1].options[2]: 10 rounds
+A [6:yours].questions[1].options[3]*: 9 rounds
+A [6:yours].questions[1].options[4]: 8 rounds
+T [6:yours].questions[1].why[0]: Every song has to be merged, that is right. But one round merges all the parts, not one song.
+T [6:yours].questions[1].why[1]: After round 1 there are 250 parts of two songs, that is right. But the question is how many rounds it takes until one part is left.
+T [6:yours].questions[1].why[2]: The doubling is right. But 10 rounds are enough for 1,024 songs. Did you count the 1 as well? That is the start, before the first round.
+T [6:yours].questions[1].why[4]: The doubling is right, and after 8 rounds the sorted parts are 256 songs long. But is that the whole playlist?
+T [6:yours].questions[1].because: Each round doubles the sorted parts: 2, 4, 8, 16, 32, 64, 128, 256, 512. That is 9 doublings, and 512 is enough for 500 songs. A part without a neighbour waits for the next round: 125 parts become 63.
+T [6:yours].questions[1].hint: Write down how long the sorted parts are after each round: 2, 4, 8 and so on. Stop as soon as one part can hold all 500 songs.
+A [6:yours].questions[1].again.q: You put 200 photos in order by date. You merge, and start from single photos. How many rounds does it take?
+A [6:yours].questions[1].again.options[0]: 200 rounds
+A [6:yours].questions[1].again.options[1]: 100 rounds
+A [6:yours].questions[1].again.options[2]*: 8 rounds
+A [6:yours].questions[1].again.options[3]: 7 rounds
+T [6:yours].questions[1].again.why[0]: Every photo has to be merged, that is right. But one round merges all the parts, not one photo.
+T [6:yours].questions[1].again.why[1]: After round 1 there are 100 parts of two photos, that is right. But the question is how many rounds it takes until one part is left.
+T [6:yours].questions[1].again.why[3]: The doubling is right, and after 7 rounds the sorted parts are 128 photos long. But are all the photos in one part then?
+T [6:yours].questions[1].again.because: Each round doubles the sorted parts: 2, 4, 8, 16, 32, 64, 128, 256. 128 is too short for 200 photos, 256 is long enough. That is 8 doublings, so 8 rounds.
+T [6:yours].questions[1].again.hint: Double from 1 until one part can hold all 200 photos, and count the doublings.

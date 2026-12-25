@@ -1,0 +1,68 @@
+A topic: Balisong: the Y2K rollover
+A goal: Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.
+T keyPoints[0]: As you open, the bite handle rolls around your thumb, which stays still, and you catch it in your normal grip.
+T keyPoints[1]: Keep your fingertips out of the handles' path: closing handles pinch, even on a trainer.
+T keyPoints[2]: Learn it slowly, on a trainer. Speed comes once the motion is clean.
+T keyPoints[3]: Once 8 tries out of 10 are clean, you are ready for the next move.
+# [0:intro]: note | What the Y2K rollover is
+T [0:intro].summary: A handle rolls round your thumb.
+A [0:intro].ask[0]: What is the basic opening?
+A [0:intro].ask[1]: Why learn this on a trainer first?
+T [0:intro].text: A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade. The Y2K rollover (also called the thumb or zen rollover) is an opening where one handle rolls around your thumb and over your hand before you catch it. It builds on the basic opening, so learn that first if it is new to you.
+# [1:parts]: diagram | The parts of a balisong
+T [1:parts].summary: Tell the safe handle from the bite handle.
+A [1:parts].ask[0]: Why does it matter which handle I hold?
+- [1:parts].labels: safe handle (on the back of the blade) | bite handle (on the edge side) | blade | pivots | latch
+# [2:move]: rig | The rollover, slowly (an illustrative model)
+T [2:move].summary: Watch the move in 3D before you try it.
+- [2:move].parts: safe | blade | bite
+T [2:move].keyframes[0].caption (t 0): Closed, held by the safe handle; the blade is hidden between the handles.
+T [2:move].keyframes[1].caption (t 0.8): Open: the bite handle swings out and the blade starts to show.
+T [2:move].keyframes[2].caption (t 1.6): The bite handle rolls around the thumb.
+T [2:move].keyframes[3].caption (t 2.4): Over the back of the hand.
+T [2:move].keyframes[4].caption (t 3.2): Caught: both handles together, the blade open.
+# [3:how]: steps | Roll the handle around your thumb
+T [3:how].summary: Four steps, then 10 tries on a trainer.
+A [3:how].ask[0]: Why should my thumb stay still?
+A [3:how].ask[1]: What do I do if I keep dropping it?
+T [3:how].items[0].text: On a trainer, start from a basic opening.
+T [3:how].items[0].tip: Go slowly: a clean, slow rollover beats a fast messy one.
+T [3:how].items[1].text: As you open, let the bite handle swing out from the pivot.
+T [3:how].items[2].text: Let the handle roll around your thumb; keep the thumb still as its axle.
+T [3:how].items[2].mistake: Gripping with the fingertips: they end up in the handle's path and get pinched.
+T [3:how].items[3].text: Catch it back in your normal grip with the knife open.
+T [3:how].items[3].why: Landing it in a standard grip lets you chain it into the next move.
+A [3:how].tries.what: the handle lands back in your normal grip, with no finger pinched.
+# [4:you-vs-pro]: footage | Your try beside a pro's
+T [4:you-vs-pro].summary: Film it and compare, slowed down.
+- [4:you-vs-pro].checkpoints[0].name: Thumb
+T [4:you-vs-pro].checkpoints[0].what: Stays still as the handle goes round it.
+- [4:you-vs-pro].checkpoints[1].name: Fingertips
+T [4:you-vs-pro].checkpoints[1].what: Stay clear of the handles' path.
+- [4:you-vs-pro].checkpoints[2].name: Catch
+T [4:you-vs-pro].checkpoints[2].what: Lands in the same grip each time.
+# [5:check]: quiz | Fingers, order and parts
+T [5:check].summary: Three questions to check you have it.
+A [5:check].ask[0]: How do I keep my fingertips out of the handles’ path?
+A [5:check].questions[0].q: You keep getting your fingertip pinched on the catch. What is the likeliest cause?
+A [5:check].questions[0].options[0]*: Your fingertips are in the path of the closing handles
+A [5:check].questions[0].options[1]: You are going too slowly
+A [5:check].questions[0].options[2]: The trainer has no edge
+T [5:check].questions[0].why[1]: Teachers say to learn it slowly.
+T [5:check].questions[0].why[2]: An edge would cut you, not pinch you.
+T [5:check].questions[0].because: The closing handles are pinch points: a fingertip in their path gets caught, so keep your fingertips clear of it.
+A [5:check].questions[0].again.q: A friend grips the trainer hard so it can't slip, and keeps getting pinched. What should they change?
+A [5:check].questions[0].again.options[0]*: Hold it looser, so the handles have room to swing
+A [5:check].questions[0].again.options[1]: Grip harder still
+A [5:check].questions[0].again.options[2]: Go faster, so the handle clears their fingers
+T [5:check].questions[0].again.why[1]: They grip it hard already, and still get pinched.
+T [5:check].questions[0].again.why[2]: Speed doesn't clear the path: teachers say to learn it slowly first.
+T [5:check].questions[0].again.because: The handles need room to swing; a tight grip puts fingertips in their path, where they get pinched.
+A [5:check].questions[1].q: Put the rollover in order.
+A [5:check].questions[1].items[0]: Start a basic opening
+A [5:check].questions[1].items[1]: Let the bite handle swing out
+A [5:check].questions[1].items[2]: Let the handle roll around your thumb
+A [5:check].questions[1].items[3]: Catch the knife in your normal grip
+T [5:check].questions[1].because: The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move.
+A [5:check].questions[2].q: Name the parts.
+T [5:check].questions[2].because: The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots.

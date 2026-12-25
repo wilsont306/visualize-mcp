@@ -1,0 +1,226 @@
+A topic: The area under a curve
+A goal: Trap the area under a curve between two sums, as tightly as you like.
+T image.caption: From Isaac Newton’s book of 1687. At the end you can say what the boxes are for.
+- image.alt: An old printed drawing of a curve that falls from left to right. Three boxes fit under it, and four taller ones stick out above it.
+T keyPoints[0]: In every slice, the curve’s lower side gives a sum that is too small and its higher side a sum that is too big. The area is between them.
+T keyPoints[1]: On a curve that only climbs, the gap between the sums is the whole climb times the width of one slice. Half the width, half the gap.
+T keyPoints[2]: The one number that stays in every trap is the exact area. It is called the integral.
+T keyPoints[3]: The trap leaks where a curve turns round inside a slice, so put a cut at every top and every dip.
+# [0:guess]: quiz | How much of the box?
+T [0:guess].summary: Guess first, with nothing worked out.
+A [0:guess].ask[0]: What is the area under a curve good for?
+A [0:guess].questions[0].q: Picture a box, 6 wide and 36 tall: an area of 6 × 36 = 216. The curve y = x² climbs from its bottom left corner to its top right corner. After 3 steps to the right it is 3 × 3 = 9 high. How much of the box is under the curve?
+A [0:guess].questions[0].options[0]: Half of it: 108
+A [0:guess].questions[0].options[1]*: A third of it: 72
+A [0:guess].questions[0].options[2]: A quarter of it: 54
+A [0:guess].questions[0].options[3]: There’s no exact answer
+T [0:guess].questions[0].why[0]: A straight line from corner to corner would leave half the box under it. This curve starts almost flat, so it runs below that line.
+T [0:guess].questions[0].why[2]: Less than half is right: the curve sags below a straight line from corner to corner. But think of the right half of the box alone. A little more than half of it is under the curve, and that is already over a quarter of the whole box.
+T [0:guess].questions[0].why[3]: A curved edge makes the area harder to find, not less exact. A certain amount of the box is under the curve, and only one number says how much.
+T [0:guess].questions[0].because: A straight line from corner to corner would leave half the box under it, and this curve sags below that line. You can’t see by eye that it is exactly a third. One way to be sure is to trap the area, tighter and tighter, until only one number is left.
+T [0:guess].questions[0].hint: Take the box in two halves, left and right. In the left half very little is under the curve. In the right half it is a little more than half.
+A [0:guess].questions[0].again.q: Another curve runs from the bottom left corner of a box to its top right corner. It shoots up at first, then gets flatter and flatter. How much of the box is under it?
+A [0:guess].questions[0].again.options[0]: Less than half of it
+A [0:guess].questions[0].again.options[1]: Exactly half of it
+A [0:guess].questions[0].again.options[2]*: More than half of it
+A [0:guess].questions[0].again.options[3]: You can’t tell without numbers
+T [0:guess].questions[0].again.why[0]: That is so for a curve that starts flat, like y = x². This one shoots up first, so it runs above a straight line from corner to corner.
+T [0:guess].questions[0].again.why[1]: That is so for a straight line from corner to corner. This curve bulges above that line.
+T [0:guess].questions[0].again.why[3]: You can’t tell how much exactly. But a straight line from corner to corner leaves half the box under it, and you can tell on which side of that line this curve runs.
+T [0:guess].questions[0].again.because: A straight line from corner to corner leaves half the box under it. This curve bulges above that line, so more than half of the box is under it.
+T [0:guess].questions[0].again.hint: Compare it with a straight line from corner to corner. Does this curve run above that line or below it?
+# [1:trap]: diagram | Caught between two sums
+T [1:trap].summary: Slices that fit under, slices that stick out.
+A [1:trap].ask[0]: Who first had the idea to trap an area?
+T [1:trap].text: Cut the area into six slices, each 1 wide. A low slice (hatched) stops at the lower of its two sides, so it fits under the curve. (The first is 0 high.) Add its gap box and you have a high slice: it reaches the higher side and sticks out. The low slices add up to too little, the high ones to too much. The area is trapped in between. (Drawn pressed down: the real box is 6 times as tall as wide.)
+- [1:trap].labels: the box, 6 by 36 | the curve, y = x² | a low slice | a gap box | all six gap boxes, pushed into one stack
+# [2:gap]: quiz | How tight is the trap?
+T [2:gap].summary: Name the parts, add up, cut thinner.
+A [2:gap].questions[0].q: Before you add anything up: which part is which?
+A [2:gap].questions[1].q: From left to right, the sides of the six slices are 0, 1, 4, 9, 16, 25 and 36 high. Every slice is 1 wide. What do the six low slices add up to?
+A [2:gap].questions[1].options[0]: An area of 15
+A [2:gap].questions[1].options[1]: An area of 36
+A [2:gap].questions[1].options[2]*: An area of 55
+A [2:gap].questions[1].options[3]: An area of 91
+T [2:gap].questions[1].why[0]: That adds up 0, 1, 2, 3, 4 and 5, the places of the cuts. A slice is as tall as the curve is there: 0, 1, 4 and so on.
+T [2:gap].questions[1].why[1]: That is how far the curve climbs in all. Add up the heights of the six low slices.
+T [2:gap].questions[1].why[3]: That takes the higher side of every slice, so it is what the high slices add up to. A low slice stops at its lower side.
+T [2:gap].questions[1].because: The low slices add up to 0 + 1 + 4 + 9 + 16 + 25 = 55, so the area is more than 55. The high slices add up to 1 + 4 + 9 + 16 + 25 + 36 = 91, so it is less than 91. Two guesses from step 1 are out: a quarter of the box, 54, and half of it, 108.
+T [2:gap].questions[1].hint: A low slice stops at the lower of its two sides. This curve only climbs, so that is always the left one. The first low slice is 0 high.
+A [2:gap].questions[1].again.q: Another curve only climbs. The sides of its four slices are 0, 2, 5, 9 and 10 high, and every slice is 2 wide. What do the four low slices add up to?
+A [2:gap].questions[1].again.options[0]: An area of 16
+A [2:gap].questions[1].again.options[1]: An area of 26
+A [2:gap].questions[1].again.options[2]*: An area of 32
+A [2:gap].questions[1].again.options[3]: An area of 52
+T [2:gap].questions[1].again.why[0]: Those are the right heights, added up. But every slice is 2 wide, so its area is twice its height.
+T [2:gap].questions[1].again.why[1]: The 10 is in there, and that is the higher side of the last slice. Also, every slice is 2 wide.
+T [2:gap].questions[1].again.why[3]: That takes the higher side of every slice. A low slice stops at its lower side.
+T [2:gap].questions[1].again.because: The low sides are 0, 2, 5 and 9 high. They add up to 16, and every slice is 2 wide: 16 × 2 = 32.
+T [2:gap].questions[1].again.hint: Four slices, so four low sides. And every slice is 2 wide.
+A [2:gap].questions[2].q: The two sums, 55 and 91, are 36 apart. Now cut every slice in two: 12 slices, each half as wide. How far apart are the two sums then?
+A [2:gap].questions[2].options[0]: Still 36
+A [2:gap].questions[2].options[1]*: 18, half of it
+A [2:gap].questions[2].options[2]: 9, a quarter of it
+A [2:gap].questions[2].options[3]: 0, there’s no gap left
+T [2:gap].questions[2].why[0]: The curve still climbs 36, so the stack of gap boxes stays as tall. But is it still as wide?
+T [2:gap].questions[2].why[2]: Half as wide is right. For a quarter, the stack of gap boxes would have to be half as tall as well. Does the curve climb less when you cut it thinner?
+T [2:gap].questions[2].why[3]: The gap does shrink. But a flat top never quite fits a climbing curve, so every slice, however thin, still has its gap box.
+T [2:gap].questions[2].because: Push the gap boxes into one stack. With six slices it is 36 tall, the whole climb, and 1 wide, the width of a slice. With twelve it is just as tall, but only half as wide: 36 × 0.5 = 18.
+T [2:gap].questions[2].hint: Think of the gap boxes as one stack. How tall is the stack now, and how wide?
+A [2:gap].questions[2].again.q: Another curve only climbs, by 20 in all. With 10 slices, each 2 wide, its two sums are 40 apart. How far apart are they with 20 slices, each 1 wide?
+A [2:gap].questions[2].again.options[0]: Still 40
+A [2:gap].questions[2].again.options[1]*: 20
+A [2:gap].questions[2].again.options[2]: 10
+A [2:gap].questions[2].again.options[3]: 0, there’s no gap left
+T [2:gap].questions[2].again.why[0]: The slices are thinner now, so the gap boxes are thinner too.
+T [2:gap].questions[2].again.why[2]: That halves twice. The slices are only half as wide as before.
+T [2:gap].questions[2].again.why[3]: A flat top never quite fits a climbing curve, however thin the slice.
+T [2:gap].questions[2].again.because: The stack of gap boxes is as tall as the climb, 20, and as wide as one slice, now 1: 20 × 1 = 20.
+# [3:squeeze]: code | Let the computer cut
+T [3:squeeze].summary: Tighten the trap to less than 0.1.
+A [3:squeeze].prompt: This program starts with 6 slices and cuts every slice in two, again and again, until the two sums are less than 10 apart. Run it. Then change the one number that tells it when to stop, so that it goes on until the sums are less than 0.1 apart. Leave the 6 slices at the start as they are.
+A [3:squeeze].code: 
+n = 6  # how many slices
+gap = 36
+while gap > 10:
+    n = n * 2  # cut in two
+    width = 6 / n
+    low = 0
+    for i in range(n):
+        x = i * width
+        low = low + x * x * width
+    gap = 36 * width
+    high = low + gap
+    print(n, "slices:", round(low, 2), "to", round(high, 2))
+A [3:squeeze].solution: 
+n = 6  # how many slices
+gap = 36
+while gap > 0.1:
+    n = n * 2  # cut in two
+    width = 6 / n
+    low = 0
+    for i in range(n):
+        x = i * width
+        low = low + x * x * width
+    gap = 36 * width
+    high = low + gap
+    print(n, "slices:", round(low, 2), "to", round(high, 2))
+T [3:squeeze].hint: The line that starts with `while` says how long to go on. Now it stops once the gap is 10 or less.
+T [3:squeeze].notes[0] (line 3): Go round again for as long as the two sums are more than 10 apart.
+T [3:squeeze].notes[1] (line 5): The box is 6 wide, so each of the `n` slices is `6 / n` wide.
+T [3:squeeze].notes[2] (line 7): Go through the slices one by one: `i` is 0, 1, 2 and so on.
+T [3:squeeze].notes[3] (line 8): Where this slice has its left side.
+T [3:squeeze].notes[4] (line 9): One more low slice: the curve is `x * x` high at its left side, and the slice is `width` wide.
+T [3:squeeze].notes[5] (line 10): The stack of gap boxes: 36 tall and one slice wide.
+T [3:squeeze].notes[6] (line 11): Put the gap boxes on top of the low slices and you have the high slices.
+T [3:squeeze].notes[7] (line 12): Print both sums, rounded to 2 places after the point.
+# [4:exact]: quiz | Put the trap to the test
+T [4:exact].summary: Is it exact? Does it work on a hill?
+A [4:exact].ask[0]: How do we know that 72 is in every trap?
+A [4:exact].ask[1]: Why is the sign for an integral a long S?
+A [4:exact].questions[0].q: With 3072 slices the trap is 71.96 to 72.04. However thin you cut, 72 stays inside. (Showing that takes algebra. Source 2 does it for the high sum of a shorter piece of this curve.) But the two sums never meet. So is the area exactly 72?
+A [4:exact].questions[0].options[0]: No, you’d have to cut for ever, so 72 is an estimate
+A [4:exact].questions[0].options[1]: Yes, with enough slices the low sum gets to 72
+A [4:exact].questions[0].options[2]*: Yes, any other number ends up outside the trap
+A [4:exact].questions[0].options[3]: Yes, 72 is halfway between the two sums
+T [4:exact].questions[0].why[0]: True, you could never finish cutting. But the area itself is one number, and you don’t have to finish before you can throw a wrong one out.
+T [4:exact].questions[0].why[1]: 72 is right, but not for this reason. A low slice always leaves out a little under a climbing curve, so the low sum stays below 72.
+T [4:exact].questions[0].why[3]: Halfway is only a good guess: between 55 and 91 it is 73. What happens to a number like 73 when you cut thinner?
+T [4:exact].questions[0].because: Take any other number, say 72.01. Cut thin enough and the high sum drops below it, so it is out. Only 72 is never thrown out. This one exact number is called the integral, written with the sign ∫.
+T [4:exact].questions[0].hint: The two sums never get to 72, but they come as close as you like. What does that do to a number right beside it, like 72.01?
+A [4:exact].questions[0].again.q: The area under our curve is exactly 72. Someone says it is 71.9. How can slices show that this is wrong?
+A [4:exact].questions[0].again.options[0]*: Cut until the low sum is more than 71.9
+A [4:exact].questions[0].again.options[1]: Cut until the high sum is less than 71.9
+A [4:exact].questions[0].again.options[2]: They can’t: 71.9 is close enough
+A [4:exact].questions[0].again.options[3]: Take the number halfway between the sums
+T [4:exact].questions[0].again.why[1]: The high slices always cover the area, so their sum never drops below 72.
+T [4:exact].questions[0].again.why[2]: Close is not the same. A tight enough trap can tell two close numbers apart.
+T [4:exact].questions[0].again.why[3]: Halfway between the sums is a guess. It can’t show that another guess is wrong.
+T [4:exact].questions[0].again.because: The area is more than every low sum. With 3072 slices the low sum is 71.96, so 71.9 is out.
+A [4:exact].questions[1].q: Now a hill: at the cuts this curve is 0, 4, 6, 3 and 0 high. How tall must its four slices be for a sum that is surely too small?
+A [4:exact].questions[1].options[0]: 0, 4, 6 and 3: always the left side
+A [4:exact].questions[1].options[1]: 4, 6, 3 and 0: always the right side
+A [4:exact].questions[1].options[2]: 4, 6, 6 and 3: first right, then left
+A [4:exact].questions[1].options[3]*: 0, 4, 3 and 0: first left, then right
+T [4:exact].questions[1].why[0]: Right going up. But the third slice comes down from 6 to 3. If it is 6 tall, does it still fit under the hill?
+T [4:exact].questions[1].why[1]: Right going down. But the first slice goes up from 0 to 4. If it is 4 tall, does it still fit under the hill?
+T [4:exact].questions[1].why[2]: Changing sides at the top is right. But these are the high slices: all four stick out, so their sum is too big.
+T [4:exact].questions[1].because: A low slice stops at its lower side. Going up that is the left one, going down the right one. If you always take the left side, you miss some going up and get too much going down, and nobody can say whether the sum is too small or too big.
+T [4:exact].questions[1].hint: Sketch it: a hill through the heights 0, 4, 6, 3 and 0. Then give every slice a flat top that stays under the hill.
+A [4:exact].questions[1].again.q: This curve is a valley: 7, 4, 2, 5 and 8 high at its cuts, with the 2 at the very bottom. How tall must its four slices be for a sum that is surely too small?
+A [4:exact].questions[1].again.options[0]: 7, 4, 2 and 5: always the left side
+A [4:exact].questions[1].again.options[1]*: 4, 2, 2 and 5: first right, then left
+A [4:exact].questions[1].again.options[2]: 4, 2, 5 and 8: always the right side
+A [4:exact].questions[1].again.options[3]: 7, 4, 5 and 8: first left, then right
+T [4:exact].questions[1].again.why[0]: Right going up. But the first slice comes down from 7 to 4. If it is 7 tall, does it still fit under the curve?
+T [4:exact].questions[1].again.why[2]: Right going down. But the last slice goes up from 5 to 8. If it is 8 tall, does it still fit under the curve?
+T [4:exact].questions[1].again.why[3]: Changing sides at the bottom is right. But these are the high slices: all four stick out, so their sum is too big.
+T [4:exact].questions[1].again.because: A low slice stops at its lower side. A valley falls first, and there that is the right side. Then it climbs, and there it is the left one.
+T [4:exact].questions[1].again.hint: Sketch it: a valley through the heights 7, 4, 2, 5 and 8. Then give every slice a flat top that stays under the curve.
+# [5:hillpic]: diagram | The trap on a hill
+T [5:hillpic].summary: What if the top lies between two cuts?
+T [5:hillpic].text: The same hill, with its low slices hatched. Why is one cut at the very top? Cut only at the two ends and you get one slice, 0 high at both sides. Even the high sum would be 0, with the whole hill sticking out. A top between two cuts can spoil the trap, so cut at every top. At every dip too, or the low sum could come out too big.
+- [5:hillpic].labels: uphill: left side is lower | downhill: right side is lower | 0 high | 4 high | 6 high | 3 high | 0 high
+# [6:bus]: quiz | How far did the bus go?
+T [6:bus].summary: You know only its speed.
+A [6:bus].ask[0]: What if the bus braked between two readings?
+A [6:bus].questions[0].q: Before the bus, the same hill once more: 0, 4, 6, 3 and 0 high at its cuts. How tall are its four high slices?
+A [6:bus].questions[0].options[0]: 0, 4, 6 and 3
+A [6:bus].questions[0].options[1]*: 4, 6, 6 and 3
+A [6:bus].questions[0].options[2]: 4, 6, 3 and 0
+A [6:bus].questions[0].options[3]: 0, 4, 3 and 0
+T [6:bus].questions[0].why[0]: Right going down. But going up, the left side of a slice is the lower one.
+T [6:bus].questions[0].why[2]: Right going up. But going down, the right side of a slice is the lower one.
+T [6:bus].questions[0].why[3]: Those are the low slices. A high slice reaches its higher side.
+T [6:bus].questions[0].because: A high slice reaches its higher side: going up that is the right one, going down the left one. So the two in the middle both reach the top, 6.
+T [6:bus].questions[0].hint: Take the slices one by one. A slice has two sides, as high as the curve is at the cuts left and right of it. Which of the two is higher?
+A [6:bus].questions[0].again.q: Newton’s curve on the first card only falls. It is about 10, 9, 7, 5 and 0 high at its cuts. How tall are his four high boxes?
+A [6:bus].questions[0].again.options[0]: 9, 7, 5 and 0
+A [6:bus].questions[0].again.options[1]: 9, 7, 7 and 5
+A [6:bus].questions[0].again.options[2]*: 10, 9, 7 and 5
+A [6:bus].questions[0].again.options[3]: 10, 9, 5 and 0
+T [6:bus].questions[0].again.why[0]: Those are his low boxes: where a curve falls, the right side is the lower one. The last of them is 0 high, so you see only three.
+T [6:bus].questions[0].again.why[1]: That changes sides in the middle, as on a hill. But this curve never climbs.
+T [6:bus].questions[0].again.why[3]: Right for the first two. But the last two take the right side, and where a curve falls that is the lower one.
+T [6:bus].questions[0].again.because: The curve only falls, so the left side is always higher: 10, 9, 7 and 5.
+T [6:bus].questions[0].again.hint: Where a curve falls, which side of a slice is the higher one?
+A [6:bus].questions[1].q: You read a bus’s speed every 10 seconds: 0, 6, 10, 7 and 0 metres per second. The speed only climbs until the 10, then it only falls. A slice is as tall as the speed and as wide as the time. Speed times time is distance, so the area is how far the bus goes. Between which two distances must that be?
+A [6:bus].questions[1].options[0]: 13 and 33 metres
+A [6:bus].questions[1].options[1]: 130 and 230 metres
+A [6:bus].questions[1].options[2]*: 130 and 330 metres
+A [6:bus].questions[1].options[3]: 230 and 330 metres
+T [6:bus].questions[1].why[0]: Those are the right speeds, added up. But the bus drives for 10 seconds in every slice, so these are not distances yet.
+T [6:bus].questions[1].why[1]: 130 metres is right for the least. But 230 comes from the left side of every slice, and while the bus speeds up that is the lower one. For the most, take the higher speed of every slice.
+T [6:bus].questions[1].why[3]: 330 metres is right for the most. But 230 comes from the left side of every slice, and while the bus slows down that is the higher one. For the least, take the lower speed of every slice.
+T [6:bus].questions[1].because: The lower speeds of the four slices are 0, 6, 7 and 0: 13 in all. Every slice is 10 seconds wide, so that is 130 metres. The higher speeds are 6, 10, 10 and 7: 33 in all, so 330 metres.
+T [6:bus].questions[1].hint: Do it twice: once with the lower speed of every slice, once with the higher one. Every slice is 10 seconds wide.
+A [6:bus].questions[1].again.q: You read a cyclist’s speed every 5 seconds: 0, 4, 8, 3 and 0 metres per second. Her speed only climbs until the 8, then it only falls. Between which two distances must she have gone?
+A [6:bus].questions[1].again.options[0]*: 35 and 115 metres
+A [6:bus].questions[1].again.options[1]: 7 and 23 metres
+A [6:bus].questions[1].again.options[2]: 35 and 75 metres
+A [6:bus].questions[1].again.options[3]: 75 and 115 metres
+T [6:bus].questions[1].again.why[1]: Those are the right speeds, added up. But every slice is 5 seconds wide.
+T [6:bus].questions[1].again.why[2]: 35 metres is right for the least. But 75 comes from the left side of every slice. For the most, take the higher speed of every slice.
+T [6:bus].questions[1].again.why[3]: 115 metres is right for the most. But 75 comes from the left side of every slice. For the least, take the lower speed of every slice.
+T [6:bus].questions[1].again.because: The lower speeds are 0, 4, 3 and 0: 7 in all. Every slice is 5 seconds wide, so that is 35 metres. The higher speeds are 4, 8, 8 and 3: 23 in all, so 115 metres.
+T [6:bus].questions[1].again.hint: Four slices, each 5 seconds wide. Take the lower speed of each, then the higher speed of each.
+A [6:bus].questions[2].q: With a reading every 10 seconds, the least and the most the bus can have gone are 200 metres apart. Tighten the trap until that gap is only 20 metres. How often must you read the speed?
+A [6:bus].questions[2].options[0]*: Every second
+A [6:bus].questions[2].options[1]: Every 2 seconds
+A [6:bus].questions[2].options[2]: Every 5 seconds
+A [6:bus].questions[2].options[3]: Every 10 seconds
+T [6:bus].questions[2].why[1]: That makes the slices 5 times thinner, so the gap is 200 ÷ 5 = 40 metres. It has to come down to 20.
+T [6:bus].questions[2].why[2]: Half the width gives half the gap: 100 metres. It has to come down to 20.
+T [6:bus].questions[2].why[3]: 10 is how many times smaller the gap has to get: 200 ÷ 20. But every 10 seconds is how often you read the speed now, and that gives 200 metres.
+T [6:bus].questions[2].because: 200 metres has to become 20 metres: 10 times smaller. The gap boxes are as wide as one slice, so the slices have to be 10 times thinner: 1 second instead of 10. Now look at Newton’s boxes on the first card again: low ones under his curve, high ones that stick out. They trap its area in the same way.
+T [6:bus].questions[2].hint: Half the width, half the gap. How many times smaller does the gap have to get? The 10 seconds between two readings have to get as many times shorter.
+A [6:bus].questions[2].again.q: A car only speeds up. With a reading of its speed every 8 seconds, the least and the most it can have driven are 240 metres apart. How often must you read the speed to bring that gap down to 60 metres?
+A [6:bus].questions[2].again.options[0]: Every second
+A [6:bus].questions[2].again.options[1]*: Every 2 seconds
+A [6:bus].questions[2].again.options[2]: Every 4 seconds
+A [6:bus].questions[2].again.options[3]: Every 6 seconds
+T [6:bus].questions[2].again.why[0]: That makes the slices 8 times thinner, so the gap is only 30 metres. For 60 you need fewer readings.
+T [6:bus].questions[2].again.why[2]: The gap has to get 4 times smaller, but 4 seconds is only half of 8. The gap would be 120 metres.
+T [6:bus].questions[2].again.why[3]: That is not much thinner than 8 seconds. The gap would still be 180 metres.
+T [6:bus].questions[2].again.because: 240 metres has to become 60 metres: 4 times smaller. So the slices have to be 4 times thinner: 8 ÷ 4 = 2 seconds.
+T [6:bus].questions[2].again.hint: How many times smaller does the gap have to be?

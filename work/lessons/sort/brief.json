@@ -1,0 +1,308 @@
+{
+  "topic": "How a computer sorts a list (merge sort)",
+  "kind": "algorithm",
+  "summary": "Merge sort cuts a list until every piece is one item, which is always in order, and then merges the ordered pieces two by two. Each round of merging makes the ordered pieces twice as long, so a million items need only 20 rounds. Python, and JavaScript in Chrome, sort with a version of it that first looks for parts already in order.",
+  "sources": [
+    {
+      "id": 1,
+      "title": "OpenDSA textbook (Virginia Tech): Mergesort Concepts",
+      "url": "https://github.com/OpenDSA/OpenDSA/blob/master/RST/en/Sorting/Mergesort.rst",
+      "type": "book",
+      "note": "The idea in one sentence, the code sketch, and how merging takes the smaller front value again and again. The link shows the source text of the book."
+    },
+    {
+      "id": 2,
+      "title": "OpenDSA textbook (Virginia Tech): Implementing Mergesort",
+      "url": "https://github.com/OpenDSA/OpenDSA/blob/master/RST/en/Sorting/MergesortImpl.rst",
+      "type": "book",
+      "note": "Pieces of 1 become pieces of 2, then 4, and so on, in log n levels. The second list, and insertion sort for short pieces. The link shows the source text of the book."
+    },
+    {
+      "id": 3,
+      "title": "Pat Morin, Open Data Structures: Sorting Algorithms",
+      "url": "https://github.com/patmorin/ods/blob/master/latex/sorting.tex",
+      "type": "book",
+      "note": "Why a list of one is in order, how many comparisons a merge and the whole sort need at most, and card sorting machines. The link shows the source text of the book."
+    },
+    {
+      "id": 4,
+      "title": "Tim Peters: notes on Python's list sort (listsort.txt)",
+      "url": "https://github.com/python/cpython/blob/main/Objects/listsort.txt",
+      "type": "docs",
+      "note": "By the author of Python's sort: how it looks for parts already in order, with his own counts of comparisons for lists of up to 1,048,576 items. A plain text file."
+    },
+    {
+      "id": 5,
+      "title": "Brilliant: Merge Sort",
+      "url": "https://brilliant.org/wiki/merge/",
+      "type": "article",
+      "note": "The steps in plain words and in Python, what to do when one list is empty, and that the time is the same kind for every order of the input."
+    },
+    {
+      "id": 6,
+      "title": "Brilliant: Sorting Algorithms",
+      "url": "https://brilliant.org/wiki/sorting-algorithms/",
+      "type": "article",
+      "note": "A table of common methods with their best, average and worst times, and sorting whole numbers without comparing them."
+    },
+    {
+      "id": 7,
+      "title": "Computer History Museum: sign of the Model 077 Collator (photo by Marcin Wichary)",
+      "url": "https://commons.wikimedia.org/wiki/File:Computer_History_Museum_(4360099186).jpg",
+      "type": "article",
+      "note": "Read on the museum's sign in the full-size photo: 1937, IBM. It compared two groups of punched cards and merged them into the correct order."
+    },
+    {
+      "id": 8,
+      "title": "V8 team: Getting things sorted in V8",
+      "url": "https://github.com/v8/v8.dev/blob/main/src/blog/array-sort.md",
+      "type": "article",
+      "note": "JavaScript in Chrome 70 and later sorts with the method made for Python, a kind of merge sort. The link shows the text of the blog post."
+    },
+    {
+      "id": 9,
+      "title": "Sedgewick and Wayne, Algorithms (Princeton): MergeBU.java",
+      "url": "https://github.com/kevin-wayne/algs4/blob/master/src/main/java/edu/princeton/cs/algs4/MergeBU.java",
+      "type": "docs",
+      "note": "The program itself: merge sort in rounds, with pieces of 1, 2, 4 and so on, and no cutting first. Between half and all of n log n comparisons."
+    },
+    {
+      "id": 10,
+      "title": "OpenDSA textbook (Virginia Tech): Selection Sort",
+      "url": "https://github.com/OpenDSA/OpenDSA/blob/master/RST/en/Sorting/SelectionSort.rst",
+      "type": "book",
+      "note": "The method many people think of first: search the whole pile for the next one, again and again. The link shows the source text of the book."
+    },
+    {
+      "id": 11,
+      "title": "Tekniska museet (Stockholm): card collator IBM 077",
+      "url": "https://commons.wikimedia.org/wiki/File:IBM_077_collator_(1).jpg",
+      "type": "article",
+      "note": "The museum's description: the machine has two card feeders, and makes one sorted file out of two sorted ones in one run."
+    }
+  ],
+  "facts": [
+    {
+      "text": "Merge sort splits a list in half, sorts the halves in the same way, and then merges the sorted halves together.",
+      "sources": [
+        1,
+        5
+      ]
+    },
+    {
+      "text": "A list with only one item is already in order, so there is nothing to do. That is where the splitting stops.",
+      "sources": [
+        3,
+        5
+      ]
+    },
+    {
+      "text": "Merging compares the front items of two sorted lists and moves the smaller one to the result, again and again. When one list is empty, the rest of the other is added at the end.",
+      "sources": [
+        1,
+        5
+      ]
+    },
+    {
+      "text": "Pieces of 1 are merged into pieces of 2, those into pieces of 4, and so on. This takes log n levels: the number of doublings from 1 up to the length of the list.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "The same sort can be done in rounds from the start, with pieces of length 1, 2, 4 and so on, without splitting first.",
+      "sources": [
+        9
+      ]
+    },
+    {
+      "text": "In a round only neighbours are merged. A piece at the end that has no neighbour is left as it is, and is merged in a later round.",
+      "sources": [
+        9
+      ]
+    },
+    {
+      "text": "Merging lists with n items in all takes at most n - 1 comparisons, and merge sort takes at most n log n comparisons in all (log to base 2).",
+      "sources": [
+        3,
+        9
+      ]
+    },
+    {
+      "text": "Merge sort takes the same kind of time, n log n, whatever order the list is in. Insertion sort and bubble sort take time that grows with n squared, unless the list is nearly in order.",
+      "sources": [
+        5,
+        6
+      ]
+    },
+    {
+      "text": "Selection sort finds the next item by searching through the whole unsorted part of the list every time, so its time grows with n squared.",
+      "sources": [
+        10
+      ]
+    },
+    {
+      "text": "Python's own sort is a merge sort that goes over the list once from left to right, finds parts that are already in order (runs), and merges them.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "Counted by its author, Python's sort made 1,048,575 comparisons for 1,048,576 items that were already in order, and 19,606,028 for the same number in random order.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "JavaScript in Chrome has sorted with this method, a variant of merge sort first written for Python in 2002, since version 70.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "text": "Merging uses a second list, which takes twice the room. That is a serious disadvantage of merge sort. Merging without it is possible, but very hard to do well.",
+      "sources": [
+        2,
+        9
+      ]
+    },
+    {
+      "text": "A simple way is to copy the two sorted pieces to the second list first, and then to merge them back into the list itself.",
+      "sources": [
+        2,
+        9
+      ]
+    },
+    {
+      "text": "Faster versions sort very short pieces with insertion sort before they merge.",
+      "sources": [
+        2,
+        4
+      ]
+    },
+    {
+      "text": "No method that only compares items can do with fewer than roughly n log n comparisons, not even on average. Methods that do more than compare, such as counting whole numbers, are not bound by this.",
+      "sources": [
+        3,
+        6
+      ]
+    },
+    {
+      "text": "The IBM 077 collator of 1937 compared two groups of punched cards and merged them into correct numerical or alphabetical order. It had two card feeders, and made one sorted file out of two sorted ones in one run.",
+      "sources": [
+        7,
+        11
+      ]
+    },
+    {
+      "text": "Punched cards held numbers and words as holes: a sorting machine told cards apart by whether there was a hole in a certain place.",
+      "sources": [
+        3,
+        7
+      ]
+    },
+    {
+      "text": "Merge sort keeps items that count as equal in the order they had: it is stable.",
+      "sources": [
+        9,
+        6
+      ]
+    },
+    {
+      "text": "Turning the comparison in the merge step round makes the list come out from largest to smallest.",
+      "sources": [
+        5
+      ]
+    }
+  ],
+  "misconceptions": [
+    {
+      "text": "Each half has to be sorted by some other method before it can be merged. In plain merge sort the halves are sorted by merging too, down to single items. Only short pieces are given to another method, for speed.",
+      "sources": [
+        1,
+        2
+      ]
+    },
+    {
+      "text": "Splitting the list already puts the halves in order. Splitting moves nothing: the order comes from the merging.",
+      "sources": [
+        1,
+        3
+      ]
+    },
+    {
+      "text": "Twice as many items need twice as many rounds. The pieces double in every round, so twice as many items need one round more.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "To sort a list, a computer compares every item with every other. Merge sort needs at most n log n comparisons, far fewer.",
+      "sources": [
+        3,
+        9
+      ]
+    },
+    {
+      "text": "A computer has nothing to do when the list is already in order. It has to look along the whole list to find that out: n - 1 comparisons in Python.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "Merging two lists means putting one behind the other. The front items have to be compared each time, so that the result is in order.",
+      "sources": [
+        1,
+        5
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "text": "Split the list in half, and the halves again, until every piece is one item.",
+      "sources": [
+        1,
+        5
+      ]
+    },
+    {
+      "text": "Merge the pieces two by two: take the smaller front item each time.",
+      "sources": [
+        1,
+        5
+      ]
+    },
+    {
+      "text": "When one piece is empty, add the rest of the other.",
+      "sources": [
+        1,
+        5
+      ]
+    },
+    {
+      "text": "Go on until there is one list.",
+      "sources": [
+        2,
+        9
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "text": "Use the merge algorithm to find the third step of the merge of A = [2,4,9] and B = [1,7,13,15].",
+      "source": 5
+    },
+    {
+      "text": "Find the running time of a program that repeatedly finds the largest element in the unsorted portion and moves it to the end of the unsorted portion.",
+      "source": 6
+    },
+    {
+      "text": "Sort the letters S O R T E X A M P L E with bottom-up mergesort.",
+      "source": 9
+    }
+  ],
+  "prerequisites": [
+    "Say which of two numbers is smaller",
+    "Double a number a few times in a row: 1, 2, 4, 8"
+  ]
+}

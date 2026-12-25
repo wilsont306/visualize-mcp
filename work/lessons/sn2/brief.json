@@ -1,0 +1,324 @@
+{
+  "topic": "How an SN2 reaction works",
+  "kind": "concept",
+  "summary": "In an SN2 reaction a newcomer rich in electrons (the nucleophile) takes the place of a group on a carbon atom (the leaving group), in one single step. It comes in from the side opposite to the leaving group, so the three other groups swing over like an umbrella in the wind and the molecule comes out turned over. The more open the back of the carbon is, the faster it goes: methyl, then primary, then secondary, hardly ever tertiary.",
+  "sources": [
+    {
+      "id": 1,
+      "title": "OpenStax, Organic Chemistry (McMurry), 11.2 The SN2 Reaction",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-2-the-sn2-reaction",
+      "type": "book",
+      "note": "One step, from the side opposite to the leaving group; what moves which way; the state halfway; the umbrella; how the speed goes with the amounts; (S)-2-bromobutane gives (R)-2-butanol. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 2,
+      "title": "OpenStax, Organic Chemistry, 11.3 Characteristics of the SN2 Reaction",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-3-characteristics-of-the-sn2-reaction",
+      "type": "book",
+      "note": "The measured speeds for methyl, primary, secondary, neopentyl and tertiary bromides, and why crowding slows them. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 3,
+      "title": "OpenStax, Organic Chemistry, 11.4 The SN1 Reaction",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-4-the-sn1-reaction",
+      "type": "book",
+      "note": "The other kind of swap, where the leaving group goes first: more of the newcomer changes nothing, and tertiary is fastest. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 4,
+      "title": "OpenStax, Organic Chemistry, 11.8 The E2 Reaction and the Deuterium Isotope Effect",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-8-the-e2-reaction-and-the-deuterium-isotope-effect",
+      "type": "book",
+      "note": "What a strong base such as hydroxide also does: it pulls a hydrogen off. And in one sentence why SN2 comes from the opposite side. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 5,
+      "title": "OpenStax, Organic Chemistry, 11.12 A Summary of Reactivity: SN1, SN2, E1, E1cB, and E2",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-12-a-summary-of-reactivity-sn1-sn2-e1-e1cb-and-e2",
+      "type": "book",
+      "note": "Which way primary, secondary and tertiary halides go, with a strong or a weak base. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 6,
+      "title": "OpenStax, Organic Chemistry, 5.5 Sequence Rules for Specifying Configuration",
+      "url": "https://openstax.org/books/organic-chemistry/pages/5-5-sequence-rules-for-specifying-configuration",
+      "type": "book",
+      "note": "How a hand gets its letter, R or S. Used to work out the letters of every molecule drawn here. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 7,
+      "title": "OpenStax, Organic Chemistry, 1.4 Development of Chemical Bonding Theory",
+      "url": "https://openstax.org/books/organic-chemistry/pages/1-4-development-of-chemical-bonding-theory",
+      "type": "book",
+      "note": "What plain lines, solid wedges and dashed lines mean in a drawing. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 8,
+      "title": "OpenStax, Organic Chemistry, 24.6 Synthesis of Amines",
+      "url": "https://openstax.org/books/organic-chemistry/pages/24-6-synthesis-of-amines",
+      "type": "book",
+      "note": "Azide ion as the newcomer in SN2 reactions of primary and secondary halides, and that small azides explode. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 9,
+      "title": "Soderberg, Organic Chemistry with a Biological Emphasis, chapter 8: Nucleophilic substitution reactions",
+      "url": "https://c-bun.github.io/OCBE-Textbook/OCBE_I/Chapter%208%20-%20Nucleophilic%20substitution%20reactions.html",
+      "type": "book",
+      "note": "Why not from the front, what crowding does from methyl to tertiary, and the methyl groups that cells hand on. The chapter was read in the book’s repository on GitHub (c-bun/OCBE-Textbook), from which this page is made."
+    },
+    {
+      "id": 10,
+      "title": "Soderberg, Organic Chemistry with a Biological Emphasis, chapter 3: Conformation and stereochemistry",
+      "url": "https://c-bun.github.io/OCBE-Textbook/OCBE_I/Chapter%203%20-%20Conformation%20and%20stereochemistry.html",
+      "type": "book",
+      "note": "Hands of molecules, and that swapping solid and dashed wedges gives the same as mirroring the drawing. Read in the book’s repository on GitHub (c-bun/OCBE-Textbook)."
+    },
+    {
+      "id": 11,
+      "title": "Frush and Isbell (1941), on the Walden inversion, Journal of Research of the National Bureau of Standards 27, 413",
+      "url": "https://commons.wikimedia.org/wiki/File:Sugar_acetates,_acetylglycosyl_halides_and_orthoacetates_in_relation_to_the_Walden_inversion_(IA_jresv27n5p413).pdf",
+      "type": "paper",
+      "note": "Pages 413 to 415 read as pictures of the pages: what a newcomer beside the leaving group and one opposite to it would do to the hand, and the umbrella (Werner 1911, Garner)."
+    },
+    {
+      "id": 12,
+      "title": "Corbeski et al. (2024), The catalytic mechanism of the RNA methyltransferase METTL3, eLife",
+      "url": "https://elifesciences.org/articles/92537",
+      "type": "paper",
+      "note": "An enzyme in human cells that puts methyl groups on RNA by SN2, with newcomer, carbon and leaving group nearly in a line. Read in the journal’s own files on GitHub (elifesciences/elife-article-xml)."
+    },
+    {
+      "id": 13,
+      "title": "Brilliant, Electrophiles and Nucleophiles",
+      "url": "https://brilliant.org/wiki/electrophiles-and-nucleophiles/",
+      "type": "course",
+      "note": "What a nucleophile is: it has a part rich in electrons, often a minus charge, and goes for the electron-poor part of another molecule."
+    },
+    {
+      "id": 14,
+      "title": "OpenStax, Organic Chemistry, 6.5 Using Curved Arrows in Polar Reaction Mechanisms",
+      "url": "https://openstax.org/books/organic-chemistry/pages/6-5-using-curved-arrows-in-polar-reaction-mechanisms",
+      "type": "book",
+      "note": "What curved arrows show, and why the old bond has to break at the same time as the new one forms: a carbon has room for four pairs of electrons. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 15,
+      "title": "OpenStax, Organic Chemistry, 11.1 The Discovery of Nucleophilic Substitution Reactions",
+      "url": "https://openstax.org/books/organic-chemistry/pages/11-1-the-discovery-of-nucleophilic-substitution-reactions",
+      "type": "book",
+      "note": "How Walden found in 1896 that a swap can turn a molecule over, that primary and secondary halides always come out turned over, and a drawn example with the bromine on the dashes before and the new group on the wedge after. Read in the book’s own source files on GitHub (openstax/osbooks-organic-chemistry)."
+    },
+    {
+      "id": 16,
+      "title": "Brilliant, Optical Isomerism",
+      "url": "https://brilliant.org/wiki/optical-isomerism/",
+      "type": "course",
+      "note": "Molecules that are mirror images and do not fit on each other, like two hands."
+    }
+  ],
+  "facts": [
+    {
+      "text": "An SN2 reaction happens in one single step with nothing in between: the newcomer (nucleophile) bonds to the carbon on one side while the old group (leaving group) departs from the other.",
+      "sources": [
+        1,
+        9
+      ]
+    },
+    {
+      "text": "The newcomer comes in from a direction 180 degrees away from the leaving group.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "From the front the leaving group blocks the way, and like the newcomer it is rich in electrons.",
+      "sources": [
+        9
+      ]
+    },
+    {
+      "text": "The newcomer’s pair of electrons makes the new bond and pushes the leaving group out on the opposite side. The leaving group takes the pair of electrons of the old bond with it.",
+      "sources": [
+        1,
+        4
+      ]
+    },
+    {
+      "text": "A carbon has room for four pairs of electrons (the octet rule). When a new pair comes in, another pair has to leave at the same time, so the old bond breaks as the new one forms.",
+      "sources": [
+        14,
+        1
+      ]
+    },
+    {
+      "text": "A curved arrow shows where a pair of electrons moves: here one from the newcomer’s lone pair to the carbon, one from the old bond to the leaving group.",
+      "sources": [
+        14
+      ]
+    },
+    {
+      "text": "Halfway the new bond is partly formed and the old one partly broken, the minus charge is shared by both, and the three other bonds of the carbon lie in one plane.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "The three other groups turn over, much like an umbrella turning inside out in the wind. (S)-2-bromobutane with hydroxide gives (R)-2-butanol.",
+      "sources": [
+        1,
+        11
+      ]
+    },
+    {
+      "text": "A newcomer on one of the sides next to the leaving group would leave the hand of the molecule as it was; one that comes in opposite to it gives the other hand (Werner 1911).",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "text": "With CH3Br and hydroxide, twice as much hydroxide makes the reaction twice as fast, and twice as much CH3Br makes it twice as fast again: both take part in the step whose speed is measured.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "SN2 is short for substitution, nucleophilic, bimolecular: a swap, by a newcomer rich in electrons, with two molecules in the step that is measured.",
+      "sources": [
+        1,
+        9,
+        13
+      ]
+    },
+    {
+      "text": "There is another kind of swap, SN1, in which the leaving group goes first. There the amount of the newcomer makes no difference, and tertiary carbons are the fastest.",
+      "sources": [
+        3
+      ]
+    },
+    {
+      "text": "Speeds of the swap of bromine for chloride, compared with each other: methyl 2,000,000, primary 40,000, secondary 500, neopentyl 1, tertiary less than 1.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "The bigger the groups on the carbon, the harder it is for the newcomer to get near it. SN2 is useful with methyl, primary and some simple secondary halides; tertiary ones do not react this way to any useful extent.",
+      "sources": [
+        2,
+        9
+      ]
+    },
+    {
+      "text": "Branching one carbon further away also slows it greatly: neopentyl bromide is primary, but one bulky group shields it.",
+      "sources": [
+        2
+      ]
+    },
+    {
+      "text": "In a drawing plain lines are bonds in the plane of the page, a solid wedge comes out of the page towards you, and a dashed line goes back behind the page.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "text": "To draw the other hand of a molecule, mirror the drawing, or keep the skeleton and swap solid and dashed wedges: it comes to the same.",
+      "sources": [
+        10
+      ]
+    },
+    {
+      "text": "When the bromine itself is drawn on the dashes, the rest of the skeleton can stay as it is and the new group comes on the wedge, as with (R)-1-bromo-1-phenylethane and cyanide, and the other way round.",
+      "sources": [
+        15,
+        10
+      ]
+    },
+    {
+      "text": "A hand gets its letter by rank: the atom with the higher atomic number first, ethyl above methyl, hydrogen last. With the lowest pointing away, clockwise from first to third is R, the other way round is S.",
+      "sources": [
+        6,
+        10
+      ]
+    },
+    {
+      "text": "Molecules with four different groups on a carbon come in two forms that are mirror images and do not fit on each other, like hands.",
+      "sources": [
+        10,
+        16
+      ]
+    },
+    {
+      "text": "A strong base such as hydroxide can also pull off a hydrogen, which gives a double bond (E2). With secondary halides that predominates if a strong base is used; with a newcomer that is a weak base SN2 occurs.",
+      "sources": [
+        4,
+        5
+      ]
+    },
+    {
+      "text": "Azide ion, N3 with a minus charge, is used as the newcomer in SN2 reactions with primary and secondary halides. Small alkyl azides are explosive.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "text": "Cells hand methyl groups to DNA and RNA by SN2 reactions at a CH3 carbon.",
+      "sources": [
+        9,
+        12
+      ]
+    }
+  ],
+  "misconceptions": [
+    {
+      "text": "The newcomer goes in on the side of the leaving group, because that is where the place becomes free.",
+      "sources": [
+        1,
+        9
+      ]
+    },
+    {
+      "text": "The leaving group goes first and the newcomer takes the empty place, so more hydroxide would change nothing.",
+      "sources": [
+        1,
+        3
+      ]
+    },
+    {
+      "text": "The more carbon groups a carbon has, the faster it reacts.",
+      "sources": [
+        2,
+        3
+      ]
+    },
+    {
+      "text": "Halfway the carbon has five whole bonds.",
+      "sources": [
+        1
+      ]
+    },
+    {
+      "text": "When the new group is drawn where the old one was, the rest of the drawing stays as it was.",
+      "sources": [
+        1,
+        10
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "text": "What is the product of the reaction of (R)-1-bromo-1-phenylethane with cyanide ion? Show the stereochemistry of both, assuming inversion.",
+      "source": 15
+    },
+    {
+      "text": "What angle do the hydrogen, carbon and oxygen atoms make in the transition state of the reaction of bromomethane with hydroxide?",
+      "source": 9
+    },
+    {
+      "text": "Which reacts faster with azide ion, 1-bromo-2,2-dimethylbutane or 1-bromo-3-methylbutane?",
+      "source": 9
+    }
+  ],
+  "prerequisites": [
+    "Atoms are held together by bonds, and a bond is a pair of shared electrons"
+  ]
+}
