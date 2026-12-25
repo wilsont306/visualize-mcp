@@ -275,8 +275,8 @@ export const nextLine = (frame) =>
 // In the page: waits until it has stopped moving. What the page does in answer to a change (a resize, a new style, a
 // part that grows) is done by the end of the next frame it draws, where its resize handlers and observers run. So this
 // waits for a frame to be drawn, and goes on while each one moves something: the frame's size, the scroll, the page's
-// height, the outline's mode, or the place of the column, the outline, its lists (and how far they are scrolled) or the
-// open card.
+// height, whether the steps' names are out, or the place of the column, the steps beside the card, their lists (and how far
+// they are scrolled) or the open card.
 export async function stopped() {
   const where = (e) => {
     if (!e) return null;
@@ -330,6 +330,19 @@ async function beside(frame, by) {
   const steps = frame.locator(side ? '#chips .chip' : '#map-list .map-row');
   const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
   await steps.nth(k + by).click();
+}
+// To step k (0 is the goal, -1 the recap), as a student would: by its number, after a press on the end that counts it where
+// the rail is cut short of it, or on a phone from Contents.
+export async function toStep(frame, k) {
+  await steady(frame);
+  const side = await frame.locator('#chips').isVisible();
+  if (!side && !(await frame.locator('#step-map').isVisible())) await frame.locator('#segs').click();
+  const step = frame.locator(side ? '#chips .chip' : '#map-list .map-row').nth(k);
+  while (!(await step.isVisible())) {
+    const above = await step.evaluate((chip) => chip.parentElement.compareDocumentPosition(document.querySelector('#chips > li:not([hidden])')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    await frame.locator(above ? '#more-up' : '#more-down').click();
+  }
+  await step.click();
 }
 export const onward = (frame) => beside(frame, 1);
 export const back = (frame) => beside(frame, -1);
@@ -647,8 +660,8 @@ export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) 
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
 // with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
-// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents (from 1050px
-// the outline, folded) and Settings in the card's place, a review card, a diagram, code with a line's note, the same code
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents in the card's
+// place (from 600px the names of the steps, over it) and Settings there, a review card, a diagram, code with a line's note, the same code
 // in another language, a cycle, flashcards front and back, the how-to steps beside their 3D model with a mistake, a why
 // and Try it, the footage step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
 const WALKS = {

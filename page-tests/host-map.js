@@ -1,7 +1,7 @@
 // node --test page-tests/host-map.js
 //
 // The lesson shows its structure: a "Next" line on the open card, a heading that names each step, the steps as a
-// list to jump from (on the opening card, in Contents and in the outline beside the cards), a track of marks on a phone,
+// list to jump from (on the opening card, in a phone's Contents and in the names that come out of the rail), a track of marks on a phone,
 // and a test path that goes from check to check. page-tests/host-outline.js has the steps down the side at each width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ async function missTwice(frame, q) {
   assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'The answer']);
 }
 
-test('the open card says what comes next, at every width with no outline beside it: the next step, then the review or the recap; not while a question is open or missed', { timeout: 60000 }, async () => {
+test('the open card says what comes next, at every width: the next step, then the review or the recap; not while a question is open or missed', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -82,15 +82,10 @@ test('the open card says what comes next, at every width with no outline beside 
     await shoot(tab, frame, 'map-next');
     await press(frame);
     assert.equal(await at(frame), `step-${blocks[1].id}`);
-    for (const px of [390, 560, 720, 1000]) {
+    for (const px of [390, 560, 720, 1000, 1280]) {
       await setWidth(tab, frame, px);
       assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, `the Next line at ${px}px`);
     }
-    await setWidth(tab, frame, 1050);
-    assert.equal(await nextLine(frame), null, 'none from 1050px, where the outline is open beside the card');
-    await frame.locator('#map-btn').click();
-    assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, 'back with the outline folded');
-    await frame.locator('#map-btn').click();
     await setWidth(tab, frame, 760);
 
     // The last block names the recap, once its problems are answered: a later step's name can give an answer away.
@@ -152,7 +147,7 @@ test('a skip on the last block puts the review next, as a miss does', { timeout:
   }
 });
 
-test('the steps as a list: buttons on the opening card, and Contents and the outline, which show every step with its mark and how it went', { timeout: 60000 }, async () => {
+test('the steps as a list: buttons on the opening card, and Contents and the names beside the rail, which show every step with its mark and how it went', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -179,12 +174,13 @@ test('the steps as a list: buttons on the opening card, and Contents and the out
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'practice marked right');
 
-    // The tool over the numbers opens Contents in the card's place: every step, with the mark its number has.
-    const toggle = frame.locator('#map-btn');
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    // On a phone the marks in the head open Contents in the card's place: every step, with the mark its number has.
     const rail = await rows(frame, '#chips');
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await setWidth(tab, frame, 480);
+    const bar = frame.locator('#segs');
+    assert.equal(await bar.getAttribute('aria-expanded'), 'false');
+    await bar.click();
+    assert.equal(await bar.getAttribute('aria-expanded'), 'true');
     assert.ok(await frame.locator('#step-map').isVisible(), 'the rows show');
     assert.ok(await now(frame).isHidden(), 'in the card’s place, and not over it');
     assert.equal(await frame.evaluate(() => document.activeElement.getAttribute('aria-current')), 'step', 'focus on the step you are on');
@@ -212,21 +208,26 @@ test('the steps as a list: buttons on the opening card, and Contents and the out
     await frame.locator('#map-list button').nth(2).click();
     assert.equal(await at(frame), `step-${blocks[1].id}`);
     assert.ok((await frame.locator('#step-map').isHidden()) && (await now(frame).isVisible()), 'the step, in the card’s place again');
-    await toggle.click();
+    await bar.click();
     assert.ok(await frame.locator('#step-map').isVisible());
-    await toggle.click();
+    await bar.click();
     assert.ok(await frame.locator('#step-map').isHidden(), 'the same button closes it');
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(await frame.evaluate(() => document.activeElement.id), 'map-btn', 'focus stays on the button');
+    assert.equal(await bar.getAttribute('aria-expanded'), 'false');
+    assert.equal(await frame.evaluate(() => document.activeElement.id), 'segs', 'focus stays on the button');
 
-    // Wide enough for the outline (1050px), the same rows are beside the card, with their names and marks.
-    await tab.setViewportSize({ width: 1280, height: 1000 });
-    await setWidth(tab, frame, 1060);
-    const outline = await rows(frame, '#chips');
-    assert.ok(await now(frame).isVisible(), 'beside the card');
-    for (const part of ['n', 'name', 'summary', 'called']) assert.deepEqual(outline.map((r) => (r.here ? null : r[part])), list.map((r, j) => (j === 2 ? null : j === blocks.length ? outline[j][part] : r[part])), `the same ${part}`);
-    assert.equal(outline[quiz + 1].mark, 'wrong');
+    // Beside the card, the tool over the numbers brings out the same rows, over it, with their names and marks.
     await setWidth(tab, frame, 760);
+    const toggle = frame.locator('#map-btn');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    const named = await rows(frame, '#chips');
+    assert.ok(await now(frame).isVisible(), 'the card stays');
+    for (const part of ['n', 'name', 'summary', 'called']) assert.deepEqual(named.map((r) => (r.here ? null : r[part])), list.map((r, j) => (j === 2 ? null : j === blocks.length ? named[j][part] : r[part])), `the same ${part}`);
+    assert.equal(named[quiz + 1].mark, 'wrong');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.ok((await rows(frame, '#chips')).every((r) => r.summary === null), 'away again');
 
     // Back on the opening card, its list shows the marks too, where the numbers have one: red for the quiz missed, grey
     // for the step read, none for what was not tried. The tooltips say how each step went.
@@ -470,7 +471,7 @@ const contrast = (frame, selector) =>
     return (hi + 0.05) / (lo + 0.05);
   }, selector);
 
-test('the Next line, the rail, the outline and Contents read clearly in every style, light and dark', { timeout: 180000 }, async () => {
+test('the Next line, the rail, its names and Contents read clearly in every style, light and dark', { timeout: 180000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] });
   try {
     const { args, result } = results.quicksort;
@@ -483,13 +484,13 @@ test('the Next line, the rail, the outline and Contents read clearly in every st
     await now(frame).locator('.opt').nth(1).click();
     await checkAs(frame, 'Think so');
     await frame.locator('.chip').nth(4).click();
-    // Text needs 4.5:1, a mark 3:1. At 760px the Next line shows with the rail of numbers, whose tool opens Contents;
-    // at 1100px the outline has the names and the summaries; at 390px the marks in the head open Contents.
+    // Text needs 4.5:1, a mark 3:1. At 760px the Next line shows with the rail of numbers, whose tool brings out the names
+    // and the summaries, on a ground of their own; at 390px the marks in the head open Contents.
     const rail = [
       ['the Next line', '#next', 4.5],
       ['the next step’s number and name in it', '#next b', 4.5],
       ['the lesson’s title', '#title', 4.5],
-      ['the button that opens Contents', '#map-btn', 3],
+      ['the button that brings out the names', '#map-btn', 3],
       ['the number of the step you are on', '#chips [aria-current="step"] .n', 4.5],
       ['the number of a step read', '#chips .chip:has(.disc.done) .n', 4.5],
       ['its mark', '#chips .disc.done', 3],
@@ -508,7 +509,7 @@ test('the Next line, the rail, the outline and Contents read clearly in every st
       ['its mark', `${list} li:nth-child(2) .disc.done`, 3],
       ['the sign in the mark of a step missed', `${list} .disc.wrong`, 4.5],
     ];
-    const outline = [['the outline’s heading', '.ol-title', 4.5], ['the button that folds it', '#map-btn', 3], ...names('#chips')];
+    const out = [['the button that puts them away', '#map-btn', 3], ...names('#chips')];
     const contents = [
       ['the heading', '#map-h', 4.5],
       ['the lesson’s size beside it', '#map-size', 4.5],
@@ -535,11 +536,10 @@ test('the Next line, the rail, the outline and Contents read clearly in every st
             if (c < min) low.push(`${style}, ${look}: ${what}, ${c.toFixed(2)}:1`);
           }
         };
-        for (const [px, shut, toggle, open] of [[760, rail, '#map-btn', contents], [1100, outline, null, null], [390, [], '#segs', [['the open button', '#segs', 3], ...contents]]]) {
+        for (const [px, shut, toggle, open] of [[760, rail, '#map-btn', out], [390, [], '#segs', [['the open button', '#segs', 3], ...contents]]]) {
           await setWidth(tab, frame, px);
-          if (px < 1050) assert.match(await nextLine(frame), /^Next 5 /, `the Next line shows at ${px}px`);
+          assert.match(await nextLine(frame), /^Next 5 /, `the Next line shows at ${px}px`);
           await measure(shut);
-          if (!toggle) continue;
           await frame.locator(toggle).click();
           await measure(open);
           await frame.locator(toggle).click();

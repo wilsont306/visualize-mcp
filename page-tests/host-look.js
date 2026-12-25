@@ -367,10 +367,10 @@ for (const theme of ['dark', 'light']) {
     const shots = [];
     await everyStep({ theme }, async (name, { tab, frame }) => {
       if (name === 'Contents') {
-        // Contents opens in the card's place, which waits out of sight until it closes: what the student reads is the list.
-        const list = await frame.evaluate(() => ({ contents: document.getElementById('step-map').checkVisibility(), card: document.getElementById('cards').checkVisibility(), rows: document.querySelectorAll('#map-list .map-row').length }));
-        assert.deepEqual([list.contents, list.card], [true, false], 'Contents, in place of the card');
-        assert.ok((await lowContrast(frame, '#step-map', ['#808080'])).texts >= 2 * list.rows, "the names and what each step is for are measured");
+        // The names come out over the card, on a ground of their own, whatever the card has under them.
+        const rows = await frame.locator('#chips .t').filter({ visible: true }).count();
+        assert.ok(rows >= 7, `the steps by name: ${rows}`);
+        assert.ok((await lowContrast(frame, '#ol-box', ['#808080'])).texts >= 2 * rows, 'the names and what each step is for are measured');
       }
       const found = await lowContrast(frame, PARTS, CHATS[theme]);
       counts.push(`${name} ${found.texts}`);

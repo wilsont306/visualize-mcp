@@ -18,7 +18,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, client, load, openHost, until, opened, at, onward, back, quicksortOf, SHOTS, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost, until, opened, at, toStep, onward, back, quicksortOf, SHOTS, checkAs } from './harness.js';
 
 useHost();
 
@@ -505,20 +505,25 @@ for (const [where, start, pace] of [
 // Where the chat gives the frame all of the page's height, the end of a long Contents is further down the chat than the
 // step in whose place it is, and so can the end of the settings be; under a cap the page scrolls in its frame, and the
 // chat past the frame's top. The step comes back onto the screen from there.
-for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+// (From 600px the steps' names are beside their numbers, and only the settings take the card's place.)
+for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 590], [{ width: 760, height: 700 }, 717]]) {
+  const phone = width < 600;
+  const from = phone ? 'the end of Contents, by its button, by its own row there and by Esc, and from the end of the settings' : 'the end of the settings';
   for (const [chat, options] of [['with no cap', { scroll: 'box' }], ['with a cap taller than the page that slides the frame to its height', { cap: 6000, slides: true }], ['that caps the frame at 600px', { cap: 600 }]]) {
-    test(`inline at ${width}px, in a chat ${chat}, the step is back on the screen from the end of Contents, by its button, by its own row there and by Esc, and from the end of the settings`, { timeout: 120000 }, async () => {
-      const h = await inChat({ screen, width, touch: width < 600, below: 900, ...options });
-      const contents = width < 600 ? '#segs' : '#map-btn';
+    test(`inline at ${width}px, in a chat ${chat}, the step is back on the screen from ${from}`, { timeout: 120000 }, async () => {
+      const h = await inChat({ screen, width, touch: phone, below: 900, ...options });
       const heading = () => onScreen(h, '#step-vs-2 .cell-h');
       try {
         await teach(h, 'quicksort', { lesson: { ...results.quicksort.result.structuredContent.lesson, ...quicksortOf(12) } });
-        await thumb(h, contents, 0.4);
-        await thumb(h, '#map-list [data-step="vs-2"]', 0.4);
+        await toStep(h.frame, 9);
         for (const [way, opener, down, key] of [
-          ['Back to step 9', contents, '#map-back'],
-          ['the row of step 9', contents, '#map-list [aria-current="step"]'],
-          ['Esc', contents, '#map-back', 'Escape'],
+          ...(phone
+            ? [
+                ['Back to step 9', '#segs', '#map-back'],
+                ['the row of step 9', '#segs', '#map-list [aria-current="step"]'],
+                ['Esc', '#segs', '#map-back', 'Escape'],
+              ]
+            : []),
           ['Done', '#settings-btn', '#settings-done'],
         ]) {
           await h.frame.evaluate(() => scrollTo(0, 24)); // a little down its frame, where it scrolls there
@@ -541,12 +546,12 @@ for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]
 }
 
 test('in the chat, Contents and the settings, opened by a button at the foot of the screen, come onto the screen: the row of the step they are on, and the heading', { timeout: 60000 }, async () => {
-  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 717]]) {
+  for (const [screen, width] of [[PHONE, 390], [{ width: 760, height: 700 }, 590], [{ width: 760, height: 700 }, 717]]) {
     const h = await inChat({ screen, width, touch: width < 600, above: screen.height - 40, below: 900 });
     try {
       await teach(h, 'quicksort');
       await tap(h, ['main']);
-      for (const [opener, part] of [['#settings-btn', '#settings-h'], [width < 600 ? '#segs' : '#map-btn', '#map-list [aria-current="step"]']]) {
+      for (const [opener, part] of [['#settings-btn', '#settings-h'], ...(width < 600 ? [['#segs', '#map-list [aria-current="step"]']] : [])]) {
         await reach(h, opener, 0.98);
         await pressOnly(h, opener);
         await until(() => onScreen(h, part), (box) => wholly(h, box), `${part} on the screen at ${width}px`, 3000);
@@ -1226,7 +1231,7 @@ test('in the chat, once the frame fits a card that opened, the chat stays where 
 
 // Under a cap the page passes, the frame is as tall as the cap from one long card to the next: it has its size when the
 // card opens, and what the chat does to it later has nothing to do with the card.
-for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ width: 760, height: 700 }, 717, 600], [PHONE, 390, 500], [PHONE, 390, 600]]) {
+for (const [screen, width, cap] of [[{ width: 760, height: 700 }, 717, 500], [{ width: 760, height: 700 }, 717, 560], [PHONE, 390, 500], [PHONE, 390, 600]]) {
   test(`at ${width}px, once a card taller than a ${cap}px cap has opened after another, the chat stays where the student scrolls it as it gets narrower`, { timeout: 90000 }, async () => {
     const h = await inChat({ screen, width, touch: width < 600, cap, below: 2400, scroll: 'box' });
     try {

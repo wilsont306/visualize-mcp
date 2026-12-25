@@ -7,7 +7,7 @@
 // them and as WebKit does (Safari, Claude's iPhone app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, steady, SHOTS, checkAs, servePython } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, toStep, steady, SHOTS, checkAs, servePython } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -114,14 +114,6 @@ const focused = (frame) =>
   });
 // The answer picked on the open card, by its place; -1 for none.
 const picked = (frame) => now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked));
-// To step k (0 is the goal), as a student would: its number, else (one the strip leaves out beside a short card in the
-// chat) its row in the outline, opened for it.
-async function toStep(frame, k) {
-  const number = frame.locator('#chips .chip').nth(k);
-  if (await number.isVisible()) return number.click();
-  await frame.locator('#map-btn').click();
-  await frame.locator('#map-list .map-row').nth(k).click();
-}
 const toRecap = (frame) => toStep(frame, -1);
 
 test('decisions: a second press on Ask closes its list; Enter or Space on Ask opens it on the first question; the arrows move through it; Enter sends the one the keyboard is on; Esc closes it and gives the keyboard back to Ask', { timeout: 60000 }, async () => {
@@ -1129,16 +1121,16 @@ test('content-17: a summary or a question in a right-to-left script reads from t
         return { dir: getComputedStyle(e).direction, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right) };
       });
     await press(frame);
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    const line = frame.locator('#map-list .map-row .s', { hasText: summary });
+    await frame.locator('#map-btn').click();
+    const line = frame.locator('#chips .chip .s', { hasText: summary });
     assert.equal(await line.textContent(), summary);
     const s = await sides(line);
     assert.equal(s.dir, 'rtl', JSON.stringify(s));
     assert.ok(s.right <= 1 && s.left > 20, `the line sits at the right of its row: ${JSON.stringify(s)}`);
     // An English summary beside it reads from the left, as before.
-    const english = await sides(frame.locator('#map-list .map-row .s', { hasText: lesson.blocks[1].summary }));
+    const english = await sides(frame.locator('#chips .chip .s', { hasText: lesson.blocks[1].summary }));
     assert.ok(english.dir === 'ltr' && english.left <= 1, JSON.stringify(english));
-    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await frame.locator('#map-btn').click();
 
     await ask(frame);
     const q = list(frame).getByRole('button', { name: question, exact: true });
@@ -1153,7 +1145,7 @@ test('content-17: a summary or a question in a right-to-left script reads from t
   }
 });
 
-test('content-14: at 1200px, the open outline shows each example step’s summary on one line', { timeout: 90000 }, async () => {
+test('content-14: the names beside the numbers have each example step’s summary on one line', { timeout: 90000 }, async () => {
   for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
     const host = await openHost(BOTH, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('dark') }, { width: 1200 });
     const { tab, frame, bridge, seen, setContext } = host;
@@ -1166,11 +1158,12 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
       await bridge.sendToolResult(result);
       await opened(frame);
       await press(frame);
+      await frame.locator('#map-btn').click();
       const rows = await frame.evaluate(() =>
         [...document.querySelectorAll('#chips .chip .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
       );
       const { blocks } = result.structuredContent.lesson;
-      assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
+      assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: every summary shows`);
       assert.deepEqual(rows.slice(1, -1).filter((r) => r.lines !== 1), [], `${name}: each on one line`);
       if (name === 'quicksort') await picture(tab, frame, seen, 'fix-ask-outline');
       assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);

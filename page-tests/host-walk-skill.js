@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, SHOTS, onward } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, opened, at, shoot, client, SHOTS, onward, steady } from './harness.js';
 
 useHost();
 
@@ -43,7 +43,7 @@ async function walkTo(frame, id) {
 // The frame as the host shows it: grown to the chat's cap, or as tall as the full screen, with the model drawn at its
 // size.
 async function settled(tab, frame, height = INLINE.containerDimensions.maxHeight) {
-  await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === height, `the frame ${height}px tall`);
+  if (height) await until(() => tab.evaluate(() => Math.round(document.getElementById('f').getBoundingClientRect().height)), (h) => h === height, `the frame ${height}px tall`);
   await until(() => now(frame).locator('.rig-canvas').evaluate((c) => c.getBoundingClientRect().width), (w) => w > 200, 'the model to size itself');
 }
 // The frame as it shows now, scrolled where the learner left it, saved when SHOTS names a folder.
@@ -434,7 +434,8 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       await teach(bridge, { args, result });
       await opened(frame);
       await walkTo(frame, rig.id);
-      await settled(tab, frame);
+      await steady(frame);
+      await settled(tab, frame, null); // as tall as its card, up to the cap
       // The first screen, as the card opens: the model, then the caption of the first pose, then Play, the main button.
       const box = async (loc) => {
         const r = await loc.evaluate((e) => e.getBoundingClientRect().toJSON());
@@ -458,8 +459,18 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       assert.match(await now(frame).locator('.rig-stage').textContent(), /Pose 2 of 5/);
       await now(frame).getByRole('button', { name: 'Previous pose' }).click();
       assert.equal(await now(frame).locator('.rig-caption .now').textContent(), rig.keyframes[0].caption);
-      // Its key names the parts here too.
-      assert.deepEqual(await now(frame).locator('.rig-key li').allInnerTexts(), ['safe handle', 'blade', 'bite handle']);
+      // The parts are named here too, each once: in the picture while it is in sight, or in the key.
+      const named = async () => {
+        const [there, key] = await Promise.all(['.rig-name', '.rig-key li'].map((part) => now(frame).locator(part).filter({ visible: true }).allTextContents()));
+        assert.equal(new Set([...there, ...key]).size, there.length + key.length, `a part named twice: ${there}; key: ${key}`);
+        return [...there, ...key];
+      };
+      const seenNames = new Set(await named());
+      for (let k = 1; k < rig.keyframes.length; k++) {
+        await now(frame).getByRole('button', { name: 'Next pose' }).click();
+        for (const name of await named()) seenNames.add(name);
+      }
+      assert.deepEqual([...seenNames].sort(), ['bite handle', 'blade', 'safe handle']);
       if (width === 760) await shoot(tab, frame, 'walk-skill-rig');
       assert.deepEqual(seen.errors, []);
     } finally {

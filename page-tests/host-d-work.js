@@ -407,8 +407,8 @@ function measure({ width, touch, stands }) {
 
   // The card's heading and its foot are where a question's are: the foot at the card's end, once that is in view, since
   // where it sticks it stands at the view's end till then. On a phone in the chat a how-to with pictures has its buttons
-  // in the list, at the end of the step in play. One main button, the only thing in its green, and one more beside it at
-  // most.
+  // in the list, at the end of the step in play, 24px before the next. One main button, the only thing in its green, and
+  // one more beside it at most.
   if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
   const [main, ...others] = all('.acts .btn-go, .acts .sec .btn').sort((a, b) => b.matches('.btn-go') - a.matches('.btn-go'));
   for (const e of all('*')) if (e !== main && ground(e) === go) say(e, 'is as green as the main button');
@@ -417,7 +417,7 @@ function measure({ width, touch, stands }) {
   const inPlay = width < 600 && main.closest('.step-list > li:has(> [aria-current="step"])');
   const [at, end, foot] = [main, card, inPlay || card].map((e) => e.getBoundingClientRect());
   scrollTo(0, y0);
-  if (!main.matches('.btn-go') || Math.abs(end.right - at.right - pad) > 1 || Math.abs(foot.bottom - at.bottom - (inPlay ? 0 : pad)) > 1 || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)}px from the card's side and ${px(foot.bottom - at.bottom)}px from the end of the ${inPlay ? 'step in play' : 'card'}`);
+  if (!main.matches('.btn-go') || Math.abs(end.right - at.right - pad) > 1 || Math.abs(foot.bottom - at.bottom - (inPlay ? 24 : pad)) > 1 || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)}px from the card's side and ${px(foot.bottom - at.bottom)}px from the end of the ${inPlay ? 'step in play' : 'card'}`);
   if (others.length > 1) say(others[1], 'is a third button at the foot');
   return { off: [...off], stood };
 }
@@ -456,7 +456,8 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
       for (const line of off.values()) t.diagnostic(line);
       assert.deepEqual([...off.values()], []);
       const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
-      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
+      // (On a phone each part of the 3D model has its name in the picture, and there is no key to them.)
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), [touch ? '.rig-key' : LINE_NOTES], 'every part was seen');
     });
   }
 }
@@ -598,7 +599,8 @@ test('nothing under the caption and the count moves from move to move, however l
       });
     }
   }
-  assert.deepEqual([...grew], ['full', 'panel', 'phone'], 'the count comes to take another line in each place');
+  // (The widest card has room for the longest count on one line.)
+  assert.deepEqual([...grew], ['panel', 'phone'], 'the count comes to take another line in the narrower places');
 });
 
 test('before the first move the caption sends the student only to buttons that are on the card: with the run at the foot and with its practice, whichever of the two the step opened on, and nothing over the folds moves between them', { timeout: 120000 }, async () => {

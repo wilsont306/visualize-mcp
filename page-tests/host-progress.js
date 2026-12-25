@@ -6,7 +6,7 @@
 // anything. Misses come back in the review, as a new case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, toQuestions, onward, went, steady, checkAs, recapOf } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, toStep, client, toQuestions, onward, went, steady, checkAs, recapOf } from './harness.js';
 
 useHost();
 
@@ -101,7 +101,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     await on(); // 5, a code exercise passed by
     await on(); // 6
     await on(); // 7
-    await chip(frame, n('check')).click(); // 9, the quiz, past 8 (never opened)
+    await toStep(frame, n('check')); // 9, the quiz, past 8 (never opened)
     // Every question right, and sure of it.
     for (const q of lesson.blocks[n('check') - 1].questions) {
       await now(frame).locator('.opt').nth(q.answer).click();
@@ -131,7 +131,7 @@ test('each mark shows what was done there: skipped amber, wrong red, right green
     assert.match(said[n('predict-list')].said, /, skipped$/);
     assert.match(said[n('intro')].said, /, read$/);
     // Going back keeps every mark, that of the step gone back to with them.
-    await chip(frame, n('indexes')).click();
+    await toStep(frame, n('indexes'));
     assert.equal(await at(frame), 'step-indexes');
     assert.deepEqual((await bar(frame)).map((c, k) => (c.here ? k : null)).filter((k) => k !== null), [n('indexes')], 'they are on it');
     assert.deepEqual(await marks(), expected);
@@ -188,7 +188,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await onward(frame);
     assert.deepEqual(await reviewIds(frame), ['step-check-0-review']);
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     assert.equal(await at(frame), 'step-recap');
 
     const recap = now(frame);
@@ -222,7 +222,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
     // The quiz's row opens its question again, on the review card waiting for it; the recap is one tap away again.
     await recap.locator('.look-again .btn-row').first().click();
     assert.equal(await at(frame), 'step-check-0-review');
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
     // Explaining it back goes to Claude; then the key points open.
     await recap.locator('#explain-text').fill('The pivot ends up in its final place, and each side is sorted the same way.');
     await recap.getByRole('button', { name: 'Send to Claude' }).click();
@@ -234,7 +234,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
     // The primary goes to the question missed.
     await press(frame);
     assert.equal(await at(frame), 'step-check-0-review');
-    await chip(frame, -1).click();
+    await toStep(frame, -1);
 
     // Start over, in Settings, asks first, and keeping the answers changes nothing.
     assert.equal(await recap.getByRole('button', { name: 'Start over' }).count(), 0, 'not beside what there is to do next');
@@ -370,7 +370,7 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     assert.equal(missed.tally, '1 not quite 3 not tried');
     assert.deepEqual(missed.lists['Go over these'], [`3. ${title} | You said “${q.options[wrong]}”. | Not quite`]);
     // Its row in the outline says so once they are on another step.
-    await chip(frame, 4).click();
+    await toStep(frame, 4);
     assert.equal(await went(frame, 'step-check'), '0 of 1 right first time · 1 back in Review');
 
     // The cell promised the question at the end: the recap's button puts it in, before the recap, and goes there.

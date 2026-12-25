@@ -172,9 +172,9 @@ test('the parts of the opening page stand where the design has them, at every wi
           const edge = touch ? 17 : 25; // the card's line and its padding
           const text = card.width - 2 * edge;
           close(goal.left, edge, `${what}: the goal is on the text edge`);
-          // Under the goal: beside the steps, in a column of 248px, or what the names leave of it; on a phone, over them, as
+          // Under the goal: beside the steps, in a column of 248px (296 in the widest frames), or what the names leave of it; on a phone, over them, as
           // wide as they are. A tall one is held to 240px in height, and has the width that goes with it.
-          const column = touch ? text : Math.min(248, text - 240 - 24);
+          const column = touch ? text : Math.min(width >= 1050 ? 296 : 248, text - 240 - 24);
           if (shape) {
             const [w, h] = PHOTOS[shape];
             close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
@@ -202,15 +202,14 @@ test('the parts of the opening page stand where the design has them, at every wi
           assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
         }
         if (place !== 'panel') return;
-        // Once it has started, the outline beside the card takes room: the names keep their 240px, and the photo has the rest.
+        // Come back to once it has started, it is as it was: the names have 240px or more, and the photo its column.
         await show(host, { photo: 'landscape' });
         await press(frame);
         await back(frame);
         await looks(host, 'come back to');
         const { card, photo, rows } = await measure(frame);
         const text = card.width - 50;
-        assert.ok(text < 240 + 24 + 248, `less room than both columns take: ${text}px`);
-        close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
+        close(photo.width, Math.min(248, text - 240 - 24), 'the photo beside the names');
         assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
       },
       { width, height: 1000 },
@@ -358,7 +357,7 @@ test('where the chat caps the view the opening page is fitted again when its car
       assert.equal(rows, width === wide ? 5 : 0, `the steps by name in the wider card, their count in the narrower one, ${what}`);
       assert.ok(!(await frame.locator('#room').isVisible()), `no word of more room, ${what}`);
     }
-    // The outline beside it takes nothing from it, open or folded.
+    // The steps' names come out over it and take nothing from it.
     await setWidth(tab, frame, 1060);
     const card = async () => (await measure(frame)).card;
     const open = await card();

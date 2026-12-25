@@ -1,0 +1,351 @@
+// node --test page-tests/host-names.js
+//
+// Names that come to where they are needed. The steps' names come out of the rail over the lesson: for a mouse that stays
+// on the numbers, for the keyboard, and by a press; each way they go again; and nothing under them moves. A 3D model's
+// parts have their names in the picture, and a key only where there are too many. And in the widest card what goes with a
+// drawing stands beside it. page-tests/host-outline.js has what the rows say, test/rignames.test.js where a name goes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useHost, results, openHost, until, now, press, at, goTo, toStep, setWidth, steady, claude, show, quicksortOf, blockOf } from './harness.js';
+
+useHost(['quicksort', 'balisong-y2k']);
+
+const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
+// A lesson in Claude's chat, or filling a window this tall (its side panel, or full screen), on the first step.
+async function lessonIn({ width = 717, height = null, touch = false, example = 'quicksort', lesson, media }, use) {
+  const context = { ...claude('dark'), displayMode: height ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) };
+  const host = await openHost(CAPS, context, { width, touch });
+  const { tab, frame, seen } = host;
+  tab.setDefaultTimeout(10000);
+  try {
+    await tab.setViewportSize({ width: Math.max(width, 800), height: height ?? 900 });
+    if (height) {
+      host.setContext({});
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === height, 'the frame to fill the window');
+    }
+    if (media) {
+      await tab.route(/upload\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#7a9bb8"/></svg>` }));
+      results.photos = { ...results[example], result: { ...results[example].result, structuredContent: { ...results[example].result.structuredContent, media } } };
+    }
+    await show(host, { example: media ? 'photos' : example, lesson });
+    await press(frame);
+    await steady(frame);
+    await use(host);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+}
+const isOut = (frame) => frame.evaluate(() => document.getElementById('nb').dataset.outline === 'over');
+// What the names lie over, and the numbers they belong to: where each is.
+const under = async (frame) => {
+  await steady(frame);
+  return frame.evaluate(() => {
+    const place = (e) => (e.getClientRects().length ? [e.getBoundingClientRect().left, e.getBoundingClientRect().top, e.getBoundingClientRect().width, e.getBoundingClientRect().height].map(Math.round) : null);
+    const [card, title, settings] = ['.step[data-state="now"] .cell', '#title', '#settings-btn'].map((part) => place(document.querySelector(part)));
+    return { card, title, settings, frame: innerHeight, page: document.documentElement.scrollHeight, numbers: [...document.querySelectorAll('#chips .n')].map(place).map((r) => r?.slice(0, 2) ?? null) };
+  });
+};
+const middle = async (part) => {
+  const r = await part.boundingBox();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
+const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
+// Keeps every change of the names, out or away, from here on.
+const watch = (frame) =>
+  frame.evaluate(() => {
+    window.changes = [];
+    new MutationObserver(() => {
+      const is = document.getElementById('nb').dataset.outline;
+      if (is !== (window.changes.at(-1) ?? 'strip')) window.changes.push(is);
+    }).observe(document.getElementById('nb'), { attributeFilter: ['data-outline'] });
+  });
+const changes = (frame) => frame.evaluate(() => window.changes);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+test('the names come out for a mouse that stays on the numbers, not for one that passes over them, and go once it has left them for a little, with nothing under them moved', { timeout: 120000 }, async () => {
+  for (const [n, size] of [[7, {}], [20, {}], [20, { width: 620, height: 480 }], [20, { width: 1280, height: 800 }]]) {
+    await lessonIn({ ...size, lesson: quicksortOf(n) }, async ({ tab, frame }) => {
+      const what = `${n} steps, ${size.width ?? 717}px`;
+      const was = await under(frame);
+      await watch(frame);
+      const [x, y] = await middle(chip(frame, 1));
+      const beside = [x + 420, y];
+      // Across the rail and off it at once.
+      await tab.mouse.move(x, y);
+      await tab.mouse.move(...beside);
+      await wait(500);
+      assert.deepEqual(await changes(frame), [], `${what}: passing by`);
+      await tab.mouse.move(x, y);
+      await until(() => isOut(frame), Boolean, `${what}: the names, for a mouse that stays`);
+      assert.deepEqual(await under(frame), was, `${what}: nothing moved`);
+      // On over a name, off it and back within a moment: they stay. Off it for longer: they go.
+      await tab.mouse.move(x + 150, y + 30);
+      await tab.mouse.move(...beside);
+      await tab.mouse.move(x + 150, y);
+      await wait(600);
+      assert.deepEqual(await changes(frame), ['over'], `${what}: out all the while`);
+      await tab.mouse.move(...beside);
+      await until(() => isOut(frame), (out) => !out, `${what}: away once the mouse has left`);
+      assert.deepEqual(await under(frame), was, `${what}: as before`);
+    });
+  }
+});
+
+test('the names go at a press on a step, which opens; at one beside them; by Esc; and by their button; put away under the mouse they stay away until it comes back', { timeout: 60000 }, async () => {
+  await lessonIn({}, async ({ tab, frame }) => {
+    const { blocks } = results.quicksort.result.structuredContent.lesson;
+    const byMouse = async () => {
+      await tab.mouse.move(700, 5);
+      await tab.mouse.move(...(await middle(chip(frame, 2))));
+      await until(() => isOut(frame), Boolean, 'the names');
+    };
+    await byMouse();
+    const [x, y] = await middle(chip(frame, 3).locator('.t'));
+    await tab.mouse.click(x, y);
+    assert.deepEqual([await at(frame), await isOut(frame)], [`step-${blocks[2].id}`, false], 'a press on a name opens its step');
+    // The mouse is on the rail or beside it still: the card and the frame have changed under it, and it has not moved.
+    await steady(frame);
+    await wait(500);
+    assert.equal(await isOut(frame), false, 'and they stay away');
+
+    await byMouse();
+    const card = await now(frame).locator('.cell').boundingBox();
+    await tab.mouse.click(card.x + card.width - 20, card.y + 10);
+    assert.deepEqual([await at(frame), await isOut(frame)], [`step-${blocks[2].id}`, false], 'a press on the card beside them');
+    await byMouse();
+    await tab.keyboard.press('Escape');
+    assert.equal(await isOut(frame), false, 'Esc');
+    await wait(500);
+    assert.equal(await isOut(frame), false, 'with the mouse on the numbers still');
+
+    // Their button, with the mouse on it for as long as it takes to press: one press, and they are out.
+    await tab.mouse.move(700, 5);
+    await tab.mouse.move(...(await middle(frame.locator('#map-btn'))));
+    await wait(500);
+    assert.equal(await isOut(frame), false, 'the button waits for a press');
+    for (const out of [true, false, true, false]) {
+      await frame.locator('#map-btn').click();
+      assert.deepEqual([await isOut(frame), await frame.locator('#map-btn').getAttribute('aria-expanded')], [out, String(out)]);
+    }
+  });
+});
+
+test('a mouse left resting where a number was pressed does not bring the names out as the rail goes from under it and comes back', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 620 }, async ({ tab, frame }) => {
+    await tab.mouse.click(...(await middle(chip(frame, 2))));
+    await watch(frame);
+    for (const width of [480, 620, 480, 700]) {
+      await setWidth(tab, frame, width);
+      await steady(frame);
+      await wait(400);
+    }
+    assert.ok(!(await changes(frame)).includes('over'), String(await changes(frame)));
+    // It is the mouse’s own move that does.
+    const [x, y] = await middle(chip(frame, 2));
+    await tab.mouse.move(700, 5);
+    await tab.mouse.move(x, y);
+    await until(() => isOut(frame), Boolean, 'the names, for a mouse that comes back');
+  });
+});
+
+test('the names are out while the keyboard is on a step, and go as it goes on; by touch a number opens its step at once, and the button brings the names out', { timeout: 60000 }, async () => {
+  await lessonIn({}, async ({ tab, frame }) => {
+    const was = await under(frame);
+    await frame.locator('#map-btn').focus();
+    assert.equal(await isOut(frame), false, 'on their button, not yet');
+    await tab.keyboard.press('Tab');
+    assert.equal(await isOut(frame), true, 'on a step');
+    await tab.keyboard.press('ArrowDown');
+    assert.deepEqual(await under(frame), was);
+    await tab.keyboard.press('Tab');
+    assert.equal(await isOut(frame), false, 'on the card');
+  });
+  await lessonIn({ touch: true }, async ({ frame }) => {
+    const { blocks } = results.quicksort.result.structuredContent.lesson;
+    await watch(frame);
+    await chip(frame, 3).tap();
+    assert.equal(await at(frame), `step-${blocks[2].id}`);
+    await steady(frame);
+    await wait(500);
+    assert.deepEqual(await changes(frame), [], 'a tap on a number is that step, with no names in between');
+    await frame.locator('#map-btn').tap();
+    assert.equal(await isOut(frame), true);
+    await chip(frame, 2).locator('.t').tap();
+    assert.deepEqual([await at(frame), await isOut(frame)], [`step-${blocks[1].id}`, false]);
+    await frame.locator('#map-btn').tap();
+    const { width } = await now(frame).locator('.cell').boundingBox();
+    await now(frame).locator('.cell').tap({ position: { x: width - 20, y: 10 } });
+    assert.equal(await isOut(frame), false, 'a tap beside them');
+  });
+});
+
+test('the names lie on one plain surface with one edge and one soft shadow, over the card, and no veil', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 1280, height: 800 }, async ({ frame }) => {
+    await frame.locator('#map-btn').click();
+    await steady(frame);
+    const { sheet, others, on } = await frame.evaluate(() => {
+      const box = document.getElementById('ol-box');
+      const s = getComputedStyle(box, '::before');
+      const boxed = [...box.querySelectorAll('*')].filter((e) => e.checkVisibility() && !e.matches('.disc, .disc *')).filter((e) => getComputedStyle(e).boxShadow !== 'none' || parseFloat(getComputedStyle(e).borderTopWidth) > 0);
+      const r = box.getBoundingClientRect();
+      const points = [...Array(20).keys()].map((k) => [r.left + 60 + (k % 5) * 60, r.top + 60 + Math.floor(k / 5) * 60]);
+      return { sheet: { ground: s.backgroundColor, edge: s.borderTopWidth, shadow: s.boxShadow !== 'none' }, others: boxed.length, on: points.every(([x, y]) => box.contains(document.elementFromPoint(x, y))) };
+    });
+    assert.deepEqual([sheet.edge, sheet.shadow, others, on], ['1px', true, 0, true]);
+    assert.match(sheet.ground, /^rgb\(/, 'nothing shows through it');
+    // Beside them the card is as it was: no veil takes the press.
+    const [x, y] = await middle(now(frame).locator('[data-primary]'));
+    assert.ok(await now(frame).locator('[data-primary]').evaluate((b, [px, py]) => b.contains(document.elementFromPoint(px, py)), [x, y]));
+  });
+});
+
+// ---- The wide card ----------------------------------------------------------------------------------------------------
+const PLANT = { type: 'diagram', id: 'plant', title: 'A plant', summary: 'Its parts.', text: 'Water goes up from the root through the stem to the leaf. '.repeat(3).trim(), view: [100, 90], shapes: [{ id: 'leaf', kind: 'circle', at: [50, 20], r: 15 }, { id: 'stem', kind: 'rect', at: [50, 50], size: [6, 30] }, { id: 'root', kind: 'rect', at: [50, 75], size: [40, 12] }], labels: ['leaf', 'stem', 'root'].map((on) => ({ on, text: on })) };
+const WIDE = { ...PLANT, id: 'row', title: 'The same in a wide view', view: [200, 60], shapes: PLANT.shapes.map((shape, k) => ({ ...shape, at: [20 + 70 * k, 20] })) };
+const quiz = () => ({ type: 'quiz', id: 'name-them', title: 'Name them', sources: blockOf('quicksort', 'note').sources, questions: [{ kind: 'label', q: 'Name the parts of the plant.', diagram: 'plant', targets: ['leaf', 'stem', 'root'] }] });
+
+test('the card is in the middle of the frame, up to 880px wide, with its lines of text no longer than they were; what goes with a drawing is beside it there, unless the drawing is a wide one, and under it in a narrower frame', { timeout: 120000 }, async () => {
+  for (const [width, height, card, beside] of [[1280, 800, 880, true], [1920, 1000, 880, true], [1050, 800, 880, true], [1049, 800, 880, false], [717, null, null, false], [620, 900, null, false]]) {
+    await lessonIn({ width, height, lesson: { blocks: [blockOf('quicksort', 'note'), PLANT, WIDE, quiz()] } }, async ({ frame }) => {
+      const what = `${width}px`;
+      const parts = (...names) => frame.evaluate((names) => names.map((name) => document.querySelector(`.step[data-state="now"] ${name}`).getBoundingClientRect().toJSON()), names);
+      const [cell, text] = await parts('.cell', '.body p');
+      // Where 880 does not fit: all there is beside the rail and the page's own edges (and room for a scrollbar).
+      const room = (await frame.evaluate(() => document.getElementById('nb').getBoundingClientRect().width)) - 96;
+      assert.equal(Math.round(cell.width), card ?? room, what);
+      // The rail keeps its 48px, and 32 on either side of it, where the middle would leave less.
+      if (width >= 1050) assert.ok(Math.abs(cell.left - Math.max((width - cell.width) / 2, 112)) <= 8, `${what}: in the middle, or as near to it as the rail lets it: ${cell.left} to ${cell.right}`);
+      const measure = await frame.evaluate(() => {
+        const probe = document.querySelector('.step[data-state="now"] .body p').cloneNode();
+        probe.style.width = 'var(--ds-measure)';
+        document.querySelector('.step[data-state="now"] .body').append(probe);
+        const { width } = probe.getBoundingClientRect();
+        probe.remove();
+        return width;
+      });
+      assert.ok(text.width <= measure + 1, `${what}: lines of ${text.width}px, at most ${measure}`);
+      const isBeside = ([a, b]) => b.left >= a.right && b.top < a.bottom;
+      await toStep(frame, 2);
+      const drawing = await parts('.figure svg', 'figcaption');
+      assert.equal(isBeside(drawing), beside, `${what}: a drawing and its words: ${JSON.stringify(drawing)}`);
+      await toStep(frame, 3);
+      assert.equal(isBeside(await parts('.figure svg', 'figcaption')), false, `${what}: a wide drawing has the card's width`);
+      await toStep(frame, 4);
+      const [svg, picks, q] = await parts('svg.drawing, .label-ask svg', '.label-picks', '.q');
+      assert.equal(isBeside([svg, picks]), beside, `${what}: a drawing and the lists to name its parts from: ${JSON.stringify([svg, picks])}`);
+      assert.ok(q.bottom <= Math.min(svg.top, picks.top) + 1, `${what}: the question over both`);
+      if (beside) assert.ok(picks.bottom - svg.top <= height, 'all of it in one view');
+    });
+  }
+});
+
+test('at 1050px and up a note’s photo stands at the start of the card with the words beside it, and the line with its sources under them, or under both where the words are the longer; below that, over them', { timeout: 60000 }, async () => {
+  const image = { file: 'Bridge.jpg', alt: 'A bridge' };
+  const words = 'Every stone leans on the one next to it, down to the banks. ';
+  const blocks = [1, 6].map((times) => ({ ...blockOf('quicksort', 'note'), id: `words-${times}`, title: `A bridge ${times}`, text: words.repeat(times).trim(), image }));
+  const photo = { ...image, src: 'https://upload.wikimedia.org/x/Bridge.jpg', page: 'https://commons.wikimedia.org/wiki/File:Bridge.jpg', width: 1200, height: 800, author: 'Jane Doe', license: 'CC BY-SA 4.0', caption: 'No mortar' };
+  const media = Object.fromEntries(blocks.map((b) => [`${b.id}:0`, photo]));
+  for (const [width, height, beside] of [[1280, 800, true], [1050, 800, true], [717, null, false]]) {
+    await lessonIn({ width, height, lesson: { blocks }, media }, async ({ frame }) => {
+      for (const k of [1, 2]) {
+        await toStep(frame, k);
+        await steady(frame);
+        const [figure, text, cites, acts] = await now(frame).evaluate((step) => ['.photo.figure', '.body > p', '.cites', '.acts'].map((part) => step.querySelector(part).getBoundingClientRect().toJSON()));
+        const what = `${width}px, step ${k}: ${JSON.stringify({ figure, text, cites })}`;
+        if (beside) assert.ok(text.left >= figure.right && Math.abs(text.top - figure.top) <= 1, what);
+        else assert.ok(text.top >= figure.bottom, what);
+        assert.ok(cites.top >= text.bottom && cites.height <= 21, `the sources on a line of their own: ${what}`);
+        assert.ok(acts.top >= Math.max(figure.bottom, cites.bottom), `the buttons under all of it: ${what}`);
+      }
+    });
+  }
+});
+
+// ---- The names in the 3D picture -----------------------------------------------------------------------------------------
+// What the open card's 3D picture says of its parts: the names in it, where each is and the line it has, and the key's.
+const said = (frame) =>
+  now(frame).locator('.rig-stage').evaluate((stage) => {
+    const s = stage.getBoundingClientRect();
+    const names = [...stage.querySelectorAll('.rig-name')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => {
+      const r = e.getBoundingClientRect();
+      return { name: e.textContent, x: r.left - s.left, y: r.top - s.top, right: r.right - s.left, bottom: r.bottom - s.top };
+    });
+    return { size: [s.width, s.height], names, key: [...document.querySelectorAll('.step[data-state="now"] .rig-key li')].filter((li) => li.checkVisibility() && !li.matches('.rig-also')).map((li) => li.textContent) };
+  });
+// None on another, and none out of the picture.
+function apart({ size, names }, what) {
+  for (const [i, a] of names.entries()) {
+    assert.ok(a.x >= -1 && a.y >= -1 && a.right <= size[0] + 1 && a.bottom <= size[1] + 1, `${what}: ${a.name} is in the picture`);
+    for (const b of names.slice(i + 1)) assert.ok(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y, `${what}: ${a.name} and ${b.name} are on each other`);
+  }
+}
+test('a 3D model’s parts have their names in the picture, as it plays and as it is turned, none on another, and there is no key to them', { timeout: 120000 }, async () => {
+  for (const [width, height, touch] of [[1280, 800, false], [717, null, false], [390, null, true]]) {
+    await lessonIn({ width, height, touch, example: 'balisong-y2k' }, async ({ tab, frame }) => {
+      await goTo(frame, 'move');
+      await steady(frame);
+      const names = new Set();
+      const look = async (what) => {
+        const is = await said(frame);
+        apart(is, `${width}px, ${what}`);
+        assert.deepEqual(is.key, [], `${width}px: the key says nothing again`);
+        for (const { name } of is.names) names.add(name);
+        return is;
+      };
+      const first = await look('as it opens');
+      assert.ok(first.names.length >= 1);
+      // Through the move by its bar, and round it by the arrows.
+      const bar = now(frame).locator('input[type="range"]');
+      for (let k = 1; k <= 20; k++) {
+        await bar.evaluate((r, v) => { r.value = v; r.dispatchEvent(new Event('input')); }, k * 50);
+        await look(`at ${k * 5}%`);
+      }
+      const still = await look('at its end');
+      await now(frame).locator('.rig-canvas').focus();
+      for (let k = 0; k < 14; k++) {
+        await tab.keyboard.press(k % 3 ? 'ArrowRight' : 'ArrowUp');
+        await look(`turned ${k + 1} times`);
+      }
+      assert.notDeepEqual((await said(frame)).names, still.names, 'the names go with the parts');
+      assert.deepEqual([...names].sort(), ['bite handle', 'blade', 'safe handle']);
+      assert.equal(await now(frame).locator('.rig-names').getAttribute('aria-hidden'), 'true');
+      assert.match(await now(frame).locator('.rig-canvas').getAttribute('aria-label'), /safe handle.*blade.*bite handle/, 'a screen reader has them from the picture itself');
+    });
+  }
+});
+
+const rigLesson = (parts) => ({ blocks: [blockOf('quicksort', 'note'), { type: 'rig', id: 'model', title: 'The model', parts, keyframes: [{ t: 0, caption: 'Still.' }, { t: 2, caption: 'Turned.', turn: [0, 60, 0] }] }] });
+test('parts of one kind and colour are one line of the key, and where most parts have no room for a name the key has them all', { timeout: 60000 }, async () => {
+  // Two layers of a cube of cubes: corners, edges and faces round a core, as many parts as a model may have, near enough.
+  const cube = [{ id: 'core', shape: 'box', size: [0.98, 0.98, 0.98], tone: 'ink' }];
+  const count = {};
+  for (const x of [0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
+    const kind = [null, 'face', 'edge', 'corner'][Math.abs(x) + Math.abs(y) + Math.abs(z)];
+    if (!kind) continue;
+    count[kind] = (count[kind] ?? 0) + 1;
+    cube.push({ id: `${kind}-${count[kind]}`, parent: 'core', axis: 'y', at: [0, 0, 0], offset: [x, y, z], shape: 'box', size: [0.94, 0.94, 0.94], tone: { face: 'metal', edge: 'blue', corner: 'accent' }[kind] });
+  }
+  // Beads on a string, each with a name of its own too long for the picture.
+  const beads = Array.from({ length: 18 }, (_, k) => ({ id: `the-${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'last'][k]}-bead-on-a-cord`, ...(k ? { parent: 'the-first-bead-on-a-cord', axis: 'y', at: [0, 0, 0], offset: [k * 0.2, 0, 0] } : {}), shape: 'sphere', size: [0.19, 0.19, 0.19] }));
+  for (const [width, height] of [[1280, 800], [390, null]]) {
+    await lessonIn({ width, height, touch: width < 600, lesson: rigLesson(cube) }, async ({ frame }) => {
+      await goTo(frame, 'model');
+      await steady(frame);
+      const is = await said(frame);
+      apart(is, 'the cube');
+      const all = [...is.names.map((n) => n.name), ...is.key].filter((name) => name !== 'core');
+      assert.equal(all.length, 3, `${cube.length} parts, three kinds and the core: ${all}`);
+      for (const kind of ['corner', 'edge', 'face']) assert.equal(all.filter((name) => name.startsWith(kind)).length, 1, `${kind}: ${all}`);
+    });
+    await lessonIn({ width, height, touch: width < 600, lesson: rigLesson(beads) }, async ({ frame }) => {
+      await goTo(frame, 'model');
+      await steady(frame);
+      const is = await said(frame);
+      assert.deepEqual([is.names.length, is.key.length], [0, beads.length], `${width}px: ${JSON.stringify(is)}`);
+      // The key starts on the edge of the card's words.
+      const [key, words] = await now(frame).evaluate((step) => ['.rig-key', '.card-title'].map((part) => step.querySelector(part).getBoundingClientRect().left));
+      assert.ok(Math.abs(key - words) <= 1, `${width}px: ${key}, ${words}`);
+    });
+  }
+});

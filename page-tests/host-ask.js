@@ -8,7 +8,7 @@
 // chat's height cap and on a phone, and never lies over the step or moves the question.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, hostColours, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, toStep, hostColours, checkAs } from './harness.js';
 
 useHost();
 
@@ -59,15 +59,6 @@ async function taught(name) {
   return { content: [{ type: 'text', text: `Lesson: ${ex.lesson.topic}` }], structuredContent: { brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: r.references ?? [], safety: r.safety ?? [] }, lesson: ex.lesson, media: {} } };
 }
 const withLesson = (lesson) => ({ ...results.quicksort.result, structuredContent: { ...results.quicksort.result.structuredContent, lesson } });
-// To step k (0 is the goal), as a student would: its number, else (one the strip leaves out beside a short card in the
-// chat) its row in the outline, opened for it.
-async function toStep(frame, k) {
-  const number = frame.locator('#chips .chip').nth(k);
-  if (await number.isVisible()) return number.click();
-  await frame.locator('#map-btn').click();
-  await frame.locator('#map-list .map-row').nth(k).click();
-}
-
 // The open card's list of questions, and its questions as the student reads them.
 const list = (frame) => now(frame).locator('.ask-list');
 const questions = (frame) => list(frame).locator('button > span:first-child').allTextContents();
