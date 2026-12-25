@@ -983,8 +983,8 @@ tbody th { font-weight: var(--ds-strong); }
 .scene :is(.mark, .scene-name, .scene-veil) { transition: opacity var(--ds-dur-2) var(--ds-ease); }
 .scene:is([data-moving], [data-turning]) :is(.mark, .scene-name) { transition: none; }
 .scene[data-moving] :is(.mark, .scene-name) { opacity: 0; }
-/* A sign on a part would stay where the part was: it is gone at once and comes back with the names. */
-.scene[data-stepping] .scene-prints { opacity: 0; }
+/* A sign on a part, or an arrow, would stay as it was in the step before: it is gone at once and comes back with the names. */
+.scene[data-stepping] :is(.scene-prints, .run, .head) { opacity: 0; }
 .scene:not([data-moving]) .scene-name { pointer-events: auto; }
 .scene-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
 /* The switch: a choice as any other, in the picture's own colours. To a finger it is as tall as a main button, from the foot

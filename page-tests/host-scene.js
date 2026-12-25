@@ -1273,18 +1273,19 @@ test('a sign on a part is light on the dark page and dark on the colours of the 
   });
 });
 
-test('while a step moves its parts no sign stays behind where a part was, and at rest each is on its part again', { timeout: 60000 }, async () => {
-  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [6, 6], tone: 'grey', print: '2+' }, { id: 'ground', name: 'Ground', shape: 'box', at: [10, 1], size: [30, 1], tone: 'straw' }];
-  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Where does {ion} go?', options: ['Right', 'Left'], answer: 0, because: 'It goes right.', after: 1 }, parts, stages: [{ do: 'Let it go', then: 'It goes right', change: { ion: { at: [20, 5] } } }] };
+test('while a step moves its parts no sign and no arrow stays behind, and at rest each is on its part again', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [6, 6], tone: 'grey', print: '2+' }, { id: 'ground', name: 'Ground', shape: 'box', at: [10, 1], size: [30, 1], tone: 'straw' }, { id: 'way', name: 'Way', shape: 'arrow', points: [[4, 10], [12, 10]] }];
+  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Where does {ion} go?', options: ['Right', 'Left'], answer: 0, because: 'It goes right.', after: 1 }, parts, stages: [{ do: 'Let it go', then: 'It goes right', hide: ['way'], change: { ion: { at: [20, 5] } } }] };
   await lessonIn({ moves: true, blocks: [block('lock', { picture })] }, async ({ frame }) => {
     await answered(frame);
     const scene = now(frame).locator('.scene');
     const place = () => scene.evaluate((it) => [...it.querySelectorAll('.scene-prints text')].filter((t) => t.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((t) => Math.round(t.getBoundingClientRect().x)));
     const [before] = await place();
+    assert.equal(await scene.locator('.run:not(.under)').count(), 1, 'the arrow is there at first');
     await scene.evaluate((it) => {
       const seen = (window.signs = []);
       const look = () => {
-        if (it.dataset.stepping) seen.push([...it.querySelectorAll('.scene-prints')].some((p) => Number(getComputedStyle(p).opacity) > 0));
+        if (it.dataset.stepping) seen.push([...it.querySelectorAll('.scene-prints, .run, .head')].some((p) => Number(getComputedStyle(p).opacity) > 0));
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -1293,7 +1294,7 @@ test('while a step moves its parts no sign stays behind where a part was, and at
     const [after] = await until(place, (places) => places.length && places[0] !== before, 'the sign at its new place');
     assert.ok(after > before + 50, 'it has gone along');
     const seen = await frame.evaluate(() => window.signs);
-    assert.ok(seen.length > 1 && !seen.includes(true), `a sign showed in ${seen.filter(Boolean).length} of ${seen.length} frames of the way`);
+    assert.ok(seen.length > 1 && !seen.includes(true), `a sign or an arrow showed in ${seen.filter(Boolean).length} of ${seen.length} frames of the way`);
   });
 });
 
