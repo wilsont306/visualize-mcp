@@ -5,7 +5,7 @@
 // round it; every message is one Claude takes, and a box whose text is sent stops at what it holds, with a note.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, client, until, now, at, press, label, opened, shoot, steady, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, client, until, now, at, toStep, press, label, opened, shoot, setWidth, steady, checkAs } from './harness.js';
 import { photoRefs } from '../src/media/commons.js';
 
 useHost();
@@ -446,16 +446,16 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     // Every step opened once, the quiz missed so its review card comes, then the recap.
     await press(frame);
     const rows = await frame.locator('#steps > .step').count();
-    for (let k = 1; k < rows; k++) await frame.locator('.chip').nth(k).click();
+    for (let k = 1; k < rows; k++) await toStep(frame, k);
     const quiz = lesson.blocks.findIndex((b) => b.id === 'check');
-    await frame.locator('.chip').nth(quiz + 1).click();
+    await toStep(frame, quiz + 1);
     await steady(frame);
     const q = lesson.blocks[quiz].questions[0];
     await now(frame).locator('.opt').nth(q.answer === 0 ? 1 : 0).click();
     await steady(frame);
     await checkAs(frame, 'Sure');
     await until(() => now(frame).locator('.band').textContent(), (t) => /Not quite/.test(t ?? ''), 'the miss');
-    await frame.locator('.chip').last().click();
+    await toStep(frame, -1);
     await press(frame); // Review the one
     await until(() => now(frame).locator('.cell-h .eyebrow').textContent(), (t) => /Review/.test(t ?? ''), 'the review card');
 
@@ -476,7 +476,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     // On each of them Ask controls the open card's own list, and shows it.
     const lists = new Set();
     for (let k = 0; k < (await frame.locator('.chip').count()); k++) {
-      await frame.locator('.chip').nth(k).click();
+      await toStep(frame, k);
       await frame.locator('#ask-btn').click();
       const open = await now(frame).evaluate((row) => {
         const asks = document.getElementById(document.getElementById('ask-btn').getAttribute('aria-controls'));
@@ -493,7 +493,7 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
 
     // The note called goal shows its photo as any note does: across the card, not beside the text like the opening
     // card's, nor held to 240px tall as that one is; the note called lesson shows its own photo.
-    await frame.locator('.chip').nth(1).click();
+    await toStep(frame, 1);
     const wide = await now(frame).evaluate((row) => {
       const fig = row.querySelector('.photo');
       return { float: getComputedStyle(fig).float, width: fig.getBoundingClientRect().width, card: row.querySelector('.cell').getBoundingClientRect().width, height: fig.querySelector('img').getBoundingClientRect().height, alt: fig.querySelector('img').alt };
@@ -503,11 +503,13 @@ test('a block named like a part of the page (goal, recap, map, head, lesson, or 
     assert.ok(wide.height > 240, `the photo as tall as a note's: ${wide.height}px`);
     assert.ok(wide.width > wide.card * 0.8, `the photo across the card: ${wide.width} of ${wide.card}px`);
     await shoot(tab, frame, 'fix-safe-goal-block');
-    await frame.locator('.chip').nth(lesson.blocks.findIndex((b) => b.id === 'lesson') + 1).click();
+    await toStep(frame, lesson.blocks.findIndex((b) => b.id === 'lesson') + 1);
     assert.equal(await now(frame).locator('.photo img').getAttribute('alt'), 'The note’s photo');
     // Contents still opens on its own list.
     assert.equal(await frame.locator('#step-map').count(), 1);
-    await frame.locator('#map-btn').click();
+    await setWidth(tab, frame, 480);
+    await frame.locator('#segs').click();
+    assert.ok(await frame.locator('#map-list').isVisible());
     assert.equal(await frame.locator('#step-map #map-list > li').count(), lesson.blocks.length + 3);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -550,7 +552,7 @@ test('the practice page reads as a set of problems: its subject and how many, no
     const card = now(frame);
     assert.deepEqual([await card.locator('.cell-h .eyebrow').textContent(), await card.locator('#goal-title').textContent()], ['Practice', 'Quicksort']);
     assert.doesNotMatch(await frame.locator('#nb').innerText(), /goal|lesson/i, 'it has neither');
-    assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 2 min');
+    assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 5 min');
     assert.equal(await card.locator('.plan').count(), 0, 'no list of the one step');
     assert.equal(await card.getByRole('button', { name: 'Test me first' }).count(), 0, 'no second button to the same step');
     assert.equal(await label(frame), 'Start');

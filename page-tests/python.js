@@ -3,12 +3,13 @@
 // Runs the Python example's code exercises in Chromium with real Python (Pyodide) in a worker: a prediction marked
 // against what the code really prints, a change-it exercise marked against what its solution prints, a loop that never
 // ends stopped after 5 seconds with the page still answering, a readable error after that, and each run showing all it
-// printed and nothing from the run before. Where no worker can be made, Python runs on the page, and the same 5 seconds
-// stop a loop there, even one that catches the stop. Pyodide is
-// fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as
-// a file, or a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
+// printed and nothing from the run before. In a sandbox, where a module worker can't start, a classic one runs it. Where
+// no worker can be made, Python runs on the page, and the same 5 seconds stop a loop there, even one that catches the
+// stop. Pyodide is fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a
+// page opened as a file cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -54,6 +55,22 @@ const flaky = { down: false };
 // A host that allows no workers: Python runs on the page itself.
 const STRICT = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; worker-src 'none'";
 
+// A tab whose presses reach a stand-in for Claude, which closes again.
+async function newTab(options) {
+  const tab = await browser.newPage(options);
+  await tab.context().route('https://claude.ai/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Claude' }));
+  tab.on('popup', (claude) => claude.close());
+  return tab;
+}
+
+// What a press sends. The page is one of its own, with no chat: it opens in Claude in a new tab, with what Claude has to
+// know of the lesson after it (host-small.js), which is left out here.
+async function sentFrom(tab) {
+  const [message, known] = (await tab.locator('#copy-text').inputValue()).split('\n\n(You can’t see the lesson. ');
+  assert.ok(known, 'and what the lesson is about');
+  return message;
+}
+
 before(async () => {
   const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
   const b = ex.research;
@@ -80,7 +97,8 @@ before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  await pressApart(browser);
+  page = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
   await page.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
@@ -152,7 +170,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
   // The notes open once the guess is in.
   await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
-  assert.match(await now().locator('.line-card').textContent(), /adds one item to the end of the list/);
+  assert.match(await now().locator('.line-card').textContent(), /puts one item on the end of the list/);
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Edit and run' }).click();
   await settled();
@@ -185,7 +203,8 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
   await primary().click();
   await settled();
-  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution after two misses');
+  await now().getByRole('button', { name: 'Need a hint?' }).click();
+  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution once the hint was read');
   await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
   await primary().click();
   await settled();
@@ -202,7 +221,7 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   const questions = () => now().locator('.ask-list button > span:first-child').allTextContents();
   const pick = async (words) => {
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
-    return page.locator('#copy-text').inputValue();
+    return sentFrom(page);
   };
   const plain = (q) => q.replace(/`/g, '');
 
@@ -334,7 +353,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] slices the whole list/);
+  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list, like a photocopy/);
   assert.equal(await label(), 'I had it');
   await primary().click();
 
@@ -365,7 +384,7 @@ test('in the review and at the recap, Ask says which step a card came from, what
   const pick = async (words) => {
     await page.locator('#ask-btn').click();
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
-    return page.locator('#copy-text').inputValue();
+    return sentFrom(page);
   };
   // The wrong prediction's review card, once the student has written why: the lesson's notes are out, so why in full.
   await jump(`${copied.id}-0-review`);
@@ -384,7 +403,7 @@ test('after the guess, another language’s note on a line opens; once the code 
   const predict = lesson.blocks.find((b) => b.id === 'predict-list');
   const differs = predict.also.find((a) => a.language === 'JavaScript').differs.find((d) => d.line === 3).text.replace(/`/g, '');
   const where = `I’m on step ${lesson.blocks.indexOf(predict) + 1} of ${lesson.blocks.length}, “${predict.title}”, in the lesson “${lesson.topic}”.`;
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}lesson.html`);
@@ -413,7 +432,7 @@ test('after the guess, another language’s note on a line opens; once the code 
     const list = now(tab).locator('.ask-list');
     const asked = async (words) => {
       await list.getByRole('button', { name: words, exact: true }).click();
-      return tab.locator('#copy-text').inputValue();
+      return sentFrom(tab);
     };
     const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
     await tab.locator('#ask-btn').click();
@@ -435,7 +454,7 @@ test('after the guess, another language’s note on a line opens; once the code 
 // Ask once an exercise is over, on a tab of its own (html: another lesson's page): the questions it shows on the open
 // step, and the message one sends, shown to copy.
 async function alone(html = null) {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
   if (html) await tab.route('**/lesson.html', (route) => route.fulfill({ contentType: 'text/html', body: html }));
   await tab.goto(`${base}lesson.html`);
@@ -446,7 +465,7 @@ async function asked(tab) {
   await tab.locator('#ask-btn').click();
   const questions = await now(tab).locator('.ask-list button > span:first-child').allTextContents();
   await now(tab).locator('.ask-list button').first().click();
-  return { questions, message: await tab.locator('#copy-text').inputValue() };
+  return { questions, message: await sentFrom(tab) };
 }
 const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
 const research = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
@@ -517,7 +536,12 @@ test('the worked solution seen, then the code written again as the card says to:
       await settled(90000, tab);
       assert.match(await now(tab).locator('.band').textContent(), /^Not quite/);
     };
-    const showSolution = () => now(tab).getByRole('button', { name: 'Show solution' }).click();
+    // The solution, once the hint was read, where there is one.
+    const showSolution = async () => {
+      const hint = now(tab).getByRole('button', { name: 'Need a hint?' });
+      if (await hint.count()) await hint.click();
+      await now(tab).getByRole('button', { name: 'Show solution' }).click();
+    };
     await jump(total.id, tab);
     await miss('print(1)');
     await miss('print(2)');
@@ -676,7 +700,7 @@ test('the card about an error asks about the line that stopped, also once the st
     assert.match(await card.textContent(), /^What went wrong on line 2/);
     const about = async () => {
       await card.getByRole('button', { name: 'Ask about this line' }).click();
-      return (await tab.locator('#copy-text').inputValue()).slice(exercise(lesson, b).indexOf(' The code exercise'));
+      return (await sentFrom(tab)).slice(exercise(lesson, b).indexOf(' The code exercise'));
     };
     const stopped = ' My code stopped with an error on line 2, `print(nums[5])`: IndexError: list index out of range. Can you help me see why? A hint first, please.';
     assert.equal(await about(), stopped);
@@ -688,7 +712,7 @@ test('the card about an error asks about the line that stopped, also once the st
 });
 
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
-  const tab = await browser.newPage();
+  const tab = await newTab();
   try {
     await tab.goto(`${base}blank.html`);
     flaky.down = true;
@@ -707,8 +731,37 @@ test('when Python fails to load in the worker, the next run tries the worker aga
   }
 });
 
+test('in a frame with an origin of its own, as in a sandbox, no module worker starts, and Python runs in a classic one: two cards wait for the same Python, and a loop is stopped that the page could not stop itself', { timeout: 120000 }, async () => {
+  const tab = await browser.newPage();
+  try {
+    await tab.goto(`${base}blank.html`);
+    const box = await tab.evaluateHandle((src) => document.body.appendChild(Object.assign(document.createElement('iframe'), { sandbox: 'allow-scripts', src })), `${base}blank.html`);
+    const frame = await box.asElement().contentFrame();
+    await frame.waitForLoadState();
+    const did = await frame.evaluate(async (from) => {
+      const kinds = [];
+      const Real = window.Worker;
+      window.Worker = class extends Real {
+        constructor(url, options) {
+          kinds.push(options.type);
+          super(url, options);
+        }
+      };
+      const { createRunner } = await import(`${from}python.js`);
+      const run = createRunner({ base: from });
+      const first = await Promise.all([run('import js\nprint(js.globalThis.constructor.name)'), run('print(6 * 7)')]);
+      const loop = await run('import itertools\nsum(itertools.count())');
+      const after = await run('print(1)');
+      return { origin: String(self.origin), kinds, first: first.map((r) => r.out), stopped: loop.timedOut, after: after.out };
+    }, base);
+    assert.deepEqual(did, { origin: 'null', kinds: ['module', 'classic', 'classic'], first: ['DedicatedWorkerGlobalScope\n', '42\n'], stopped: true, after: '1\n' });
+  } finally {
+    await tab.close();
+  }
+});
+
 test("when Python doesn't load, Try again loads it once it can, and the guess is checked", { timeout: 120000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     flaky.down = true;
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(`${base}flaky/`)};`);
@@ -736,7 +789,7 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
 });
 
 test('when Python breaks under the code, Check marks nothing, says so, and the next Check runs in a fresh Python', { timeout: 180000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}lesson.html`);
@@ -766,41 +819,21 @@ test('when Python breaks under the code, Check marks nothing, says so, and the n
   }
 });
 
-test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+// On the page itself a lesson's Python could read the student's answers and send messages as theirs.
+test('where no worker can be made there is no Python: nothing of it runs on the page, and the step can be checked in the chat', { timeout: 60000 }, async () => {
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const asked = [];
+  tab.on('request', (r) => /pyodide/.test(r.url()) && asked.push(r.url()));
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}strict/lesson.html`);
     await tab.waitForSelector('html[data-ready]');
-    await jump('squares', tab);
-    const code = now(tab).locator('.code-edit');
-    const runIt = async (src) => {
-      await code.fill(src);
-      await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
-      await settled(90000, tab);
-      return out(tab).textContent();
-    };
-    const stopped = 'Stopped after 5 seconds: the code may loop forever.';
-    assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
-    assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n', 'a line without its newline shows');
-    // Python's own sys.stdout comes back after the run, and the code's is not flushed: here, with no time limit, that
-    // would never end.
-    const quiet = 'import sys\nclass Quiet:\n    def write(self, s):\n        return len(s)\n    def flush(self):\n        while True:\n            pass\nsys.stdout = Quiet()\nprint(1)';
-    assert.equal(await runIt(quiet), '(it printed nothing)');
-    assert.equal(await runIt('while True:\n    pass'), stopped);
-    // A bare except catches the stop too; the stop comes again at the next line or jump.
-    assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
-    // The usual retry loop, where input() fails every time here. Of all it printed, the first lines are kept, with the
-    // stop just below them.
-    const retry = "while True:\n    try:\n        n = int(input('Number: '))\n        break\n    except:\n        print('Try again')";
-    assert.equal(await runIt(retry), `${'Number: Try again\n'.repeat(20)}…\n\n${stopped}`);
-    // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
-    // freed without ending Python.
-    assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);
-    // A loop that never ends, printing all on one line: its first 400 characters show, and none of it is left for the
-    // next run.
-    assert.equal(await runIt('n = 1\nwhile n < 6:\n    print(n * n, end=" ")'), `${'1 '.repeat(200)}…\n\n${stopped}`);
-    assert.equal(await runIt('print(6 * 7)'), '42\n', 'only what this run printed, and the page still runs code');
+    await jump('predict-list', tab);
+    await now(tab).getByText(/can’t run in this app/).waitFor({ state: 'attached', timeout: 10000 }); // folded away, under Details
+    await now(tab).locator('.code-guess').fill('1');
+    await now(tab).getByRole('button', { name: 'Check without running', exact: true }).waitFor();
+    assert.deepEqual(asked, []);
+    assert.equal(await tab.evaluate(() => typeof globalThis.loadPyodide), 'undefined');
   } finally {
     await tab.close();
   }

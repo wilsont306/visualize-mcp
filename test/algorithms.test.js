@@ -179,3 +179,26 @@ test('the quicksort example asks where each pivot lands, from the second partiti
   const range = [...t.steps.slice(0, x.at)].reverse().find((s) => s.op === 'range');
   assert.deepEqual(x.options.map((o) => o.value), Array.from({ length: range.j - range.i + 1 }, (_, k) => range.i + k), 'the positions in the part');
 });
+
+test('at every move of a merge each number is in the list or in the new one, and the new one goes back as it was built', () => {
+  const rand = rng(11);
+  for (let k = 0; k < 60; k++) {
+    const t = trace('merge', freshArray(3 + (k % 10), rand));
+    for (const [at, s] of t.steps.entries()) {
+      if (s.op === 'done') {
+        assert.deepEqual([at, s.merged], [t.steps.length - 1, undefined], 'after the last merge there is none');
+        continue;
+      }
+      assert.ok(s.merged, `the new list at: ${s.note}`);
+      const { lo, hi, list } = s.merged;
+      for (const v of t.input) assert.ok(s.array.includes(v) || list.includes(v), `${v} is in sight in: ${s.note}`);
+      if (s.op === 'range') assert.deepEqual([list, lo, hi], [[], s.i, s.j]);
+      if (s.op === 'compare') assert.equal(list.at(-1), Math.min(s.array[s.i], s.array[s.j]), 'the one the caption says goes next');
+      // The numbers the comparisons left over join the list at once, and the caption names them.
+      const before = t.steps[at - 1]?.merged?.list ?? [];
+      const left = s.op === 'write' && t.steps[at - 1].op === 'compare' ? list.slice(before.length) : [];
+      assert.equal(s.note.match(/^Only (.+?) (?:is|are) left, so (?:it goes|they go) last\. /)?.[1] ?? '', left.join(', '), s.note);
+      if (s.op === 'write') assert.deepEqual([list.length, list[s.i - lo]], [hi - lo + 1, s.array[s.i]]);
+    }
+  }
+});

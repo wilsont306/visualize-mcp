@@ -1,7 +1,8 @@
 // npm run test:host (this file: node --test page-tests/host-as-written.js)
 //
 // What a lesson was given shows as it was written: the reason for a likely wrong answer, the lesson's own key points, code
-// in backticks in every text, a dashed line, and a 3D model's blue and green. On a phone and in the chat, light and dark.
+// in backticks in every text, a script that reads from the right, a dashed line, and a 3D model's blue and green. On a
+// phone and in the chat, light and dark.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TONES } from '../src/page/palette.js';
@@ -180,37 +181,139 @@ for (const place of PLACES) test(`${place[2]}: a 3D model’s blue and green par
   });
 });
 
-// Every text of a lesson and of its research, its last word in backticks. Names, kinds, addresses and the code of a code
-// step stay as they are.
+// A lesson, or its research, with each of its texts written anew. Names, kinds, addresses and the code of a code step stay
+// as they are.
 const TEXTS = new Set(['topic', 'goal', 'keyPoints', 'alt', 'caption', 'title', 'summary', 'ask', 'text', 'tip', 'mistake', 'why', 'what', 'name', 'items', 'columns', 'aspect', 'cells', 'front', 'back', 'q', 'options', 'because', 'hint', 'solution', 'prompt', 'note', 'unit']);
-function ticked(value, key = '', of = null) {
-  if (typeof value === 'string') return TEXTS.has(key) ? value.replace(/([^\s`]+)$/, '`$1`') : value;
-  if (Array.isArray(value)) return value.map((x) => ticked(x, key, of));
+function written(value, write, key = '', of = null) {
+  if (typeof value === 'string') return TEXTS.has(key) ? write(value) : value;
+  if (Array.isArray(value)) return value.map((x) => written(x, write, key, of));
   if (value === null || typeof value !== 'object') return value;
   const kind = value.type ?? of;
-  return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, kind === 'code' && ['code', 'solution', 'also'].includes(k) ? x : ticked(x, k, kind)]));
+  return Object.fromEntries(Object.entries(value).map(([k, x]) => [k, kind === 'code' && ['code', 'solution', 'also'].includes(k) ? x : written(x, write, k, kind)]));
 }
-for (const [width, theme] of [[390, 'dark'], [717, 'light']]) test(`at ${width}px, ${theme}: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out`, { timeout: 180000 }, async () => {
+// Walks every step of the three lessons with their texts so written: look(scene, host) gives what is wrong there.
+async function faultsIn([width, theme], write, look) {
   const given = Object.fromEntries(Object.entries(results).map(([name, { result }]) => [name, result.structuredContent]));
-  const raw = new Set();
-  const heads = [];
+  const faults = new Set();
   try {
-    for (const [name, content] of Object.entries(given)) results[name].result.structuredContent = { ...content, lesson: ticked(content.lesson), brief: ticked(content.brief) };
-    await everyStep({ theme, width }, async (scene, { frame }) => {
-      const found = await frame.evaluate(() => {
-        const out = [];
-        const text = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
-        while (text.nextNode()) if (text.currentNode.data.includes('`') && !text.currentNode.parentElement.matches('script, style')) out.push(`"${text.currentNode.data}" in ${text.currentNode.parentElement.outerHTML.slice(0, 80)}`);
-        for (const e of document.querySelectorAll('body *')) for (const { name, value } of e.attributes) if (value.includes('`')) out.push(`${name}="${value}"`);
-        return out;
-      });
-      for (const place of found) raw.add(`${scene}: ${place}`);
-      if (scene === 'a comparison table') heads.push(...(await now(frame).locator('th').evaluateAll((all) => all.map((th) => th.querySelector('code')?.textContent ?? null))));
+    for (const [name, content] of Object.entries(given)) results[name].result.structuredContent = { ...content, lesson: written(content.lesson, write), brief: written(content.brief, write) };
+    await everyStep({ theme, width }, async (scene, host) => {
+      for (const fault of await look(scene, host)) faults.add(`${scene}: ${fault}`);
     });
   } finally {
     for (const [name, content] of Object.entries(given)) results[name].result.structuredContent = content;
   }
-  assert.deepEqual([...raw], []);
+  return [...faults];
+}
+const WALKS = [[390, 'dark'], [717, 'light']];
+
+for (const walk of WALKS) test(`at ${walk.join('px, ')}: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out`, { timeout: 180000 }, async () => {
+  const heads = [];
+  const faults = await faultsIn(walk, (text) => text.replace(/([^\s`]+)$/, '`$1`'), async (scene, { frame }) => {
+    if (scene === 'a comparison table') heads.push(...(await now(frame).locator('th').evaluateAll((all) => all.map((th) => th.querySelector('code')?.textContent ?? null))));
+    return frame.evaluate(() => {
+      const out = [];
+      const text = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) if (text.currentNode.data.includes('`') && !text.currentNode.parentElement.matches('script, style')) out.push(`"${text.currentNode.data}" in ${text.currentNode.parentElement.outerHTML.slice(0, 80)}`);
+      for (const e of document.querySelectorAll('body *')) for (const { name, value } of e.attributes) if (value.includes('`')) out.push(`${name}="${value}"`);
+      return out;
+    });
+  });
+  assert.deepEqual(faults, []);
   const { columns, rows } = blockOf('quicksort', 'compare');
   assert.deepEqual(heads, [...columns, ...rows.map((r) => r.aspect)].map((words) => words.split(/\s+/).at(-1)), 'the last word of each head of the table, as code');
+});
+
+// Every text in Arabic: as many words as it had, with code among them, and a full stop where it had an end. No text gets
+// longer than it was, but for one of a single word: past its limit the page would leave its step out.
+const ARABIC = 'يقارن الترتيب السريع كل عنصر بالعنصر المحوري ثم يضع الأصغر عن يساره واستعمل `len(x)` لمعرفة الطول'.split(' ');
+for (const walk of WALKS) test(`at ${walk.join('px, ')}: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written`, { timeout: 180000 }, async () => {
+  let at = 0;
+  const arabic = (text) => {
+    if (/^[\d\s.,+-]+$/.test(text)) return text;
+    const end = /[.!?]$/.test(text) ? '.' : '';
+    const words = text.split(/\s+/).map(() => ARABIC[at++ % ARABIC.length]);
+    while (words.length > 1 && `${words.join(' ')}${end}`.length > text.length) words.pop();
+    return words.join(' ') + end;
+  };
+  const seen = { stops: 0, starts: 0 };
+  const faults = await faultsIn(walk, arabic, async (scene, { frame }) => {
+    const { out, stops, starts } = await frame.evaluate(() => {
+      const out = [];
+      const sides = (node, k) => {
+        const range = document.createRange();
+        range.setStart(node, k);
+        range.setEnd(node, k + 1);
+        return range.getBoundingClientRect();
+      };
+      const texts = (within) => {
+        const all = [];
+        const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) if (walker.currentNode.data.trim() && walker.currentNode.parentElement.checkVisibility() && !walker.currentNode.parentElement.closest('.sr-only')) all.push(walker.currentNode);
+        return all;
+      };
+      // A full stop after an Arabic letter stands to its left, and code ends at its right.
+      let stops = 0;
+      for (const node of texts(document.body)) {
+        if (node.data === 'len(x)' && node.parentElement.matches('code') && sides(node, 0).left > sides(node, 5).left) out.push('code is turned round');
+        for (const { index } of node.data.matchAll(/(?<=[\u0600-\u06ff])\./g)) {
+          const [letter, stop] = [sides(node, index - 1), sides(node, index)];
+          if (!stop.width) continue;
+          stops += 1;
+          if (stop.left > letter.left) out.push(`the full stop is before "${node.data.slice(0, index + 1).slice(-30)}"`);
+        }
+      }
+      // A paragraph that begins in Arabic begins at its right end.
+      let starts = 0;
+      for (const p of document.querySelectorAll('.body :is(p, .key-points li, td, th, .item, .opt > span, .btn-row > span)')) {
+        const [first] = texts(p);
+        if (!first || !/^\s*[\u0600-\u06ff]/.test(first.data) || getComputedStyle(p).textAlign === 'center') continue;
+        const { right } = p.getBoundingClientRect();
+        starts += 1;
+        const gap = right - parseFloat(getComputedStyle(p).paddingRight) - sides(first, first.data.search(/\S/)).right;
+        if (Math.abs(gap) > 1.5) out.push(`"${first.data.slice(0, 30)}" begins ${Math.round(gap)}px from its right end`);
+      }
+      return { out, stops, starts };
+    });
+    seen.stops += stops;
+    seen.starts += starts;
+    if (scene === 'the recap') {
+      const words = now(frame).locator('#explain-text');
+      await words.fill('الترتيب السريع يقسم القائمة.');
+      if ((await words.evaluate((box) => getComputedStyle(box).direction)) !== 'rtl') out.push('what they type reads from the left');
+      await words.fill('');
+    }
+    return out;
+  });
+  assert.deepEqual(faults, []);
+  assert.ok(seen.stops > 50 && seen.starts > 50, `the walk saw them: ${JSON.stringify(seen)}`);
+});
+
+test('a formula, a fraction and a number typed as a keyboard has them are right, and a spelling the lesson names as wrong is not', { timeout: 60000 }, async () => {
+  const solution = ['Look it up.'];
+  const problems = [
+    { kind: 'text', q: 'What gas do you breathe out?', accept: ['CO₂'], solution },
+    { kind: 'text', q: 'How is it written, with its small number?', accept: ['CO₂'], wrong: [{ answer: 'CO2', why: 'The number stands lower.' }], solution },
+    { kind: 'number', q: 'Two share a cake. How much does each get?', answer: 0.5, solution },
+    { kind: 'number', q: 'Three share a cake. How much does each get, to two decimals?', answer: 0.33, solution },
+    { kind: 'number', q: 'How many grams are in twelve and a half kilos?', answer: 12500, solution },
+    { kind: 'number', q: 'How many fingers has a hand?', answer: 5, solution },
+  ];
+  await lessonIn(PLACES[0], { lesson: { blocks: [{ type: 'practice', id: 'practice', title: 'Type it', problems, sources: [1] }] } }, async ({ frame }) => {
+    const card = now(frame);
+    const check = async (answer, how) => {
+      await card.locator('.answer').fill(answer);
+      await press(frame);
+      await card.locator(`.comment.${how}`).waitFor();
+    };
+    await press(frame);
+    await check('co2', 'right');
+    await press(frame);
+    await check('CO2', 'wrong');
+    assert.match(await card.locator('.comment.wrong').textContent(), /The number stands lower/);
+    for (const [k, answer] of ['CO₂', '1/2', '1/3', '12 500', '٥'].entries()) {
+      await check(answer, 'right');
+      if (k < 4) await press(frame);
+    }
+  });
 });

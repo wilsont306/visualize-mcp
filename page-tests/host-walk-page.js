@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, client, SHOTS, steady, toQuestions, went, checkAs, recapOf } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, toStep, client, SHOTS, steady, toQuestions, went, checkAs, recapOf } from './harness.js';
 import { trace, freshArray } from '../src/engines/algorithms.js';
 import { rng, hashSeed } from '../src/page/sketch/random.js';
 import { PYTHON } from '../src/page/python.js';
@@ -59,13 +59,6 @@ const blockOf = (name, type) => lessonOf(name).blocks.find((b) => b.type === typ
 const n = (name, id) => lessonOf(name).blocks.findIndex((b) => b.id === id) + 1;
 const chip = (frame, k) => frame.locator('#chips .chip').nth(k);
 const markOf = async (frame, k) => (await chip(frame, k).locator('.disc').getAttribute('class')).trim();
-// To step k (-1 is the recap), as a student would: its number, else (one the strip leaves out beside a short card in
-// the chat) its row in the outline, opened for it.
-async function toStep(frame, k) {
-  if (await chip(frame, k).isVisible()) return chip(frame, k).click();
-  await frame.locator('#map-btn').click();
-  await frame.locator('#map-list .map-row').nth(k).click();
-}
 // What the review asks for a question: its new case where the lesson gives one, else the question again.
 const asked = (q) => q.again ?? q;
 const errors = (seen) => seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource|dynamically imported module/i.test(e));
@@ -207,9 +200,10 @@ test("what stays in view as the run scrolls stays on top: in a side panel the ca
         return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
       assert.ok(main, `${width}px: the main button is there to press`);
-      // Contents opens from there: from the head's track on a phone, from the rail's own button wider.
+      // The steps by name are one press away there: Contents from the head's track on a phone, from the rail's own button
+      // wider.
       await frame.locator(width < 600 ? '#segs' : '#map-btn').click({ timeout: 3000 });
-      assert.ok(await frame.locator('#step-map').isVisible(), `${width}px: Contents opens`);
+      assert.ok(await frame.locator(width < 600 ? '#map-list .t' : '#chips .t').filter({ visible: true }).count(), `${width}px: the steps by name`);
       assert.deepEqual(errors(seen), []);
     } finally {
       await tab.close();
@@ -269,11 +263,7 @@ test('under the cap, a code step shows what its check says, and Check, without s
     const { tab, frame, seen } = host;
     try {
       await press(frame); // Start
-      // To the change-it exercise: by its chip, or on a phone from the Steps list.
-      if (width < 560) {
-        await frame.locator('#segs').click();
-        await frame.locator('#map-list .map-row').nth(n('python', 'squares')).click();
-      } else await toStep(frame, n('python', 'squares'));
+      await toStep(frame, n('python', 'squares')); // the change-it exercise
       assert.equal(await at(frame), 'step-squares');
       await settled(host);
       await now(frame).locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
@@ -305,6 +295,8 @@ test('under the cap, an answer taller than the view shows from its top', { timeo
       await now(frame).locator('.answer').fill(said);
       await now(frame).locator('.answer').press('Enter');
     }
+    const hint = now(frame).getByRole('button', { name: 'Need a hint?' });
+    if (await hint.count()) await hint.click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.match(await now(frame).locator('.comment').last().textContent(), /^Worked solution/);
     await settled(host);
@@ -418,22 +410,24 @@ test('a question missed again in the review comes back fresh from the recap, the
   }
 });
 
-test('a practice problem offers its worked solution after two misses, hint or not, and after one when it has no hint; the band says so only then', { timeout: 90000 }, async () => {
+test('a practice problem offers its worked solution once its hint was read, and after one miss when it has none; the band says so only then', { timeout: 90000 }, async () => {
   const solution = 'The worked solution is there when you want it.';
   const quick = await show('quicksort');
   try {
     const { frame, seen } = quick;
     await toQuestions(frame);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
-    // Problem 1 has a hint: the hint first, then, after a second miss, the solution, though the hint was not opened.
+    // Problem 1 has a hint: the hint first, after a second miss too, and the solution once it was read.
     await now(frame).locator('.answer').fill('14');
     await press(frame);
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
     assert.ok(!(await now(frame).locator('.band').textContent()).includes(solution), 'no word of a solution that is not offered');
     await now(frame).locator('.answer').fill('16');
     await press(frame);
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?'], 'it stays until it was read');
+    assert.ok(!(await now(frame).locator('.band').textContent()).includes(solution));
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show solution']);
-    assert.ok((await now(frame).locator('.band').textContent()).includes(solution));
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'Worked solution'], 'under what was said of the answer');
     assert.deepEqual(errors(seen), []);

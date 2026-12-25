@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { createLearn, MAX_CALL } from '../src/learn.js';
+import { createLearn, pageAddresses, MAX_CALL } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -295,8 +295,13 @@ test('the teach tool asks for lessons that teach', async () => {
   const { tools } = await client.listTools();
   const teach = tools.find((t) => t.name === 'teach').description;
   for (const rule of [
-    /words a newcomer knows/,
-    /explain each term .* the first time it appears/i,
+    /write what teaches as for a bright five-year-old: .*captions, hints, every why and because, solutions/i,
+    /what asks \(questions, options, problems, code\) stays at the level of the course/i,
+    /start from something they have seen or done .*one comparison per idea/i,
+    /about twelve words\. Say who does what/,
+    /everyday words first, the course's word last, once the idea stands/i,
+    /an expert agrees with every sentence.*Leave out no fact, unit or condition/,
+    /never talking down/,
     /predict question before the block that shows its answer/,
     /quiz and practice ask only about what an earlier block taught/i,
     /one goal/i,
@@ -312,22 +317,15 @@ test('the teach tool asks for lessons that teach', async () => {
   assert.match(client.getInstructions(), /come back/);
 });
 
-// teach's input is strict, so an "again" where the schema has none refuses the whole lesson. The guidance names the
-// kinds that take one, and each "again" names what it leaves out of its question or problem.
-test('the "again" rule names the questions and problems that take one, and each "again" names the fields it does not take', async () => {
+// Every question and problem takes an "again". Its fields are its question's, which the check holds it to; the schema
+// says so in place of listing them a second time.
+test('every kind of question and problem takes an "again", and is told what goes in it', async () => {
   const teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
   const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
-  const takers = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf.filter((k) => k.properties.again);
-  const questions = takers('quiz', 'questions');
-  const problems = takers('practice', 'problems');
-  const kinds = (ks) => ks.map((k) => k.properties.kind.const).join(', ').replace(/, (\w+)$/, ' and $1');
-  assert.equal(`${kinds(questions)} questions and to ${kinds(problems)} problems`, 'choice and predict questions and to number, text and choice problems');
-  assert.match(teach.description, /^- Add "again" to choice and predict questions and to number, text and choice problems\b/m);
-  for (const k of [...questions, ...problems]) {
-    const { again, ...own } = k.properties;
-    for (const field of Object.keys(own).filter((f) => !(f in again.properties))) {
-      assert.match(again.description, new RegExp(`\\b${field}\\b`), `a ${k.properties.kind.const}'s "again" says it has no ${field}`);
-    }
+  const kindsIn = (type, list) => blocks.find((b) => b.properties.type.const === type).properties[list].items.oneOf;
+  assert.match(teach.description, /^- Add "again" to questions and problems\b/m);
+  for (const { properties: { kind, again } } of [...kindsIn('quiz', 'questions'), ...kindsIn('practice', 'problems')]) {
+    assert.match(again?.description ?? '', /new case, for the review: .*same.* without kind and again/, `${kind.const ?? kind.enum}`);
   }
 });
 
@@ -358,4 +356,62 @@ test('a lesson gets a ready-made picture by its name', async () => {
   const { refused, text, data: taught } = await call('teach', { research: data.research, lesson: { topic: 'The heart', goal: 'Say how blood moves.', blocks: [{ type: 'scene', id: 'heart', title: 'The heart', picture: 'heart' }] } });
   assert.equal(refused, false, text);
   assert.equal(taught.lesson.blocks[0].picture.id, 'heart');
+});
+
+test('a Worker is given its pages’ addresses, and works none out at a request', async (t) => {
+  const html = '<html data-modes="inline fullscreen">';
+  const addresses = await pageAddresses(html);
+  assert.ok(names(addresses.lesson, html));
+  assert.ok(names(addresses.practice, html.replace('inline fullscreen', 'inline')));
+  const digest = t.mock.method(crypto.subtle, 'digest');
+  const own = await createLearn(hostedStore(), { page: () => html, addresses })();
+  assert.equal(digest.mock.callCount(), 0);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const reader = new Client({ name: 'address-test', version: '0' });
+  await Promise.all([own.connect(a), reader.connect(b)]);
+  for (const uri of Object.values(addresses)) assert.ok(names(uri, (await reader.readResource({ uri })).contents[0].text));
+  await reader.close();
+});
+
+test('one refusal names every problem, those the schema sees and those it does not, in the names the model gave', async () => {
+  const own = await createLearn(hostedStore(), { page: () => '<html data-modes="inline fullscreen">', fetch: async () => { throw new Error('no network'); } })();
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const model = new Client({ name: 'refusal-test', version: '0' });
+  await Promise.all([own.connect(a), model.connect(b)]);
+  const call = async (name, args) => {
+    const r = await model.callTool({ name, arguments: args });
+    return { refused: r.isError === true, text: r.content[0].text, data: r.structuredContent };
+  };
+  const { research: brief, lesson } = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
+  const { summary: _s, ...bad } = structuredClone(brief);
+  bad.facts[0].sources = [77];
+  const unsaved = (await call('save_research', bad)).text;
+  assert.match(unsaved, /summary: Invalid input/);
+  assert.match(unsaved, /facts\.0\.sources\.0: 77 is not a source id/);
+  const { research } = (await call('save_research', { ...brief, minutes: 1 })).data;
+
+  const { goal: _g, ...wrong } = structuredClone(lesson);
+  wrong.blocks[0].note = 'x';
+  wrong.blocks[2].sources = [99];
+  wrong.blocks[2].questions[0].answer = 9;
+  const said = (await call('teach', { research, lesson: wrong })).text;
+  for (const part of [/lesson\.goal: Invalid input/, /lesson\.blocks\.0: Unrecognized key: "note"/, /lesson\.blocks\.2\.sources\.0: 99 is not a source/, /lesson\.blocks\.2\.questions\.0\.answer: must be the index/]) assert.match(said, part);
+  assert.equal(said.match(/lesson\.goal/g).length, 1, 'and none twice');
+  assert.equal(said.match(/lesson\.blocks\.0:/g).length, 1);
+
+  const problem = { kind: 'choice', q: 'Which?', options: ['a', 'b'], answer: 5, why: [null, 'No.'], solution: ['So.'] };
+  const set = (await call('practice', { research, title: 'T'.repeat(130), problems: [problem], sources: [9] })).text;
+  assert.match(set, /title: must be at most 120/);
+  assert.match(set, /problems.0.*answer: must be the index/s);
+  assert.doesNotMatch(set, /topic|blocks|lesson/i);
+  const drawn = (await call('practice', { research, problems: [{ ...problem, diagram: 'd' }], sources: [1] })).text;
+  assert.match(drawn, /problems\.0: Unrecognized key: "diagram", problems\.0\.answer: must be the index of the right option, 0 to 1$/);
+
+  // A lesson of one note has no question to go to, and none to be sure of.
+  const note = await call('teach', { research, lesson: { topic: 'Sorting', goal: 'Say what sorting is.', blocks: [{ type: 'note', id: 'n', title: 'In order', text: 'Small ones first.', sources: [1] }] } });
+  assert.equal(note.refused, false, note.text);
+  assert.doesNotMatch(note.text, /straight to the questions|how sure the student is/);
+  assert.match((await call('teach', { research, lesson })).text, /straight to the questions/);
+  assert.match((await call('save_research', { ...brief, minutes: 1 })).text, /about 4 minutes, the shortest a lesson can be/);
+  await model.close();
 });

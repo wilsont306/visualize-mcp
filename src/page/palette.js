@@ -26,5 +26,11 @@ export function cssTokens() {
 // stands out on the ground of each look; the skeleton drawn over a clip wears the accent; and the light on the model,
 // from above and off the floor.
 export const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2', blue: '#4a7fb5', green: '#5f9a6b' };
+// The words on a part of each.
+export const ON_TONES = { ink: '#ffffff', metal: '#141413', wood: '#ffffff', skin: '#141413', accent: '#141413', paper: '#141413', blue: '#ffffff', green: '#141413' };
+// A shade under a white one on wood and blue: a face turned up to the light is too bright for white there (3:1), and with this
+// it is 4.5:1 on any.
+export const SHADED = ['wood', 'blue'];
+export const SHADE = 'rgb(20 20 19 / 0.32)';
 export const EDGES = { light: '#2b3448', dark: '#dedcd1' };
 export const LIGHTS = { sky: '#ffffff', floor: '#b8b0a0' };

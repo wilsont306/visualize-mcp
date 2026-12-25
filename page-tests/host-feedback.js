@@ -25,10 +25,11 @@ const band = (frame) => now(frame).locator('.band');
 const comments = (frame) => band(frame).locator(':scope > .comment');
 const heads = (frame) => comments(frame).locator('.band-h').allTextContents();
 
-// The quicksort lesson in the stand-in host, opened on its quiz.
-async function quiz() {
+// The quicksort lesson in the stand-in host, opened on its quiz. because: what the first question says in place of its own.
+async function quiz(because) {
   const host = await openHost({ updateModelContext: { text: {} } });
-  const { args, result } = results.quicksort;
+  const { args, result } = structuredClone(results.quicksort);
+  if (because) result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0].because = because;
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(result);
   await opened(host.frame);
@@ -126,7 +127,7 @@ test('Show answer says why the answer is right', { timeout: 60000 }, async () =>
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     assert.equal(await focused(frame), 'Try again', 'the hint button went away: focus is on Try again');
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.deepEqual(await heads(frame), ['Not quite', 'Hint', 'The answer'], 'under what was said before');
+    assert.deepEqual(await heads(frame), ['Not quite', 'The answer'], 'under what was said of the try, and the hint is over');
     assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`]);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
@@ -149,6 +150,21 @@ test('right but not sure: Skip on the explain box still says why it is right', {
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+test('what is said after a reason that ends in a bracket or a quotation mark gets no second full stop', { timeout: 60000 }, async () => {
+  for (const because of ['The last is the largest. (See step 2.)', 'Books say: “sorted is slow.”']) {
+    const { tab, frame, seen } = await quiz(because);
+    try {
+      await now(frame).locator('.opt').nth(question().answer).click();
+      await checkAs(frame, 'Not sure');
+      await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} It comes back at the end.`);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
@@ -267,10 +283,13 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     const notes = block('predict-list').notes;
     assert.deepEqual(await fold.locator('p').allTextContents(), notes.map((n) => `Why, line ${n.line}: ${n.text.replace(/`/g, '')}`));
     assert.doesNotMatch(await card().textContent(), /opens after your guess/, 'the card is not stale');
-    assert.match(await card().textContent(), /adds one item to the end of the list/, 'the open card shows its note now');
+    assert.match(await card().textContent(), /puts one item on the end of the list/, 'the open card shows its note now');
 
     // A wrong guess: the diff marks only the extra 90, and the line note says why, under it.
     await reach('predict-copy');
+    const [note] = block('predict-copy').notes;
+    await line(note.line).click();
+    assert.match(await card().textContent(), /Its note opens after your guess/);
     await step().locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
     await step().locator('[data-primary]').click();
     await out().waitFor({ timeout: 60000 });
@@ -278,8 +297,10 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     const rows = out().locator('.diff > span:nth-child(even)');
     assert.deepEqual(await rows.nth(0).locator('mark').allTextContents(), [', 90'], 'your extra 90 is marked');
     assert.equal(await rows.nth(1).locator('mark').count(), 0, "nothing in Python's output is marked");
-    const note = block('predict-copy').notes[0];
     assert.equal(await out().locator('.diff + p').textContent(), `Why, line ${note.line}: ${note.text.replace(/`/g, '')}`);
+    assert.equal(await card().isVisible(), false, 'the note is said once: the card on its line has gone');
+    await line(note.line).click();
+    assert.equal(await card().isVisible(), true, 'and is there for a press');
     await shootPage(page, 'feedback-code');
     assert.deepEqual(errors, []);
   } finally {

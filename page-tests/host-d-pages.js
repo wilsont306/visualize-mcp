@@ -2,7 +2,7 @@
 //
 // The opening page, the recap, and the card that stands in for a lesson (docs/design/system.md, section 4): what each
 // shows and says, where its parts stand, and that it reads on every ground a chat may have, in each place Claude shows
-// the page. SHOTS=docs/screenshots saves them all (d-pages-*.png).
+// the page. SHOTS=/tmp/shots saves them all (d-pages-*.png).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 // As long as a goal may be.
 const LONGEST = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
 
-// Where Claude shows the page: a phone's chat, the side panel as it opens, a chat as wide as the owner's, and full screen.
+// Where Claude shows the page: a phone's chat, the side panel as it opens, a chat 717px wide, and full screen.
 // The panel and full screen have a height of their own. In a chat the page is as tall as it asks to be, and the window
 // shows this much of it.
 const PLACES = {
@@ -172,9 +172,9 @@ test('the parts of the opening page stand where the design has them, at every wi
           const edge = touch ? 17 : 25; // the card's line and its padding
           const text = card.width - 2 * edge;
           close(goal.left, edge, `${what}: the goal is on the text edge`);
-          // Under the goal: beside the steps, in a column of 248px, or what the names leave of it; on a phone, over them, as
+          // Under the goal: beside the steps, in a column of 248px (296 in the widest frames), or what the names leave of it; on a phone, over them, as
           // wide as they are. A tall one is held to 240px in height, and has the width that goes with it.
-          const column = touch ? text : Math.min(248, text - 240 - 24);
+          const column = touch ? text : Math.min(width >= 1050 ? 296 : 248, text - 240 - 24);
           if (shape) {
             const [w, h] = PHOTOS[shape];
             close(photo.top, goal.bottom + 16, `${what}: the photo under the goal`);
@@ -202,15 +202,14 @@ test('the parts of the opening page stand where the design has them, at every wi
           assert.deepEqual(await now(frame).locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Test me first', 'Start'], what);
         }
         if (place !== 'panel') return;
-        // Once it has started, the outline beside the card takes room: the names keep their 240px, and the photo has the rest.
+        // Come back to once it has started, it is as it was: the names have 240px or more, and the photo its column.
         await show(host, { photo: 'landscape' });
         await press(frame);
         await back(frame);
         await looks(host, 'come back to');
         const { card, photo, rows } = await measure(frame);
         const text = card.width - 50;
-        assert.ok(text < 240 + 24 + 248, `less room than both columns take: ${text}px`);
-        close(photo.width, text - 240 - 24, 'the photo beside the names, with the outline beside the card');
+        close(photo.width, Math.min(248, text - 240 - 24), 'the photo beside the names');
         assert.ok(rows.every((row) => row.right <= photo.left), `the steps are beside it: ${JSON.stringify([rows, photo])}`);
       },
       { width, height: 1000 },
@@ -285,7 +284,7 @@ test('where the chat caps the view the steps fold to their count, and where that
         const lesson = await show(host, { example: 'balisong-y2k', photo: shape });
         await fitted(tab, frame, seen, cap);
         const count = now(frame).locator('.plan-more > summary');
-        assert.equal(await count.textContent(), '6 steps · about 10 min · beginner', where);
+        assert.equal(await count.textContent(), '6 steps · about 20 min · beginner', where);
         const folded = await measure(frame);
         assert.equal(folded.rows.length, 0, `${where}: the list is folded`);
         for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${where}: ${part} is in view: ${JSON.stringify(folded)}`);
@@ -358,7 +357,7 @@ test('where the chat caps the view the opening page is fitted again when its car
       assert.equal(rows, width === wide ? 5 : 0, `the steps by name in the wider card, their count in the narrower one, ${what}`);
       assert.ok(!(await frame.locator('#room').isVisible()), `no word of more room, ${what}`);
     }
-    // The outline beside it takes nothing from it, open or folded.
+    // The steps' names come out over it and take nothing from it.
     await setWidth(tab, frame, 1060);
     const card = async () => (await measure(frame)).card;
     const open = await card();
@@ -648,7 +647,9 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     const card = now(frame);
     const blocks = ['quiz', 'practice'].map((type) => blockOf('python-basics', type));
     const [quiz] = blocks;
-    await show(host, { example: 'python-basics', lesson: { blocks } });
+    // One of the problems shows a drawing, which is no step here.
+    const drawing = { ...blockOf('python-basics', 'diagram'), step: false };
+    await show(host, { example: 'python-basics', lesson: { blocks: [...blocks, drawing] } });
     await press(frame);
     const answer = (q, right) => card.locator('.opt').nth(right ? q.answer : q.answer === 0 ? 1 : 0).click();
     const [first, second, third] = quiz.questions;
@@ -1109,7 +1110,7 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await bridge.sendToolResult(result);
         await opened(frame);
 
-        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 2 min']);
+        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 5 min']);
         assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Start']);
         assert.equal(await card.locator('.plan').count(), 0, 'no steps to list');
         await inWords('the opening page');

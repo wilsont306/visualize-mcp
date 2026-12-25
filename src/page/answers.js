@@ -269,8 +269,11 @@ function sameSigns(typed, accepted) {
   return same(stripped(t.replace(/\s+/g, ' '), own), own, false);
 }
 
+// An accepted answer has 80 characters at most. One far longer is no answer, and the rules below would take their time with it.
+const LONGEST = 200;
 export function sameText(typed, accepted) {
   const want = String(accepted);
+  if (want.length > LONGEST) return plain(typed).trim() === plain(want).trim();
   if (!/[\p{L}\p{N}]/u.test(want)) return sameSigns(straighten(typed, want), want);
   // An ending keeps its apostrophe: 's is not "s", nor "s'".
   const ending = plain(want).trim();
@@ -293,6 +296,56 @@ export function sameText(typed, accepted) {
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length), words);
 }
 
+// ---- What a keyboard does not have ----
+// No ordinary keyboard types the ₂ of CO₂, and nobody is to be wrong for that. So an answer that has such a sign is also
+// matched by what people type in its place. (sameText holds the two apart, as the server does: a question that asks how
+// something is written names the plain spelling among its likely wrong answers, and then it stays one.)
+const DIGIT = /\p{Nd}/u;
+// The digits of any script as 0 to 9: they stand in rows of ten.
+const counted = (text) =>
+  text.replace(/(?![0-9])\p{Nd}/gu, (d) => {
+    let n = 0;
+    while (DIGIT.test(String.fromCodePoint(d.codePointAt(0) - n - 1))) n++;
+    return n % 10;
+  });
+// Greek letters by their names, and each sign with what stands for it.
+const NAMES_OF = Object.fromEntries('α alpha β beta γ gamma δ delta ε epsilon η eta θ theta λ lambda μ mu ν nu π pi ρ rho σ sigma τ tau φ phi χ chi ψ psi ω omega'.match(/\S+ \S+/g).map((pair) => pair.split(' ').reverse()));
+const TYPED = [
+  ['×', /\*|(?<=[\d) ])x(?=[\d( ])/gi],
+  ['·', /\*/g],
+  ['÷', /\//g],
+  ['≤', /<=|=</g],
+  ['≥', />=/g],
+  ['≠', /!=|<>|=\/=/g],
+  ['≈', /~=?/g],
+  ['→', /-+>/g],
+  ['∞', /\binf(?:inity)?\b/gi],
+  ['√', /\bsqrt ?(?:\(([^()]*)\)|(?=[\p{L}\p{N}]))/giu, (_, inside = '') => `√${/^[\p{L}\p{N}]*$/u.test(inside) ? inside : `(${inside})`}`],
+  ['°', / ?\bdeg(?:rees?)?\b ?|(?<=\d) ?(?=[CF]$)/gi],
+];
+const SMALL = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋'].map((c, k) => [c, '0123456789+-'[k]]));
+const spelled = (t) => t.replace(/(\d)?([¼-¾⅐-⅞])/gu, (_, n, part) => `${n ? `${n} ` : ''}${part.normalize('NFKC').replace('⁄', '/')}`);
+export function sameTyped(typed, accepted) {
+  if (sameText(typed, accepted)) return true;
+  let [t, a] = [typed, accepted].map(String);
+  if (!/[^\0-\x7f]/.test(t + a)) return false;
+  // Where digits are all there is to it, a lesson may ask for those of that script.
+  t = counted(t);
+  if (/\p{L}/u.test(a)) a = counted(a);
+  for (const [sign, plainly, as = sign] of TYPED) if (a.includes(sign)) t = t.replace(plainly, as);
+  if (/[α-ω]/i.test(a)) [t, a] = [t.replace(/(?<![a-z])[a-z]+(?![a-z])/gi, (word) => (Object.hasOwn(NAMES_OF, word.toLowerCase()) ? NAMES_OF[word.toLowerCase()] : word)), a].map((s) => s.replace(/ ?([α-ω]) ?/gi, '$1'));
+  [t, a] = [t, a].map((s) => s.trim().replace(/^([≤≥≠≈]) /, '$1'));
+  // x² is typed x^2 or x**2, x₁ x1 or x_1. A charge and the square of a metre are typed without the ^, too: Ca2+, cm2.
+  if (/[₀-₋]/.test(a)) [t, a] = [t.replace(/_\{?([\d+-]+)\}?/g, '$1'), a].map((s) => s.replace(/[₀-₋]/g, (c) => SMALL[c]));
+  const [up, high] = [t.replace(/\*\*/g, '^').replace(/\^[{(]([-+\d]+)[)}]/g, '^$1'), a].map((s) => spelled(raised(s)));
+  if (sameText(up, high)) return true;
+  const flat = high.replace(/\^(\d*[+-])(?!\d)/g, '$1').replace(/(?<!\p{L})([kcdmμn]?m|s)\^(?=[23](?!\d))/gu, '$1');
+  return flat !== high && sameText(up.replace(/ (?=\d?[+-]$)/, ''), flat);
+}
+// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, but not
+// where the lesson names it as a wrong one.
+export const isAccepted = (typed, { accept, wrong = [] }) => accept.some((a) => sameText(typed, a)) || (!wrong.some((w) => sameText(typed, w.answer)) && accept.some((a) => sameTyped(typed, a)));
+
 // ---- The look of a question's options ----
 // Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
 // types is not, and an apostrophe is not a quote.
@@ -310,15 +363,130 @@ export function looksLikeCode(options) {
   return texts.every((t) => CODE_SIGNS.test(t)) && texts.some((t) => CODE.some((code) => code.test(t)));
 }
 
-// A number as it is typed: "2.5", "-3", "1,000", "15 comparisons". One comma and no point is a decimal point ("2,5"),
-// as many phones type it, unless exactly three digits follow it ("1,000"): then, as wherever there is more than one,
-// commas group thousands. NaN where there is no number.
-export function readNumber(text) {
-  let s = String(text).trim().replace(/−/g, '-');
-  const decimal = (s.match(/,/g) ?? []).length === 1 && !s.includes('.') && !/,\d{3}(?!\d)/.test(s);
-  s = decimal ? s.replace(',', '.') : s.replace(/,/g, '');
-  return Number(s.match(/-?\d*\.?\d+(?:e-?\d+)?/i)?.[0]);
+// A number as it is typed: "2.5", "-3", "1,000", "1 000", "3 × 10^5". One comma and no point is a decimal point ("2,5"), as
+// many phones type it, unless exactly three digits follow it ("1,000", but not "0,125"): then, as wherever there is more than
+// one, commas group thousands.
+const NUMBER = /[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?![\d,])(?:\.\d*)?|[1-9]\d{0,2}(?:[ \u00a0\u202f’']\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d*)?|[.,]\d+/.source;
+const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc} ?)?(${NUMBER})(?:(e[-+]?\\d+)| ?[×x*·] ?10\\^([-+]?\\d+))?(?![\\d.,]*\\d)(.*)$`, 'iu');
+// A fraction is a number, too: "1/2" is 0.5, and "1 1/2" 1.5. But not one the question gives, which it asks to work out
+// ("What is 1/2 as a decimal?", "Divide 7 by 2"), nor one that is a whole number: "12/4" is a sum still to do.
+function divided(t, question) {
+  // And so is a power of ten alone: "10^3" for 1000.
+  const [power, minus, n] = t.match(/^(-?)10\^([-+]?\d{1,2})(?![\d.,^])/) ?? [];
+  if (power && !raised(question).includes(`10^${n}`)) return `${minus}1e${n}${t.slice(power.length)}`;
+  const [all, sign, whole = 0, a, b] = t.match(/^([-+]? ?)(?:(\d+) )?(\d+) ?\/ ?(\d+)(?![\d.,/])/) ?? [];
+  if (!all || !(+b) || a % b === 0 || new RegExp(`(?<!\\d)${a}(?!\\d)\\D{1,16}(?<!\\d)${b}(?!\\d)`).test(spelled(question))) return t;
+  return `${sign}${+whole + a / b}${t.slice(all.length)}`;
 }
+// The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
+// unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
+// to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing
+// ("20 comparisons"), but a sign or a lone letter does: "5x" is not 5.
+export function readNumber(text, { unit = '', question = '' } = {}) {
+  const typed = divided(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question).replace(/[\s.,;:!?]+$/, '');
+  const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
+  if (!digits) return NaN;
+  const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
+  const plainly = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
+  const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
+  const due = unit ? unitOf(unit) : askedIn(question);
+  for (const thing of things) {
+    const own = unitOf(thing);
+    if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
+  }
+  return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
+}
+// Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
+export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+// Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
+// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two.
+export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
+  if (isNear(given, answer, tolerance)) return true;
+  if (/[%％٪]/.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
+  const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
+  return decimals > 0 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
+}
+// The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
+export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
+
+// The units the page knows, by name and by sign, each by the one sign it is compared by: "cubic metres", "m^3" and "m³" are
+// one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)
+const [NAMED, SIGNED] = [new Map(), new Map()];
+{
+  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt' };
+  const sizes = { '': '', k: 'kilo', c: 'centi', d: 'deci', m: 'milli', μ: 'micro', n: 'nano', p: 'pico', M: 'mega', G: 'giga', T: 'tera' };
+  for (const [sign, names] of Object.entries(sized)) {
+    for (const [size, prefix] of Object.entries(sizes)) {
+      if (sign === 'B' && !'kMGT'.includes(size)) continue; // no thousandth of a byte
+      SIGNED.set(size + sign, size + sign);
+      for (const name of names.split(' ')) NAMED.set(prefix + name, size + sign);
+    }
+  }
+  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', 'mi/h': 'mph', 'km/h': 'kmh kph' };
+  for (const [sign, names] of Object.entries(others)) {
+    SIGNED.set(sign, sign);
+    for (const name of names.split(' ')) NAMED.set(name, sign);
+  }
+  for (const sign of ['£', '¥']) SIGNED.set(sign, sign);
+}
+SIGNED.set('C', '°C').set('F', '°F');
+// Typed in other capitals a sign is still itself, "KG", "ml" or "hz", where it is not another's: mW is not MW.
+const LOOSE = new Map([...SIGNED].reverse().map(([sign, own]) => [sign.toLowerCase(), own]));
+const UP = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9, '⁻': '-', '⁺': '+' };
+const raised = (t) => t.replace(/[⁰¹²³⁴-⁹⁺⁻]+/gu, (all) => `^${[...all].map((c) => UP[c]).join('')}`);
+const wordSign = (w) => SIGNED.get(w) ?? NAMED.get(w.toLowerCase()) ?? (w.length > 2 && /s$/i.test(w) ? NAMED.get(w.slice(0, -1).toLowerCase()) ?? SIGNED.get(w.slice(0, -1)) ?? LOOSE.get(w.slice(0, -1).toLowerCase()) : undefined) ?? LOOSE.get(w.toLowerCase());
+// A unit in that one form, or null where the text is not all units the page knows.
+function unitOf(text) {
+  const t = raised(text)
+    .replace(/\$([^$]*)\$/g, '$1')
+    .replace(/\\(?:text|mathrm|mathsf|operatorname)\b/g, '')
+    .replace(/\^?\{?\\circ\}?|º/g, '°')
+    .replace(/\\mu\b|µ/g, 'μ')
+    .replace(/\\Omega\b/g, 'Ω')
+    .replace(/\\cdot\b|[·⋅*]/g, ' ')
+    .replace(/[`{}\\^]/g, '')
+    .replace(/per cent/gi, 'percent')
+    .replace(/\b(cubic|cu|square|sq)\.? (\p{L}+)/giu, (_, how, w) => `${w}${/^c/i.test(how) ? 3 : 2}`)
+    .replace(/ (squared|cubed)\b/gi, (_, how) => (/^c/i.test(how) ? 3 : 2))
+    .replace(/ (?:per|an?) | ?\/ ?/gi, '/')
+    .replace(/^m ?s(?=-\d$)/, 'm s') // "ms⁻¹" after a number is a speed
+    .replace(/ (\p{L}+)-(\d)$/u, (_, w, n) => `/${w}${n === '1' ? '' : n}`)
+    .trim();
+  if (!t) return null;
+  let known = true;
+  const signs = t.replace(/[\p{L}μΩ]+(?=\d?(?:[\s/.]|$))|[^\s/\d.]+/gu, (w) => wordSign(w.replace(/^°(?=\p{L})/u, '')) ?? ((known = false), w));
+  if (!known || !/^[^\s\d/]+\d?(?:[ /]+[^\s\d/]+\d?)*$/u.test(signs)) return null;
+  return signs.replace(/° ?°/g, '°').replace(/ +/g, '·');
+}
+// The unit a question asks for, by its words after "how many" or "in": the longest run of them that is one. Null for none.
+function askedIn(question) {
+  let found = null;
+  for (const { index, 0: lead } of question.matchAll(/\b(?:how many|in) /gi)) {
+    const words = question.slice(index + lead.length).split(/\s+/).slice(0, 4).map((w) => w.replace(/[?.,;:!)]+$/, ''));
+    if (/^(?:an?|the|in)$/i.test(words[0])) continue;
+    for (let n = words.length; n > 0; n--) {
+      const unit = unitOf(words.slice(0, n).join(' '));
+      if (unit === null) continue;
+      found = unit;
+      break;
+    }
+  }
+  return found;
+}
+// Asked "How many rounds does it take?", an answer of "20 rounds" is the 20 the lesson wants: the count without the word it
+// counts, where the question has that word, and not only as a number of them given in it ("How many hours are 120 minutes?").
+// Else what was typed, as it is.
+export function countOnly(typed, question) {
+  const [, count, thing] = String(typed).trim().match(/^([\d.,]*\d) ?(\p{L}[\p{L} -]*?)[.!]?$/u) ?? [];
+  if (!thing) return typed;
+  const words = (t) => ` ${raised(t).toLowerCase().replace(/ ?[/^] ?/g, ' per ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  // Metres are not what "How many cubic metres?" counts, nor "How many metres per second?". (Seats are, in seats per row.)
+  const part = unitOf(thing) !== null;
+  const counts = (noun) => words(question).split(words(noun)).some((before, k, all) => k < all.length - 1 && !/\p{N}$/u.test(before) && !(part && (/ (?:cubic|cu|square|sq)$/.test(before) || /^(?:per|squared|cubed) /.test(all[k + 1]))));
+  // One of a thing is written without its s: "1 box" for "How many boxes?".
+  return [thing, ...(count === '1' ? [`${thing}s`, `${thing}es`] : [])].some(counts) ? count : typed;
+}
+
 // The attributes that keep a phone from changing what is typed in a box: no capital to start it, no corrections, no
 // spelling marks. Answers and code are not prose.
 export function asTyped(field) {

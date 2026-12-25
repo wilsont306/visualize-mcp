@@ -1,9 +1,9 @@
-// What Ask offers on a step: a few questions to tap, each a whole sentence the student would say, short enough for one
-// line of a button. A question is its words, or [words, more] when something goes to the chat with it that the list
-// does not show ("A hint first, please."). The first question of a list is the one for where the student is: the
-// keyboard starts on it, so Enter sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what
-// the student is on and has done (about), and this says what to ask about it. Below, how a message is put together:
-// lesson text in quotes (quoted), code in a fence (fenced), and the whole as Claude takes it (tidy).
+// What Ask offers on a step: a few short questions to tap, each as the student would say it. A question is its words, or
+// [words, more] when something goes to the chat with it that the list does not show ("A hint first, please."), straight
+// after them. The first question of a list is the one for where the student is: the keyboard starts on it, so Enter
+// sends it. There is no page in here: lesson.js, algoview.js and codeview.js say what the student is on and has done
+// (about), and this says what to ask about it. Below, how a message is put together: lesson text in quotes (quoted),
+// code in a fence (fenced), and the whole as Claude takes it (tidy).
 import { cleanText } from '../lesson/check.js';
 
 const HINT_FIRST = 'A hint first, please.';
@@ -13,21 +13,24 @@ const NEEDED = 'Which idea do I need here?';
 const SIMILAR = 'Can you show me a similar example?';
 const ANOTHER = 'Can you ask me another one like this?';
 const WALK = 'Can you walk me through it?';
+// The same step once more, in the simplest words, for a student the lesson's own did not reach. So not the lesson's
+// comparison again: a new one.
+const FIVE = ['Explain it like I’m 5', 'with a new comparison, not one from the lesson.'];
 
 // A step with nothing to answer, by kind of block; and the opening card.
 export const STEP_ASKS = {
-  note: ['Can you explain this another way?', 'Can you give me an example?', 'Why does this matter?'],
-  diagram: ['What should I notice here?', 'Can you explain this another way?', 'Why does this matter?'],
-  steps: ['Can you explain this another way?', 'What is the most common mistake here?', 'How do I know I did it right?'],
-  cycle: ['Can you explain this another way?', 'Why does it happen in this order?', 'Can you give me an example?'],
-  compare: ['Can you explain the difference?', 'When would I use each one?', 'Can you give me an example of each?'],
-  rig: ['What should I watch for here?', 'Can you describe the move in words?', 'What is the most common mistake here?'],
+  note: [FIVE, 'Can you give me an example?', 'Why does this matter?'],
+  diagram: ['What should I notice here?', FIVE, 'Why does this matter?'],
+  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
+  cycle: [FIVE, 'Why does it happen in this order?', 'Can you give me an example?'],
+  compare: ['Can you explain the difference?', FIVE, 'When would I use each one?', 'Can you give me an example of each?'],
+  rig: ['What should I watch for here?', FIVE, 'Can you describe the move in words?', 'What is the most common mistake here?'],
   footage: ['What should I look for here?', 'What is the most common mistake here?', 'How can I practise this safely?'],
-  algorithm: ['What should I watch for here?', 'Can you explain the idea in plain words?', 'Where is this used?'],
+  algorithm: ['What should I watch for here?', FIVE, 'Where is this used?'],
   intro: ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?'],
 };
 // A move of the run on screen; a card that couldn't be shown.
-export const MOVE_ASKS = ['Why does it make this move?', 'Can you explain the idea in plain words?', 'What should I watch for here?'];
+export const MOVE_ASKS = ['Why does it make this move?', FIVE, 'What should I watch for here?'];
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
 // The opening card of a set of practice problems (a lesson that is only practice, as the practice tool sends).
 export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?'];
@@ -84,7 +87,7 @@ export function checkAsks(what, r, shown, noun = null) {
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${quoted(clip(r.truth, 200))}.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
@@ -117,6 +120,8 @@ export function clip(text, max) {
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
 // so nothing in it can close them and speak in the student's voice.
 export const quoted = (text) => `“${String(text).replace(/\s*\n\s*/g, ' ').replace(/[“”„‟]/g, '"').trim()}”`;
+// Words in quotes at the end of a sentence: a full stop after them, unless they end in a mark of their own.
+export const closed = (words) => (/[.!?…]”$/.test(words) ? words : `${words}.`);
 // Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in
 // it can close them (with a space inside when it starts or ends with a backtick).
 export function coded(text) {

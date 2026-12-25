@@ -6,6 +6,7 @@
 // which are not dependencies of the package: it looks for them locally, then in the global npm folder.
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -35,7 +36,7 @@ export const HOST = 'https://host.test/';
 // A 1×1 PNG, to answer image requests with.
 export const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
 export const FRAME = 'https://sandbox.test/lesson.html';
-// SHOTS=docs/screenshots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
+// SHOTS=/tmp/shots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
 export const SHOTS = process.env.SHOTS;
 
 // The host page: one sandboxed frame, this wide. What the frame posts goes to Node; Node's messages go in with
@@ -76,6 +77,7 @@ export function useHost(examples = ['quicksort', 'balisong-y2k']) {
     // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
     // its page loses 15px of width to one.
     browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
+    await pressApart(browser);
   })()));
 
   after(async () => {
@@ -276,8 +278,8 @@ export const nextLine = (frame) =>
 // In the page: waits until it has stopped moving. What the page does in answer to a change (a resize, a new style, a
 // part that grows) is done by the end of the next frame it draws, where its resize handlers and observers run. So this
 // waits for a frame to be drawn, and goes on while each one moves something: the frame's size, the scroll, the page's
-// height, the outline's mode, or the place of the column, the outline, its lists (and how far they are scrolled) or the
-// open card.
+// height, whether the steps' names are out, or the place of the column, the steps beside the card, their lists (and how far
+// they are scrolled) or the open card.
 export async function stopped() {
   const where = (e) => {
     if (!e) return null;
@@ -331,6 +333,19 @@ async function beside(frame, by) {
   const steps = frame.locator(side ? '#chips .chip' : '#map-list .map-row');
   const k = await steps.evaluateAll((all) => all.findIndex((s) => s.getAttribute('aria-current') === 'step'));
   await steps.nth(k + by).click();
+}
+// To step k (0 is the goal, -1 the recap), as a student would: by its number, after a press on the end that counts it where
+// the rail is cut short of it, or on a phone from Contents.
+export async function toStep(frame, k) {
+  await steady(frame);
+  const side = await frame.locator('#chips').isVisible();
+  if (!side && !(await frame.locator('#step-map').isVisible())) await frame.locator('#segs').click();
+  const step = frame.locator(side ? '#chips .chip' : '#map-list .map-row').nth(k);
+  while (!(await step.isVisible())) {
+    const above = await step.evaluate((chip) => chip.parentElement.compareDocumentPosition(document.querySelector('#chips > li:not([hidden])')) & Node.DOCUMENT_POSITION_FOLLOWING);
+    await frame.locator(above ? '#more-up' : '#more-down').click();
+  }
+  await step.click();
 }
 export const onward = (frame) => beside(frame, 1);
 export const back = (frame) => beside(frame, -1);
@@ -396,7 +411,7 @@ export const claude = (theme, { plain = false } = {}) => ({
 });
 // Whether the page is drawn in the colours the host gave: they are on the page's root, and only there.
 export const hostColours = (frame) => frame.evaluate(() => [...document.documentElement.style].some((name) => name.startsWith('--color-')));
-// The chat behind the frame: the dark one as measured in the owner's screenshot of Claude, the light one Claude's
+// The chat behind the frame: the dark one as measured in Claude, the light one Claude's
 // tertiary background. The page is not told the chat's colour, so what it puts straight on the chat has to read on any
 // of Claude's backgrounds for that mode (CHATS).
 export const CHAT = { dark: '#181818', light: '#FAF9F5' };
@@ -649,8 +664,8 @@ export const trackHands = (tab) => tab.route(/tasks-vision.*vision_bundle/, (r) 
 
 // Every kind of step, as a student reaches it in each example. look(name) is called at each: on the opening card, a note
 // with the Next line under it, a run under way, the question it asks before a round (one with a bar set aside), its end
-// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents (from 1050px
-// the outline, folded) and Settings in the card's place, a review card, a diagram, code with a line's note, the same code
+// (where its buttons go off), the options with How sure, each band, a table, practice, the recap, Contents in the card's
+// place (from 600px the names of the steps, over it) and Settings there, a review card, a diagram, code with a line's note, the same code
 // in another language, a cycle, flashcards front and back, the how-to steps beside their 3D model with a mistake, a why
 // and Try it, the footage step, the 3D model's own card, a lucky guess with its reason, a put-in-order and a label question.
 const WALKS = {
@@ -748,6 +763,9 @@ const WALKS = {
     await card.locator('.order-list .moves > :enabled').first().click(); // not the right order yet
     await press(frame); // Check
     await look('a put-in-order question, checked');
+    // The first order comes from the words, so in another language more may be out of place, and a hint comes first.
+    const hint = card.getByRole('button', { name: 'Need a hint?' });
+    if (await hint.count()) await hint.click();
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question
     await look('a label question');
@@ -756,7 +774,7 @@ const WALKS = {
     await look('a label question, checked');
   },
 };
-// Walks the examples in a chat of this theme, whose host gives this context, in a frame this wide (717px, the owner's);
+// Walks the examples in a chat of this theme, whose host gives this context, in a frame this wide (717px);
 // under 600px it is a phone's, touched. full: in full screen, 900px tall. choose: what the student picks in the settings
 // before the walk, by its words there ('Light', 'Bold'). see(name, host) is called at each scene, once the page has the
 // height it asked for.

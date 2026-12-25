@@ -94,10 +94,11 @@ test('teach asks for them: its description in a sentence, and its input schema o
     assert.match(teach.description, /^- Add "ask" to the blocks where a curious student would wonder something: up to 2 questions\b.*not every block needs one\.$/m);
     const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
     assert.equal(blocks.length, 13);
+    assert.match(blocks[0].properties.ask.description, /Up to 2 questions .* at most 120 characters each/);
     for (const block of blocks) {
       const { ask } = block.properties;
       assert.equal(ask?.type, 'array', `a ${block.properties.type.const} block takes "ask"`);
-      assert.match(ask.description, /Up to 2 questions .* at most 120 characters each/);
+      assert.deepEqual([ask.maxItems, ask.items.maxLength], [2, 120]);
       assert.ok(!block.required.includes('ask'), 'and does not need it');
     }
     const l = copy(QUICK.lesson);
@@ -155,7 +156,20 @@ test('the tutor instructions: a question about the topic gets a full answer, and
 // ---- What the page offers under Ask ------------------------------------------------------------------------------
 
 const HINT_FIRST = 'A hint first, please.';
+// The one wish among the questions, and what goes to the chat with it.
+const FIVE = ['Explain it like I’m 5', 'with a new comparison, not one from the lesson.'];
 const words = (q) => (Array.isArray(q) ? q[0] : q);
+
+test('a step that teaches offers “Explain it like I’m 5”, and the message asks for just that, with a new comparison', () => {
+  const own = ['Why is the sky blue?', 'Why is it red at dusk?'];
+  const lists = { ...Object.fromEntries(['note', 'diagram', 'steps', 'cycle', 'compare', 'rig', 'algorithm'].map((k) => [k, STEP_ASKS[k]])), 'a move of the run': MOVE_ASKS };
+  for (const [name, list] of Object.entries(lists)) {
+    assert.deepEqual(list.filter((q) => words(q) === FIVE[0]), [FIVE], `${name}: once`);
+    assert.ok(askList(list, own).some(([w]) => w === FIVE[0]), `${name}: also beside two questions of the lesson's own`);
+  }
+  assert.equal(sentences('I’m on step 2 of 7, “The push”, in the lesson “Motors”.', ...FIVE), 'I’m on step 2 of 7, “The push”, in the lesson “Motors”. Explain it like I’m 5 with a new comparison, not one from the lesson.');
+  assert.doesNotMatch(JSON.stringify([STEP_ASKS, MOVE_ASKS]), /explain this another way|in plain words/, 'and not the same wish in other words too');
+});
 
 test('every list the page makes is one to four whole questions, each said once', () => {
   const lists = {
@@ -180,7 +194,7 @@ test('every list the page makes is one to four whole questions, each said once',
   };
   for (const [name, list] of Object.entries(lists)) {
     assert.ok(list.length >= 1 && list.length <= 4, `${name}: ${list.length} questions`);
-    for (const q of list) {
+    for (const q of list.filter((x) => words(x) !== FIVE[0])) {
       assert.match(words(q), /^[A-Z][^?]{8,58}\?$/, `${name}: “${words(q)}” is a whole, short question`);
       if (Array.isArray(q)) assert.equal(q[1], HINT_FIRST, `${name}: what goes with “${q[0]}”`);
     }

@@ -13,7 +13,7 @@ import { hostedStore } from '../src/store.js';
 
 const copy = (x) => structuredClone(x);
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
-const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
+const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics', 'photosynthesis-notes'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
 
 // ---- A lesson with all three ----------------------------------------------------------------------------------------
 
@@ -149,14 +149,14 @@ test('the server names what is wrong with key points and likely wrong answers, a
     [(l) => (number(l).tolerance = 'a few'), [`${q}.tolerance: must be a number, 0 or more: how far off an answer may be`]],
     [(l) => (text(l).accept = 'LEFT JOIN'), [`${t}.accept: must be a list of 1 to 20`]],
     // A choice problem has its wrong answers in its options.
-    [(l) => (choice(l).wrong = [{ answer: 'x', why: 'No.' }]), ['blocks[0].problems[2]: has fields it does not take: wrong (it takes kind, q, hint, solution, options, answer, why, again)']],
+    [(l) => (choice(l).wrong = [{ answer: 'x', why: 'No.' }]), ['blocks[0].problems[2]: has fields it does not take: wrong (it takes kind, q, hint, solution, options, answer, why, diagram, highlight, hide, image, again)']],
   ];
   for (const [change, problems] of cases) assert.deepEqual(said(change), problems);
 });
 
 test('a choice problem’s new case is held to what the problem is, and must not copy a source’s exercise', () => {
   const at = 'blocks[0].problems[2].again';
-  assert.deepEqual(said((l) => (choice(l).again.kind = 'choice')), [`${at}: has fields it does not take: kind (it takes q, hint, solution, options, answer, why)`]);
+  assert.deepEqual(said((l) => (choice(l).again.kind = 'choice')), [`${at}: has fields it does not take: kind (it takes q, hint, solution, options, answer, why, diagram, highlight, hide, image)`]);
   assert.deepEqual(said((l) => (choice(l).again.answer = 2)), [`${at}.answer: must be the index of the right option, 0 to 1`]);
   assert.deepEqual(said((l) => delete choice(l).again.solution), [`${at}.solution: must be a list of 1 to 8`]);
   assert.match(said((l) => (choice(l).again.q = BRIEF.examples[0].text)).join('\n'), /^blocks\[0\]\.problems\[2\]\.again\.q: copies an exercise from source 1 /);
@@ -265,10 +265,9 @@ test('teach shows a lesson whose questions give themselves away, and names them 
   const { refused, text: reply } = await call('teach', { lesson: BOWLINE });
   assert.equal(refused, false, reply);
   const about = reply.split('\n').filter((l) => /Next time/.test(l));
-  assert.equal(about.length, 3, about.join('\n'));
-  assert.match(about[0], /^The right option is the longest on 4 of 4 questions with options: "fix" #1, "fix" #1 again, "fix" #3, "fix" #3 again\. Next time /);
-  assert.match(about[1], /^The "again" of "fix" #3 has the same right answer as its question\. Next time /);
-  assert.match(about[2], /^No "keyPoints"\. Next time /);
+  assert.equal(about.length, 2, about.join('\n')); // its right options are the longest by a few letters, which no one sees
+  assert.match(about[0], /^The "again" of "fix" #3 has the same right answer as its question\. Next time /);
+  assert.match(about[1], /^No "keyPoints"\. Next time /);
 });
 
 test('the right option is the longest: named from 3 questions with options on, when it is so in more than half', () => {
@@ -315,7 +314,7 @@ test('options that differ by a quote, a sign or a capital are different answers:
   }
 });
 
-test('the three examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
+test('the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
   for (const { lesson } of EXAMPLES) {
     assert.deepEqual(lessonNotes(lesson), [], lesson.topic);
     assert.ok(lesson.keyPoints?.length >= 2, lesson.topic);

@@ -1,7 +1,47 @@
 // Where research briefs (and, locally, lesson files) are kept.
-import { mkdir, mkdtemp, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
+import { photoMemory } from './media/commons.js';
+
+const DAYS = 30; // how long research is kept, and each lesson's page on the student's own computer
+const DAY = 24 * 60 * 60 * 1000;
+
+// The files learn makes, by the names it gives them: a brief (r- and 24 hex digits) and a lesson's page. Nothing else is
+// ever deleted: a folder may hold other things of the user's.
+const BRIEF_FILE = /^r-[0-9a-f]{24}\.json$/;
+const PAGE_FILE = /^lesson-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.html$/;
+// Deletes those of dir that were written before a time.
+async function deleteOld(dir, before) {
+  const files = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const file of files.filter((f) => f.isFile() && (BRIEF_FILE.test(f.name) || PAGE_FILE.test(f.name)))) {
+    const path = join(dir, file.name);
+    try {
+      if ((await lstat(path)).mtimeMs <= before) await unlink(path);
+    } catch {
+      // deleted by another server, or not allowed: the rest still go
+    }
+  }
+}
+// The same in the private temporary folders of earlier servers of this user, and the folder too once it is empty and no
+// server can be about to write to it.
+const TEMP = 'learn-mcp-';
+async function deleteOldTemps(root, before) {
+  const all = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const { name } of all.filter((f) => f.isDirectory() && /^learn-mcp-[A-Za-z0-9]{6}$/.test(f.name))) {
+    const dir = join(root, name);
+    try {
+      const { uid, mtimeMs } = await lstat(dir);
+      if (process.getuid && uid !== process.getuid()) continue;
+      await deleteOld(dir, before);
+      if (mtimeMs <= before) await rmdir(dir);
+    } catch {
+      // not empty, or not allowed
+    }
+  }
+}
+// Once a day, for as long as the server runs (it does not keep it running).
+const daily = (clean) => void setInterval(clean, DAY).unref();
 
 // Where a local server keeps research unless it is told otherwise: a folder of its own in the user's data folder, which
 // each system has in its own place. Null when the user's home can't be told. (A fixed name in the shared temporary
@@ -26,11 +66,15 @@ export function userDataDir({ platform = process.platform, env = process.env, ho
 // Local: briefs are kept in dir, on hostedStore's terms (30 days), so a student can come back to one after a restart.
 // Where dir can't be made or written, or there is none, they go to a private temporary directory, one per server
 // process, and last as long as the server does. Each lesson is also written there, as a standalone page the student can
-// open in a browser.
-export function localStore({ dir = null } = {}) {
+// open in a browser. What is older than 30 days is deleted at each start and once a day, there too.
+export function localStore({ dir = null, now = Date.now, temps = tmpdir() } = {}) {
+  const old = () => now() - DAYS * DAY;
+  const clean = () => deleteOldTemps(temps, old());
+  const cleaned = clean(); // settles once the first round is over
+  daily(clean);
   let temp;
   const getTemp = () =>
-    (temp ??= mkdtemp(join(tmpdir(), 'learn-mcp-')).catch((err) => {
+    (temp ??= mkdtemp(join(temps, TEMP)).catch((err) => {
       temp = undefined;
       throw err;
     }));
@@ -48,10 +92,13 @@ export function localStore({ dir = null } = {}) {
       }
     }
   }
-  const kept = dir ? hostedStore({ dir }) : null;
+  const kept = dir ? hostedStore({ dir, now }) : null;
   kept?.ready.catch(() => {}); // saveBrief meets the same error, and turns to the temporary directory
-  const briefs = new Map(); // id -> brief, for those in the temporary directory
+  const briefs = new Map(); // id -> { brief, at }, for those in the temporary directory
   return {
+    ...photoMemory(),
+    cleaned,
+    keeps: { days: DAYS, where: "on the student's own computer", pages: true },
     async saveBrief(id, brief) {
       if (kept) {
         try {
@@ -61,57 +108,67 @@ export function localStore({ dir = null } = {}) {
         }
       }
       await save(`${id}.json`, JSON.stringify(brief));
-      briefs.set(id, brief);
+      briefs.set(id, { brief, at: now() });
     },
-    loadBrief: async (id) => briefs.get(id) ?? (await kept?.loadBrief(id)) ?? null,
+    async loadBrief(id) {
+      const own = briefs.get(id);
+      if (own) return own.at > old() ? own.brief : (briefs.delete(id), null);
+      return (await kept?.loadBrief(id)) ?? null;
+    },
     saveLesson: save,
   };
 }
 
 // Hosted: many people share one server, so briefs are kept for a while and then dropped, oldest first past a cap.
 // With dir, they are also written there, so a restart (or a deploy) does not lose them; without it they live in memory
-// only. ready settles once dir is made, or can't be; the briefs in it that are past their days are then deleted in the
-// background. No lesson files: a hosted page is shown only in the chat.
-export function hostedStore({ dir = null, max = 5000, days = 30, now = Date.now } = {}) {
-  const ttl = days * 24 * 60 * 60 * 1000;
-  const briefs = new Map(); // id -> { brief, at }, oldest first
-  const fresh = (at) => now() - at < ttl;
-  const ready = dir ? mkdir(dir, { recursive: true, mode: 0o700 }).then(() => void deleteOld()) : null;
-  // Only files named as learn.js names a brief (r- and 24 hex digits): dir may hold other things of the user's.
-  async function deleteOld() {
-    const files = await readdir(dir, { withFileTypes: true }).catch(() => []);
-    for (const file of files.filter((f) => f.isFile() && /^r-[0-9a-f]{24}\.json$/.test(f.name))) {
-      const path = join(dir, file.name);
-      try {
-        if (!fresh((await stat(path)).mtimeMs)) await unlink(path);
-      } catch {
-        // deleted by another server, or not allowed: the rest still go
-      }
-    }
-  }
-  function remember(id, brief, at) {
+// only. ready settles once dir is made, or can't be; the briefs past their days are then deleted in the background, and
+// again once a day. In memory there are at most max briefs, and as many as make up MEMORY letters. No lesson files: a
+// hosted page is shown only in the chat.
+const MEMORY = 100e6;
+export function hostedStore({ dir = null, max = 5000, days = DAYS, now = Date.now, memory = MEMORY } = {}) {
+  const ttl = days * DAY;
+  const briefs = new Map(); // id -> { brief, at, size }, oldest first
+  let held = 0; // letters, in all of them
+  const forget = (id) => {
+    held -= briefs.get(id)?.size ?? 0;
     briefs.delete(id);
-    briefs.set(id, { brief, at });
-    while (briefs.size > max) briefs.delete(briefs.keys().next().value);
+  };
+  const fresh = (at) => now() - at < ttl;
+  const clean = () => {
+    for (const [id, { at }] of briefs) if (!fresh(at)) forget(id);
+    return dir ? deleteOld(dir, now() - ttl) : undefined;
+  };
+  daily(clean);
+  const ready = dir ? mkdir(dir, { recursive: true, mode: 0o700 }).then(() => void clean()) : null;
+  function remember(id, brief, at, size) {
+    forget(id);
+    briefs.set(id, { brief, at, size });
+    held += size;
+    while (briefs.size > max || (held > memory && briefs.size > 1)) forget(briefs.keys().next().value);
   }
   return {
+    ...photoMemory({ now }),
     ready,
+    keeps: { days, where: 'on the server, under an id nobody can guess' },
     async saveBrief(id, brief) {
       const at = now();
       if (dir) {
         await ready;
         await writeFile(join(dir, `${id}.json`), JSON.stringify({ at, brief }), { flag: 'wx', mode: 0o600 });
       }
-      remember(id, brief, at);
+      remember(id, brief, at, JSON.stringify(brief).length);
     },
     async loadBrief(id) {
       const kept = briefs.get(id);
-      if (kept) return fresh(kept.at) ? kept.brief : (briefs.delete(id), null);
+      if (kept && fresh(kept.at)) return kept.brief;
+      forget(id);
       if (!dir) return null;
+      const path = join(dir, `${id}.json`);
       try {
-        const { at, brief } = JSON.parse(await readFile(join(dir, `${id}.json`), 'utf8'));
-        if (!fresh(at)) return null;
-        remember(id, brief, at);
+        const text = await readFile(path, 'utf8');
+        const { at, brief } = JSON.parse(text);
+        if (!fresh(at)) return await unlink(path).then(() => null);
+        remember(id, brief, at, text.length);
         return brief;
       } catch {
         return null;

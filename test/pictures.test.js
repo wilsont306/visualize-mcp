@@ -1,207 +1,172 @@
-// The ready-made pictures in 3D (src/pictures/) and how a lesson gets one: research_plan names those that fit the topic, the
-// lesson names one, and teach puts it in. (How pictures are drawn: scene.test.js.)
-import { test, after } from 'node:test';
+// Pictures with questions and problems: a drawing of the lesson or a photo, the names in it that would give the answer
+// away, and a drawing that is no step of its own. Then a hint and a new case for order and label questions, and a count
+// typed with its noun.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { checkLesson, readLesson, lessonNotes } from '../src/lesson/check.js';
+import { photoRefs } from '../src/media/commons.js';
+import { countOnly } from '../src/page/answers.js';
 import { createLearn } from '../src/learn.js';
-import { ABOUT, pictureStock } from '../src/lesson/pictures.js';
-import { cleanLesson, readLesson } from '../src/lesson/check.js';
-import { readPictures } from '../src/pictures.js';
-import { checkScene } from '../src/scene/check.js';
-import { draw, print } from '../src/scene/draw.js';
-import { model, present } from '../src/scene/model.js';
-import { cross, layout } from '../src/scene/names.js';
 import { hostedStore } from '../src/store.js';
 
-const PICTURES = await readPictures();
-const NAMES = Object.keys(PICTURES);
-const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 const { research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
-const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }); // about as wide as the page's font sets it
-
-async function connect(pictures) {
-  const [ours, theirs] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>', pictures })()).connect(ours);
-  const client = new Client({ name: 'learn-pictures-test', version: '0.0.0' });
-  await client.connect(theirs);
-  return client;
-}
-const client = await connect(PICTURES);
-const without = await connect(undefined);
-const call = async (name, args, on = client) => {
-  const r = await on.callTool({ name, arguments: args });
-  return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
+const DRAWING = {
+  type: 'diagram', id: 'lever', step: false, view: [100, 50],
+  shapes: ['beam', 'pivot', 'load', 'five'].map((id, i) => ({ kind: 'circle', id, at: [10 + 20 * i, 20], r: 5 })),
+  labels: [{ on: 'beam', text: 'beam' }, { on: 'pivot', text: 'the Fulcrum' }, { on: 'load', text: 'load' }, { on: 'five', text: '5 cm' }],
 };
-const save = async (brief) => (await call('save_research', brief)).data.research;
-const RESEARCH = await save(BRIEF);
-after(() => Promise.all([client.close(), without.close()]));
+const PICK = { kind: 'choice', q: 'What does the beam turn on?', options: ['fulcrum', 'spring'], answer: 0, why: [null, 'Nothing in it bends.'], because: 'It turns round the fulcrum.' };
+const ORDER = { kind: 'order', q: 'What comes first?', items: ['Stone', 'Plank', 'Push'] };
+const NAMES = { kind: 'label', q: 'Name them.', diagram: 'lever', targets: ['beam', 'load'] };
+const NUMBER = { kind: 'number', q: 'How long is the arm?', answer: 5, unit: 'cm', solution: ['5 cm.'] };
+const TEXT = { kind: 'text', q: 'What does it turn on?', accept: ['fulcrum'], solution: ['The fulcrum.'] };
+const lessonOf = (questions = [PICK], problems = [NUMBER], drawing = DRAWING) => ({
+  topic: 'Levers', goal: 'Lift a rock with a plank.', keyPoints: ['One.', 'Two.'],
+  blocks: [
+    drawing,
+    { type: 'quiz', id: 'check', title: 'Turns', questions: [...questions, NAMES], sources: [1] },
+    { type: 'practice', id: 'sums', title: 'Sums', problems, sources: [1] },
+  ],
+});
+const said = (...args) => checkLesson(lessonOf(...args), { brief: BRIEF });
+const look = { diagram: 'lever', highlight: ['pivot'], hide: ['pivot'] };
+const image = { search: 'seesaw', alt: 'Two children on a board' };
 
-const note = { type: 'note', id: 'words', title: 'First', text: 'A few words.', sources: [1] };
-const lessonWith = (picture, more = {}) => ({ topic: 'A picture', goal: 'Say what it shows.', keyPoints: ['One.', 'Two.'], blocks: [note, { type: 'scene', id: 'look', title: 'Look inside', picture, ...more }] });
-const plan = async (topic, on) => (await call('research_plan', { topic, kind: 'concept' }, on)).text;
-/** The names of the pictures that a plan offers. */
-const offered = async (topic) => [...(await plan(topic)).matchAll(/^- "([\w-]+)": /gm)].map((m) => m[1]);
-
-test('every ready-made picture passes the check, has the name of its file, words it is found by and a place in the format’s list', () => {
-  assert.ok(NAMES.length >= 10);
-  assert.deepEqual(Object.keys(ABOUT).sort(), NAMES);
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    assert.equal(picture.id, name);
-    assert.deepEqual(checkScene(picture, { stock: true }).problems, [], name);
-    assert.deepEqual(cleanLesson(lessonWith(picture)), lessonWith(picture), `${name}: nothing in its texts that a reader can’t see`);
-    assert.ok(FORMAT.includes(`\`${name}\``), `docs/lesson-format.md lists ${name}`);
+test('every kind but a label question may show a drawing or a photo, and so may its new case', () => {
+  for (const shown of [look, { image }]) {
+    const { kind: _k, ...order } = ORDER;
+    const questions = [{ ...PICK, ...shown }, { ...PICK, kind: 'predict', ...shown }, { ...ORDER, ...shown, again: { ...order, ...shown } }];
+    assert.deepEqual(said(questions, [{ ...NUMBER, ...shown }, { ...TEXT, ...shown }]), []);
   }
-  for (const name of ['heart', 'eye', 'volcano', 'battery', 'ear', 'animal-cell']) assert.ok(PICTURES[name].checked.sources.length >= 2, `${name} says what it was checked against`);
+  assert.match(said([{ ...NAMES, ...look }])[0], /^blocks\[1\]\.questions\[0\]: has fields it does not take: highlight, hide /);
+  assert.deepEqual(said([{ ...PICK, ...look, image }]), ['blocks[1].questions[0].image: is one picture too many: a question shows its diagram or a photo']);
+  assert.deepEqual(said([{ ...PICK, highlight: ['pivot'], hide: ['pivot'] }]), ['blocks[1].questions[0].highlight: needs a diagram to name shapes on', 'blocks[1].questions[0].hide: needs a diagram to name shapes on']);
+  assert.deepEqual(said([{ ...PICK, ...look, hide: ['pivot', 'spring'] }]), ['blocks[1].questions[0].hide[1]: "spring" has no label on diagram "lever" to hide']);
+  assert.match(said([{ ...PICK, image: { ...image, caption: 'A fulcrum' } }])[0], /image: has fields it does not take: caption/);
 });
 
-test('every ready-made picture is drawn at three widths and at every step, on the page and in 3D, with its names clear of each other', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (const W of [270, 345, 620]) {
-      const { v, H, names, faults } = layout(m, W, measure);
-      if (name !== 'ear' || W > 300) assert.equal(faults, 0, `${name}, ${W}px: no name’s line crosses another, or passes close to its dot`); // eight names on a small ear: there one passes close
-      assert.equal(names.length, picture.parts.filter((p) => p.name).length, `${name}, ${W}px: a name for each part`);
-      for (let stage = 0; stage <= m.count; stage++) {
-        for (const drawn of [print, draw]) {
-          const { who, rgba } = drawn(m.at(stage), v, { lit: stage > 0 });
-          assert.equal(rgba.length, W * H * 4);
-          assert.ok(who.filter(Boolean).length > (W * H) / 20, `${name}, ${W}px, step ${stage}, ${drawn.name}: something is there`);
-        }
-      }
-    }
-  }
+test('a name in the drawing that is the right answer has to be hidden, unless a wrong option stands there too', () => {
+  const told = (at) => `${at}.hide: must have "pivot": its label "the Fulcrum" is the right answer, and stands in the drawing beside the question`;
+  assert.deepEqual(said([{ ...PICK, diagram: 'lever' }], [{ ...TEXT, diagram: 'lever', highlight: ['pivot'] }]), [told('blocks[1].questions[0]'), told('blocks[2].problems[0]')]);
+  const { kind: _k, ...again } = PICK;
+  assert.deepEqual(said([{ ...PICK, again: { ...again, diagram: 'lever' } }]), [told('blocks[1].questions[0].again')]);
+  // Which of the parts in the drawing it is stays a question, but not where the right one alone is lit.
+  const among = { ...PICK, options: ['fulcrum', 'load'], diagram: 'lever' };
+  assert.deepEqual(said([among]), []);
+  assert.deepEqual(said([{ ...among, highlight: ['pivot', 'load'] }]), []);
+  assert.deepEqual(said([{ ...among, highlight: ['pivot'] }]), [`${told('blocks[1].questions[0]')}. Hide "load" too: with the wrong options' names there, ruling out is enough`]);
+  // The page, which can do nothing about it, shows the question.
+  assert.deepEqual(readLesson(lessonOf([{ ...PICK, diagram: 'lever' }]), { brief: BRIEF }).problems, []);
 });
 
-test('a lesson with each picture by its name builds, and the page gets the picture whole and can read it', async () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const { refused, text, data } = await call('teach', { research: RESEARCH, lesson: lessonWith(name) });
-    assert.equal(refused, false, `${name}: ${text}`);
-    assert.deepEqual(data.lesson.blocks[1].picture, picture);
-    const read = readLesson(data.lesson, { brief: data.brief });
-    assert.deepEqual([read.problems, read.lesson?.blocks.length], [[], 2], name);
-    // What the tutor has to know of it, with the names of its parts.
-    assert.ok(text.includes(`- "${name}": ${picture.caption} It asks: "`), text);
-    if (picture.simplified) assert.ok(text.includes(picture.simplified), `${name}: and what is drawn otherwise than it is`);
-    assert.doesNotMatch(text, /\{\w+\}|undefined/, name);
-    assert.match(text, /marks 1 question beside a 3D picture by itself/);
-  }
-  const two = lessonWith('heart');
-  two.blocks.push({ type: 'scene', id: 'more', title: 'Another', picture: 'eye' });
-  assert.match((await call('teach', { research: RESEARCH, lesson: two })).text, /marks 2 questions beside 3D pictures by itself/);
+test('what else a picture says of the answer is pointed out: by ruling out, in a longer option, in a photo’s words, by numbered steps', () => {
+  const notes = (q, drawing) => lessonNotes(lessonOf([q], [NUMBER], drawing)).join('\n');
+  const among = { ...PICK, options: ['the fulcrum', 'the load', 'a beam'], why: [null, 'No.', 'No.'], ...look };
+  assert.deepEqual(said([among]), []);
+  assert.match(notes(among), /^The drawing beside "check" #1 names every wrong option and has a "\?" for the right one/);
+  assert.equal(notes({ ...among, hide: ['pivot', 'load', 'beam'] }), '');
+  assert.equal(notes({ ...among, hide: ['pivot', 'load'] }), '', 'two are left to tell apart');
+  const longer = { ...PICK, options: ['The load on the left', 'The spring under it'], answer: 0, why: [null, 'No.'], diagram: 'lever', highlight: ['load'] };
+  assert.deepEqual(said([longer]), []);
+  assert.match(notes(longer), /^The right answer of "check" #1 stands in the drawing/);
+  assert.equal(notes({ ...longer, highlight: undefined }), '');
+  assert.equal(notes({ ...longer, hide: ['load'] }), '');
+  const shot = { ...PICK, image: { ...image, alt: 'A board on a Fulcrum of stone' } };
+  assert.match(notes(shot), /^The photo's "alt" on "check" #1 says the right answer/);
+  assert.equal(notes({ ...PICK, image }), '');
+  assert.equal(notes({ ...shot, image: { ...image, alt: 'A fulcrum and a spring' } }), '');
+  const steps = { ...DRAWING, labels: DRAWING.labels.map((l, i) => ({ ...l, text: ['1. Stone', '2. Plank', '3. Push', 'lamp'][i] })) };
+  assert.match(notes({ ...ORDER, diagram: 'lever' }, steps), /^The drawing beside "check" #1 numbers the steps/);
+  assert.equal(notes({ ...ORDER, diagram: 'lever', hide: ['beam', 'pivot', 'load'] }, steps), '');
 });
 
-test('while the call is on its way the page counts a picture that is only named yet as a step', () => {
-  const read = readLesson(lessonWith('heart'), { wrongPicture: () => '' });
-  assert.deepEqual([read.problems, read.lesson.blocks.map((b) => b.title)], [[], ['First', 'Look inside']]);
-  assert.equal(readLesson(lessonWith('heart')).lesson.blocks.length, 1, 'but a lesson to show needs the picture itself');
+test('a typed answer may stand in the drawing where another name there could be it, too', () => {
+  const named = (...texts) => ({ ...DRAWING, labels: DRAWING.labels.slice(0, texts.length).map((l, i) => ({ ...l, text: texts[i] })) });
+  const typed = (accept, drawing, shown = {}) => said([PICK], [{ ...TEXT, accept, diagram: 'lever', ...shown }], drawing);
+  // Which corner, which lamp: the student reads its letter in the drawing, and types it.
+  assert.deepEqual(typed(['Q', 'corner Q'], named('P', 'Q', 'R')), []);
+  assert.deepEqual(typed(['Q', 'corner Q'], named('P', 'Q', 'R'), { highlight: ['pivot'] }), []);
+  assert.deepEqual(typed(['green'], named('Red', 'Green', 'Blue')), []);
+  assert.deepEqual(typed(['fulcrum'], DRAWING), []);
+  assert.match(lessonNotes(lessonOf([PICK], [{ ...TEXT, diagram: 'lever' }])).join('\n'), /^The right answer of "sums" #1 stands in the drawing/, 'but it is pointed out');
+  // The only name there, or the only one lit, is the answer itself.
+  for (const [drawing, shown] of [[named('5 cm', 'fulcrum')], [named('the fulcrum', 'fulcrum')], [DRAWING, { highlight: ['pivot'] }], [DRAWING, { highlight: ['pivot', 'five'] }], [DRAWING, { hide: ['beam', 'load'] }]]) assert.match(typed(['fulcrum'], drawing, shown).join('\n'), /is the right answer, and stands in the drawing/);
+  assert.deepEqual(typed(['fulcrum'], DRAWING, { highlight: ['pivot', 'load'] }), []);
 });
 
-test('what a picture was checked against stands among the lesson’s sources, under ids that no source of the research has', async () => {
-  const { data } = await call('teach', { research: RESEARCH, lesson: lessonWith('heart') });
-  const [cited, look] = [data.brief.sources, data.lesson.blocks[1]];
-  const { sources } = PICTURES.heart.checked;
-  assert.deepEqual(look.sources.map((id) => cited.find((s) => s.id === id).url), sources.map((s) => s.url));
-  assert.ok(look.sources.every((id) => BRIEF.sources.every((s) => s.id !== id)));
-  assert.deepEqual(cited.map((s) => s.id), [1, ...look.sources], 'and of the research, those that the lesson cites');
-  // One that the research has too is not listed twice.
-  const own = await save({ ...BRIEF, sources: [...BRIEF.sources, { ...BRIEF.sources[0], id: 77, url: sources[0].url }] });
-  const again = (await call('teach', { research: own, lesson: lessonWith('heart') })).data;
-  assert.equal(again.lesson.blocks[1].sources[0], 77);
-  assert.equal(again.brief.sources.filter((s) => s.url === sources[0].url).length, 1);
-  // A lesson that cites nothing itself lists all of its research, and the picture's.
-  const alone = (await call('teach', { research: RESEARCH, lesson: { ...lessonWith('heart'), blocks: [lessonWith('heart').blocks[1]] } })).data;
-  assert.deepEqual(alone.brief.sources.map((s) => s.url), [...BRIEF.sources, ...sources].map((s) => s.url));
+test('a number in the drawing that is the answer is pointed out, lit or not: it may be one the student is given', () => {
+  const asked = { ...NUMBER, diagram: 'lever' };
+  assert.deepEqual(said([PICK], [asked]), []);
+  assert.deepEqual(lessonNotes(lessonOf([PICK], [asked])), ['The right answer of "sums" #1 stands in the drawing beside the question. If that gives it away, next time put the shape\'s id in "hide": its label then shows once they have answered.']);
+  assert.deepEqual(lessonNotes(lessonOf([PICK], [{ ...asked, hide: ['five'] }])), []);
+  const lit = lessonOf([PICK], [{ ...asked, highlight: ['five'] }]);
+  assert.deepEqual(checkLesson(lit, { brief: BRIEF }), []);
+  assert.match(lessonNotes(lit)[0], /^The right answer of "sums" #1 stands in the drawing/);
 });
 
-test('what a picture says it was checked against are pages to read, and none that nobody here could open', () => {
-  for (const [name, { checked }] of Object.entries(PICTURES)) {
-    for (const { url } of checked?.sources ?? []) {
-      assert.doesNotMatch(url, /github\.com|githubusercontent\.com/, `${name}: a page, not the file it is made from`);
-      assert.doesNotMatch(url, /usgs\.gov|nps\.gov/, `${name}: read only as a search quoted it`);
-    }
-  }
+test('a drawing that is no step stands apart from the steps on the page, and has to be shown by something', () => {
+  const lesson = lessonOf([{ ...PICK, ...look }]);
+  const read = readLesson({ ...lesson, blocks: [{ type: 'mystery', id: 'x', title: 'Later' }, ...lesson.blocks] }, { brief: BRIEF });
+  assert.deepEqual(read.lesson.blocks.map((b) => b.id), ['check', 'sums']);
+  assert.deepEqual(read.lesson.drawings.map((b) => b.id), ['lever']);
+  assert.deepEqual(read.leftOut.map((x) => x.at), [0]);
+  assert.deepEqual(lessonNotes(lesson), [], 'it needs no title');
+  lesson.blocks[1].questions = [PICK];
+  assert.deepEqual(checkLesson(lesson, { brief: BRIEF }), ['blocks[0].step: is false, so nobody sees this diagram: no question, step, stage or card names it']);
+  lesson.blocks = [lesson.blocks[0]];
+  assert.equal(readLesson(lesson, { brief: BRIEF }).lesson, null, 'a drawing alone is no lesson');
 });
 
-test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it is as before', async () => {
-  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers' };
-  assert.deepEqual(Object.keys(topics).sort(), NAMES);
-  for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
-  const heart = await plan(topics.heart);
-  assert.match(heart, /Which valves are open while they eject blood\?" Right: "Pulmonary valve and Aortic valve"/);
-  assert.match(heart, /\{ "type": "scene", "id": "heart", "title": "…", "picture": "heart" \}/);
-  assert.match(heart, /give its answer away nowhere before it: not in the goal, a title, a summary or a block/);
-  assert.equal((await offered('Heart, eye, volcano, battery and lock')).length, 3, 'at most three');
-  for (const topic of ['Quicksort', 'Baseball batters', 'How the blockchain works', 'A deadlock', 'Fractions']) {
-    assert.deepEqual(await offered(topic), [], topic);
-    assert.equal(await plan(topic), await plan(topic, without), topic);
-  }
-  // After the search it is named once more, beside the blocks to build with.
-  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /^- a scene with the ready-made 3D picture "heart"/m);
-  assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
+test('order and label questions take a hint and a new case; the page drops a hint it cannot read, and the same answer again is named', () => {
+  const [order, names] = [{ ...ORDER, hint: 'What lies lowest?', again: { q: 'And here?', items: ['Lid', 'Spoon', 'Press'] } }, { ...NAMES, hint: 'Which is heavy?', again: { q: 'And now?', diagram: 'lever', targets: ['pivot', 'load'] } }];
+  assert.deepEqual(said([order, names]), []);
+  assert.deepEqual(lessonNotes(lessonOf([order, names])), []);
+  const read = readLesson(lessonOf([{ ...order, hint: 7 }, { ...names, hint: '' }]), { brief: BRIEF });
+  assert.deepEqual(read.leftOut, []);
+  assert.deepEqual(read.lesson.blocks[0].questions.slice(0, 2), [order, names].map(({ hint: _h, ...rest }) => rest));
+  const same = [{ ...order, again: { q: 'And here?', items: ORDER.items } }, { ...names, again: { q: 'And now?', diagram: 'lever', targets: ['load', 'beam'] } }];
+  assert.match(lessonNotes(lessonOf(same)).join('\n'), /^The "again" of "check" #1, "check" #2 has the same right answer as its question\./);
 });
 
-test('a topic finds its picture in the words that people use, and not where they mean something else', async () => {
-  const { fitting } = pictureStock(PICTURES);
-  const fits = {
-    'roman-bath': ['How Romans heated their baths', 'Central heating in Roman times', 'The hypocaust'],
-    'plant-cell': ['Why do plants wilt', 'Plant cells'],
-    'animal-cell': ['Animal cells', 'The Golgi apparatus', 'Ribosomes', 'Exocytosis'],
-    ear: ['Hearing', 'How do we hear', 'The human ear', 'The cochlea'],
-    volcano: ['Stratovolcano', 'Supervolcano', 'Lava', 'Volcanic eruptions'],
-    battery: ['The Daniell cell', 'Half-cells', 'Electrolysis', 'Redox reactions'],
-    eye: ['Nearsightedness', 'How we see', 'How glasses correct short sight', 'The human eye', 'Vision'],
-    lock: ['How do keys work', 'Door locks', 'Lockpicking'],
-    geyser: ['Old Faithful'],
-    heart: ['Blood pressure', 'Arteries and veins', 'What is a heartbeat', 'The heart’s valves'],
-    cone: ['Volumes of cones and cylinders', 'Volume of solids'],
-    speaker: ['How do headphones work', 'How a speaker works'],
-  };
-  for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
-  for (const topic of ['Plant and animal cells', 'Eukaryotic cells', 'Organelles']) assert.deepEqual(fitting(topic), ['animal-cell', 'plant-cell'], topic);
-  for (const topic of ['Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'How earthquakes start', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+test('each question’s photo has a place of its own, and its new case’s another', () => {
+  const lesson = lessonOf([PICK, { ...PICK, image, again: { image } }], [{ ...NUMBER, image }]);
+  assert.deepEqual(photoRefs(lesson).map(([key, , place]) => [key, place]), [
+    ['check:1', 'Block "check", question 2\'s photo'],
+    ['check:1:again', 'Block "check", question 2\'s photo in "again"'],
+    ['sums:0', 'Block "sums", problem 1\'s photo'],
+  ]);
 });
 
-test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {
-  const topic = 'Pourquoi un volcan explose';
-  assert.deepEqual(await offered(topic), ['volcano']);
-  assert.match(await plan(topic), /Its words are English and can't be changed: take one only for a lesson in English\./);
-  assert.match((await call('save_research', { ...BRIEF, topic })).text, /^- a scene with the ready-made 3D picture "volcano", .* and the lesson is in English, as its words are$/m);
-  assert.match(FORMAT, /in English, and can't be changed: take one only for a lesson in English/);
-});
-
-// On the narrowest phone, of 320 pixels, a picture is about 250 wide.
-test('at every width of a phone each part that is there has its letter, and no two lines cross, at any step, on the page or in 3D', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (let W = 250; W <= 500; W += 10) {
-      const { names } = layout(m, W, measure);
-      for (let stage = 0; stage <= m.count; stage++)
-        for (const side of ['page', 'solid']) {
-          const there = new Set(m.at(stage).filter(present).map((g) => g.id));
-          for (const n of names) if (there.has(n.id)) assert.ok(n.tips[stage]?.[side], `${name}, ${W}px, step ${stage}, ${side}: ${n.id} has no line`);
-          const lines = names.filter((n) => n.tips[stage]?.[side]).map((n) => [n.id, n.end, n.tips[stage][side]]);
-          for (const [i, [a, ...one]] of lines.entries()) for (const [b, ...other] of lines.slice(0, i)) assert.ok(!cross(...one, ...other), `${name}, ${W}px, step ${stage}, ${side}: ${a} and ${b}`);
-        }
-    }
+test('a set of the practice tool, whose page loads no photos, takes no picture, in a new case either', async () => {
+  const store = hostedStore();
+  const id = `r-${'a'.repeat(24)}`;
+  await store.saveBrief(id, BRIEF);
+  const [here, there] = InMemoryTransport.createLinkedPair();
+  await (await createLearn(store, { page: () => '<!doctype html><title>Lesson</title>' })()).connect(here);
+  const client = new Client({ name: 'learn-pictures-test', version: '0.0.0' });
+  await client.connect(there);
+  const set = async (problem) => client.callTool({ name: 'practice', arguments: { research: id, problems: [problem], sources: [1] } });
+  try {
+    const { kind: _k, ...again } = NUMBER;
+    assert.equal((await set({ ...NUMBER, again: { ...again, answer: 6 } })).isError, undefined);
+    assert.equal((await set({ ...NUMBER, image })).isError, true);
+    const refused = await set({ ...NUMBER, again: { ...again, image } });
+    assert.match(refused.content[0].text, /problems\[0\]\.again: has fields it does not take: image/);
+  } finally {
+    await client.close();
   }
 });
 
-test('an unknown name is refused with the nearest ones and what to use in their place, with all else that is wrong', async () => {
-  const { wrong } = pictureStock(PICTURES);
-  for (const [asked, near] of [['human-heart', 'heart'], ['Heart', 'heart'], ['hart', 'heart'], ['animal-cells', 'animal-cell'], ['cardiac cycle', 'heart'], ['volcanoe', 'volcano'], ['speaker_cut', 'speaker'], ['dry-cell', 'battery']]) {
-    assert.match(wrong(asked), new RegExp(`^there is no ready-made picture "${asked}"\\. The nearest: "${near}"\\. .*use a diagram, or a photo from find_photos$`), asked);
-  }
-  for (const asked of ['suspension-bridge', 'nose', 'constructor', '', '🫀', 'x'.repeat(10_000)]) assert.match(wrong(asked), /^there is no ready-made picture ".{0,60}", nor one near it: use a diagram, or a photo from find_photos$/u, asked.slice(0, 20));
-  const { refused, text } = await call('teach', { research: RESEARCH, lesson: { ...lessonWith('hart'), goal: '' } });
-  assert.ok(refused);
-  assert.match(text, /^- goal: /m);
-  assert.match(text, /^- blocks\[1\]\.picture: there is no ready-made picture "hart"\. The nearest: "heart"/m);
-});
-
-test('a chat gives a name and never the drawing', async () => {
-  for (const [picture, on] of [[PICTURES.lock, client], ['lock', without], [undefined, client]]) {
-    assert.ok((await call('teach', { research: RESEARCH, lesson: lessonWith(picture) }, on).catch(() => ({ refused: true }))).refused);
-  }
-  assert.match(pictureStock(PICTURES).wrong(PICTURES.lock), /^must be the name of a ready-made picture/);
+test('a count typed with the noun the question asks about is the count, and with any other word it is as it was typed', () => {
+  const rounds = 'A million numbers: how many rounds does merge sort take?';
+  for (const typed of ['20 rounds', ' 20 Rounds. ', '20rounds']) assert.equal(countOnly(typed, rounds), '20', typed);
+  for (const typed of ['20', '20 comparisons', '20 or 21 rounds', 'rounds', '20%']) assert.equal(countOnly(typed, rounds), typed);
+  assert.equal(countOnly('2 minutes', 'How many hours are 120 minutes?'), '2 minutes');
+  assert.equal(countOnly('7 rounds', 'After 3 rounds you have 12 points. How many rounds until 28?'), '7');
+  assert.equal(countOnly('1 box', 'How many boxes do you need?'), '1');
+  assert.equal(countOnly('1 round', rounds), '1');
+  assert.equal(countOnly('2 box', 'How many boxes do you need?'), '2 box');
+  assert.equal(countOnly('1,000 long steps', 'How many long steps?'), '1,000');
 });

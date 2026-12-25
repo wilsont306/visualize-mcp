@@ -19,7 +19,7 @@ async function openHost(...args) {
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
 
-// The lesson in the owner's screenshot, as its opening card shows it: this topic and goal over an example's steps.
+// A lesson as its opening card shows it: this topic and goal over an example's steps.
 const DUCKS = { topic: 'Ducklings: from egg to flight, and imprinting', goal: 'Explain why a newly hatched duckling follows its mother, and predict who it will follow when things go differently.', level: 'beginner' };
 const teach = (host, options = {}) => show(host, { photo: 'landscape', lesson: DUCKS, ...options });
 // The frame's own scrollbar: how much of the frame's width it takes, and whether the page is taller than the frame.
@@ -87,9 +87,8 @@ test('where a host caps the frame, the page still scrolls by wheel, touch and ke
   }
 });
 
-// The chat's window as the owner had it when the lesson first opened in Claude: the frame this wide, and this much of
-// it in view.
-const OWNER = { width: 717, height: 700 };
+// A chat's window in Claude on a computer: the frame this wide, and this much of it in view.
+const WINDOW = { width: 717, height: 700 };
 // What the student sees in the window, saved when SHOTS names a folder.
 const shootWindow = async (tab, name) => {
   if (!SHOTS) return;
@@ -128,21 +127,21 @@ const assertAcross = ({ card, steps }, what) => {
   assert.ok(steps.length > 0 && steps.every((row) => Math.abs(row.x - card.x - edge) <= 0.5 && Math.abs(right(card) - right(row) - edge) <= 0.5), `${what}: the steps run across the card: ${JSON.stringify({ card, steps })}`);
 };
 
-test("the opening card fits in one view at the owner's size, with the photo beside the steps, in Claude's dark and light looks", { timeout: 60000 }, async () => {
+test("the opening card fits in one view in a chat's window, with the photo beside the steps, in Claude's dark and light looks", { timeout: 60000 }, async () => {
   for (const theme of ['dark', 'light']) {
-    const host = await openHost(CAPS, { ...FULL, ...claude(theme) }, { width: OWNER.width });
+    const host = await openHost(CAPS, { ...FULL, ...claude(theme) }, { width: WINDOW.width });
     const { tab, frame, seen } = host;
     try {
-      await tab.setViewportSize(OWNER);
+      await tab.setViewportSize(WINDOW);
       await paintChat(tab, theme);
       const lesson = await teach(host);
       const { asked } = await fitted(tab, frame, seen);
       const boxes = await opening(frame);
       assertBeside(boxes, theme);
-      assertInView(boxes, OWNER, lesson.blocks.length, theme);
-      assert.ok(asked <= OWNER.height, `${theme}: the whole card is in view: the page asks for ${asked}px`);
+      assertInView(boxes, WINDOW, lesson.blocks.length, theme);
+      assert.ok(asked <= WINDOW.height, `${theme}: the whole card is in view: the page asks for ${asked}px`);
       const s = await scrolling(frame);
-      assert.ok(s.inside === OWNER.width && s.page <= s.view, `${theme}: no scrollbar: ${JSON.stringify(s)}`);
+      assert.ok(s.inside === WINDOW.width && s.page <= s.view, `${theme}: no scrollbar: ${JSON.stringify(s)}`);
       await shootWindow(tab, theme === 'dark' ? 'look' : 'look-light');
       assert.deepEqual(seen.errors, []);
     } finally {
@@ -208,19 +207,19 @@ test('the goal photo is beside the steps at 720px and at 600px, over them and he
   }
 });
 
-test("a tall photo, no photo and a photo that does not load each leave the opening card in one view at the owner's size", { timeout: 60000 }, async () => {
+test("a tall photo, no photo and a photo that does not load each leave the opening card in one view in a chat's window", { timeout: 60000 }, async () => {
   // A tall photo: beside the steps, in its own shape, with the buttons in view.
-  const tall = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const tall = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   try {
-    await tall.tab.setViewportSize(OWNER);
+    await tall.tab.setViewportSize(WINDOW);
     await paintChat(tall.tab, 'dark');
     const lesson = await teach(tall, { photo: 'portrait' });
     const { asked } = await fitted(tall.tab, tall.frame, tall.seen);
     const boxes = await opening(tall.frame);
     assertBeside(boxes, 'a tall photo');
     assertWhole(boxes.photo, 'portrait', 'a tall photo');
-    assertInView(boxes, OWNER, lesson.blocks.length, 'a tall photo');
-    assert.ok(asked <= OWNER.height, `a tall photo: the page asks for ${asked}px`);
+    assertInView(boxes, WINDOW, lesson.blocks.length, 'a tall photo');
+    assert.ok(asked <= WINDOW.height, `a tall photo: the page asks for ${asked}px`);
     // It stands at the start of its column, over its caption, and the column ends where the main button does.
     assert.ok(boxes.photo.x === boxes.caption.x && boxes.caption.width === 248 && Math.abs(right(boxes.caption) - right(boxes.showMe)) <= 0.5, `a tall photo, in its column: ${JSON.stringify(boxes)}`);
     assert.deepEqual(tall.seen.errors, []);
@@ -229,27 +228,27 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
   }
 
   // No photo: the steps have the card to themselves.
-  const none = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const none = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   let plain;
   try {
-    await none.tab.setViewportSize(OWNER);
+    await none.tab.setViewportSize(WINDOW);
     await paintChat(none.tab, 'dark');
     const lesson = await teach(none, { photo: null });
     plain = await fitted(none.tab, none.frame, none.seen);
     const boxes = await opening(none.frame);
     assert.equal(boxes.photo, null);
     assertAcross(boxes, 'no photo');
-    assertInView(boxes, OWNER, lesson.blocks.length, 'no photo');
+    assertInView(boxes, WINDOW, lesson.blocks.length, 'no photo');
     assert.deepEqual(none.seen.errors, []);
   } finally {
     await none.tab.close();
   }
 
   // A photo that does not load: the card is laid out for it, then as if there were none.
-  const gone = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const gone = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   try {
     const { tab, frame, bridge, seen } = gone;
-    await tab.setViewportSize(OWNER);
+    await tab.setViewportSize(WINDOW);
     await paintChat(tab, 'dark');
     let fail;
     const failing = new Promise((resolve) => (fail = resolve));
@@ -276,7 +275,7 @@ test("a tall photo, no photo and a photo that does not load each leave the openi
 });
 
 test('beside the photo every step is listed by name, open from the start, and a press on one opens it', { timeout: 60000 }, async () => {
-  const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   const { tab, frame, seen } = host;
   try {
     await paintChat(tab, 'dark');
@@ -297,16 +296,16 @@ test('beside the photo every step is listed by name, open from the start, and a 
   }
 });
 
-test("safety notes stand under the steps, beside a wide photo or a tall one, with everything to press in view at the owner's size, and the longest goal takes a line more", { timeout: 60000 }, async () => {
+test("safety notes stand under the steps, beside a wide photo or a tall one, with everything to press in view in a chat's window, and the longest goal takes a line more", { timeout: 60000 }, async () => {
   // The balisong lesson has six steps and three safety notes. The first goal is three lines of the card; the second is as
   // long as a goal may be.
   const goal = DUCKS.goal;
   const longest = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
   for (const shape of ['landscape', 'portrait']) {
-    const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+    const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
     const { tab, frame, seen } = host;
     try {
-      await tab.setViewportSize(OWNER);
+      await tab.setViewportSize(WINDOW);
       await paintChat(tab, 'dark');
       const lesson = await teach(host, { example: 'balisong-y2k', photo: shape, lesson: { goal } });
       const { asked } = await fitted(tab, frame, seen);
@@ -327,8 +326,8 @@ test("safety notes stand under the steps, beside a wide photo or a tall one, wit
       assert.ok(Math.abs(notes.y - bottom(boxes.steps.at(-1)) - 16) <= 0.5 && Math.min(...lines.map((l) => l.x)) === boxes.goal.x, `${shape}: the notes are under the steps, on the card's text edge: ${JSON.stringify({ notes, boxes })}`);
       const beside = lines.filter((l) => l.y < bottom(boxes.caption));
       assert.ok((shape === 'landscape' || beside.length > 0) && beside.every((l) => right(l) <= boxes.photo.x - 8), `${shape}: what is beside the photo is clear of it: ${JSON.stringify({ lines, photo: boxes.photo })}`);
-      assert.ok(boxes.photo.y >= 0 && bottom(boxes.photo) <= OWNER.height && bottom(notes) <= boxes.showMe.y, `${shape}: ${JSON.stringify({ notes, boxes })}`);
-      assertInView(boxes, OWNER, lesson.blocks.length, shape);
+      assert.ok(boxes.photo.y >= 0 && bottom(boxes.photo) <= WINDOW.height && bottom(notes) <= boxes.showMe.y, `${shape}: ${JSON.stringify({ notes, boxes })}`);
+      assertInView(boxes, WINDOW, lesson.blocks.length, shape);
       await show(host, { example: 'balisong-y2k', photo: shape, lesson: { goal: longest } });
       assert.equal(await frame.locator('#goal-title').textContent(), longest);
       assert.equal((await fitted(tab, frame, seen)).asked, asked + 28, `${shape}: the longest goal takes one line more`);
@@ -367,10 +366,10 @@ for (const theme of ['dark', 'light']) {
     const shots = [];
     await everyStep({ theme }, async (name, { tab, frame }) => {
       if (name === 'Contents') {
-        // Contents opens in the card's place, which waits out of sight until it closes: what the student reads is the list.
-        const list = await frame.evaluate(() => ({ contents: document.getElementById('step-map').checkVisibility(), card: document.getElementById('cards').checkVisibility(), rows: document.querySelectorAll('#map-list .map-row').length }));
-        assert.deepEqual([list.contents, list.card], [true, false], 'Contents, in place of the card');
-        assert.ok((await lowContrast(frame, '#step-map', ['#808080'])).texts >= 2 * list.rows, "the names and what each step is for are measured");
+        // The names come out over the card, on a ground of their own, whatever the card has under them.
+        const rows = await frame.locator('#chips .t').filter({ visible: true }).count();
+        assert.ok(rows >= 7, `the steps by name: ${rows}`);
+        assert.ok((await lowContrast(frame, '#ol-box', ['#808080'])).texts >= 2 * rows, 'the names and what each step is for are measured');
       }
       const found = await lowContrast(frame, PARTS, CHATS[theme]);
       counts.push(`${name} ${found.texts}`);
@@ -381,7 +380,7 @@ for (const theme of ['dark', 'light']) {
     for (const line of low) t.diagnostic(line);
     assert.deepEqual(low, []);
     assert.ok(counts.length >= 30, 'every scene was looked at');
-    if (SHOTS) await saveSheet(theme === 'dark' ? 'look-steps' : 'look-steps-light', SHEET.map((column) => column.map((name) => shots.find((shot) => shot.name === name))), OWNER.width);
+    if (SHOTS) await saveSheet(theme === 'dark' ? 'look-steps' : 'look-steps-light', SHEET.map((column) => column.map((name) => shots.find((shot) => shot.name === name))), WINDOW.width);
   });
 }
 
@@ -390,7 +389,7 @@ test("on a card with no fill, the Next line and a table have none either, but fo
   const SURFACE = 'rgb(48, 48, 46)'; // Claude's dark primary background, which fills what stands out from the chat
   const css = (frame, selector, ...props) =>
     frame.evaluate(([sel, names]) => names.map((name) => getComputedStyle(document.querySelector(sel))[name]), [`.step[data-state="now"] ${selector}`, props]);
-  const sort = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const sort = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   try {
     await paintChat(sort.tab, 'dark');
     await teach(sort, { lesson: {} });
@@ -426,7 +425,7 @@ test("on a card with no fill, the Next line and a table have none either, but fo
   } finally {
     await wide.tab.close();
   }
-  const python = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const python = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   try {
     await paintChat(python.tab, 'dark');
     await python.tab.route(/cdn\.jsdelivr\.net/, () => {});
@@ -469,7 +468,7 @@ test("on a phone in the chat, on a card with no fill, the steps' 3D model stands
   }
 });
 
-// Look F, the one the owner picked: the main button in the product's green, cards with no fill and a clearer border,
+// The look: the main button in the product's green, cards with no fill and a clearer border,
 // Ask in the secondary text colour. From a host that sends light-dark() values, as Claude does, and from one that
 // sends the plain value for its mode.
 const LOOK_F = {
@@ -479,7 +478,7 @@ const LOOK_F = {
 test("in the chat the main button is the product's green, a card has no fill and a clearer border, and Ask is quiet, each reading at 4.5:1 or better", { timeout: 60000 }, async () => {
   for (const theme of ['dark', 'light']) {
     for (const plain of [false, true]) {
-      const host = await openHost(CAPS, { ...FULL, ...claude(theme, { plain }) }, { width: OWNER.width });
+      const host = await openHost(CAPS, { ...FULL, ...claude(theme, { plain }) }, { width: WINDOW.width });
       const { tab, frame, seen } = host;
       try {
         await paintChat(tab, theme);
@@ -509,7 +508,7 @@ test("a host that sends no style variables gets the same look from the values Cl
   for (const theme of ['dark', 'light']) {
     let card = null;
     const { low, counts } = await unclear({ theme, context: { theme }, examples: ['quicksort'] }, CHATS[theme]);
-    const host = await openHost(CAPS, { ...FULL, theme }, { width: OWNER.width });
+    const host = await openHost(CAPS, { ...FULL, theme }, { width: WINDOW.width });
     try {
       await teach(host);
       card = await host.frame.evaluate(() => {
@@ -549,7 +548,7 @@ test('a mode the chat is not in is drawn in the page\'s own colours, whatever th
 });
 
 test("the second button at the foot starts on the card's text edge", { timeout: 60000 }, async () => {
-  const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: OWNER.width });
+  const host = await openHost(CAPS, { ...FULL, ...claude('dark') }, { width: WINDOW.width });
   const { tab, frame, seen } = host;
   try {
     await paintChat(tab, 'dark');

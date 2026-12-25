@@ -7,14 +7,8 @@
 // them and as WebKit does (Safari, Claude's iPhone app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, steady, SHOTS, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, toStep, steady, SHOTS, checkAs, servePython } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
-import { PYTHON } from '../src/page/python.js';
 
 useHost();
 
@@ -66,30 +60,6 @@ async function taught(name) {
 }
 const quick = () => structuredClone(results.quicksort.result.structuredContent.lesson);
 const withLesson = (lesson, name = 'quicksort') => ({ ...results[name].result, structuredContent: { ...results[name].result.structuredContent, lesson } });
-
-// Gives the frame Python from a local copy in place of the CDN: Pyodide's files, as page-tests/python.js gets them (from
-// npm the first time). No module worker starts in this frame, so Python starts on the page itself, and a press waits for
-// it: on a busy machine, longer than this file waits for anything else.
-async function servePython(tab) {
-  tab.setDefaultTimeout(60000);
-  const dir = join(fileURLToPath(new URL('../', import.meta.url)), 'node_modules', '.cache', `pyodide-${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`);
-  const pkg = join(dir, 'package');
-  if (!existsSync(join(pkg, 'pyodide.mjs'))) {
-    mkdirSync(dir, { recursive: true });
-    execFileSync('npm', ['pack', `pyodide@${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
-    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
-  }
-  const TYPES = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
-  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
-    const file = new URL(route.request().url()).pathname.split('/').pop();
-    const headers = { 'access-control-allow-origin': '*' };
-    try {
-      await route.fulfill({ body: await readFile(join(pkg, file)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers });
-    } catch {
-      await route.fulfill({ status: 404, headers });
-    }
-  });
-}
 
 // A picture of the page (shoot) once the chat has sized the frame to all the page shows, as host-ask.js waits for it:
 // one taken sooner is cut short. What the page shows ends at the bottom of its last part, plus the column's padding.
@@ -144,14 +114,6 @@ const focused = (frame) =>
   });
 // The answer picked on the open card, by its place; -1 for none.
 const picked = (frame) => now(frame).locator('.opt input').evaluateAll((all) => all.findIndex((r) => r.checked));
-// To step k (0 is the goal), as a student would: its number, else (one the strip leaves out beside a short card in the
-// chat) its row in the outline, opened for it.
-async function toStep(frame, k) {
-  const number = frame.locator('#chips .chip').nth(k);
-  if (await number.isVisible()) return number.click();
-  await frame.locator('#map-btn').click();
-  await frame.locator('#map-list .map-row').nth(k).click();
-}
 const toRecap = (frame) => toStep(frame, -1);
 
 test('decisions: a second press on Ask closes its list; Enter or Space on Ask opens it on the first question; the arrows move through it; Enter sends the one the keyboard is on; Esc closes it and gives the keyboard back to Ask', { timeout: 60000 }, async () => {
@@ -533,7 +495,7 @@ test('WebKit presses (Safari, Claude’s iPhone app): a tap on a question sends 
         did,
         {
           second: { sent: [`${from(1, blocks.length, idea, topic)} ${words[1]}`], open: false, expanded: 'false', focus: 'Ask', step },
-          first: { sent: [`${from(1, blocks.length, idea, topic)} ${words[0]}`], open: false, expanded: 'false', focus: 'Ask', step },
+          first: { sent: [`${from(1, blocks.length, idea, topic)} ${words[0]} with a new comparison, not one from the lesson.`], open: false, expanded: 'false', focus: 'Ask', step },
           ask: { sent: [], open: false, expanded: 'false', focus: 'Ask', step },
           note: { sent: [], open: true, expanded: 'true', focus: 'question 1', step },
         },
@@ -687,6 +649,7 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
       await code.fill(miss);
       await press(frame);
       await button(help).waitFor();
+      if (help === 'Need a hint?') await button(help).click();
     }
     await button('Show solution').click();
     const mine = 'total = 0\nfor p in [3, 8, 5]:\n    total = p\nprint(total)';
@@ -977,7 +940,7 @@ test('content-5: with the run’s round question open, Ask treats it as a check:
     );
     // Answered: the move again, with the lesson's own question.
     await round.locator('button').first().click();
-    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Can you explain the idea in plain words?', 'What should I watch for here?']);
+    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Explain it like I’m 5', 'What should I watch for here?']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -1159,16 +1122,16 @@ test('content-17: a summary or a question in a right-to-left script reads from t
         return { dir: getComputedStyle(e).direction, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right) };
       });
     await press(frame);
-    await frame.locator('[aria-controls="step-map"]:visible').click();
-    const line = frame.locator('#map-list .map-row .s', { hasText: summary });
+    await frame.locator('#map-btn').click();
+    const line = frame.locator('#chips .chip .s', { hasText: summary });
     assert.equal(await line.textContent(), summary);
     const s = await sides(line);
     assert.equal(s.dir, 'rtl', JSON.stringify(s));
     assert.ok(s.right <= 1 && s.left > 20, `the line sits at the right of its row: ${JSON.stringify(s)}`);
     // An English summary beside it reads from the left, as before.
-    const english = await sides(frame.locator('#map-list .map-row .s', { hasText: lesson.blocks[1].summary }));
+    const english = await sides(frame.locator('#chips .chip .s', { hasText: lesson.blocks[1].summary }));
     assert.ok(english.dir === 'ltr' && english.left <= 1, JSON.stringify(english));
-    await frame.locator('[aria-controls="step-map"]:visible').click();
+    await frame.locator('#map-btn').click();
 
     await ask(frame);
     const q = list(frame).getByRole('button', { name: question, exact: true });
@@ -1183,7 +1146,7 @@ test('content-17: a summary or a question in a right-to-left script reads from t
   }
 });
 
-test('content-14: at 1200px, the open outline shows each example step’s summary on one line', { timeout: 90000 }, async () => {
+test('content-14: the names beside the numbers have each example step’s summary on one line', { timeout: 90000 }, async () => {
   for (const name of ['quicksort', 'balisong-y2k', 'python-basics']) {
     const host = await openHost(BOTH, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('dark') }, { width: 1200 });
     const { tab, frame, bridge, seen, setContext } = host;
@@ -1196,13 +1159,14 @@ test('content-14: at 1200px, the open outline shows each example step’s summar
       await bridge.sendToolResult(result);
       await opened(frame);
       await press(frame);
+      await frame.locator('#map-btn').click();
       const rows = await frame.evaluate(() =>
         [...document.querySelectorAll('#chips .chip .s')].map((s) => ({ text: s.textContent, lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight)) })),
       );
       const { blocks } = result.structuredContent.lesson;
-      assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: the open outline shows every summary`);
+      assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: every summary shows`);
       assert.deepEqual(rows.slice(1, -1).filter((r) => r.lines !== 1), [], `${name}: each on one line`);
-      if (name === 'quicksort') await picture(tab, frame, seen, 'fix-ask-outline');
+      if (SHOTS && name === 'quicksort') await shoot(tab, frame, 'fix-ask-outline'); // full screen: the frame is the view, whatever the page asks for
       assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
     } finally {
       await tab.close();

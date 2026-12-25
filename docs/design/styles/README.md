@@ -1,6 +1,6 @@
 # Sixteen styles for the lesson page
 
-Each style is shown on the real lesson page (the Rubik's Cube white cross), at phone width, on two screens: a wrong answer, and the opening card. Four are built into the page's settings today (Bold, Soft, Playful, Clean). The other twelve are style sheets here, applied over Clean. Whichever are picked move into the page as settings, with a dark version where they need one.
+Each style is shown on the real lesson page (the Rubik's Cube white cross), at phone width, on two screens: a wrong answer, and the opening card. They were made to choose from. The page's settings have three styles today: Claude, Paper and Bold (docs/design/system.md). The twelve style sheets here are applied over the plain look the page had then, and none of them is built in.
 
 | Style | What it is like |
 |---|---|

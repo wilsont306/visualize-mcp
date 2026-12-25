@@ -1,7 +1,7 @@
 // A question and what it says back, measured against docs/design/system.md (section 4: Answer options, How sure, The
 // comment, Ask's list, The review card): every kind of question in every state a student meets, on a phone, in Claude's
-// side panel, in the owner's chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
-// pictures show: SHOTS=docs/screenshots saves a sheet of the states in each look and in greys, the missed question and
+// side panel, in a chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
+// pictures show: SHOTS=/tmp/shots saves a sheet of the states in each look and in greys, the missed question and
 // Ask's list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,6 +64,9 @@ function drawn({ phone, least, k: scale = 1 }) {
   // The card's text runs from left to right; its rows and its rules reach 12px past it.
   const edge = parseFloat(getComputedStyle(card).borderLeftWidth) + parseFloat(getComputedStyle(card).paddingLeft);
   const [left, right] = [box(card).left + edge, box(card).right - edge];
+  // The answers' own edge: the card's, or their column's where they stand beside a drawing.
+  const column = [...card.querySelectorAll('.with-look > *')].map(box);
+  const start = column.length && column[1].left >= column[0].right ? column[1].left : left;
   // The lines of the words in node, which are all it holds.
   const lines = (node) => {
     const words = document.createRange();
@@ -141,9 +144,11 @@ function drawn({ phone, least, k: scale = 1 }) {
     // What stands after its ring, if not a field: a part's name as text, or the option's or the item's words.
     const name = field ? null : row.querySelector('.name');
     const words = field ? null : name ?? row.querySelector('.key + span');
-    is(`${what}, from the text's edge`, left - box(row).left, 12);
+    is(`${what}, from the text's edge`, start - box(row).left, 12);
     is(`${what}, past the text's end`, box(row).right - right, 12);
-    if (list) is(`the line under ${what}`, line(style, 'Bottom'), '1px hair');
+    // The last row leaves it to the foot's line, 16px on, while nothing stands between them.
+    const ends = list && row === list.lastElementChild && ![...card.querySelectorAll('.comment, .foot > *')].some(shown);
+    if (list) is(`the line under ${what}`, line(style, 'Bottom'), ends ? '1px none' : '1px hair');
     is(`the sides of ${what}`, `${line(style, 'Left')}, ${line(style, 'Right')}, ${named(style.backgroundColor)}`, 'none, none, none');
     if (box(row).height < 44) off.push(`${what} is ${box(row).height}px tall`);
     const said = [];
@@ -155,7 +160,7 @@ function drawn({ phone, least, k: scale = 1 }) {
       if (marked) is(`behind the mark of ${what}`, `${line(ring, 'Left')}, ${named(ring.backgroundColor)}`, 'none, none');
       else is(`the ring of ${what}`, `${line(ring, 'Left')}, ${named(ring.color)}`, filled ? '1px text, on-mark' : '1px control, text-2');
       is(`the ring of ${what}, across`, box(key).width, /^\d/.test(key.textContent) ? 24 * scale : 24); // a number's grows with the text
-      is(`the ring of ${what}, from the text's edge`, box(key).left, left);
+      is(`the ring of ${what}, from the text's edge`, box(key).left, start);
       is(`the ring of ${what}, level with its words`, middle(box(key)), middle(field ? box(field) : firstLine(words)));
       is(`the words of ${what}, from their ring`, box(field ?? words).left - box(key).right, 12);
     } else said.push('field');
@@ -278,7 +283,7 @@ async function everyState({ frame }, look) {
   await look('options', 'another try', letters({ [struck]: 'B, struck out' }), [HINT]);
   await option(frame, second).click();
   await press(frame); // Check
-  await look('options', 'missed twice', letters({ [answer]: '✓, right rule, Answer', [struck]: 'B, struck out', [second]: '✗, wrong rule' }), [WRONG, HINT, ANSWER]);
+  await look('options', 'missed twice', letters({ [answer]: '✓, right rule, Answer', [struck]: 'B, struck out', [second]: '✗, wrong rule' }), [WRONG, ANSWER]);
   await press(frame); // Next question
   await option(frame, answer).click();
   await checkAs(frame, 'Sure');
@@ -339,9 +344,18 @@ async function everyState({ frame }, look) {
   await look('names', 'missed', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
   await press(frame); // Try again
   await look('names', 'another try', names(() => ''), []);
-  await choose(() => same);
+  // The name in place is in no other list, so now each gets the next one's.
+  const open = parts.filter((part) => part !== same);
+  const next = (part) => open[(open.indexOf(part) + 1) % open.length];
+  assert.deepEqual((await card.locator('.label-picks select:enabled').first().locator('option').allTextContents()).slice(1).sort(), [...open].sort());
+  await choose((k) => next(parts[k]));
   await press(frame);
-  await look('names', 'missed twice', names((part) => ` “${same}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
+  await look('names', 'missed twice', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG]);
+  // The lesson's hint goes under that; the answer names the rest.
+  await beside(frame, 'Need a hint?').click();
+  await look('names', 'a hint', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG, HINT]);
+  await beside(frame, 'Show answer').click();
+  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);
@@ -372,7 +386,7 @@ async function everyState({ frame }, look) {
     await look(kind, 'another try', ['field'], [WRONG, HINT]);
     await press(frame);
     await beside(frame, 'Show solution').click();
-    await look(kind, 'the solution', ['field ✗, wrong rule'], [WRONG, HINT, 'Worked solution (help)']);
+    await look(kind, 'the solution', ['field ✗, wrong rule'], [WRONG, 'Worked solution (help)']);
     await press(frame);
     await field.fill(String(problem.answer ?? problem.accept[0]));
     await press(frame);
@@ -518,7 +532,7 @@ test('a missed question like the drawing’s ends by 560px in Claude’s chat; i
   if (SHOTS) await saveSheet('d-answers-miss', shots, 717);
 });
 
-test('a hint, the answer and a worked solution come under what was said before, which stays as it was; the sources come with the answer, on the line of the fold', { timeout: 60000 }, async () => {
+test('a hint, the answer and a worked solution come under what was said of the try, which stays as it was, and the hint goes with the answer; the sources come with the answer, on the line of the fold', { timeout: 60000 }, async () => {
   await lessonIn({}, async ({ frame }) => {
     const card = now(frame);
     // What the comments say, and where each starts in the card.
@@ -530,7 +544,7 @@ test('a hint, the answer and a worked solution come under what was said before, 
         assert.equal(await card.locator('.cites').count(), 0, 'no sources before the answer');
         await beside(frame, name).click();
         const after = await said();
-        assert.deepEqual(after.slice(0, -1), before, `${name}: what was said stays`);
+        assert.deepEqual(after.slice(0, -1), name === 'Need a hint?' ? before : before.slice(0, 1), `${name}: what was said of the try stays, and the hint goes once the answer is there`);
         assert.ok(after.at(-1)[0].startsWith(head), after.at(-1)[0]);
         before = after;
       }
@@ -710,6 +724,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await press(frame);
       for (const list of await card.locator('.label-picks select').all()) await list.selectOption({ label: 'safe handle (on the back of the blade)' });
       await pressed('Check, of names', primary(frame), ['.comment.wrong', main]);
+      await pressed('Need a hint?, of names', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
       await beside(frame, 'Show answer').click();
       await press(frame);
       // Another button's question: what became of it, below its row.
@@ -719,10 +734,10 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await press(frame);
       await pressed('Ask Claude to check it', beside(frame, 'Ask Claude to check it'), ['.tutor', main]);
       await press(frame);
-      // Try again before the chat has fitted the frame to the comment: with the comment gone, there is nothing to bring into
-      // view, and no error (lessonIn).
+      // Try again as soon as it counts as a press of its own: with the comment gone, there is nothing to bring into view, and
+      // no error (lessonIn).
       await option(frame, 0).click();
-      await primary(frame).evaluate((go) => [go, go].forEach((b) => b.click()));
+      await primary(frame).evaluate((go) => { go.click(); return new Promise((done) => setTimeout(() => done(go.click()), 310)); });
       await see('Try again', main);
       await goTo(frame, 'practice');
       await card.locator('.answer').fill('1');

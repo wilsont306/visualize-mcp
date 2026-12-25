@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
-import { sameText } from '../page/answers.js';
+import { sameText, isNear } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
@@ -109,8 +109,10 @@ const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 // Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
 // list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
 // blocks cite, its examples what practice must not copy, its references the footage a footage block compares with.
-export function checkLesson(lesson, { brief, wrongPicture } = {}) {
-  return findProblems(lesson, { brief, wrongPicture }).map(say);
+// pictures: whether its questions and problems may show one, which those of the practice tool may not. wrongPicture: what is wrong
+// with the name of a ready-made picture in 3D, for a lesson that names one (see findProblems).
+export function checkLesson(lesson, { brief, pictures = true, wrongPicture } = {}) {
+  return findProblems(lesson, { brief, pictures, wrongPicture }).map(say);
 }
 
 // What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
@@ -118,29 +120,124 @@ export function checkLesson(lesson, { brief, wrongPicture } = {}) {
 // picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
 // is shown all the same; these lines ask the model to do it next time.
 export function lessonNotes(lesson) {
+  compareAfresh();
   const notes = [];
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const unreasoned = lesson.blocks.flatMap((b) =>
     b.type === 'quiz' ? b.questions.flatMap((q, k) => ((q.kind === 'choice' || q.kind === 'predict') && q.because === undefined ? [`"${b.id}" #${k + 1}`] : [])) : [],
   );
   if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
-  const untitled = lesson.blocks.filter((b) => b.title === undefined).map((b) => `"${b.id}"`);
+  // A drawing that is no step of its own has no heading.
+  const untitled = lesson.blocks.filter((b) => b.title === undefined && b.step !== false).map((b) => `"${b.id}"`);
   if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
   // Each quiz question and practice problem, by the name a line gives it.
   const asked = lesson.blocks.flatMap((b) => (itemsOf(b) ?? []).map((q, k) => [`"${b.id}" #${k + 1}`, q]));
   const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
+  // What a picture says may be there for another reason than the answer, so what is not certain is only pointed out.
+  const drawings = new Map(lesson.blocks.filter((b) => b.type === 'diagram').map((b) => [b.id, b]));
+  const pictured = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q && !q.targets && (q.diagram || q.image));
+  const where = (test) => pictured.filter(([, q]) => test(q, drawings.get(q.diagram)?.labels ?? [])).map(([name]) => name).join(', ');
+  const shown = where((q, labels) => givenAway(q, labels).length);
+  if (shown) notes.push(`The right answer of ${shown} stands in the drawing beside the question. If that gives it away, next time put the shape's id in "hide": its label then shows once they have answered.`);
+  const left = where(leftOver);
+  if (left) notes.push(`The drawing beside ${left} names every wrong option and has a "?" for the right one, so ruling out is enough. Next time put the wrong options' shapes in "hide" too.`);
+  const numbered = where(numbersSteps);
+  if (numbered) notes.push(`The drawing beside ${numbered} numbers the steps to put in order. Next time put those labels in "hide", or show the drawing after the answer.`);
+  const told = where((q) => q.image && says(q.image.alt, q));
+  if (told) notes.push(`The photo's "alt" on ${told} says the right answer, and it is read out and stands in for a photo that does not load. Next time say what can be seen without naming it.`);
   // How long an option is for the student: the page shows code without its backticks.
   const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
-  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) * 1.2 <= seen(q.options[q.answer]))).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
   // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
-  const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : `${q.answer}`);
-  const repeats = (q) => (q.options ? right(q.again) === right(q) : sameText(right(q.again), right(q)));
+  // An order is the same answer when its items are, and names to put back when the parts are.
+  const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : q.items ? q.items.join('\n') : q.targets ? [q.diagram, ...q.targets.toSorted()].join('\n') : `${q.answer}`);
+  const repeats = (q) => {
+    const [now, then] = [right(q), right(q.again)];
+    return now === then || (Boolean(q.accept) && same(then, now));
+  };
   const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
   if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
   if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
   return notes;
+}
+
+// The right answers of a question or problem, and its wrong options.
+const answersOf = (q) =>
+  Array.isArray(q.options)
+    ? [[q.options[q.answer]], q.options.filter((_, k) => k !== q.answer)]
+    : [Array.isArray(q.accept) ? q.accept : [`${q.answer}`, `${q.answer} ${q.unit ?? ''}`], []];
+// The labels of a question's drawing that can be read, and those that are "?" until it is answered.
+const labelsOf = (q, labels, hidden = false) => (Array.isArray(labels) ? labels : []).filter((l) => isTable(l) && typeof l.text === 'string' && Boolean(q.hide?.includes?.(l.on)) === hidden);
+// Whether a label is one of these answers. (Telling whether two texts read the same takes a while, so it is asked only of
+// those that end alike.)
+const letters = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const alike = (a, b) => (a.endsWith(b) || b.endsWith(a)) && a !== '' && b !== '';
+const reads = (l, answers) => answers.some((a) => typeof a === 'string' && same(l.text, a));
+// Whether two texts of a lesson read the same, for one no longer than an answer may be. A lesson can ask it of a hundred
+// thousand pairs, and has a server for itself meanwhile: so each pair is compared once, and only so many are compared in
+// full, which are more than any lesson has that was not made for it. After them, two texts are the same letter for letter.
+const COMPARED = 200;
+let compared = { left: 0, pairs: new Map() };
+const compareAfresh = () => (compared = { left: COMPARED, pairs: new Map() });
+function same(a, b) {
+  if (a === b) return a.trim() !== '';
+  if (Math.max(a.length, b.length) > LIMITS.short) return false;
+  let known = compared.pairs.get(a);
+  if (known === undefined) compared.pairs.set(a, (known = new Map()));
+  let answer = known.get(b);
+  if (answer === undefined) known.set(b, (answer = mayBeSame(a, b) && compared.left-- > 0 && sameText(a, b)));
+  return answer;
+}
+// They end alike, or are all signs, or have a number each and may be a time: "18:00", "6 pm".
+function mayBeSame(a, b) {
+  const [x, y] = [letters(a), letters(b)];
+  return alike(x, y) || (x === '' && y === '') || (/\d/.test(x) && /\d/.test(y) && /[ap]m$|:/i.test(a + b));
+}
+// Whether a text has all the words of another in a row, but for a leading article.
+const spaced = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && Math.max(text.length, words.length) <= LIMITS.line && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
+// Whether a text beside a question says its right answer, and none of its wrong options.
+const says = (text, q) => {
+  const [right, wrong] = answersOf(q);
+  return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
+};
+
+// What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
+// one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
+const isNumber = (l) => /^[^\p{L}]*\d/u.test(l.text);
+const isMark = (l) => /^\s*[a-zα-ω][\d'′]*\s*$/iu.test(l.text);
+// The names in a question's drawing that say its right answer, as { on, text, sure }: those it does not hide, but for
+// one that stands among the names of wrong options, where the student still has to choose. sure: a name no other in the
+// drawing could stand in for, since it is the only one lit up, or, where the answer is typed, the only one there is; not
+// a number or a letter, and not a lit part's name inside a longer answer ("The retina at the back"). labels: the drawing's.
+function givenAway(q, labels) {
+  const seen = labelsOf(q, labels);
+  const lit = (l) => Boolean(q.highlight?.includes?.(l.on));
+  const [right, wrong] = answersOf(q);
+  const inside = (l) => lit(l) && (q.options ?? q.accept) && right.some((a) => holds(a, l.text)) && !seen.some((other) => lit(other) && wrong.some((a) => holds(a, other.text)));
+  const alone = (l) => !seen.some((other) => !isNumber(other) && !reads(other, right) && (lit(other) || !lit(l)));
+  return seen.flatMap((l) => {
+    const said = reads(l, right) && !seen.some((other) => reads(other, wrong) && (lit(other) || !lit(l)));
+    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && !isNumber(l) && !isMark(l) && (Boolean(q.options) || alone(l)) }] : [];
+  });
+}
+// The labels of a question's drawing that name its wrong options and can be read.
+const wrongNames = (q, labels) => labelsOf(q, labels).filter((l) => reads(l, answersOf(q)[1]));
+// Whether every wrong option's name can be read in a question's drawing, and the right one's is a "?": nobody has to know it.
+function leftOver(q, labels) {
+  const [right, wrong] = answersOf(q);
+  return wrong.length > 0 && labelsOf(q, labels, true).some((l) => reads(l, right)) && wrong.every((a) => wrongNames(q, labels).some((l) => reads(l, [a])));
+}
+// Whether two or more labels of an order question's drawing say an item's place: "1. Hook down".
+function numbersSteps(q, labels) {
+  const placed = labelsOf(q, labels).filter((l) => {
+    const [, k, name] = l.text.match(/^\s*(\d+)[\s.):]+(.+)$/) ?? [];
+    const item = q.items?.[k - 1];
+    return typeof item === 'string' && (holds(item, name) || holds(name, item));
+  });
+  return placed.length > 1;
 }
 
 // ---- Text as the student reads it --------------------------------------------------------------------------------
@@ -217,6 +314,7 @@ export function cleanText(text) {
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
+    if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
     return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
@@ -250,7 +348,8 @@ export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
-// question or problem is shown without it (so is an order or label question's "because", and a problem's "wrong"); so is
+// question or problem is shown without it (so is an order or label question's "because" or "hint", and a problem's
+// "wrong"); so is
 // an optional field that the page can do without, on a block (its summary, a steps block's tries, a diagram's text, any
 // block's ask) or on the lesson (its key points), and the rest is shown. It shows nothing when there is no topic or no
 // block left, or when the lesson does not match its research: a block cites a source, or footage a reference, that the
@@ -258,10 +357,9 @@ export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
 // Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
 // at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
-// checkLesson words them. In the lesson returned, "again" is read only on what takes it (choice and predict questions, and
-// practice problems); on any other question, it is a field the page does not know. Its text is read as the student reads
-// it (cleanLesson), and checked so. The lesson given is not changed. wrongPicture is for a lesson as the chat sent it, with a
-// picture's name in the place of the picture (see findProblems).
+// checkLesson words them. The lesson returned has the diagrams that are no step of their own ("step": false) in drawings
+// (only where there are any), apart from its blocks. Its text is read as the student reads it (cleanLesson), and checked so. The lesson given is not
+// changed. wrongPicture is for a lesson as the chat sent it, with a picture's name in the place of the picture (see findProblems).
 export function readLesson(given, { brief, wrongPicture } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
@@ -293,6 +391,9 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
     });
     if (lesson.blocks.every((_, i) => out.has(`${i}`))) return nothing();
   }
+  // A drawing that is no step of its own stands apart from the steps, for the questions that show it.
+  const drawings = lesson.blocks.filter((b, i) => !out.has(`${i}`) && isDrawing(b));
+  if (lesson.blocks.every((b, i) => out.has(`${i}`) || isDrawing(b))) return nothing();
 
   const shown = [];
   const leftOut = [];
@@ -303,6 +404,7 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
       gap.push({ where: `blocks[${i}]`, part: 'block', title });
       return;
     }
+    if (isDrawing(b)) return;
     const at = shown.length;
     leftOut.push(...gap.map((x) => ({ ...x, at })));
     gap = [];
@@ -315,9 +417,10 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
     shown.push(b);
   });
   leftOut.push(...gap.map((x) => ({ ...x, at: shown.length })));
-  return { lesson: { ...lesson, blocks: shown }, leftOut, problems };
+  return { lesson: { ...lesson, blocks: shown, ...(drawings.length ? { drawings } : {}) }, leftOut, problems };
 }
 
+const isDrawing = (b) => b?.type === 'diagram' && b.step === false;
 const DROPPABLE = ['goal', 'image', 'level', 'pace', 'keyPoints'];
 // A block's quiz questions or practice problems: what the page may leave out one at a time.
 function itemsOf(b) {
@@ -341,11 +444,12 @@ const say = (p) => `${p.where}: ${p.what}`;
 // Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
-// ("again", an order or label question's "because", a number or text problem's "wrong"), or of the block (its "summary", a
+// ("again", an order or label question's "because" or "hint", a number or text problem's "wrong"), or of the block (its "summary", a
 // steps block's "tries", a diagram's "text", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
-function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new Set() } = {}) {
+function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures = true, out = new Set() } = {}) {
+  compareAfresh();
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
   const bad = (where, what) => {
@@ -393,9 +497,9 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
     if (!options.includes(v)) return bad(where, `must be one of ${options.join(', ')}`), false;
     return true;
   };
-  // A photo: { file } or { search }, with what it shows (alt) and an optional caption.
-  const image = (where, v) => {
-    if (v === undefined || !table(where, v, ['file', 'search', 'alt', 'caption'])) return;
+  // A photo: { file } or { search }, with what it shows (alt) and an optional caption, which a question's photo has not.
+  const image = (where, v, fields = ['file', 'search', 'alt', 'caption']) => {
+    if (v === undefined || !table(where, v, fields)) return;
     if ((v.file === undefined) === (v.search === undefined)) bad(where, 'needs "file" (the exact name of a Wikimedia Commons file) or "search" (words to search Commons with), one of the two');
     if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.file) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
       bad(`${where}.file`, 'must be a Commons file name such as "Rubik\'s cube.svg" (jpg, png, gif, svg, webp or tiff), not a link');
@@ -421,7 +525,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
 
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
-  const diagrams = new Map(); // id -> { shapes: Set, labelled: Set }
+  const diagrams = new Map(); // id -> { shapes: Set, labelled: Set, labels }
+  const pointedAt = new Set(); // the ids of those that a step, stage, card or question shows
   lesson.blocks.forEach((b, i) => {
     if (!isTable(b) || out.has(`${i}`)) return;
     unit = { block: i };
@@ -429,7 +534,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
       if (ids.has(b.id)) bad(`blocks[${i}].id`, `"${b.id}" is used by another block`);
       ids.add(b.id);
     }
-    if (b.type === 'diagram' && typeof b.id === 'string') diagrams.set(b.id, { shapes: idsIn(b.shapes), labelled: idsIn(b.labels, 'on') });
+    if (b.type === 'diagram' && typeof b.id === 'string') diagrams.set(b.id, { shapes: idsIn(b.shapes), labelled: idsIn(b.labels, 'on'), labels: b.labels });
   });
   unit = {};
 
@@ -439,6 +544,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
   // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
   const pointAt = (where, diagram, highlight) => {
     const d = diagrams.get(diagram);
+    pointedAt.add(diagram);
     if (!d) return bad(`${where}.diagram`, `"${called(diagram)}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].map(called).join(', ')})` : ''}`), null;
     if (highlight !== undefined) list(`${where}.highlight`, highlight, 1, LIMITS.highlight).forEach((h, k) => {
       if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${called(diagram)}"`);
@@ -503,9 +609,9 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
     });
   };
 
-  // A question's or problem's "again": the same kind on a new case, in its fields without kind (and a predict's without
-  // reveal), which the review asks in place of the one the student missed. check checks it as it checks the question or
-  // problem. What it finds is marked, so the page drops the "again" and keeps the question or problem.
+  // A question's or problem's "again": the same kind on a new case, in its fields without kind, which the review asks in
+  // place of the one the student missed. check checks it as it checks the question or problem. What it finds is marked, so
+  // the page drops the "again" and keeps the question or problem.
   const again = (where, v, fields, check) => {
     if (v === undefined) return;
     const was = unit;
@@ -514,48 +620,61 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
     unit = was;
   };
 
-  // A choice or predict question's question, options and reasons; its "again" has the same.
-  const CHOICE_FIELDS = ['q', 'options', 'answer', 'why', 'because', 'hint'];
-  const choice = (where, q) => {
-    options(where, q);
-    text(`${where}.because`, q.because, LIMITS.line, { optional: true });
-    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+  // What a question or problem shows with its words: a drawing of the lesson, with parts lit up and names that wait for
+  // the answer, or a photo. A name that gives the answer away has to wait, too.
+  const PICTURE = pictures ? ['diagram', 'highlight', 'hide', 'image'] : [];
+  const picture = (where, q) => {
+    image(`${where}.image`, q.image, ['file', 'search', 'alt']);
+    if (q.diagram === undefined) {
+      for (const f of ['highlight', 'hide']) if (q[f] !== undefined) bad(`${where}.${f}`, 'needs a diagram to name shapes on');
+      return;
+    }
+    if (q.image !== undefined) bad(`${where}.image`, 'is one picture too many: a question shows its diagram or a photo');
+    const d = pointAt(where, q.diagram, q.highlight);
+    if (d && q.hide !== undefined) list(`${where}.hide`, q.hide, 1, LIMITS.highlight).forEach((h, k) => {
+      if (!d.labelled.has(h)) bad(`${where}.hide[${k}]`, `"${h}" has no label on diagram "${called(q.diagram)}" to hide`);
+    });
+    if (!d || lenient) return;
+    const others = wrongNames(q, d.labels).map((l) => `"${called(l.on)}"`);
+    const too = others.length ? `. Hide ${others.join(', ')} too: with the wrong options' names there, ruling out is enough` : '';
+    givenAway(q, d.labels).filter((l) => l.sure).forEach((l) => bad(`${where}.hide`, `must have "${l.on}": its label "${l.text}" is the right answer, and stands in the drawing beside the question${too}`));
   };
 
-  const question = (where, q) => {
-    if (!isTable(q)) return bad(where, 'must be an object');
-    if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items', 'because'], label: ['q', 'diagram', 'targets', 'because'] };
-    table(where, q, ['kind', ...fields[q.kind]]);
+  // A quiz question of the given kind, apart from its kind: what it has, and what its "again" has too.
+  const QUESTION_FIELDS = {
+    choice: ['q', 'options', 'answer', 'why', 'because', 'hint', 'reveal', ...PICTURE],
+    order: ['q', 'items', 'because', 'hint', ...PICTURE],
+    label: ['q', 'diagram', 'targets', 'because', 'hint'],
+  };
+  QUESTION_FIELDS.predict = QUESTION_FIELDS.choice;
+  const question = (where, q, kind) => {
     text(`${where}.q`, q.q, LIMITS.line);
-    if (q.kind === 'choice' || q.kind === 'predict') {
-      choice(where, q);
-      again(`${where}.again`, q.again, CHOICE_FIELDS, (w, v) => {
-        if (text(`${w}.q`, v.q, LIMITS.line)) novel(`${w}.q`, v.q);
-        choice(w, v);
-      });
+    novel(`${where}.q`, q.q);
+    if (kind === 'choice' || kind === 'predict') {
+      options(where, q);
+      for (const f of ['because', 'hint']) text(`${where}.${f}`, q[f], LIMITS.line, { optional: true });
+      if (q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
+    } else {
+      // Why the order is what it is, or what tells the parts apart, and a nudge after a miss: the page can do without them.
+      for (const f of ['because', 'hint']) if (q[f] !== undefined) droppable(f, () => text(`${where}.${f}`, q[f], LIMITS.line));
     }
-    // Why the order is what it is, or what tells the parts apart: shown with the answer, as a choice question's is.
-    if ((q.kind === 'order' || q.kind === 'label') && q.because !== undefined) droppable('because', () => text(`${where}.because`, q.because, LIMITS.line));
-    if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
-    if (q.kind === 'order') {
+    if (kind === 'order') {
       const items = list(`${where}.items`, q.items, 3, LIMITS.order);
       items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
       if (new Set(items).size !== items.length) bad(`${where}.items`, 'must all be different');
     }
-    if (q.kind === 'label') {
-      const d = pointAt(where, q.diagram);
-      const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
-      if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
-      targets.forEach((t, k) => {
-        if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
-        else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
-      });
-    }
+    if (kind !== 'label') return picture(where, q);
+    const d = pointAt(where, q.diagram);
+    const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
+    if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
+    targets.forEach((t, k) => {
+      if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
+      else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
+    });
   };
 
   const FIELDS = {
-    diagram: ['title', 'view', 'shapes', 'labels', 'text'],
+    diagram: ['title', 'view', 'shapes', 'labels', 'text', 'step'],
     steps: ['title', 'diagram', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
@@ -612,7 +731,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
   };
   // A practice problem of the given kind, apart from its kind: what a number, text or choice problem has, and what its
   // "again" has too.
-  const PROBLEM_FIELDS = { number: ['q', 'hint', 'solution', 'answer', 'tolerance', 'unit', 'wrong'], text: ['q', 'hint', 'solution', 'accept', 'wrong'], choice: ['q', 'hint', 'solution', 'options', 'answer', 'why'] };
+  const PROBLEM_FIELDS = Object.fromEntries(Object.entries({ number: ['answer', 'tolerance', 'unit', 'wrong'], text: ['accept', 'wrong'], choice: ['options', 'answer', 'why'] }).map(([kind, own]) => [kind, ['q', 'hint', 'solution', ...own, ...PICTURE]]));
   const problem = (where, q, kind) => {
     if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
     text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
@@ -623,15 +742,15 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
       // As the page marks a number (typedView, in page/lesson.js).
-      const same = (a, b) => Math.abs(a - b) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(b));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) }));
     }
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);
       const right = list(`${where}.accept`, q.accept, 1, LIMITS.accept).filter((a, n) => answer(`${where}.accept[${n}]`, a));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: sameText }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
     }
     if (kind === 'choice') options(where, q);
+    picture(where, q);
   };
 
   lesson.blocks.forEach((b, i) => {
@@ -674,6 +793,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
       }
       // What to notice in the drawing, under it.
       if (b.text !== undefined) droppable('text', () => text(`${at}.text`, b.text, LIMITS.line));
+      // Whether it is a step of the lesson, or only there for what names it.
+      if (b.step !== undefined) droppable('step', () => typeof b.step === 'boolean' || bad(`${at}.step`, 'must be true or false'));
     }
 
     if (b.type === 'steps') {
@@ -745,8 +866,12 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
 
     if (b.type === 'quiz') {
       list(`${at}.questions`, b.questions, 1, LIMITS.questions).forEach((q, k) => item(i, k, () => {
-        question(`${at}.questions[${k}]`, q);
-        novel(`${at}.questions[${k}].q`, q?.q);
+        const where = `${at}.questions[${k}]`;
+        if (!isTable(q)) return bad(where, 'must be an object');
+        if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
+        table(where, q, ['kind', ...QUESTION_FIELDS[q.kind], 'again']);
+        question(where, q, q.kind);
+        again(`${where}.again`, q.again, QUESTION_FIELDS[q.kind], (w, v) => question(w, v, q.kind));
       }));
     }
 
@@ -916,6 +1041,9 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, out = new 
     }
   });
   unit = {};
+  if (!lenient) lesson.blocks.forEach((b, i) => {
+    if (b?.type === 'diagram' && b.step === false && !pointedAt.has(b.id)) bad(`blocks[${i}].step`, 'is false, so nobody sees this diagram: no question, step, stage or card names it');
+  });
 
   return problems;
 }

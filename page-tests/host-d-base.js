@@ -155,7 +155,9 @@ function placed() {
   scrollTo(0, document.documentElement.scrollHeight);
   const c = box(card);
   const px = (v) => Math.round(v * 10) / 10;
-  const [title, room, body, acts] = ['.card-title', '.room', '.body', '.acts'].map((part) => card.querySelector(`:scope > ${part}, :scope > .cell-h > ${part}`));
+  const [title, room, body] = ['.card-title', '.room', '.body'].map((part) => card.querySelector(`:scope > ${part}, :scope > .cell-h > ${part}`));
+  const acts = card.querySelector('.acts');
+  const row = acts.closest('.step-list > li'); // on a phone in the chat they go with a how-to's step in play
   const [main, second] = [acts.querySelector('.btn-go[data-primary]'), acts.querySelector('.sec .btn')].map(box);
   const above = Math.max(...[...card.querySelectorAll(':scope > :not(.acts), :scope > :not(.acts) *')].map(box).filter((r) => r?.height > 1).map((r) => r.bottom));
   // Between them is the line that says the step needs more room, where it does.
@@ -163,10 +165,11 @@ function placed() {
   const parts = {
     'the heading from the corner': [px(box(title).left - c.left), px(box(title).top - c.top)],
     [card.matches('.opening') ? 'under the goal' : 'under the heading']: under.slice(1).map((r, i) => px(r.top - under[i].bottom)),
-    'the rule over the foot from the card’s sides': [px(box(acts).left - c.left), px(c.right - box(acts).right)],
-    'over that rule': px(box(acts).top - above),
-    ...(second ? { 'the second action from the side': px(second.left - c.left) } : {}),
-    ...(main ? { 'the main button from the corner': [px(c.right - main.right), px(c.bottom - main.bottom)] } : {}),
+    ...(row
+      ? { 'the buttons under the words of their step': [px(box(acts).left - box(row.querySelector('.btn-row > span:last-child')).left), px(box(acts).top - Math.max(...[...row.children].filter((e) => e !== acts).map(box).filter(Boolean).map((r) => r.bottom)))] }
+      : { 'the rule over the foot from the card’s sides': [px(box(acts).left - c.left), px(c.right - box(acts).right)], 'over that rule': px(box(acts).top - above) }),
+    ...(second && !row ? { 'the second action from the side': px(second.left - c.left) } : {}),
+    ...(main ? (row ? { 'the main button from the side': px(c.right - main.right) } : { 'the main button from the corner': [px(c.right - main.right), px(c.bottom - main.bottom)] }) : {}),
   };
   scrollTo(0, was);
   return parts;
@@ -182,6 +185,8 @@ function misplaced(parts, { width, style = 'claude' }) {
     'under the goal': [16, 12],
     'the rule over the foot from the card’s sides': [edge - 12, edge - 12],
     'over that rule': 16,
+    'the buttons under the words of their step': [0, 12],
+    'the main button from the side': edge,
     'the second action from the side': edge,
     'the main button from the corner': [edge, edge],
   };
@@ -291,7 +296,7 @@ async function measured(host, { theme, width, style = 'claude' }) {
 }
 
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
-// styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
+// styles in turn; and a chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
   { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['a question in the run'], ['how-to steps with the 3D model']] },
   { name: 'panel', width: 620, full: true, columns: [['a wrong answer', 'the recap', 'code, with a line opened']] },
@@ -325,7 +330,7 @@ for (const { name: place, width, full = false, columns } of PLACES) {
           const where = `${scene}${full ? `, ${style}` : ''}`;
           const { off: lines, found, parts } = await measured(host, { theme, width, style });
           for (const [kind, value] of found) if (kind === 'type') types.add(`${Math.round(value[0])}`);
-          if (parts && !parts['the main button from the corner'] && style === 'claude') noMain.push(scene);
+          if (parts && !Object.keys(parts).some((part) => part.startsWith('the main button')) && style === 'claude') noMain.push(scene);
           for (const line of lines) if (!off.has(line)) off.set(line, `${where}: ${line}`);
           if (style === 'paper' && (await places(frame)) !== claudes) off.set(`${scene} in paper`, `${scene}: Paper is laid out as Claude's look is`);
           if (SHOTS && columns.flat().includes(scene)) shots.push({ name: where, png: await snap(tab, frame) });
@@ -517,7 +522,7 @@ const drawn = (part) =>
   });
 // Section 4: each kind at rest.
 const KINDS = {
-  main: { ground: 'go', words: 'on-go', edge: 'none' },
+  main: { ground: 'go', words: 'on-go', edge: '1px none' },
   secondary: { ground: 'none', words: 'text', edge: '1px control' },
   compact: { ground: 'none', words: 'text-2', edge: '1px control' },
   tool: { ground: 'none', words: 'text-2', edge: 'none' },
@@ -609,7 +614,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     for (const point of [() => tab.mouse.move(0, 0), () => main.hover()]) {
       await point();
       const { ground, words: ink, edge, opacity } = await drawn(main);
-      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: 'none', opacity: '1' }, words);
+      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: '1px hair', opacity: '1' }, words);
     }
     const why = card.locator('.why-off');
     assert.deepEqual([await signs(main), await why.textContent()], [[], words]);
@@ -790,7 +795,8 @@ test('a number of two digits fits its ring, or its column, at every size of text
         // What of the page's numbers and lists is off, with this many of them in sight.
         const holds = async (what, parts, many) => {
           await steady(frame);
-          assert.equal(await parts.filter({ visible: true }).count(), many, `${what}, ${width}px`);
+          const shown = await parts.filter({ visible: true }).count();
+          assert.ok(many.min ? shown >= many.min : shown === many, `${what}, ${width}px: ${shown}`);
           assert.deepEqual([...(await frame.evaluate(offCentre)), ...(await frame.evaluate(ragged))], [], `${what}, ${text}, ${font}, ${width}px`);
         };
         await pick(frame, 'text', text);
@@ -803,11 +809,11 @@ test('a number of two digits fits its ring, or its column, at every size of text
         });
         assert.deepEqual(numbers.lefts, phone ? [0] : [0, Math.round((numbers.width + 24) / 2)], `${width}px: ${JSON.stringify(numbers)}`);
         await press(frame);
-        if (!full) {
-          await frame.locator(phone ? '#segs' : '#map-btn').click();
-          await holds('Contents', frame.locator('#map-list .map-row'), 14);
-          await frame.locator('#map-back').click();
-        }
+        const opener = frame.locator(phone ? '#segs' : '#map-btn');
+        await opener.click();
+        // (Beside the card no more of them than there is room for.)
+        await holds('the steps by name', frame.locator(phone ? '#map-list .map-row' : '#chips .chip'), phone ? 14 : { min: 6 });
+        await opener.click();
         await goTo(frame, how.id);
         await card.locator('.step-list .btn-row').nth(11).click();
         await holds('a how-to', card.locator('.step-list .btn-row'), 12);
@@ -819,13 +825,13 @@ test('a number of two digits fits its ring, or its column, at every size of text
         await holds('a label question', card.locator('.label-picks .key'), 10);
         await goTo(frame, last);
         const tens = frame.locator('.chip').filter({ has: frame.locator('.n', { hasText: /^1[012]$/ }) });
-        if (!phone) await holds(full ? 'the end of the outline' : 'the end of the rail', tens, 3);
+        if (!phone) await holds('the end of the rail', tens, 3);
       });
     }
   }
 });
 
-test('the Next line stands in the foot or under the card, on its text edge, and not while a question is open or beside the open outline; the sources stand under the text', { timeout: 120000 }, async () => {
+test('the Next line stands in the foot or under the card, on its text edge, and not while a question is open; the sources stand under the text', { timeout: 120000 }, async () => {
   // In the page: where the Next line and the Sources line are, in pixels from the open card's edges.
   const lines = (frame) =>
     frame.evaluate(() => {
@@ -885,10 +891,7 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
   });
   await lessonIn({ width: 1280, full: true }, async ({ frame }) => {
     await press(frame);
-    assert.equal(await nextLine(frame), null, 'beside the open outline, which says what is next itself');
-    await frame.locator('#map-btn').click();
-    await steady(frame);
-    assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[1], inFoot()], 'with the outline folded');
+    assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[1], inFoot()], 'in the widest frame, in the foot too');
   });
 });
 
@@ -1026,7 +1029,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   const rules = rulesOf(css);
   assert.match(css.trim(), /^@layer tokens, parts, over;/);
   assert.deepEqual([...new Set(rules.map((rule) => rule.within[0]))], ['@layer tokens', '@layer parts', '@layer over']);
-  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 1050px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
+  assert.deepEqual([...new Set(rules.flatMap((rule) => rule.within.slice(1)).filter((at) => /width|height/.test(at)))].sort(), ['@media (min-width: 1050px)', '@media (min-width: 600px)', '@media not all and (min-width: 360px)', '@media not all and (min-width: 600px)'], 'the two widths, and the narrowest frames');
 
   // The styles set what section 6 lets them.
   const MAY_SET = ['--ds-behind', '--ds-card', '--ds-control', '--ds-edge', '--ds-ground', '--ds-line', '--ds-strong'];
@@ -1034,6 +1037,8 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   assert.deepEqual(styles.map((rule) => [rule.within.join(), rule.selector]), ['paper', 'bold'].map((style) => ['@layer tokens', `:root[data-style="${style}"]`]));
   assert.deepEqual(styles.flatMap((rule) => rule.lines.map(([name]) => name)).filter((name) => !MAY_SET.includes(name)), []);
 
+  // The one shadow is under what lies over the lesson: the names of the steps.
+  const LIFTED = '.nb[data-outline="over"] .ol-box::before { box-shadow: var(--ds-lift) }';
   // Everywhere: no !important. Outside the tokens: no token set, and no value of the rule's own.
   const TYPE = {
     font: /^(inherit|var\(--ds-(strong|regular)\) var\(--ds-(head|body|cap)\) var\(--font-ui\)|(var\(--ds-strong\) )?var\(--ds-(code|typed)\) var\(--font-mono\))$/,
@@ -1054,7 +1059,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
       const line = `${selector} { ${prop}: ${value} }`;
       if (value.includes('!important')) off.push(line);
       if (within[0] === '@layer tokens') continue;
-      if (prop.startsWith('--ds-') || COLOUR.test(value) || /shadow|filter/.test(prop)) off.push(line);
+      if (prop.startsWith('--ds-') || COLOUR.test(value) || /filter/.test(prop) || (/shadow/.test(prop) && line !== LIFTED)) off.push(line);
       if (TYPE[prop] && !TYPE[prop].test(value)) off.push(line);
       if ((value.match(LENGTH) ?? []).some((length) => !/^(0px|100v[wh])$/.test(length))) own.add(selector);
       if (!within.includes('@media (forced-colors: active)')) for (const word of value.replace(/var\(--[\w-]+|"[^"]*"|'[^']*'/g, ' ').match(/(?<![\w-])[a-z]+(?![\w(-])/gi) ?? []) words.add(word);

@@ -347,10 +347,10 @@ test('the lesson’s photo and a note called "lesson" each keep their own', asyn
 
 // ---- What Claude reads ------------------------------------------------------------------------------------------
 
-// The two rules for answering, as the instructions give them.
+// The rules for answering, as the instructions give them.
 const rules = () => {
   const lines = INSTRUCTIONS.split('\n');
-  return { topic: lines.find((l) => /question about the topic/.test(l)), hint: lines.find((l) => /one hint/.test(l)) };
+  return { topic: lines.find((l) => /question about the topic/.test(l)), plain: lines.find((l) => /bright five-year-old/.test(l)), hint: lines.find((l) => /one hint/.test(l)) };
 };
 
 test('the instructions say each rule once: a question about the topic in full, what the lesson asks a hint first', () => {
@@ -366,12 +366,13 @@ test('the instructions say each rule once: a question about the topic in full, w
   assert.equal(INSTRUCTIONS.match(/beside the chat|panel/g).length, 1, 'where the lesson is, once');
 });
 
-test('teach’s result: the same two rules word for word, how the page’s summary reaches Claude, and counts that read right', async () => {
+test('teach’s result: the same rules word for word, how the page’s summary reaches Claude, and counts that read right', async () => {
   const { client, call, idOf } = await server();
   try {
-    const { topic, hint } = rules();
+    const { topic, plain, hint } = rules();
     const r = await call('teach', { research: idOf(QUICK), lesson: QUICK.lesson });
     assert.ok(r.text.includes(topic.slice(2)), 'the topic rule, as the instructions say it');
+    assert.ok(r.text.includes(plain.slice(2)), 'how to explain, as the instructions say it');
     assert.ok(r.text.includes(hint.slice(2)), 'the hint rule, as the instructions say it');
     assert.match(r.text, /in others \(Claude among them\) you read it through a tool call/);
     assert.doesNotMatch(r.text, /reach you separately/);

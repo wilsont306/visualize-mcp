@@ -1,0 +1,55 @@
+// A lesson opened as a page of its own (from the website, or the file on the student's disk) has no chat to send a
+// question to. There a press opens it in Claude in a new tab, typed in and ready to send. That Claude has not seen the
+// lesson, so the message says what it is about and what the step says. There is no page in here: lesson.js opens it.
+import { clip, quoted, fenced, sentences } from './asks.js';
+
+export const LEAVES = 'Opens in Claude, in a new tab.';
+
+// Claude's address for a new chat with this typed in, or null for a text too long for one: an address holds about 6,000
+// characters and still fits where Claude puts it in another while the student signs in.
+const LONGEST = 6000;
+export function claudeAddress(text) {
+  const address = `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+  return address.length <= LONGEST ? address : null;
+}
+
+// What a step that teaches says, in short; null for one that asks, whose answers are not to go along.
+const TEACHES = {
+  note: (b) => [b.text],
+  diagram: (b) => [b.text, b.labels?.length && `A drawing with these parts: ${b.labels.map((l) => l.text).join(', ')}.`],
+  steps: (b) => b.items.map((s, i) => `${i + 1}. ${s.text}`),
+  cycle: (b) => b.stages.map((s) => `${s.name}: ${s.text}`),
+  compare: (b) => [`Compared: ${b.columns.join(', ')}.`, ...b.rows.map((r) => `${r.aspect}: ${r.cells.join(' | ')}.`)],
+  rig: (b) => ['A 3D model of a move.', ...b.keyframes.map((k) => k.caption)],
+};
+function gist(b) {
+  const says = TEACHES[b?.type]?.(b).filter(Boolean).join(' ');
+  return says ? `This step says: ${quoted(clip(says, 700))}` : null;
+}
+// The picture a question shows with its words, in short, or null. A name the page still hides is not told here either.
+function pictured(q, drawing) {
+  if (q.picture) return `It shows a picture in 3D: ${quoted(clip(q.picture.caption, 200))}.`;
+  if (q.image) return `It shows a photo: ${quoted(clip(q.image.alt, 200))}.`;
+  if (!drawing) return null;
+  const names = (ids) => (drawing.labels ?? []).filter((l) => ids(l.on)).map((l) => (q.hide?.includes(l.on) ? 'one marked “?”' : quoted(l.text)));
+  const [all, lit] = [names(() => true), names((id) => q.highlight?.includes(id))];
+  return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))}` : ''}${all.length ? `${drawing.title ? ',' : ''} with these parts: ${all.join(', ')}` : ''}.${lit.length ? ` Lit up: ${lit.join(', ')}.` : ''}`;
+}
+// What the student can choose from in a question, in an order that says nothing, and its picture; null for one they type
+// that has none. drawing: the one the question shows, or whose parts it is about.
+export function offered(q, drawing = null) {
+  if (q.kind === 'label') {
+    const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();
+    return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))},` : ''} with ${names.length} numbered parts to name. The names to choose from: ${names.map(quoted).join(', ')}.`;
+  }
+  const given = q.options ?? (q.items && [...q.items].sort());
+  const says = [pictured(q, drawing), given && `I can ${q.items ? 'put these in order' : 'choose from'}: ${given.map((o) => quoted(clip(o, 200))).join(', ')}.`].filter(Boolean);
+  return says.length ? says.join(' ') : null;
+}
+
+// What Claude has to know of the lesson to answer message, put after it. block: the step's, on a step. seen: what else is
+// on the step (choices, above).
+export function background(lesson, message, { block = null, seen = null } = {}) {
+  const code = block?.type === 'code' && !message.includes('```') ? `The code on this step:${fenced(block.code, 1500, 'python')}` : null;
+  return sentences('(You can’t see the lesson.', lesson.goal && !message.includes(quoted(lesson.goal)) && `Its goal: ${quoted(lesson.goal)}`, !block && `Its steps: ${lesson.blocks.map((b) => quoted(b.title ?? b.type)).join(', ')}.`, seen ?? code ?? gist(block), ')').replace(/ \)$/, ')');
+}

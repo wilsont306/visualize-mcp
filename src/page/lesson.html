@@ -45,11 +45,11 @@
   --ds-mark: 24px; --ds-mark-rail: 20px; --ds-mark-track: 16px;
   --ds-num: calc(24px * var(--k) * var(--kf)); /* the column, or the ring, of a number: two digits fit at any size of text */
   --ds-rail: calc(28px + 20px * var(--k) * var(--kf)); /* 48px: a number, in 20px that grow with the text, and its mark */
-  --ds-outline: 352px; --ds-card-max: 696px;
+  --ds-outline: 352px; --ds-card-max: 880px; /* the steps with their names, over the lesson; the card at its widest */
   --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
-  /* The tallest a photo or a drawing may be, and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
-  --ds-picture: 360px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
+  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
   /* A picture in 3D: a low window has room for its question and answers with it, at any size of text. */
   --ds-scene: clamp(190px, calc(100vh - 496px * var(--k) * var(--kf)), 340px);
 
@@ -73,6 +73,9 @@
   /* What a style may set (section 6): the page's ground and the card's fill, none in Claude's look, what is behind words
    * that stand on the page itself, and the edges. */
   --ds-ground: none; --ds-card: none; --ds-behind: transparent;
+
+  /* The one shadow: under the steps' names while they lie over the lesson. */
+  --ds-lift: 0 4px 24px rgb(20 20 19 / 14%);
 
   /* Motion: a colour, a fade, and one turn of the ring that says the page is busy. */
   --ds-dur-1: 120ms; --ds-dur-2: 200ms; --ds-turn: 900ms; --ds-ease: cubic-bezier(.2, .7, .2, 1);
@@ -100,6 +103,7 @@
   --ds-help: var(--color-text-info, #80AADD);
   --ds-on-mark: var(--color-text-inverse, #141413);
   --ds-go: #4ADE80; --ds-on-go: #052E16;
+  --ds-lift: 0 4px 24px rgb(0 0 0 / 45%);
   --graphite: #8C909A; --kinetic: #F0904F; --kinetic-text: #F4A673;
   --potential: #7FA6EE; --velocity: #5FC796; --force: #EE7FB0;
 }
@@ -130,7 +134,7 @@
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
 @media not all and (min-width: 600px) { :root { --ds-scene: clamp(190px, calc(100vh - 584px * var(--k) * var(--kf)), 340px); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
-@media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
+@media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-photo: 296px; --ds-bars: 220px; } }
 :root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; --ds-scene: 340px; }
 /* On a phone the 3D model has what the rest of its card leaves of the height the chat gives the view, where it says. */
 @media not all and (min-width: 600px) { :root[data-display="inline"] { --ds-stage: clamp(130px, calc(var(--cap, 1000px) - 470px), 220px); } }
@@ -160,6 +164,10 @@ a { color: inherit; text-underline-offset: var(--ds-s1); }
 /* Code in a line of text leaves the line's height alone (its own is less). In small text and in headings it takes the
  * text's size too. */
 code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
+/* What the lesson says starts, and reads, in its own direction, a paragraph at a time: in a right-to-left script from the
+ * right. An answer in code reads from the left. */
+:is(h1, h2, h3, p, li, th, td, figcaption, .words, .item), :is(figcaption, .btn-row, .opt) > span, .btn-row > span > :is(b, .name, .text, .caption) { unicode-bidi: plaintext; }
+.mono > span { unicode-bidi: isolate; }
 /* A caption: what a part says about itself, its counts, its credits and its sources. */
 .caption, .small-note, .meta, .count, .status, .cites, .srcs, .credit, .tutor-note, .mode-note, .why-off, .off-why, .alt-note, .code-keys, .unit, .was,
 .photo figcaption, .algo-key, .algo-tally, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -210,7 +218,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-width: var(--ds-tap); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
 .compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
+.btn-go { border-color: transparent; background: var(--ds-go); color: var(--ds-on-go); }
 .btn-tool { flex: none; display: inline-grid; place-items: center; width: var(--ds-tap); height: var(--ds-tap); color: var(--ds-text-2); }
 .btn-tool .ic { width: var(--ds-icon-tool); height: var(--ds-icon-tool); }
 .btn-row { display: flex; align-items: center; gap: var(--ds-s3); width: calc(100% + 2 * var(--ds-s3)); min-height: var(--ds-tap); margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
@@ -225,7 +233,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 /* One that is off stands back from those that work: a fainter label or icon, and a hairline for its edge. The main one
- * keeps its shape, in grey. */
+ * keeps its shape, in grey, with the hairline too: in Claude's dark chat that grey is the ground. */
 button:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); background-color: transparent; color: var(--ds-off); cursor: default; }
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* A button that plays and pauses is as wide as the widest of what it says, a line each in its ::after, unseen. */
@@ -282,12 +290,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .tick input { flex: none; width: var(--ds-icon); height: var(--ds-icon); margin: 0; cursor: inherit; }
 
 /* ---- The page ---------------------------------------------------------------------------------------------------- */
-/* The head over two columns: the steps down the side (--side: the rail from 600px, the outline from 1050px, nothing on a
- * phone), and the card. The columns go by the frame's width alone, so the card's corner is in one place whatever shows:
- * the opening card, a step, Contents, Settings or a lesson on its way. The page is no wider than its side column and a
- * whole card, and centred in the frame's whole width (100vw), its scrollbar's too. The host's safe area (a phone's notch,
+/* The head over two columns: the rail (--side: from 600px, nothing on a phone), and the card. The columns go by the frame's
+ * width alone, so the card's corner is in one place whatever shows: the opening card, a step, Contents, Settings or a
+ * lesson on its way. The page is no wider than the rail and a whole card, and the card is in the middle of the frame's
+ * whole width (100vw), its scrollbar's too, as far as the rail has its room beside it. The host's safe area (a phone's notch,
  * or the chat's box over the page) pads it: lesson.js sets --safe-*. */
-.nb { --side: 0px; --aside: 0px; --col: calc(var(--aside) + var(--ds-card-max) + 2 * var(--ds-page)); position: relative; flex: 1; min-width: 0; max-width: var(--col); margin: 0 auto 0 max(0px, (100vw - var(--col)) / 2);
+.nb { --side: 0px; --aside: 0px; --col: calc(var(--aside) + var(--ds-card-max) + 2 * var(--ds-page)); position: relative; flex: 1; min-width: 0; max-width: var(--col); margin: 0 auto 0 max(0px, (100vw - var(--col) - var(--aside)) / 2);
   padding: calc(var(--ds-page) + var(--safe-top, 0px)) calc(var(--ds-page) + var(--safe-right, 0px)) calc(var(--ds-page) + var(--safe-bottom, 0px)) calc(var(--ds-page) + var(--safe-left, 0px)); }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: var(--ds-s4); }
 .cards, .panel { min-width: 0; align-self: start; }
@@ -296,7 +304,6 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .cols { grid-template-columns: var(--side) minmax(0, 1fr); column-gap: var(--ds-gap); }
   .cards, .panel { grid-area: 1 / 2; }
 }
-@media (min-width: 1050px) { .nb { --side: var(--ds-outline); } }
 /* Where the page scrolls in its own frame, a scrollbar that takes room (15px on Windows) comes with a step taller than the
  * frame and goes with a shorter one. The page leaves it that room either way, so nothing moves sideways: at its end is a
  * hidden box with a scrollbar of its own, as wide, less what the frame's takes while it shows. (What scrollbar-gutter keeps
@@ -355,41 +362,35 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   border-image: linear-gradient(to top, var(--ds-hair) var(--ds-line), var(--ds-surface) 0) fill 0 / 0 / 0 100vw; }
 
 /* ---- The steps down the side -------------------------------------------------------------------------------------- */
-/* A button a step: its number or its sign, its name, what it is for, and how it went (lesson.js, stepButton). From 600px it is
- * the rail (data-outline="strip"): the numbers, each with its mark beside it, under the tool that opens Contents. From
- * 1050px it is the outline ("side"), with the names, which folds to the rail and opens again by the tool, in the same
- * place both ways: folded, the rail stands at the end of the outline's column, by the card, which stays where it is. It
- * never scrolls in itself: where there are more steps than have room, the ones around the step you are on show, and a
- * button at each end cut short says how many more there are (.more; lesson.js, fitSteps). Where the page scrolls, it stays
- * in view beside the card; when something over the view changes height, the browser holds the page still by a card, not by
- * the steps (overflow-anchor). */
+/* A button a step: its number or its sign, how it went, its name and what it is for (lesson.js, stepButton). From 600px the
+ * numbers and the marks stand beside the card, under the tool that opens the names: the rail. The names come out to their
+ * right, over the lesson (data-outline="over"): the box gets wider and has a ground, 8px round it, and no number, mark or
+ * thing under it moves. So a row is as tall as a name over a summary either way. It never scrolls in itself: where there are
+ * more steps than have room, the ones around the step you are on show, and a button at each end cut short says how many
+ * more there are (.more; lesson.js, fitSteps). Where the page scrolls, it stays in view beside the card; when something over
+ * the view changes height, the browser holds the page still by a card, not by the steps (overflow-anchor). */
 .ol-cell { display: none; min-width: 0; overflow-anchor: none; }
 .nb[data-outline] .ol-cell { display: block; }
-.ol-box { border-radius: var(--ds-r-md); background: var(--ds-card); }
+.ol-box { --n: calc(var(--ds-rail) - var(--ds-s2) - var(--ds-mark-rail)); position: relative; width: var(--ds-rail); border-radius: var(--ds-r-md); background: var(--ds-card); }
 :root:not([data-display="inline"]) .ol-box { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
-.nb[data-outline="strip"] .ol-box { --n: calc(var(--ds-rail) - var(--ds-s2) - var(--ds-mark-rail)); width: var(--ds-rail); margin-left: auto; }
-@media (min-width: 1050px) { .nb[data-outline="strip"] .ol-box { margin-right: calc(var(--ds-tap) / 2 + var(--ds-s2) + var(--n) / 2 - var(--ds-rail)); } }
-.ol-head { display: flex; align-items: center; margin-bottom: var(--ds-s1); }
-.ol-title { flex: 1; margin: 0; padding-left: var(--ds-s3); }
-.nb[data-outline="strip"] .ol-title { display: none; }
-.nb[data-outline="strip"] .map-btn { grid-template-columns: var(--n); width: 100%; padding-left: var(--ds-s2); }
-/* What it opened is all there to see, so the tool that folds it is lit under the pointer alone. */
-.nb[data-outline="side"] .map-btn:not(:hover, :active) { background: none; color: var(--ds-text-2); }
+.map-btn { display: grid; grid-template-columns: var(--n); width: 100%; margin-bottom: var(--ds-s1); padding-left: var(--ds-s2); }
 .chips { padding: 0; list-style: none; }
-.chip, .ol-box .more { --row: var(--ds-cap-row); position: relative; display: grid; align-items: center; width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
+.chip, .ol-box .more { --row: var(--ds-cap-row); position: relative; display: grid; grid-template-columns: var(--n) var(--ds-mark-rail); align-items: center; align-content: center; width: 100%; min-height: calc(2 * var(--ds-cap-row) + var(--ds-s1)); padding-left: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
+.chip > * { grid-row: 1 / span 2; }
 .chip .o { display: none; }
-.nb[data-outline="strip"] .ol-box :is(.chip, .more) { grid-template-columns: var(--n) var(--ds-mark-rail); padding-left: var(--ds-s2); }
-.nb[data-outline="strip"] .ol-box :is(.n, .due) { justify-self: center; }
-.nb[data-outline="strip"] .ol-box :is(.t, .s) { display: none; }
-.nb[data-outline="strip"] .chip .disc { --size: var(--ds-mark-rail); }
-.nb[data-outline="side"] .ol-box :is(.chip, .more) { grid-template-columns: var(--ds-num) minmax(0, 1fr) var(--ds-mark); align-content: center; column-gap: var(--ds-s2); padding: var(--ds-s2) var(--ds-s2) var(--ds-s2) var(--ds-s3); }
-.nb[data-outline="side"] .chip { min-height: calc(2 * var(--ds-cap-row) + 2 * var(--ds-s2)); }
-.nb[data-outline="side"] .chip .t { font-weight: var(--ds-strong); color: var(--ds-text); }
-.nb[data-outline="side"] .chip .s { grid-area: 2 / 2; }
-.nb[data-outline="side"] .chip .disc { grid-area: 1 / 3 / span 2; align-self: start; }
-.nb[data-outline="side"] .chip .due { display: none; }
-.nb[data-outline="side"] .chip[aria-current="step"] { background-color: var(--ds-fill); }
-.nb[data-outline="strip"] .chip[aria-current="step"] .n { font-weight: var(--ds-strong); color: var(--ds-text); }
+.ol-box :is(.n, .due) { grid-column: 1; justify-self: center; }
+.ol-box .n { justify-self: end; min-width: calc(var(--n) - 2 * var(--ds-s1)); margin-inline-end: var(--ds-s1); text-align: center; } /* in the middle; one of two digits goes out to the left, off its mark */
+.ol-box :is(.disc, .due) { --size: var(--ds-mark-rail); grid-column: 2; }
+.ol-box :is(.t, .s) { display: none; }
+.chip[aria-current="step"] .n { font-weight: var(--ds-strong); color: var(--ds-text); }
+.nb[data-outline="over"] .ol-box { z-index: 5; width: var(--ds-outline); background: none; }
+.nb[data-outline="over"] .ol-box::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-s2)); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-surface); box-shadow: var(--ds-lift); animation: fade-in var(--ds-dur-1) var(--ds-ease); }
+.nb[data-outline="over"] .map-btn { width: var(--ds-rail); }
+.nb[data-outline="over"] .ol-box :is(.chip, .more) { grid-template-columns: var(--n) var(--ds-mark-rail) minmax(0, 1fr); padding-right: var(--ds-s2); }
+.nb[data-outline="over"] .ol-box :is(.t, .s) { display: block; grid-column: 3; margin-left: var(--ds-s2); animation: fade-in var(--ds-dur-1) var(--ds-ease); }
+.nb[data-outline="over"] .chip .t { font-weight: var(--ds-strong); color: var(--ds-text); }
+.nb[data-outline="over"] .chip:has(.s) .t { grid-row: 1; }
+.nb[data-outline="over"] .chip .s { grid-row: 2; }
 
 /* ---- Contents and Settings, in the card's place --------------------------------------------------------------------- */
 /* One at a time, each a card with its heading and a main button that goes back to the step. */
@@ -504,9 +505,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
  * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
  * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
- * so its rule is the edge of what scrolls. */
+ * and the rule over it, from edge to edge of the card, is the edge of what scrolls. */
 :root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
-.acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); background: var(--ds-surface); }
+.acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); border-top: var(--ds-line) solid var(--ds-hair); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
 /* Why the main button is off, beside it; on a phone it has a line of its own over the buttons. */
 .why-off { flex: 1; text-align: right; }
@@ -520,7 +521,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media not all and (min-width: 600px) { .acts .sec:has(> .sure), .sure { flex: 1 0 100%; } .sure .seg-group { flex: 1 0 auto; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
- * under the card, its words on the card's text edge. An outline open beside the card shows what is next itself. */
+ * under the card, its words on the card's text edge. */
 .next { display: flex; align-items: center; gap: var(--ds-s2); max-width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .next b { min-width: 0; color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next .num { font-variant-numeric: tabular-nums; }
@@ -528,7 +529,6 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media (hover: hover) { .next:hover b { text-decoration: underline; text-underline-offset: var(--ds-s1); } }
 .steps + .next { --in: calc(var(--ds-pad) + var(--ds-line)); max-width: calc(100% - 2 * var(--in)); margin: calc(var(--ds-s3) - (var(--ds-tap) - var(--ds-cap-row)) / 2) var(--in) 0; background-color: var(--ds-behind); }
 .acts > .next { flex: 1 1 0; min-width: 0; max-width: max-content; margin-block: calc((var(--ds-tap-main) - var(--ds-tap)) / 2); }
-.nb[data-outline="side"] .next { display: none; }
 
 /* ---- Notes with a rule ------------------------------------------------------------------------------------------ */
 /* The rule in the margin says "this one", 12px left of the text, which keeps the card's text edge: the result of a
@@ -575,6 +575,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
 .ask-list .btn-row > .ic { color: var(--ds-text-2); }
 @media (forced-colors: active) { .ask-list .btn-row > .ic { color: inherit; } } /* a drawing keeps a colour of its own there */
+/* On a page of its own each question has Copy beside it (lesson.js). */
+.ask-row { display: flex; align-items: center; margin-inline: calc(-1 * var(--ds-s3)); border-bottom: var(--ds-line) solid var(--ds-hair); }
+.ask-list .eyebrow + .ask-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .ask-row > .btn-row { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 
@@ -603,8 +607,28 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .opt:has(input:checked)::before, :is(.answers > *, .typed):is(.right, .wrong, .unsure)::before { content: ''; position: absolute; inset-block: 0; left: 0; border-left: var(--ds-rule) solid var(--of, var(--ds-text)); }
 .opt:has(input:checked) .key:not(:has(.disc)) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
 .answers .key:has(.disc) { border: 0; background: none; }
+/* With nothing said under the answers yet, the foot's rule ends the list too: one line, not two close together. */
+.body:has(+ .band[hidden] + .foot:empty) .answers > :last-child { border-bottom-color: transparent; }
 /* What a row says of itself once the answer is shown. */
 .answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
+
+/* What a question shows with its words, a drawing or a photo: over them, low enough that both fit a phone, and beside them
+ * in the widest frames, but for a drawing more than twice as wide as high (.wide). Where the page scrolls in its frame it
+ * stays in view while the student answers (but for a phone's keyboard), with the plain ground behind it once something goes
+ * by under it (.stuck, from lesson.js), and what comes into view comes to rest under it (--over is what it covers). */
+.with-look { --look: var(--ds-look); --over: calc(var(--ds-look) + var(--ds-s2)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s4); margin-top: var(--ds-s2); }
+.earlier { --look: var(--ds-look); }
+:is(.look, .earlier) .ruler span { height: var(--look); }
+:is(.look, .earlier) .photo img { max-width: calc(var(--look) * var(--photo-shape, 9)); max-height: var(--look); }
+:root:not([data-display="inline"]) .nb:not(.low) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
+:root:not([data-display="inline"]) .with-look > :last-child * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--over) + var(--ds-s2)); }
+.look.stuck { background: var(--ds-surface); }
+@media (min-width: 1050px) {
+  .with-look:not(.wide) { --look: var(--ds-picture); --over: 0px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  :root:not([data-display="inline"]) .with-look:not(.wide) > .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); margin-inline: 0; padding: 0; }
+}
+.earlier li > .look-back { margin-block: var(--ds-s2); }
+.foot > .earlier { margin-top: var(--ds-s3); }
 
 /* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be
  * pressed, until there is another try. */
@@ -630,6 +654,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .pick > .none { color: var(--ds-text-2); }
 .pick > .verdict { display: contents; }
 .pick .disc { margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
+.pick .verdict > .ic { margin-block: calc((var(--row) - var(--ds-icon)) / 2); color: var(--ds-help); } /* filled in by the hint */
 .pick .tag { align-self: center; margin-block: var(--ds-s1); }
 
 /* An answer to type. Checked, its mark stands in the end of its box. A number's unit comes after the box while that leaves
@@ -656,13 +681,17 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ruler span { display: inline-block; height: var(--ds-picture); white-space: nowrap; }
 .ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
 .doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
-.doodle .line { fill: none; stroke: var(--ds-text); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.doodle { --ink: var(--ds-text); --soft: var(--graphite); }
+.doodle .line { fill: none; stroke: var(--ink); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .doodle .line.again { stroke-width: var(--ds-line); opacity: .45; }
-.doodle .thin .line { stroke: var(--graphite); stroke-width: var(--ds-line); }
+.doodle .thin .line { stroke: var(--soft); stroke-width: var(--ds-line); }
 .doodle .dashed .line { stroke-dasharray: var(--ds-s2) var(--ds-s1); }
-.doodle .fill.solid { fill: var(--ds-text); }
+.doodle .fill.solid { fill: var(--ink); }
+/* The paper under a shape that stands on solid ink, 3px round it (doodle.js). */
+.doodle .patch { fill: var(--ds-surface); stroke: var(--ds-surface); stroke-width: var(--ds-s2); stroke-linecap: round; stroke-linejoin: round; }
+.doodle .patch.open { fill: none; }
 .doodle .hatch-line { stroke: var(--graphite); stroke-width: var(--ds-line); opacity: .7; }
-.doodle :is(.shape, .label) { transition: opacity var(--ds-dur-1) var(--ds-ease); }
+.doodle :is(.line, .fill) { transition: opacity var(--ds-dur-1) var(--ds-ease), stroke var(--ds-dur-1) var(--ds-ease), fill var(--ds-dur-1) var(--ds-ease); }
 .doodle .lit .line { stroke: var(--lit); stroke-width: var(--ds-rule); }
 .doodle .lit .line.again { stroke-width: var(--ds-line); }
 .doodle .lit .fill.solid { fill: var(--lit); }
@@ -673,10 +702,21 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .doodle .label.lit .leader { stroke: var(--lit-text); }
 .doodle .badge { fill: var(--ds-surface); stroke: var(--ds-control); stroke-width: var(--ds-line); }
 .doodle .numbered text { font-weight: var(--ds-strong); }
-.drawing.dim .shape:not(.lit) { opacity: .55; }
+/* A shape that steps back is paler, not see-through: what a filled one covers stays covered. */
+.drawing.dim .shape:not(.lit) { --ink: color-mix(in srgb, var(--ds-text) 55%, var(--ds-surface)); --soft: color-mix(in srgb, var(--graphite) 55%, var(--ds-surface)); }
+.drawing.dim .shape:not(.lit) .fill:not(.solid) { opacity: .55; }
 .drawing.dim .label:not(.lit) text { fill: var(--ds-text-2); }
 /* What to notice in a drawing or a note's photo, under it, read as the lesson's own text. */
 .figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
+/* In the widest frames the words are beside it, unless it is a drawing that needs the width (diagramBlock in lesson.js). */
+@media (min-width: 1050px) {
+  .beside { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  .beside figcaption { margin-top: 0; }
+  .body > .photo.figure { float: left; width: 50%; margin: 0 var(--ds-s5) var(--ds-s3) 0; }
+  .body > .photo.figure ~ p, .body:has(> .photo.figure) ~ .foot > .cites { display: flow-root; }
+  .body > .photo.figure + p { margin-top: 0; }
+  .body > .left-out:has(+ .photo.figure) { margin-bottom: var(--ds-s4); }
+}
 
 /* ---- Steps to follow, and stages in order ------------------------------------------------------------------------- */
 /* The drawing, then the list, a row each: the one in play, or pressed, has the rule, and lights its parts. */
@@ -708,12 +748,17 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
      count they type. */
   .low .steps-body:has(.try-it input:focus) > .steps-rig { position: static; }
+  /* In a view as low as this (400% zoom) the model and the buttons would leave no room for the steps' words. */
+  .lowest .steps-body > .steps-rig { position: static; }
+  .lowest .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the head. */
   .steps-walk .steps-rig { margin-top: var(--ds-s2); }
   .steps-walk .rig-acts { margin-block: var(--ds-s2) var(--ds-s3); }
   .steps-walk:has(.steps-rig) * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
+  /* The card's buttons go with the step in play there too, under what it says and shows, on its words' edge. */
+  .step-list .acts { margin: var(--ds-s2) 0 var(--ds-s5) calc(var(--ds-num) + var(--ds-s3)); padding: 0; border: 0; }
 }
 @media (min-width: 600px) {
   .steps-body { column-gap: var(--ds-s5); }
@@ -830,10 +875,10 @@ tbody th { font-weight: var(--ds-strong); }
 
 /* ---- The run of an algorithm ---------------------------------------------------------------------------------------- */
 /* A figure: the bars, what this move does as their caption, and a key to their colours; then how far the run is, with a
- * way back. The pseudocode is under them, or beside them in the widest frames. Practice comes last, right above the band
+ * way back. The pseudocode is under them, or beside them in the widest frames while it is open. Practice comes last, right above the band
  * and the card's foot, as any question does. The pivot wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: var(--ds-s4) var(--ds-s5); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1050px) { .algo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+@media (min-width: 1050px) { .algo:has(.algo-lines[open]) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
 .bars { isolation: isolate; margin-top: var(--ds-s5); display: flex; align-items: flex-end; gap: var(--ds-s1); height: var(--ds-bars); border-bottom: var(--ds-line) solid var(--ds-text-2); scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s5)); }
 @media not all and (min-width: 600px) { .bars { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s5)); } }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
@@ -862,6 +907,15 @@ tbody th { font-weight: var(--ds-strong); }
  * unseen), so nothing under them moves from move to move. */
 .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
+/* The new list of a merge, a box under each bar it goes back to, in a row that keeps its place all through the run. */
+.merged { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s1)); }
+/* No bar of a merge has a tag over it, so its bars need no room for one. */
+.bars:has(+ .merged) { margin-top: var(--ds-s2); }
+.merged > div { display: flex; gap: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); text-align: center; }
+.merged span { flex: 1; min-width: 0; min-height: calc(var(--ds-cap-row) + 2 * var(--ds-line)); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-sm); }
+.merged .off { border-color: transparent; }
+.merged.idle { visibility: hidden; } /* before the first merge and after the last */
+.merged + .algo-caption { margin-top: var(--ds-s2); }
 .algo-caption, .algo-tally, .rig-caption, .roomy { display: grid; }
 :is(.algo-caption, .algo-tally, .rig-caption, .roomy) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }
@@ -894,13 +948,10 @@ tbody th { font-weight: var(--ds-strong); }
 .pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); }
 .pseudo code { flex: 1; min-width: 0; padding: 0; background: none; line-height: inherit; white-space: pre-wrap; padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
 .pseudo li.on code { font-weight: var(--ds-strong); }
-/* Under 1050px, folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
-@media (min-width: 1050px) { .algo-lines { display: none; } }
-@media not all and (min-width: 1050px) {
-  .algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
-}
+/* Folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
+.algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
 /* What the run needs less often, folded, and the way to the practice and back. */
 .algo-folds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s5); }
 .algo-folds details { min-width: 0; }
@@ -912,6 +963,7 @@ tbody th { font-weight: var(--ds-strong); }
  * heading until it is opened, and how fast the algorithm is comes after More controls, once that is open. */
 @media not all and (min-width: 600px) {
   .algo-main { display: flex; flex-direction: column; }
+  .bars:has(+ .merged) { height: calc(var(--ds-bars) - var(--ds-s5)); }
   .algo-key { order: -1; margin-top: 0; }
   .algo-code:has(.algo-lines:not([open])) .pseudo { display: none; }
   .algo-folds { column-gap: var(--ds-s4); }
@@ -923,16 +975,26 @@ tbody th { font-weight: var(--ds-strong); }
 .cell:has(> .body > .algo-practice[hidden]) > .band { display: none; }
 
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
-/* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts' colours (a
- * step that lights some parts dims the rest there too). Under it, the time in the move with the speed, and a pose back or
- * on. The drawing keeps a picture's shape, wider than it is tall, and in the chat it is kept short, so that it is seen
- * with the button that plays it. Beside the steps it is square; over them, on a phone, low and wide. */
+/* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts that have
+ * no name in the picture (a step that lights some parts dims the rest there too). Under it, the time in the move with the
+ * speed, and a pose back or on. The drawing keeps a picture's shape, wider than it is tall, and in the chat it is kept
+ * short, so that it is seen with the button that plays it. Beside the steps it is square; over them, on a phone, low and wide. */
 .rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-fill); }
 @media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
 @media not all and (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
 .rig-stage > .caption { position: absolute; bottom: var(--ds-s1); pointer-events: none; }
+/* The parts' names, on them, or on the ground beside them with a line and a dot where it starts (rigview.js). The line has
+ * the ground's colour on both sides, so that it shows where it goes over other parts. A name on a part has the colour that
+ * reads there. */
+.rig-names { position: absolute; inset: 0; pointer-events: none; }
+.rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text-2); stroke-width: var(--ds-line); }
+.rig-lines path:first-child { stroke: var(--ds-fill); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
+.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text-2); stroke: var(--ds-fill); }
+.rig-name { position: absolute; top: 0; left: 0; white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
+.rig-name.shaded { border-radius: var(--ds-r-sm); background: var(--shade); outline: var(--ds-s1) solid var(--shade); }
+.rig-name.dim { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }
 .rig-key { margin-top: var(--ds-s2); }
@@ -1096,6 +1158,13 @@ progress { width: 100%; }
   /* A name on two lines starts level with a name on one, across from it. */
   .many .plan .btn-row { padding-block: max(var(--ds-s1), (var(--ds-tap) - var(--ds-body-row)) / 2); }
 }
+/* In the widest frames any number of steps has room beside the photo: up to nine in one column, more in two. */
+@media (min-width: 1050px) {
+  .opening .many > .photo { float: right; display: block; width: var(--ds-photo); margin: 0 0 var(--ds-s4) var(--ds-s5); }
+  .opening .many > .photo > figcaption { margin-top: var(--ds-s2); }
+  .opening .many > .photo + .way { display: flow-root; margin-top: 0; }
+  .many > .photo:not([hidden]) + .way .plan:not(:has(> :nth-child(10))) { columns: 1; }
+}
 /* A step's row: its number level with the first line of its name, which shows whole. */
 .plan .btn-row { display: grid; grid-template-columns: var(--ds-num) minmax(0, 1fr) auto; align-items: start; align-content: center; gap: 0 var(--ds-s2); padding-block: var(--ds-s1); }
 .plan-h { margin: 0; }
@@ -1215,10 +1284,10 @@ progress { width: 100%; }
   <!-- A request to change the view the host turned down: lesson.js puts this under the button that asked. -->
   <p class="mode-note" id="mode-note" hidden></p>
   <div class="cols" id="cols">
-    <!-- The steps down the side, from 600px: the rail, or the outline with their names. -->
+    <!-- The steps down the side, from 600px: the rail, whose names come out over the lesson. -->
     <nav class="ol-cell" id="outline" aria-label="Steps">
       <div class="ol-box" id="ol-box">
-        <div class="ol-head"><span class="eyebrow ol-title" aria-hidden="true">Contents</span><button class="btn-tool map-btn" id="map-btn" type="button" aria-label="Contents" aria-expanded="false"></button></div>
+        <button class="btn-tool map-btn" id="map-btn" type="button" aria-label="Contents" aria-expanded="false" aria-controls="chips"></button>
         <!-- Where there is no room for every step: how many more there are above and below. By keyboard, the arrows on a
              step bring those in, so these are no Tab stops. -->
         <button class="more" id="more-up" type="button" tabindex="-1" hidden><span class="n">+0</span><span class="t">more</span></button>

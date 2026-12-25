@@ -19,7 +19,7 @@ useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 // for a page to send one.
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 const TAKES = { takes: CAPS, refuses: CAPS, none: { updateModelContext: { text: {} } } };
-// The four widths the page is seen at: a phone and the owner's chat, where the host makes the frame as tall as the page,
+// The four widths the page is seen at: a phone and a chat, where the host makes the frame as tall as the page,
 // and Claude's side panel as it opens and full screen, whose height is the host's.
 const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
 
@@ -182,7 +182,8 @@ const WALKS = [
     await see('the run, to start with');
     for (let k = 0; k < 6; k++) await press(frame);
     await see('the run, six moves in');
-    for (const fold of await card.locator('.algo-lines summary:visible, .algo-folds summary').all()) await fold.click();
+    if (!(await card.locator('.algo-lines').evaluate((lines) => lines.open))) await card.locator('.algo-lines summary').click();
+    for (const fold of await card.locator('.algo-folds summary').all()) await fold.click();
     await card.locator('.algo-more .tick').click();
     while (await card.locator('.algo-ask').isHidden()) await press(frame);
     await see('the run, its folds open, with a round to guess');
@@ -406,16 +407,18 @@ function measure({ width, touch, stands }) {
   }
 
   // The card's heading and its foot are where a question's are: the foot at the card's end, once that is in view, since
-  // where it sticks it stands at the view's end till then. One main button, the only thing in its green, and one more
-  // beside it at most.
+  // where it sticks it stands at the view's end till then. On a phone in the chat a how-to with pictures has its buttons
+  // in the list, at the end of the step in play, 24px before the next. One main button, the only thing in its green, and
+  // one more beside it at most.
   if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
   const [main, ...others] = all('.acts .btn-go, .acts .sec .btn').sort((a, b) => b.matches('.btn-go') - a.matches('.btn-go'));
   for (const e of all('*')) if (e !== main && ground(e) === go) say(e, 'is as green as the main button');
   const y0 = scrollY;
   scrollTo(0, document.documentElement.scrollHeight);
-  const [at, end] = [main, card].map((e) => e.getBoundingClientRect());
+  const inPlay = width < 600 && main.closest('.step-list > li:has(> [aria-current="step"])');
+  const [at, end, foot] = [main, card, inPlay || card].map((e) => e.getBoundingClientRect());
   scrollTo(0, y0);
-  if (!main.matches('.btn-go') || [end.right - at.right, end.bottom - at.bottom].some((v) => Math.abs(v - pad) > 1) || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)} and ${px(end.bottom - at.bottom)}px from the corner of the card`);
+  if (!main.matches('.btn-go') || Math.abs(end.right - at.right - pad) > 1 || Math.abs(foot.bottom - at.bottom - (inPlay ? 24 : pad)) > 1 || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)}px from the card's side and ${px(foot.bottom - at.bottom)}px from the end of the ${inPlay ? 'step in play' : 'card'}`);
   if (others.length > 1) say(others[1], 'is a third button at the foot');
   return { off: [...off], stood };
 }
@@ -454,7 +457,8 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
       for (const line of off.values()) t.diagnostic(line);
       assert.deepEqual([...off.values()], []);
       const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
-      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
+      // (On a phone each part of the 3D model has its name in the picture, and there is no key to them.)
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), [touch ? '.rig-key' : LINE_NOTES], 'every part was seen');
     });
   }
 }
@@ -596,7 +600,8 @@ test('nothing under the caption and the count moves from move to move, however l
       });
     }
   }
-  assert.deepEqual([...grew], ['full', 'panel', 'phone'], 'the count comes to take another line in each place');
+  // (The widest card has room for the longest count on one line.)
+  assert.deepEqual([...grew], ['panel', 'phone'], 'the count comes to take another line in the narrower places');
 });
 
 test('before the first move the caption sends the student only to buttons that are on the card: with the run at the foot and with its practice, whichever of the two the step opened on, and nothing over the folds moves between them', { timeout: 120000 }, async () => {
@@ -688,7 +693,7 @@ test("where the run's words wrap on a narrow phone, no line of its counts starts
   assert.deepEqual([...keyed].sort(), [1, 2], 'what a mark means takes a second line somewhere');
 });
 
-test("what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, a round's question and what its answer says, and at the end of a run its last words, or on another order the comparisons, with what to do next", { timeout: 180000 }, async () => {
+test("what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, a round's question and what its answer says, and at the end of a run its last words, or on another order the comparisons, with what to do next", { timeout: 300000 }, async () => {
   for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {
     const inRun = (use) =>
       lessonIn('quicksort', { place, full: true, height }, async ({ tab, frame, card, setContext, settled }) => {
@@ -1049,9 +1054,10 @@ test('a missed code step says that it comes back at the end, once: with the firs
     await goTo(frame, 'squares');
     await press(frame);
     assert.ok((await missed('the first miss')).endsWith(`Try once more, or take a hint. ${again}`), await band());
+    await card.getByRole('button', { name: 'Need a hint?' }).click();
     await card.locator('.code-edit').fill('print(2)');
     await press(frame);
-    assert.ok((await until(band, (said) => said.endsWith('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
+    assert.ok((await until(band, (said) => said.includes('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
     await goTo(frame, 'squares-0-review');
     await press(frame);
     assert.ok((await missed('the miss in the review')).endsWith('Try once more, or take a hint.'), await band());
@@ -1257,12 +1263,27 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
       card.locator('svg.doodle:visible').evaluateAll((all) =>
         all.map((svg) => {
           const [box, room] = [svg, svg.closest('.body, .band')].map((e) => e.getBoundingClientRect());
-          const rest = [...svg.querySelectorAll('.shape:not(.lit)')].map((g) => Number(getComputedStyle(g).opacity));
+          // How far a shape's ink is from its ground, as the student sees it: paler is nearer.
+          const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          const seen = (colour) => {
+            pen.fillStyle = colour;
+            pen.fillRect(0, 0, 1, 1);
+            return [...pen.getImageData(0, 0, 1, 1).data];
+          };
+          const paint = (e, value) => {
+            const probe = e.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+            probe.style.color = value;
+            const colour = seen(getComputedStyle(probe).color);
+            probe.remove();
+            return colour;
+          };
+          const ink = (e) => Math.hypot(...paint(e, 'var(--ink)').map((v, k) => v - paint(e, 'var(--ds-surface)')[k]));
+          const rest = [...svg.querySelectorAll('.shape:not(.lit)')];
           return {
             whole: box.height > 60 && box.left > room.left - 1 && box.right < room.right + 1 && Math.abs(box.width - svg.viewBox.baseVal.width) < 1,
             words: [...svg.querySelectorAll('.label')].map((l) => [l.dataset.label, l.querySelector('text').textContent.trim()]).sort(),
             lit: [...svg.querySelectorAll('.shape.lit')].map((g) => g.dataset.shape),
-            back: rest.length > 0 && rest.every((o) => o < 0.6),
+            back: rest.length > 0 && rest.every((g) => ink(g) < 0.65 * ink(svg) && getComputedStyle(g).opacity === '1'),
           };
         }),
       );

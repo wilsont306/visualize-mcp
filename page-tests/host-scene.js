@@ -1,7 +1,7 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
 // src/pictures: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
-// cone, whose last step does. SHOTS=docs/screenshots saves what a student sees of them.
+// cone, whose last step does. SHOTS=/tmp/shots saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -203,6 +203,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
+    await new Promise((done) => setTimeout(done, 450)); // a press of its own, not the second of two
     const next = await primary(frame).evaluate((go) => {
       go.click();
       return go.querySelector('.go-label').textContent;
@@ -648,24 +649,37 @@ test('an answer that is left before its proof counts as it was given, says nothi
   });
 });
 
-test('Settings and Contents, opened before the proof, leave the picture as it was: nothing says yet how the answer went, and the way to the proof goes on', { timeout: 60000 }, async () => {
-  await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
-    const { stages } = PICTURES.lock;
-    await answered(frame);
-    const before = await marks(frame);
-    const stood = await look(frame);
-    for (const button of ['#settings-btn', '#map-btn']) {
-      await frame.locator(button).click();
-      await until(() => now(frame).isVisible(), (seen) => !seen, `${button} to take the card's place`);
-      assert.deepEqual(await marks(frame), before, `${button}: nothing is marked`);
-      await tab.keyboard.press('Escape');
-      assert.deepEqual(await at(frame, 0), stood, `${button}: the card is as it was`);
-    }
-    await press(frame);
-    const proved = await at(frame, 1);
-    assert.deepEqual([proved.told, proved.said.length], [stages[0].then, 1]);
+// On a phone Contents takes the card's place, as Settings does; where the rail stands, the steps' names lie over the card.
+for (const width of [717, 390]) {
+  test(`Settings and the list of steps, opened before the proof, leave the picture as it was: nothing says yet how the answer went, and the way to the proof goes on: ${width}px`, { timeout: 60000 }, async () => {
+    await lessonIn({ width, blocks: [block('lock')] }, async ({ tab, frame }) => {
+      const { stages } = PICTURES.lock;
+      await answered(frame);
+      const before = await marks(frame);
+      const stood = await look(frame);
+      for (const [button, over] of [['#settings-btn', false], width < 600 ? ['#segs', false] : ['#map-btn', true]]) {
+        await frame.locator(button).click();
+        if (over) {
+          await until(() => frame.locator('#nb').getAttribute('data-outline'), (outline) => outline === 'over', 'the names to come out');
+          const above = await frame.evaluate(() => [...document.querySelectorAll('.step[data-state="now"] .scene-name, .step[data-state="now"] .scene-sides')].filter((name) => {
+            const [r, list] = [name, document.querySelector('#chips')].map((e) => e.getBoundingClientRect());
+            const x = r.left + 4;
+            const y = r.top + r.height / 2;
+            return x > list.left && x < list.right - 8 && y > list.top && y < list.bottom && name.contains(document.elementFromPoint(x, y));
+          }).map((name) => name.textContent));
+          assert.deepEqual(above, [], 'nothing of the picture stands over the list');
+          assert.deepEqual(await look(frame), stood, 'the card under the names is as it was');
+        } else await until(() => now(frame).isVisible(), (seen) => !seen, `${button} to take the card's place`);
+        assert.deepEqual(await marks(frame), before, `${button}: nothing is marked`);
+        await tab.keyboard.press('Escape');
+        assert.deepEqual(await at(frame, 0), stood, `${button}: the card is as it was`);
+      }
+      await press(frame);
+      const proved = await at(frame, 1);
+      assert.deepEqual([proved.told, proved.said.length], [stages[0].then, 1]);
+    });
   });
-});
+}
 
 test('Settings, opened while the page turns into the 3D that is itself the proof: how the answer went is said once the card is back', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('roman-bath')] }, async ({ tab, frame }) => {
@@ -1944,7 +1958,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
       await draws(frame, false);
       await press(frame);
       await fault(n, what);
-      const { answers, said: comments } = await look(frame);
+      const { answers, said: comments } = await until(() => look(frame), (card) => card.said.length, `${what}: the verdict to have faded in`);
       assert.deepEqual({ answers, said: comments }, verdict, what);
       await tab.emulateMedia({ reducedMotion: 'reduce' });
       await draws(frame, true);

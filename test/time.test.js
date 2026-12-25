@@ -1,0 +1,110 @@
+// How long a lesson takes: reckoned once (src/lesson/time.js), for the page and for what teach tells the model.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { createLearn } from '../src/learn.js';
+import { hostedStore } from '../src/store.js';
+import { secondsOf, minutesSaid, timeNote } from '../src/lesson/time.js';
+
+const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
+const QUICK = await load('quicksort');
+const PY = await load('python-basics');
+
+const server = await createLearn(hostedStore(), { page: () => '<html data-modes="inline fullscreen">', fetch: async () => { throw new Error('no network'); } })();
+const [a, b] = InMemoryTransport.createLinkedPair();
+const client = new Client({ name: 'time-test', version: '0' });
+await Promise.all([server.connect(a), client.connect(b)]);
+const call = async (name, args) => {
+  const r = await client.callTool({ name, arguments: args });
+  return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
+};
+
+// Slow walks through the page with a stopwatch: every word that shows read once at 180 a minute, each press, thought and
+// typed letter timed, with no answer missed and with every third one.
+test('the reckoning is near a slow walk through the lesson', () => {
+  for (const [name, { lesson }, clean, missing] of [['quicksort', QUICK, 12.2, 14.2], ['Python', PY, 18.5, 22.2]]) {
+    const minutes = secondsOf(lesson).all / 60;
+    assert.ok(minutes > clean * 0.9 && minutes < missing * 1.1, `${name}: ${minutes.toFixed(1)} min, walked in ${clean} to ${missing}`);
+  }
+});
+
+test('words count, wherever the student reads them, and a new case for the review counts in part', () => {
+  const lesson = (questions, text) => ({ goal: 'Say why ice floats.', blocks: [{ type: 'note', id: 'n', title: 'Ice', text }, { type: 'quiz', id: 'q', title: 'Ask', questions }] });
+  const q = { kind: 'choice', q: 'Why does ice float?', options: ['It is lighter', 'It is cold'], answer: 0, why: [null, 'Cold things sink too.'], because: 'It takes more room.' };
+  const words = (n) => Array(n).fill('word').join(' ');
+  const base = secondsOf(lesson([q], words(20))).all;
+  assert.equal(Math.round(secondsOf(lesson([q], words(200))).all - base), 60, '180 words more are a minute more');
+  assert.equal(Math.round(secondsOf(lesson([{ ...q, because: `${q.because} ${words(180)}` }], words(20))).all - base), 75, 'and a reason is read at once, and again after a miss');
+  const [review, whole] = [secondsOf(lesson([{ ...q, again: { ...q, q: words(184) } }], words(20))).all - base, secondsOf(lesson([{ ...q, q: words(184) }], words(20))).all - base];
+  assert.ok(review > 10 && review < whole / 3, `a case only a miss brings: ${review.toFixed(0)} s of ${whole.toFixed(0)}`);
+  // A question’s picture is looked at. The drawing it shows is no step of its own, and the page has taken it out before.
+  const drawing = { type: 'diagram', id: 'd', step: false, title: words(180), labels: [{ on: 'a', text: words(180) }] };
+  const looking = lesson([{ ...q, diagram: 'd' }], words(20));
+  const [given, onPage] = [secondsOf({ ...looking, blocks: [drawing, ...looking.blocks] }), secondsOf(looking)];
+  assert.deepEqual(given, onPage, 'the server and the page say the same');
+  assert.equal(given.steps.length, 2);
+  assert.ok(given.all - base > 4 && given.all - base < 8, `the picture: ${(given.all - base).toFixed(1)} s`);
+  // A text without spaces between its words counts by its characters.
+  assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
+});
+
+test('the same said in a language that puts no spaces between its words takes about as long', () => {
+  const q = { kind: 'choice', q: 'Why?', options: ['a', 'b'], answer: 0, why: [null, 'c'], because: 'So.' };
+  const lesson = (text) => ({ goal: 'g', blocks: [{ type: 'note', id: 'n', text: Array(20).fill(text).join(' ') }, { type: 'quiz', id: 'q', questions: [q] }] });
+  const [english, ...others] = [
+    'Plants make their own food. They take water in through their roots. They take air in through their leaves. Light from the sun gives them the push. That is how sugar is made in a leaf.',
+    'พืชสร้างอาหารของตัวเองได้ รากดูดน้ำจากดินขึ้นมา ใบรับอากาศเข้าไป แสงแดดให้พลังงานแก่ใบ แล้วใบก็สร้างน้ำตาลขึ้นมา',
+    'រុក្ខជាតិបង្កើតអាហារដោយខ្លួនឯង។ ឫសស្រូបទឹកពីដី។ ស្លឹកយកខ្យល់ចូល។ ពន្លឺព្រះអាទិត្យផ្តល់ថាមពល។ ដូច្នេះស្លឹកបង្កើតស្ករ។',
+  ].map((text) => secondsOf(lesson(text)).steps[0]);
+  for (const other of others) assert.ok(other > english * 0.6 && other < english * 1.5, `${other} seconds, and ${english} in English`);
+});
+
+test('a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it', async () => {
+  const picture = JSON.parse(await readFile(new URL('../src/pictures/lock.json', import.meta.url), 'utf8'));
+  const of = (block) => secondsOf({ goal: 'Say how a lock works.', blocks: [{ id: 'l', title: 'Lock', ...block }] }).steps[0];
+  const given = of({ type: 'scene', picture });
+  assert.equal(of({ type: 'quiz', questions: [{ kind: 'scene', q: picture.guess.q, options: picture.guess.options }], picture }), given);
+  assert.ok(given > 60 && given < 240, `${given.toFixed(0)} s`);
+  assert.ok(given - of({ type: 'scene', picture: { ...picture, stages: picture.stages.slice(1) } }) > 7, 'a step counts');
+});
+
+test('the time is said in steps that grow, never more than a tenth too short', () => {
+  assert.deepEqual([30, 150, 300, 600, 660, 661, 800, 1000, 1100].map(minutesSaid), [2, 3, 5, 10, 10, 12, 15, 20, 20]);
+  for (let s = 60; s < 7200; s += 7) assert.ok(minutesSaid(s) * 60 * 1.1 >= s, `${s} s`);
+});
+
+test('teach says when a lesson takes longer than about ten minutes, or than the student has, and where the time goes', async () => {
+  const taught = async (ex, minutes) => {
+    const { data, text } = await call('save_research', { ...ex.research, minutes });
+    assert.match(text, minutes < 8 ? /Keep it to 5 minutes\./ : /Keep it to about (ten minutes|fifteen minutes, since it covers what they gave you)\. In minutes: the opening/);
+    const r = await call('teach', { research: data.research, lesson: ex.lesson });
+    assert.equal(r.refused, false, r.text);
+    return r.text.split('\n').filter((l) => /^It takes about/.test(l));
+  };
+  assert.deepEqual(await taught(QUICK), [], 'one of about ten minutes passes without a word');
+  const [long, ...more] = await taught(PY);
+  assert.deepEqual(more, []);
+  assert.match(long, /^It takes about 20 min, more than the ten or so a lesson should take\. Unless they have begun, cut it and send it again: .* Most of the time goes to "practice" \(about 6 min\), "check" \(about 3 min\), "\w+" \(about 2 min\)\.$/);
+  // Both longer examples are for a student who has the time, and one on the student's own notes may take fifteen.
+  for (const ex of [PY, await load('balisong-y2k'), await load('photosynthesis-notes')]) assert.deepEqual(await taught(ex, ex.research.minutes), [], ex.lesson.topic);
+  const quarter = { ...PY.lesson, blocks: [...PY.lesson.blocks.slice(0, 9), PY.lesson.blocks.at(-1)] };
+  assert.ok(Math.abs(secondsOf(quarter).all / 60 - 14) < 1.5, `${secondsOf(quarter).all / 60}`);
+  assert.match(timeNote(quarter, { sources: [{ url: 'https://a.org' }] }), /more than the ten or so a lesson should take/);
+  assert.equal(timeNote(quarter, { sources: [{ type: 'notes', part: 'page 1' }] }), null);
+  const [short] = await taught(QUICK, 5);
+  assert.match(short, /^It takes about 12 min, more than the 5 they have\. /);
+  assert.equal(timeNote({ goal: 'x', blocks: PY.lesson.blocks.slice(0, 2) }), null);
+  // Two minutes, or one, can't hold the shortest of lessons, and nothing is left to cut there.
+  const { questions, ...quiz } = QUICK.lesson.blocks.find((b) => b.type === 'quiz');
+  const least = { goal: QUICK.lesson.goal, blocks: [QUICK.lesson.blocks.find((b) => b.type === 'note'), { ...quiz, questions: questions.slice(0, 1) }] };
+  for (const minutes of [1, 2, 3]) {
+    assert.equal(timeNote(least, { minutes }), null);
+    assert.match(timeNote(QUICK.lesson, { minutes }), new RegExp(`more than the ${minutes} they have\\. Unless they have begun, cut it`));
+  }
+});
+
+test('research_plan passes the few minutes a student has on to save_research, which takes a whole number of them', async () => {
+  assert.match((await call('research_plan', { topic: 'x', kind: 'concept', minutes: 5 })).text, /Give save_research "minutes": 5\./);
+  for (const minutes of [0, -1]) assert.match((await call('save_research', { ...QUICK.research, minutes })).text, /minutes: must be a whole number from 1/);
+});
