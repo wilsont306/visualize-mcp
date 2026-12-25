@@ -673,7 +673,15 @@ test('Settings, opened while the page turns into the 3D that is itself the proof
     await now(frame).locator('.opt').first().click();
     const before = await marks(frame);
     await checkAs(frame, 'Think so');
-    await frame.locator('#settings-btn').click();
+    // Pressed from inside the page: on a busy machine a press from out here can come when the change is over.
+    assert.equal(
+      await frame.evaluate(() => {
+        document.getElementById('settings-btn').click();
+        return document.querySelector('.step[data-state="now"] .scene').dataset.side ?? null;
+      }),
+      null,
+      'it is on its way',
+    );
     await until(() => frame.evaluate(() => document.querySelector('.step[data-state="now"] .scene').dataset.side), (side) => side === 'solid', 'the thing to stand in 3D');
     await steady(frame);
     assert.deepEqual(await marks(frame), before, 'nothing is marked yet');
@@ -752,7 +760,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       const settle = async (stage) => {
         await until(
           async () => {
-            await frames(1);
+            await frames(4); // all four are run; one at a time, a busy machine needs longer than this waits
             return scene.evaluate(({ dataset }) => [dataset.side, dataset.sharp, dataset.moving].join());
           },
           (state) => /^(page|solid),\d,$/.test(state) && state.includes(`,${stage},`),
