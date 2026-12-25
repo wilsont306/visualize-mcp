@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACROSS, DOWN } from '../site/hero/leaf.js';
-import { ATOMS, BADGE, CHARGES, FLAT, RADIUS, TILT, bond, charge, height, moments, plan, seen } from '../site/hero/plans/sn2.js';
+import { ATOMS, BADGE, CHARGES, FLAT, RADIUS, TILT, block, bond, charge, height, moments, plan, seen, under } from '../site/hero/plans/sn2.js';
 import scene from '../site/hero/scenes/sn2.js';
 import { parts } from '../site/hero/scenes/sn2-parts.js';
 import { FAR, reader } from '../site/hero/sheets.js';
@@ -152,6 +152,22 @@ for (const phone of [false, true]) {
       }
     }
     assert.deepEqual([...wrong], []);
+  });
+
+  test(`${where} what throws a shade stands clear of the edge of the light, or its shade would run on beyond it in streaks`, () => {
+    const [x0, z0, x1, z1] = L.bounds;
+    const { left, right, top, foot, dagger: [x, y] } = L.bracket;
+    const eye = before.C.clone().set(...reader(L.eye));
+    const [a, b, c, d] = block(L);
+    const thrown = [
+      ...[[left, top], [right, top], [left, foot], [right, foot], [x, y - 0.16], [x + 0.09, y]].map(([p, q]) => ['a bracket or the double dagger', seen(L, p, q, 0.08), 0.03]),
+      ...[before, halfway, after].flatMap((m) => ATOMS.map((what) => [`the disc under ${what}`, under(L, eye, m[what], RADIUS[what]), RADIUS[what]])),
+      ['the hill', { x: a, z: b }, 0], ['the hill', { x: c, z: d }, 0],
+    ];
+    for (const [what, at, r] of thrown) {
+      const room = Math.min(at.x - x0, at.z - z0, x1 - at.x, z1 - at.z) - r;
+      assert.ok(room > 0.35, `${what}: ${room.toFixed(2)}`); // so far from a thing the paper gets darker in the kit
+    }
   });
 
   test(`${where} the charge of the bromine hides nothing of the brackets and of the double dagger, from far or from near`, () => {
