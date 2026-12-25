@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson } from '../src/lesson/check.js';
-import { findPhotos, photoRefs, filePath } from '../src/media/commons.js';
+import { COMMONS, findPhotos, lookForPhotos, photoRefs, filePath } from '../src/media/commons.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 import { kvStore } from '../src/kv-store.js';
@@ -175,6 +175,30 @@ test('a busy Commons is asked once more after the time it says, for every photo 
   assert.equal(still.media.lesson.unchecked, true);
 });
 
+test('no question to Commons goes on past the time a call has, however many photos it looks for and after a wait too', async (t) => {
+  const { within, timeout } = COMMONS;
+  t.after(() => Object.assign(COMMONS, { within, timeout }));
+  Object.assign(COMMONS, { within: 1500, timeout: 400 });
+  const { lesson } = await example('balisong-y2k');
+  const steps = Array.from({ length: 8 }, (_, i) => ({ text: 'Open it.', image: { search: `move ${i}`, alt: 'x' } }));
+  const long = { ...lesson, image: { file: 'A.jpg', alt: 'x' }, blocks: [{ type: 'steps', id: 'how', items: steps }] };
+  const stub = busy(1, 0, { files: { 'A.jpg': {} }, searches: Object.fromEntries(steps.map((s, i) => [`move ${i}`, [{ name: `Move ${i}.jpg` }]])) });
+  // Each answer takes most of the time one question may.
+  const slow = (url, init) => new Promise((done, fail) => {
+    init.signal.addEventListener('abort', () => fail(init.signal.reason));
+    setTimeout(done, 300);
+  }).then(() => stub.fetch(url, init));
+  const began = Date.now();
+  const { media, problems, notes } = await findPhotos(long, { fetch: slow });
+  const took = Date.now() - began;
+  assert.ok(took < 1500 + 150, `${took} ms`);
+  assert.deepEqual(problems, []);
+  assert.equal(media.lesson.author, 'Jane & Co');
+  const left = notes.filter((n) => /the search on Wikimedia Commons failed \(.*\), so it is left out/.test(n));
+  assert.ok(left.length > 3 && Object.keys(media).length + left.length === 9, 'and each photo it had no time for is noted');
+  assert.match(left.at(-1), /no time was left to ask/);
+});
+
 test('a wait that would keep the student too long, or that Commons does not name, is not taken', async () => {
   const { lesson } = await example('balisong-y2k');
   for (const after of [60, null, 'soon']) {
@@ -193,13 +217,16 @@ test('a photo looked up a moment ago needs no second question, whatever store ke
   const one = { ...lesson, image: { file: 'Balisong closed.jpg', alt: 'A closed trainer', caption: 'Closed' } };
   const kv = new Map();
   const KV = { put: async (k, v) => void kv.set(k, v), get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null) };
-  for (const store of [hostedStore(), kvStore(KV)]) {
+  const onKV = kvStore(KV);
+  for (const store of [hostedStore(), onKV]) {
     const stub = commons({ files: { 'Balisong closed.jpg': {} } });
     const first = await findPhotos(one, { fetch: stub.fetch, store });
     const again = await findPhotos(one, { fetch: async () => { throw new Error('asked again'); }, store });
     assert.deepEqual(again, first);
     assert.equal(stub.seen.length, 1);
   }
+  await lookForPhotos({ files: ['Balisong closed.jpg'] }, { fetch: commons({ files: { 'Balisong closed.jpg': {} } }).fetch, store: onKV });
+  assert.equal(kv.size, 0, 'KV has few writes a day, and they are for the research');
   let time = 0;
   const store = hostedStore({ now: () => time });
   await store.savePhoto('a.jpg', { file: 'a.jpg' });
@@ -214,5 +241,12 @@ test('the links of a wiki signature are no part of a name', async () => {
   assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>)'), 'Jane Doe');
   assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a> · <a href="#">contribs</a>)'), 'Jane Doe');
   assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>) (<a href="#">Uploads</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> ( talk | contribs, uploads )'), 'Jane Doe');
   assert.equal(await named('Jane Doe (talk show host)'), 'Jane Doe (talk show host)');
+  // Anyone can write a name, and nobody else is answered while one is read.
+  for (const made of [`Jane (${'talk '.repeat(1900)}page)`, `Jane ${'(talk '.repeat(1600)}`, `Jane (${'talk'.repeat(2400)}`, `Jane (${'talk · '.repeat(1400)}`]) {
+    const began = performance.now();
+    assert.match(await named(made), /^Jane \(talk/);
+    assert.ok(performance.now() - began < 200, `${made.slice(0, 20)}: ${Math.round(performance.now() - began)} ms`);
+  }
 });

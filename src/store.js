@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
-import { COMMONS } from './media/commons.js';
+import { photoMemory } from './media/commons.js';
 
 // Where a local server keeps research unless it is told otherwise: a folder of its own in the user's data folder, which
 // each system has in its own place. Null when the user's home can't be told. (A fixed name in the shared temporary
@@ -22,23 +22,6 @@ export function userDataDir({ platform = process.platform, env = process.env, ho
   };
   const data = (places[platform] ?? places.other).find((p) => p && path.isAbsolute(p));
   return data ? path.join(data, 'learn-mcp') : null;
-}
-
-// What Wikimedia Commons said about photos, by file name: in memory for as long as COMMONS.days says, so the lesson asks for a photo the model has
-// just seen only once. Each of the stores here has one of its own.
-function photoMemory({ max = 2000, now = Date.now } = {}) {
-  const photos = new Map(); // name -> { facts, at }, oldest first
-  return {
-    async savePhoto(name, facts) {
-      photos.delete(name);
-      photos.set(name, { facts, at: now() });
-      while (photos.size > max) photos.delete(photos.keys().next().value);
-    },
-    async loadPhoto(name) {
-      const kept = photos.get(name);
-      return kept && now() - kept.at < COMMONS.days * 24 * 60 * 60 * 1000 ? kept.facts : null;
-    },
-  };
 }
 
 // Local: briefs are kept in dir, on hostedStore's terms (30 days), so a student can come back to one after a restart.

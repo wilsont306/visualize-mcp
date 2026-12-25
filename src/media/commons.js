@@ -18,7 +18,7 @@ export const COMMONS = {
   width: 960,
   timeout: 8000,
   // The most a call spends on questions to Commons, a wait included, in ms. Claude gives a tool 240 seconds; other chats
-  // give 60, the MCP SDK's own limit.
+  // give 60, the MCP SDK's own limit. The small copies find_photos shows are fetched after it, together, in timeout at most.
   within: 45_000,
   days: 1, // how long what it said about a photo is kept
 };
@@ -112,8 +112,9 @@ const saysOf = (page) => clip(plain(page.imageinfo[0].extmetadata?.ImageDescript
 // Who made it and its licence, for the credit. When a file names no author, Commons says who it takes it to be, in a
 // sentence that reads like an error; the credit is the name in it.
 const ASSUMED = /^No machine-readable author provided\. (.+) assumed \(based on copyright claims\)\.$/;
-// The links a wiki signature ends in: "Jane ( talk · contribs )".
-const TALK = /\s*\((?:\s*(?:talk|contribs|contributions|uploads|discussion|diskussion|discuter|discusión)\s*[·•|,/]?)+\s*\)/gi;
+// The links a wiki signature ends in: "Jane ( talk · contribs )". plain has made every space a single one, and each may
+// match in one place only: where it may in two, the time doubles with every "talk" in a name made for it.
+const TALK = / ?\((?: ?(?:talk|contribs|contributions|uploads|discussion|diskussion|discuter|discusión)(?: ?[·•|,/])?)+ ?\)/gi;
 // The first 120 characters, without half of one at the end.
 const start = (text) => text.slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') || null;
 function creditOf(page) {
@@ -157,7 +158,8 @@ const isPhoto = (page) => isPicture(page) && IMAGE_FILE.test(nameOf(page));
 
 // ---- Asking Commons ------------------------------------------------------------------------------------------------
 
-// How one call of a tool asks: fetch, and the one wait it has for a busy Commons, which still leaves time for an answer.
+// How one call of a tool asks: fetch, until when, and the one wait it has for a busy Commons, which still leaves time for
+// an answer. No question goes on past until, whatever the ones before it took.
 const asker = (fetch) => ({ fetch, until: Date.now() + COMMONS.within, waited: false });
 // For how long a busy Commons asks to be left alone, in ms: "retry-after" in whole seconds (so half of one is added
 // below), or as a date.
@@ -170,7 +172,11 @@ async function ask(params, by) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
   const { fetch } = by; // on its own: Cloudflare's takes no other this
-  const get = () => fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(COMMONS.timeout) });
+  const get = () => {
+    const left = by.until - Date.now();
+    if (left <= 0) throw new Error('no time was left to ask');
+    return fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(Math.min(left, COMMONS.timeout)) });
+  };
   let res = await get();
   const wait = pause(res);
   if (!by.waited && Date.now() + wait + 500 + COMMONS.timeout <= by.until) {
@@ -215,6 +221,24 @@ const keep = (store, photos) => Promise.all(photos.map(([name, facts]) => store.
 async function picturesFor(words, { width, first }, by) {
   const { query } = await ask({ ...about(width), generator: 'search', gsrnamespace: 6, gsrlimit: first, gsrsearch: words }, by);
   return (query?.pages ?? []).filter(isPicture).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+}
+
+// What Wikimedia Commons said about photos, by file name, for such a store: in memory, for the days COMMONS says, so the
+// lesson asks for a photo the model has just seen only once. On Cloudflare too, where each copy of the server has a memory
+// of its own: in KV each photo would be a write, and its free plan has 1,000 a day, which the research needs.
+export function photoMemory({ max = 2000, now = Date.now } = {}) {
+  const photos = new Map(); // name -> { facts, at }, oldest first
+  return {
+    async savePhoto(name, facts) {
+      photos.delete(name);
+      photos.set(name, { facts, at: now() });
+      while (photos.size > max) photos.delete(photos.keys().next().value);
+    },
+    async loadPhoto(name) {
+      const kept = photos.get(name);
+      return kept && now() - kept.at < COMMONS.days * 24 * 60 * 60 * 1000 ? kept.facts : null;
+    },
+  };
 }
 
 // ---- Before the lesson: photos to choose from ------------------------------------------------------------------------
