@@ -22,18 +22,20 @@ const near = (L, phone) => {
   const [before, halfway, after] = moments(L), two = pair(L), took = kept(L), made = off(between(halfway.O, halfway.C, .52)), broken = off(between(halfway.C, halfway.Br, .42)), fresh = off(between(after.O, after.C, .55)), flat = hoop(L, .5, 225).toArray(), first = (place) => V(...place).distanceTo(before.Br) < V(...place).distanceTo(after.Br);
   const high = phone ? { rise: 71, turn: -.3 } : { rise: 67 };                 // on what is there afterwards one looks from higher up: then the two electrons of the bromide stand clear of CH3, and the new bond of the hydrogen
   const views = phone ? {
-    nucleophile: () => ({ at: off(before.O, .97), r: 1.55, inner: [['pair', off(two[1]), [-.32, -.75]]] }),
-    backside: () => ({ at: off(before.C, -.16, -.1), r: 1.95, inner: [['pair', off(two[1]), [-.7, .68]], ['front', beside(L, before.Br, .3, -.36).toArray(), [.55, .42]]] }),
+    nucleophile: () => ({ at: off(before.O, .97, 0, -.24), r: 1.55, inner: [['pair', off(two[1]), [-.32, -.75]]] }),
+    backside: () => ({ at: off(before.C, -.16, -.1, .25), r: 1.95, inner: [['pair', off(two[1]), [-.7, .68]], ['front', beside(L, before.Br, .3, -.36).toArray(), [.55, .42]]] }),
     halfway: () => ({ at: off(halfway.C, .3, -.1, .3), r: 2.1, rise: 62, inner: [['made', made, [-.5, .92]], ['broken', broken, [.42, .36]], ['plane', flat, [.42, .6]]] }),
-    inversion: () => ({ at: off(after.C, .5, -.1, .2), r: 1.85, ...high, inner: [['bond', fresh, [-.55, .7]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.42), r: 1.4 } : { at: off(after.Br, -1, 0, -.1), r: 1.6, ...high, inner: [['kept', off(took[1]), [.3, -.78]]] }), hill: () => ({ at: [-.35, .4, .6], r: 2.8, rise: 70 }),
+    inversion: () => ({ at: off(after.C, .72, -.1, .2), r: 1.85, ...high, inner: [['bond', fresh, [-.76, .7]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.42, 0, -.34), r: 1.4 } : { at: off(after.Br, -1, 0, -.1), r: 1.6, ...high, inner: [['kept', off(took[1]), [.3, -.78]]] }), hill: () => ({ at: [-.35, .4, .6], r: 2.8, rise: 70 }),
   } : {
     nucleophile: () => ({ at: off(before.O, .56), r: 1.25, inner: [['pair', off(two[1]), [.1, -.9]]] }),
-    backside: () => ({ at: off(before.C, -.45, -.2, .3), r: 1.42, turn: -.15, inner: [['pair', off(two[1]), [-1.5, .8]], ['front', beside(L, before.Br, .2, -.4).toArray(), [1.45, .75]]] }),
-    halfway: () => ({ at: off(halfway.C, .27, -.1, .35), r: 1.34, inner: [['made', made, [-.8, .87]], ['broken', broken, [.62, .42]], ['plane', flat, [.75, .66]]] }),
+    backside: () => ({ at: off(before.C, -.53, -.2, .3), r: 1.42, turn: -.15, inner: [['pair', off(two[1]), [-1.5, .8]], ['front', beside(L, before.Br, .2, -.4).toArray(), [1.45, .75]]] }),
+    halfway: () => ({ at: off(halfway.C, .14, -.1, .35), r: 1.42, inner: [['made', made, [-.8, .87]], ['broken', broken, [.62, .42]], ['plane', flat, [.75, .66]]] }),
     inversion: () => ({ at: off(after.C, .71, -.1, .15), r: 1.34, ...high, inner: [['bond', fresh, [-.9, .3]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.4), r: 1.15 } : { at: off(after.Br, -1.15, 0, .1), r: 1.2, ...high, inner: [['kept', off(took[1]), [.55, -1]]] }), hill: () => ({ at: [2, .4, 1.2], r: 2.1, rise: 52 }),
   };
+  const small = (a, b) => (phone ? a : b);                                    // what is written on a ball is never cut in two
   Object.assign(views, {
-    pair: () => ({ at: off(between(...two)), r: .55 }), front: () => ({ at: off(before.Br, -.12, 0, -.38), r: 1.1 }), made: () => ({ at: made, r: .8 }), broken: () => ({ at: broken, r: .85 }), plane: () => ({ at: off(halfway.C, .08, -.1, phone ? .17 : .3), r: phone ? 1.45 : 1.24 }), bond: () => ({ at: fresh, r: .75, ...high }), kept: () => ({ at: off(between(...took)), r: .6, ...high }),
+    pair: () => ({ at: off(between(...two), ...small([0], [-.2, 0, -.07])), r: small(.8, .6) }), front: () => ({ at: off(before.Br, -.17, 0, -.43), r: 1.1 }), made: () => ({ at: made, r: small(1, .8) }), broken: () => ({ at: small(off(V(...broken), .14), broken), r: small(1.1, .85) }), plane: () => ({ at: off(halfway.C, small(.2, .08), -.1, small(.17, .3)), r: small(1.72, 1.24) }),
+    bond: () => ({ at: fresh, r: .75, ...high }), kept: () => ({ at: off(between(...took), ...small([.12], [-.12, 0, -.09])), r: small(.95, .85), turn: -.15, ...high }),
   });
   return (part, place) => { const view = views[part]?.(place); return view && { rise: 56, turn: 0, inner: [], ...view }; };
 };
