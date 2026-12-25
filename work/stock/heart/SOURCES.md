@@ -1,21 +1,35 @@
 # Heart: where the facts come from
 
-No page below could be opened from this machine (its network refuses openstax.org, NCBI and Wikipedia). What is written here was read in the extracts that a web search gave of these pages on 25 December 2026. Whoever judges the picture should open the pages.
+## Read in full, 25 December 2026
+From the publisher's own files on GitHub (openstax.org itself can't be reached from here). These two are named in `picture.json`, under `checked.sources`.
 
-| What the picture says | Read in |
+1. **OpenStax, Anatomy and Physiology 2e**: https://raw.githubusercontent.com/openstax/osbooks-anatomy-physiology/main/modules/
+   - `m46676/index.cnxml` (19.1 Heart Anatomy, on the web https://openstax.org/books/anatomy-and-physiology-2e/pages/19-1-heart-anatomy), with its figures `2008_Internal_Anatomy_of_the_HeartN.jpg` (the cut from the front: the model of this drawing), `2012_Blood_Flow_Relaxed_Ventricles.jpg` and `2013_Blood_Flow_Contracted_Ventricles.jpg` (all four valves in both states, strings and papillary muscles)
+   - `m46661/index.cnxml` (19.3 Cardiac Cycle)
+2. **OpenStax, Biology 2e**: https://raw.githubusercontent.com/openstax/osbooks-biology-bundle/main/modules/m66653/index.cnxml (40.3 Mammalian Heart and Blood Vessels). One slip in it: two review sentences call the blood in the pulmonary vein "deoxygenated"; they are answers to choose from, and wrong ones.
+
+## Read only as a web search gave it
+3. Pressures, for "about five times as hard" (the tables give the numbers, the ratio is mine): StatPearls, https://www.ncbi.nlm.nih.gov/books/NBK459327/ (right ventricle 25/5 mmHg, left 120/15); Merck Manual, https://www.merckmanuals.com/professional/multimedia/table/normal-pressures-in-the-heart-and-great-vessels (peak right 25, left 130).
+4. TeachMeAnatomy, https://teachmeanatomy.info/thorax/organs/heart/great-vessels-heart/, Radiopaedia, https://radiopaedia.org/articles/pulmonary-trunk, and Dartmouth, https://humananatomy.host.dartmouth.edu/BHA/public_html/part_4/chapter_24.html: the pulmonary trunk lies in front of the aorta's root; its right branch runs behind the aorta and the upper vena cava; the right lung veins run behind the vena cava and the right atrium.
+
+| What the picture says | Source |
 |---|---|
-| The heart cut from the front, its right side on the viewer's left; blue for blood with little oxygen, red for blood with much; the pulmonary artery is blue and the pulmonary veins red | circulation handout of CSUN, http://www.csun.edu/science/ref/reference/graphics_sources/circulatory-system.pdf |
-| Tricuspid valve between right atrium and ventricle, three flaps; mitral valve between left atrium and ventricle, two; aortic and pulmonary valve with three pockets each | University of Washington, https://uw.pressbooks.pub/pbio376/chapter/anatomy-of-the-heart/ and Kenhub, https://www.kenhub.com/en/library/anatomy/heart-valves |
-| Strings run from finger muscles on the wall to the flaps; the finger muscles pull with the ventricle, so the flaps can't turn over into the atrium; both ventricles have them | StatPearls, https://www.ncbi.nlm.nih.gov/books/NBK557802/ and TeachMeAnatomy, https://teachmeanatomy.info/thorax/organs/heart/heart-valves/ |
-| When the ventricles squeeze, all valves are shut for a moment; then the two valves out open. The ventricles are 70 to 80 % full before the atria squeeze, and that adds 20 to 30 % ("about a quarter") | OpenStax Anatomy and Physiology 2e, Cardiac Cycle, at https://open.oregonstate.education/anatomy2e/chapter/cardiac-cycle/ and https://med.libretexts.org (19.04) |
-| Both ventricles pump the same amount; the left has much the thicker muscle | OpenStax 2e, Heart Anatomy, at https://open.oregonstate.education/anatomy2e/chapter/heart-anatomy/ |
-| About 120 against 25 mmHg, "about five times"; left wall about 6 to 11 mm, right wall about 3 to 5 | extracts of https://en.wikipedia.org/wiki/Ventricle_(heart) and others; the ranges differ a little |
-| The pulmonary artery begins in front of the aorta and goes over to its left; its right branch runs behind the aorta and the vena cava | Kenhub, https://www.kenhub.com/en/library/anatomy/pulmonary-trunk and LibreTexts, Textbook of Cardiology 1.5 |
+| Four rooms, which vessel joins which, blue and red | 1 (19.1 and its figure), 2 |
+| Resting: tricuspid and mitral open, pulmonary and aortic shut. Squeezing: the other way round | 1 (figures 2012, 2013), 2 |
+| First the inlets shut, the ways out open only when the pressure is high enough | 1 (19.3, isovolumic contraction, then ejection) |
+| Tricuspid three flaps, mitral two, the two others three pockets that fill with blood that falls back | 1 (19.1) |
+| Strings (chordae tendineae) from the flaps to papillary muscles, which pull with the ventricle and keep the flaps from being blown back | 1 (19.1) |
+| Both sides pump the same amount, the left with much more pressure and a thicker wall | 1 (19.1, 19.3) |
+| About five times as hard | 3 |
+| Three of six drops leave each ventricle | 1 (19.3): 70 to 80 mL of about 130 |
+| Most of the blood runs down by itself, the atria add the last 20 to 30 % ("the last quarter or so") | 1 (19.3) |
+| Four pulmonary veins | 1 (19.1) |
 
-From general knowledge, not found in an extract: falling blood fills the pockets and shuts them; four pulmonary veins; the lie and the sizes of the parts in the drawing (units are about centimetres). No textbook drawing could be looked at: the layout is the usual one from memory.
+From general knowledge, not looked up: two lung veins from each lung (the usual number, it varies); in the body the blood gives off only a part of its oxygen.
 
-Drawn otherwise than it is: flaps and strings are too thick; one step shuts two valves and opens the others at once, though a moment lies between (the reason in the question says so); six and three drops stand for a room full of blood; hidden behind the heart are left out: two pulmonary veins, the right branch of the pulmonary artery, the aorta on its way down.
+## Drawn otherwise than it is
+Flaps and strings are too thick; there are fewer strings, and only two flaps or pockets of each valve lie in the cut; the band and the ridges in the ventricles are left out; the lower vena cava lies in the cut although it comes in further back; the squeeze is about as large as it is, but the muscle does not get thicker outward; drops stand for blood that fills every room, and those that have left are gone at step 4.
 
 # How it is made
-72 parts, each one thing, 8 names, 4 small names, 5 steps. An author's limits are 24 and 60, so `check.js` and `draw_scene.mjs` refuse it as they are. With `LIMITS.parts` 100 and `LIMITS.things` 140 in a copy of the kit nothing else is refused, at 230 pixels too.
-The two flaps of a valve have the same `wide` and `deep`, and every valve its own: from near, a flap without a name takes the name of a part just like it. The places of the drops decide on which side the names stand: move one, and look at all steps again.
+`node make.mjs` writes `picture.json`. It is a ready-made picture: check it with `node tools/check.mjs` in the kit, which allows 90 parts and 140 things.
+Which side a name stands on hangs on where the drops lie (table `GO`): move one, and look at all widths again.

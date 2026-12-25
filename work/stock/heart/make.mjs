@@ -62,8 +62,8 @@ const DROPS = {
   fresh: { room: ['la', 'lv'], out: ['lv', 'rootRoom'], tone: 'red', lanes: ['outL1', 'outL2', 'inL'] },
 };
 const GO = {
-  dark: { 1: [0, [0.48, 0.84]], 2: [1, [0.4, 0.755]], 3: [0, [0.3, 0.66]], 4: [1, [0.25, 0.47]], 5: [0, [0.13, 0.33], 0.17], 6: [1, [0.1, 0.24], 0.13], 7: [2, [0.05, 0.05, 0.3, 0.5]], 8: [2, [0.21, 0.21, 0.55, 0.72]], 9: [2, [0.36, 0.36, 0.75, 0.9]] },
-  fresh: { 1: [0, [0.6, 0.98]], 2: [1, [0.45, 0.91]], 3: [0, [0.42, 0.835]], 4: [1, [0.3, 0.56]], 5: [0, [0.3, 0.52], 0.33], 6: [1, [0.06, 0.36], 0.1], 7: [2, [0.05, 0.05, 0.27, 0.48]], 8: [2, [0.21, 0.21, 0.52, 0.68]], 9: [2, [0.36, 0.36, 0.73, 0.84]] },
+  dark: { 1: [0, [0.381, 0.876]], 2: [1, [0.457, 0.74]], 3: [0, [0.307, 0.643]], 4: [1, [0.313, 0.442]], 5: [0, [0.135, 0.3], 0.231], 6: [1, [0.112, 0.187], 0.115], 7: [2, [0.169, 0.169, 0.436, 0.56]], 8: [2, [0.338, 0.338, 0.524, 0.715]], 9: [2, [0.517, 0.517, 0.825, 0.838]] },
+  fresh: { 1: [0, [0.517, 0.96]], 2: [1, [0.544, 0.891]], 3: [0, [0.428, 0.801]], 4: [1, [0.2, 0.482]], 5: [0, [0.307, 0.395], 0.342], 6: [1, [0.027, 0.32], 0.105], 7: [2, [0.039, 0.039, 0.233, 0.49]], 8: [2, [0.3, 0.3, 0.464, 0.663]], 9: [2, [0.389, 0.389, 0.676, 0.818]] },
 };
 const drops = Object.entries(GO).flatMap(([side, set]) => Object.entries(set).map(([i, [lane, go]]) => ({ id: `${side}${i}`, in: lane === 2 ? DROPS[side].room : DROPS[side].out, shape: 'oval', along: DROPS[side].lanes[lane], go: go[0], size: [0.42, 0.42], tone: DROPS[side].tone })));
 const flow = (step) => Object.fromEntries(Object.entries(GO).flatMap(([side, set]) => Object.entries(set).flatMap(([i, [lane, go, back]]) => {
@@ -125,7 +125,6 @@ const parts = [
   arrow('toLungs', [[-2, -3], [-1, -0.6], [-0.4, 1.6], [0.4, 4], [2, 4.7], [4, 4.6], [5.1, 5.4]]),
   arrow('toLungs2', [[-5.2, 4.8], [-6.5, 4.75], [-8.2, 4.6]]),
   arrow('inLungs1', [[7.4, 5.4], [7.6, 3.7], [6.6, 2.5], [4.7, 2.2]]),
-  arrow('inLungs2', [[8.4, 0.66], [4.7, 1.08]]),
   arrow('toRoot', [[2.9, -3.3], [2, -1.2], [1.25, 0.6], [1.2, 1.5]]),
   { id: 'behind', shape: 'line', smooth: true, points: [[1.15, 1.9], [0.3, 2.9], [-1.1, 3.75], [-1.7, 4.6]], hide: true },
   arrow('toBody', [[-1.72, 4.6], [-1.72, 5.1], [-1.3, 6.1], [-0.15, 6.85], [1.2, 6.9], [2.3, 6.25]]),
@@ -140,7 +139,7 @@ const pull = (n) => pts(Object.fromEntries(Object.entries(FINGERS).map(([key, bo
 const RV_HALF = mixed(RV_IN, RV, FULL);
 const LV_HALF = mixed(LV_IN, LV, FULL);
 const right2 = ['inBody1', 'inBody2', 'toLungs', 'toLungs2'];
-const left2 = ['inLungs1', 'inLungs2', 'toRoot', 'behind', 'toBody', 'toHead'];
+const left2 = ['inLungs1', 'toRoot', 'behind', 'toBody', 'toHead'];
 
 const picture = {
   v: 1,
