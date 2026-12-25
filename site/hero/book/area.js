@@ -3,7 +3,7 @@
 import { mix } from '../sheets.js';
 import { letters as outlines, long } from '../letters.js';
 import { GREY, INK, printer } from './print.js';
-import { END, EXACT, FIRST, STEEP, height, plan, slices, sum } from '../plans/area.js';
+import { EXACT, FIRST, STEEP, height, plan, slices, sum } from '../plans/area.js';
 
 const NUMBERS = .29, HATCH = .075;      // in units of the drawing, as everything but the words: how large the numbers are, and how far apart the lines of what is hatched
 
