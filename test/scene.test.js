@@ -836,6 +836,24 @@ test('what is to grow out of nothing has no name before it is there, however wid
   }
 });
 
+test('a flap that is seen has its name at every width, shut or open, and the line ends on it with a dot', () => {
+  // A leaf of a valve in the heart: at a phone's width less than five pixels thick.
+  const shut = [[0.72, 0.38], [1.01, 0.28], [1.16, 0.61], [1.08, 0.98]];
+  const open = [[0.72, 0.38], [0.63, 0.72], [0.55, 1.01], [0.46, 1.3]];
+  const m = model({ id: 'x', caption: '', guess: {}, parts: [box('wall', [0, 0], [10, 8], { name: 'Wall' }), hole('room', [1, 0.5], [4, 5], { in: 'wall' }), pipe('flap', shut, 0.19, { name: 'Flap', in: 'room', smooth: true })], stages: [{ change: { flap: { points: open } } }] });
+  for (let W = 230; W <= 480; W += 1) {
+    const { v, names } = layout(m, W, measure);
+    const { side, end, tips } = names.find((name) => name.id === 'flap');
+    tips.forEach((tip, n) => {
+      assert.ok(tip?.page, `${W}px, stage ${n}: the flap has no name`);
+      const { dot } = lead(end, side ? -1 : 1, tip.page);
+      const [l, foot, r, top] = m.at(n).find((piece) => piece.id === 'flap').b;
+      const [[x0, y0], [x1, y1]] = [v.px(l, top), v.px(r, foot)];
+      assert.ok(dot && dot[0] > x0 - 2 && dot[0] < x1 + 2 && dot[1] > y0 - 2 && dot[1] < y1 + 2, `${W}px, stage ${n}: its line ends beside it`);
+    });
+  }
+});
+
 test('the name of a space points at the air in it, not at the liquid, wherever there is room for a dot', () => {
   const tube = path('tube', [[-1.4, 1.5], [1.4, 1.5], [1.4, 4.5], [0.6, 5.2], [0.6, 18.5], [-0.6, 18.5], [-0.6, 5.2], [-1.4, 4.5]], { name: 'Tube', in: 'glass', empty: true });
   const at = (level, W) => {

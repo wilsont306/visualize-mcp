@@ -3,7 +3,7 @@
 import { drawing } from './draw.js';
 import { inked, present, whole } from './model.js';
 import { flatWho } from './raster.js';
-import { clamp, pointAlong } from './shape.js';
+import { area, clamp, pointAlong } from './shape.js';
 import { scaled, view } from './view.js';
 
 export const CELL = 3; // who is where is looked up in cells of 3 by 3 pixels
@@ -12,6 +12,7 @@ const OVER = 7; // a line that runs nearer than that to the dot of another seems
 const SMALL = 10; // a part of fewer cells than that each way is small
 const END = 4; // a dot stands at least so many cells from the end of something thin
 const FINE = 13; // a thing less than so many pixels wide and high is lost under a dot
+const SLIM = 0.4; // a thing that fills less than this share of the square round it is narrow
 const SPOIL = 36; // what it costs a line to run over such a thing, in pixels of its own length
 const LAST = 12000; // what a place costs that is only taken when another dot lies on the better one
 const COVERED = 0.65; // a copy behind the cut with less room for its word than this share of what another has is half covered
@@ -127,6 +128,8 @@ const away = (p, a, b) => {
   return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
 };
 const isFine = (g, v) => !inked(g) && !g.back && Math.max(g.w, g.h) * v.s < FINE;
+/** Whether a dot would hide a fine thing: not one that is long and narrow, both ends of it still show. */
+const isLost = (g, v) => isFine(g, v) && (!g.loops?.length || Math.abs(area(g.loops[0])) > SLIM * Math.max(g.w, g.h) ** 2);
 /** Everything fine that is there at a moment, [x, y, how far it reaches]: a line that ran over a bubble would hide it. */
 const fineThings = (s, v) => s.pieces.flatMap((g) => (present(g) && isFine(g, v) ? [[...v.px(g.cx, g.cy), (Math.max(g.w, g.h) / 2) * v.s]] : []));
 /** How many of them a line runs over on its way to b, where it may end at one. */
@@ -250,7 +253,7 @@ function* points(m, v, seen, words) {
     for (const q of got.out) {
       const i = at(q);
       const g = s.pieces[i - 1];
-      const mid = g && isFine(g, v) && v.px(g.cx, g.cy);
+      const mid = g && isLost(g, v) && v.px(g.cx, g.cy);
       if (!mid || at(mid) !== i) out.set(q, q);
       else if (!out.has(g)) out.set(g, [...mid, 1, 0, (Math.max(g.w, g.h) / 2) * v.s]);
     }
@@ -284,7 +287,7 @@ function* points(m, v, seen, words) {
       const solid = middles(free(own(s.pieces, p.id, s.solid, s.W, s.H), n, 'solid'), s, 'solid');
       // Best is a place that shows the part on the page and in 3D: then the dot stays where it is when the one turns into the other.
       const both = page.out.filter((q) => page.mine[s.solid[Math.floor(q[1] / CELL) * s.W + Math.floor(q[0] / CELL)]]);
-      return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !isThere(s.pieces, v, page.mine, page.out[0]) };
+      return { page, solid, both: both.some((q) => !q[3]) ? both : [], hair: page.most === 1 && !page.out.some((q) => isThere(s.pieces, v, page.mine, q)) };
     });
     // A hair of something that is larger at another moment: it is not there yet, or no longer, and has no name now.
     if (when.some((w) => w?.page.most && !w.hair)) for (const w of when) if (w?.hair) [w.page, w.both] = [{ ...w.page, most: 0, out: [] }, []];
