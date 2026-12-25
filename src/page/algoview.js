@@ -137,6 +137,9 @@ export function algorithmBlock(b, ctx) {
 
   const bars = el('div', { className: 'bars', role: 'img' });
   const pointers = POINTERS[b.algorithm] ?? [];
+  // The new list a merge builds, its numbers under the positions they go back to, so that those written over in the bars
+  // are still in sight.
+  const merged = b.algorithm === 'merge' ? el('div', { className: 'merged', ariaHidden: 'true' }) : null;
   const key = el(
     'ul',
     { className: 'algo-key', ariaLabel: 'What the colours mean' },
@@ -187,7 +190,7 @@ export function algorithmBlock(b, ctx) {
   function draw() {
     const s = run.steps[k];
     const a = s ? s.array : run.input;
-    const max = Math.max(...a);
+    const max = Math.max(...run.input); // one scale for the whole run: while a merge copies back, its largest may be out
     const sofar = run.steps.slice(0, k + 1);
     const done = new Set(sofar.flatMap((x) => (x.op === 'done' ? x.all ?? [x.i] : [])));
     const range = [...sofar].reverse().find((x) => x.op === 'range');
@@ -207,9 +210,11 @@ export function algorithmBlock(b, ctx) {
       }),
     );
     seatTag();
+    const { lo, hi, list } = s?.merged ?? { lo: 0, hi: -1, list: [] };
+    merged?.replaceChildren(el('p', { className: 'small-note' }, 'The new list'), el('div', {}, ...a.map((_, i) => el('span', { className: i < lo || i > hi ? 'off' : '' }, String(list[i - lo] ?? '')))));
     const tag = s?.tag ? ` The ${s.tag.text}, ${a[s.tag.at]}, is at position ${s.tag.at}.` : '';
     const ptr = s?.ptr ? ` ${Object.entries(s.ptr).map(([name, at]) => `${name} = ${at}`).join(', ')}.` : '';
-    bars.setAttribute('aria-label', `Numbers: ${a.join(', ')}.${tag}${ptr}`);
+    bars.setAttribute('aria-label', `Numbers: ${a.join(', ')}.${list.length ? ` The new list: ${list.join(', ')}.` : ''}${tag}${ptr}`);
     [...code.children].forEach((li, i) => li.classList.toggle('on', s?.line === i));
     const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
     const compares = sofar.filter((x) => x.op === 'compare').length;
@@ -606,7 +611,7 @@ export function algorithmBlock(b, ctx) {
     el(
       'div',
       { className: `algo${pointers.length ? ' has-ptr' : ''}` },
-      el('div', { className: 'algo-main' }, bars, caption, ask, key, controls, runs),
+      el('div', { className: 'algo-main' }, bars, merged, caption, ask, key, controls, runs),
       el('div', { className: 'algo-code' }, el('div', { className: 'algo-code-h' }, el('h3', {}, 'Pseudocode'), allLines), code),
     ),
     el('div', { className: 'algo-folds' }, more, facts, turn),

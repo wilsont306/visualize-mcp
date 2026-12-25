@@ -865,6 +865,12 @@ tbody th { font-weight: var(--ds-strong); }
  * unseen), so nothing under them moves from move to move. */
 .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
+/* The new list of a merge, a box under each bar it goes back to, in a row that keeps its place all through the run. */
+.merged { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s1)); }
+.merged > div { display: flex; gap: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); text-align: center; }
+.merged span { flex: 1; min-width: 0; min-height: calc(var(--ds-cap-row) + 2 * var(--ds-line)); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-sm); }
+.merged .off { border-color: transparent; }
+.merged + .algo-caption { margin-top: var(--ds-s2); }
 .algo-caption, .algo-tally, .rig-caption { display: grid; }
 :is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }

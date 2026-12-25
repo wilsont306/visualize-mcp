@@ -228,3 +228,29 @@ test('the pseudocode beside a run folds to the line in play and gives the bars i
     }
   }
 });
+
+test('the bars of a merge keep one scale, and the new list shows under them until it is copied back', { timeout: 60000 }, async () => {
+  const input = [3, 6, 4, 9, 7, 2, 8, 1];
+  const { tab, frame } = await showing([{ type: 'algorithm', id: 'run', title: 'Merge them', algorithm: 'merge', input }], { width: 390 });
+  try {
+    const look = () => now(frame).evaluate((c) => ({
+      bars: [...c.querySelectorAll('.bar')].map((b) => [Number(b.textContent), b.getBoundingClientRect().height]),
+      list: [...c.querySelectorAll('.merged span')].map((s) => s.textContent).filter(Boolean).map(Number),
+      caption: c.querySelector('.algo-note').getBoundingClientRect().top - c.querySelector('.bars').getBoundingClientRect().top,
+      last: /^Continue|Check/.test(c.querySelector('[data-primary]').textContent),
+    }));
+    const start = await look();
+    const tall = new Map(start.bars);
+    for (let k = 0; k < 80; k++) {
+      await primary(frame).click();
+      const { bars, list, caption, last } = await look();
+      if (last) return;
+      for (const [v, height] of bars) assert.ok(Math.abs(height - tall.get(v)) < 0.6, `${v} is as tall at move ${k + 1}`);
+      for (const v of input) assert.ok(list.includes(v) || bars.some(([x]) => x === v), `${v} is in sight at move ${k + 1}`);
+      assert.ok(Math.abs(caption - start.caption) < 0.6, `the caption stays where it is at move ${k + 1}`);
+    }
+    assert.fail('the run did not end');
+  } finally {
+    await tab.close();
+  }
+});

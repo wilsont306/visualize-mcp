@@ -612,6 +612,9 @@ Five kinds. One state set for all of them.
 - The word for the number a move is about ("pivot", "smallest") is a tag on its bar: `--ds-cap`/600 on `--ds-surface`, with a
   1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
   bar too, on a 1px line down to its own.
+- All bars of a run are on one scale, that of its largest number. A merge has "The new list" under them, a box for each
+  position it goes back to, which fills as it is built and stays while it is copied back: no number goes out of sight. Its
+  row keeps its place all through the run.
 - A bar outside the part being worked on is hollow, its number in `--ds-text-2`. One in its final place keeps its colour to
   the end.
 - Nothing moves from move to move: the box of the caption, of the count and of the one line of pseudocode is each as tall
