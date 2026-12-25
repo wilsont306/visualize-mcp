@@ -1,24 +1,24 @@
 // An SN2 reaction as a figure in a course book of organic chemistry, printed from its plan: the mechanism in letters and lines, each moment where its molecule stands on the hill of energy.
 import { long } from '../letters.js';
 import { mix } from '../sheets.js';
-import { ARROW, CHARGES, SHEETS, block, charge, edge, formula, moments, plan } from '../plans/sn2.js';
+import { ARROW, CHARGES, LOWER, SHEETS, block, charge, edge, formula, moments, plan } from '../plans/sn2.js';
 import { INK, printer } from './print.js';
 
-const SIZE = .40, HALF = .135, GAP = .055, PAPER = '#f1eee5';   // how large the letters of the atoms are, in units; how high above and below its middle one goes; and how far a bond keeps from it
+const SIZE = .40, HALF = .135, GAP = .055;   // how large the letters of the atoms are, in units; how high above and below its middle one goes; and how far a bond keeps from it
 const TEXT = { C: 'C', O: 'O', H: 'H', Ho: 'H', Br: 'Br', Me: 'CH3', Et: 'C2H5' };   // a group stands with its first letter, the carbon that its bond goes to, where its ball is in 3D
 
-// On a phone the letters stand beside what they mean, for beside the caption there is no room for all of them.
-const BESIDE = { nucleophile: [-3.3, -.75], halfway: [.15, -4.1], leaving: [3.1, 1.35] };
+// Letters are atoms here, a B would be boron and a C is carbon: so what has to be named has numbers. Where they stand, and where their lines end, if not where the names are in 3D: [right, down] from the middle.
+const SIGNS = { wide: { backside: [-4.42, .66, -3.76, .72] }, phone: { nucleophile: [-3.1, -.6], halfway: [3.62, -2.3, 2.87, -2.05], leaving: [3.4, 1.25] } };
 
 export default function page({ spot, u, W, H, phone, letters }) {
   const L = plan(phone), p = printer(spot, u, W, H), { at } = p, on = (v) => at(v.x, v.y, v.z), view = (x, down) => [W / 2 + x * u, H / 2 + down * u], move = ([x, y], a, b) => [x + a * u, y + b * u];
-  const print = (loops, more = '') => p.raw(`<path d="${loops.map((l) => `M${l.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('')}" fill="${INK}"${more}/>`), black = (...loops) => print(loops);
-  // What is written keeps a rim of paper around it where the line of the hill passes.
-  const write = (text, q, size = SIZE, first = false) => print(formula(text, 0, size * .34, size, first).map((l) => l.map(([a, b]) => move(q, a, b))), ` stroke="${PAPER}" stroke-width="${(.1 * u).toFixed(1)}" stroke-linejoin="round" paint-order="stroke"`);
+  const black = (...loops) => p.raw(`<path d="${loops.map((l) => `M${l.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('')}" fill="${INK}"/>`), written = [];
+  const write = (text, q, size = SIZE, first = false) => { const loops = formula(text, 0, size * .34, size, first).map((l) => l.map(([a, b]) => move(q, a, b))), [xs, ys] = [0, 1].map((k) => loops.flat().map((at) => at[k])), room = .045 * u; written.push([Math.min(...xs) - room, Math.min(...ys) - room, Math.max(...xs) + room, Math.max(...ys) + room]); black(...loops); };
 
-  /* The hill: an even grey with a strong line for its edge, and what it is */
+  /* The hill: an even grey, and what it is */
+  const [a, , c, d] = block(L), ridge = Array.from({ length: 601 }, (_, i) => { const x = mix(a, c, i / 600); return at(x, L.thick, edge(L, x)); }), thin = (line) => line.filter((_, i) => !(i % 5) || i === line.length - 1);
   {
-    const [a, , c, d] = block(L), rim = Array.from({ length: 120 }, (_, i) => { const x = mix(a, c, i / 119); return at(x, L.thick, edge(L, x)); }), foot = at(0, L.thick, d)[1]; p.shape([[...rim, [rim.at(-1)[0], foot], [rim[0][0], foot]]], { tone: 1, ink: 'none' }); p.line(rim, { wide: 2.2 });
+    const foot = at(0, L.thick, d)[1]; p.shape([[...thin(ridge), [ridge.at(-1)[0], foot], [ridge[0][0], foot]]], { tone: 1, ink: 'none' });
     const { at: [x, z], size, up } = L.energy, y = SHEETS * L.thick; black(...formula('Energy', x, z + size * .33, size).map((l) => l.map(([a, b]) => at(a, y, b)))); black(ARROW.map(([a, b]) => at(up + a * size, y, z + b * size)));
   }
 
@@ -36,7 +36,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   const arrow = (...q) => { const B = (t) => [0, 1].map((k) => (1 - t) ** 3 * q[0][k] + 3 * t * (1 - t) ** 2 * q[1][k] + 3 * t * t * (1 - t) * q[2][k] + t ** 3 * q[3][k]), [x, y] = q[3], [a, b] = B(.88), far = Math.hypot(x - a, y - b), [e, f] = [(x - a) / far, (y - b) / far], tip = (d, s) => [x - (e * d + f * s) * u, y - (f * d - e * s) * u]; p.line(Array.from({ length: 25 }, (_, i) => B(i / 24 * .93)), { wide: 1.8 }); black([tip(0, 0), tip(.21, .08), tip(.155, 0), tip(.21, -.08)]); };
 
   const [before, halfway, after] = moments(L).map((m) => Object.fromEntries(Object.entries(m).map(([what, v]) => [what, on(v)])));
-  for (const m of [before, halfway, after]) { for (const [what, text] of Object.entries(TEXT)) write(text, m[what], SIZE, text.length > 2); bond(m, 'O', 'Ho'); bond(m, 'C', 'H', 'wedge'); bond(m, 'C', 'Me', 'hash'); bond(m, 'C', 'Et'); }
+  for (const m of [before, halfway, after]) { for (const [what, text] of Object.entries(TEXT)) write(text, move(m[what], 0, what === 'Me' ? LOWER.Me : 0), SIZE, text.length > 2); bond(m, 'O', 'Ho'); bond(m, 'C', 'H', 'wedge'); bond(m, 'C', 'Me', 'hash'); bond(m, 'C', 'Et'); }
   /* Before: the two arrows, from a pair of the oxygen to the carbon, and from the bond to the bromine */
   bond(before, 'C', 'Br'); pairs(before.Br, 'Br', 90, 0, 270); pairs(before.O, 'O', 0, 180, 270); { const { O, C, Br } = before, middle = [mix(C[0], Br[0], .42), mix(C[1], Br[1], .42)]; arrow(move(O, .37, .07), move(O, .62, .62), move(C, -.72, .62), move(C, -.2, .16)); arrow(move(middle, 0, .05), move(middle, .04, .52), move(Br, -.42, .66), move(Br, -.23, .19)); }
   /* Halfway: both bonds in dots, brackets around it, and the double dagger */
@@ -44,9 +44,12 @@ export default function page({ spot, u, W, H, phone, letters }) {
   /* After */
   bond(after, 'O', 'C'); pairs(after.O, 'O', 90, 270); pairs(after.Br, 'Br', 90, 0, 180, 270);
   // A whole charge has a ring around it, a half one its delta.
-  for (const one of CHARGES) { const [what, i, text] = one, a = [before, halfway, after][i][what], q = on(charge(L, one)).map((v, k) => mix(a[k], v, .78)); if (text.length > 1) write(text, q, .3); else { p.line(Array.from({ length: 24 }, (_, i) => move(q, Math.cos(i / 12 * Math.PI) * .115, Math.sin(i / 12 * Math.PI) * .115)), { closed: true, wide: 1.2 }); p.line([move(q, -.065, 0), move(q, .065, 0)], { wide: 1.4 }); } }
+  for (const one of CHARGES) { const [what, i, text] = one, a = [before, halfway, after][i][what], q = on(charge(L, one)).map((v, k) => mix(a[k], v, what === 'Br' ? .66 : .78)); if (text.length > 1) write(text, q, .3); else { p.line(Array.from({ length: 24 }, (_, i) => move(q, Math.cos(i / 12 * Math.PI) * .115, Math.sin(i / 12 * Math.PI) * .115)), { closed: true, wide: 1.2 }); p.line([move(q, -.065, 0), move(q, .065, 0)], { wide: 1.4 }); } }
 
-  p.letters(phone ? letters.map((one) => { const [x, y] = view(...BESIDE[one.part]); return { ...one, x, y }; }) : letters); if (phone) p.text(10, 22, ['Figure 11.2', 'Name A to C.'], { size: 13 }); else p.caption('11.2', ['An SN2 reaction.', 'Name A to E.']);
+  /* The line of the hill, a strong one, open where something is written on it */
+  { let line = []; const end = () => { if (line.length > 1) p.line(thin(line), { wide: 2.2 }); line = []; }; for (const [x, y] of ridge) { if (written.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) end(); else line.push([x, y]); } end(); }
+
+  p.letters(letters.map((one) => { const [x, y, ...to] = SIGNS[phone ? 'phone' : 'wide'][one.part] ?? [], end = to.length ? view(...to) : one.end; return x === undefined ? one : { ...one, x: view(x, y)[0], y: view(x, y)[1], end }; }), { signs: '12345' }); if (phone) p.text(10, 22, ['Figure 11.2', 'Name 1 to 3.'], { size: 13 }); else p.caption('11.2', ['An SN2 reaction.', 'Name 1 to 5.']);
   if (W >= 960) p.text(24, H - 18, ['342'], { size: 14 });
   return p.page;
 }

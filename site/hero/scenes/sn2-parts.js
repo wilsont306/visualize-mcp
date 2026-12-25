@@ -1,7 +1,7 @@
 // Cuts an SN2 reaction out of sheets: the hill of energy, and on it the molecules in their three moments. Runs in the worker; the plan says where everything is.
 import { TAU, V, Pile, cut, disc, field, hyp, reader, steps } from '../sheets.js';
 import { letters, long, shapes } from '../letters.js';
-import { ARROW, BADGE, CHARGES, FLAT, RADIUS, SHEETS, WRITTEN, block, charge, edge, formula, free, height, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
+import { ARROW, BADGE, CHARGES, FLAT, LOWER, RADIUS, SHEETS, WRITTEN, block, charge, edge, formula, free, height, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
 
 // NEAR: from how many pixels to a unit one sees what is only there up close. Each kind of atom has its colour wherever it is: [low, high], the colour of its lines, and its colour in print. Blue is what comes, coral what goes, and violet the two groups that stay with the carbon.
 const NEAR = 90, INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
@@ -33,7 +33,7 @@ export function* parts(phone) {
     p.at(x, y, z); list.forEach((h, i) => { const from = list[i - 1] ?? foot, far = Math.abs(h) > Math.abs(from) ? h : from; p.sheet(disc(0, far * high * LEAN, r * Math.sqrt(1 - far * far), n), { y: h * high, t: (h - from) * high, bevel: .007, top: tone[i], print }); });
     const m = V((eye.x - x) / r, (eye.y - y) / high, (eye.z - z - LEAN * (eye.y - y)) / r).normalize(), u = V(0, 1).cross(m).normalize(), v = u.clone().cross(m);
     p.pen(Array.from({ length: n + 12 }, (_, i) => { const t = i / (n + 12) * TAU, q = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t)).multiplyScalar(1.01); return [q.x * r, q.y * high, q.z * r + LEAN * q.y * high]; }), [ink, 1.5, 1.6], true);
-    const size = WRITTEN[what], q = under(at); write(to, at, formula(text, 0, size * .34, size), top, what === 'C' ? 0xffffff : INK); s.at(q.x, q.y, q.z).sheet(disc(0, 0, r, 28), { y: 0, t: .06, bevel: 0, top: low });
+    const size = WRITTEN[what], q = under(at); write(to, at, formula(text, 0, size * .34 + (LOWER[what] ?? 0), size), top, what === 'C' ? 0xffffff : INK); s.at(q.x, q.y, q.z).sheet(disc(0, 0, r, 28), { y: 0, t: .06, bevel: 0, top: low });
   };
   // A bond: a bar from ball to ball, with a line along both its sides as the reader sees them. `half`: one that is only half there, in pieces.
   const bar = ({ p }, m, a, b, half = 0) => {

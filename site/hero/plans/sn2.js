@@ -7,7 +7,7 @@ const PM = 1 / 125;                      // one unit is 125 picometres
 // From the carbon halfway to what comes and to what goes, both longer than a whole bond, which is 143 to oxygen and 197 to bromine; to the three that stay; and from the oxygen to its hydrogen
 const HALF = { O: 230, Br: 225 }, WHOLE = { O: 143, Br: 197 }, STAYS = { H: 109, Me: 153, Et: 153 }, OWN = 96, BENT = 108.5;
 const LEAN = 1 / 3;                      // how far the three lean away from the bromine, and afterwards from the oxygen: with that all angles are those of a tetrahedron, and halfway, without it, the three stand flat, 120 degrees from each other
-const PLACES = { Et: 175, Me: 295, H: 55 };                                    // around the way from the oxygen to the bromine, as the reader sees it: C2H5 down the page, CH3 away from him, H towards him. In this order it is S before and R after
+const PLACES = { Et: 173, Me: 293, H: 53 };                                    // around the way from the oxygen to the bromine, as the reader sees it: C2H5 down the page, CH3 away from him, H towards him. In this order it is S before and R after
 
 // Places that end in [right, down] are counted from the middle of the picture, as the reader sees them.
 const WIDE = {
@@ -19,12 +19,12 @@ const WIDE = {
   energy: { at: [.40, 2.32], size: .57, up: 1.60 },                            // the word on it, right of where the line comes to rest, and the arrow after it that points up
   bracket: { left: -2.42, right: 2.6, top: -2.6, foot: .03, dagger: [2.9, -2.42] },   // what stands halfway has square brackets around it, and a double dagger, as in the books: [right, down]
 };
-// On a phone the hill is steep, and the three stand over each other, each a little further to the right or to the left.
+// On a phone the hill is steep, and the three stand over each other, each a little further to the right or to the left. In print the line of the hill goes between their letters.
 const PHONE = {
   ...WIDE, eye: { at: [0, .9, 0], rise: 62 }, bounds: [-4.9, -4.9, 4.9, 4.9],
-  moments: [[-1.17, 1.95, 1.29], [-.2, 1.9, -1.95], [.86, 1.7, 2.97]], far: { O: 300, Br: 245 }, own: 145,
-  hill: { from: -3.75, to: 3.75, foot: 4.36, start: 1.16, end: 3.15, top: -1.06, mid: -.2, wide: .95 }, energy: { at: [-2.05, 3.1], size: .56, up: -3.32 },
-  bracket: { left: -2.66, right: 2.32, top: -3.3, foot: -.7, dagger: [2.56, -3.12] },
+  moments: [[-1.17, 1.95, 1.29], [.34, 1.9, -2.07], [.81, 1.7, 2.97]], far: { O: 300, Br: 245 }, own: 145,
+  hill: { from: -3.75, to: 3.75, foot: 4.36, start: 1.47, end: 3.42, top: -1.02, mid: .48, wide: 1 }, energy: { at: [-2.05, 3.1], size: .56, up: -3.32 },
+  bracket: { left: -2.11, right: 2.87, top: -3.42, foot: -.84, dagger: [3.11, -3.24] },
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
 export const FLAT = .7;                  // how high a ball is, for its width
@@ -56,6 +56,8 @@ const two = (L, at, out) => { const { way, up } = ways(L), on = at.clone().addSc
 export const pair = (L) => two(L, moments(L)[0].O, RADIUS.O + .4), kept = (L) => two(L, moments(L)[2].Br, -RADIUS.Br - .26);
 // The free side of the carbon, to which the electrons go
 export const free = (L) => { const [{ C }] = moments(L), { way } = ways(L); return C.clone().addScaledVector(way, -RADIUS.C - .04); };
+// The place that the reader sees so far to the right of another and above it
+export const beside = (L, { x, y, z }, right, over) => ways(L).up.multiplyScalar(over).add(V(x + right, y, z));
 // A hoop on the bonds to the three that stay, like the rim of an umbrella: before it leans to one side, halfway it is flat, afterwards it leans to the other. Its point at an angle around the way, counted as in PLACES
 export const HOOP = .60;
 export const hoop = (L, i, deg) => { const { way, up, front } = ways(L), lean = mix(-LEAN, LEAN, i / 2), t = deg * Math.PI / 180, r = HOOP * Math.sqrt(1 - lean * lean); return moments(L)[i].C.clone().addScaledVector(way, HOOP * lean).addScaledVector(up, Math.cos(t) * r).addScaledVector(front, Math.sin(t) * r); };
@@ -69,7 +71,7 @@ export const block = ({ hill: { from, to, foot, top } }) => [from, top - .1, to,
 export const height = (L, x, z) => { const [a, , c, d] = block(L); return x < a || x > c || z > d ? 0 : L.thick * Array.from({ length: SHEETS }, (_, k) => +(z > edge(L, x, k))).reduce((a, b) => a + b); };
 
 /* ---- What is written ---- */
-export const WRITTEN = { C: .48, O: .62, Ho: .40, H: .40, Br: .66, Me: .37, Et: .37 };   // how large a ball has its formula on its top
+export const WRITTEN = { C: .48, O: .62, Ho: .40, H: .40, Br: .66, Me: .37, Et: .37 }, LOWER = { C: .06, Me: -.09 };   // how large a ball has its formula on its top; and how much lower than its middle two of them have it, to make room for a bond that passes before them
 // A formula as outlines around x, its figures lower and smaller; or, `first`, so that its first letter stands there, which is the carbon that a bond goes to.
 export function formula(text, x, z, size, first = false) {
   const out = []; let at = 0; for (const c of text) { const low = /\d/.test(c), s = low ? size * .64 : size; out.push(...letters(c, at, low ? size * .13 : 0, s)); at += long(c, s); }

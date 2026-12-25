@@ -1,5 +1,5 @@
 // An SN2 reaction in three moments on its hill of energy: what its parts are called and do, where their names stand, and how near one can go.
-import { free, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
+import { beside, free, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
@@ -20,7 +20,7 @@ const near = (L) => {
   const views = {
     nucleophile: () => ({ at: off(between(before.O, two, .4)), r: 1.05, inner: [['pair', off(two), [1.1, .7]]] }), pair: () => ({ at: off(between(...pair(L))), r: .55 }),
     backside: () => ({ at: off(before.C, -.35, -.2), r: 1.75, turn: -.3, inner: [['pair', off(two), [-1.1, .9]], ['front', off(before.Br, .1, .2), [1.3, .7]]] }), front: () => ({ at: off(before.Br), r: 1.1 }),
-    halfway: () => ({ at: off(halfway.C, .1, -.1, .3), r: 1.65, inner: [['made', off(between(halfway.O, halfway.C, .52)), [-.51, .42]], ['broken', off(between(halfway.C, halfway.Br, .42)), [.42, .36]], ['plane', hoop(L, 1, 225).toArray(), [.42, .62]]] }),
+    halfway: () => ({ at: off(halfway.C, .1, -.1, .3), r: 1.65, inner: [['made', off(between(halfway.O, halfway.C, .52)), [-.51, .42]], ['broken', off(between(halfway.C, halfway.Br, .42)), [.42, .36]], ['plane', hoop(L, 1, 225).toArray(), [.42, .57]]] }),
     made: () => ({ at: off(between(halfway.O, halfway.C)), r: .8 }), broken: () => ({ at: off(between(halfway.C, halfway.Br, .4)), r: .85 }), plane: () => ({ at: off(halfway.C), r: 1.1 }),
     inversion: () => ({ at: off(after.C, 0, -.1, .3), r: 1.55, inner: [['bond', off(between(after.O, after.C, .55)), [-.8, -.85]]] }), bond: () => ({ at: off(between(after.O, after.C)), r: .75 }),
     leaving: ([x]) => (x < 0 ? { at: off(before.Br), r: 1.1 } : { at: off(after.Br, -.1), r: 1.15, inner: [['kept', off(took), [-.44, .55]]] }), kept: () => ({ at: off(between(...kept(L))), r: .55 }),
@@ -30,13 +30,13 @@ const near = (L) => {
 };
 
 /* ---- The whole picture ---- */
-// `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them, which here stand over the picture; `rest`: how far beside the middle the line comes to rest: in the new bond of the transition state.
-// Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture; `over`: they stand in a row above it, with their lines going down.
+// `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: in the new bond of the transition state.
+// Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const LAYOUTS = {
   wide: (L) => { const [before, , after] = moments(L); return { fit: { tall: 5.86, wide: 12.9, words: 16 }, rest: -.98,
-    names: [['nucleophile', off(before.O, -.1, .1), [-5.05, -.72]], ['backside', off(free(L)), [-3.5, -.95]], ['halfway', seen(L, L.bracket.right, -1.2, .08).toArray(), [3.5, -1.85]], ['inversion', off(after.Me, -.02, .3), [3.95, -1.0]], ['leaving', off(after.Br, -.24, .34), [5.35, -.55]]] }; },
-  phone: (L) => { const [before, halfway, after] = moments(L); return { fit: { tall: 9.6, wide: 8.2, words: 8 }, rest: -.95, over: true,
-    names: [['nucleophile', off(before.O, -.1, .1), [-2.6, -4.4]], ['halfway', off(halfway.C, .02, .2, -.2), [-.1, -4.4]], ['leaving', off(after.Br, -.24, .34), [2.95, -4.4]]] }; },
+    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.75]], ['backside', off(free(L)), [-4.02, -.75]], ['halfway', seen(L, L.bracket.right, -1.2, .08).toArray(), [3.5, -1.85]], ['inversion', beside(L, after.Me, 0, .32).toArray(), [3.95, -1.0]], ['leaving', beside(L, after.Br, -.04, .43).toArray(), [5.35, -.55]]] }; },
+  phone: (L) => { const [before, , after] = moments(L); return { fit: { tall: 9.6, wide: 8.2, words: 8 }, rest: -.42,
+    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-4, -.45]], ['halfway', seen(L, L.bracket.right, L.bracket.top, .08).toArray(), [4, -4.2]], ['leaving', beside(L, after.Br, .04, .43).toArray(), [4, .85]]] }; },
 };
 
 export default {
