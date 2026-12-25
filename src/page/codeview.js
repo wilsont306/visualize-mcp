@@ -271,6 +271,8 @@ export function diffRows(typed, printed) {
 // is a whole question, not an opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
   const { c, rich, btn, tool } = ctx;
+  // Beside a button that sends to Claude, where that is in another tab (a lesson on a page of its own).
+  const leaves = () => (ctx.leaves ? [el('p', { className: 'small-note' }, ctx.leaves)] : []);
   const predicting = b.task === 'predict';
   c.body.append(el('p', { className: 'q' }, rich(b.prompt)));
   // How to leave the box and run it by the keyboard, while the box has it (CSS). It has no place on the card before.
@@ -312,7 +314,7 @@ export function codeBlock(b, ctx) {
     });
     const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
-      ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask)].filter(Boolean),
+      ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask, ...leaves())].filter(Boolean),
     );
     lineCard.hidden = false;
     shownLine = again;
@@ -473,7 +475,7 @@ export function codeBlock(b, ctx) {
     why.textContent = err?.message ?? String(err);
     sent.textContent = '';
     // Once Claude was asked, or the step is over, there is nothing left to check.
-    instead.textContent = over || asked ? '' : b.task === 'run' ? 'Read the code, then go on.' : 'Claude can check your answer in the chat.';
+    instead.textContent = over || asked ? '' : b.task === 'run' ? 'Read the code, then go on.' : `Claude can check your answer${ctx.leaves ? ', in a new tab' : ' in the chat'}.`;
     down.hidden = false;
     const pressed = document.activeElement === runBtn; // it goes while Python is not there
     atFoot();
@@ -500,7 +502,7 @@ export function codeBlock(b, ctx) {
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'compact');
       ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
-      errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask));
+      errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask, ...leaves()));
     }
   };
   // Runs code. keep: a run of the page's own (the lesson's solution, to compare with), after the student's: what theirs

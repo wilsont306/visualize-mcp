@@ -571,6 +571,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
 .ask-list .btn-row > .ic { color: var(--ds-text-2); }
 @media (forced-colors: active) { .ask-list .btn-row > .ic { color: inherit; } } /* a drawing keeps a colour of its own there */
+/* On a page of its own each question has Copy beside it (lesson.js). */
+.ask-row { display: flex; align-items: center; margin-inline: calc(-1 * var(--ds-s3)); border-bottom: var(--ds-line) solid var(--ds-hair); }
+.ask-list .eyebrow + .ask-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .ask-row > .btn-row { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 

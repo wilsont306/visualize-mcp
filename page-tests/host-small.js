@@ -3,11 +3,13 @@
 // A photo's credit, and Ask and the other messages in a lesson opened as a page of its own, where there is no chat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openHost, useHost, now, mediaFor, results, opened, picture } from './harness.js';
+import { openHost, useHost, now, primary, until, mediaFor, results, opened, picture, browser } from './harness.js';
+import { buildLesson } from '../src/page.js';
+import { background, offered } from '../src/page/alone.js';
 
 useHost(['quicksort']);
 
-test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 60000 }, async () => {
+test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 25000 }, async () => {
   const cases = [
     [{}, 'Photo: Mat Fascione, CC BY-SA 2.0, Wikimedia Commons'],
     [{ author: null, license: null, unchecked: true }, 'Photo: author and licence on Wikimedia Commons'],
@@ -29,5 +31,124 @@ test('a photo’s credit names its author and licence, or says that they are on 
     } finally {
       await host.tab.close();
     }
+  }
+});
+
+// ---- A lesson on a page of its own ---------------------------------------------------------------------------------
+
+// The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
+// Claude's address is answered here, and what was opened is kept.
+async function alone(context = {}, ex = 'quicksort') {
+  const { lesson, brief } = results[ex].result.structuredContent;
+  const html = await buildLesson({ lesson, brief, media: {} });
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: 'reduce', ...context });
+  const opens = [];
+  await ctx.route(/^https?:/, (r) => r.abort());
+  await ctx.route('https://lesson.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await ctx.route('https://claude.ai/**', (r) => (opens.push(new URL(r.request().url())), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
+  const page = await ctx.newPage();
+  await page.goto('https://lesson.test/');
+  await page.waitForSelector('html[data-ready]');
+  const typed = () => until(() => opens.at(-1)?.searchParams.get('q'), Boolean, 'Claude to open');
+  return { ctx, page, opens, typed, lesson, brief };
+}
+const note = (page) => page.locator('#tutor-note').textContent();
+
+test('with no chat, a question under Ask opens in Claude in a new tab, typed in, with what Claude has to know of the lesson; a line says so first', { timeout: 25000 }, async () => {
+  const { ctx, page, opens, typed, lesson } = await alone();
+  try {
+    await primary(page).click();
+    await page.locator('#ask-btn').click();
+    const list = now(page).locator('.ask-list');
+    assert.equal(await list.locator('.small-note').textContent(), 'A question opens in Claude in a new tab, typed in and ready to send.');
+    assert.equal(opens.length, 0, 'nothing leaves before a press');
+    const first = list.locator('.btn-row').first();
+    const words = (await first.textContent()).trim();
+    await first.click();
+    const text = await typed();
+    const [url] = opens;
+    assert.equal(url.origin + url.pathname, 'https://claude.ai/new');
+    assert.ok(url.href.length <= 6000);
+    const step = lesson.blocks[0];
+    for (const part of [words, `“${lesson.topic}”`, `“${step.title}”`, lesson.goal, step.text.slice(0, 60)]) assert.ok(text.includes(part), `${part} in ${text}`);
+    await until(() => ctx.pages().length, (n) => n === 2, 'a tab of its own; the lesson stays');
+    assert.equal(await note(page), 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.');
+    assert.equal(await page.locator('#copy-text').isVisible(), false);
+    assert.equal(await page.locator('#copy-btn').isVisible(), true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, each question has Copy beside it, and the arrows move through the questions', { timeout: 25000 }, async () => {
+  const { ctx, page, opens } = await alone({ permissions: ['clipboard-read', 'clipboard-write'] });
+  try {
+    await primary(page).click();
+    await page.locator('#ask-btn').click();
+    const rows = now(page).locator('.ask-list .btn-row');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await rows.nth(1).evaluate((b) => b === document.activeElement), true);
+    const words = (await rows.nth(1).textContent()).trim();
+    await now(page).getByRole('button', { name: 'Copy this question' }).nth(1).click();
+    await until(() => note(page), (t) => t === 'Copied. Paste it into a new chat.', 'the copy');
+    assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(words));
+    assert.equal(opens.length, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, the recap’s explanation opens in Claude with the sources to check it against, and one too long for an address is offered to copy', { timeout: 25000 }, async () => {
+  const { ctx, page, opens, typed, brief } = await alone();
+  try {
+    await page.locator('.step[data-state="now"]').waitFor();
+    await page.locator('#map-list [data-step="recap"], #chips [data-step="recap"]').first().click();
+    const send = now(page).getByRole('button', { name: 'Open in Claude' });
+    assert.match(await now(page).locator('.explain-back .small-note').last().textContent(), /^It opens in a new tab, where Claude checks/);
+    await page.locator('#explain-text').fill('It splits the list round a pivot.');
+    await send.click();
+    const text = await typed();
+    assert.ok(text.includes('It splits the list round a pivot.') && text.includes(brief.sources[0].url), text);
+    await page.locator('#explain-text').fill('Ж'.repeat(3000));
+    await send.click();
+    await until(() => page.locator('.explain-back').textContent(), (t) => /too long to open in Claude by itself/.test(t), 'what to do instead');
+    assert.ok((await page.locator('#copy-text').inputValue()).includes('Ж'.repeat(3000)), 'whole');
+    assert.equal(opens.length, 1);
+    const main = primary(page);
+    if ((await main.textContent()).includes('Practise more')) assert.equal(await now(page).locator('.why-off').textContent(), 'Opens in Claude, in a new tab.');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, what goes with a question names its options and never its answer, and more practice names the problems done', { timeout: 25000 }, async () => {
+  const { lesson } = results.quicksort.result.structuredContent;
+  const quiz = lesson.blocks.find((b) => b.type === 'quiz').questions[0];
+  const text = background(lesson, 'Can you give me a hint?', { block: lesson.blocks.find((b) => b.type === 'quiz'), seen: offered(quiz) });
+  for (const o of quiz.options) assert.ok(text.includes(o));
+  assert.ok(!text.includes(quiz.because) && !quiz.why.filter(Boolean).some((w) => text.includes(w)));
+  assert.equal(offered({ kind: 'order', items: ['b first', 'a then', 'c last'] }), 'I can put these in order: “a then”, “b first”, “c last”.');
+  assert.equal(offered({ kind: 'number', answer: 4 }), null);
+});
+
+test('a chat that takes no messages offers the text to copy, as before, and opens nothing', { timeout: 25000 }, async () => {
+  const { tab, frame, bridge } = await openHost({ openLinks: {} });
+  const opened2 = [];
+  tab.on('popup', (p) => opened2.push(p.url()));
+  try {
+    const { args, result } = results.quicksort;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await frame.locator('#ask-btn').click();
+    assert.equal(await now(frame).locator('.ask-list .small-note').textContent(), 'The answer comes in the chat. Ask anything else there.');
+    assert.equal(await now(frame).getByRole('button', { name: 'Copy this question' }).count(), 0);
+    await now(frame).locator('.ask-list .btn-row').first().click();
+    await until(() => frame.locator('#tutor-note').textContent(), (t) => t === 'Copy this into the chat to send it.', 'the text to copy');
+    const text = await frame.locator('#copy-text').inputValue();
+    assert.ok(text && !/can’t see the lesson/.test(text));
+    assert.deepEqual(opened2, []);
+  } finally {
+    await tab.close();
   }
 });

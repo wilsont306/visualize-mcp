@@ -1,0 +1,40 @@
+// A lesson opened as a page of its own (from the website, or the file on the student's disk) has no chat to send a
+// question to. There a press opens it in Claude in a new tab, typed in and ready to send. That Claude has not seen the
+// lesson, so the message says what it is about and what the step says. There is no page in here: lesson.js opens it.
+import { clip, quoted, fenced, sentences } from './asks.js';
+
+export const LEAVES = 'Opens in Claude, in a new tab.';
+
+// Claude's address for a new chat with this typed in, or null for a text too long for one: an address holds about 6,000
+// characters and still fits where Claude puts it in another while the student signs in.
+const LONGEST = 6000;
+export function claudeAddress(text) {
+  const address = `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+  return address.length <= LONGEST ? address : null;
+}
+
+// What a step that teaches says, in short; null for one that asks, whose answers are not to go along.
+const TEACHES = {
+  note: (b) => [b.text],
+  diagram: (b) => [b.text, b.labels?.length && `A drawing with these parts: ${b.labels.map((l) => l.text).join(', ')}.`],
+  steps: (b) => b.items.map((s, i) => `${i + 1}. ${s.text}`),
+  cycle: (b) => b.stages.map((s) => `${s.name}: ${s.text}`),
+  compare: (b) => [`Compared: ${b.columns.join(', ')}.`, ...b.rows.map((r) => `${r.aspect}: ${r.cells.join(' | ')}.`)],
+  rig: (b) => ['A 3D model of a move.', ...b.keyframes.map((k) => k.caption)],
+};
+function gist(b) {
+  const says = TEACHES[b?.type]?.(b).filter(Boolean).join(' ');
+  return says ? `This step says: ${quoted(clip(says, 700))}` : null;
+}
+// What the student can choose from in a question, in an order that says nothing (null for one they type).
+export function offered(q) {
+  const given = q.options ?? (q.items && [...q.items].sort());
+  return given ? `I can ${q.items ? 'put these in order' : 'choose from'}: ${given.map((o) => quoted(clip(o, 200))).join(', ')}.` : null;
+}
+
+// What Claude has to know of the lesson to answer message, put after it. block: the step's, on a step. seen: what else is
+// on the step (choices, above).
+export function background(lesson, message, { block = null, seen = null } = {}) {
+  const code = block?.type === 'code' && !message.includes('```') ? `The code on this step:${fenced(block.code, 1500, 'python')}` : null;
+  return sentences('(You can’t see the lesson.', lesson.goal && !message.includes(quoted(lesson.goal)) && `Its goal: ${quoted(lesson.goal)}`, !block && `Its steps: ${lesson.blocks.map((b) => quoted(b.title ?? b.type)).join(', ')}.`, seen ?? code ?? gist(block), ')').replace(/ \)$/, ')');
+}

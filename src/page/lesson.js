@@ -16,6 +16,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
+import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
 import { rng, hashSeed } from './sketch/random.js';
@@ -60,6 +61,7 @@ const ICONS = {
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
   play: '<path d="M5 3.25v9.5L12.75 8z"/>',
   pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v5a1.5 1.5 0 0 0 1.5 1.5h1.5"/>',
   expand: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
   shrink: '<path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>',
   settings: '<path d="M2.5 5h5.25M12.75 5h.75M2.5 11h.75M8.25 11h5.25"/><circle cx="10.25" cy="5" r="1.75"/><circle cx="5.75" cy="11" r="1.75"/>',
@@ -150,6 +152,9 @@ export function start() {
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
+  // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
+  // page in a chat gets its lesson from the host.
+  const ALONE = Boolean(window.__PARAMS__);
   let brief = null;
   let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
   let notShown = []; // why: the problems the page found, for the model
@@ -528,6 +533,10 @@ export function start() {
         if (on) go.append(turning);
         else turning.remove();
       },
+      // A quiet line beside the primary, until the next change to it: where a button here takes the student.
+      aside(text) {
+        if (!off) why.textContent = text;
+      },
       press: () => go.click(),
       // What stands beside the primary. A button that goes away as it is pressed (a hint opened, Not yet) leaves the
       // keyboard on the primary; one put back in its row keeps it.
@@ -608,7 +617,7 @@ export function start() {
       if (onGo === NEXT) advance(step);
       else onGo?.();
     });
-    asks.addEventListener('keydown', (e) => askKeys(e, asks, [...asks.querySelectorAll('button')])); // the list's own keys
+    asks.addEventListener('keydown', (e) => askKeys(e, asks, [...asks.querySelectorAll('.btn-row')])); // the list's own keys
     return c;
   }
 
@@ -1521,6 +1530,7 @@ export function start() {
         c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), `“${words}”`), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
         c.secondary(ask);
+        if (ALONE) c.aside(LEAVES);
       }, off());
       skipWhy.addEventListener('click', () => {
         c.tell('unsure', head, because({ back: true }), ...settled());
@@ -1577,7 +1587,7 @@ export function start() {
       return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' ? btn('More problems like these') : null;
-    more?.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
+    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${brief.topic}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
       const q = list[j];
@@ -1607,6 +1617,7 @@ export function start() {
           if (state === 'skipped' && !last) return show(j + 1);
           c.secondary(last ? more : null);
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
+          if (ALONE && last && more) c.aside(LEAVES);
           if (state === 'skipped') c.next();
         },
       });
@@ -1616,7 +1627,7 @@ export function start() {
         const { r, shown } = state();
         const noun = kind === 'quiz' ? 'question' : 'problem';
         const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
-        return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
+        return { ...a, seen: offered(q), sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
       if (j === 0) return;
       // The next one opens as a step does, from the page's top, where the last one's comment had the page further down. In
@@ -1627,7 +1638,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, rich, plain, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ leaves: ALONE ? LEAVES : '', say, tell, rich, plain, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -1976,7 +1987,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown);
+        return { ...checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked) };
       };
     };
     return step;
@@ -2029,6 +2040,7 @@ export function start() {
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
         check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
         if (!reasons) {
+          if (ALONE) queueMicrotask(() => c.aside(LEAVES));
           c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
           return c.secondary(check);
@@ -2100,8 +2112,8 @@ export function start() {
       const words = el('textarea', { id: 'explain-text', rows: 3, placeholder: 'Two or three sentences' });
       words.setAttribute('aria-labelledby', 'explain-title explain-goal');
       const wordsFull = holds(words, HOLDS.explanation);
-      const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), 'Send to Claude');
-      const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, 'Claude checks it against the sources and answers in the chat.');
+      const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), ALONE ? 'Open in Claude' : 'Send to Claude');
+      const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, ALONE ? 'It opens in a new tab, where Claude checks it against the sources.' : 'Claude checks it against the sources and answers in the chat.');
       const points = keyPoints();
       const keys = points.length ? el('details', { className: 'key-points' }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
       const sendIt = async () => {
@@ -2116,7 +2128,7 @@ export function start() {
           : lesson.goal
             ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
             : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${s.url})`).join('; ')}.` : ''}` }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
@@ -2188,7 +2200,7 @@ export function start() {
           const { b, i, kind } = item;
           const which = itemKeys(b).length > 1 ? `, ${NOUN[kind].toLowerCase()} ${i + 1}` : '';
           const s = blockSteps().find((x) => x.block === b);
-          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}, ${didWith(item)[0]}`;
+          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}${ALONE && item.q ? ` (${quoted(clip(item.q.q, 160))})` : ''}, ${didWith(item)[0]}`;
         });
         return [...each, owing.length > 4 ? `and ${owing.length - 4} more` : ''].filter(Boolean).join('; ');
       };
@@ -2214,7 +2226,7 @@ export function start() {
       // Aimed at what is still to put right only when something is.
       const practise = () => {
         const aim = toWorkOn();
-        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()} (use the practice tool)${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
+        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()}${ALONE ? '' : ' (use the practice tool)'}${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
       };
 
       // What a step's row says under its name: what the student did with the one still to put right, the first time and in
@@ -2303,6 +2315,7 @@ export function start() {
         else if (left) c.primary(`Answer the ${left} you left`, answerLeft);
         else if (ahead) c.primary(`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead)));
         else c.primary('Practise more', practise);
+        if (ALONE && !(waiting || left || ahead)) c.aside(LEAVES);
         if (held) c.refocus();
       };
       step.refresh();
@@ -3841,13 +3854,18 @@ export function start() {
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
   // button (its actions row, a line's card), or where Ask's list was, over the actions. A part, not the row inside it: a
   // part stays in place while what is inside it is drawn again.
-  function askTutor(text, step = steps[at], from = null) {
+  function askTutor(text, step = steps[at], from = null, seen = null) {
     if (sending) return;
-    post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
+    post([{ type: 'text', text: messageFrom(step, text, seen) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
   }
   // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
   // where the student is too.
-  const postFrom = (step) => (content, note) => post([{ type: 'text', text: sentences(whereAt(step), content.map((c) => c.text).join('\n\n')) }], note);
+  const postFrom = (step) => (content, note) => post([{ type: 'text', text: messageFrom(step, content.map((c) => c.text).join('\n\n')) }], note);
+  // Where the student is, then what they ask; on a page of its own, also what Claude has to know of the lesson.
+  function messageFrom(step, text, seen = null) {
+    const message = sentences(whereAt(step), text);
+    return ALONE ? `${message}\n\n${background(lesson, message, { block: step.block ?? step.of, seen })}` : message;
+  }
 
   // Ask, in the head, opens a few questions at the end of the open card's section, over its actions, each a button to tap:
   // what the student asks about stays where it was, and the list comes into view. They sit in the card's own flow, not over
@@ -3867,7 +3885,7 @@ export function start() {
     const k = step.kind === 'recap' ? lesson.blocks.length : step.kind === 'block' ? lesson.blocks.indexOf(step.block) : -1;
     const gone = leftOut.filter((x) => x.at === k && x.part === 'block');
     const unshown = gone.length ? [unshownAsk(gone, step.kind === 'recap' ? 'after the last step' : 'just before this step')] : [];
-    return { about: own.about ?? '', questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
+    return { about: own.about ?? '', seen: own.seen, questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
   }
   function openAsk(step, button, list) {
     if (sending) return;
@@ -3879,13 +3897,21 @@ export function start() {
       // Each question reads in its own direction, as the lesson wrote it.
       ...asksFor(step).questions.map(([words, more, alone]) => {
         const q = el('button', { type: 'button', className: 'btn-row', dir: 'auto' }, el('span', {}, rich(words)), icon('arrow'));
+        const { about, seen } = asksFor(step);
+        const text = sentences(alone ? '' : about, words, more);
         q.addEventListener('click', () => {
           closeAsk({ refocus: true });
-          askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step);
+          askTutor(text, step, null, seen);
         });
-        return q;
+        if (!ALONE) return q;
+        const copy = tool('Copy this question', 'copy');
+        copy.addEventListener('click', () => {
+          closeAsk({ refocus: true });
+          copyOut(tidy(messageFrom(step, text, seen)), tutorNote(step.cell.querySelector(':scope > .foot')));
+        });
+        return el('div', { className: 'ask-row' }, q, copy);
       }),
-      el('p', { className: 'small-note', id: `${list.id}-note` }, 'The answer comes in the chat. Ask anything else there.'),
+      el('p', { className: 'small-note', id: `${list.id}-note` }, ALONE ? 'A question opens in Claude in a new tab, typed in and ready to send.' : 'The answer comes in the chat. Ask anything else there.'),
     );
     list.hidden = false;
     askFace(button, true);
@@ -4055,6 +4081,7 @@ export function start() {
   let sending = false;
   async function post(content, note) {
     const text = tidy(content.map((c) => c.text).join('\n\n'));
+    if (ALONE) return openInClaude(text, note);
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
     if (sending) return null;
     sending = true;
@@ -4084,20 +4111,38 @@ export function start() {
       sending = false;
     }
   }
+  // A page of its own: the message opens in Claude in a new tab, and Copy stands under the note, for a browser that opens
+  // none or a student who uses another assistant. One too long for an address is offered to copy whole. True once it is
+  // on its way.
+  function openInClaude(text, note) {
+    const address = claudeAddress(text);
+    if (!address) return offerCopy(text, note, 'This is too long to open in Claude by itself. Copy it, then paste it into a new chat.');
+    window.open(address, '_blank', 'noopener');
+    offerCopy(text, note, 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.', { box: false });
+    return true;
+  }
+  // The same text, to the clipboard at once.
+  function copyOut(text, note) {
+    offerCopy(text, note, '', { box: false });
+    $('copy-btn').click();
+  }
   // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
   // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
   // card they are on (the message says which step it was).
-  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true } = {}) {
     const box = $('tutor');
     if (!box.contains(note)) boxUnder(note);
     else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;
+    $('copy-text').hidden = !shows;
     noteOn(note, why);
-    $('copy-text').focus({ preventScroll: true });
-    $('copy-text').select();
-    $('copy-text').scrollTop = 0;
+    if (shows) {
+      $('copy-text').focus({ preventScroll: true });
+      $('copy-text').select();
+      $('copy-text').scrollTop = 0;
+    }
     showNote(box);
     copyNote = note;
     return false;
@@ -4109,6 +4154,7 @@ export function start() {
     const box = $('copy-text');
     const wrote = mayCopy() && (await navigator.clipboard.writeText(box.value).then(() => true, () => false));
     const byHand = () => {
+      box.hidden = false;
       box.focus();
       box.select();
       box.scrollTop = 0;
@@ -4116,7 +4162,7 @@ export function start() {
     };
     const copied = wrote || byHand();
     if (copied) $('copy-btn').focus({ preventScroll: true });
-    noteOn(copyNote, copied ? 'Copied. Paste it into the chat.' : 'Copy it from the box below.');
+    noteOn(copyNote, copied ? ALONE ? 'Copied. Paste it into a new chat.' : 'Copied. Paste it into the chat.' : 'Copy it from the box below.');
   });
 
   $('retry').addEventListener('click', () => !sending && post([{ type: 'text', text: retryText }], tutorNote($('retry-row'))));

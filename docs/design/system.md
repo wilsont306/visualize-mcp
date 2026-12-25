@@ -476,6 +476,13 @@ Five kinds. One state set for all of them.
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
+- **On a page of its own** (the website's lessons, the file on the student's disk) there is no chat. There a question
+  opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
+  says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
+  its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
+  with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
+  tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
+  offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
 - After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
   example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).
