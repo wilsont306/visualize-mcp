@@ -18,7 +18,7 @@ put('fibres2');
 put('fibres', ...ids.map((id, i) => ({ id, ...(i < 2 ? {} : { name: old.name, about: 'Threads all round the lens. They hold it. Also called suspensory ligaments.' }), in: 'ring', shape: 'pipe', smooth: true, points: four(tight[i]), wide: +(process.env.TW ?? 0.38), tone: 'cream', row: { n: 10, round: 'lens' } })));
 for (const n of [1, 4]) { const c = p.stages[n].change; delete c.fibres; delete c.fibres2; ids.forEach((id, i) => { c[id] = { points: four((n === 1 ? slack : tight)[i]) }; }); }
 // ---- the lens in its ring, from the front
-const C = (process.env.C ?? '-14.8,-10.3').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
+const C = (process.env.C ?? '-14.6,-10.9').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
 const star = (L, R, wave) => Array.from({ length: N }, (_, i) => {
   const a = (2 * Math.PI * i) / N, at = (d, s) => [r(C[0] + d * Math.sin(a) + s * Math.cos(a)), r(C[1] + d * Math.cos(a) - s * Math.sin(a))];
   const go = Array.from({ length: wave ? 8 : 2 }, (_, k, n = wave ? 7 : 1) => [L + ((R - L) * k) / n, wave * Math.sin((2 * Math.PI * k) / n)]);
@@ -62,6 +62,40 @@ p.stages[1].lit = ['muscle', 'lens', 'frontRing', 'frontLens']; p.stages[4].lit 
 p.stages[2].then = 'A picture of the pencil, upside down, on the retina';
 set('retina', { about: 'It feels the light and turns it into signals.' });
 set('nerve', { about: 'A cable of very many thin fibres. It carries the signals to the brain.' });
+// ---- After the judge: each at its cause
+const stage = (n) => p.stages[n - 1].change; // of what step n changes
+// The front of the lens does most of the moving (72 of 100), about its own equator. The iris stands well before it, so that the hole and the lens have two edges.
+for (const id of ['lens', 'layer', 'kernel']) { const c = stage(2)[id]; c.points = c.points.map(([x, y]) => [r(-7.5 + (x + 7.5) * (x < -7.5 ? 2.25 / 2.05 : 2.4 / 2.75)), y]); }
+const irisAt = (x) => [[-9.4, 5.5], [x, 2.6], [x, -2.6], [-9.4, -5.5], [-9, -5.5], [r(x + 0.5), -2.6], [r(x + 0.5), 2.6], [-9, 5.5]];
+set('iris', { points: irisAt(-10.1), tone: 'straw' }); set('pupil', { at: [-9.85, 0] }); // straw: a brown iris. Blue is the light's alone
+stage(2).iris = { points: irisAt(-10.7) }; stage(2).pupil = { at: [-10.45, 0] }; stage(5).iris = { points: irisAt(-10.1) }; stage(5).pupil = { at: [-9.85, 0] };
+// Light: up to the lens as in step 1. Only the thicker lens bends it more. All of it lies flat in the cut: of two whole rods that cross, one dips into the other.
+Object.assign(stage(2), both([[-18.2, 0], [-12.5, 2.1], [-9.4, 2.27], [-5.38, 2], [9.35, 0]]));
+set('ray3', { points: [[-17.6, -5.2], [-12.25, -2.9], [-9.5, -1.7], [-5.2, 0.4], [6.58, 6.14]] });
+for (const id of ['ray1', 'ray2', 'ray3']) get(id).cut = true;
+// The slack threads swing gently enough for how thick they are: a sharper bend folds their inner edge.
+const swing = ([a, b], by) => { const [dx, dy] = [b[0] - a[0], b[1] - a[1]], long = Math.hypot(dx, dy); return Array.from({ length: 9 }, (_, i) => { const t = i / 8, s = by * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t) ** 0.5; return [r(a[0] + dx * t - (dy / long) * s), r(a[1] + dy * t + (dx / long) * s)]; }); };
+for (const id of ids) { const l = stage(2)[id].points; stage(2)[id] = { points: swing([l[0], l.at(-1)], 0.24) }; }
+// The picture lies on the retina, down into its pit.
+const floor = [[8.89, -1.93], [9.4, 0], [8.89, 1.93], [8.28, 3.77], [7.3, 5.43], [5.98, 6.86], [4.4, 7.97]];
+const onRetina = (y, off) => { const i = floor.findIndex(([, b]) => b >= y) || 1, [a, b, c, d] = [floor[Math.max(0, i - 2)], floor[i - 1], floor[i], floor[i + 1]], at = (t) => [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)); let t = 0; while (at(t)[1] < y && t < 1) t += 0.002; const q = at(t), n = at(t + 0.01), long = Math.hypot(n[0] - q[0], n[1] - q[1]); return [r(q[0] - (off * (n[1] - q[1])) / long), r(q[1] + (off * (n[0] - q[0])) / long)]; };
+for (const [id, from, upTo, n] of [['pic1', 2.95, 6.3, 9], ['pic2', 1.15, 2.95, 6], ['pic3', 0, 1.15, 4]]) set(id, { points: Array.from({ length: n }, (_, i) => onRetina(from + ((upTo - from) * i) / (n - 1), get(id).wide / 2)) });
+// The pit has a name
+p.parts.splice(p.parts.findIndex((q) => q.id === 'ray1'), 0, { id: 'fovea', small: 'Fovea', about: 'A small pit in the retina. Here the eye sees sharpest.', in: 'retina', shape: 'path', points: [[9.12, 1.2], [9.25, 0.8], [9.36, 0.4], [9.4, 0], [9.36, -0.4], [9.25, -0.8], [9.12, -1.2], [9.5, -0.95], [9.68, -0.5], [9.72, 0], [9.68, 0.5], [9.5, 0.95]], round: 'lying', tone: 'cream' });
+for (const id of ['ray1', 'ray2', 'ray3']) get(id).in.push('fovea');
+// The retina reaches as far forward as the layer behind it, and covers its edge.
+get('retina').points = get('retina').points.map(([x, y]) => (Math.abs(x + 3.53) < 0.01 ? [-4.37, Math.sign(y) * 9.38] : Math.abs(x + 3.11) < 0.01 ? [-3.98, Math.sign(y) * 8.24] : [x, y]));
+// The vessels on the bowl begin at the artery.
+for (const [id, at] of [['vessel1', [8.39, -3.39]], ['vessel2', [8, -4.15]]]) { get(id).points[0] = at; get(id).back[0] = 0; }
+// The signals go along the fibres and not along the blood.
+set('signal', { points: [[8.8, -4.17], [13.1, -6], [16.7, -7.66]] }); p.stages[3].lit = ['nerve', 'core', 'bundle1', 'bundle2'];
+p.stages[2].lit = ['ray3']; // so the picture keeps the pencil's colours
+p.stages[4].first = ['ray3', 'pic1', 'pic2', 'pic3']; // gone before the pencil goes
+// ---- and its words
+p.stages[0].then = 'Light from its tip covers a patch, not one spot';
+p.simplified = 'Not drawn: clear jelly, and that the pupil gets smaller too. Too big: layers, threads, how much the lens changes. Pencil too near. Real nerve: nearer the nose.';
+set('frontRing', { about: 'The same ciliary muscle, seen from the front, without the iris.' });
+set('frontLens', { about: 'Held all round like a trampoline. When it thickens, it looks narrower from here.' });
 // The two halves of what is round must mirror each other to the last digit: else the outline turns on its way to the next step, and the lens shrinks half-way.
 const even = (pts) => { const n = pts.length; return pts.map(([x, y]) => { const q = pts.find(([a, b]) => Math.abs(a - x) < 0.011 && Math.abs(b + y) < 0.011); if (!q) throw Error(`no mirror for ${x},${y}`); return [Math.max(x, q[0]), Math.sign(y) * Math.max(Math.abs(y), Math.abs(q[1]))]; }); };
 for (const id of ['lens', 'layer', 'kernel', 'ring', 'muscle', 'iris', 'retina', 'choroid', 'inside', 'sclera', 'cornea']) { get(id).points = even(get(id).points); for (const s of p.stages) if (s.change?.[id]?.points) s.change[id].points = even(s.change[id].points); }
