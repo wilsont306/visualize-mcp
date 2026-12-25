@@ -1,0 +1,18 @@
+--- 1 opening
+     {"wide":390,"window":390,"tall":1027} title How an SN2 reaction works
+--- 2 Contents
+--- 3 step-guess
+--- 4 step-swap
+--- 5 step-paper
+--- 6 step-speed
+--- 7 step-behind
+--- 8 step-new
+--- 9 step-both
+--- 10 step-recap
+--- 11 Ask
+    asks: ["Can you quiz me on this lesson?","","What should I learn next?","","Where is this used in real life?",""]
+    links to Claude: []
+--- 12 after the first question
+    opened: ["https://claude.ai/new?q=I%E2%80%99m%20at%20the%20recap%20of%20the%20lesson%20%E2%80%9CHow%20an%20SN2%20reaction%20works%E2%80%9D.%20Can%20you%20quiz%20me%20on%20this%20lesson%3F%0A%0A(You%20can%E2%80%99t%20see%20the%20lesson.%20Its%20goal%3A%20%E2%80%9CDraw%20what%20comes%20out%20of%20an%20SN2%20reaction%2C%20and%20tell%20how%20fast%20it%20goes.%E2%80%9D%20Its%20steps%3A%20%E2%80%9CA%20first%20guess%3A%20which%20way%20in%3F%E2%80%9D%2C%20%E2%80%9CWatch%20it%20in%203D%E2%80%9D%2C%20%E2%80%9CThe%20same%20swap%20on%20paper%E2%80%9D%2C%20%E2%80%9CFast%2C%20slow%20or%20hardly%20at%20all%E2%80%9D%2C%20%E2%80%9CWhat%20the%20newcomer%20sees%E2%80%9D%2C%20%E2%80%9CUse%20it%20on%20new%20molecules%E2
+--- 13 Settings
+errors []

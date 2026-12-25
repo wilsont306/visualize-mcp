@@ -1,0 +1,88 @@
+
+--- 1 9 question 1
+
+
+--- 2 9.1 wrong and sure
+
+    9.1 | main: Try again | comments: ["Not quite, and you were sure\n\n9 is where the range stops. len() counts how many numbers are in it. It comes back at the end."]
+    buttons: Need a hint? | Try again
+
+--- 3 9.1 right the second time
+
+    9.1 second | main: Next question | comments: ["Correct\n\nWhy: range(4, 9) gives 4, 5, 6, 7 and 8. It stops before 9, so there are 9 − 4 = 5 numbers.\n\nWhy each wrong answer is wrong\n\nSources 1, 2, 3"]
+
+--- 4 9.2
+
+
+--- 5 9.2 wrong, not sure
+
+    9.2 | main: Try again | comments: ["Not quite\n\nThat would happen with y = x. It comes back at the end."]
+    buttons: Show answer | Try again
+
+--- 6 9.2 answer shown
+
+
+--- 7 9.3 right, not sure
+
+    9.3 | main: Explain | comments: ["Correct, but you weren’t sure\n\nExplain why it is right, in a few words:"]
+    buttons: Skip | Explain
+
+--- 8 9.3 reason skipped
+
+
+--- 9 9.4
+
+
+--- 10 9.4 right and sure
+
+    9.4 | main: Continue | comments: ["Correct\n\nWhy: / always gives a float, a number with a point, so 7 / 7 is 1.0. Use // when you want a whole number.\n\nWhy each wrong answer is wrong\n\nSources 1, 2, 3"]
+
+--- 11 10.1 number
+
+
+--- 12 10.1 typed 27
+
+    10.1: 27 | main: Check | comments: ["Not quite\n\n27 goes one too far: a range stops before its end. It comes back at the end."]
+    buttons: Need a hint? | Check
+
+--- 13 10.1 hint
+
+    10.1 hint | main: Check | comments: ["Not quite\n\n27 goes one too far: a range stops before its end. It comes back at the end.","Hint\n\nList the values of n first. 7 is not one of them."]
+    buttons: Show solution | Check
+
+--- 14 10.1 typed 20 with the hint there
+
+    10.1: 20 after a hint | main: Next problem | comments: ["Correct\n\nCompare with the worked solution\n\nSources 1, 2, 3","Hint\n\nList the values of n first. 7 is not one of them."]
+    buttons: Next problem
+
+--- 15 10.2 slice
+
+
+--- 16 10.2 typed kiwi, lime
+
+    10.2: kiwi, lime | main: Check | comments: ["Not quite\n\nIt comes back at the end."]
+    buttons: Need a hint? | Check
+
+--- 17 10.2 typed 1:3
+
+    10.2: 1:3 | main: Check | comments: ["Not quite\n\nThe worked solution is there when you want it."]
+    buttons: Show solution | Check
+STOPPED locator.click: Timeout 15000ms exceeded.
+Call log:
+[2m  - waiting for locator('.step[data-state="now"]').locator('[data-primary]')[22m
+[2m    - locator resolved to <button type="button" data-primary="" class="btn btn-go" aria-disabled="true">…</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not enabled[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is not enabled[22m
+[2m    - retrying click action[22m
+[2m      - waiting 100ms[22m
+[2m    29 × waiting for element to be visible, enabled and stable[22m
+[2m       - element is not enabled[22m
+[2m     - retrying click action[22m
+[2m       - waiting 500ms[22m
+
+    buttons: Show solution | Check

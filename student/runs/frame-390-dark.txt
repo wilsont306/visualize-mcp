@@ -1,0 +1,12 @@
+--- 1 step 2
+--- 2 Contents
+--- 3 Contents shut
+--- 4 Settings
+    in Settings: ["One step","Whole lesson","Match the chat","Light","Dark","Normal","Large","Larger","Plain","Wide","Book","Ask how sure","Just check","Claude","Paper","Bold","Start over","Done"]
+--- 5 Settings, larger text
+--- 6 back, larger text
+--- 7 Settings, whole lesson
+--- 8 the whole lesson on one page
+--- 9 the whole lesson, further down
+--- 10 Ask
+messages []

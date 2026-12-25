@@ -1,0 +1,12 @@
+light chat ground {"top":723,"left":213,"width":854,"border":"1px rgba(31, 30, 29, 0.15)","z":"3","before":"-1","inset":"-1px -12px -16px"}
+  as it is: down the line -> 0 #faf9f5  40 #ffffff  
+  without the ground behind the foot: down the line -> 0 #faf9f5  40 #d9d8d4  41 #faf9f5  
+light #FFFFFF {"top":723,"left":213,"width":854,"border":"1px rgba(31, 30, 29, 0.15)","z":"3","before":"-1","inset":"-1px -12px -16px"}
+  as it is: down the line -> 0 #ffffff  
+  without the ground behind the foot: down the line -> 0 #ffffff  40 #dedddd  41 #ffffff  
+dark chat ground {"top":723,"left":213,"width":854,"border":"1px rgba(222, 220, 209, 0.15)","z":"3","before":"-1","inset":"-1px -12px -16px"}
+  as it is: down the line -> 0 #262624  40 #30302e  
+  without the ground behind the foot: down the line -> 0 #262624  40 #41413d  41 #262624  
+dark #30302E {"top":723,"left":213,"width":854,"border":"1px rgba(222, 220, 209, 0.15)","z":"3","before":"-1","inset":"-1px -12px -16px"}
+  as it is: down the line -> 0 #30302e  
+  without the ground behind the foot: down the line -> 0 #30302e  40 #494946  41 #30302e  

@@ -1,0 +1,9 @@
+step-goal "Start" twice -> step-big "Continue" 
+step-big "Continue" twice -> step-mark "Check" 
+step-mark "Check" twice -> step-mark "Try again" ["Not quite\n\nIt sounds fair, as both hold oxygen. But the ligh"]
+step-rooms "Continue" twice -> step-loop "Continue" 
+step-loop "Continue" twice -> step-dark "Continue" 
+step-dark "Continue" twice -> step-table "Continue" 
+step-table "Continue" twice -> step-exam "Check" 
+step-exam: main is off, no options
+step-mark-0-review pick 0, Check twice -> step-mark-0-review "Continue" comments ["Correct Why: The gas comes from the water, and here the wate"]

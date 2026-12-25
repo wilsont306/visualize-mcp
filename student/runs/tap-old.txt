@@ -1,0 +1,4 @@
+question 1 of 4 options, old: the reason is there; main was at 619, now "Try again↵" at 566
+question 2 of 3 options, old: the reason IS GONE; main was at 582, now "Check↵" at 558
+question 3 of 3 options, old: the reason IS GONE; main was at 555, now "Check↵" at 531
+question 4 of 2 options, old: the reason is there; main was at 474, now "Try again↵" at 566

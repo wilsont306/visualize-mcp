@@ -1,0 +1,19 @@
+--- 1 Ask on the opening
+    asks: ["Can you explain this goal?","What should I know before I start?","Why is this worth learning?"]
+--- 2 Ask on step 1
+    asks: ["Explain it like I’m 5","What does a plant do with the sugar it makes?","Can you give me an example?","Why does this matter?"]
+--- 3 asked the first
+    SENT: "I’m on step 1 of 7, “A leaf makes its own food”, in the lesson “Photosynthesis: the two stages”. Explain it like I’m 5 with a new comparison, not one from the lesson."
+--- 4 Ask on an open question
+    asks: ["Can you give me a hint?","Can you say the question another way?","Which idea do I need here?"]
+--- 5 Ask after a wrong answer
+    asks: ["Why is my answer wrong?","Can you show me a similar example?","Which idea do I need here?"]
+--- 6 asked why it is wrong
+    SENT: "I’m on step 2 of 7, “Where does the oxygen come from?”, in the lesson “Photosynthesis: the two stages”. The question: “Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked the oxygen in the water only, by using a heavier kind. Where did the mark turn up?” I answered “In the sugar, as the oxygen gas comes from the CO₂”, but it wasn’t right. Why is my answer wrong? A hint first, please."
+--- 7 at step-recap
+--- 8 own words typed
+--- 9 own words sent
+    SENT: "My goal in this lesson on Photosynthesis: the two stages: Explain where each stage of photosynthesis happens, what goes in, what comes out and what stops it.\n\nHere is my answer, in my own words:\n\nLight makes sugar in the sacs and the stroma makes oxygen.\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me."
+--- 10 Ask on the recap
+    asks: ["Can you quiz me on this lesson?","Can you go over what I got wrong?","What should I learn next?","Where is this used in real life?"]
+    context to Claude, last: "Where the student is in the lesson (JSON): {\"lesson\":\"Photosynthesis: the two stages\",\"blocks\":[\"note \\\"big\\\"\",\"quiz \\\"mark\\\"\",\"diagram \\\"rooms\\\"\",\"cycle \\\"loop\\\"\",\"note \\\"dark\\\"\",\"compare \\\"table\\\"\",\"quiz \\\"exam\\\"\"],\"now\":{\"type\":\"step\",\"step\":\"recap\",\"block\":null},\"quizzes\":{\"mark\":{\"answered\":1,\"rightFirstTime\":0}},\"step\":\"recap\",\"answered\":\"1 of 4\",\"skipped\":[],\"notAnswered\":[],\"missed\":[\"quiz in \\\"mark\\\" #1\"],\"review\":[],\"sureButWrong\":[],\"luckyGuesses\":[]}"

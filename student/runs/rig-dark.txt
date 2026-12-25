@@ -1,0 +1,4 @@
+dark 1280 ground (38, 38, 36) ink pixels 4959 contrast with the ground: least 1.00 middle 1.22 most 1.94 [((44, 51, 67), 169), ((39, 46, 61), 143), ((50, 57, 73), 139), ((46, 53, 70), 138)]
+light 1280 ground (245, 244, 237) ink pixels 4999 contrast with the ground: least 7.02 middle 11.29 most 15.81 [((44, 51, 67), 169), ((39, 46, 61), 143), ((50, 57, 73), 139), ((46, 53, 70), 138)]
+dark 760 ground (38, 38, 36) ink pixels 1829 contrast with the ground: least 1.00 middle 1.22 most 1.94 [((44, 51, 67), 60), ((46, 53, 70), 58), ((39, 46, 61), 44), ((43, 50, 66), 42)]
+dark 390 ground (38, 38, 36) ink pixels 1054 contrast with the ground: least 1.00 middle 1.23 most 1.84 [((46, 53, 70), 35), ((43, 50, 66), 26), ((39, 46, 60), 26), ((39, 46, 61), 24)]

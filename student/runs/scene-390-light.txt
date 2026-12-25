@@ -1,0 +1,13 @@
+lock main: Check in 3D
+lock {"sharp":"0","side":"solid","awake":""} main: Push this key in
+lock names to press 6 [ 'Body', 'Plug', 'Lower pin', 'Upper pin', 'Spring', 'Key' ]
+cell main: Check in 3D
+cell {"sharp":"0","side":"solid","awake":""} main: Lay it in salt water
+cell names to press 6 [
+  'Cell wall',
+  'Membrane',
+  'Vacuole',
+  'Nucleus',
+  'Chloroplast',
+  'Mitochondrion'
+]

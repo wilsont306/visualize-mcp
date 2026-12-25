@@ -1,0 +1,93 @@
+{
+ "verdict": "FAIL",
+ "mustFix": [
+  {
+   "title": "On a laptop the photosynthesis drawing puts the name \"stroma\" over the wrong thing: it stands right over the lower arrow, just as that arrow's own name would.",
+   "where": "src/page/doodle.js:541 (names are priced against closed shapes only, so a named arrow never counts). Seen at 1280x800 in docs/examples/photosynthesis-notes.json: steps 4 and 7 and the review, light and dark; step 4 also in the looks Paper and Bold.",
+   "how": "At 1280 and at 1100 the picture stands beside the words, 431px wide. \"ATP, NADPH\" stands over the upper arrow and is its name. \"stroma\" stands over the lower arrow in the same way, its line runs down through that arrow to a dot far below, and the arrow's real name, \"ADP, NADP+\", is out under the bag. A beginner reads: \"stroma goes back to the sacs\". It is the project's own example, the lesson is about where things happen, and the same drawing is in its exam question. In step 3, in the chat at 760 and on the phone the name is by its dot.",
+   "proof": "Pictures: /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/d-stroma.png (step 4 and the question), /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/photo-full-1280-light/12.png and 19.png, /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/test-photosynthesis-full-1280-light/05.png. Without a browser: node /tmp/claude-0/s/187930985799/scratchpad/whole/student/names-node.mjs <checkout>/src/page/doodle.js 431 270; its output is in /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/names-node.txt: over the arrow at every width I tried from 415 to 435px, by its dot at 408 and at 437.",
+   "wayOut": "Count named arrows among the other shapes too. I tried it in a copy (three lines, kept in runs/names-node.txt): \"stroma\" is by its dot at every width. One test of test/labels.test.js then fails (area-trap at 475 by 360 has its shapes at 0.85 of their size, the test asks for 0.9), so the price needs a look. That test leaves arrows out as well, and has neither this lesson nor the width 431."
+  },
+  {
+   "title": "After a right answer the hint still stands under \"Correct\".",
+   "where": "src/page/lesson.js:1612 (quiz, practice, review) and src/page/codeview.js:653 (code exercise); every size",
+   "how": "Miss a question, press \"Need a hint?\", then answer it right. The page says \"Correct\", then why, and under that still \"Hint: It isn't A either: ...\" (Python step 9: 9, then 5). The same with \"List the values of n first\" under a right 20 (10.1), with \"to reach 5, the end must be 6\" under a right loop (step 8), and with a hint that still asks \"What is in its way?\" in SN2 question 1, where at 1280x800 it runs under the foot. After \"Show answer\" three comments are piled up: \"Not quite\", \"Hint\", \"The answer\". 0.5.0 takes the hint away, so this is new.",
+   "proof": "The same clicks in both versions: /tmp/claude-0/s/187930985799/scratchpad/whole/student/walks/hint-old-new.mjs, outputs /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/hint-old.txt and hint-new.txt, side by side in /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/hint-old-new.png. Code exercise: /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/hint-code.txt. SN2: /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/sn2-full-1280-light/06.png.",
+   "wayOut": "Take the hint out as soon as the question is settled (right, or its answer shown). docs/design/system.md:483 keeps it \"for the next try\", and then there is none."
+  },
+  {
+   "title": "Two quick presses on the main button skip a step that the student never sees, and tick it as read.",
+   "where": "src/page/lesson.js:516 (the main button); seen at 390x844, 390x700 and 1280x800",
+   "how": "Python example on a phone (390x844): press \"Continue\" in step 1 twice, 150 ms apart, as a double tap or double click does. The page stands at step 3; step 2, \"A list and its indexes\", was never shown and has its tick. Photosynthesis at 1280x800: a double click on \"Start\" does the same with step 1. The button often stays in the same place now, so the second press meets the next step's button. With the same two presses in the Python lesson 0.5.0 stands at step 2. On a small phone (390x700) the second press can also hit \"Try again\": in SN2, \"Not quite\" and its reason were gone before they could be read for 3 of 4 wrong answers (0.5.0 has this half too).",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/walks/start-old-new.mjs, outputs /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/start-new.txt and start-old.txt, side by side in /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/start-old-new.png. Laptop: /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/double-photo-1280.txt and /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/double-photosynthesis-full-1280/01.png. Lost reasons: /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/double-sn2-390x700.txt.",
+   "wayOut": "Don't count the second of two presses in one place on the main button. The 3D picture already has this rule: counts() in src/page/scene.js, about line 680."
+  }
+ ],
+ "nice": [
+  {
+   "title": "After \"Test me first\" the one green button is \"Practise more\", even for a student who knew nothing and has not opened one teaching step.",
+   "where": "src/page/lesson.js:2691-2695, the recap at 1280x800",
+   "how": "Photosynthesis: press \"Test me first\" and skip all four questions (or miss two). The recap lists \"Not tried yet: 1, 3, 4 and 2 more\", but its main button asks Claude for more problems. What this student needs next is step 1. \"Go to step N\" is offered only while a question is still unopened.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/ends-1280.txt and /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/ends-1280-light/02.png (all skipped); /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/test-photosynthesis-full-1280-light/07.png (two missed)",
+   "wayOut": "Where questions were missed or skipped and steps are unopened, offer \"Go to step N\" first."
+  },
+  {
+   "title": "The foot that stays in view has no edge, so it cuts through the words that scroll under it.",
+   "where": "src/page/lesson.html:509 (.acts.stuck::before covers the foot's own rule); every step taller than the window, in the side panel and full screen",
+   "how": "docs/design/system.md:181 asks for a hairline there. In the light the foot is a white patch on cream that cuts a line of text in half. On a white panel, or #30302E in the dark, nothing at all stands between the words and the foot.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/hairline.txt (the colours down the edge, with and without the patch); /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/hairline-light-white-as.png; /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/sn2-full-390-light/31.png",
+   "wayOut": "Start the patch under the rule (top 0 in its inset), or give the patch the rule."
+  },
+  {
+   "title": "A name that the hint filled in counts as the student's: \"1 of 4 right\" when all their own are wrong.",
+   "where": "src/page/lesson.js:1421, questions that name parts",
+   "how": "SN2 step 4, question 2: name all four wrong, press \"Need a hint?\" (it fills in number 1), then name the other three wrong. The page says \"1 of 4 right: the wrong ones are marked.\" The filled-in row has a green tick from the moment of the hint, before anything was checked.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/walks/hint-fill.mjs, /tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/hint-fill.txt, /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/hint-fill/04.png",
+   "wayOut": "Count only the student's own, and give the filled-in row the hint's sign."
+  },
+  {
+   "title": "In the dark the main atom of the SN2 model can hardly be seen.",
+   "where": "src/page/palette.js:28 (tone ink, #2b3448) and src/page/rigview.js (round parts get no drawn edge); SN2 step 2 at 1280, 760 and 390",
+   "how": "The carbon and three of its four bonds have a contrast of 1.22 to 1 with the ground (11.3 in the light), while the text says that its four bonds are like four hands. docs/design/system.md:843 asks for light edges in the dark, but balls and rods get none. Claude can write such a model today, and ink is one of its tones.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/rig-dark.txt, /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/rig-dark/both.png",
+   "wayOut": "A light outline round the round parts in the dark, or a lighter ink there."
+  },
+  {
+   "title": "After a second miss the hint can no longer be had, only the whole solution.",
+   "where": "src/page/codeview.js:572 and src/page/lesson.js:1553",
+   "how": "Python step 8: the first try is wrong, the second lacks only a colon. \"Need a hint?\" is gone for good and \"Show solution\" stands there. The same in practice 10.2: \"kiwi, lime\", then \"1:3\" (the right numbers without the brackets) gets \"Not quite\", no reason, and only \"Show solution\".",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/pythona-chat-760-dark/22.png, /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/pythonb-chat-760-light/18.png and 19.png",
+   "wayOut": "Keep the hint there until it was read. In the example, accept or explain \"1:3\"."
+  },
+  {
+   "title": "In Claude's dark chat a \"Check\" that is still off looks like loose grey text, not like a button.",
+   "where": "src/page/lesson.html:238; every unanswered question in the dark chat",
+   "how": "Its ground is --ds-fill, which there is #262624, the same as the ground of the chat. As a page of its own in the dark it does look like a button.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/sn2-chat-760-dark/07.png, beside /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/own-scene-760-dark/03.png",
+   "wayOut": "A hairline round it."
+  },
+  {
+   "title": "Two small slips: step numbers of two digits almost touch their mark, and an error is explained with \"on a int\".",
+   "where": "src/page/lesson.html:374 and 378 (the list of steps, lessons of ten steps or more); src/page/codeview.js:106",
+   "how": "The mark stands 0.9px after \"10\" and \"11\", and 5.5px after one digit. In Python step 11, \"total + prices\" gives \"You used + on a int and a list, which don't go together.\"",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/student/runs/rail-gap.txt, /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/rail-gap-1280/rail.png; /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/pythonc-chat-760-dark/05.png"
+  },
+  {
+   "title": "Two of the project's example lessons and the SN2 lesson are twice as long as its own rule.",
+   "where": "docs/examples/python-basics.json, docs/examples/balisong-y2k.json and the rewritten SN2 lesson",
+   "how": "They open with \"about 20 min\". The teach tool answers Claude for each of them: \"more than the ten or so a lesson should take ... cut it and send it again\". An impatient beginner sees 12 steps and 20 minutes first.",
+   "proof": "The tool's answers in /tmp/claude-0/s/187930985799/scratchpad/whole/student/data/python.json, balisong.json and sn2.json; /tmp/claude-0/s/187930985799/scratchpad/whole/student/shots/pythona-chat-760-dark/01.png"
+  }
+ ],
+ "sound": "Played as a slow, sure and impatient beginner, with every picture looked at: photosynthesis (1280 and 760 light and dark, 390 light and dark), Python (1280 light, 760 light and dark, 390 dark), SN2 (1280 light, 760 dark, 390 light; as a page of its own 1280 light and 390 dark), the six 3D scenes (1280 and 390 light and dark, 760 light; as a page of their own 760 dark, unanswered). I also opened every step of quicksort and balisong, and the looks Paper and Bold.\n\nWhat holds:\n- What teaches is plain and starts from things a child knows; the questions stay at course level. I found no false fact in photosynthesis or SN2, and the sorting counts (17, 28, 15) are right.\n- The list of steps floats over the card; card, title and main button do not move by a pixel. The card grows without a jump.\n- Most wrong answers get their own reason. What was missed comes back, often as a new case. The recap's counts are honest.\n- In the 3D scenes nothing is given away before the answer. Pressing a part goes near it with a movement, close-ups are only in 3D, Esc goes back, and drawing and 3D look like one family.\n- Broken code, an endless loop and Reset are handled in plain words. Ask's messages are complete. \"Start over\" asks first. The page of its own opens Claude in a new tab with the question typed in.\n- No page errors, and nothing wider than the window.\n\nSeen, but too small for the list:\n- Nothing says that a stage of the cycle can be pressed.\n- In a 3D close-up (bath), Tab onto a name partly past the edge pushes the picture up 41px.\n- The lock question says \"This key\" with no key in the picture.\n- \"9 - 4 = 5\" breaks over two lines.",
+ "notChecked": [
+  "Real Claude (web, desktop, phone), real phones with their keyboards, and screen readers: I used only the stand-in host in Chromium.",
+  "How smooth the 3D and the SN2 model run with a graphics card: here the processor drew them, slowly.",
+  "Whether other drawings with named arrows also get a name over the wrong arrow: likely from the code, but I saw it only in the photosynthesis drawing.",
+  "How often real students press twice within 150 ms, and whether any host has a white panel (the case where the foot has no edge at all).",
+  "Walked in full at some sizes only: Python not at 1280 dark or 390 light; SN2 not at 1280 dark (only its 3D step), 760 light or, in the host, 390 dark.",
+  "The fonts Wide and Book were not tried; larger text only with photosynthesis.",
+  "Loading a real clip in the balisong lesson, and a photo from Wikimedia Commons over the network: the SN2 photo came from disk.",
+  "The chemistry and biology were checked from my own knowledge, not against the lessons' sources."
+ ]
+}

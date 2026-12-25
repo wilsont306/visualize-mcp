@@ -1,0 +1,61 @@
+--- 1 opening
+    buttons: 1 A first guess: which way in? | 2 Watch it in 3D | 3 The same swap on paper | 4 Fast, slow or hardly at all | 5 What the newcomer sees | 6 Use it on new molecules | 7 Two drawings, one molecule | Test me first | Start
+--- 2 1.1 question
+--- 3 1.1 the likeliest wrong answer
+    1.1 | main: Try again | comments: ["Not quite\n\nA place does get free there. But the bromine does not go first: it is still standing in the doorway when hydroxide comes. So what does hydroxide run into on that side? It comes back at the end."]
+    buttons: Need a hint? | Try again
+--- 4 1.1 hint
+    1.1 hint | main: Try again | comments: ["Not quite\n\nA place does get free there. But the bromine does not go first: it is still standing in the doorway when hydroxide comes. So what does hydroxide run into on that side? It comes back at the end.","Hint\n\nPicture the carbon in the middle and the bromine at its right. Send hydroxide in from the right, then from the left. What is in its way?"]
+--- 5 1.1 another try
+--- 6 1.1 right with the hint
+    1.1 right after a hint | main: Next question | comments: ["Correct\n\nWhy: The bromine stands in the doorway on its side. It is rich in electrons, tiny specks that push each other away, and so is hydroxide. Behind the carbon the way is open. There hydroxide grabs on with two electrons: a bo","Hint\n\nPicture the carbon in the middle and the bromine at its right. Send hydroxide in from the right, then from the left. What is in its way?"]
+    buttons: Next question
+--- 7 1.2 label
+    options [ 'Choose…', 'CH₃', 'HO', 'H', 'C₂H₅' ]
+--- 8 1.2 filled in as they come
+--- 9 1.2 checked
+    1.2 | main: Try again | comments: ["Not quite\n\n2 of 4 right: the wrong ones are marked. It comes back at the end."]
+    buttons: Show answer | Try again
+--- 10 1.2 help 1
+    1.2 help 1 | main: Continue | comments: ["Not quite\n\n2 of 4 right: the wrong ones are marked. It comes back at the end.","The answer\n\n1 = HO, 2 = CH₃, 3 = H, 4 = C₂H₅\n\nWhy: HO has grabbed on at the empty side, opposite the bromine. The three others flip over, like an umbrella in the wind. What pointed at you (H) still points at you, and what pointed "]
+--- 11 2 the model
+    buttons: Expand | Previous pose | Next pose | Next 3 The same swap on paper | Play
+--- 14 2 played
+    buttons: Expand | Previous pose | Next pose | Play again | Continue
+--- 15 2 turned round
+--- 16 3 on paper
+--- 17 4.1 speed
+--- 18 4.1 wrong and sure
+    4.1 | main: Try again | comments: ["Not quite, and you were sure\n\nIt may well be enough to use up all the CH₃Br in the end. But this is about how fast. How often does a CH₃Br meet a hydroxide now? It comes back at the end."]
+--- 19 4.1 hint
+--- 20 4.1 answer
+    4.1 answer | main: Next question | comments: ["Not quite, and you were sure\n\nIt may well be enough to use up all the CH₃Br in the end. But this is about how fast. How often does a CH₃Br meet a hydroxide now? It comes back at the end.","Hint\n\nA swap starts when the two meet. What happens to the number of meetings each second?","The answer\n\nIt doubles, because every swap needs a hydroxide to come\n\nWhy: Put twice as many cats in a park, and each dog meets a cat twice as often. So twice the hydroxide means twice the swaps. Twice the CH₃Br doubles them too, "]
+--- 21 4.2 label
+--- 22 4.2 checked
+    4.2 | main: Try again | comments: ["Not quite\n\n1 of 4 right: the wrong ones are marked. It comes back at the end."]
+--- 23 4.2 help 1
+    4.2 help 1 | main: Check | comments: ["Hint\n\nNumber 1 is “40,000”. It is filled in now."]
+--- 24 4.2 help 2
+    4.2 help 2 | main: Continue | comments: ["Hint\n\nNumber 1 is “40,000”. It is filled in now.","The answer\n\n1 = 40,000, 2 = under 1, 3 = 2,000,000, 4 = 500\n\nWhy: The newcomer has to reach the carbon itself, a door behind a crowd. Every CH₃ in place of an H hides more of it. One makes the swap 50 times slower, two 80 times sl"]
+--- 25 5 what the newcomer sees
+--- 26 6.1 new molecules
+--- 27 6.1 wrong
+    6.1 | main: Try again | comments: ["Not quite\n\nIt is the fastest of the three when the bromine lets go first, all by itself (SN1). But in an SN2 reaction the newcomer has to get to the carbon. How many groups crowd around it here? It comes back at the end."]
+--- 28 6.1 answer
+--- 29 6.2 half round
+--- 30 6.2 right
+    6.2 | main: Next question | comments: ["Correct\n\nWhy: Turn half round, and your nose points the other way. So half a turn swaps wedge and dashes. That gives two right ways to draw it: mirror the drawing, or put the new group in the old place and swap wedge and dashes. D"]
+--- 31 6.3 label
+--- 32 6.3 checked
+    6.3 | main: Try again | comments: ["Not quite\n\n2 of 4 right: the wrong ones are marked. It comes back at the end."]
+--- 33 6.3 answer
+--- 34 7 two drawings
+--- 35 after 7: step-guess-0-review
+    buttons: Skip | Check
+--- 36 review 1: step-guess-1-review
+--- 37 review 2: step-speed-0-review
+--- 38 review 3: step-speed-1-review
+--- 39 review 4: step-new-0-review
+--- 40 review 5: step-new-2-review
+--- 41 review 6: step-recap
+    buttons: Send to Claude | 1 A first guess: which way in? Questions 1 and 2 Not quite | 4 Fast, slow or hardly at all Questions 1 and 2 Not quite | 6 Use it on new molecules Questions 1 and 3 Not quite | Practise more

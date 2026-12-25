@@ -1,0 +1,87 @@
+
+--- 1 opening
+
+
+--- 2 1 note
+
+
+--- 3 2 list and its indexes
+
+
+--- 4 3 predict
+
+    buttons: Python | JavaScript | Java | 2 | 3 | Skip | Run to check
+
+--- 5 3 line 2 pressed before the guess
+
+
+--- 6 3 guess typed
+
+
+--- 7 3 wrong
+
+    3 wrong | main: Continue | comments: ["Not quite\n\nYou\n3 lime\nPython\n4 pear\n\nWhy, line 2: .append() puts one item on the end of the list. It changes the list itself.\n\nWhy, line 3: len() counts the items. fruits"]
+    buttons: Python | JavaScript | Java | 2 | 3 | Edit and run | Continue
+    tabs [ 'Python', 'JavaScript', 'Java' ]
+
+--- 8 3 JavaScript
+
+
+--- 9 3 JavaScript, line 3
+
+
+--- 10 3 Java
+
+
+--- 11 3 edit and run, as it was
+
+
+--- 12 3 fruits[9]
+
+    buttons: Python | JavaScript | Java | 2 | 3 | Reset code | Ask about this line | Edit and run | Continue
+
+--- 13 3 reset
+
+
+--- 14 4 two names, one list
+
+
+--- 15 5 does the copy change
+
+
+--- 16 5 nearly: a comma between
+
+    5 | main: Continue | comments: ["Not quite\n\nYou\n[70,85],[70,85,90]\nPython\n[70, 85] [70, 85, 90]\n\nWhy, line 2: scores[:] is a slice of the whole list, like a photocopy: a new list with the same items.\n\nIt"]
+
+--- 17 6 table
+
+
+--- 18 7 loop
+
+
+--- 19 7 loop, third
+
+
+--- 20 8 change the loop
+
+    buttons: 1 | Run | Skip | Check
+
+--- 21 8 checked as it was
+
+    8 as it was | main: Check | comments: ["Not quite\n\nIt prints something different. It should print:\n\n1\n4\n9\n16\n25\n\n\nTry once more, or take a hint. It comes back at the end."]
+    buttons: 1 | Run | Need a hint? | Check
+
+--- 22 8 no colon
+
+    8 no colon | main: Check | comments: ["Not quite\n\nIt stopped with an error (shown above).\n\nThe worked solution is there when you want it."]
+    buttons: 1 | Run | Reset code | Ask about this line | Show solution | Check
+
+--- 23 8 no indent
+
+    8 no indent | main: Check | comments: ["Not quite\n\nIt stopped with an error (shown above).\n\nThe worked solution is there when you want it."]
+    buttons: 1 | Run | Reset code | Ask about this line | Show solution | Check
+
+--- 24 8 right
+
+    8 right after the hint | main: Continue | comments: ["Correct\n\nCompare with the worked solution"]
+    buttons: 1 | Run | Reset code | Continue

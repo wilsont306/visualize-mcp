@@ -1,0 +1,24 @@
+--- 1 step 2
+--- 2 names out by the hand
+    {"outline":"over","box":[16,68,352,436],"focus":"mark-title"}
+    names out: MOVED {"card":"80 68 621 418","title":"105 93 571 28","chips":"16 108 48 396","main":"591.4 417 84.6 44","scroll":[0,0],"tall":520} -> {"card":"80 68 621 418","title":"105 93 571 28","chips":"16 108 352 396","main":"591.4 417 84.6 44","scroll":[0,0],"tall":520}
+--- 3 hand away
+    {"outline":"strip","box":[16,68,48,436],"focus":"mark-title"}
+    hand away: nothing moved
+--- 4 names out by the button
+    {"outline":"over","box":[16,68,352,436],"focus":"map-btn"}
+    by the button: MOVED {"card":"80 68 621 418","title":"105 93 571 28","chips":"16 108 48 396","main":"591.4 417 84.6 44","scroll":[0,0],"tall":520} -> {"card":"80 68 621 418","title":"105 93 571 28","chips":"16 108 352 396","main":"591.4 417 84.6 44","scroll":[0,0],"tall":520}
+    after Esc {"outline":"strip","box":[16,68,48,436],"focus":"map-btn"}
+--- 5 Tab
+    after Tab {"outline":"over","box":[16,68,352,436],"focus":"chip"}
+--- 6 arrow down three times
+    {"outline":"over","box":[16,68,352,436],"focus":"chip"}
+--- 7 Settings
+    in Settings: ["One step","Whole lesson","Match the chat","Light","Dark","Normal","Large","Larger","Plain","Wide","Book","Ask how sure","Just check","Start over","Done"]
+--- 8 Settings, larger text
+--- 9 back, larger text
+--- 10 Settings, whole lesson
+--- 11 the whole lesson on one page
+--- 12 the whole lesson, further down
+--- 13 Ask
+messages []

@@ -1,0 +1,17 @@
+--- 1 opening
+     {"wide":760,"window":760,"tall":900} title Things cut open
+--- 2 step-intro
+--- 3 step-lock
+--- 4 step-cell
+--- 5 step-speaker
+--- 6 step-bath
+--- 7 step-cone
+--- 8 step-geyser
+--- 9 step-recap
+--- 10 Ask
+    asks: ["Can you quiz me on this lesson?","","What should I learn next?","","Where is this used in real life?",""]
+    links to Claude: []
+--- 11 after the first question
+    opened: ["https://claude.ai/new?q=I%E2%80%99m%20at%20the%20recap%20of%20the%20lesson%20%E2%80%9CThings%20cut%20open%E2%80%9D.%20Can%20you%20quiz%20me%20on%20this%20lesson%3F%0A%0A(You%20can%E2%80%99t%20see%20the%20lesson.%20Its%20goal%3A%20%E2%80%9CSay%20what%20happens%20inside%20a%20lock%2C%20a%20leaf%20cell%2C%20a%20loudspeaker%20and%20a%20Roman%20bath.%E2%80%9D%20Its%20steps%3A%20%E2%80%9CLook%20inside%E2%80%9D%2C%20%E2%80%9CWhat%20the%20key%20does%E2%80%9D%2C%20%E2%80%9CA%20leaf%20in%20salt%20water%E2%80%9D%2C%20%E2%80%9CWhat%20makes%20the%20sound%E2%80%9D%2C%20%E2%80%9CUnder%20the%20floor%E2%80%9D%2C%20%E2%80%9CThe%20cone%20and%20the%20can%E2%80%9D%2C%20%E2%80%9CWhy%20it%20blows%E2%80%9D.)","ht
+--- 12 Settings
+errors []

@@ -1,0 +1,20 @@
+--- Paper photosynthesis 1 Settings
+--- Paper photosynthesis 2 opening
+--- Paper photosynthesis 3 step 3
+--- Paper photosynthesis 4 step 4
+--- Paper sn2 1 opening
+--- Paper sn2 2 first question, missed, with its hint
+--- Paper sn2 3 step 1
+--- Paper sn2 4 step 2
+--- Paper scene 1 the lock, on paper
+--- Paper scene 2 the lock, in 3D
+--- Bold photosynthesis 1 Settings
+--- Bold photosynthesis 2 opening
+--- Bold photosynthesis 3 step 3
+--- Bold photosynthesis 4 step 4
+--- Bold sn2 1 opening
+--- Bold sn2 2 first question, missed, with its hint
+--- Bold sn2 3 step 1
+--- Bold sn2 4 step 2
+--- Bold scene 1 the lock, on paper
+--- Bold scene 2 the lock, in 3D

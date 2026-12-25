@@ -1,0 +1,6 @@
+[ 'Choose…', 'CO₂', 'oxygen', 'water', 'sugar' ]
+[ 'Need a hint?', 'Try again' ]
+Check
+3 [ 'Choose…', 'CO₂', 'oxygen', 'sugar' ]
+[ 'Show answer', 'Try again' ]
+Explain [ 'Skip', 'Explain' ]

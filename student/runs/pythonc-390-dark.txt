@@ -1,0 +1,51 @@
+
+--- 1 11 make
+
+    buttons: Run | Skip | Check
+
+--- 2 11 checked with nothing written
+
+    11 nothing | main: Check | comments: ["Not quite\n\nIt prints something different. It should print:\n\n16\n\n\nTry once more, or take a hint. It comes back at the end."]
+    buttons: Run | Need a hint? | Check
+
+--- 3 11 wrong name
+
+    11 total + prices | main: Check | comments: ["Not quite\n\nIt stopped with an error (shown above).\n\nThe worked solution is there when you want it."]
+    buttons: Run | Reset code | Ask about this line | Show solution | Check
+
+--- 5 11 ran for ever
+
+    11 for ever | main: Check | comments: ["Not quite\n\nIt stopped with an error (shown above).\n\nThe worked solution is there when you want it."]
+    buttons: Run | Reset code | Show solution | Check
+
+--- 6 11 solution
+
+    11 solution | main: Continue | comments: ["Not quite\n\nIt stopped with an error (shown above).\n\nThe worked solution is there when you want it.","Worked solution\n\nprices = [3, 8, 5]\ntotal = 0\nfor p in prices:\n    total = total + p\nprint(total)\n\nRead it, then write it yourself without looking."]
+    buttons: Run | Reset code | Continue
+
+--- 7 12 cards
+
+
+--- 8 12 card, press 1
+
+   buttons were Skip the cards | Show the back
+    buttons: Not yet | Knew it
+
+--- 9 12 card, press 2
+
+   buttons were Not yet | Knew it
+    buttons: Skip the cards | Show the back
+
+--- 10 12 card, press 3
+
+   buttons were Skip the cards | Show the back
+    buttons: Not yet | Knew it
+
+--- 11 12 card, press 4
+
+   buttons were Not yet | Knew it
+    buttons: Skip the cards | Show the back
+
+--- 12 12 end
+
+    buttons: Skip the cards | Show the back

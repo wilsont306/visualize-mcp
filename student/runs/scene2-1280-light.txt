@@ -1,0 +1,13 @@
+cell main: Check in 3D
+cell {"sharp":"0","side":"solid","awake":""} main: Lay it in salt water
+cell names to press 6 [
+  'Membrane',
+  'Chloroplast',
+  'Nucleus',
+  'Mitochondrion',
+  'Cell wall',
+  'Vacuole'
+]
+speaker main: Check in 3D
+speaker {"sharp":"0","side":"solid","awake":""} main: Send current one way
+speaker names to press 4 [ 'Magnet', 'Middle post', 'Paper cone', 'Coil' ]

@@ -1,0 +1,3 @@
+8 missed | main: Check | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint. It comes back at the end."]
+8 its hint | main: Check | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint. It comes back at the end.","Hint range stops before its end. So to reach 5, the end must be 6. Then print n * n, not n."]
+8 right after the hint | main: Continue | ["Correct Compare with the worked solution","Hint range stops before its end. So to reach 5, the end must be 6. Then print n * n, not n."]

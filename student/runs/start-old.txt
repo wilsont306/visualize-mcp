@@ -1,0 +1,15 @@
+old 1280x800: Show me step 1↵ pressed twice at step-goal "GOAL Ask Predict what short Python with lists prints, and write a loop" -> step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on ", main now "Continue↵"
+old 1280x800: Continue↵ pressed twice at step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on " -> step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3", main now "Continue↵"
+old 1280x800: Continue↵ pressed twice at step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3" -> step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr", main now "Run to check↵"
+old at step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr": main is Run to check↵
+old 390x844: Show me step 1↵ pressed twice at step-goal "GOAL Ask Predict what short Python with lists prints, and write a loop" -> step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on ", main now "Continue↵"
+old 390x844: Continue↵ pressed twice at step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on " -> step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3", main now "Continue↵"
+old 390x844: Continue↵ pressed twice at step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3" -> step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr", main now "Run to check↵"
+old at step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr": main is Run to check↵
+old 390x700: Show me step 1↵ pressed twice at step-goal "GOAL Ask Predict what short Python with lists prints, and write a loop" -> step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on ", main now "Continue↵"
+old 390x700: Continue↵ pressed twice at step-intro "READ · 1 of 12 Ask Three rules that trip up beginners Python works on " -> step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3", main now "Continue↵"
+old 390x700: Continue↵ pressed twice at step-indexes "LOOK · 2 of 12 Ask A list and its indexes [0] fig [1] kiwi [2] lime [3" -> step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr", main now "Run to check↵"
+old at step-predict-list "PREDICT · 3 of 12 Ask Grow a list, then read its end What does this pr": main is Run to check↵
+new 390x700: Start pressed twice at step-goal "Goal Predict what short Python with lists prints, and write a loop tha" -> step-intro "1 Three rules that trip up beginners Give a cat a second name, and it ", main now "Continue"
+new 390x700: Continue pressed twice at step-intro "1 Three rules that trip up beginners Give a cat a second name, and it " -> step-predict-list "3 Grow a list, then read its end What does this print? Type the output", main now "Run to check"
+new at step-predict-list "3 Grow a list, then read its end What does this print? Type the output": main is Run to check

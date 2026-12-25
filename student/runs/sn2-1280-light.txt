@@ -1,0 +1,32 @@
+--- 1 opening
+    buttons: 1 A first guess: which way in? | 2 Watch it in 3D | 3 The same swap on paper | 4 Fast, slow or hardly at all | 5 What the newcomer sees | 6 Use it on new molecules | 7 Two drawings, one molecule | Test me first | Start
+--- 2 1.1 question
+--- 3 1.1 the likeliest wrong answer
+    1.1 | main: Try again | comments: ["Not quite\n\nA place does get free there. But the bromine does not go first: it is still standing in the doorway when hydroxide comes. So what does hydroxide run into on that side? It comes back at the end."]
+    buttons: Need a hint? | Try again
+--- 4 1.1 hint
+    1.1 hint | main: Try again | comments: ["Not quite\n\nA place does get free there. But the bromine does not go first: it is still standing in the doorway when hydroxide comes. So what does hydroxide run into on that side? It comes back at the end.","Hint\n\nPicture the carbon in the middle and the bromine at its right. Send hydroxide in from the right, then from the left. What is in its way?"]
+--- 5 1.1 another try
+--- 6 1.1 right with the hint
+    1.1 right after a hint | main: Next question | comments: ["Correct\n\nWhy: The bromine stands in the doorway on its side. It is rich in electrons, tiny specks that push each other away, and so is hydroxide. Behind the carbon the way is open. There hydroxide grabs on with two electrons: a bo","Hint\n\nPicture the carbon in the middle and the bromine at its right. Send hydroxide in from the right, then from the left. What is in its way?"]
+    buttons: Next question
+--- 7 1.2 label
+    options [ 'Choose…', 'CH₃', 'HO', 'H', 'C₂H₅' ]
+--- 8 1.2 filled in as they come
+--- 9 1.2 checked
+    1.2 | main: Try again | comments: ["Not quite\n\n2 of 4 right: the wrong ones are marked. It comes back at the end."]
+    buttons: Show answer | Try again
+--- 10 1.2 help 1
+    1.2 help 1 | main: Continue | comments: ["Not quite\n\n2 of 4 right: the wrong ones are marked. It comes back at the end.","The answer\n\n1 = HO, 2 = CH₃, 3 = H, 4 = C₂H₅\n\nWhy: HO has grabbed on at the empty side, opposite the bromine. The three others flip over, like an umbrella in the wind. What pointed at you (H) still points at you, and what pointed "]
+--- 11 2 the model
+    buttons: Previous pose | Next pose | Next 3 The same swap on paper | Play
+--- 14 2 played
+    buttons: Previous pose | Next pose | Next 3 The same swap on paper | Pause
+--- 15 2 turned round
+--- 16 3 on paper
+--- 17 4.1 speed
+STOPPED locator.click: Timeout 15000ms exceeded.
+Call log:
+[2m  - waiting for locator('.step[data-state="now"]').locator('.opt:visible').nth(1)[22m
+
+    buttons: Previous pose | Next pose | Play again | Continue

@@ -1,0 +1,29 @@
+    3 missed | main: Continue | ["Not quite You 3 lime Python 4 pear Why, line 2: .append() puts one item on the end of the list. It changes the list itself. Why, line 3: len() counts the items. fruits[-1] counts from the end: the last item. It comes back at the end."]
+    8 missed | main: Check | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint. It comes back at the end."]
+--- 1 8 with its hint
+    8 hint | main: Check | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint. It comes back at the end.","Hint range stops before its end. So to reach 5, the end must be 6. Then print n * n, not n."]
+    9.1 missed | main: Try again | ["Not quite 9 is where the range stops. len() counts how many numbers are in it. It comes back at the end."]
+--- 2 10.1 wrong
+    10.1 missed | main: Check | ["Not quite 18 starts one too late: a range includes its first number. It comes back at the end."]
+--- 3 at step-predict-list-0-review
+      Review 1 of 4 3 Grow a list, then read its end You predicted “3 lime”. Python printed “4 pear”. Why did it print that? fruits = ['fig', 'kiwi', 'lime'] fruits.append('pear') print(len(fruits), fruits[-1]) Your reason Skip Write why first Explain
+--- 4 at step-squares-0-review
+      Review 2 of 4 8 Make range reach 5 Your first try didn’t match. Try it again. Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25. 1 2 Run Skip Check
+--- 5 step-squares-0-review checked
+    step-squares-0-review | main: Check | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint."]
+--- 6 step-squares-0-review settled
+    step-squares-0-review settled | main: Continue | ["Not quite It prints something different. It should print: 1 4 9 16 25 Try once more, or take a hint.","Hint range stops before its end. So to reach 5, the end must be 6. Then print n * n, not n.","Worked solution for n in range(1, 6): print(n * n) Read it, then write it yourself without looking."]
+--- 7 at step-check-0-review
+      Review 3 of 4 · Predict 9 Ranges, copies, sort() and / You said “9”. Try it again. What does print(len(list(range(4, 9)))) show? A 6 B 5 C 9 D 4 Skip Make a prediction first Check
+--- 8 step-check-0-review answered
+    step-check-0-review | main: Try again | ["Not quite That counts 9 as well."]
+--- 9 step-check-0-review settled
+    step-check-0-review settled | main: Continue | ["Not quite That counts 9 as well.","Hint It isn't C either: 9 is where the range stops. len() counts how many numbers are in it.","The answer 5 Why: range(4, 9) gives 4, 5, 6, 7 and 8. It stops before 9, so there are 9 − 4 = 5 numbers. Why each wrong answer is wrong Sources 1, 2, 3"]
+--- 10 at step-practice-0-review
+      Review 4 of 4 10 Indexes, slices and loops by hand You said “18”. Try it on a new case. total = 0, then for n in range(3, 6): total = total + n. What is total after the loop? Your answer Skip Type an answer first Check
+--- 11 step-practice-0-review answered
+    step-practice-0-review | main: Check | ["Not quite"]
+--- 12 step-practice-0-review settled
+    step-practice-0-review settled | main: Continue | ["Not quite","Hint List the values of n first. 6 is not one of them.","Worked solution n takes 3, 4, 5. 3 + 4 + 5 = 12. The answer is 12. Sources 1, 2, 3"]
+--- 13 at step-recap
+      Recap Explain it in your own words How would you predict what short Python with lists prints, and write a loop that adds up a list? Send to Claude Claude checks it against the sources and answers in the chat. 4 not quite 8 not tried Go over these 3 Grow a list, then read its end You predicted “3 lime”. Not quite 8 Make range reach 5 Your code printed “1 2 3”

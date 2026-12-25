@@ -1,0 +1,6 @@
+speaker main: Check in 3D
+speaker {"side":"solid","awake":"","sharp":"0"} main: Send current one way
+speaker names to press 4 [ 'Magnet', 'Middle post', 'Coil', 'Paper cone' ]
+cone main: Check in 3D
+cone {"sharp":"0","side":"solid","awake":""} main: Pour once
+cone names to press 3 [ 'Cone', 'Water', 'Can' ]

@@ -1,0 +1,24 @@
+names Furnace, Floor, Hollow tiles, Warm water, Stacks of tiles, Wall
+by mouse near Furnace: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Tub (name 48..72 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Floor (name 135..159 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Stacks of tiles (name 239..279 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by mouse near Floor: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Wall (name 12..36 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Tub (name 120..144 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Warm water (name 144..168 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Furnace (name 127..151 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Stacks of tiles (name 152..192 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by mouse near Hollow tiles: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Tub (name 96..120 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Warm water (name 144..168 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Furnace (name 127..151 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Floor (name 108..132 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Stacks of tiles (name 239..279 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Tub"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Floor"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Stacks\nof tiles"}
+by keys, on {"scrolled":["scene: 41/0"],"near":"sharp","whole":-28,"slipToFoot":54,"focus":"Fire room"}
+by keys, on {"scrolled":["scene: 41/0"],"near":"sharp","whole":-28,"slipToFoot":54,"focus":"1"}
+by keys, on {"scrolled":["scene: 41/0"],"near":"sharp","whole":-28,"slipToFoot":54,"focus":"Next 6 The cone and the can"}
+Enter: {"scrolled":[],"whole":-217,"slipToFoot":523,"focus":"6 The cone and the can"}

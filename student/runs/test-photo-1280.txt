@@ -1,0 +1,27 @@
+--- 1 after Test me first: step-mark
+     2 Where does the oxygen come from? Predict Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked the oxygen in the water only, by using a heavier kind. Where did the mark turn up? A In the sugar, as the oxygen gas comes from the CO₂ B In the oxygen gas, as that comes from the water C In both, as each of them gives half of the gas Skip Make a prediction first Check
+--- 2 at step-mark
+    step-mark "Check" -> step-mark "Try again"
+    step-mark "Continue" -> step-exam "Check"
+--- 3 at step-exam
+    step-exam "Check" -> step-exam "Try again"
+    step-exam "Check" -> step-exam "Try again"
+    step-exam "Next question" -> step-exam "Check"
+    step-exam "Check" -> step-exam "Try again"
+    step-exam "Next question" -> step-exam "Check"
+    step-exam "Check" -> step-exam "Continue"
+    step-exam "Continue" -> step-mark-0-review "Check"
+--- 4 at step-mark-0-review
+    step-mark-0-review "Check" -> step-mark-0-review "Continue"
+    step-mark-0-review "Continue" -> step-exam-0-review "Check"
+--- 5 at step-exam-0-review
+    step-exam-0-review "Check" -> step-exam-0-review "Try again"
+    step-exam-0-review "Check" -> step-exam-0-review "Try again"
+    step-exam-0-review "Continue" -> step-exam-1-review "Check"
+--- 6 at step-exam-1-review
+    step-exam-1-review "Check" -> step-exam-1-review "Try again"
+    step-exam-1-review "Continue" -> step-recap "Practise more"
+--- 7 at step-recap
+--- 8 the end
+     Recap Explain it in your own words How would you explain where each stage of photosynthesis happens, what goes in, what comes out and what stops it? Send to Claude Claude checks it against the sources and answers in the chat. 1 correct 2 not quite 1 put right in the review Go over these 7 Questions like the exam’s Questions 1 and 2 Not quite Not tried yet 1 A leaf makes its own food 3 Two places in one green bag 4 Each stage keeps the other going and 2 more Key points Sources (7) Practise more
+    main at the end: Practise more

@@ -1,0 +1,23 @@
+names Magnet, Middle post, Paper cone, Coil
+by mouse near Magnet: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Air gap (name 90..114 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Coil (name 141..165 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Middle post (name 168..192 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Paper cone (name 78..102 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by mouse near Middle post: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Paper cone (name 78..102 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Magnet (name 27..51 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Coil (name 117..141 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Air gap (name 27..51 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by mouse near Paper cone: {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Magnet (name 27..51 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Air gap (name 90..114 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Middle post (name 147..171 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+   then Coil (name 111..135 of 306): {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Whole picture"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Air gap"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Coil"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Middle post"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Paper cone"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"1"}
+by keys, on {"scrolled":[],"near":"sharp","whole":13,"slipToFoot":13,"focus":"Next 5 Under the floor"}
+Enter: {"scrolled":[],"whole":-217,"slipToFoot":523,"focus":"5 Under the floor"}

@@ -1,0 +1,6 @@
+4.2 | main: Check | []
+4 boxes [null,null,null,null]
+every name wrong | main: Try again | ["Not quite 0 of 4 right: the wrong ones are marked. It comes back at the end."]
+the hint | main: Check | ["Hint Number 1 is “40,000”. It is filled in now."]
+3 boxes left [["Choose…","2,000,000","under 1","500"],["Choose…","2,000,000","under 1","500"],["Choose…","2,000,000","under 1","500"]]
+every name of my own wrong again | main: Try again | ["Not quite 1 of 4 right: the wrong ones are marked.","Hint Number 1 is “40,000”. It is filled in now."]

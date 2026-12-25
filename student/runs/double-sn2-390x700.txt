@@ -1,0 +1,9 @@
+step-goal "Start" twice -> step-guess "Check" 
+step-guess pick 0, Check twice -> step-guess "Check" comments []
+step-swap "Play" twice -> step-swap "Play" 
+step-paper "Continue" twice -> step-speed "Check" 
+step-speed pick 0, Check twice -> step-speed "Check" comments []
+step-behind "Continue" twice -> step-new "Check" 
+step-new pick 0, Check twice -> step-new "Try again" comments ["Not quite It is the fastest of the three when the bromine le"]
+step-both "Continue" twice -> step-guess-0-review "Check" 
+step-guess-0-review pick 0, Check twice -> step-guess-0-review "Check" comments []

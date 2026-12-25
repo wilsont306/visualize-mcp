@@ -1,0 +1,7 @@
+lock main: Check in 3D
+lock {"sharp":"0","side":"solid","awake":""} main: Push this key in
+lock names to press 6 [ 'Spring', 'Plug', 'Lower pin', 'Body', 'Upper pin', 'Key' ]
+
+real	1m13.053s
+user	0m1.587s
+sys	0m0.355s

@@ -1,0 +1,6 @@
+lock main: Check in 3D
+lock {"sharp":"0","side":"solid","awake":""} main: Push this key in
+lock names to press 6 [ 'Body', 'Upper pin', 'Key', 'Spring', 'Plug', 'Lower pin' ]
+geyser main: Check in 3D
+geyser {"sharp":"0","side":"solid","awake":""} main: Let the first bubbles rise
+geyser names to press 5 [ 'Steam\nand water', 'Hot water', 'Tube', 'Rock', 'Hot rock' ]

@@ -1,0 +1,16 @@
+bath main: Check in 3D
+bath {"sharp":"0","side":"solid","awake":""} main: Light the fire
+bath names to press 6 [
+  'Furnace',
+  'Floor',
+  'Hollow tiles',
+  'Warm water',
+  'Stacks\nof tiles',
+  'Wall'
+]
+cone main: Check in 3D
+cone {"sharp":"0","side":"solid","awake":""} main: Pour once
+cone names to press 3 [ 'Cone', 'Water', 'Can' ]
+geyser main: Check in 3D
+geyser {"sharp":"0","side":"solid","awake":""} main: Let the first bubbles rise
+geyser names to press 5 [ 'Rock', 'Hot rock', 'Steam\nand water', 'Tube', 'Hot water' ]

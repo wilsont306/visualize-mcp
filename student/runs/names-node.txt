@@ -1,0 +1,60 @@
+# src/page/doodle.js at 3d5799c, the drawing of docs/examples/photosynthesis-notes.json, in a column of these widths (431 is the one beside the words in every window from 1050px)
+width 408: scale 2.042 share 1.00 drawing 408x249
+   stroma       right  box 200 174 245 194 line 196,184 -> 184,184
+   ADP, NADP⁺   below  box 152 215 232 235 line 192,215 -> 192,135
+width 415: scale 2.078 share 1.00 drawing 415x262
+   stroma       above  box 183 102 228 122 line 187,122 -> 187,187
+   ADP, NADP⁺   below  box 155 232 235 252 line 195,232 -> 195,137
+width 425: scale 2.130 share 1.00 drawing 425x267
+   stroma       above  box 188 107 233 127 line 192,127 -> 192,192
+   ADP, NADP⁺   below  box 160 238 240 258 line 200,238 -> 200,141
+width 431: scale 2.161 share 1.00 drawing 431x270
+   stroma       above  box 191 110 236 130 line 195,130 -> 195,195
+   ADP, NADP⁺   below  box 163 241 243 261 line 203,241 -> 203,143
+width 435: scale 2.182 share 1.00 drawing 435x271
+   stroma       above  box 192 111 237 131 line 196,131 -> 196,196
+   ADP, NADP⁺   below  box 165 243 245 263 line 205,243 -> 205,144
+width 437: scale 2.193 share 1.00 drawing 437x272
+   stroma       right  box 213 187 258 207 line 209,197 -> 197,197
+   ADP, NADP⁺   below  box 166 244 246 264 line 206,244 -> 206,145
+width 486: scale 2.352 share 1.00 drawing 468x270
+   stroma       right  box 228 202 273 222 line 224,212 -> 212,212
+   ADP, NADP⁺   below  box 217 170 297 190 line 221,170 -> 221,155
+
+# the change I tried, in a copy
+430c430
+<     if (isIn(mid, p)) cost += ASTRAY;
+---
+>     if (p.closed && isIn(mid, p)) cost += ASTRAY;
+432c432
+<     if (segmentHitsBox(from, to, p.box) && through(from, to, p)) cost += THROUGH;
+---
+>     if (p.closed ? segmentHitsBox(from, to, p.box) && through(from, to, p) : p.pts.some((q, i) => i && cross(from, to, p.pts[i - 1], q))) cost += THROUGH;
+541c541
+<     return { ...l, number, ways, part, others: plan.parts.filter((p) => p !== part && p.closed && !part.outer.has(p)) };
+---
+>     return { ...l, number, ways, part, others: plan.parts.filter((p) => p !== part && (p.closed || p.named) && !part.outer.has(p)) };
+
+width 408: scale 2.042 share 1.00 drawing 408x249
+   stroma       right  box 200 174 245 194 line 196,184 -> 184,184
+   ADP, NADP⁺   below  box 152 215 232 235 line 192,215 -> 192,135
+width 415: scale 2.078 share 1.00 drawing 415x262
+   stroma       right  box 203 177 248 197 line 199,187 -> 187,187
+   ADP, NADP⁺   below  box 155 232 235 252 line 195,232 -> 195,137
+width 425: scale 2.130 share 1.00 drawing 425x267
+   stroma       right  box 208 182 253 202 line 204,192 -> 192,192
+   ADP, NADP⁺   below  box 160 238 240 258 line 200,238 -> 200,141
+width 431: scale 2.161 share 1.00 drawing 431x270
+   stroma       right  box 210 185 255 205 line 206,195 -> 195,195
+   ADP, NADP⁺   below  box 163 241 243 261 line 203,241 -> 203,143
+width 435: scale 2.182 share 1.00 drawing 435x271
+   stroma       right  box 212 186 257 206 line 208,196 -> 196,196
+   ADP, NADP⁺   below  box 165 243 245 263 line 205,243 -> 205,144
+width 437: scale 2.193 share 1.00 drawing 437x272
+   stroma       right  box 213 187 258 207 line 209,197 -> 197,197
+   ADP, NADP⁺   below  box 166 244 246 264 line 206,244 -> 206,145
+width 486: scale 2.352 share 1.00 drawing 468x270
+   stroma       right  box 228 202 273 222 line 224,212 -> 212,212
+   ADP, NADP⁺   below  box 217 170 297 190 line 221,170 -> 221,155
+
+# test/labels.test.js with the change: 15 pass, 1 fails: 'area-trap at 475 by 360: the shapes are at 0.85 of their size' (it asks for 0.9)

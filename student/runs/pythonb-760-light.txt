@@ -1,0 +1,99 @@
+
+--- 3 9 question 1
+
+
+--- 4 9.1 wrong and sure
+
+    9.1 | main: Try again | comments: ["Not quite, and you were sure\n\n9 is where the range stops. len() counts how many numbers are in it. It comes back at the end."]
+    buttons: Need a hint? | Try again
+
+--- 5 9.1 right the second time
+
+    9.1 second | main: Next question | comments: ["Correct\n\nWhy: range(4, 9) gives 4, 5, 6, 7 and 8. It stops before 9, so there are 9 − 4 = 5 numbers.\n\nWhy each wrong answer is wrong\n\nSources 1, 2, 3"]
+
+--- 6 9.2
+
+
+--- 7 9.2 wrong, not sure
+
+    9.2 | main: Try again | comments: ["Not quite\n\nThat would happen with y = x. It comes back at the end."]
+    buttons: Show answer | Try again
+
+--- 8 9.2 answer shown
+
+
+--- 9 9.3 right, not sure
+
+    9.3 | main: Explain | comments: ["Correct, but you weren’t sure\n\nExplain why it is right, in a few words:"]
+    buttons: Skip | Explain
+
+--- 10 9.3 reason skipped
+
+
+--- 11 9.4
+
+
+--- 12 9.4 right and sure
+
+    9.4 | main: Continue | comments: ["Correct\n\nWhy: / always gives a float, a number with a point, so 7 / 7 is 1.0. Use // when you want a whole number.\n\nWhy each wrong answer is wrong\n\nSources 1, 2, 3"]
+
+--- 13 10.1 number
+
+
+--- 14 10.1 typed 27
+
+    10.1: 27 | main: Check | comments: ["Not quite\n\n27 goes one too far: a range stops before its end. It comes back at the end."]
+    buttons: Need a hint? | Check
+
+--- 15 10.1 hint
+
+    10.1 hint | main: Check | comments: ["Not quite\n\n27 goes one too far: a range stops before its end. It comes back at the end.","Hint\n\nList the values of n first. 7 is not one of them."]
+    buttons: Show solution | Check
+
+--- 16 10.1 typed 20 with the hint there
+
+    10.1: 20 after a hint | main: Next problem | comments: ["Correct\n\nCompare with the worked solution\n\nSources 1, 2, 3","Hint\n\nList the values of n first. 7 is not one of them."]
+    buttons: Next problem
+
+--- 17 10.2 slice
+
+
+--- 18 10.2 typed kiwi, lime
+
+    10.2: kiwi, lime | main: Check | comments: ["Not quite\n\nIt comes back at the end."]
+    buttons: Need a hint? | Check
+
+--- 19 10.2 typed 1:3
+
+    10.2: 1:3 | main: Check | comments: ["Not quite\n\nThe worked solution is there when you want it."]
+    buttons: Show solution | Check
+
+--- 20 10.2 solution
+
+    10.2 solution | main: Next problem | comments: ["Not quite\n\nThe worked solution is there when you want it.","Worked solution\n\nThe lit items are at indexes 1 and 2.\nA slice stops before its end, so the end is 3.\nThe slice is fruits[1:3].\n\nThe answer is fruits[1:3].\n\nSources 1, 2,"]
+    buttons: Next problem
+
+--- 21 10.3
+
+
+--- 22 10.3 wrong
+
+    10.3 | main: Check | comments: ["Not quite\n\nThat would be so if b were a copy of a. The worked solution is there when you want it. It comes back at the end."]
+    buttons: Show solution | Check
+
+--- 23 10.3 right
+
+    10.3 right | main: Next problem | comments: ["Correct\n\nWhy each wrong answer is wrong\nCompare with the worked solution\nb = a gives the same list a second name, b.\nThere is only one list, and append changes it. So a s"]
+
+--- 24 10.4
+
+
+--- 25 10.4 navy
+
+    10.4: navy | main: Check | comments: ["Not quite\n\nThat is colors[2]. With a minus, you count from the end. The worked solution is there when you want it. It comes back at the end."]
+    buttons: Show solution | Check
+
+--- 26 10.4 helped
+
+    10.4 helped | main: Continue | comments: ["Not quite\n\nThat is colors[2]. With a minus, you count from the end. The worked solution is there when you want it. It comes back at the end.","Worked solution\n\n-1 is the last item, 'navy'.\n-2 is the one before it, 'gold'.\n\nThe answer is 'gold'.\n\nSources 1, 2, 3"]
+    buttons: More problems like these | Continue

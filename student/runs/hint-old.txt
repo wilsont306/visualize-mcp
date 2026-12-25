@@ -1,0 +1,4 @@
+old | a question missed | main: Try again↵ | ["Not quite 9 is where the range stops; len() counts the numbers in it, not its end. You'll get this one again at the end."]
+old | its hint | main: Try again↵ | ["Hint It isn't A either: 4 would be the count if the start were left out too; only the end, 9, is left out."]
+old | the next try | main: Check↵ | []
+old | right after the hint | main: Next question↵ | ["Correct Why: range(4, 9) gives 4, 5, 6, 7 and 8: it stops before 9, so there are 9 − 4 = 5 numbers. Why each wrong answer is wrong"]
