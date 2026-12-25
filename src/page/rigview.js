@@ -76,6 +76,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   // one, and follows the look as it changes.
   const line = new THREE.LineBasicMaterial();
   const faint = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.25, depthWrite: false });
+  // A ball or a rod has no edge all round it, and one in ink is lost on a dark look. So there each has a rim: its shape a
+  // little bigger, in line, of which only the far side is drawn, so that it shows past the part and nowhere else.
+  const rim = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+  const RIM = 0.012 * Math.max(...b.parts.flatMap((p) => p.size)); // how much bigger, on every side
+  const rims = [];
   const joints = new Map(); // part id -> its hinge group
   const looks = new Map(); // part id -> its mesh and outline, to light some parts and dim the rest
   let root = null;
@@ -95,6 +100,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     mesh.position.fromArray(p.offset ?? [0, 0, 0]);
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line);
     mesh.add(edges);
+    if (p.shape !== 'box') {
+      const bigger = new THREE.Mesh(geo, rim);
+      bigger.scale.set(...[p.size[0], p.size[1], p.size[2]].map((v) => (v + 2 * RIM) / v));
+      mesh.add(bigger);
+      rims.push({ id: p.id, bigger });
+    }
     looks.set(p.id, { mesh, edges });
     g.add(mesh);
     g.userData = { part: p, base: g.position.clone() };
@@ -257,7 +268,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
 
   // The colour of the line, by the look.
   function inLine() {
-    for (const m of [line, faint]) m.color.set(EDGES[document.documentElement.dataset.theme]);
+    for (const m of [line, faint, rim]) m.color.set(EDGES[document.documentElement.dataset.theme]);
+    rimmed();
+  }
+  // A rim shows on a dark look, but round a part that is dimmed.
+  function rimmed() {
+    for (const { id, bigger } of rims) bigger.visible = document.documentElement.dataset.theme === 'dark' && !looks.get(id).mesh.material.transparent;
   }
   inLine();
   new MutationObserver(() => {
@@ -355,6 +371,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
       Object.assign(m, { transparent: dim, opacity: dim ? 0.2 : 1, depthWrite: !dim });
       edges.material = dim ? faint : line;
     }
+    rimmed();
     b.parts.forEach((p, i) => (solids[i].clear = lit.size > 0 && !lit.has(p.id)));
     for (const { parts: of, node, item } of labels) {
       const on = of.some((i) => lit.has(b.parts[i].id));

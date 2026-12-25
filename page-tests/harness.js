@@ -200,9 +200,17 @@ export const now = (frame) => frame.locator('.step[data-state="now"]');
 export const primary = (frame) => now(frame).locator('[data-primary]');
 export const label = async (frame) => (await primary(frame).locator('.go-label').textContent()).trim();
 // The main button, pressed once the frame has the height the page asked for: as the frame changes, a press can miss.
+// Two presses closer than a double tap count as one there (src/page/presses.js), so the next waits until the last is over.
+const pressedAt = new WeakMap();
+export async function apart(frame) {
+  const since = Date.now() - (pressedAt.get(frame) ?? 0);
+  if (since < 350) await new Promise((done) => setTimeout(done, 350 - since));
+}
 export async function press(frame) {
   await answered.get(frame)?.();
+  await apart(frame);
   await primary(frame).click();
+  pressedAt.set(frame, Date.now());
 }
 // Checks the answer on a card, the open one if none is named, saying how sure: 'Not sure', 'Think so', which is picked
 // already, or 'Sure'.
@@ -211,7 +219,9 @@ export async function checkAs(frame, sure, card = now(frame)) {
   const choice = card.locator('.sure').getByRole('radio', { name: sure, exact: true });
   if (sure === 'Think so') assert.ok(await choice.isChecked(), 'Think so is picked already');
   else await choice.check();
+  await apart(frame);
   await card.locator('[data-primary]').click();
+  pressedAt.set(frame, Date.now());
 }
 export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: document.getElementById('msg').hidden, msg: document.getElementById('msg').textContent })), (s) => s.hidden, 'the lesson to open');
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.

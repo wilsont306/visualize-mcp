@@ -2,6 +2,7 @@
 // on a switch on the picture goes from one to the other. A press on a part goes near it: the drawing is moved and enlarged, and drawn
 // again for that place meanwhile. Drawing is done in short pieces, one picture after another, so that a press never waits for it.
 // What a picture shows is worked out in src/scene/; the question round it is in lesson.js.
+import { counter } from './presses.js';
 import { drawing, growing, printing, rgb as channels, whole } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
 import { inked, model } from '../scene/model.js';
@@ -20,8 +21,6 @@ const SLOW = 50; // where a frame of that takes longer than this, the next stage
 const GO = 700; // to a part, on to another, and back
 const QUICK = 260; // back, when a step waits for it
 const FADE = 200; // of a drawing from near, in or out
-const TWICE = 300; // two presses within so many milliseconds, and no further apart than this many pixels, are one: a double tap
-const BESIDE = 24;
 const HELD = 5; // a hand that moved less, in pixels, has pressed; one that moved more has moved the page
 const REACH = { mouse: 2, touch: 5 }; // how many cells beside a part a press on it can be
 const EDGE = 0.07; // how much of the height stays free round a part from near
@@ -675,13 +674,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   node.addEventListener('pointerdown', (e) => (down = { reach: REACH[e.pointerType] ?? REACH.mouse, ...downAt(e, e.target) }), true);
   // A browser gives the press of a finger to a button close by. The touch itself says where the finger was, and that counts here.
   node.addEventListener('touchstart', ({ changedTouches: [e] }) => down && Object.assign(down, downAt(e, document.elementFromPoint(e.clientX, e.clientY) ?? node)), { capture: true, passive: true });
-  let last = null; // the last press
-  /** Whether a press counts. The second of two in one place doesn't: what it meets there has only just come up under it. */
-  function counts(e) {
-    const twice = e.detail > 1 || (last && e.timeStamp - last.timeStamp < TWICE && Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) < BESIDE);
-    last = e;
-    return !twice;
-  }
+  const counts = counter();
   for (const area of [node, list]) {
     area.addEventListener('pointermove', (e) => {
       const to = place(e);

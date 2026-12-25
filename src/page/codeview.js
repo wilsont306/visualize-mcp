@@ -99,17 +99,19 @@ export function codeShown(code) {
 
 // Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
 // and what it means, for the errors beginners meet most. text is null for one this does not know.
+const a = (type) => `${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${type}`; // an int, a list
+const A = (type) => a(type).replace('a', 'A');
 const PLAIN = [
   [/^NameError: name '(.+)' is not defined/, (m) => `Python doesn't know the name \`${m[1]}\`. It may be spelt differently above, or used before it is given a value.`],
   [/^UnboundLocalError: .*'(\w+)'/, (m) => `\`${m[1]}\` is changed inside the function, so Python treats it as new there, and it has no value yet at this line.`],
-  [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and a ${m[1]} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
-  [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on a ${m[2]} and a ${m[3]}, which don't go together.`],
-  [/^TypeError: '(\w+)' object is not callable/, (m) => `You used a ${m[1]} as if it were a function, with brackets after it.`],
-  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `A ${m[1]} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
+  [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and ${a(m[1])} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
+  [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on ${a(m[2])} and ${a(m[3])}, which don't go together.`],
+  [/^TypeError: '(\w+)' object is not callable/, (m) => `You used ${a(m[1])} as if it were a function, with brackets after it.`],
+  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `${A(m[1])} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
   [/^TypeError: (\w+)\(\) takes (\d+) positional arguments? but (\d+) (?:was|were) given/, (m) => `${m[1]}() takes ${m[2]} values in its brackets, but got ${m[3]}.`],
   [/^TypeError: (\w+)\(\) missing (\d+) required positional arguments?/, (m) => `${m[1]}() needs ${m[2]} more value${m[2] === '1' ? '' : 's'} in its brackets.`],
   [/^AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => `Something here is None, so it has no .${m[1]}. Often a method like .sort() or .append() changed a list in place and gave back None.`],
-  [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `A ${m[1]} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
+  [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `${A(m[1])} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
   [/^IndexError: (list|string|tuple) index out of range/, (m) => `You asked for a position past the end of the ${m[1]}. Positions start at 0, so the last one is len(...) - 1.`],
   [/^KeyError: (.+)/, (m) => `The dictionary has no key ${m[1]}. Check the spelling, or add the key first.`],
   [/^ZeroDivisionError/, () => 'You divided by zero.'],
@@ -569,7 +571,7 @@ export function codeBlock(b, ctx) {
     if (failed && (over || goesOn())) return c.secondary();
     if (predicting) return c.secondary(revealed ? runBtn : skip);
     if (b.task === 'run') return c.secondary(over ? runBtn : null);
-    c.secondary(over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip);
+    c.secondary(over ? null : misses && hintBtn && !hinted ? hintBtn : solBtn && (hinted || misses >= 2) ? solBtn : skip);
   };
   const finish = (label = 'Continue') => {
     over = true;
@@ -660,7 +662,7 @@ export function codeBlock(b, ctx) {
         'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('div', { className: 'code-wrap' }, el('pre', { className: 'code-target' }, target.out || '(nothing)')),
-        misses === 1 ? c.reason(hintBtn ? 'Try once more, or take a hint.' : 'Try once more.', { back: ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
+        misses === 1 || (hintBtn && !hinted) ? c.reason(hintBtn && !hinted ? 'Try once more, or take a hint.' : 'Try once more.', { back: misses === 1 && ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
       );
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
       secondaries();
@@ -708,7 +710,7 @@ export function codeBlock(b, ctx) {
     ctx.tell({ block: b.id, type: 'code', hint: true });
   });
   solBtn?.addEventListener('click', () => {
-    c.tell('hint', 'Worked solution', codeShown(b.solution), 'Read it, then write it yourself without looking.');
+    c.tell('solution', 'Worked solution', codeShown(b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
     settled = ran?.code === ed.value ? ran : { code: ed.value };

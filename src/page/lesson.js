@@ -19,6 +19,7 @@ import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
 import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
+import { counter } from './presses.js';
 import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
@@ -241,6 +242,7 @@ export function start() {
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
   let at = -1;
   let started = false; // the student has left the opening card
+  const counts = counter(); // whether a press on the main button counts, whichever step's it is
   let testPath = false; // "Test me first": Continue goes from check to check, until the recap
   let panel = null; // what is open in the card's place: 'contents' or 'settings' (see openPanel)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
@@ -567,9 +569,11 @@ export function start() {
       // A comment under the answer: its mark and its word (head), then at most a few short lines, each text or an
       // element. What a check says ('right', 'wrong', 'unsure') goes straight under the answer, in the place of what the
       // last check said. Anything else goes under the comments that are there, so none takes another away: a 'hint' (a
-      // bulb), a 'note' (no mark), and the 'answer' given after a miss (a ✓).
+      // bulb), a 'note' (no mark), and what is given after a miss: the 'answer' (a ✓) or the worked 'solution' (a bulb).
       tell(kindOf, head, ...rest) {
-        const kind = kindOf === 'answer' ? 'right' : kindOf;
+        const kind = { answer: 'right', solution: 'hint' }[kindOf] ?? kindOf;
+        // A hint is for the next try: once the answer is there, right or shown, there is none.
+        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
         const mark = kind === 'hint' ? icon('hint') : kind === 'note' ? null : disc(kind);
         const comment = el('div', { className: `comment ${kind}` }, el('p', { className: 'band-h' }, mark, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         if (!['right', 'wrong', 'unsure'].includes(kindOf)) band.append(comment);
@@ -577,8 +581,6 @@ export function start() {
           if (verdict) verdict.replaceWith(comment);
           else band.prepend(comment);
           verdict = comment;
-          // A hint is for the next try, and after a right answer there is none.
-          if (kindOf === 'right') for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
         }
         band.hidden = false;
         if (c.leaving) return;
@@ -639,8 +641,8 @@ export function start() {
       const open = [...step.cell.querySelectorAll(':is(input, textarea, select, .moves > button):not([readonly], :disabled)')];
       (offField ?? open.find((field) => !field.value) ?? open[0])?.focus();
     };
-    go.addEventListener('click', () => {
-      if (go.hasAttribute('aria-busy')) return;
+    go.addEventListener('click', (e) => {
+      if (!counts(e) || go.hasAttribute('aria-busy')) return;
       if (off) return whyOff();
       if (onGo === NEXT) advance(step);
       else onGo?.();
@@ -1158,7 +1160,7 @@ export function start() {
   // ---- Questions -------------------------------------------------------------------------------------------------
   // One question at a time. A view knows how to ask and mark its kind; ask() runs the same steps for every kind: a
   // guess before Check, "Not quite" with the reason, one more try, then the answer. Practice has a hint before the
-  // worked solution, which opens after the hint or two tries.
+  // worked solution, which opens once the hint was read.
   //
   // However it is given, an answer is a row, or several, in the same terms: a ring that becomes the mark once it is
   // checked, and the margin's rule in the result's colour. The comment under the rows says the word; the rows have it
@@ -1385,9 +1387,18 @@ export function start() {
         select,
         slot,
         kept: false, // named right at a check, or filled in: it stays
+        given: false, // filled in by the hint, so not the student's
         row: el('label', {}, el('span', { className: 'key', ariaHidden: 'true' }, String(k + 1)), el('span', { className: 'sr-only' }, `Part ${k + 1}`), el('span', { className: 'pick' }, select, named, slot)),
         right: () => select.value === texts[k],
+        fill(text) {
+          this.choose(text);
+          this.lock(true);
+          this.given = this.kept = true;
+          this.row.className = 'given';
+          slot.replaceChildren(icon('hint'), aside('filled in'));
+        },
         mark(kind) {
+          if (this.given) return;
           this.row.className = kind;
           slot.replaceChildren(disc(kind), aside(WORD[kind]));
         },
@@ -1421,8 +1432,9 @@ export function start() {
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
-        const wrong = picks.filter((p) => !p.right()).length;
-        return { right: !wrong, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: wrong ? `${picks.length - wrong} of ${picks.length} right: the wrong ${wrong === 1 ? 'one is' : 'ones are'} marked.` : '', because: q.because ?? null };
+        const own = picks.filter((p) => !p.given);
+        const wrong = own.filter((p) => !p.right()).length;
+        return { right: !wrong, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: wrong ? `${own.length - wrong} of ${own.length} right: the wrong ${wrong === 1 ? 'one is' : 'ones are'} marked.` : '', because: q.because ?? null };
       },
       mark: (r) =>
         picks.forEach((p) => {
@@ -1453,11 +1465,7 @@ export function start() {
       hint() {
         if (q.hint) return q.hint;
         const k = picks.findIndex((p) => !p.kept);
-        const p = picks[k];
-        p.choose(texts[k]);
-        p.lock(true);
-        p.mark('right');
-        p.kept = true;
+        picks[k].fill(texts[k]);
         narrow();
         v.onChange?.();
         return `Number ${k + 1} is “${texts[k]}”. It is filled in now.`;
@@ -1557,9 +1565,9 @@ export function start() {
     // What a check waits for. In practice Check stays after a miss, and waits for another answer.
     const needs = () => (!v.ready() ? v.needs : practice && last && v.grade().said === last.said ? 'Change your answer first' : '');
     // Beside the main button, one more at a time: Skip, until there is an answer to be sure of; after a miss, a hint
-    // first, then the answer. For practice, the worked solution once the hint is open, after a second miss (hint or
-    // not), or after the first when there is no hint to give.
-    const offersSolution = () => practice && solBtn && (hinted || tries >= 2 || !mayHint());
+    // first, then the answer. For practice, the worked solution once the hint was read, or after the first miss
+    // when there is no hint to give.
+    const offersSolution = () => practice && solBtn && (hinted || !mayHint());
     function secondaries() {
       const next = over || proving ? null : !tries ? (sure && v.ready() ? sure : skipBtn) : offersSolution() ? solBtn : !hinted && mayHint() ? hintBtn : showBtn;
       if (next === beside) return;
@@ -1663,7 +1671,7 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('hint', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
+      c.tell('solution', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
@@ -2696,8 +2704,10 @@ export function start() {
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
-        // Straight to the recap past questions never opened: on from the first step not opened.
-        const ahead = blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
+        // Straight to the recap past questions never opened, or a test with a miss or a skip: on from the first step not opened,
+        // which teaches what was missed.
+        const taught = all.every((key) => ['ok', 'todo', 'asked'].includes(became(key)));
+        const ahead = !taught || blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
         if (waiting) c.primary(`Review the ${waiting}`, review);
         else if (left) c.primary(`Answer the ${left} you left`, answerLeft);
         else if (ahead) c.primary(`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead)));

@@ -800,6 +800,10 @@
             ],
             "wrong": [
               {
+                "answer": "1:3",
+                "why": "Those are the right numbers. Now write them as Python reads them: the list's name, then the numbers in square brackets."
+              },
+              {
                 "answer": "fruits[1:2]",
                 "why": "That takes only 'kiwi', the first one lit."
               },

@@ -181,7 +181,7 @@ dark). No veil, no blur and no other shadow. Everything else is layered by the 1
 Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
-window; and the head, at the top, on a phone and over the whole lesson. The rail and the steps' 3D model stay in view
+window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson. The rail and the steps' 3D model stay in view
 there too, beside what scrolls.
 
 ### Motion
@@ -485,8 +485,9 @@ Five kinds. One state set for all of them.
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
-- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. With "Correct" the hint goes. One that fills in a
-  place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes.
+- Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
+  place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes. In a drawing's names that row
+  has a bulb, not a ✓, and the count ("2 of 3 right") leaves it out.
 - A practice problem's worked solution is a fold, "Compare with the worked solution", open where the answer was picked, not
   typed: picking shows no working.
 - From a practice's second problem on, the last thing over the foot's rule is a fold, "Look back at problem 1" ("problems 1
@@ -844,7 +845,8 @@ stands higher in the picture than the level it has.
   pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. A speed beside its slider has
   no label.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
-- A part's edges are drawn in line: dark on a light look, light on a dark one.
+- A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
+  a dark look it has a rim in the same line.
 - A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
   colour (on wood and blue the white has a faint dark shade behind it, for the faces the light falls on), else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
   that. The line has 1px of the ground's colour on both sides, so it can be followed over other parts, and ends in a 6px
