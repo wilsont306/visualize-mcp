@@ -1,12 +1,14 @@
-/* The first screen: words in the middle, under them a box with a picture, and under that the subjects. While the headline glides to its next question it can be wider than the window. */
-.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; overflow-x: clip; }
+/* The first screen: words in the middle, under them a question, the box with its picture, and under that the subjects. */
+.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; }
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
-/* Its first line with the longest question is a little over 11 times as wide as its letters are large: so it stands on one line whatever is asked. */
-.hero-words h1 { font-size: min(76px, max(34px, 8.5svh), (100vw - 40px) / 11.4); } .hero-words .line { white-space: nowrap; }
-.hero-words .lede { margin-top: 14px; } .hero-words .ways-in { margin-top: 16px; } .hero-words .fine { margin-top: 9px; }
+/* One line is a little over 12 times as wide as its letters are large, and of two lines the longer one 7 times. */
+.hero-words h1 { font-size: min(76px, max(48px, 8.5svh), (100vw - 40px) / 12.6); } .hero-words .line { display: inline-block; white-space: nowrap; }
+.hero-words .lede { margin-top: 14px; } .hero-words .ways-in { margin-top: 16px; } 
+.hero-words .fine { margin-top: 9px; }
+.question { margin: clamp(12px, 2.6svh, 26px) 20px 0; text-align: center; font: 500 clamp(25px, 3.8svh, 34px)/1.15 var(--serif); }
 
 /* The box with the picture, and under it the subjects */
-.hero-card { position: relative; flex: 1; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: 14px auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
+.hero-card { position: relative; flex: 1; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: clamp(8px, 1.3svh, 13px) auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
 .hero-frame { position: absolute; inset: 0; height: round(up, 100% - .05px, 1px); container-type: size; isolation: isolate; } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Where something else has just come up nothing can be pressed yet (`FRESH` in picture.js). */
 .hero-stage.fresh :not(.tell) { pointer-events: none; }
@@ -17,14 +19,15 @@
 .marks path { fill: none; stroke: var(--ink); stroke-width: 1.15; stroke-linejoin: round; } .marks .under { stroke: #fff; stroke-width: 3.6; opacity: .85; } .marks circle { fill: var(--ink); stroke: #fff; stroke-width: 1.5; } .marks g, .name { transition: opacity .15s; } .flies g:not(.told), .flies .name:not(.told) { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; animation: none; } .marks .off { display: none; } .marks .dim { opacity: .55; }
 .name { padding: 2px 5px; border: 0; border-radius: 4px; background: #fbfcfe; color: var(--ink); font-size: 15px; font-weight: 560; line-height: 20px; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; cursor: zoom-in; } .name.before { text-align: right; } .name.on { background: linear-gradient(#ffe27a, #ffe27a) 0 86% / 100% 40% no-repeat #fbfcfe; } .name.dim { opacity: .55; } .name:focus-visible { outline-offset: 0; }
 .name.inner { padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 5px; background: #fff; } .name.inner.on { background: #ffe98a; }
-@media (prefers-reduced-motion: no-preference) { .name:not([hidden]), .marks g:not(.off) { animation: named .3s both; } @keyframes named { from { opacity: 0; } } }
+.name:not([hidden]), .marks g:not(.off) { animation: named .3s both; } @keyframes named { from { opacity: 0; } }
 .aim > canvas { cursor: zoom-in; } .near:not(.aim) > canvas { cursor: zoom-out; }
 
 /* On a wide window all of this fills the first screen. Where the screen is much higher, what comes next follows at once. */
 @media (max-width: 1060px), (min-height: 1200px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-card { flex: none; height: 480px; } }
 @media (max-width: 1060px) { .hero-card { height: clamp(300px, 100svh - 446px, 42vw); } }
+@media (max-width: 860px) { .hero-words h1 { font-size: min(64px, max(40px, 8.5svh), (100vw - 40px) / 7.2); } }
 @media (max-width: 700px) {
-  .hero-words { padding-inline: 14px; } .hero-words h1 { font-size: min(54px, (100vw - 28px) / 11); } .hero-card { width: calc(100% - 28px); height: 420px; } .name { font-size: 14px; }
+  .hero-words { padding-inline: 14px; } .question { margin-inline: 14px; } .hero-card { width: calc(100% - 28px); height: 420px; } .name { font-size: 14px; }
 }
 @media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
 @media (max-height: 760px) and (min-width: 701px) { .hero-words { padding-top: 20px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 13px; } .hero-words .fine { margin-top: 7px; } }
@@ -39,12 +42,12 @@
 .about svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 700px) { .hero-stage > .about { align-items: end; padding: 0 10px 10px; } .about div { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 12px 9px; } .about b { flex: none; font-size: 19px; } .about span { margin: 0; font-size: 14px; } .about button { left: 10px; top: 10px; } }
 
-/* What happens in a drawing: its button low at the right, and beside it what is said while it plays */
-.hero-stage > .tell { z-index: 2; inset: auto 14px 12px auto; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: auto; height: auto; border: 1px solid var(--ink); border-radius: 6px; background: #fff; transition: opacity .2s, visibility .2s; } .near:not(.telling) > .tell, .hero-stage > .covered { opacity: 0; visibility: hidden; }
-.tell p { padding-left: 13px; font-size: 16px; line-height: 1.3; text-wrap: balance; } .tell p:empty { display: none; } .telling > .tell { min-width: 400px; } .hero-stage.telling > canvas { cursor: pointer; }
-.tell button { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .tell button:hover, .fresh > .tell:hover button { background: #ffe98a; } }
-.tell svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .tell svg path:last-child, .tell .goes path:first-child { display: none; } .tell .goes path:last-child { display: inline; }
-@media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .hero-stage.telling > .tell { bottom: 10px; left: 10px; min-width: 0; min-height: 49px; } .tell p { padding-block: 4px; font-size: 15px; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .telling > .tell button { height: 34px; } }
+/* What happens in a drawing: its button low at the right; and while it is told, low in the middle, what is said, between a button back and one on, which keep their places */
+.hero-stage > .tell, .hero-stage > .steps { z-index: 2; inset: auto 14px 12px auto; display: flex; box-sizing: border-box; width: auto; height: auto; border: 1px solid var(--ink); border-radius: 6px; background: #fff; transition: opacity .2s, visibility .2s; } .near > .tell, .hero-stage > .covered, .hero-stage:not(.telling) > .steps { opacity: 0; visibility: hidden; } .hero-stage.telling > canvas { cursor: pointer; }
+.hero-stage > .steps { inset-inline: 0; justify-content: space-between; align-items: center; width: min(470px, 100% - 28px); min-height: 46px; margin-inline: auto; border-radius: 8px; box-shadow: 0 12px 18px -14px rgb(28 47 92 / .5); } .steps p { padding: 4px 6px; font-size: 17px; line-height: 1.25; text-align: center; text-wrap: balance; }
+.tell button, .steps button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } .steps button { flex: none; width: 44px; height: 36px; margin: 4px; padding: 0; } .steps .next { background: #ffe27a; } @media (hover: hover) { .tell button:hover { background: #ffe98a; } .steps button:hover { background: #ffd84d; } }
+.tell svg, .steps svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .steps svg { width: 18px; height: 18px; fill: none; stroke-width: 1.8; } .steps [aria-disabled=true] { background: none; color: #b4bac8; cursor: default; } .next path:last-child, .done .next path:first-child { display: none; } .done .next path:last-child { display: inline; }
+@media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .hero-stage > .steps { bottom: 10px; width: calc(100% - 20px); min-height: 50px; } .steps p { font-size: 15px; } }
 
 /* The line, its handle, and what is on either side of it. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
 .hero-stage > .seam { z-index: 2; --stay: translateX(clamp(26px - var(--at) * 100cqw, 0px, (1 - var(--at)) * 100cqw - 26px)); inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
@@ -56,9 +59,8 @@
 .seam.low i { top: calc(100% - 29px); height: 30px; margin-top: -15px; } .seam.low b { bottom: 17px; transform: var(--stay); } .low > .seam-page { right: calc(50% + 29px); } .low > .seam-solid { left: calc(50% + 29px); }
 .seam.parked { pointer-events: none; } .seam.parked::before { opacity: 0; } .seam.parked i { pointer-events: auto; }
 .hero-stage > .seam-range { inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; } .hero-stage:has(.seam-range:focus-visible) .seam:not(.by-hand) i { outline: 3px solid var(--blue); outline-offset: 3px; }
-.near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; pointer-events: none; } @media (prefers-reduced-motion: no-preference) { .near > .seam, .near > .seam-range { transition: opacity .2s .45s, visibility 0s .65s; } }
+.near > .seam, .near > .seam-range { opacity: 0; visibility: hidden; pointer-events: none; } .near > .seam, .near > .seam-range { transition: opacity .2s .45s, visibility 0s .65s; }
 @media (max-width: 700px) { .seam i { width: 40px; height: 28px; margin: -14px 0 0 -20px; } .seam b { bottom: 5px; padding: 1px 7px 2px; font-size: 11.5px; line-height: 16px; } }
-@media (prefers-reduced-motion: reduce) { .near > .about.told div { animation: none; } .hero-stage > .about, .hero-stage > .tell, .hero-stage > .seam, .hero-stage > .seam-range { transition: none; } }
 
 /* The textbook page: plain paper, a drawing on it, and in the book's own type its letters and its caption. All of it is printed by tools/book.mjs. It is what one sees first, and without scripts or 3D; over the 3D it is cut off at the line (leaf.js).
    `--u`: pixels to a unit of the scene, as picture.js has them; for that `--tall`, `--wide`: how many units have to be seen, and `--words`: how many pixels the names need beside that (`fit` in the scenes); `--foot`: how many stay free at the foot of a box lower than 360 px, and else none. */

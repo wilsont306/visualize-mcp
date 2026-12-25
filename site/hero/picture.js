@@ -8,6 +8,8 @@ import { studio } from './studio.js';
 
 const WAIT = 600;                       // how long the whole page lies there before the line sets out
 const THERE = 1050, ON = 850;           // how long the way up to a part takes, and from one to the next
+const FOOT = 60;                        // in a wide box a story leaves so many pixels free at the foot, for what is said
+const QUICK = 2.5, HASTE = 4;           // so many times as fast a story goes on the way back and out, and where one has pressed on before a step was over
 const STEP = 90;                        // so many milliseconds of it may one picture take, that one sees a movement and no jumps; a slow computer takes longer on the way
 const SMOOTH = 14, LEAST = .35;         // while something moves a picture gets only so many of its dots that it is drawn in as many milliseconds, but at least this part of them across and down
 const LATE = 30, TIMELY = 18;           // one that takes longer than this gets fewer dots, and if none took longer than that they get more the next time
@@ -17,7 +19,7 @@ const BESIDE = 16, END = 9;             // what moves in a story is hard to hit:
 const FRESH = 400;                      // so long after something else has come up nothing there can be pressed, and on the way up to a part until one is there: a second press in that time was meant for what stood there before
 const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
-// `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement. `phone`: a small screen.
+// `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement: then nothing moves by itself, only what he has clicked on. `phone`: a small screen.
 //   name, and with it scenes/<name>-parts.js, which cuts the parts · ground(phone): the page under them, as studio.js asks for it
 //   parts: { part: [what it is called, what it does] } · own: { a small part: the larger one that it counts as from far }
 //   layout(phone): where the reader stands (eye, fit), where the line comes to rest (rest, and grip: how many pixels its handle stands above the lower edge), the names from far (names, over), and
@@ -35,7 +37,7 @@ export function picture(frame, scene, { calm, phone }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone, book = leaf(frame);
   const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
   const line = slider(stage, { calm, page: 'Textbook', corner: () => (W < 960 ? 14 : 56), rest: () => .5 + rest * k / W, grip, moved(at) { here = at; book.cut(at * W); if (!close && !tale) follow((glide ? line.goal : at) * W); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); wake(); }, through: (e) => press(e) });
-  const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')); let told = null;   // `tell`: the button of the story and what is said; `told`: the story itself
+  const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')), strip = scene.story && stage.appendChild(html('div', 'steps')); let told = null;   // `tell`: the button that begins the story; `strip`: what is said in it, between a button back and one on; `told`: the story itself
   let here = 1, W = 0, H = 0, k = 1, dots = 0, on = false, built = false, tried = false, begun = false, came = 0, stale = true, asked = 0, last = 0;   // `here`: where the line is; `dots`: how many the screen has to a pixel; `built`, `tried`: what is there can be drawn, and all of it has been once; `came`: when it was drawn first; `stale`: it has to be drawn again
   let share = 1, best = 1, slow = 0;    // which part of its dots a picture gets, across and down: now, and at best while something moves; and how long a picture took lately
 
@@ -47,7 +49,7 @@ export function picture(frame, scene, { calm, phone }) {
   };
   const scale = () => k * FAR / view.far;   // pixels to a unit, there where one looks
   // Up close, `r` units around the middle of a part fill this many pixels, beside the slip that tells about it.
-  const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, 0] : [.11, 0] });
+  const room = () => (phone ? Math.min(H * .36, W * .42) : Math.min(tale ? (H - FOOT) * .46 : H * .43, W * .27)), beside = ({ at, r, rise, turn }) => ({ at, far: FAR * k * r / room(), rise, turn, aside: phone ? [0, -.07] : tale ? [0, -FOOT / 2 / H] : [.11, 0] });
   // Where a place on the ground of the scene is in the box, as a matrix; and `laid`: the way back from there, for the whole picture. So the book knows how to lie when one has left that.
   const ground = () => { const [a, b, , d, , , , , i, j, , l, m, n, , p] = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements, w = W / 2, h = H / 2; return new T.Matrix4().set((a + d) * w, (i + l) * w, 0, (m + p) * w, (d - b) * h, (l - j) * h, 0, (p - n) * h, 0, 0, 1, 0, d, l, 0, p); }; let laid = null;
   // The drawing has whole dots of the screen, else all its lines would be a little blurred: the rest of the last one is cut off by the box. Says whether it had another size before.
@@ -61,14 +63,14 @@ export function picture(frame, scene, { calm, phone }) {
     return { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), aside: all(from.aside, to.aside) };
   };
   const fly = (ms) => { const { from, to, long, t } = glide; glide.t = Math.min(1, t + ms / long); view = glide.t < 1 ? toward(from, to, ease(glide.t)) : to; look(); if (view === to) { glide = null; show(); } };
-  const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; stage.classList.add('flies'); } wake(); };
+  const go = (to, long) => { glide = { from: view, to, t: 0, long }; stage.classList.add('flies'); wake(); };
   let fresh = 0, soon; const renew = (long = FRESH) => { fresh = performance.now() + long; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), long); };   // `fresh`: until when that is so
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
   function visit(part, place) {
     const to = near(part, place); if (!to || (part === close?.part && V(...to.at).distanceTo(V(...close.at)) < to.r / 2)) return leave();
-    const long = close ? ON : THERE; renew(calm.matches ? FRESH : long); begin(true); stop(); about.tell(...parts[part], layer); past.push(...named.splice(names.length)); close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
+    const long = close ? ON : THERE; renew(long); begin(true); stop(); about.tell(...parts[part], layer); past.push(...named.splice(names.length)); close = { ...to, part }; for (const n of to.inner) named.push(name(n, true)); point(null); line.aside(); go(beside(to), long);
   }
-  function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close(); point(null); line.back(); follow(line.goal * W); go(whole, THERE); }
+  function leave() { if (!close && !tale) return; renew(); stop(); close = null; home = about.close() ?? (strip?.querySelector(':focus-visible') ? act : null); if (strip?.contains(document.activeElement)) document.activeElement.blur(); point(null); line.back(); follow(line.goal * W); go(whole, THERE); }
 
   /* ---- Names: real buttons, each with a line to a dot on its part ---- */
   // `inner`: one of those that are there up close; `told`: one of a story
@@ -79,7 +81,7 @@ export function picture(frame, scene, { calm, phone }) {
   };
   let named = names.map((n) => name(n)), past = [], blocks = []; const far = named.slice();   // `far`: those of the whole picture, and after them in `named` those of what one has gone up to; `past`: those that are fading away; `blocks`: what else stands in the box
   const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); };
-  const block = () => { blocks = [...about.there, ...(tale ? [tell] : [])].map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4]); };
+  const block = () => { blocks = [...about.there, ...(tale ? [strip] : [])].map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4]); };
   function show() {
     for (const { b, g } of past.splice(0)) { b.remove(); g.remove(); } for (const n of named) if (!n.told) seen(n, !tale && (close ? n.inner : !n.inner && n.on)); if (close || tale) { block(); lay(); } else follow(here * W);
     stage.classList.remove('flies'); if (home) { if (document.activeElement === document.body) home.focus({ preventScroll: true }); home = null; }
@@ -109,9 +111,9 @@ export function picture(frame, scene, { calm, phone }) {
     book.push(x, (part) => far.some((n) => n.on && n.part === part)); along(far, x); const there = far.filter((n) => n.on); for (const n of there) tie(n, there);
   }
 
-  /* ---- What happens in it, told in steps (`story` of the scene): one button low at the right, there as long as the page does not lie over its place, and beside it what is said. Where one looks from goes along ---- */
-  let tale = null, times = 0;   // `tale`: { t: the moment, step, goes: whether it plays }; `times`: how often it was told
-  const watch = (t) => { const to = told.view?.(t) ?? {}; return to.at ? (to.whole ? toward(beside(to), withdrawn(to), to.whole) : beside(to)) : withdrawn(to); }, withdrawn = ({ farther = 1, aside = [0, 0] }) => ({ ...whole, far: whole.far * farther, aside: whole.aside.map((v, i) => v + aside[i]) });
+  /* ---- What happens in it, told in steps (`story` of the scene). Its button stands low at the right as long as the page does not lie over its place; then what is said stands low in the middle, between a button back and one on. Each step plays up to the moment that shows it best, and waits there. Where one looks from goes along ---- */
+  let tale = null, times = 0;   // `tale`: { t: the moment, step, goes: whether it plays, pace: how fast, from 0 to 1 }; `times`: how often it was told
+  const watch = (t) => { const to = told.view?.(t) ?? {}; return to.at ? (to.whole ? toward(beside(to), withdrawn(to), to.whole) : beside(to)) : withdrawn(to); }, withdrawn = ({ farther = 1, aside: [x, y] = [0, 0] }) => ({ ...whole, far: whole.far * (phone ? farther : Math.max(farther, H / (H - FOOT))), aside: [x, phone ? whole.aside[1] + y : Math.min(whole.aside[1] + y, -FOOT / 2 / H)] });
   // The names of a story. A name whose text changes keeps the width of the longest it has had, and its place.
   function call(t) {
     const list = told.names?.(t) ?? []; for (const n of named) if (n.told) seen(n, list.some(({ part }) => part === n.part));
@@ -120,21 +122,28 @@ export function picture(frame, scene, { calm, phone }) {
       if (it.at) n.at.set(...it.at); if (it.to) n.to = it.to; if (it.ring !== undefined) n.ring = it.ring; if (n.lit !== lit) n.b.classList.toggle('on', n.lit = lit); if (n.b.textContent !== says || !n.wide) { n.b.textContent = says; n.b.style.minWidth = `${n.wide = Math.max(n.wide ?? 0, n.b.offsetWidth)}px`; }
     }
   }
-  const says = html('p', ''), act = html('button', ''), word = (text, label = 'Pause') => { if (text !== null) says.textContent = Array.isArray(text) ? text[times % text.length] : text; act.lastChild.textContent = label; act.classList.toggle('goes', label === 'Pause'); if (tale) block(); };
-  function start() { renew(); begin(true); close = null; point(null); about.back(act); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); if (calm.matches) { show(); return next(); } word(null); go(watch(0), THERE); }
+  const says = html('p', ''), act = html('button', ''), [prev, next] = ['Back', 'Next'].map((what) => { const b = html('button', what.toLowerCase()); b.type = 'button'; b.setAttribute('aria-label', what); return b; }), final = () => told.steps.length - 1;
+  const word = () => { const { says: text } = told.steps[tale.step]; says.textContent = Array.isArray(text) ? text[times % text.length] : text; prev.setAttribute('aria-disabled', !tale.step); strip.classList.toggle('done', tale.step === final()); next.setAttribute('aria-label', tale.step === final() ? 'Whole picture' : 'Next'); block(); };
+  function start() {
+    renew(); begin(true); close = null; point(null); about.back(act); line.aside(); tale = { t: 0, step: 0, goes: true, pace: 0 }; stage.classList.add('telling'); word();
+    const focusVisible = act.matches(':focus-visible'); next.focus({ preventScroll: true, focusVisible }); go(watch(0), THERE);
+  }
+  // One step on or back. After the last one comes the end, and that is the whole picture again.
+  function step(by) { if (!tale || tale.step + by < 0 || tale.step > final()) return; tale.step += by; tale.goes = true; if (tale.step <= final()) word(); wake(); }
   function stop() {
-    if (!tale) return; tale = null; stage.classList.remove('telling'); for (const part in light.parts) light.mark(part); told.put(light); word('', scene.action);
+    if (!tale) return; tale = null; stage.classList.remove('telling'); for (const part in light.parts) light.mark(part); told.put(light);
     named = named.filter((n) => { if (n.told) { n.b.remove(); n.g.remove(); } return !n.told; });
   }
-  // Without movement: one step after the other, each at the moment that shows it best.
-  function next() { const step = told.steps[++tale.step]; if (!step) return end(); tale.t = step.still; told.put(light, tale.t); call(tale.t); view = watch(tale.t); look(); word(step.says, told.steps[tale.step + 1] ? 'Next' : 'Back'); wake(); }
   function end() { times++; leave(); }
   function play(ms) {
-    tale.t += ms / 1000; if (tale.t >= told.end) return end(); told.put(light, tale.t); call(tale.t); const step = told.steps.findLastIndex(({ from }) => tale.t >= from), to = watch(tale.t); if (step !== tale.step) word(told.steps[tale.step = step].says);
-    if (glide) glide.to = to; else { view = to; look(); }
+    const { steps, end: over } = told, to = steps[tale.step]?.still ?? over, left = Math.abs(to - tale.t), fast = to < tale.t || to === over ? QUICK : tale.t < (steps[tale.step - 1]?.still ?? 0) ? HASTE : 1;
+    tale.pace = Math.min(tale.pace + ms / 250, 1, .15 + left / fast / .35); const by = Math.min(left, ms / 1000 * fast * tale.pace); tale.t += to < tale.t ? -by : by; if (by === left) { tale.t = to; tale.goes = false; tale.pace = 0; if (to === over) return end(); }
+    told.put(light, tale.t); call(tale.t); const there = watch(tale.t); if (glide) glide.to = there; else { view = there; look(); }
   }
-  tell?.append(says, act); act.type = 'button'; says.setAttribute('role', 'status'); act.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/><path d="M5 3.5v9M11 3.5v9"/></svg><span></span>'; word('', scene.action);
-  act.addEventListener('click', () => { if (!tale) start(); else if (calm.matches) next(); else { tale.goes = !tale.goes; word(null, tale.goes ? 'Pause' : 'Go on'); wake(); } });
+  if (tell) {
+    tell.append(act); strip.append(prev, says, next); act.type = 'button'; act.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/></svg><span></span>'; act.lastChild.textContent = scene.action; act.addEventListener('click', start); says.setAttribute('role', 'status');
+    prev.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 3.5 3 8l4.5 4.5"/></svg>'; next.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 3.5 13 8l-4.5 4.5"/><path d="M3 8.5 6.5 12 13 4.5"/></svg>'; prev.addEventListener('click', () => step(-1)); next.addEventListener('click', () => step(1));
+  }
 
   /* ---- Pointing: a part and its name light up, the others go a little paler ---- */
   let lit = null, aim = null, down = null; const pale = {};
@@ -146,18 +155,18 @@ export function picture(frame, scene, { calm, phone }) {
     const it = light.pick(x / W * 2 - 1, 1 - y / H * 2, now); if (it === undefined) return; const { part: id, at } = it ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null;
   };
   const fade = (ms) => {
-    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || best < .7 || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
+    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = best < .7 || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
   const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
   // In the book nothing can be pressed. While a story is told, a click on what it is about, or beside everything, is one on its button.
   const press = (e) => {
     aim = null; if (place(e)[0] < here * W) return; const [x, y] = place(e), it = found([x, y]), around = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => found([x + BESIDE * Math.cos(i * Math.PI / 4), y + BESIDE * Math.sin(i * Math.PI / 4)])?.part === 'story');
-    if (tale && (!it || it.part === 'story' || around())) act.click(); else if (it) visit(it.part, it.at); else leave();
+    if (tale && (!it || it.part === 'story' || around())) step(1); else if (it) visit(it.part, it.at); else leave();
   };
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim = place(e); wake(); } }, { signal }); canvas.addEventListener('pointerleave', () => { aim = null; point(null); }, { signal });
-  canvas.addEventListener('pointerdown', (e) => { down = place(e); }, { signal }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM) press(e); }, { signal }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); }, { signal });
-  // A press made too soon does nothing at all, also where a slow computer hears of it later: it marks no words and takes no focus. Nor does the second one of a double click, however slow, or a key that is held down; only "Next" may be pressed as fast as one likes.
-  for (const type of ['pointerdown', 'mousedown', 'click']) stage.addEventListener(type, (e) => { if ((e.detail || type === 'pointerdown') && (e.timeStamp < fresh || (e.detail > 1 && !(calm.matches && act.contains(e.target))))) { e.preventDefault(); e.stopPropagation(); } }, true);
+  canvas.addEventListener('pointerdown', (e) => { down = place(e); }, { signal }); canvas.addEventListener('click', (e) => { const [x, y] = place(e); if (!down || Math.hypot(x - down[0], y - down[1]) <= FIRM) press(e); }, { signal }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (tale && by && stage.contains(document.activeElement)) { e.preventDefault(); step(by); } }, { signal });
+  // A press made too soon does nothing at all, also where a slow computer hears of it later: it marks no words and takes no focus. Nor does the second one of a double click, however slow, or a key that is held down; only from step to step one may press as fast as one likes.
+  for (const type of ['pointerdown', 'mousedown', 'click']) stage.addEventListener(type, (e) => { if ((e.detail || type === 'pointerdown') && (e.timeStamp < fresh || (e.detail > 1 && !strip?.contains(e.target)))) { e.preventDefault(); e.stopPropagation(); } }, true);
   stage.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 
   /* ---- Drawing: only while something moves, and not for the line, which only cuts the book. A computer that cannot keep up gets a softer picture until everything stands still again ---- */
@@ -171,8 +180,8 @@ export function picture(frame, scene, { calm, phone }) {
     if (stale) draw(); if (crossing || goes || fades) wake(); else { last = 0; light.look()?.then(() => { if (aim) wake(); }); }
   }
   // The line sets out when the picture is there and someone looks at it.
-  const begin = (now) => { if (tried && !begun && (on || now || calm.matches)) { begun = true; line.open(Math.max(0, WAIT - performance.now() + came)); } };
-  const still = (yes) => { layer.inert = yes; if (tell) tell.inert = yes; }; size(); show(); still(true);
+  const begin = (now) => { if (tried && !begun && (on || now)) { begun = true; line.open(Math.max(0, WAIT - performance.now() + came)); } };
+  const still = (yes) => { for (const e of [layer, tell]) if (e) e.inert = yes; }; size(); show(); still(true);
   // Until now one sees the page in the book, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn, under the page.
   let worker = null; const ready = new Promise((done, fail) => {
     if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); done(); await rehearse(); };
@@ -184,6 +193,6 @@ export function picture(frame, scene, { calm, phone }) {
   canvas.addEventListener('webglcontextrestored', async () => { await prepare(); if (!signal.aborted) rehearse(); }, { signal });
   return {
     ready, play() { on = true; begin(); if (tale) wake(); }, pause() { on = false; }, resize() { if (size()) { show(); if (built) draw(); } },
-    calm() { if (tale) leave(); else if (calm.matches && glide) go(glide.to); begin(); }, off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); book.off(); },
+    off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); book.off(); },
   };
 }

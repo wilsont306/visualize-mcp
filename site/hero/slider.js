@@ -15,10 +15,10 @@ export function slider(stage, { calm, page, corner, rest, grip, moved, through }
     at = Math.min(1, Math.max(0, to)); const wide = stage.clientWidth, x = at * wide, shown = Math.round(at * 100); seam.style.setProperty('--at', at.toFixed(5));
     seam.classList.toggle('no-page', x < corner() + (low ? 114 : 90)); seam.classList.toggle('no-solid', wide - x < (low ? 82 : 60)); seam.classList.toggle('parked', at < .001); range.value = shown; range.setAttribute('aria-valuetext', shown > 99 ? `All ${page.toLowerCase()}` : shown < 1 ? 'All 3D' : `${shown}% ${page.toLowerCase()}, ${100 - shown}% 3D`); moved(at);
   };
-  const go = (to, long, wait = 0) => { way = { from: at, to, long, wait, t: 0 }; if (calm.matches) turn(0); else moved(at); };
+  const go = (to, long, wait = 0) => { way = { from: at, to, long, wait, t: 0 }; moved(at); };
   // One frame of the line's own way; true as long as there is more of it.
   function turn(ms) {
-    if (!way || held) return false; way.t += ms; const { from, to, long, wait, t } = way, u = calm.matches ? 1 : Math.min(1, (t - wait) / long); if (u < 0) return true;
+    if (!way || held) return false; way.t += ms; const { from, to, long, wait, t } = way, u = Math.min(1, (t - wait) / long); if (u < 0) return true;
     if (u === 1) way = null; set(from + (to - from) * ease(u)); return !!way;
   }
   const take = (to) => { way = home = null; own = true; set(to); };
@@ -33,8 +33,8 @@ export function slider(stage, { calm, page, corner, rest, grip, moved, through }
   return {
     turn, get foot() { return stage.clientHeight < LOW ? { high: 47, aside: 75, handle: [44, 14] } : { high: grip + 20, aside: 52, handle: [grip + 17, grip - 17] }; },   // how many pixels what stands at its foot needs: up from the lower edge, and at its right; and from where to where its handle is, up from there too
     get goal() { return way ? way.to : at; },   // where it is going, or stands
-    // shows the whole page for so many milliseconds, then comes in
-    open(wait) { seam.hidden = range.hidden = false; own = false; home = null; set(1); go(rest(), CROSS, wait); },
+    // shows the whole page for so many milliseconds, then comes in; for a reader who wants less movement it stands there at once
+    open(wait) { seam.hidden = range.hidden = false; own = false; home = null; if (calm.matches) return set(rest()); set(1); go(rest(), CROSS, wait); },
     // out of the way, to the left and out of any hand, so that all is in 3D; and back to where it stood
     aside() { if (seam.hidden) return; held = null; home ??= way ? way.to : at; go(0, ASIDE); }, back() { if (home === null) return; go(own ? home : rest(), ASIDE); home = null; },
     // The box has another size: a line nobody has touched stays at its place in the picture.
