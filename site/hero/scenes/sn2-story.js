@@ -59,7 +59,7 @@ export function story(phone) {
       ['nucleophile', 1.3, 2.4, phone ? by('O', -.08, .32) : by('O', -.3, .02), [[-2.3, .05], [-2, -1.1]]], ['backside', 1.3, 2.4, by('C', -.36, 0), [[-.3, .18], [-.6, .3]], { lit: false }],
       ['pair', 2.4, 4.2, two(L, m.O.clone().addScaledVector(way, RADIUS.O + .4), 0)[1], [[-1, -1.25], [-1, -1.14]]], ['leaving', 4.2, 5.9, by('Br', .36, .28), [[2.9, -1], [1, -1.36]]],
       ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [.55, -1.4]]],
-      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .27, -.34), [[3.2, .8], [2.4, -1.34]]], ['s', 14.7, END, beside(L, before.C, -.15, .22), [[-3.9, -.9], [-2.35, -1.1]]], ['r', 14.7, END, beside(L, after.C, -.24, -.14), [[2.05, 2.11], [-.45, 3.17]]],
+      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .27, -.34), [[3.2, .8], [2.4, -1.34]]], ['s', 14.7, END, beside(L, before.C, -.15, .22), [[-3.9, -.9], [-2.35, -1.1]]], ['r', 14.7, END, beside(L, after.C, -.24, -.14), [[1.7, 2.11], [-.45, 3.17]]],
     ].filter(([, a, b]) => t >= a && t < b).map(([part, , , at, to, more]) => ({ part, at: at.toArray(), to: to[+phone], lit: true, ...more }));
   };
   const NONE = Object.fromEntries(['balls', 'lines', 'letters', 'shadows', 'bonds', 'electrons', 'way', 'hoop', 'charges', 'arrows'].map((name) => [name, null]));

@@ -178,7 +178,7 @@ const firstScreen = () => {
             const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const all = [...range.getClientRects()].filter((at) => at.width > 2); return Math.max(...all.map((at) => at.top)) < Math.min(...all.map((at) => at.bottom)) ? 1 : 2; };
             const wrapped = [...document.querySelectorAll('.subjects button')].map((tab) => tab.dataset.asks).filter((words) => { question.textContent = words; return lines(question) > 1; });
             question.textContent = asks;
-            const at = Object.fromEntries(['.top', 'h1', '.lede', '.ways-in', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
+            const at = Object.fromEntries(['.top', 'h1', '.ways-in', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
             const order = Object.entries(at).filter(([, { top }], i, all) => i && top < all[i - 1][1].bottom).map(([what]) => what);
             return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom };
           }), where = `at ${width} by ${height}`;
@@ -197,11 +197,18 @@ const firstScreen = () => {
     });
   }
 
+  check('on the first screen there is a headline and buttons, and no small grey words', {}, async (page) => {
+    assert.deepEqual(await page.locator('.hero-words > *').evaluateAll((all) => all.map((el) => el.matches('h1, .ways-in'))), [true, true]);
+    const grey = await page.locator('.top, .hero-words, .question, .subjects').evaluateAll((parts) => parts.flatMap((part) => [part, ...part.querySelectorAll('*')])
+      .filter((el) => el.checkVisibility() && [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && !['rgb(29, 36, 51)', 'rgb(255, 255, 255)'].includes(getComputedStyle(el).color)).map((el) => el.textContent.trim()));
+    assert.deepEqual(grey, []);
+  });
+
   check('with larger letters nothing of the first screen runs out of the window', {}, async (page) => {
     await page.evaluate(() => { const wider = new CSSStyleSheet(); wider.replaceSync('.hero-words * { letter-spacing: .12em !important; word-spacing: .16em !important; }'); document.adoptedStyleSheets = [wider]; });
     for (const width of [320, 390, 640, 761, 800, 861, 1024, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const out = await page.locator('.hero-words :is(.line, .lede, .btn)').evaluateAll((all) => all.filter((el) => { const { left, right } = el.getBoundingClientRect(); return left < 0 || right > innerWidth; }).map((el) => el.textContent.trim()));
+      const out = await page.locator('.hero-words :is(.line, .btn)').evaluateAll((all) => all.filter((el) => { const { left, right } = el.getBoundingClientRect(); return left < 0 || right > innerWidth; }).map((el) => el.textContent.trim()));
       assert.deepEqual([out, await page.evaluate(() => document.documentElement.scrollWidth)], [[], width], `at ${width}`);
     }
   });
