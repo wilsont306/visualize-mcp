@@ -101,7 +101,7 @@ export function picture(frame, scene, { calm, phone }) {
   // Those of the whole picture: worked out once for a size, clear of each other and of the foot of the box, where the handle can go. With them the book, whose letters they take over from
   function arrange() {
     view = whole; look(); laid = ground().invert(); const { high, handle } = line.foot; book.resize({ W, u: k, phone, handle: handle.map((up) => H - up) });
-    for (const n of far) { const { hidden } = n.b; n.b.hidden = false; n.wide = n.b.offsetWidth; n.b.hidden = hidden; stand(n); } clear(far, [[0, H - high, W, H]], W, H); for (const n of far) n.home = n.x; turns(far, W); for (const n of far) n.on = here * W < n.turn;
+    for (const n of far) { const { hidden } = n.b; n.b.hidden = false; n.wide = n.b.offsetWidth; n.b.hidden = hidden; stand(n); } clear(far, [[0, H - high, W, H]], W, H); for (const n of far) Object.assign(n, { home: n.x, level: n.y }); turns(far, W); for (const n of far) n.on = here * W < n.turn;
   }
   // The line stands at `x`. As soon as it has passed a part the letter in the book gives way to the name in 3D.
   function follow(x) {

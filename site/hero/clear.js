@@ -1,8 +1,8 @@
 // Names keep clear of each other and of what else stands in the box, and go no further for it than they have to.
-import { clamp } from './sheets.js';
+import { clamp, mix, smooth } from './sheets.js';
 
 const HIGH = 24, ASIDE = 8, OVER = 2, EDGE = 16;   // how high a name is, how far apart two of them stand side by side and one over the other, and how near to the upper and lower edge the middle of one may come
-const BESIDE = 10;                      // how far from the slider's line a name stays
+const BESIDE = 10, STEP = 22;           // how far from the slider's line a name stays, and how high it steps over its own part
 
 // Names in a line, from the left to the right, between two places: each as near as it goes to where it would like to stand; or nothing, if there is no room for all.
 function line(names, from, upto) {
@@ -44,10 +44,12 @@ export function turns(names, W) {
   for (const n of [...names].sort((a, b) => b.px - a.px)) { n.on = true; there.push(n); if (n.row) n.y = low; n.turn = wait(n); if (!n.row) continue; n.y = EDGE; const turn = wait(n); if (turn > n.turn + 1) n.turn = turn; else n.y = low; }
 }
 // Where they stand while the line is at `x`. They push each other along, and one that is about to come gets its room bit by bit, so that no other one has to jump out of its way.
+// One that is at home at the left of its part steps over it, or under it if it stands lower: so it never covers the place that its line goes to.
 export function along(names, x) {
   const all = [...names].sort((a, b) => a.home - b.home);
-  all.forEach((n, i) => { n.x = Math.max(n.home, x + BESIDE); for (const m of all.slice(0, i)) if (Math.abs(m.y - n.y) < HIGH + OVER) n.x = Math.max(n.x, m.x + (m.wide + ASIDE) * (m.on ? 1 : clamp(1 - (x - m.turn) / (m.wide + ASIDE), 0, 1))); });
+  all.forEach((n, i) => { n.x = Math.max(n.home, x + BESIDE); step(n); for (const m of all.slice(0, i)) if (Math.abs(m.y - n.y) < HIGH + OVER) n.x = Math.max(n.x, m.x + (m.wide + ASIDE) * (m.on ? 1 : clamp(1 - (x - m.turn) / (m.wide + ASIDE), 0, 1))); step(n); });
 }
+function step(n) { if (n.row || n.home > n.px) return; const over = n.py - STEP, to = n.level < n.py + OVER && over >= EDGE ? Math.min(n.level, over) : Math.max(n.level, n.py + STEP); n.y = mix(n.level, to, smooth(n.px - 44, n.px - 4, n.x + n.wide)); }
 // Where the line of a name over the picture begins: under its middle, or where no other name stands under it; and how far down it has to go straight on.
 export function under(name, names) {
   const low = names.filter((n) => n !== name && n.y > name.y && n.x < name.x + name.wide && n.x + n.wide > name.x), from = name.x + 6, upto = name.x + name.wide - 6, middle = (from + upto) / 2;
