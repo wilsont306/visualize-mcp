@@ -23,7 +23,7 @@ import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, readNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, readNumber, roundsTo, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1498,7 +1498,7 @@ export function start() {
         const given = number ? read(said) : said;
         const count = number ? given : countOnly(said, q.q);
         const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const right = (number ? [q.answer] : q.accept).some(is);
+        const right = number ? is(q.answer) || roundsTo(said, given, q.answer) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
         return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => is(w.answer))?.why) || '' };
       },
       mark: typed.mark,

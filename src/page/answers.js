@@ -293,6 +293,56 @@ export function sameText(typed, accepted) {
   return front !== lead && (front.includes(lead) || lead.includes(front)) && same(t.slice(front.length), a.slice(lead.length), words);
 }
 
+// ---- What a keyboard does not have ----
+// No ordinary keyboard types the ₂ of CO₂, and nobody is to be wrong for that. So an answer that has such a sign is also
+// matched by what people type in its place. (sameText holds the two apart, as the server does: a question that asks how
+// something is written names the plain spelling among its likely wrong answers, and then it stays one.)
+const DIGIT = /\p{Nd}/u;
+// The digits of any script as 0 to 9: they stand in rows of ten.
+const counted = (text) =>
+  text.replace(/(?![0-9])\p{Nd}/gu, (d) => {
+    let n = 0;
+    while (DIGIT.test(String.fromCodePoint(d.codePointAt(0) - n - 1))) n++;
+    return n % 10;
+  });
+// Greek letters by their names, and each sign with what stands for it.
+const NAMES_OF = Object.fromEntries('α alpha β beta γ gamma δ delta ε epsilon η eta θ theta λ lambda μ mu ν nu π pi ρ rho σ sigma τ tau φ phi χ chi ψ psi ω omega'.match(/\S+ \S+/g).map((pair) => pair.split(' ').reverse()));
+const TYPED = [
+  ['×', /\*|(?<=[\d) ])x(?=[\d( ])/gi],
+  ['·', /\*/g],
+  ['÷', /\//g],
+  ['≤', /<=|=</g],
+  ['≥', />=/g],
+  ['≠', /!=|<>|=\/=/g],
+  ['≈', /~=?/g],
+  ['→', /-+>/g],
+  ['∞', /\binf(?:inity)?\b/gi],
+  ['√', /\bsqrt ?(?:\(([^()]*)\)|(?=[\p{L}\p{N}]))/giu, (_, inside = '') => `√${/^[\p{L}\p{N}]*$/u.test(inside) ? inside : `(${inside})`}`],
+  ['°', / ?\bdeg(?:rees?)?\b ?|(?<=\d) ?(?=[CF]$)/gi],
+];
+const SMALL = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋'].map((c, k) => [c, '0123456789+-'[k]]));
+const spelled = (t) => t.replace(/(\d)?([¼-¾⅐-⅞])/gu, (_, n, part) => `${n ? `${n} ` : ''}${part.normalize('NFKC').replace('⁄', '/')}`);
+export function sameTyped(typed, accepted) {
+  if (sameText(typed, accepted)) return true;
+  let [t, a] = [typed, accepted].map(String);
+  if (!/[^\0-\x7f]/.test(t + a)) return false;
+  // Where digits are all there is to it, a lesson may ask for those of that script.
+  t = counted(t);
+  if (/\p{L}/u.test(a)) a = counted(a);
+  for (const [sign, plainly, as = sign] of TYPED) if (a.includes(sign)) t = t.replace(plainly, as);
+  if (/[α-ω]/i.test(a)) [t, a] = [t.replace(/(?<![a-z])[a-z]+(?![a-z])/gi, (word) => (Object.hasOwn(NAMES_OF, word.toLowerCase()) ? NAMES_OF[word.toLowerCase()] : word)), a].map((s) => s.replace(/ ?([α-ω]) ?/gi, '$1'));
+  [t, a] = [t, a].map((s) => s.trim().replace(/^([≤≥≠≈]) /, '$1'));
+  // x² is typed x^2 or x**2, x₁ x1 or x_1. A charge and the square of a metre are typed without the ^, too: Ca2+, cm2.
+  if (/[₀-₋]/.test(a)) [t, a] = [t.replace(/_\{?([\d+-]+)\}?/g, '$1'), a].map((s) => s.replace(/[₀-₋]/g, (c) => SMALL[c]));
+  const [up, high] = [t.replace(/\*\*/g, '^').replace(/\^[{(]([-+\d]+)[)}]/g, '^$1'), a].map((s) => spelled(raised(s)));
+  if (sameText(up, high)) return true;
+  const flat = high.replace(/\^(\d*[+-])(?!\d)/g, '$1').replace(/(?<!\p{L})([kcdmμn]?m|s)\^(?=[23](?!\d))/gu, '$1');
+  return flat !== high && sameText(up.replace(/ (?=\d?[+-]$)/, ''), flat);
+}
+// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, but not
+// where the lesson names it as a wrong one.
+export const isAccepted = (typed, { accept, wrong = [] }) => accept.some((a) => sameText(typed, a)) || (!wrong.some((w) => sameText(typed, w.answer)) && accept.some((a) => sameTyped(typed, a)));
+
 // ---- The look of a question's options ----
 // Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
 // types is not, and an apostrophe is not a quote.
@@ -315,11 +365,18 @@ export function looksLikeCode(options) {
 // one, commas group thousands.
 const NUMBER = /[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?![\d,])(?:\.\d*)?|[1-9]\d{0,2}(?:[ \u00a0\u202f’']\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d*)?|[.,]\d+/.source;
 const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc} ?)?(${NUMBER})(?:(e[-+]?\\d+)| ?[×x*·] ?10\\^([-+]?\\d+))?(?![\\d.,]*\\d)(.*)$`, 'iu');
-// The one number that was typed. NaN where there is more than that, or none ("3 or 4", "1/2"), or where it comes with another
+// A fraction is a number, too: "1/2" is 0.5, and "1 1/2" 1.5. But not one the question gives, which it asks to work out
+// ("What is 1/2 as a decimal?", "Divide 7 by 2"), nor one that is a whole number: "12/4" is a sum still to do.
+function divided(t, question) {
+  const [all, sign, whole = 0, a, b] = t.match(/^([-+]? ?)(?:(\d+) )?(\d+) ?\/ ?(\d+)(?![\d.,/])/) ?? [];
+  if (!all || !(+b) || a % b === 0 || new RegExp(`(?<!\\d)${a}(?!\\d)\\D{1,16}(?<!\\d)${b}(?!\\d)`).test(spelled(question))) return t;
+  return `${sign}${+whole + a / b}${t.slice(all.length)}`;
+}
+// The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
 // to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing.
 export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = raised(String(text).trim().replace(/[−–]/g, '-')).replace(/[\s.,;:!?]+$/, '');
+  const typed = divided(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
   const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
@@ -332,6 +389,8 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   }
   return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
 }
+// A fraction typed for a rounded answer, "1/3" for 0.33, is the more exact of the two.
+export const roundsTo = (typed, given, answer) => /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(String(answer).match(/\.(\d+)$/)?.[1].length ?? 0) === String(answer) && !Number.isInteger(answer);
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
 

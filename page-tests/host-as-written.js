@@ -288,3 +288,32 @@ for (const walk of WALKS) test(`at ${walk.join('px, ')}: a lesson in a right-to-
   assert.deepEqual(faults, []);
   assert.ok(seen.stops > 50 && seen.starts > 50, `the walk saw them: ${JSON.stringify(seen)}`);
 });
+
+test('a formula, a fraction and a number typed as a keyboard has them are right, and a spelling the lesson names as wrong is not', { timeout: 60000 }, async () => {
+  const solution = ['Look it up.'];
+  const problems = [
+    { kind: 'text', q: 'What gas do you breathe out?', accept: ['CO₂'], solution },
+    { kind: 'text', q: 'How is it written, with its small number?', accept: ['CO₂'], wrong: [{ answer: 'CO2', why: 'The number stands lower.' }], solution },
+    { kind: 'number', q: 'Two share a cake. How much does each get?', answer: 0.5, solution },
+    { kind: 'number', q: 'Three share a cake. How much does each get, to two decimals?', answer: 0.33, solution },
+    { kind: 'number', q: 'How many grams are in twelve and a half kilos?', answer: 12500, solution },
+    { kind: 'number', q: 'How many fingers has a hand?', answer: 5, solution },
+  ];
+  await lessonIn(PLACES[0], { lesson: { blocks: [{ type: 'practice', id: 'practice', title: 'Type it', problems, sources: [1] }] } }, async ({ frame }) => {
+    const card = now(frame);
+    const check = async (answer, how) => {
+      await card.locator('.answer').fill(answer);
+      await press(frame);
+      await card.locator(`.comment.${how}`).waitFor();
+    };
+    await press(frame);
+    await check('co2', 'right');
+    await press(frame);
+    await check('CO2', 'wrong');
+    assert.match(await card.locator('.comment.wrong').textContent(), /The number stands lower/);
+    for (const [k, answer] of ['CO₂', '1/2', '1/3', '12 500', '٥'].entries()) {
+      await check(answer, 'right');
+      if (k < 4) await press(frame);
+    }
+  });
+});

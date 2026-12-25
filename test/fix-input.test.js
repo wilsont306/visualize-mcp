@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, holdsOne, countOnly, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, roundsTo, holdsOne, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -26,7 +26,7 @@ test('a number reads a comma as the decimal point only where it cannot group tho
     '1e3': 1000,
   };
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed), value, typed);
-  for (const typed of ['none', '', '-', '3 or 4', '1/2', '2-3', '5 × 4', '1,2,3', '1.2.3', '12 3']) assert.ok(Number.isNaN(readNumber(typed)), `${typed} is not one number`);
+  for (const typed of ['none', '', '-', '3 or 4', '1/2/3', '1/0', '2-3', '5 × 4', '1,2,3', '1.2.3', '12 3']) assert.ok(Number.isNaN(readNumber(typed)), `${typed} is not one number`);
   assert.deepEqual(['–5', '1’000', '3 × 10^5', '3×10⁻²'].map((typed) => readNumber(typed)), [-5, 1000, 3e5, 0.03]);
   assert.deepEqual(['20 metres', 'about 20', '3 or 4', 'twenty'].map(holdsOne), [true, true, false, false]);
 });
@@ -48,6 +48,28 @@ test('a number may have its unit with it, however that is written, or words that
     assert.equal(readNumber(right, { question }), 20, `${right}: ${question}`);
     if (wrong) assert.ok(Number.isNaN(readNumber(wrong, { question })), `${wrong}: ${question}`);
   }
+});
+
+test('a number may be typed as a fraction, but not as the sum the question sets, and in the digits of any script', () => {
+  const cases = { '1/2': 0.5, '1 1/2': 1.5, '½': 0.5, '2¾': 2.75, '-3/4': -0.75, '1/2 kg': 0.5, '٥': 5, '५': 5, '５': 5, '٢٫٥': 2.5, '۱۲': 12, '১২': 12 };
+  for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed, { unit: 'kg' }), value, typed);
+  for (const [typed, question] of [['12/4', 'How many each?'], ['1/2', 'What is 1/2 as a decimal?'], ['1/2', 'What is ½ as a decimal?'], ['7/2', 'Divide 7 by 2.'], ['7/2', 'What is 7 ÷ 2?']]) assert.ok(Number.isNaN(readNumber(typed, { question })), `${typed}: ${question}`);
+  assert.equal(readNumber('7/2', { question: 'A rope of 14 m is cut into 4. How long is a piece?' }), 3.5);
+  assert.ok(roundsTo('1/3', 1 / 3, 0.33));
+  for (const [typed, given, answer] of [['0.334', 0.334, 0.33], ['2/5', 0.4, 0.33], ['1/3', 1 / 3, 0], ['0.334 km/h', 0.334, 0.33]]) assert.ok(!roundsTo(typed, given, answer), typed);
+});
+
+test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {
+  const same = {
+    'CO₂': 'CO2|co2|CO_2|CO₂', 'C₆H₁₂O₆': 'C6H12O6', 'Ca²⁺': 'Ca2+|Ca^2+', 'SO₄²⁻': 'SO42-|SO4 2-', 'x²': 'x^2|x**2|x²', 'E = mc²': 'E=mc^2', 'cm²': 'cm2|cm^2', 'm/s²': 'm/s2', '10⁻³': '10^-3|10^(-3)', 'x₁': 'x1|x_1',
+    '3 × 4': '3 x 4|3*4|3x4', '6 ÷ 2': '6/2', '≥ 5': '>=5', 'a ≠ b': 'a != b', 'A → B': 'A -> B', '√2': 'sqrt(2)|sqrt 2', '2πr': '2 pi r|2πr', α: 'alpha', '20 °C': '20 C|20 degrees C', '90°': '90 degrees', '½': '1/2', 5: '٥', '1/2': '½',
+  };
+  for (const [answer, all] of Object.entries(same)) for (const typed of all.split('|')) assert.ok(isAccepted(typed, { accept: [answer] }), `${typed} for ${answer}`);
+  const other = { 'CO₂': 'CO|CO3|C2O', 'x²': 'x|x2|x^3', 'E = mc²': 'E = mc2', 'cm²': 'cm|cm3', 'Ca²⁺': 'Ca+|Ca', '10⁻³': '10^3|10-3', '≥ 5': '>5|<=5', '√2': '2', '90°': '90', 'x₁': 'x2|x', '٥': '5', 'café': 'cafe' };
+  for (const [answer, all] of Object.entries(other)) for (const typed of all.split('|')) assert.ok(!isAccepted(typed, { accept: [answer] }), `${typed} for ${answer}`);
+  // "How is it written, with its small number?"
+  const written = { accept: ['CO₂'], wrong: [{ answer: 'CO2', why: 'The 2 stands lower.' }] };
+  assert.ok(!isAccepted('CO2', written) && isAccepted('CO₂', written));
 });
 
 test('a count typed as words has the thing the question counts with it: seats in seats per row, but not metres in metres per second', () => {

@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { Agent, request } from 'node:http';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -165,6 +166,18 @@ test('a call that is too large hears how large one may be and what to do, before
         assert.match(await refused.text(), /too large: at most 2 MB\. .*send a shorter one/, what);
       }
     }
+    // The Node server reads such a call no further, and says that the connection ends: the next call goes over a new one.
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const over = (body) => new Promise((done, fail) => {
+      const req = request(hosted.url, { method: 'POST', headers: { ...headers, 'content-length': body.length }, agent }, (res) => res.resume().on('end', () => done(res)));
+      req.on('error', fail).end(body);
+    });
+    for (let i = 0; i < 3; i++) {
+      const refused = await over(call(MAX_CALL + 500_000));
+      assert.deepEqual([refused.statusCode, refused.headers.connection], [413, 'close']);
+      assert.equal((await over(call(100))).statusCode, 200, 'the next call is answered');
+    }
+    agent.destroy();
   } finally {
     await app.close();
   }
