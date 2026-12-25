@@ -506,7 +506,8 @@ Five kinds. One state set for all of them.
   first" (secondary) and "Start" (main).
 - Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`), 24 apart, where the names keep at least 240
   (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
-  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first, full
+  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence; one that is not known is
+  said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia Commons"). On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it.
 - A photo taller than it is wide is held to 240px in height (`--ds-photo-tall`), at its column's start, on a phone too, so

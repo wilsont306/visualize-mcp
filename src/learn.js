@@ -136,6 +136,7 @@ While the student works through a lesson, tutor them; don't lecture:
  * page and its address, once for all of them.
  * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
  * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
+ * store.savePhoto(name, facts) and store.loadPhoto(name), when present, keep what Wikimedia Commons said about a photo.
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
  * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
@@ -184,7 +185,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   async function seePhotos(asked) {
     let looked;
     try {
-      looked = await lookForPhotos(asked, { fetch: fetchImpl });
+      looked = await lookForPhotos(asked, { fetch: fetchImpl, store });
     } catch (err) {
       return failure(`Wikimedia Commons could not be reached (${err.message}). Try once more, or go on without photos.`);
     }
@@ -253,7 +254,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const problems = checkLesson(lesson, { brief });
     if (problems.length > 0) return refused(problems);
     // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
-    const photos = await findPhotos(lesson, { fetch: fetchImpl });
+    const photos = await findPhotos(lesson, { fetch: fetchImpl, store });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
     // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that

@@ -425,6 +425,12 @@ export function start() {
 
   const draw = (diagramId, opts = {}) => drawDiagram(diagrams.get(diagramId), { seed, ...opts });
 
+  // What a photo's credit says before the link to its page on Commons: who made it and the licence, and which of them has
+  // to be read there, where the server could not ask Commons or it does not say.
+  function whoseIs({ author, license }) {
+    const there = [!author && 'author', !license && 'licence'].filter(Boolean).join(' and ');
+    return [[author, license, there && `${there} on`].filter(Boolean).join(', '), there ? ' ' : ', '];
+  }
   // A photo from Wikimedia Commons, with its credit (author, licence, a link to the file). It hides itself if it does not
   // load, so a missing photo costs nothing. Its size keeps its place until it has loaded; where that did not come with it
   // (Commons did not answer the server), the photo tells it once it is there. CSS holds it to a height by its shape
@@ -441,7 +447,7 @@ export function start() {
     if (m.width > 0 && m.height > 0) sized(m.width, m.height);
     else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));
     img.addEventListener('error', () => (fig.hidden = true));
-    const credit = el('span', { className: 'credit' }, 'Photo: ', [m.author, m.license].filter(Boolean).join(', '), m.author || m.license ? ', ' : '', linkOut(m.page, 'Wikimedia Commons'));
+    const credit = el('span', { className: 'credit' }, 'Photo: ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
     return fig;
   }

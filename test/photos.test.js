@@ -8,6 +8,7 @@ import { checkLesson } from '../src/lesson/check.js';
 import { findPhotos, photoRefs, filePath } from '../src/media/commons.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
+import { kvStore } from '../src/kv-store.js';
 
 const example = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 
@@ -146,4 +147,72 @@ test('teach sends the photos to the page with the lesson, and refuses a file tha
   const domains = ui.contents[0]._meta.ui.csp.resourceDomains;
   for (const host of ['https://upload.wikimedia.org', 'https://thumb.wikimedia.org', 'https://commons.wikimedia.org']) assert.ok(domains.includes(host), `the page may load images from ${host}`);
   await client.close();
+});
+
+// ---- When Commons is busy --------------------------------------------------------------------------------------------
+
+// A stand-in that turns the first callers away, as Commons does when it is busy, and says for how many seconds.
+function busy(times, after, options) {
+  const stub = commons(options);
+  let turned = 0;
+  return { ...stub, turned: () => turned, fetch: async (url, init) => (turned < times ? (turned++, new Response('Too many requests', { status: 429, headers: after === null ? {} : { 'retry-after': String(after) } })) : stub.fetch(url, init)) };
+}
+
+test('a busy Commons is asked once more after the time it says, for every photo of the lesson together', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const known = { files: { 'Balisong closed.jpg': {} }, searches: { 'balisong basic opening': [{ name: 'Balisong opening.jpg' }] } };
+  const stub = busy(1, 1, known);
+  const began = Date.now();
+  const { media, notes } = await findPhotos(withPhotos(lesson), { fetch: stub.fetch });
+  assert.ok(Date.now() - began >= 990, 'it waited the second it was told');
+  assert.deepEqual(notes, []);
+  assert.deepEqual([media.lesson.author, media.lesson.license, media.lesson.unchecked], ['Jane & Co', 'CC BY-SA 4.0', undefined]);
+  assert.equal(Object.keys(media).length, 2, 'the searched one is there too');
+
+  const twice = busy(2, 0, known);
+  const still = await findPhotos(withPhotos(lesson), { fetch: twice.fetch });
+  assert.equal(twice.turned(), 2, 'one wait, not a second');
+  assert.equal(still.media.lesson.unchecked, true);
+});
+
+test('a wait that would keep the student too long, or that Commons does not name, is not taken', async () => {
+  const { lesson } = await example('balisong-y2k');
+  for (const after of [60, null, 'soon']) {
+    const stub = busy(9, after);
+    const began = Date.now();
+    const { media, notes } = await findPhotos(withPhotos(lesson), { fetch: stub.fetch });
+    assert.ok(Date.now() - began < 900, `retry-after ${after}`);
+    assert.equal(stub.turned(), 1);
+    assert.equal(media.lesson.unchecked, true);
+    assert.match(notes.join(), /shown unchecked, with a link to where their author and licence are/);
+  }
+});
+
+test('a photo looked up a moment ago needs no second question, whatever store keeps it', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const one = { ...lesson, image: { file: 'Balisong closed.jpg', alt: 'A closed trainer', caption: 'Closed' } };
+  const kv = new Map();
+  const KV = { put: async (k, v) => void kv.set(k, v), get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null) };
+  for (const store of [hostedStore(), kvStore(KV)]) {
+    const stub = commons({ files: { 'Balisong closed.jpg': {} } });
+    const first = await findPhotos(one, { fetch: stub.fetch, store });
+    const again = await findPhotos(one, { fetch: async () => { throw new Error('asked again'); }, store });
+    assert.deepEqual(again, first);
+    assert.equal(stub.seen.length, 1);
+  }
+  let time = 0;
+  const store = hostedStore({ now: () => time });
+  await store.savePhoto('a.jpg', { file: 'a.jpg' });
+  assert.deepEqual(await store.loadPhoto('a.jpg'), { file: 'a.jpg' });
+  time = 25 * 60 * 60 * 1000;
+  assert.equal(await store.loadPhoto('a.jpg'), null, 'for a day');
+});
+
+test('the links of a wiki signature are no part of a name', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const named = async (artist) => (await findPhotos({ ...lesson, image: { file: 'A.jpg', alt: 'x' } }, { fetch: commons({ files: { 'A.jpg': { artist } } }).fetch })).media.lesson.author;
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a> · <a href="#">contribs</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>) (<a href="#">Uploads</a>)'), 'Jane Doe');
+  assert.equal(await named('Jane Doe (talk show host)'), 'Jane Doe (talk show host)');
 });
