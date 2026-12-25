@@ -219,7 +219,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
       const q = (Math.min(tall - 1, Math.floor((y + 1) / 2 * tall)) * across + Math.min(across - 1, Math.floor((x + 1) / 2 * across))) * 4; if (!seen[q + 1]) return null;
       const h = seen[q] / 255 * (high - low) + low, { x: ex, y: ey, z: ez } = camera.position; ray.set(x, y, .5).unproject(camera).sub(camera.position); const far = (h - ey) / ray.y; return { part: names[seen[q + 1]], at: [ex + ray.x * far, h, ez + ray.z * far] };
     },
-    // Where a player's things are now: of a pile the first thing, the second and so on, of a crowd as many as there are; without a list none is there. Each is { p, turn or q, size: one number or [across, up, deep], c: its tone,
+    // Where a player's things are now: of a pile the first thing, the second and so on, of a crowd as many as there are; without a list none is there. Each is { p, turn or q, size: one number or [across, up, deep], or m: all that as a matrix, c: its tone,
     // lit, pale: how much, from 0 to 1 }; what is not said of it is as it was cut, so {} is a thing at its place, and null is one that is not there.
     put(name, list) {
       const one = players[name]; one.away = !list?.some(Boolean); for (const [g, n] of one.crowds) g.instanceCount = (list?.length ?? 0) * n; if (one.away) list = [];
