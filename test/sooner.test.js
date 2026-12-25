@@ -194,10 +194,16 @@ test('the tools say a video is optional and safety advice is not, in the words o
   assert.ok(!(await tool('research_plan')).inputSchema.required.includes('minutes'));
 });
 
+// The example's research with every field it can have, and the same led by a page of the student's own notes.
+const USUAL = { ...copy(BALI.research), examples: [{ text: 'Land it 8 times out of 10.', source: 2 }] };
+const NOTES = copy(USUAL);
+NOTES.sources.unshift({ id: 9, title: 'The rollover', type: 'notes', part: 'page 1', note: 'What the class did.' });
+for (const x of [...NOTES.facts, ...NOTES.steps]) x.sources.push(9);
+NOTES.corrections = [{ text: 'The notes hold the bite handle. Hold the safe one.', sources: [9, 1] }];
 // Every length and count in the schema is the one checkBrief goes by: a value at the limit passes, one past it is named
-// by its path. The schema itself refuses neither, so the messages stay checkBrief's, with every problem at once.
-test('save_research states every length and count it checks, and checks what it states', async () => {
-  const full = { ...copy(BALI.research), examples: [{ text: 'Land it 8 times out of 10.', source: 2 }] };
+// by its path. The schema itself refuses neither, so the messages stay checkBrief's, with every problem at once. absent:
+// the fields each has no use for.
+for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'corrections']], ['their notes', NOTES, ['sources[0].url']]]) test(`save_research states every length and count it checks, and checks what it states: research from ${whose}`, async () => {
   assert.deepEqual(checkBrief(full), []);
   const at = (path) => path.reduce((s, k) => (typeof k === 'number' ? `${s}[${k}]` : s ? `${s}.${k}` : k), '');
   // The brief with one value changed, and what checkBrief says of that value.
@@ -208,7 +214,9 @@ test('save_research states every length and count it checks, and checks what it 
   };
   const stated = [];
   const open = []; // texts with no limit stated
+  const missing = [];
   const walk = (s, value, path) => {
+    if (value === undefined) return missing.push(at(path));
     if (s.type === 'string' && !s.enum) {
       if (s.maxLength === undefined) return open.push(at(path));
       stated.push(at(path));
@@ -232,8 +240,9 @@ test('save_research states every length and count it checks, and checks what it 
   };
   const { inputSchema } = await tool('save_research');
   walk(inputSchema, full, []);
-  assert.deepEqual(open, ['sources[0].url'], 'every text but an address says how long it may be');
-  for (const list of ['sources', 'facts', 'misconceptions', 'steps', 'examples', 'references', 'safety', 'prerequisites']) assert.ok(stated.includes(list), `${list} says how many it may have`);
+  assert.deepEqual(missing, absent);
+  assert.deepEqual(open, ['sources[0].url'].filter((f) => !absent.includes(f)), 'every text but an address says how long it may be');
+  for (const list of ['sources', 'facts', 'misconceptions', 'steps', 'corrections', 'examples', 'references', 'safety', 'prerequisites']) assert.ok(stated.includes(list) || absent.includes(list), `${list} says how many it may have`);
   for (const list of ['sources', 'facts', 'misconceptions']) assert.equal(inputSchema.properties[list].minItems, BRIEF_LIMITS[list][0], `${list} says how many it needs`);
   // Too much of everything at once reaches the check, which lists it all.
   const over = await call('save_research', { ...full, summary: 'x'.repeat(501), facts: Array(41).fill(full.facts[0]), misconceptions: [] });

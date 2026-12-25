@@ -1,0 +1,742 @@
+{
+  "research": {
+    "topic": "Photosynthesis: the two stages",
+    "kind": "concept",
+    "summary": "From one page of lecture notes. Light charges ATP and NADPH in the thylakoids and splits water. The Calvin cycle spends them in the stroma to build sugar from CO₂. The notes are right but for one line: the oxygen comes from the water, not from the CO₂.",
+    "sources": [
+      {
+        "id": 1,
+        "title": "What goes in and what comes out",
+        "part": "Big picture",
+        "type": "notes",
+        "note": "The overall equation, where it happens, and why leaves are green."
+      },
+      {
+        "id": 2,
+        "title": "The first stage",
+        "part": "Light reactions",
+        "type": "notes",
+        "note": "In the thylakoids: light and water in, ATP and NADPH out. Its line on the oxygen is put right by source 7."
+      },
+      {
+        "id": 3,
+        "title": "The second stage",
+        "part": "Calvin cycle",
+        "type": "notes",
+        "note": "In the stroma: CO₂, ATP and NADPH in, G3P out. Asks why it stops soon after the light goes off."
+      },
+      {
+        "id": 4,
+        "title": "What the exam asks",
+        "part": "Exam",
+        "type": "notes",
+        "note": "For each stage: where it happens, what goes in, what comes out. And a question from last year."
+      },
+      {
+        "id": 5,
+        "title": "8.1 Overview of Photosynthesis (OpenStax, Biology 2e)",
+        "url": "https://openstax.org/books/biology-2e/pages/8-1-overview-of-photosynthesis",
+        "type": "book",
+        "note": "Read as a search extract. Where each stage happens, and that ATP and NADPH leave the first one full and come back empty."
+      },
+      {
+        "id": 6,
+        "title": "8.3 Using Light Energy to Make Organic Molecules (OpenStax, Biology 2e)",
+        "url": "https://openstax.org/books/biology-2e/pages/8-3-using-light-energy-to-make-organic-molecules",
+        "type": "book",
+        "note": "Read as a search extract. ATP and NADPH last millionths of a second, and “dark reactions” is a misleading name."
+      },
+      {
+        "id": 7,
+        "title": "Experiments with isotopes show that O₂ comes from H₂O (Life, 11th edition)",
+        "url": "https://digfir-published.macmillanusa.com/life11e/life11e_ch10_4.html",
+        "type": "book",
+        "note": "Read as a search extract. Water with heavy oxygen gave heavy oxygen gas; carbon dioxide with heavy oxygen did not."
+      }
+    ],
+    "facts": [
+      {
+        "text": "A plant makes sugar from light, water and CO₂, and gives off oxygen: 6 CO₂ + 6 H₂O + light → C₆H₁₂O₆ + 6 O₂.",
+        "sources": [
+          1,
+          5
+        ]
+      },
+      {
+        "text": "It happens in chloroplasts. Chlorophyll takes in red and blue light, and green bounces off.",
+        "sources": [
+          1
+        ]
+      },
+      {
+        "text": "The light reactions happen in the thylakoids. Light and water go in; ATP, NADPH and oxygen come out.",
+        "sources": [
+          2,
+          5
+        ]
+      },
+      {
+        "text": "The oxygen gas comes from the water that is split. With oxygen-18 in the water the gas had it; with oxygen-18 in the CO₂ it did not (Ruben and Kamen, 1941).",
+        "sources": [
+          7
+        ]
+      },
+      {
+        "text": "The Calvin cycle happens in the stroma. CO₂, ATP and NADPH go in; G3P, a sugar with 3 carbons, comes out.",
+        "sources": [
+          3,
+          5
+        ]
+      },
+      {
+        "text": "Rubisco grabs the CO₂. That is carbon fixation.",
+        "sources": [
+          3
+        ]
+      },
+      {
+        "text": "The used-up ADP and NADP⁺ go back to the light reactions to be charged again.",
+        "sources": [
+          3,
+          6
+        ]
+      },
+      {
+        "text": "The Calvin cycle uses no light itself, but it needs ATP and NADPH. These last millionths of a second, so it stops soon after the light goes off.",
+        "sources": [
+          6
+        ]
+      },
+      {
+        "text": "The exam asks for each stage where it happens, what goes in and what comes out.",
+        "sources": [
+          4
+        ]
+      }
+    ],
+    "misconceptions": [
+      {
+        "text": "The oxygen comes from the CO₂, since that has oxygen in it.",
+        "sources": [
+          7
+        ]
+      },
+      {
+        "text": "“Dark reactions” happen at night. They stop soon after the light goes off.",
+        "sources": [
+          3,
+          6
+        ]
+      }
+    ],
+    "corrections": [
+      {
+        "text": "The notes say the oxygen comes from the CO₂. It comes from the water: when the water held heavy oxygen, the gas did too, and when the CO₂ held it, the gas did not.",
+        "sources": [
+          2,
+          7
+        ]
+      },
+      {
+        "text": "The notes ask why the Calvin cycle stops soon after the light goes off: it runs on ATP and NADPH, which only the light reactions make and which don’t keep.",
+        "sources": [
+          3,
+          6
+        ]
+      }
+    ],
+    "examples": [
+      {
+        "text": "A plant is moved from bright light into a dark cupboard. Explain what happens to the Calvin cycle.",
+        "source": 4
+      }
+    ]
+  },
+  "lesson": {
+    "topic": "Photosynthesis: the two stages",
+    "level": "beginner",
+    "goal": "Say for each stage of photosynthesis where it happens, what goes in and what comes out, and what stops when one thing runs out.",
+    "keyPoints": [
+      "Light reactions, in the thylakoids: light and water go in. Oxygen, ATP and NADPH come out.",
+      "Calvin cycle, in the stroma: CO₂, ATP and NADPH go in. Sugar comes out, and ADP and NADP⁺ go back.",
+      "The oxygen comes from the water, not from the CO₂.",
+      "Each stage needs the other. No light: no charged batteries, so no sugar. No CO₂: no empty ones come back, so the light reactions slow down."
+    ],
+    "blocks": [
+      {
+        "type": "note",
+        "id": "big",
+        "title": "A leaf makes its own food",
+        "summary": "What goes in and what comes out.",
+        "text": "A plant cooks its own food. Water comes up from the roots. From the air it takes a gas called carbon dioxide. Light does the work. Out come sugar, which the plant keeps, and oxygen, which it lets go.\n\nThis happens in tiny green bags inside the leaf, called chloroplasts. They soak up red and blue light. Green bounces off, so green is what you see.",
+        "sources": [
+          1,
+          5
+        ],
+        "ask": [
+          "What does a plant do with the sugar it makes?"
+        ]
+      },
+      {
+        "type": "quiz",
+        "id": "mark",
+        "title": "Where does the oxygen come from?",
+        "summary": "Guess first, then see how it was found out.",
+        "questions": [
+          {
+            "kind": "predict",
+            "q": "Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked the oxygen in the water only, by using a heavier kind. Where did the mark turn up?",
+            "options": [
+              "In the sugar, as the oxygen gas comes from the CO₂",
+              "In the oxygen gas, as that comes from the water",
+              "In both, as each of them gives half of the gas"
+            ],
+            "answer": 1,
+            "why": [
+              "Your notes say this too, and CO₂ does hold oxygen. But look two lines up in your notes: which of the two is split when the light comes in?",
+              null,
+              "It sounds fair, as both hold oxygen. But the light breaks only one of the two apart. Which one do your notes say is split?"
+            ],
+            "because": "The mark came out in the gas. With the mark in the CO₂ instead, the gas had none. So the oxygen you breathe was once part of water. Your notes say it comes from the CO₂. That one line needs changing.",
+            "hint": "Your notes name one thing that is split in the light reactions.",
+            "again": {
+              "q": "Now the other way round: plain water, and CO₂ whose oxygen is marked. What is the oxygen gas like?",
+              "options": [
+                "All of it is marked",
+                "Half of it is marked",
+                "None of it is marked"
+              ],
+              "answer": 2,
+              "why": [
+                "That would mean the gas is made of CO₂. What does the light split?",
+                "That would mean each of them gives half. What does the light split?",
+                null
+              ],
+              "because": "The gas comes from the water, and here the water is plain. The marked oxygen of the CO₂ stays behind."
+            }
+          }
+        ],
+        "sources": [
+          2,
+          7
+        ]
+      },
+      {
+        "type": "diagram",
+        "id": "rooms",
+        "title": "Two places in one green bag",
+        "summary": "See where each stage happens.",
+        "view": [
+          200,
+          124
+        ],
+        "shapes": [
+          {
+            "id": "bag",
+            "kind": "ellipse",
+            "at": [
+              100,
+              62
+            ],
+            "r": [
+              72,
+              48
+            ]
+          },
+          {
+            "id": "chloroplast",
+            "kind": "path",
+            "curve": true,
+            "points": [
+              [
+                124.6,
+                16.9
+              ],
+              [
+                136,
+                20.4
+              ],
+              [
+                146.3,
+                25.2
+              ]
+            ]
+          },
+          {
+            "id": "stroma",
+            "kind": "circle",
+            "at": [
+              94,
+              98
+            ],
+            "r": 0.9,
+            "style": "filled"
+          },
+          {
+            "id": "sac1",
+            "kind": "rect",
+            "at": [
+              46,
+              44
+            ],
+            "size": [
+              32,
+              6
+            ],
+            "corner": 3,
+            "style": "shaded"
+          },
+          {
+            "id": "sac2",
+            "kind": "rect",
+            "at": [
+              46,
+              53
+            ],
+            "size": [
+              32,
+              6
+            ],
+            "corner": 3,
+            "style": "shaded"
+          },
+          {
+            "id": "sac3",
+            "kind": "rect",
+            "at": [
+              46,
+              62
+            ],
+            "size": [
+              32,
+              6
+            ],
+            "corner": 3,
+            "style": "shaded"
+          },
+          {
+            "id": "sac4",
+            "kind": "rect",
+            "at": [
+              46,
+              71
+            ],
+            "size": [
+              32,
+              6
+            ],
+            "corner": 3,
+            "style": "shaded"
+          },
+          {
+            "id": "calvin",
+            "kind": "arrow",
+            "curve": true,
+            "points": [
+              [
+                134,
+                46
+              ],
+              [
+                147,
+                52
+              ],
+              [
+                150,
+                63
+              ],
+              [
+                143,
+                74
+              ],
+              [
+                131,
+                77
+              ],
+              [
+                120,
+                70
+              ],
+              [
+                118,
+                58
+              ],
+              [
+                125,
+                49
+              ]
+            ]
+          },
+          {
+            "id": "light",
+            "kind": "arrow",
+            "points": [
+              [
+                24,
+                8
+              ],
+              [
+                50,
+                40
+              ]
+            ]
+          },
+          {
+            "id": "water",
+            "kind": "arrow",
+            "points": [
+              [
+                4,
+                60
+              ],
+              [
+                42,
+                60
+              ]
+            ]
+          },
+          {
+            "id": "oxygen",
+            "kind": "arrow",
+            "points": [
+              [
+                52,
+                82
+              ],
+              [
+                28,
+                116
+              ]
+            ]
+          },
+          {
+            "id": "charged",
+            "kind": "arrow",
+            "points": [
+              [
+                82,
+                52
+              ],
+              [
+                114,
+                52
+              ]
+            ]
+          },
+          {
+            "id": "empty",
+            "kind": "arrow",
+            "points": [
+              [
+                114,
+                74
+              ],
+              [
+                82,
+                74
+              ]
+            ]
+          },
+          {
+            "id": "co2",
+            "kind": "arrow",
+            "points": [
+              [
+                196,
+                46
+              ],
+              [
+                154,
+                56
+              ]
+            ]
+          },
+          {
+            "id": "sugar",
+            "kind": "arrow",
+            "points": [
+              [
+                152,
+                72
+              ],
+              [
+                196,
+                86
+              ]
+            ]
+          }
+        ],
+        "labels": [
+          {
+            "on": "chloroplast",
+            "text": "chloroplast",
+            "side": "above"
+          },
+          {
+            "on": "sac4",
+            "text": "thylakoids",
+            "side": "below"
+          },
+          {
+            "on": "stroma",
+            "text": "stroma",
+            "side": "right"
+          },
+          {
+            "on": "calvin",
+            "text": "Calvin cycle",
+            "side": "below"
+          },
+          {
+            "on": "light",
+            "text": "light",
+            "side": "left"
+          },
+          {
+            "on": "water",
+            "text": "water",
+            "side": "above"
+          },
+          {
+            "on": "oxygen",
+            "text": "oxygen",
+            "side": "left"
+          },
+          {
+            "on": "charged",
+            "text": "ATP, NADPH",
+            "side": "above"
+          },
+          {
+            "on": "empty",
+            "text": "ADP, NADP⁺",
+            "side": "below"
+          },
+          {
+            "on": "co2",
+            "text": "CO₂",
+            "side": "above"
+          },
+          {
+            "on": "sugar",
+            "text": "sugar",
+            "side": "below"
+          }
+        ],
+        "text": "The little sacs in a stack are the thylakoids. Light does its work there. The liquid around them is the stroma. Sugar is built there. Follow the arrows: what goes in, and what comes out?",
+        "sources": [
+          2,
+          3,
+          5
+        ],
+        "ask": [
+          "Why are the little sacs stacked up?"
+        ]
+      },
+      {
+        "type": "cycle",
+        "id": "loop",
+        "title": "Each stage keeps the other going",
+        "summary": "Go round once and watch the batteries.",
+        "loop": true,
+        "stages": [
+          {
+            "name": "Light splits water",
+            "text": "Light hits the green in the sacs and knocks tiny bits loose, the electrons. The green takes new ones from water. That breaks the water apart, and its oxygen goes free.",
+            "diagram": "rooms",
+            "highlight": [
+              "light",
+              "water",
+              "oxygen"
+            ]
+          },
+          {
+            "name": "Batteries get charged",
+            "text": "The push of the light is stored in two tiny batteries. Books call them ATP and NADPH. So far, these are the light reactions.",
+            "diagram": "rooms",
+            "highlight": [
+              "sac1",
+              "sac2",
+              "sac3",
+              "sac4",
+              "charged"
+            ]
+          },
+          {
+            "name": "Sugar gets built",
+            "text": "In the liquid, a helper called rubisco grabs CO₂. The batteries give the push to build it into a small sugar, G3P. Books call the grabbing carbon fixation, and all of this the Calvin cycle.",
+            "diagram": "rooms",
+            "highlight": [
+              "calvin",
+              "co2",
+              "sugar"
+            ]
+          },
+          {
+            "name": "Empty batteries go back",
+            "text": "Used up, the batteries are called ADP and NADP⁺. They go back to the sacs, and the light charges them again.",
+            "diagram": "rooms",
+            "highlight": [
+              "empty"
+            ]
+          }
+        ],
+        "sources": [
+          2,
+          3,
+          5,
+          6
+        ]
+      },
+      {
+        "type": "note",
+        "id": "dark",
+        "title": "Why the Calvin cycle stops in the dark",
+        "summary": "The “why??” in your notes.",
+        "text": "Your notes ask why the Calvin cycle stops soon after the light goes off. It uses no light itself. But it runs on the two batteries, and only light charges them. A phone keeps its charge for a day. These two are flat in less than a blink.\n\nSo “dark reactions” is a poor name. They need what the light makes.",
+        "sources": [
+          3,
+          6
+        ],
+        "ask": [
+          "What does a plant live on at night?"
+        ]
+      },
+      {
+        "type": "compare",
+        "id": "table",
+        "title": "The two stages side by side",
+        "summary": "Where, what goes in, what comes out.",
+        "columns": [
+          "Light reactions",
+          "Calvin cycle"
+        ],
+        "rows": [
+          {
+            "aspect": "Where",
+            "cells": [
+              "In the thylakoids, the little sacs",
+              "In the stroma, the liquid around them"
+            ]
+          },
+          {
+            "aspect": "Goes in",
+            "cells": [
+              "Light, water, ADP and NADP⁺",
+              "CO₂, ATP and NADPH"
+            ]
+          },
+          {
+            "aspect": "Comes out",
+            "cells": [
+              "Oxygen, ATP and NADPH",
+              "Sugar (G3P), ADP and NADP⁺"
+            ]
+          }
+        ],
+        "sources": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "type": "quiz",
+        "id": "exam",
+        "title": "Questions like the exam’s",
+        "summary": "Try them without the table.",
+        "questions": [
+          {
+            "kind": "label",
+            "q": "Put the names back: what goes in here, and what comes out?",
+            "diagram": "rooms",
+            "targets": [
+              "water",
+              "oxygen",
+              "co2",
+              "sugar"
+            ],
+            "because": "Water goes in at the sacs, and its oxygen comes out there. CO₂ goes in where the sugar is built."
+          },
+          {
+            "kind": "choice",
+            "q": "Which of these is made in the stroma?",
+            "options": [
+              "ATP",
+              "NADPH",
+              "G3P",
+              "Oxygen"
+            ],
+            "answer": 2,
+            "why": [
+              "ATP is used in the stroma. Where is it charged?",
+              "NADPH is used in the stroma. Where is it charged?",
+              null,
+              "Oxygen goes free where water is split. Where is that?"
+            ],
+            "because": "The Calvin cycle runs in the stroma and builds G3P, the small sugar. The other three come out of the light reactions, in the thylakoids.",
+            "again": {
+              "q": "Which of these is used up in the thylakoids?",
+              "options": [
+                "Water",
+                "CO₂",
+                "ATP",
+                "G3P"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "CO₂ goes into the other stage. Where is that one?",
+                "The thylakoids charge ATP. Where is it spent?",
+                "G3P is what the plant is after. Where is it built?"
+              ],
+              "because": "The light reactions split water in the thylakoids. CO₂ and ATP are used in the stroma, and G3P is made there."
+            }
+          },
+          {
+            "kind": "choice",
+            "q": "A plant stands in bright light. Now all the CO₂ around it is taken away. What happens to the light reactions, and why?",
+            "options": [
+              "They go on as before, as they never use CO₂ themselves",
+              "They slow down, as no ADP and NADP⁺ come back to them",
+              "They speed up, as more ATP and NADPH are left for them",
+              "They run, but give off no oxygen, as that is made of CO₂"
+            ],
+            "answer": 1,
+            "why": [
+              "They use no CO₂, that is right. But do they need nothing at all from the other stage?",
+              null,
+              "ATP and NADPH do pile up. But the light reactions make those. What do they need to make them from?",
+              "Think of the marked water. Was the oxygen in the gas ever part of CO₂?"
+            ],
+            "because": "With no CO₂ the Calvin cycle has nothing to build with, so it leaves the batteries full. No empty ones come back. With nothing left to charge, the light reactions slow down too.",
+            "hint": "Go round the loop once. What does the Calvin cycle send back?",
+            "again": {
+              "q": "A plant gets light and CO₂, but its water runs out. Which stage is stuck first, and why?",
+              "options": [
+                "The light reactions, as they have no water to split",
+                "The Calvin cycle, as it has no water to split",
+                "Both at once, as each of them splits its own water"
+              ],
+              "answer": 0,
+              "why": [
+                null,
+                "Water does get split. In which of the two places?",
+                "Water is split in one place only. Which one?"
+              ],
+              "because": "The light reactions split water to get new electrons. Without it they stop, and soon the Calvin cycle runs out of ATP and NADPH."
+            }
+          }
+        ],
+        "sources": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    ]
+  }
+}
