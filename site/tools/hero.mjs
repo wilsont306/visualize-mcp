@@ -181,7 +181,7 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   // A place on a part, with the line a little to the left of it, and which part that is. With a mouse one beside the end of its name's line, so that the part itself has to be found there.
   await move(line, 0); const dots = await stage.locator('.marks g:not(.off) circle').evaluateAll((all) => all.map((dot) => ['cx', 'cy'].map((k) => +dot.getAttribute(k)))); let at, share, part;
   for (const [x, y] of dots) for (const [u, v] of phone ? [[0, 0]] : [[0, 14], [14, 0], [-14, 0], [0, -14]]) {
-    if (part || x < width * .2 || x > width * .8) continue; at = [left + x + u, top + y + v].map(Math.round); share = (at[0] - left) / width * 100; await move(line, share - 12); if (!phone) await page.mouse.move(...at); if (!/^canvas/.test(await under(at))) continue;
+    if (part || x < width * .2 || x > width * .86) continue; at = [left + x + u, top + y + v].map(Math.round); share = (at[0] - left) / width * 100; await move(line, share - 12); if (!phone) await page.mouse.move(...at); if (!/^canvas/.test(await under(at))) continue;
     if (phone) part = true; else await stage.and(page.locator('.aim')).waitFor({ timeout: 1500 }).then(async () => { [part] = await stage.locator('.name.on').allTextContents(); }, () => {});
   }
   assert.ok(part, 'no part is found by pointing at it'); if (!phone) assert.equal(await under(at), 'canvas: zoom-in');

@@ -55,26 +55,30 @@ export default {
     "size": "0.2 MB, and about 6 MB to run Python"
   },
   "chemistry": {
-    "page": "lessons/salt.html",
-    "picture": "lessons/salt.webp",
-    "small": "lessons/salt-phone.webp",
-    "title": "Why salt dissolves in water",
-    "goal": "Look at a liquid’s molecules and tell if salt dissolves in it, and why.",
-    "ask": "Teach me why salt dissolves in water",
-    "sources": 19,
-    "sites": 3,
+    "page": "lessons/sn2.html",
+    "picture": "lessons/sn2.webp",
+    "small": "lessons/sn2-phone.webp",
+    "title": "How an SN2 reaction works",
+    "goal": "Draw what comes out of an SN2 reaction, and tell how fast it goes.",
+    "ask": "Teach me how an SN2 reaction works",
+    "sources": 15,
+    "sites": 5,
     "read": [
       {
-        "title": "OpenStax, Chemistry 2e, 7.6: Molecular Structure and Polarity",
-        "url": "https://openstax.org/books/chemistry-2e/pages/7-6-molecular-structure-and-polarity"
+        "title": "OpenStax, Organic Chemistry (McMurry), 11.2 The SN2 Reaction",
+        "url": "https://openstax.org/books/organic-chemistry/pages/11-2-the-sn2-reaction"
       },
       {
-        "title": "Seidell, Solubilities of Inorganic and Organic Substances, 2nd edition, 1919, page 640: sodium chloride in water",
-        "url": "https://commons.wikimedia.org/w/index.php?title=File:Solubilities_of_inorganic_and_organic_compounds;_a_compilation_of_quantitative_solubility_data_from_the_periodical_literature_(IA_solubilinorganic00seidrich).pdf&page=668"
+        "title": "Soderberg, Organic Chemistry with a Biological Emphasis, chapter 8: Nucleophilic substitution reactions",
+        "url": "https://c-bun.github.io/OCBE-Textbook/OCBE_I/Chapter%208%20-%20Nucleophilic%20substitution%20reactions.html"
+      },
+      {
+        "title": "Frush and Isbell (1941), on the Walden inversion, Journal of Research of the National Bureau of Standards 27, 413",
+        "url": "https://commons.wikimedia.org/wiki/File:Sugar_acetates,_acetylglycosyl_halides_and_orthoacetates_in_relation_to_the_Walden_inversion_(IA_jresv27n5p413).pdf"
       }
     ],
     "steps": 7,
-    "minutes": 5,
+    "minutes": 6,
     "size": "0.2 MB"
   },
   "maths": {

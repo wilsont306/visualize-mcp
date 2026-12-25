@@ -378,7 +378,7 @@ const stands = (frames) => new Promise((done) => {
   });
 });
 
-// What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it.
+// What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it: that is as high as so many lines of the sheet, 28 px each, its border of 1 px and all, so up to 29.
 async function cameUp(page, what) {
   await page.evaluate(stands, 3);
   return page.evaluate((what) => {
@@ -400,7 +400,7 @@ const lessons = () => {
       assert.ok(sources.length >= BRIEF_LIMITS.sources[0] && sites.size >= BRIEF_LIMITS.domains);
       for (const { title, url } of one.read) assert.ok(sources.some((source) => source.title === title && source.url === url), title);
       const credits = await read('lessons/photos.txt'), photos = Object.values(media).filter((photo) => photo?.src);
-      for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/licenses\/by/, `no credit for ${src}`);
+      for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/(licenses\/by|publicdomain\/zero)/, `no credit for ${src}`);
       const sent = await Promise.all([...['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(SITE, 'lessons', file))).length), ...photos.map(async ({ src }) => (await readFile(join(SITE, 'lessons', src))).length)]);
       assert.ok(Math.abs(sent.reduce((a, b) => a + b) / 1e6 - Number.parseFloat(one.size)) < .06, `it says ${one.size}`);
       assert.equal(one.size.includes('Python'), lesson.blocks.some(({ type }) => type === 'code'), `it says ${one.size}`);
@@ -521,7 +521,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 28) wrong.add(came); };
+      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 29) wrong.add(came); };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
         assert.ok(n < 99, `it does not get on from “${came.words}”`);

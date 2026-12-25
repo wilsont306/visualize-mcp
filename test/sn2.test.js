@@ -1,0 +1,209 @@
+// The reaction on the first screen of the site, worked out again from where its atoms stand: which hand its carbon is, its angles, its lengths and its charges; that its page lies under it; and that what happens in its story is one single move.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ATOMS, CHARGES, RADIUS, bond, height, moments, plan } from '../site/hero/plans/sn2.js';
+import scene from '../site/hero/scenes/sn2.js';
+
+const PM = 125; // so many picometres is one unit of the picture
+const THREE = ['H', 'Me', 'Et']; // the hydrogen, CH3 and C2H5: they stay with the carbon
+
+// What a rank goes by: the atomic numbers of the atom next to the carbon, and of the atoms bound to that one.
+const RANKED = { Br: [35], O: [8, 1], Et: [6, 6, 1, 1], Me: [6, 1, 1, 1], H: [1] };
+const higher = (a, b) => {
+  const i = RANKED[a].findIndex((n, k) => n !== RANKED[b][k]);
+  return RANKED[b][i] - RANKED[a][i];
+};
+
+const from = (m, what, to) => m[to].clone().sub(m[what]);
+const degrees = (a, b) => (a.angleTo(b) * 180) / Math.PI;
+const near = (is, should, by, what) => assert.ok(Math.abs(is - should) <= by, `${what}: ${is.toFixed(1)}, not ${should}`);
+
+// Seen with the lowest of the four behind the carbon, from the first over the second to the third: to the right is R, to the left is S.
+function hand(bonds) {
+  const [a, b, c, last] = Object.keys(bonds).sort(higher).map((what) => bonds[what]);
+  const eye = last.clone().negate().normalize();
+  const flat = [a, b, c].map((v) => v.clone().addScaledVector(eye, -v.dot(eye)));
+  const turn = flat[0].cross(flat[1]).dot(eye); // over zero: against the clock, as the eye sees it
+  assert.ok(Math.abs(turn) > 0.1 && Math.sign(flat[1].clone().cross(flat[2]).dot(eye)) === Math.sign(turn), 'the three go around the fourth');
+  return turn > 0 ? 'S' : 'R';
+}
+
+for (const phone of [false, true]) {
+  const where = phone ? 'on a phone' : 'on a computer';
+  const L = plan(phone);
+  const [before, halfway, after] = moments(L);
+  const bonds = (m, fourth) => Object.fromEntries([...THREE, fourth].map((what) => [what, from(m, 'C', what)]));
+
+  test(`${where} the bromide is S and the alcohol is R`, () => {
+    assert.deepEqual(Object.keys(RANKED).sort(higher), ['Br', 'O', 'Et', 'Me', 'H']);
+    assert.equal(hand(bonds(before, 'Br')), 'S');
+    assert.equal(hand(bonds(after, 'O')), 'R');
+  });
+
+  test(`${where} they are the same hands in print, where the hydrogen has a wedge and CH3 has hashes`, () => {
+    const rise = (L.eye.rise * Math.PI) / 180;
+    const printed = (all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([what, v]) => {
+          const flat = v.clone().set(v.x, v.y * Math.cos(rise) - v.z * Math.sin(rise), 0); // as the reader sees it: right, up, and towards him
+          return [what, flat.normalize().setZ({ H: 1, Me: -1 }[what] ?? 0)];
+        }),
+      );
+    assert.equal(hand(printed(bonds(before, 'Br'))), 'S');
+    assert.equal(hand(printed(bonds(after, 'O'))), 'R');
+    for (const m of [before, halfway, after]) {
+      const [h, me, et] = THREE.map((what) => from(m, 'C', what)).map(({ y, z }) => y * Math.sin(rise) + z * Math.cos(rise)); // how far towards the reader
+      assert.ok(h > et && et > me && h > 0 && me < 0, 'the hydrogen is the nearest of the three, and CH3 the farthest');
+    }
+  });
+
+  test(`${where} the carbon is a tetrahedron before and after, and flat halfway`, () => {
+    for (const all of [bonds(before, 'Br'), bonds(after, 'O')]) {
+      const list = Object.values(all);
+      list.forEach((a, i) => list.slice(i + 1).forEach((b) => near(degrees(a, b), 109.5, 0.1, 'between two bonds')));
+    }
+    const [to, away] = [from(halfway, 'C', 'O'), from(halfway, 'C', 'Br')];
+    near(degrees(to, away), 180, 0.01, 'from the one that comes to the one that goes');
+    THREE.forEach((a, i) => {
+      near(degrees(from(halfway, 'C', a), to), 90, 0.01, `${a} to the way in`);
+      near(degrees(from(halfway, 'C', a), from(halfway, 'C', THREE[(i + 1) % 3])), 120, 0.01, 'between two of the three');
+    });
+    near(degrees(from(before, 'C', 'O'), from(before, 'C', 'Br')), 180, 0.01, 'the hydroxide comes from behind');
+    for (const m of [before, halfway, after]) near(degrees(from(m, 'O', 'C'), from(m, 'O', 'Ho')), 108.5, 0.1, 'C-O-H');
+  });
+
+  test(`${where} the bonds are to scale, and those that are only half there are longer`, () => {
+    const long = (m, a, b) => from(m, a, b).length() * PM;
+    for (const m of [before, halfway, after]) {
+      for (const [a, b, pm] of [['C', 'H', 109], ['C', 'Me', 153], ['C', 'Et', 153], ['O', 'Ho', 96]]) near(long(m, a, b), pm, 0.5, `${a}-${b}`);
+    }
+    near(long(before, 'C', 'Br'), 197, 0.5, 'C-Br');
+    near(long(after, 'C', 'O'), 143, 0.5, 'C-O');
+    assert.ok(long(halfway, 'C', 'O') > 1.4 * 143 && long(halfway, 'C', 'Br') > 1.1 * 197);
+    assert.ok(long(before, 'C', 'O') > long(halfway, 'C', 'O') && long(after, 'C', 'Br') > long(halfway, 'C', 'Br'));
+  });
+}
+
+// The page of the book lies under the 3D, and hero.css makes it as large as the scene says: first come its measures for a computer, then those for a phone.
+test('the page and the 3D have the same measure', () => {
+  const css = readFileSync(new URL('../site/hero/hero.css', import.meta.url), 'utf8');
+  const rules = [...css.matchAll(/(?:\.hero-frame|\[data-of=chemistry\]) \{ (--tall[^}]+)\}/g)].map(([, all]) => Object.fromEntries([...all.matchAll(/--(\w+): ([\d.]+)/g)].map(([, name, value]) => [name, Number(value)])));
+  assert.equal(rules.length, 4);
+  assert.deepEqual(Object.assign({}, ...rules.slice(0, 2)), scene.layout(false).fit);
+  assert.deepEqual(Object.assign({}, ...rules), scene.layout(true).fit);
+});
+
+test('there is one minus charge in every moment: on the oxygen, on both, on the bromine', () => {
+  const at = (moment) => CHARGES.filter(([, i]) => i === moment).map(([what, , text]) => [what, text]);
+  assert.deepEqual([0, 1, 2].map(at), [[['O', '−']], [['O', 'δ−'], ['Br', 'δ−']], [['Br', '−']]]);
+});
+
+/* ---- What happens, step by step ---- */
+for (const phone of [false, true]) {
+  const where = phone ? 'on a phone' : 'on a computer';
+  const L = plan(phone);
+  const told = scene.story(phone);
+  const rests = told.steps.map(({ still }) => still);
+  // What the story puts where at a moment: [the things of a player], those that are there; and where each atom is by then
+  const put = (t) => {
+    const all = {};
+    told.put({ put: (player, list) => (all[player] = list ?? []) }, t);
+    return all;
+  };
+  const atoms = (t) => Object.fromEntries(ATOMS.map((what, i) => [what, put(t).balls[i].p]));
+  const every = Array.from({ length: Math.floor(told.end * 50) }, (_, i) => i / 50).filter((t) => put(t).balls.length); // all moments with the molecule that moves, a fiftieth of a second apart
+  const lean = (m, what) => 90 - degrees(from(m, 'C', what), from(m, 'C', 'Br')); // how far one of the three leans to the side of the bromine: over zero, the umbrella has turned over
+
+  test(`${where} the steps are few and short, and each comes to rest before the next begins`, () => {
+    told.steps.forEach(({ from: begin, still, says }, i) => {
+      assert.ok(begin < still && still <= (told.steps[i + 1]?.from ?? told.end));
+      for (const words of [says].flat()) assert.ok(words.length <= 42, `“${words}” is long`);
+    });
+    assert.ok(told.steps.length <= 7 && told.end < 20 && told.end > rests.at(-1));
+  });
+
+  test(`${where} it is one single move: the three turn over together while one bond is made and the other breaks`, () => {
+    let last = null;
+    for (const t of every) {
+      const m = atoms(t);
+      const now = { lean: lean(m, 'H'), made: -from(m, 'C', 'O').length(), broken: from(m, 'C', 'Br').length() };
+      const apart = THREE.map((what, i) => degrees(from(m, 'C', what), from(m, 'C', THREE[(i + 1) % 3])));
+      THREE.forEach((what, i) => {
+        near(lean(m, what), now.lean, 0.01, `${what} leans as the hydrogen does, at ${t}`);
+        near(apart[i], apart[0], 0.01, `the three are equally far apart, at ${t}`);
+      });
+      near(degrees(from(m, 'C', 'O'), from(m, 'C', 'Br')), 180, 0.01, `from the one that comes to the one that goes, at ${t}`);
+      if (last && t > 2 && t < 13) {
+        const moves = Object.keys(now).filter((key) => now[key] - last[key] > 1e-5);
+        assert.ok(Object.keys(now).every((key) => now[key] > last[key] - 1e-9), `something goes back at ${t}`);
+        if (Math.abs(now.lean - last.lean) > 1e-3) assert.equal(moves.length, 3, `only ${moves} at ${t}`);
+      }
+      last = now;
+    }
+    near(lean(atoms(rests[0]), 'H'), -19.5, 0.1, 'before the flip');
+    near(lean(atoms(rests[3]), 'H'), 0, 0.01, 'halfway they are flat');
+    near(lean(atoms(rests[5]), 'H'), 19.5, 0.1, 'after the flip');
+  });
+
+  test(`${where} no atom goes through another one, or into the hill or the page`, () => {
+    for (const t of every) {
+      const m = atoms(t);
+      ATOMS.forEach((a, i) => {
+        for (const b of ATOMS.slice(i + 1)) assert.ok(m[a].distanceTo(m[b]) > RADIUS[a] + RADIUS[b], `${a} and ${b} at ${t}`);
+        assert.ok(m[a].y > height(L, m[a].x, m[a].z), `${a} is in the hill at ${t}`);
+      });
+    }
+  });
+
+  test(`${where} each bond goes along with its atoms`, () => {
+    for (const t of every) {
+      const m = atoms(t);
+      const { bonds } = put(t);
+      const ends = bonds.map((it) => it && [it.p, it.p.clone().add(it.p.clone().set(it.size[0], 0, 0).applyQuaternion(it.q))]);
+      [['O', 'Ho'], ['C', 'H'], ['C', 'Me'], ['C', 'Et']].forEach(([a, b], i) => {
+        const [from, to] = ends[i];
+        assert.ok(from.distanceTo(m[a]) < RADIUS[a] && to.distanceTo(m[b]) < RADIUS[b], `${a}-${b} at ${t}`);
+      });
+      // the one that is made, and the one that breaks: there is always one of them, and between its two atoms
+      const [made, broken] = [4, 7].map((i) => ends.slice(i, i + 3).filter(Boolean));
+      assert.ok(made.length || broken.length, `the carbon has lost a bond at ${t}`);
+      for (const [pieces, a, b] of [[made, 'O', 'C'], [broken, 'C', 'Br']]) {
+        for (const p of pieces.flat()) near(p.distanceTo(m[a]) + p.distanceTo(m[b]), m[a].distanceTo(m[b]), 0.001, `${a}-${b} at ${t}`);
+      }
+    }
+  });
+
+  test(`${where} there is one minus in all wherever it rests, and two electrons go to the carbon and two to the bromine`, () => {
+    const signs = rests.map((t) => put(t).charges.map((it, i) => it && it.size > 0.99 && CHARGES[i].filter((_, k) => k !== 1).join(' ')).filter(Boolean));
+    assert.deepEqual(signs, [['O −'], ['O −'], ['O −'], ['O δ−', 'Br δ−'], ['Br −'], ['Br −'], []]);
+    const middle = (t, i) => {
+      const two = put(t).electrons.slice(i, i + 2);
+      return two[0] && two[1] && two[0].size > 0.5 ? two[0].p.clone().lerp(two[1].p, 0.5) : null;
+    };
+    const within = (t, i, a, b) => {
+      const [[p, q]] = bond(atoms(t), a, b);
+      near(middle(t, i).distanceTo(p.lerp(q, 0.5)), 0, 0.01, `in the middle of ${a}-${b}`);
+    };
+    assert.ok(middle(rests[0], 0).distanceTo(atoms(rests[0]).O) < 1 && !middle(rests[0], 2)); // the hydroxide has brought two
+    within(rests[2], 2, 'C', 'Br');
+    within(rests[3], 0, 'O', 'C');
+    assert.equal(middle(rests[4], 0), null, 'the new bond is whole');
+    for (const t of rests.slice(4, 6)) assert.ok(middle(t, 2).distanceTo(atoms(t).Br) < middle(t, 2).distanceTo(atoms(t).C), 'the bromine has the other two');
+    const [first, second] = [0, 1].map((i) => put(rests[2]).arrows.slice(i * 41, i * 41 + 41).map((it) => it?.p));
+    assert.ok(first.every(Boolean) && second.every(Boolean), 'both arrows are there before anything moves');
+    assert.ok(put(rests[3]).arrows.every((it) => !it));
+  });
+
+  test(`${where} it begins with the S one and ends with the R one, where the picture has them`, () => {
+    const [before, , after] = moments(L);
+    for (const [t, m, fourth, is] of [[0, before, 'Br', 'S'], [every.at(-1), after, 'O', 'R']]) {
+      const now = atoms(t);
+      assert.equal(hand(Object.fromEntries([...THREE, fourth].map((what) => [what, from(now, 'C', what)]))), is);
+      for (const what of ATOMS) near(now[what].distanceTo(m[what]), 0, 0.001, `${what} at ${t}`);
+    }
+    const quiet = put(); // nothing is told: what moves is away, and all three moments are there
+    for (const player of ['balls', 'lines', 'letters', 'shadows', 'bonds', 'electrons', 'way', 'hoop', 'charges', 'arrows']) assert.equal(quiet[player].filter(Boolean).length, 0, player);
+    for (const player of ['before', 'halfway', 'after', 'bracket', 'word']) assert.ok(quiet[player].length && quiet[player].every((it) => it && (it.p?.length() ?? 0) < 1e-9 && [it.size ?? 1].flat().every((n) => n === 1) && !it.lit), player);
+  });
+}

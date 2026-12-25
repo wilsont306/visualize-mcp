@@ -1,7 +1,7 @@
 // Names keep clear of each other and of what else stands in the box, and go no further for it than they have to.
 import { clamp, mix, smooth } from './sheets.js';
 
-const HIGH = 24, ASIDE = 8, OVER = 2, EDGE = 16;   // how high a name is, how far apart two of them stand side by side and one over the other, and how near to the upper and lower edge the middle of one may come
+const HIGH = 24, ASIDE = 8, OVER = 2, EDGE = 16, NONE = .1;   // how high a name is, how far apart two of them stand side by side and one over the other, how near to the upper and lower edge the middle of one may come; and less than so many pixels is nothing
 const BESIDE = 10, STEP = 22;           // how far from the slider's line a name stays, and how high it steps over its own part
 
 // Names in a line, from the left to the right, between two places: each as near as it goes to where it would like to stand; or nothing, if there is no room for all.
@@ -27,10 +27,10 @@ export function clear(names, blocks, W, H) {
   free.forEach(hold);
   for (let turn = 0, busy = true; busy && turn < 40; turn++) {
     busy = false;
-    for (const [i, a] of free.entries()) for (const b of [...free.slice(i + 1), ...over]) { const [x, y] = lap(box(a), box(b)), far = (y + OVER) * (a.y <= b.y ? 1 : -1); if (x + ASIDE < .1 || y + OVER < .1) continue; busy = true; if (b.row) a.y -= far; else { a.y -= far / 2; b.y += far / 2; } }
+    for (const [i, a] of free.entries()) for (const b of [...free.slice(i + 1), ...over]) { const [x, y] = lap(box(a), box(b)), far = (y + OVER) * (a.y <= b.y ? 1 : -1); if (x + ASIDE < NONE || y + OVER < NONE) continue; busy = true; if (b.row) a.y -= far; else { a.y -= far / 2; b.y += far / 2; } }
     for (const n of free) {
       for (const b of blocks) {
-        const [x, y] = lap(box(n), b); if (x < .1 || y < .1) continue; busy = true;   // the shortest way out that does not lead out of the box
+        const [x, y] = lap(box(n), b); if (x < NONE || y < NONE) continue; busy = true;   // the shortest way out that does not lead out of the box
         const ways = [[b[0] - n.wide - n.x, 0], [b[2] - n.x, 0], [0, b[1] - HIGH / 2 - n.y], [0, b[3] + HIGH / 2 - n.y]].filter(([u, v]) => n.x + u >= n.left && n.x + u + n.wide <= W - ASIDE && n.y + v >= EDGE && n.y + v <= H - EDGE), [u, v] = ways.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]))[0] ?? [0, 0]; n.x += u; n.y += v;
       }
       hold(n);
@@ -47,7 +47,7 @@ export function turns(names, W) {
 // One that is at home at the left of its part steps over it, or under it if it stands lower: so it never covers the place that its line goes to.
 export function along(names, x) {
   const all = [...names].sort((a, b) => a.home - b.home);
-  all.forEach((n, i) => { n.x = Math.max(n.home, x + BESIDE); step(n); for (const m of all.slice(0, i)) if (Math.abs(m.y - n.y) < HIGH + OVER) n.x = Math.max(n.x, m.x + (m.wide + ASIDE) * (m.on ? 1 : clamp(1 - (x - m.turn) / (m.wide + ASIDE), 0, 1))); step(n); });
+  all.forEach((n, i) => { n.x = Math.max(n.home, x + BESIDE); step(n); for (const m of all.slice(0, i)) if (HIGH + OVER - Math.abs(m.y - n.y) >= NONE) n.x = Math.max(n.x, m.x + (m.wide + ASIDE) * (m.on ? 1 : clamp(1 - (x - m.turn) / (m.wide + ASIDE), 0, 1))); step(n); });
 }
 function step(n) { if (n.row || n.home > n.px) return; const over = n.py - STEP, to = n.level < n.py + OVER && over >= EDGE ? Math.min(n.level, over) : Math.max(n.level, n.py + STEP); n.y = mix(n.level, to, smooth(n.px - 44, n.px - 4, n.x + n.wide)); }
 // Where the line of a name over the picture begins: under its middle, or where no other name stands under it; and how far down it has to go straight on.

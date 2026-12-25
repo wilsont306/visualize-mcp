@@ -13,7 +13,7 @@ import { chromium, serve, SITE } from './serve.mjs';
 const LESSONS = [
   { subject: 'biology', name: 'cell', ask: 'Teach me how a cell sends out a protein' },
   { subject: 'cs', name: 'sort', ask: 'Teach me how a computer sorts a list' },
-  { subject: 'chemistry', name: 'salt', ask: 'Teach me why salt dissolves in water' },
+  { subject: 'chemistry', name: 'sn2', ask: 'Teach me how an SN2 reaction works' },
   { subject: 'maths', name: 'area', ask: 'Teach me how to find the area under a curve' },
 ];
 const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
@@ -59,7 +59,7 @@ for (const { data } of found) {
   }
 }
 for (const file of have) if (file.startsWith('photo-') && !photos.has(file)) await rm(join(to, file));
-const terms = (license) => license.replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where a Creative Commons licence can be read
+const terms = (license) => license.replace(/^CC0$/, 'https://creativecommons.org/publicdomain/zero/1.0/').replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where what Creative Commons says of it can be read
 await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n${terms(license) === license ? '' : `  ${terms(license)}\n`}  ${page}\n`).join('\n')}`);
 
 /* ---- A page for each ---- */
