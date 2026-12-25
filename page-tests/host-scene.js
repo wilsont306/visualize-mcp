@@ -1386,6 +1386,23 @@ test('a sign on a part is light on the dark page and dark on the colours of the 
   });
 });
 
+test('the page of a textbook is there before its letters are: they take longer', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [note('before'), block('lock')] }, async ({ frame }) => {
+    // Whether the letters were there when something was first drawn on the page.
+    await frame.evaluate(() => {
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+        const scene = this.canvas.closest('.scene');
+        if (scene) window.lettersFirst ??= scene.dataset.moving === undefined;
+        return put.apply(this, all);
+      };
+    });
+    await primary(frame).click();
+    assert.equal(await until(() => frame.evaluate(() => window.lettersFirst), (first) => first !== undefined, 'the page to be drawn'), false);
+    await until(() => now(frame).locator('.scene').evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the letters and all the rest');
+  });
+});
+
 /** From now on: how many pictures are drawn while the picture card has this mark, and how many different ones are shown. A picture is
  *  begun with an empty sheet of dots. Counts work and not time, so a busy machine changes nothing. */
 const drawnWhile = (scene, mark) =>

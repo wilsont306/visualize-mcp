@@ -459,6 +459,19 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       if (mine === round && !inView) due = true; // the student has gone on: it is drawn when they are back
       return wanted() ? done : {};
     };
+    const pieces = m.at(n);
+    const flat = () => drawingPage(pieces, dots());
+    const deep = () => drawing3D(pieces, dots(), false);
+    const first = shown();
+    /** The side that shows; false once it is no longer wanted. */
+    const show = async () => {
+      const { value } = await make(first === 'page' ? flat : () => drawing3D(pieces, 1, true));
+      if (value) put(first, value);
+      return Boolean(value);
+    };
+    // At a new size the names take longer than the drawing, and the student has something to look at meanwhile.
+    const early = !to.names;
+    if (early && !(await show())) return;
     // Where the names go is the same at every stage: it is worked out once for each size.
     await make(function* () {
       if (!to.names) Object.assign(to, yield* placing(m, to));
@@ -472,13 +485,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       name();
     }
     delete node.dataset.stepping; // each word lies on its part again
-    const pieces = m.at(n);
-    const flat = () => drawingPage(pieces, dots());
-    const deep = () => drawing3D(pieces, dots(), false);
-    const first = shown();
-    const { value } = await make(first === 'page' ? flat : () => drawing3D(pieces, 1, true));
-    if (!value) return;
-    put(first, value);
+    if (!early && !(await show())) return;
     sharpen(make, n, first === 'page' ? { solid: deep } : { solid: deep, page: flat });
   });
   const sharpen = guarded(async (make, stage, sharp) => {
