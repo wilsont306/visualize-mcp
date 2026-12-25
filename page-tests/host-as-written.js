@@ -224,11 +224,18 @@ for (const walk of WALKS) test(`at ${walk.join('px, ')}: code in backticks shows
   assert.deepEqual(heads, [...columns, ...rows.map((r) => r.aspect)].map((words) => words.split(/\s+/).at(-1)), 'the last word of each head of the table, as code');
 });
 
-// Every text in Arabic: as many words as it had, with code among them, and a full stop where it had an end.
+// Every text in Arabic: as many words as it had, with code among them, and a full stop where it had an end. No text gets
+// longer than it was, but for one of a single word: past its limit the page would leave its step out.
 const ARABIC = 'يقارن الترتيب السريع كل عنصر بالعنصر المحوري ثم يضع الأصغر عن يساره واستعمل `len(x)` لمعرفة الطول'.split(' ');
 for (const walk of WALKS) test(`at ${walk.join('px, ')}: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written`, { timeout: 180000 }, async () => {
   let at = 0;
-  const arabic = (text) => (/^[\d\s.,+-]+$/.test(text) ? text : `${text.split(/\s+/).map(() => ARABIC[at++ % ARABIC.length]).join(' ')}${/[.!?]$/.test(text) ? '.' : ''}`);
+  const arabic = (text) => {
+    if (/^[\d\s.,+-]+$/.test(text)) return text;
+    const end = /[.!?]$/.test(text) ? '.' : '';
+    const words = text.split(/\s+/).map(() => ARABIC[at++ % ARABIC.length]);
+    while (words.length > 1 && `${words.join(' ')}${end}`.length > text.length) words.pop();
+    return words.join(' ') + end;
+  };
   const seen = { stops: 0, starts: 0 };
   const faults = await faultsIn(walk, arabic, async (scene, { frame }) => {
     const { out, stops, starts } = await frame.evaluate(() => {

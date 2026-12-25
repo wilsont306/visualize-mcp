@@ -374,7 +374,10 @@ test('at 620px, as in a side panel, the rail shows; its names come out over the 
 test('on a phone in the chat the frame is as tall as Contents needs, and fits the card again once it closes; where the chat caps it, the page brings up the row of the step you are on', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen, setContext } = await openHost(CAPS, { ...INLINE, ...CLAUDE.dark.context }, { width: 600 });
   try {
-    await teach(bridge, 'quicksort');
+    // The comparison with short cells, so that its card is well under Contents in height.
+    const { lesson } = structuredClone(results.quicksort.result.structuredContent);
+    for (const row of lesson.blocks.find((b) => b.type === 'compare').rows) row.cells = row.cells.map((cell) => cell.split(':')[0]);
+    await bridge.sendToolResult(withLesson('quicksort', lesson));
     await opened(frame);
     // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.
     for (const next of [press, press, onward]) await next(frame);

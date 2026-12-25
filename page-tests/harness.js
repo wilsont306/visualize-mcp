@@ -759,6 +759,9 @@ const WALKS = {
     await card.locator('.order-list .moves > :enabled').first().click(); // not the right order yet
     await press(frame); // Check
     await look('a put-in-order question, checked');
+    // The first order comes from the words, so in another language more may be out of place, and a hint comes first.
+    const hint = card.getByRole('button', { name: 'Need a hint?' });
+    if (await hint.count()) await hint.click();
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question
     await look('a label question');

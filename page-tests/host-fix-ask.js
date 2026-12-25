@@ -1165,7 +1165,7 @@ test('content-14: the names beside the numbers have each example step’s summar
       const { blocks } = result.structuredContent.lesson;
       assert.deepEqual(rows.slice(1, -1).map((r) => r.text), blocks.map((b) => b.summary.replace(/`/g, '')), `${name}: every summary shows`);
       assert.deepEqual(rows.slice(1, -1).filter((r) => r.lines !== 1), [], `${name}: each on one line`);
-      if (name === 'quicksort') await picture(tab, frame, seen, 'fix-ask-outline');
+      if (SHOTS && name === 'quicksort') await shoot(tab, frame, 'fix-ask-outline'); // full screen: the frame is the view, whatever the page asks for
       assert.deepEqual(seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
     } finally {
       await tab.close();
