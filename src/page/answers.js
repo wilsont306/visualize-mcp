@@ -269,8 +269,11 @@ function sameSigns(typed, accepted) {
   return same(stripped(t.replace(/\s+/g, ' '), own), own, false);
 }
 
+// An accepted answer has 80 characters at most. One far longer is no answer, and the rules below would take their time with it.
+const LONGEST = 200;
 export function sameText(typed, accepted) {
   const want = String(accepted);
+  if (want.length > LONGEST) return plain(typed).trim() === plain(want).trim();
   if (!/[\p{L}\p{N}]/u.test(want)) return sameSigns(straighten(typed, want), want);
   // An ending keeps its apostrophe: 's is not "s", nor "s'".
   const ending = plain(want).trim();

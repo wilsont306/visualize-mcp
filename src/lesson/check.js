@@ -119,6 +119,7 @@ export function checkLesson(lesson, { brief, pictures = true } = {}) {
 // picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
 // is shown all the same; these lines ask the model to do it next time.
 export function lessonNotes(lesson) {
+  compareAfresh();
   const notes = [];
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const unreasoned = lesson.blocks.flatMap((b) =>
@@ -153,7 +154,7 @@ export function lessonNotes(lesson) {
   const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : q.items ? q.items.join('\n') : q.targets ? [q.diagram, ...q.targets.toSorted()].join('\n') : `${q.answer}`);
   const repeats = (q) => {
     const [now, then] = [right(q), right(q.again)];
-    return now === then || (Boolean(q.accept) && (alike(letters(then), letters(now)) || (/\d/.test(now) && /\d/.test(then))) && sameText(then, now)); // with a number each, they may be a time: "18:00", "6 pm"
+    return now === then || (Boolean(q.accept) && same(then, now));
   };
   const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
   if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
@@ -172,10 +173,30 @@ const labelsOf = (q, labels, hidden = false) => (Array.isArray(labels) ? labels 
 // those that end alike.)
 const letters = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const alike = (a, b) => (a.endsWith(b) || b.endsWith(a)) && a !== '' && b !== '';
-const reads = (l, answers) => answers.some((a) => typeof a === 'string' && alike(letters(l.text), letters(a)) && sameText(l.text, a));
+const reads = (l, answers) => answers.some((a) => typeof a === 'string' && same(l.text, a));
+// Whether two texts of a lesson read the same, for one no longer than an answer may be. A lesson can ask it of a hundred
+// thousand pairs, and has a server for itself meanwhile: so each pair is compared once, and only so many are compared in
+// full, which are more than any lesson has that was not made for it. After them, two texts are the same letter for letter.
+const COMPARED = 200;
+let compared = { left: 0, letters: new Map(), pairs: new Map() };
+const compareAfresh = () => (compared = { left: COMPARED, letters: new Map(), pairs: new Map() });
+function same(a, b) {
+  if (a === b) return a.trim() !== '';
+  if (Math.max(a.length, b.length) > LIMITS.short) return false;
+  const [x, y] = [a, b].map((t) => {
+    if (!compared.letters.has(t)) compared.letters.set(t, letters(t));
+    return compared.letters.get(t);
+  });
+  // All signs, or, with a number each, a time: "18:00", "6 pm".
+  const maySay = (x === '' && y === '') || (/\d/.test(x) && /\d/.test(y) && /[ap]m$|:/i.test(a + b));
+  if (!alike(x, y) && !maySay) return false;
+  const pair = JSON.stringify([a, b]);
+  if (!compared.pairs.has(pair)) compared.pairs.set(pair, compared.left-- > 0 && sameText(a, b));
+  return compared.pairs.get(pair);
+}
 // Whether a text has all the words of another in a row, but for a leading article.
 const spaced = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
+const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && Math.max(text.length, words.length) <= LIMITS.line && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
 // Whether a text beside a question says its right answer, and none of its wrong options.
 const says = (text, q) => {
   const [right, wrong] = answersOf(q);
@@ -427,6 +448,7 @@ const say = (p) => `${p.where}: ${p.what}`;
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, pictures = true, out = new Set() } = {}) {
+  compareAfresh();
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
   const bad = (where, what) => {
@@ -725,7 +747,7 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);
       const right = list(`${where}.accept`, q.accept, 1, LIMITS.accept).filter((a, n) => answer(`${where}.accept[${n}]`, a));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: sameText }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
     }
     if (kind === 'choice') options(where, q);
     picture(where, q);

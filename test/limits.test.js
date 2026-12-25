@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, cleanLesson, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
+import { checkLesson, cleanLesson, lessonNotes, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
@@ -567,4 +567,26 @@ test('teach takes less room in each chat: its entry is short, and no long descri
     return v;
   });
   assert.deepEqual([...said].filter(([, times]) => times > 6), []);
+});
+
+test('names and answers made to be slow to compare hold a lesson up no longer than others', () => {
+  // As many as the limits allow of what the comparison takes longest for, and one pair far past them.
+  const slow = (k) => `${'√a-a %pxaa '.repeat(6)}${k % 2 ? ' ' : ''}${'- '.repeat(k % 7)}b`.slice(0, LIMITS.short);
+  const drawing = { type: 'diagram', id: 'd', title: 'D', view: [100, 100], shapes: [], labels: [] };
+  for (let i = 0; i < 40; i++) {
+    drawing.shapes.push({ kind: 'circle', id: `s${i}`, at: [50, 50], r: 2 });
+    drawing.labels.push({ on: `s${i}`, text: slow(i) });
+  }
+  const problem = { kind: 'text', q: 'What?', accept: Array.from({ length: 20 }, (_, i) => slow(i + 3)), wrong: Array.from({ length: 4 }, (_, i) => ({ answer: slow(i + 1), why: 'No.' })), solution: ['So.'], diagram: 'd' };
+  const { kind: _k, ...again } = problem;
+  const most = lessonOf(drawing, ...Array.from({ length: 11 }, (_, i) => base('practice', { id: `p${i}`, problems: Array(12).fill({ ...problem, again }) })));
+  const long = (end) => `${`5'10"`.repeat(4000)}${end}`;
+  const past = lessonOf({ ...drawing, shapes: drawing.shapes.slice(0, 1), labels: [{ on: 's0', text: long(')') }] }, base('quiz', { questions: [{ kind: 'choice', q: 'What?', options: [long(' )'), 'b'], answer: 0, why: [null, 'No.'], diagram: 'd' }] }));
+  for (const [what, lesson] of Object.entries({ most, past })) {
+    const began = process.cpuUsage().user;
+    checkLesson(lesson, { brief: QUICK.research });
+    lessonNotes(lesson);
+    const took = (process.cpuUsage().user - began) / 1000;
+    assert.ok(took < 1000, `${what}: ${Math.round(took)} ms`);
+  }
 });
