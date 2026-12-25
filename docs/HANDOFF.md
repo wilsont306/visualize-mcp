@@ -12,13 +12,14 @@ Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and
 
 | Path | What |
 |---|---|
-| `src/learn.js` | The tools, prompt, instructions and UI resource, as a factory over a store (`createLearn(store, { page, bake })`) |
+| `src/learn.js` | The tools, prompt, instructions and UI resource, as a factory over a store (`createLearn(store, { page, bake, pictures })`) |
 | `src/server.js` | Stdio entry, for Claude Desktop and Claude Code; `--http` starts `http.js` |
 | `src/http.js`, `src/web.js` | Hosted server: a Node HTTP adapter, and a fetch handler shared with the Worker |
 | `worker/index.js`, `wrangler.toml`, `scripts/build-worker.js` | Cloudflare Workers deployment, with research in KV |
 | `src/store.js`, `src/kv-store.js` | Research storage, 30 days: the user's data folder on their own computer (`userDataDir`, or `LEARN_DATA_DIR`), hosted memory or dir, Workers KV |
 | `src/research/brief.js` | Research plans, the brief's rules, and the copy check |
 | `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
+| `src/pictures/`, `src/lesson/pictures.js` | The ready-made pictures in 3D, and how a lesson gets one by its name (`scene` in `docs/lesson-format.md`). `src/pictures.js` reads them in Node, `scripts/build-worker.js` takes them in for the Worker |
 | `src/media/commons.js` | Photos from Wikimedia Commons: what `find_photos` shows the model, and what `teach` looks up |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
 | `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |

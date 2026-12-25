@@ -1,10 +1,10 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
-// docs/examples/scenes: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
+// src/pictures: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
 // cone, whose last step does. SHOTS=docs/screenshots saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { useHost, load, openHost, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
@@ -13,10 +13,10 @@ import { LOOKS } from '../src/scene/look.js';
 
 useHost(['quicksort']);
 
-// All that are in docs/examples/scenes, for what has to fit into a window.
+// Six of them, for what has to fit into a window.
 const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
-const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, await load(`scenes/${name}`)])));
+const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))])));
 const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 

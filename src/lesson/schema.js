@@ -24,7 +24,7 @@ export const some = (item, min, max, most = Math.max(2 * max, 12)) =>
     .max(most, { error: ({ input }) => `must have ${min} to ${max ?? most} entries, not ${input.length}` })
     .meta({ minItems: min, maxItems: max });
 // The sources a fact or a block comes from. Research has 20 at most, and to name one twice does no harm: no max is stated.
-export const sources = some(whole(1), 1, undefined, 2 * BRIEF_LIMITS.sources[1]).describe("Ids of the research's sources this comes from");
+export const sources = some(whole(1), 1, undefined, 2 * BRIEF_LIMITS.sources[1]).describe("Ids of the sources it comes from");
 
 // ---- The research brief -----------------------------------------------------------------------------------------
 
@@ -75,9 +75,9 @@ const diagramRef = name.optional().describe('The id of a diagram block in this l
 // What every block has. How to write them is said once, in teach's description.
 const base = {
   id,
-  title: text(LIMITS.title).optional().describe("The block's idea, as its heading and in the outline of steps"),
-  summary: text(LIMITS.summary).optional().describe(`What the step is for, in about 40 characters (${LIMITS.summary} at most)`),
-  ask: some(text(LIMITS.ask), 0, LIMITS.asks).optional().describe(`Up to ${LIMITS.asks} questions a student would ask here, at most ${LIMITS.ask} characters each`),
+  title: text(LIMITS.title).optional().describe("Its idea, in the outline of steps"),
+  summary: text(LIMITS.summary).optional().describe(`What it is for, in about 40 characters (${LIMITS.summary} at most)`),
+  ask: some(text(LIMITS.ask), 0, LIMITS.asks).optional().describe(`Up to ${LIMITS.asks} questions they may ask, at most ${LIMITS.ask} characters each`),
 };
 // Each shape's id and style, said once for all of them (shapes, below).
 const style = z.enum(SHAPE_STYLES).optional();
@@ -90,7 +90,7 @@ const shape = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('region'), id: name, style, points: some(point, 3, LIMITS.points).describe('a closed outline, shaded inside') }),
 ]);
 
-const options = some(line, 2, LIMITS.options).describe("Alike in length and form, each wrong one a mistake learners make. Shown in this order: vary the right one's place");
+const options = some(line, 2, LIMITS.options).describe("Alike in length and form, each wrong one a mistake learners make. Vary the right one's place");
 const answer = whole(0, LIMITS.options - 1).describe('Index of the right option');
 const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option, read before a second try, so without the right answer; null for the right one');
 const qhint = line.optional().describe("A nudge after a miss that doesn't give the answer away");
@@ -145,10 +145,10 @@ const joints = z.record(name, angle).refine((v) => Object.keys(v).length <= 2 * 
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
 const image = z
   .strictObject({
-    file: text(LIMITS.file).optional().describe('The exact name of a Wikimedia Commons file you have seen (find_photos gives it), such as "Rubik\'s cube.svg"'),
-    search: text(LIMITS.short).optional().describe('Or a few words to search Commons with, when the exact picture does not matter'),
+    file: text(LIMITS.file).optional().describe('The exact name of a Commons file you have seen (find_photos gives it), such as "Rubik\'s cube.svg"'),
+    search: text(LIMITS.short).optional().describe('Or words to search it with, when the exact picture does not matter'),
     alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
-    caption: text(LIMITS.alt).optional().describe('A few words under the photo, naming any parts that could be mixed up'),
+    caption: text(LIMITS.alt).optional().describe('A few words under it, naming any parts that could be mixed up'),
   })
   .optional()
   .describe('A photo: "file" or "search", one of the two');
@@ -174,7 +174,7 @@ const block = z.discriminatedUnion('type', [
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),
-        image: image.describe('A photo of this step, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. Prefer a still to a GIF, which loops with no way to stop it, unless the motion is the point'),
+        image: image.describe('A photo of this step, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. Prefer a still to a GIF, unless the motion is the point'),
         highlight,
         tip: line.optional(),
         mistake: line.optional(),
@@ -263,6 +263,7 @@ const block = z.discriminatedUnion('type', [
       .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
     sources,
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
+  z.strictObject({ type: z.literal('scene'), ...base, title: text(LIMITS.title), picture: name.describe('A name from research_plan') }).describe('A ready-made 3D picture with its own question, where research_plan names one'),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
 

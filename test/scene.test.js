@@ -1,4 +1,4 @@
-// The pictures in 3D (src/scene/): the six in docs/examples/scenes are laid out and drawn as a lesson does it, without a
+// The pictures in 3D (src/scene/): the first six in src/pictures are laid out and drawn as a lesson does it, without a
 // page, and what a student would see is read from the dots.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,9 +15,8 @@ import { solids } from '../src/scene/solid.js';
 import { close, scaled } from '../src/scene/view.js';
 import { STOCK } from '../src/scene/words.js';
 
-const EXAMPLES = new URL('../docs/examples/scenes/', import.meta.url);
-const files = (await readdir(EXAMPLES)).filter((file) => file.endsWith('.json'));
-const PICTURES = await Promise.all(files.map(async (file) => [file.replace('.json', ''), JSON.parse(await readFile(new URL(file, EXAMPLES), 'utf8'))]));
+const SIX = ['cone', 'geyser', 'lock', 'plant-cell', 'roman-bath', 'speaker'];
+const PICTURES = await Promise.all(SIX.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))]));
 const WIDTHS = [230, 345, 620];
 const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }); // about as wide as the page's font sets it
 

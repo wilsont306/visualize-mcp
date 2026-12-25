@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLesson } from './page.js';
+import { readPictures } from './pictures.js';
 import { hostedStore } from './store.js';
 import { MAX_CALL, TOO_LARGE } from './learn.js';
 import { createWebApp } from './web.js';
@@ -22,9 +23,9 @@ const number = (name, fallback) => {
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
 
-export function startHttp({ port = number('PORT', 3000), host = process.env.HOST || '127.0.0.1', store } = {}) {
+export async function startHttp({ port = number('PORT', 3000), host = process.env.HOST || '127.0.0.1', store } = {}) {
   store ??= hostedStore({ dir: process.env.LEARN_DATA_DIR || null, days: number('LEARN_KEEP_DAYS', 30), max: number('LEARN_MAX_BRIEFS', 5000) });
-  const app = createWebApp({ store, page: () => buildLesson() });
+  const app = createWebApp({ store, page: () => buildLesson(), pictures: await readPictures() });
 
   const server = createServer(async (req, res) => {
     try {
