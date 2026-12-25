@@ -49,8 +49,6 @@ export function molecule(L, u) {
 }
 // The three moments, each atom where it is in the picture
 export const moments = (L) => L.moments.map((at, i) => Object.fromEntries(Object.entries(molecule(L, i / 2)).map(([what, p]) => [what, p.add(V(...at))])));
-// Which hand a carbon is, by the rules of priority: seen with the hydrogen behind, from the first over the second to the third to the right is R, to the left is S.
-export const hand = ({ C, H, ...four }, ranks) => { const [a, b, c] = ranks.map((what) => four[what].clone().sub(C)); return a.dot(b.cross(c)) > 0 ? 'S' : 'R'; };
 // Two electrons beside an atom, `out` from its middle along the way: those that the hydroxide brings, on the side of the carbon; and those that the bromide has taken along, on the side where it was bound
 const two = (L, at, out) => { const { way, up } = ways(L), on = at.clone().addScaledVector(way, out); return [-.15, .15].map((v) => on.clone().addScaledVector(up, v)); };
 export const pair = (L) => two(L, moments(L)[0].O, RADIUS.O + .4), kept = (L) => two(L, moments(L)[2].Br, -RADIUS.Br - .26);
@@ -59,7 +57,7 @@ export const free = (L) => { const [{ C }] = moments(L), { way } = ways(L); retu
 // The place that the reader sees so far to the right of another and above it
 export const beside = (L, { x, y, z }, right, over) => ways(L).up.multiplyScalar(over).add(V(x + right, y, z));
 // A hoop on the bonds to the three that stay, like the rim of an umbrella: before it leans to one side, halfway it is flat, afterwards it leans to the other. Its point at an angle around the way, counted as in PLACES
-export const HOOP = .60;
+const HOOP = .60;
 export const hoop = (L, i, deg) => { const { way, up, front } = ways(L), lean = mix(-LEAN, LEAN, i / 2), t = deg * Math.PI / 180, r = HOOP * Math.sqrt(1 - lean * lean); return moments(L)[i].C.clone().addScaledVector(way, HOOP * lean).addScaledVector(up, Math.cos(t) * r).addScaledVector(front, Math.sin(t) * r); };
 
 /* ---- The hill: how much energy it takes ---- */
