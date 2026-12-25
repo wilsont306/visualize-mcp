@@ -75,4 +75,6 @@
 @media (max-width: 700px) {
   .hero-frame { --tall: 6.9; --wide: 6.4; --words: 8px; } [data-of=cs] { --tall: 9.2; --wide: 8.3; --words: 4px; } [data-of=maths] { --tall: 8.1; --wide: 7; --words: 0px; } [data-of=history] { --tall: 7.4; --wide: 8.7; --words: 0px; }
   .book :is(.wide, .narrow) { display: none; } .book .phone { display: inline; } .book figcaption, [data-of=history] figcaption, [data-of=maths] figcaption { left: 10px; top: 8px; width: auto; font-size: 13px; line-height: 17px; } [data-of=maths] figcaption { top: 5px; } [data-of=maths] figcaption span span { display: inline; }
+  /* On narrow phones the caption is a little smaller, and that of the graph takes one line more, or the line would come to rest on its end. */
+  @container (max-width: 346px) { .book figcaption { left: 8px; font-size: 12.5px; } } @container (max-width: 336px) { [data-of=maths] figcaption span span { display: block; } }
 }

@@ -58,6 +58,8 @@ function clashes() {
 }
 // Where the page lies: its drawing, its letters and its caption, in pixels from the corner of the box
 const lying = () => { const frame = document.querySelector('.hero-frame:not([hidden])'), at = frame.getBoundingClientRect(); return [...frame.querySelectorAll('.book img, .letters text, .letters line, .book figcaption, .book i')].map((e) => { const { left, top, width } = e.getBoundingClientRect(); return width ? [left - at.left, top - at.top, width].map((v) => Math.round(v * 5) / 5).join(' ') : 0; }).filter(Boolean); };
+// What the line cuts off the caption
+const cut = () => { const book = document.querySelector('.hero-frame:not([hidden]) .book'), edge = book.getBoundingClientRect().right, range = document.createRange(); return [...book.querySelectorAll('figcaption b, figcaption span > span')].filter((e) => { range.selectNodeContents(e); return range.getBoundingClientRect().right > edge; }).map((e) => e.textContent); };
 // The caption, or another word of the page that is no letter, on what is drawn
 async function upon() {
   const frame = document.querySelector('.hero-frame:not([hidden])'), at = frame.getBoundingClientRect(), image = frame.querySelector('.book img'), to = image.getBoundingClientRect(), found = []; image.loading = 'eager'; await image.decode();
@@ -97,8 +99,10 @@ for (const { name } of pictures) test(`${name}: its page is printed as it is dra
 for (const { subject, name } of pictures) for (const [where, use] of [['on a computer', COMPUTER], ['on a phone', PHONE]]) check(`${name} ${where}`, use, async (page) => {
   const phone = use === PHONE, { default: scene } = await import(`../hero/scenes/${name}.js`), parts = scene.layout(phone).names.map(([part]) => part), stage = page.locator(`[data-of=${subject}] .hero-stage`), line = stage.locator('.seam-range'), far = stage.locator('.name'), names = () => stage.locator('.name:not([hidden])').allTextContents();
   await pick(page, subject); const first = await page.evaluate(lying); await ready(page, subject); const rest = await rests(line); assert.ok(rest > 10 && rest < 90, `the line has come to rest at ${rest}`); await crisp(page);
+  // Where the line comes to rest it leaves the caption whole, whatever the size.
+  await page.evaluate(() => { window.it.blind = true; }); for (const size of use.sizes.toReversed()) { await page.setViewportSize(box(size)); await frames(page, 4); assert.deepEqual(await page.evaluate(cut), [], `${size}: the line comes to rest on the caption`); }
   // The page lies where it lay at first sight, and the 3D names all that it has.
-  await page.evaluate(() => { window.it.blind = true; }); await far.evaluateAll((all, parts) => all.forEach((one, i) => { one.dataset.part = parts[i]; }), parts); await move(line, 100); assert.deepEqual(await page.evaluate(lying), first, 'the page has moved'); assert.deepEqual(await names(), []); await move(line, 0); const all = await names(); assert.equal(all.length, parts.length, 'a name is missing in 3D');
+  await far.evaluateAll((all, parts) => all.forEach((one, i) => { one.dataset.part = parts[i]; }), parts); await move(line, 100); assert.deepEqual(await page.evaluate(lying), first, 'the page has moved'); assert.deepEqual(await names(), []); await move(line, 0); const all = await names(); assert.equal(all.length, parts.length, 'a name is missing in 3D');
   // Words keep clear, whatever the size, wherever the line stands, and up at each of the parts.
   for (const [i, size] of use.sizes.entries()) {
     await page.setViewportSize(box(size)); await frames(page, 4);
