@@ -2,7 +2,7 @@
   "v": 1,
   "id": "roman-bath",
   "caption": "A Roman bath, cut from the furnace to the wall.",
-  "simplified": "A real floor stood on hundreds of stacks, and the bath was much wider.",
+  "simplified": "A real bath was much wider, on many more stacks. A boiler over the fire heated its water.",
   "guess": {"q": "On this page {stacks} look like a fence. What is between them in a real bath?", "options": ["Free room on all sides", "Walls that go to the back", "Water"], "answer": 0, "because": "They are stacks of tiles that stand free, so hot air reaches the whole floor from below.", "after": 0},
   "parts": [
     {"id": "earth", "shape": "box", "at": [0, -0.4], "size": [11, 0.8], "deep": 5, "tone": "straw"},
@@ -17,12 +17,12 @@
     {"id": "flue", "name": "Hollow tiles", "about": "Clay tiles like boxes without ends, one on the other: a chimney.", "empty": true, "in": "wall", "shape": "box", "at": [3.85, 2.2], "size": [0.2, 3.6]},
     {"id": "tub", "small": "Tub", "about": "Lined with a mortar that lets no water through.", "on": "floor", "x": 0, "shape": "box", "size": [4.4, 1], "deep": 3, "tone": "white"},
     {"id": "basin", "empty": true, "in": "tub", "shape": "box", "at": [0, 1.7], "size": [4, 0.8]},
-    {"id": "bath", "name": "Warm water", "about": "About 40 °C, as hot as a hot bath at home.", "in": "basin", "shape": "fill", "level": 0.85, "tone": "blue"},
+    {"id": "bath", "name": "Warm water", "about": "It comes hot from a boiler. The warm floor helps to keep it so.", "in": "basin", "shape": "fill", "level": 0.85, "tone": "blue"},
     {"id": "air", "name": "Hot air", "about": "Hot smoke from the fire. The chimneys in the wall draw it along.", "hide": true, "shape": "arrow", "points": [[-4.05, 0.4], [3.3, 0.4]]},
     {"id": "up", "hide": true, "shape": "arrow", "points": [[3.85, 0.6], [3.85, 3.9]]}
   ],
   "stages": [
     {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "The smoke has no other way out, so it passes every stack before it can leave.", "show": ["flames", "core", "air", "up"]},
-    {"do": "Keep it burning for a day", "then": "The floor is hot now and warms the water", "say": "Thick stone warms slowly. It also stays warm for hours after the fire is out.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
+    {"do": "Keep it burning for a day", "then": "The floor is hot now and keeps the water warm", "say": "Thick stone warms slowly. It also stays warm for hours after the fire is out.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
   ]
 }

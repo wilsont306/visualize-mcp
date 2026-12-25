@@ -20,7 +20,7 @@ const ROW = 28; // two letters above each other don't touch
 const STEP = 7; // how finely the places for names lie, from top to bottom
 const HEEL = 44; // the strip at the foot, for the switch between the page and 3D
 const FOOT = HEEL - 8; // names may reach this far into it
-const HIGH = 340; // a picture with names beside it is no higher than this
+const HIGH = 340; // a picture with names beside it is no higher than this, nor than it is told
 
 /** The letter of each named part: the same at every width, in the chat and on the author's small picture. In the order of the list, what is there from the start first. A ninth has none, and is never placed. */
 export function letters(m) {
@@ -435,20 +435,20 @@ function columns(rows) {
   for (const r of [...rows].sort((a, b) => b - a)) high[high[0] <= high[1] ? 0 : 1] += (Math.ceil(r / STEP) + 0.5) * STEP;
   return Math.max(...high);
 }
-/** The size of the picture at a width, and where the eye stands. measure(name): how many pixels wide it is and how many lines it takes. text: how much larger than usual the student has set all text. */
-export function frame(m, W, measure, text = 1) {
+/** The size of the picture at a width, and where the eye stands. measure(name): how many pixels wide it is and how many lines it takes. text: how much larger than usual the student has set all text. high: how high it may be. */
+export function frame(m, W, measure, text = 1, high = HIGH) {
   const by = letters(m);
   const named = m.scene.parts.filter((p) => by.has(p.id)).map((p) => [p.id, measure(p.name)]);
   const tall = new Map(named.map(([id, s]) => [id, s.lines * text]));
   const column = Math.max(56, ...named.map(([, s]) => s.wide)) + 28;
   const names = columns([...tall.values()].map(rowOf)) + FOOT;
   // Names stand beside the drawing where there is room for both; else letters do, and the names are a list under it.
-  const small = W < 480 || W - 2 * column < 0.42 * W || names > HIGH;
+  const small = W < 480 || W - 2 * column < 0.42 * W || names > high;
   const side = small ? (W < 300 ? 38 : 46) : column;
   const room = { left: side, right: side, top: 18, bottom: 40 };
   const { edge } = view(m, W, 1000, room);
   const need = ((edge[3] - edge[1]) * (W - 2 * side)) / (edge[2] - edge[0]) + 58;
-  const H = Math.round(small ? clamp(need, 190, 300) : clamp(Math.max(need, names), 250, HIGH));
+  const H = Math.round(small ? clamp(need, 190, Math.min(300, high)) : clamp(Math.max(need, names), Math.min(250, high), high));
   return { v: view(m, W, H, room), W, H, small, tall, rim: small ? Math.min(30, side - 12) : column - 18 };
 }
 /** What stands where in it: the names with their lines, and the words printed on parts. Goes on in short stretches. */

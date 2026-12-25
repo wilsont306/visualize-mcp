@@ -3,7 +3,7 @@
   "id": "plant-cell",
   "caption": "A cell from a green leaf, cut open.",
   "simplified": "A real cell is about 0.05 mm long and holds many more chloroplasts.",
-  "guess": {"q": "You lay the leaf in very salty water. Which part of the cell shrinks?", "options": ["{wall}", "{vacuole}", "{nucleus}"], "answer": 1, "because": "Salt water draws water out of {vacuole}. The skin round it all pulls away, but {wall} is stiff and keeps its shape.", "after": 1},
+  "guess": {"q": "You lay the leaf in very salty water. Which part of the cell shrinks most?", "options": ["{wall}", "{vacuole}", "{nucleus}"], "answer": 1, "because": "Salt water draws water out of {vacuole}. The skin round it all pulls away, but {wall} is stiff and keeps its shape.", "after": 1},
   "parts": [
     {"id": "wall", "name": "Cell wall", "about": "Stiff threads of cellulose. It gives the cell its shape.", "shape": "box", "at": [0, 0], "size": [16, 10], "corner": 1.8, "deep": 7, "tone": "green"},
     {"id": "inside", "empty": true, "in": "wall", "shape": "box", "at": [0, 0], "size": [15, 9], "corner": 1.4},

@@ -13,15 +13,18 @@ import { LOOKS } from '../src/scene/look.js';
 
 useHost(['quicksort']);
 
+// All that are in docs/examples/scenes, for what has to fit into a window.
+const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
-const PICTURES = Object.fromEntries(await Promise.all(Object.keys(TITLES).map(async (name) => [name, await load(`scenes/${name}`)])));
-const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name], picture: PICTURES[name], sources: [1], ...more });
+const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, await load(`scenes/${name}`)])));
+const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 
 // A lesson of these blocks in Claude's chat, past its opening card: { tab, frame, seen, … }. Under 600px it is a phone's,
 // touched. moves: the student has not asked for less motion. errors: what the page is to report. dots: of the
-// screen to a pixel (openHost). Closed after use.
-async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, errors = [], dots }, use) {
+// screen to a pixel (openHost). high: how tall the window is, the student's screen; full: the lesson fills it, as wide as it is. Closed
+// after use.
+async function lessonIn({ theme = 'light', width = 717, high = null, full = false, blocks, moves = false, errors = [], dots }, use) {
   const touch = width < 600;
   const host = await openHost(
     { updateModelContext: { text: {} }, message: { text: {} } },
@@ -31,6 +34,8 @@ async function lessonIn({ theme = 'light', width = 717, blocks, moves = false, e
   host.tab.setDefaultTimeout(10000);
   try {
     if (moves) await host.tab.emulateMedia({ reducedMotion: 'no-preference' });
+    if (high) await host.tab.setViewportSize({ width: full || touch ? width : 800, height: high });
+    if (full) host.setContext({ displayMode: 'fullscreen' });
     await paintChat(host.tab, theme);
     await show(host, { lesson: { blocks } });
     await press(host.frame);
@@ -196,7 +201,12 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     assert.deepEqual(await marks(frame), before, 'nothing on the page is marked yet');
     assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
-    await press(frame);
+    // The button says at the press what comes after the next step. A review ends with the proof.
+    const next = await primary(frame).evaluate((go) => {
+      go.click();
+      return go.querySelector('.go-label').textContent;
+    });
+    assert.equal(next, (review && stage + 1 === proof ? null : stages[stage + 1]?.do) ?? 'Continue', `${name}, ${way}: what the button says on the way to step ${stage + 1}`);
   }
 
   // The proof: what it shows, and what it says of the answer.
@@ -372,6 +382,8 @@ test('a student who asked for less motion sees the thing in 3D, the page again a
     assert.equal((await at(frame, 0)).side, '3D');
     await turnTo(frame, 'Textbook');
     await turnTo(frame, '3D');
+    // How far it has grown is noted once a frame, so what the last press did is seen with the next one.
+    await frame.evaluate(() => new Promise((shown) => requestAnimationFrame(shown)));
     const turned = await watched(frame);
     assert.deepEqual([turned.grown, turned.drawn], [[0, 1, 0, 1], 0], 'it was never on its way from one to the other, and nothing had to be drawn');
     await press(frame);
@@ -380,6 +392,87 @@ test('a student who asked for less motion sees the thing in 3D, the page again a
     assert.deepEqual([stepped.grown, stepped.drawn], [turned.grown, 3], 'the step was drawn once: its page, roughly in 3D, and sharp');
   });
 });
+
+// ---- What is in view ----------------------------------------------------------------------------------------------------------
+for (const slow of [1, 4]) {
+  test(`on a phone the picture stays in view as the verdict comes${slow > 1 ? `, on a device ${slow} times as slow too` : ''}`, { timeout: 90000 }, async () => {
+    for (const [name, way] of [['lock', 'wrong'], ['cone', 'unsure']]) {
+      await lessonIn({ width: 390, high: 664, moves: true, blocks: [block(name)] }, async ({ tab, frame }) => {
+        const { guess } = PICTURES[name];
+        await at(frame, 0);
+        await (await tab.context().newCDPSession(tab)).send('Emulation.setCPUThrottlingRate', { rate: slow });
+        // In the page: how much of the picture is on the screen, in each frame from the verdict on.
+        await frame.evaluate(() => {
+          const card = document.querySelector('.step[data-state="now"] .cell');
+          let share = null;
+          window.__share = [];
+          new IntersectionObserver((all) => (share = all.at(-1).intersectionRatio), { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }).observe(card.querySelector('.scene'));
+          const each = () => {
+            if (card.querySelector('.band > .comment')) window.__share.push(share);
+            requestAnimationFrame(each);
+          };
+          each();
+        });
+        await now(frame).locator('.opt').nth(way === 'wrong' ? guess.options.length - 1 : guess.answer).click();
+        await checkAs(frame, way === 'wrong' ? 'Think so' : 'Not sure');
+        for (let stage = 0; stage < guess.after; stage++) {
+          await at(frame, stage);
+          await press(frame);
+        }
+        await at(frame, guess.after);
+        const shares = await until(() => frame.evaluate(() => window.__share), (all) => all.length > 20, 'twenty frames with the verdict', 20000);
+        assert.ok(Math.min(...shares) > 0.94, `${name}, ${way}: the share of the picture in view: ${shares.map((share) => share.toFixed(2))}`);
+        assert.equal((await look(frame)).said.length, 1);
+      });
+    }
+  });
+}
+
+for (const [width, high] of [[1280, 700], [620, 700]]) {
+  test(`in a low window every answer can be seen with the question, and what each step did with the picture: ${width} by ${high}`, { timeout: 120000 }, async () => {
+    await lessonIn({ width, high, full: true, blocks: EVERY.map((name) => block(name)) }, async ({ tab, frame, setContext }) => {
+      // In the page: that all of these are in view, over the foot, or what of them is not.
+      const hidden = (parts) =>
+        now(frame).locator('.cell').evaluate((cell, parts) => {
+          const foot = cell.querySelector(':scope > .acts').getBoundingClientRect().top;
+          return [...cell.querySelectorAll(parts)].filter((part) => part.checkVisibility()).map((part) => [part.className, part.getBoundingClientRect()]).filter(([, { top, bottom }]) => top < 0 || bottom > foot).map(([name, { top, bottom }]) => `${name}, ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(foot)}`);
+        }, parts);
+      const sheet = [];
+      const keep = async (name, state) => SHOTS && ['lock', 'geyser'].includes(name) && sheet.push([{ name: `${name}, ${state}`, png: await tab.screenshot() }]);
+      for (const name of EVERY) {
+        const { guess, stages } = PICTURES[name];
+        await goTo(frame, name);
+        const asked = await at(frame, 0);
+        await steady(frame);
+        assert.equal(asked.answers.length, guess.options.length);
+        assert.deepEqual(await hidden('.q, .scene, .opt'), [], `${name}: the question, the picture and every answer`);
+        await keep(name, 'question');
+        await now(frame).locator('.opt').last().click();
+        const [sure, go] = await Promise.all([now(frame).locator('.sure'), primary(frame)].map((part) => part.boundingBox()));
+        assert.ok(go.y < sure.y + sure.height, `${name}: the main button is beside How sure, not under it`);
+        await checkAs(frame, 'Think so');
+        for (let stage = 1; stage <= stages.length; stage++) {
+          await at(frame, stage - 1);
+          await press(frame);
+          assert.ok((await at(frame, stage)).told, `${name}, step ${stage} says what it did`);
+          await steady(frame);
+          assert.deepEqual(await hidden('.scene, .scene-told'), [], `${name}, step ${stage}: the picture and what the step did`);
+          if (stage === guess.after) await keep(name, 'proof');
+        }
+        const { fits, inside, apart } = await drawing(frame);
+        assert.ok(fits && inside && apart, `${name}: every name is on the picture and clear of the others`);
+      }
+      if (SHOTS) await saveSheet(`scene-low-${width}`, sheet, width);
+      // A taller window has a taller picture, at the same step.
+      const low = await drawing(frame);
+      const state = await look(frame);
+      await tab.setViewportSize({ width, height: 1000 });
+      setContext({ displayMode: 'fullscreen' }); // the host gives the frame the new height
+      await until(() => drawing(frame), (picture) => picture.high > low.high + 50, 'the picture to be taller');
+      assert.deepEqual(await at(frame, PICTURES[EVERY.at(-1)].stages.length), state);
+    });
+  });
+}
 
 // ---- For a screen reader ---------------------------------------------------------------------------------------------------
 test('a screen reader hears the question with the names of the parts, then what is in 3D, what each step did, and how the answer went, in that order', { timeout: 60000 }, async () => {
@@ -573,6 +666,23 @@ test('Settings and Contents, opened before the proof, leave the picture as it wa
   });
 });
 
+test('Settings, opened while the page turns into the 3D that is itself the proof: how the answer went is said once the card is back', { timeout: 60000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('roman-bath')] }, async ({ tab, frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').first().click();
+    const before = await marks(frame);
+    await checkAs(frame, 'Think so');
+    await frame.locator('#settings-btn').click();
+    await until(() => frame.evaluate(() => document.querySelector('.step[data-state="now"] .scene').dataset.side), (side) => side === 'solid', 'the thing to stand in 3D');
+    await steady(frame);
+    assert.deepEqual(await marks(frame), before, 'nothing is marked yet');
+    assert.doesNotMatch(await frame.locator('#announce').textContent(), /Correct/, 'nor said');
+    await tab.keyboard.press('Escape');
+    await until(async () => (await look(frame)).said, ([verdict]) => /^Correct/.test(verdict), 'the verdict');
+    assert.match(await said(frame), /Correct/);
+  });
+});
+
 test('a picture that is left and opened again shows the side and the step it was on', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock'), note('after')] }, async ({ frame }) => {
     await toProof(frame);
@@ -708,7 +818,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       assert.ok(turns.length === 2 && turns[0] > 0.4 && turns[0] < 0.6 && turns[1] > 0 && turns[1] < 0.2 && way.at(-1) === 1, `up, down and up: ${way}`);
       const jump = Math.max(...way.map((share, i) => (i ? Math.abs(share - way[i - 1]) : 0)));
       assert.ok(jump < 0.12, `it never jumps: ${jump}`);
-      // But for a step or two of 255, by which the browser rounds the rim of a name's ring differently now and then.
+      // But for a step or two of 255, by which the browser rounds a thin line differently now and then: one of the squared paper, or the rim of a name's ring.
       assert.equal(await differs(tab, solid, await shot(), 2), 0, 'and it is the same picture again');
 
       // A step moves what shows, and the other side has it too.
