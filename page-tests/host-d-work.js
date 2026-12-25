@@ -182,7 +182,8 @@ const WALKS = [
     await see('the run, to start with');
     for (let k = 0; k < 6; k++) await press(frame);
     await see('the run, six moves in');
-    for (const fold of await card.locator('.algo-lines:not([open]) summary, .algo-folds summary').all()) await fold.click();
+    if (!(await card.locator('.algo-lines').evaluate((lines) => lines.open))) await card.locator('.algo-lines summary').click();
+    for (const fold of await card.locator('.algo-folds summary').all()) await fold.click();
     await card.locator('.algo-more .tick').click();
     while (await card.locator('.algo-ask').isHidden()) await press(frame);
     await see('the run, its folds open, with a round to guess');
@@ -1257,12 +1258,13 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
       card.locator('svg.doodle:visible').evaluateAll((all) =>
         all.map((svg) => {
           const [box, room] = [svg, svg.closest('.body, .band')].map((e) => e.getBoundingClientRect());
-          const rest = [...svg.querySelectorAll('.shape:not(.lit)')].map((g) => Number(getComputedStyle(g).opacity));
+          const ink = (e) => getComputedStyle(e).getPropertyValue('--ink');
+          const rest = [...svg.querySelectorAll('.shape:not(.lit)')].map(ink);
           return {
             whole: box.height > 60 && box.left > room.left - 1 && box.right < room.right + 1 && Math.abs(box.width - svg.viewBox.baseVal.width) < 1,
             words: [...svg.querySelectorAll('.label')].map((l) => [l.dataset.label, l.querySelector('text').textContent.trim()]).sort(),
             lit: [...svg.querySelectorAll('.shape.lit')].map((g) => g.dataset.shape),
-            back: rest.length > 0 && rest.every((o) => o < 0.6),
+            back: rest.length > 0 && rest.every((paler) => paler !== ink(svg)),
           };
         }),
       );
