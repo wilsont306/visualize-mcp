@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACROSS, DOWN } from '../site/hero/leaf.js';
-import { ATOMS, CHARGES, FLAT, RADIUS, TILT, bond, height, moments, plan } from '../site/hero/plans/sn2.js';
+import { ATOMS, BADGE, CHARGES, FLAT, RADIUS, TILT, bond, charge, height, moments, plan, seen } from '../site/hero/plans/sn2.js';
 import scene from '../site/hero/scenes/sn2.js';
 import { FAR, reader } from '../site/hero/sheets.js';
 
@@ -128,6 +128,24 @@ for (const phone of [false, true]) {
       const far = ({ at }) => Math.hypot((x / 100 - 0.5) * ACROSS - at[0], (y / 100 - 0.5) * DOWN - at[1]);
       const nearest = letters.reduce((a, b) => (far(b) < far(a) ? b : a));
       assert.equal(far(nearest) < 0.6 ? nearest.name : 'nothing', MEANT[part], `the number of ${part}`);
+    }
+  });
+
+  test(`${where} the charge of the bromine hides nothing of the brackets and of the double dagger, from far or from near`, () => {
+    const { right, top, foot, dagger: [x, y] } = L.bracket;
+    const lines = [[right, foot, right, top], [right, top, right - 0.24, top], [x, y - 0.16, x, y + 0.2], [x - 0.09, y, x + 0.09, y]];
+    const drawn = lines.flatMap(([a, b, c, d]) => Array.from({ length: 21 }, (_, i) => seen(L, a + ((c - a) * i) / 20, b + ((d - b) * i) / 20, 0.08)));
+    const sign = charge(L, CHARGES[2]);
+    const hides = (eye) => drawn.some((at) => {
+      const over = eye.clone().lerp(at, (eye.y - sign.y) / (eye.y - at.y)); // where one looks through the height of the charge on the way there
+      return Math.hypot(over.x - sign.x, over.z - sign.z) < 1.18 * BADGE;
+    });
+    const place = (at) => before.C.clone().set(...at);
+    assert.ok(!hides(place(reader(L.eye))), 'from far');
+    for (const part of ['halfway', 'broken', 'plane']) { // close to the bond that is made the bromine is out of the box
+      const { at, r, rise, turn } = scene.layout(phone).near(part);
+      const a = (rise * Math.PI) / 180;
+      for (const off of phone ? [0.26, 0.29] : [0.34, 0.4]) assert.ok(!hides(place(at).add(place([Math.sin(turn) * Math.cos(a), Math.sin(a), Math.cos(turn) * Math.cos(a)]).multiplyScalar(FAR * r * off))), `close to ${part}`); // so far off is the reader, for each unit that he sees, in the boxes that are lowest and highest for their width
     }
   });
 }
