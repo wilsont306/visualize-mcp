@@ -57,9 +57,10 @@ const LANES = {
   inL: [[4.7, 2.1], [4, 1.1], [3.5, 0], [3.4, -1], [3.2, -2.2], [2.9, -3.4], [2.9, -4.6]],
 };
 // Where each drop is on its lane: at rest, after the squeeze, half filled, full.
+// The lining comes first: near a part a drop goes by the name of what it is in first, also when it has moved on into the next room.
 const DROPS = {
-  dark: { room: ['ra', 'rv'], out: ['rv', 'lungArteryRoom'], tone: 'blue', lanes: ['outR1', 'outR2', 'inR'] },
-  fresh: { room: ['la', 'lv'], out: ['lv', 'rootRoom'], tone: 'red', lanes: ['outL1', 'outL2', 'inL'] },
+  dark: { room: ['skinR', 'ra', 'rv'], out: ['skinR', 'rv', 'lungArteryRoom'], tone: 'blue', lanes: ['outR1', 'outR2', 'inR'] },
+  fresh: { room: ['skinL', 'la', 'lv'], out: ['skinL', 'lv', 'rootRoom'], tone: 'red', lanes: ['outL1', 'outL2', 'inL'] },
 };
 const GO = {
   dark: { 1: [0, [0.38, 0.863]], 2: [1, [0.457, 0.74]], 3: [0, [0.319, 0.651]], 4: [1, [0.328, 0.47]], 5: [0, [0.162, 0.323], 0.218], 6: [1, [0.091, 0.186], 0.135], 7: [2, [0.143, 0.143, 0.411, 0.578]], 8: [2, [0.348, 0.348, 0.529, 0.746]], 9: [2, [0.531, 0.531, 0.83, 0.84]] },
