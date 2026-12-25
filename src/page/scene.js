@@ -46,6 +46,10 @@ const button = (className, id, ...inside) => {
   return node;
 };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FILM = [6, 3, 9, 12, 1, 8, 4, 10, 2, 7, 5, 11]; // the frames of a step that is drawn ahead, of twelve: whatever is there of them is spread over the way
+const FEW = 4; // so many of them show a movement
+const PLAY = 1000; // how long that takes
+const FAST = 40; // a frame that takes less than this is drawn as it is shown
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const reading = document.createElement('canvas').getContext('2d'); // to measure names with
 let made = 0; // what has a name of its own on the page so far: a sheet of squared paper its gradient, a switch its two sides
@@ -207,6 +211,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   let near = null; // the part one is near: { p, g } as in near.js, spot: the place on it that was pressed, size: what l was then, and what nearby() gave
   let left = null; // the id of the name the keyboard went near by
   let drawn = {}; // what there is of this stage: page, solid and near, each with whose every dot is; and change: at(), the frames between page and solid, or making: what works it out
+  let film = null; // the step after this stage, drawn ahead: { size, which, from, frames }, each frame { t, value }
   let inView = false; // or nearly
   let due = false; // it has changed since it was last drawn
   let round = 0; // goes up when what is being drawn of the whole picture is no longer wanted
@@ -377,7 +382,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
         });
       }
     }
-    if (wanted()) arrive();
+    if (!wanted()) return;
+    arrive();
+    drawAhead();
   });
   /** One movement after another: a change to the other side waits for a step that still moves, and a step for a change. */
   const oneByOne = (work) => (moves = moves.then(work));
@@ -478,10 +485,41 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     node.dataset.sharp = stage;
     const mine = drawn;
     if (!calm()) await make(() => prepare(mine));
+    drawAhead();
   });
-  /** The movement from one stage to the one beside it, on the side that shows, each frame drawn at once. The first is drawn in pieces, to see how long one takes. */
+  /** Where a frame takes long, those of the next step are drawn ahead, each in pieces and in its turn, so that the press only has to show them. */
+  const drawAhead = guarded(async () => {
+    const which = shown();
+    if (calm() || !open || turning || !inView || !l?.names || n === m.count || (film?.size === l && film.which === which && film.from === n)) return;
+    const mine = (film = { size: l, which, from: n, frames: [] });
+    const wanted = () => film === mine && l === mine.size && n === mine.from && shown() === which && inView;
+    const view = scaled(l.v, 1);
+    const how = { look, lit: true, quick: true };
+    for (const i of FILM) {
+      const t = ease(i / FILM.length);
+      const { value, took } = await inTurn(() => (which === 'page' ? printing : drawing)(m.at(mine.from + 1, t), view, how), wanted);
+      if (!value) {
+        if (film === mine && mine.frames.length < FEW) film = null; // it is begun again when it is wanted again
+        return;
+      }
+      if (took < FAST) return;
+      mine.frames.push({ t, value });
+    }
+    node.dataset.ahead = mine.from;
+  });
+  /** The movement from one stage to the one beside it, on the side that shows: as it was drawn ahead, or each frame drawn at once. The first of those is drawn in pieces, to see how long one takes. */
   async function move(from, to, wanted) {
     const which = shown();
+    const { frames = [] } = film?.size === l && film.which === which && film.from === from && to > from ? film : {};
+    if (frames.length >= FEW) {
+      let shows = null;
+      await run(PLAY, (t) => {
+        if (!wanted()) return false;
+        const next = frames.reduce((best, it) => (Math.abs(it.t - t) < Math.abs(best.t - t) ? it : best));
+        if (next !== shows) paint(canvas[which], (shows = next).value);
+      });
+      return;
+    }
     const at = (t) => m.at(Math.max(from, to), to < from ? 1 - t : t);
     const frame = (t) => (which === 'page' ? drawingPage(at(t), 1) : drawing3D(at(t), 1, true));
     const { value, took } = await inTurn(() => frame(0), wanted);

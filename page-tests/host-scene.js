@@ -1273,6 +1273,29 @@ test('a sign on a part is light on the dark page and dark on the colours of the 
   });
 });
 
+test('on a slow device the next step is drawn ahead, so that it moves all the same when it is asked for', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    const slow = await tab.context().newCDPSession(tab);
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 12 });
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.ahead), (ahead) => ahead === '0', 'the next step to be drawn ahead', 60000);
+    // Every picture that is put on the 3D side from the press on, by the sum of its dots.
+    await scene.evaluate(() => {
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      window.shown = [];
+      CanvasRenderingContext2D.prototype.putImageData = function (image, ...at) {
+        if (this.canvas.isConnected) window.shown.push(image.data.reduce((sum, c, i) => (i % 97 ? sum : sum + c), 0));
+        return put.call(this, image, ...at);
+      };
+    });
+    await primary(frame).click();
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '1', 'the step to be over', 60000);
+    const shown = new Set(await frame.evaluate(() => window.shown));
+    assert.ok(shown.size >= 6, `the way was shown in ${shown.size} pictures, the last two of which are the step itself`);
+  });
+});
+
 test('while a step moves its parts no sign and no arrow stays behind, and at rest each is on its part again', { timeout: 60000 }, async () => {
   const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [6, 6], tone: 'grey', print: '2+' }, { id: 'ground', name: 'Ground', shape: 'box', at: [10, 1], size: [30, 1], tone: 'straw' }, { id: 'way', name: 'Way', shape: 'arrow', points: [[4, 10], [12, 10]] }];
   const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Where does {ion} go?', options: ['Right', 'Left'], answer: 0, because: 'It goes right.', after: 1 }, parts, stages: [{ do: 'Let it go', then: 'It goes right', hide: ['way'], change: { ion: { at: [20, 5] } } }] };
