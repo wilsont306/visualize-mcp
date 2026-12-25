@@ -1,5 +1,5 @@
 // Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs
-// What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the five pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
+// What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -40,7 +40,7 @@ const WAYS = {
 };
 const OLD_LINKS = { 'install-oneclick': 'desktop', 'install-npx': 'desktop', 'install-code': 'code', 'install-hosted': 'web' };
 
-// The subjects in the row under the box, and what each puts into the headline.
+// The subjects in the row under the box, and the question of each, which stands over it.
 const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks }));
 
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
@@ -139,7 +139,7 @@ function misfits() {
 // ---------- The first screen ----------
 
 const drawn = (page, subject) => page.waitForFunction((it) => document.documentElement.dataset.ready === it, subject);
-const said = (page, asks) => page.waitForFunction((words) => document.querySelector('.asks').textContent === words, asks);
+const said = (page, asks) => page.waitForFunction((words) => document.querySelector('.question').textContent === words, asks);
 const boxOf = (page, subject) => page.locator(`.hero-frame[data-of=${subject}]`);
 
 // Where the line in the box has come to rest, in hundredths of the way across.
@@ -152,36 +152,52 @@ const rests = (line) => line.evaluate((range) => new Promise((done) => {
   });
 }));
 
+// When the way there is over, also a moment after: until then what has come up cannot be pressed.
+const there = (box, what = ':not(.near, .telling)') => box.locator(`.hero-stage${what}:not(.flies, .fresh)`).waitFor();
+
 // Goes up to a part by its name in the picture, and back to where all the names are.
-async function visit(page, box, name, press, back) {
-  const words = await name.innerText(), all = await box.locator('.names button:visible').count();
+async function visit(box, name, press, back) {
+  const words = await name.innerText(), names = box.locator('.names button:visible'), all = await names.allInnerTexts();
   await press(name);
-  await box.locator('.near .about b', { hasText: words }).waitFor();
+  await there(box, '.near');
+  assert.equal(await box.locator('.about b').innerText(), words);
   assert.ok((await box.locator('.about span').innerText()).length > 10, `${words}: nothing is said about it`);
   await back();
-  await page.waitForFunction((many) => [...document.querySelectorAll('.hero-frame:not([hidden]) .names button')].filter((one) => one.checkVisibility()).length === many, all);
+  await there(box);
+  assert.deepEqual(await names.allInnerTexts(), all, `back from ${words}`);
 }
 
 const firstScreen = () => {
-  check('the headline, both ways to install and the top of the box are in the first view', {}, async (page) => {
-    for (const part of ['h1', '.ways-in .on-computer', '.pill']) {
-      const { y, height } = await page.locator(part).boundingBox();
-      assert.ok(y > 61 && y + height < 800, `${part} is at ${y}`);
-    }
-    assert.ok((await page.locator('.hero-card').boundingBox()).y < 800 - 200);
-  });
-
-  check('while the headline goes over to its question nothing is wider than the window', {}, async (page) => { // else a scroll bar flashes where it takes room, as on Windows
-    const wide = () => page.evaluate(() => new Promise((done) => {
-      const line = document.querySelector('h1 .line'), from = document.querySelector('.asks').textContent; let most = 0, moved = false;
-      requestAnimationFrame(function look() {
-        most = Math.max(most, document.documentElement.scrollWidth - innerWidth);
-        const moves = line.getAnimations().length > 0; moved ||= moves;
-        if (moves || !moved || document.querySelector('.asks').textContent === from) requestAnimationFrame(look); else done(most);
-      });
-    }));
-    assert.equal(await wide(), 0);
-  });
+  // The widths where the layout changes, with one on either side, and those that people have.
+  for (const [name, widths] of Object.entries({ phones: [320, 360, 390, 430, 540, 599, 600, 700], computers: [701, 760, 820, 1024, 1280, 1366, 1440, 1536, 1920] })) {
+    check(`the first screen fits into every window on ${name}, and its box is as large as it can be`, {}, async (page) => {
+      for (const width of widths) {
+        for (const height of [640, 700, 768, 844, 900, 1080, 1200]) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(frame);
+          const { headline, wrapped, order, box, subjects } = await page.evaluate(() => {
+            const one = (what) => document.querySelector(what), question = one('.question'), asks = question.textContent;
+            const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const all = [...range.getClientRects()].filter((at) => at.width > 2); return Math.max(...all.map((at) => at.top)) < Math.min(...all.map((at) => at.bottom)) ? 1 : 2; };
+            const wrapped = [...document.querySelectorAll('.subjects button')].map((tab) => tab.dataset.asks).filter((words) => { question.textContent = words; return lines(question) > 1; });
+            question.textContent = asks;
+            const at = Object.fromEntries(['.top', 'h1', '.lede', '.ways-in', '.fine', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
+            const order = Object.entries(at).filter(([, { top }], i, all) => i && top < all[i - 1][1].bottom).map(([what]) => what);
+            return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom };
+          }), where = `at ${width} by ${height}`;
+          assert.equal(headline, width < 600 ? 2 : 1, `the headline has ${headline} lines ${where}`);
+          assert.deepEqual(wrapped, [], `a question does not fit into a line ${where}`);
+          assert.deepEqual(order, [], `it lies on what stands above it ${where}`);
+          assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], where);
+          if (width <= 700) assert.ok(box.width >= width - 30 && box.height >= 400 && box.top < height - 150, `the box is ${box.width} by ${box.height}, from ${box.top} on ${where}`); // so that a finger finds the parts, and one sees that there is something
+          else {
+            assert.ok(subjects <= height, `the subjects are out of sight ${where}`);
+            assert.ok(box.width >= Math.min(1040, width - 40) && box.height >= 290, `the box is ${box.width} by ${box.height} ${where}`);
+            assert.ok(box.height > Math.min(580, width / 2 - 20) - 1 || box.height < 291 || height - subjects < 26, `the box could be higher than ${box.height} ${where}`); // higher than about half its width only its corners would grow
+          }
+        }
+      }
+    });
+  }
 
   check('without 3D the page of a textbook stands in the box, and there is nothing to press', {}, async (page) => {
     await said(page, SUBJECTS[0].asks);
@@ -191,7 +207,7 @@ const firstScreen = () => {
     assert.equal(await box.locator('button:visible, input:visible, canvas').count(), 0);
   });
 
-  // One subject after the other, as they stand in the row, with less motion asked for: so all is in its place at once. What moves by itself comes last.
+  // One subject after the other, as they stand in the row, with less motion asked for: so the line stands at its place at once. Without that, all of it comes last.
   const quiet = { three: true, reducedMotion: 'reduce' };
   async function each(page, t, press, run) {
     for (const { subject, asks } of SUBJECTS) {
@@ -221,8 +237,23 @@ const firstScreen = () => {
       assert.equal(Number(await line.inputValue()), at, key);
       if (key === 'End') assert.equal(await names.count(), 0, 'on the page of the textbook there is nothing to go to');
     }
-    await visit(page, box, names.first(), (name) => name.press('Enter'), () => page.keyboard.press('Enter'));
-    assert.ok(await names.first().evaluate((name) => name === document.activeElement), 'the keyboard is back at the name it came from');
+    const has = (one) => one.evaluate((el) => el === document.activeElement);
+    await visit(box, names.first(), (name) => name.press('Enter'), () => page.keyboard.press('Enter'));
+    assert.ok(await has(names.first()), 'the keyboard is back at the name it came from');
+
+    const act = box.locator('.tell button'), words = box.locator('.steps p'), next = box.locator('.next'), all = await names.allInnerTexts(), heard = [];
+    await act.press('Enter');
+    for (const key of [null, 'ArrowRight', 'Enter', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) { // at the first step there is no way back
+      if (key) await page.keyboard.press(key);
+      heard.push(await words.innerText());
+      assert.ok(await has(next), `the keyboard is not at the way on after ${key}`);
+    }
+    assert.ok(new Set(heard.slice(0, 3)).size === 3 && heard[3] === heard[1] && heard[4] === heard[0] && heard[5] === heard[0], `it says ${heard.join(' | ')}`);
+    if (subject === SUBJECTS[0].subject) while (await next.getAttribute('aria-label') === 'Next') await page.keyboard.press('Enter'); // once all the way, and out of it with the last press
+    await page.keyboard.press(subject === SUBJECTS[0].subject ? 'Enter' : 'Escape');
+    await there(box);
+    assert.deepEqual(await names.allInnerTexts(), all, 'back from the story');
+    assert.ok(await has(act), 'the keyboard is back at the button of the story');
   }));
 
   check('on a phone the line goes with a finger, and a tap on a name goes up to its part', { ...quiet, ...PHONE, viewport: SMALL }, async (page, t, context) => {
@@ -239,28 +270,41 @@ const firstScreen = () => {
 
       const many = await names.count();
       assert.ok(many > 1, 'there are names in the picture');
-      for (let i = 0; i < many; i++) await visit(page, box, names.nth(i), (name) => name.tap(), () => box.getByRole('button', { name: 'Whole picture' }).tap());
-      await page.waitForFunction(() => document.getAnimations().length === 0);
+      for (let i = 0; i < many; i++) await visit(box, names.nth(i), (name) => name.tap(), () => box.getByRole('button', { name: 'Whole picture' }).tap());
 
-      const act = box.locator('.tell button'), label = await act.innerText(), heard = [];
-      do {
-        await act.tap();
-        heard.push(await box.locator('.tell p').innerText());
-      } while (await act.innerText() !== label && heard.length < 40);
-      assert.ok(heard.length > 2 && heard.slice(0, -1).every(Boolean), `step by step it says ${heard.join(' | ')}`);
+      const words = box.locator('.steps p'), next = box.locator('.next'), all = await names.allInnerTexts(), heard = [];
+      await box.locator('.tell button').tap();
+      heard.push(await words.innerText());
+      while (await next.getAttribute('aria-label') === 'Next' && heard.length < 40) {
+        await next.tap();
+        heard.push(await words.innerText());
+      }
+      assert.ok(heard.length > 2 && new Set(heard).size === heard.length && heard.every(Boolean), `step by step it says ${heard.join(' | ')}`);
+      await box.getByRole('button', { name: 'Back', exact: true }).tap();
+      assert.equal(await words.innerText(), heard.at(-2));
+      for (let i = 0; i < 2; i++) await next.tap();
+      await there(box);
+      assert.deepEqual(await names.allInnerTexts(), all, 'back from the story');
     });
   });
 
-  check('the line comes in by itself, one flies up to a part and back, and what plays can be paused', { three: true, viewport: SMALL }, async (page) => {
-    const [{ subject, asks }] = SUBJECTS, box = boxOf(page, subject), act = box.locator('.tell button'), names = box.locator('.names button:visible');
+  check('the line comes in by itself, one flies up to a part and back, and a story waits at each step', { three: true, viewport: SMALL }, async (page) => {
+    const [{ subject, asks }] = SUBJECTS, box = boxOf(page, subject), names = box.locator('.names button:visible'), words = box.locator('.steps p');
     await drawn(page, subject);
     await said(page, asks);
     const at = await rests(box.locator('.seam-range'));
     assert.ok(at > 10 && at < 90, `the line came to ${at}`);
-    await visit(page, box, names.first(), (name) => name.click(), () => page.keyboard.press('Escape'));
-    await act.click();
-    await act.getByText('Pause').click();
-    await act.getByText('Go on').waitFor();
+    await visit(box, names.first(), (name) => name.click(), () => page.keyboard.press('Escape'));
+    await box.locator('.tell button').click();
+    const says = await words.innerText(), canvas = box.locator('canvas');
+    await canvas.evaluate((canvas) => new Promise((done) => { // until it hasn't been drawn for so long that it waits
+      const draw = canvas.getContext('webgl2'), clear = draw.clear; let since = performance.now();
+      draw.clear = (...all) => { since = performance.now(); clear.apply(draw, all); };
+      requestAnimationFrame(function look() { if (performance.now() - since > 1500) { draw.clear = clear; done(); } else requestAnimationFrame(look); });
+    }));
+    assert.equal(await words.innerText(), says, 'it goes on by itself');
+    await box.getByRole('button', { name: 'Next' }).click();
+    assert.notEqual(await words.innerText(), says);
     await page.keyboard.press('Escape');
     await names.first().waitFor();
   });
@@ -512,7 +556,7 @@ const lessons = () => {
         for (const name of LISTS) await list(page, name).click();
       }
       const highs = [];
-      for (const subject of ['history', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
+      for (const subject of ['chemistry', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
         const one = page.locator(`.which [data-lesson=${subject}]`);
         await one.scrollIntoViewIfNeeded();
         await page.evaluate(stands, 3);
@@ -614,9 +658,9 @@ const lessons = () => {
     await tab.waitForURL('**/lessons/cell.html#go');
     await tab.close();
     await page.setViewportSize(PHONE.viewport);
-    await page.locator('.which [data-lesson=history]').tap();
+    await page.locator('.which [data-lesson=chemistry]').tap();
     await page.locator('.go .btn').tap();
-    await page.waitForURL(`**/${LESSONS.history.page}#go`);
+    await page.waitForURL(`**/${LESSONS.chemistry.page}#go`);
     await page.locator('.step[data-state=now] h2').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await page.getByRole('link', { name: 'Get learn' }).tap();
@@ -851,7 +895,7 @@ const wholePage = () => {
     for (const stroke of await page.locator('.arrives:is(.marked, .grow)').all()) assert.match(await stroke.evaluate((el) => getComputedStyle(el).backgroundSize), /^100% /);
   });
 
-  check('with less motion asked for, nothing moves', { reducedMotion: 'reduce' }, async (page) => {
+  check('with less motion asked for, nothing on the page moves by itself', { reducedMotion: 'reduce' }, async (page) => {
     await through(page);
     await page.locator('.plate button').nth(3).click();
     await page.locator('.which button').nth(1).click();

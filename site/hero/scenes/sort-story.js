@@ -3,13 +3,13 @@
 import { V, clamp, hyp, lift, mix, smooth } from '../sheets.js';
 import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, SHEET, across, frames, merges, plan, stack, strip, track, ways } from '../plans/sort.js';
 
-// When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
+// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
-  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 4.85], [6.1, 'Round two: compare only the two in front', 7.65],
-  [9.1, `${OTHER} or ${FIRST}? ${FIRST} goes first: it is smaller`, 10.45], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', `Comparing every pair would take ${MANY * (MANY - 1) / 2}`], 16.05],
+  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 5.2], [6.1, 'Round two: compare only the two in front', 7.55],
+  [9.1, `${OTHER} or ${FIRST}? ${FIRST}\u00a0goes\u00a0first: it is smaller`, 10.36], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', `Comparing every pair would take ${MANY * (MANY - 1) / 2}`], 16.05],
 ], END = 17.6;
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
-const ROUNDS = [{ out: LIST.map((_, i) => 2.4 + Math.min(i, MANY - 1 - i) * .13) }, { from: 4, out: [4.55, 5.05] }, { from: 6.2, out: [6.7, 7.35, 8, 8.35] }, { from: 9.2, out: [10.1, 11.3, 11.95, 12.5, 13, 13.45, 13.85, 14.15] }];
+const ROUNDS = [{ out: LIST.map((_, i) => 2.4 + Math.min(i, MANY - 1 - i) * .13) }, { from: 4, out: [4.55, 5.25] }, { from: 6.2, out: [6.7, 7.6, 8.15, 8.5] }, { from: 9.2, out: [10.1, 11.3, 11.95, 12.5, 13, 13.45, 13.85, 14.15] }];
 // When the rows empty, from the front to the back, when the list is cut, in the middle, in quarters and all through, when the marker runs over the sorted list and when the colours come back, from the back to the front; and how much later each one follows.
 const EMPTY = [.1, .15], CUTS = [1.6, .28], DONE = [15.2, .09], BACK = [15.2, .12], STAYS = .9, HOME = 15.6, PALE = .62;   // `STAYS`: how long the marker stays there, so that all of the list is yellow for a moment; `HOME`: when the reader goes back; `PALE`: how pale a place is that its number has left
 const READ = [3.92, .45, 1.5];         // the corner of the card with the code in the last merge, and how much larger it is there, so that one can read which line is at work
@@ -79,7 +79,7 @@ export function story(phone) {
     },
     // Where one looks at `t`: down the page with the numbers, up to the last merge and the code, and back.
     view(t) {
-      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.2, 2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .1, 2.05], [8.3, 0, .1, 2.05], [9.3, 1.5, .95, 2.35]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
+      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.05, 2.2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .3, 2.2], [8.3, 0, .3, 2.2], [9.3, 1.5, .5, 2.35]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
       return { at: [x, .1, z], r, rise: L.eye.rise, turn: 0, whole: soft(t, HOME, END - .1) };
     },
   };

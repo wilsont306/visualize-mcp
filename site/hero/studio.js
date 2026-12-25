@@ -1,7 +1,7 @@
 // The light, the pen and the squared paper that sheets are drawn with: half as a book prints it, half standing in the light.
 // Nothing in a picture but its players moves, so what darkens and what throws shadows is drawn once and kept; and once more, there where a player has gone.
 import * as T from '../vendor/three.js';
-import { rgb, stand } from './sheets.js';
+import { mix, rgb, stand } from './sheets.js';
 
 const PRINT = .5;                       // how much of a thing stays print when it stands in the light: 1 would be a flat page, 0 a model
 const BALLS = 4;                        // how many round shadows can be put anywhere, for players that throw none by themselves
@@ -60,14 +60,15 @@ void main() { vec3 c = mix(linear(PAPER), vec3(.68, .765, .895), ruled(place.xz)
 // A piece of a line, from a to b, as thick as the pen, in the colour of its part. Where it goes on, to the points `before` and `after` it, both end along the middle of the corner, so that nothing is missing there and nothing drawn twice;
 // only a very sharp corner stays open. A line that goes on behind the reader ends where he begins to see, .2 before him: closer by, `nearer` would turn it round. `nearer`: straight towards his eye, so that the edge it runs along does
 // not hide half of it, by four pixels at most: further, and it would show through what lies over it. `weight`: how thick it is in the light, where it gets thicker close by, and how thick in print; `thick`: how many pixels that makes, and how far off its middle one is.
-const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone; varying vec2 thick; varying float mark; ${COLOUR} ${THING}
+// `weight`: what the pen says of it; `large`: how many pixels a unit has there.
+const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec3 weight; uniform vec2 size; uniform float dots; varying vec3 tone; varying vec2 thick; varying float mark; ${COLOUR} ${THING}
 vec4 nearer(vec3 v) { return projectionMatrix * vec4(v * (1. - min(.012 / max(-v.z, .5), 4. * dots / size.y / projectionMatrix[1][1])), 1.); } vec3 seen(vec3 p) { return (modelViewMatrix * vec4(p, 1.)).xyz; } vec3 ahead(vec3 p, vec3 q) { return p.z > -.2 && q.z < -.2 ? mix(p, q, (p.z + .2) / (p.z - q.z)) : p; }
 vec2 across(vec4 p, vec4 q, vec2 none) { vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); return l > .0001 ? vec2(-d.y, d.x) / l : none; }
 void main() {
   bool first = position.x < .5; vec3 from = a, to = b, next = first ? before : after; mark = 0.; if (by > 0) { mat4 m = thing(ink.a); mat3 t = mat3(m); from = t * a + m[3].xyz; to = t * b + m[3].xyz; next = t * next + m[3].xyz; mark = m[3].w; }
   from = seen(from); to = seen(to); next = seen(next); vec3 here = first ? from : to, end = first ? ahead(from, to) : ahead(to, from); next = end == here ? ahead(next, here) : end;
   vec4 p = nearer(ahead(from, to)), q = nearer(ahead(to, from)), o = nearer(next), r = first ? p : q; vec2 n = across(p, q, vec2(0., 1.)), both = n + (first ? across(o, p, n) : across(q, o, n)); float turn = dot(both, n); if (turn > .4) n = both / turn;
-  thick.x = mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) * dots; thick.y = position.y * (max(thick.x, .9 * dots) + 1.5);
+  float large = size.y / dots * projectionMatrix[1][1] / r.w; thick.x = mix(weight.x * clamp(9. / r.w, 1., 2.1), weight.y, ${PRINT.toFixed(2)}) * dots * (weight.z > 0. ? clamp(1.2 * large / weight.z - .2, 0., 1.) : 1.); thick.y = position.y * (max(thick.x, .9 * dots) + 1.5);
   r.xy += n * thick.y / size * r.w; gl_Position = r; tone = mix(linear(INK), linear(ink.rgb), .575);
 }`;
 const INK = `varying vec3 tone; varying vec2 thick; varying float mark; uniform float faint, told, dots; ${COLOUR}
@@ -91,7 +92,7 @@ const start = () => { try { return new T.WebGLRenderer({ powerPreference: 'high-
 // `bounds`: [x0, z0, x1, z1] of all that stands there, and `heights`: the lowest and the highest of it; `hole`: outlines the paper is open along; `square`: how large its squares are
 export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, .6], hole = [], square = .62, fine = true }) {
   const camera = new T.PerspectiveCamera(22, 2, 1, 60), renderer = card ??= start(); if (!renderer) return { camera, resize() {}, off() {} };   // no 3D on this computer: nobody can draw, but one still knows where everything would stand
-  const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
+  const scene = new T.Scene(), gl = renderer.getContext(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
   const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture
   const drawn = target(1, 1, { samples: 4 }); renderer.info.autoReset = false;
   const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: new T.Vector2(), skip: 1, size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
@@ -105,7 +106,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   const geometry = (g, all, Kind) => { for (const [name, array, n, whole] of all) g.setAttribute(name, new Kind(array, n, whole)); return g; };
   const set = (m, use, id = 0, to = solids) => {
     Object.assign(m.userData, use); if (use.player) m.frustumCulled = false; to.push(m); scene.add(m); const { player, by = 0 } = use, moves = player ? players[player].moves : null;
-    m.onBeforeRender = (r, s, c, g, now) => { const u = now.uniforms; if (u.by.value === by && u.moves.value === moves && !u.id) return; u.by.value = by; u.moves.value = moves; if (u.id) u.id.value = id; now.uniformsNeedUpdate = true; }; return m;
+    m.onAfterRender = () => renderer.state.disable(gl.SAMPLE_COVERAGE); m.onBeforeRender = (r, s, c, g, now) => { if (!s.overrideMaterial) partly(use); const u = now.uniforms; if (u.by.value === by && u.moves.value === moves && !u.id) return; u.by.value = by; u.moves.value = moves; if (u.id) u.id.value = id; now.uniformsNeedUpdate = true; }; return m;
   };
   // A player: `now`: where its things are, as THING reads it from `moves`; `size`: how large each of them is, of those that throw a shadow, and `reach`: which piece of the plan it stands over; `away`: none of it is there.
   const cast = (name) => (players[name] ??= (() => { const now = new Float32Array(MANY * 16); return { now, moves: mine(new T.DataTexture(now, 4, MANY, T.RGBAFormat, T.FloatType)), size: [], reach: [], crowds: [], away: true }; })());
@@ -118,7 +119,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     one.now.set(next); one.moves.needsUpdate = true; seen = coming = null;
   }
-  // What sheets.js made: a pile, or a crowd of one small thing. `from`, `upto`: only drawn when a unit is at least so many pixels large, or less than that; `bare`: it throws no shadow;
+  // What sheets.js made: a pile, or a crowd of one small thing. `from`, `upto`: only drawn when a unit is at least so many pixels large, or less than that. Or two numbers: how far off the reader stands when it begins to come or go, and when it has; in between it does so bit by bit. `bare`: it throws no shadow;
   // `player`: its name in a story, where its things are somewhere else every moment: those of a pile are not there at all until `put` says where. `stays`: a player that hardly moves, so that its shadow may stay.
   function add({ part: name, sheets, pens, place, tone, count = 1, player, ...use }) {
     const { id, paint, ink } = part(name), one = player && cast(player), many = place && player;
@@ -130,15 +131,18 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     if (pens && (!place || player)) {
       const n = pens.a.length / 3, again = (v) => { const all = new v.constructor(v.length * count); for (let i = 0; i < all.length; i += v.length) all.set(v, i); return all; }, inks = again(pens.ink); if (many) for (let i = 0; i < n * count; i++) inks[i * 4 + 3] = i / n;
-      const g = geometry(new T.InstancedBufferGeometry(), [...['a', 'b', 'before', 'after'].map((k) => [k, again(pens[k]), 3]), ['ink', inks, 4, true], ['weight', again(pens.weight), 2]], T.InstancedBufferAttribute); g.setAttribute('position', new T.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 2, 1, 3]); if (many) one.crowds.push([g, n]);
+      const g = geometry(new T.InstancedBufferGeometry(), [...['a', 'b', 'before', 'after'].map((k) => [k, again(pens[k]), 3]), ['ink', inks, 4, true], ['weight', again(pens.weight), 3]], T.InstancedBufferAttribute); g.setAttribute('position', new T.Float32BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 2, 1, 3]); if (many) one.crowds.push([g, n]);
       g.boundingSphere = new T.Box3().setFromBufferAttribute(g.attributes.a).getBoundingSphere(new T.Sphere()); set(new T.Mesh(g, ink), { ...use, player, by: +!!player }, id, lines).renderOrder = 3; g.instanceCount = n * count;
     }
     if (many) { for (const [g, n] of one.crowds) g.instanceCount = count * n; one.away = false; one.now.fill(0); next.fill(0); next.set(place); seat(one); for (let i = 0; i < count; i++) dye(one, i, tone.subarray(i * 4)); }
   }
-  // The paper: as far as something stands on it, and a wide frame around that. In one piece it would have long thin triangles that reach behind the reader, which graphics cards draw askew.
+  // The paper: as far as something stands on it, and a wide frame around that, in pieces a few units large, which have all their corners in common with what lies beside them. Long triangles that reach behind the reader are drawn askew, and the squares would break where the frame begins.
   {
-    const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], points = (l) => l.map((p) => new T.Vector2(...p)), shape = (outer, holes) => Object.assign(new T.Shape(points(outer)), { holes: holes.map((l) => new T.Path(points(l))) }), here = box(x0, z0, x1, z1);
-    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), shape(box(-30, -30, 30, 30), [here])]).rotateX(Math.PI / 2), material(SHEET, GROUND)), {}).renderOrder = 2;
+    const points = (l) => l.map((p) => new T.Vector2(...p)), shape = (outer, holes = []) => Object.assign(new T.Shape(points(outer)), { holes: holes.map((l) => new T.Path(points(l))) });
+    const cuts = (...at) => [...at.slice(1).flatMap((to, i) => { const n = Math.ceil((to - at[i]) / 4); return Array.from({ length: n }, (_, k) => mix(at[i], to, k / n)); }), at.at(-1)], X = cuts(-30, x0, x1, 30), Z = cuts(-30, z0, z1, 30);
+    const long = X.filter((x) => x >= x0 && x <= x1), deep = Z.filter((z) => z >= z0 && z <= z1), here = [...long.map((x) => [x, z0]), ...deep.slice(1).map((z) => [x1, z]), ...long.slice(0, -1).reverse().map((x) => [x, z1]), ...deep.slice(1, -1).reverse().map((z) => [x0, z])];
+    const frame = X.slice(1).flatMap((c, i) => Z.slice(1).flatMap((d, k) => { const a = X[i], b = Z[k]; return a >= x0 && c <= x1 && b >= z0 && d <= z1 ? [] : [shape([[a, b], [c, b], [c, d], [a, d]])]; }));
+    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), ...frame]).rotateX(Math.PI / 2), material(SHEET, GROUND)), {}).renderOrder = 2;
   }
 
   /* ---- The light: what stands where as seen from straight above, the same blurred three times for the darkening, and the shadows. Drawn once, and again there where a player has gone ---- */
@@ -176,7 +180,11 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
 
   /* ---- Asked by the picture ---- */
   const ray = new T.Vector3(), ids = target(1, 1), now = new T.Matrix4(), then = new T.Matrix4(); let across = 1, tall = 1, dots = 1;   // how large the box is, and how many dots the screen has to a pixel
-  let size = 1; const shown = ({ from = 0, upto = 1e9 }) => size >= from && size < upto;   // `size`: how many pixels a unit was large when it was last drawn
+  let size = 1;   // how many pixels a unit was large when it was last drawn
+  const off = () => camera.projectionMatrix.elements[5] * tall / size / 2;   // … and how far off the reader stood then
+  // How many quarters of a thing are there then. The graphics card looks at every dot in four places: what comes is seen in one of them, in two, in three, and what it takes the place of in the others.
+  const come = (to) => { if (!to.length) return size < to ? 0 : 4; const t = (off() - to[0]) / (to[1] - to[0]); return t < 0 ? 0 : t < 1 ? 1 + Math.floor(t * 3) : 4; }, shown = ({ from = 0, upto = 1e9 }) => come(from) > 0 && come(upto) < 4;
+  const partly = ({ from = 0, upto = 1e9 }) => { const goes = come(upto), n = goes || come(from); if (n < 4) { renderer.state.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(n / 4, goes > 0); } };
   // Of a crowd that is only there up close (`scattered`) few things are in sight then, and only those are drawn.
   const sight = new T.Frustum(), round = new T.Sphere();
   function gather() {
@@ -197,10 +205,10 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     renderer, camera, parts, add, draw,
     // What has to be done once before the first drawing, and again when the graphics card has lost everything: in pieces, so that the page never stands still for long.
     async prepare() { await (learning = learn()); const light = bake(); while (!gone && !light.next().done) await frame(); },
-    // What is only there up close, or in a story, or lies outside the box as yet, would be new to the graphics card when it comes for the first time. So that gets it before: a piece at a time, each drawn on a single dot. Then it draws all once more, and says how many milliseconds that took.
+    // What is only there up close, or in a story, or lies outside the box as yet, would be new to the graphics card when it comes for the first time. So that gets it before: a piece at a time, the first corner of each drawn on a single dot, and what comes or goes bit by bit once with every number of its quarters. Then it draws all once more, and says how many milliseconds that took.
     async rehearse(scale) {
-      const all = [...solids, ...lines], late = all.filter((m) => m.userData.from || m.userData.player || !sight.intersectsObject(m)); let since = performance.now();
-      for (const m of late) { for (const one of all) one.visible = one === m; const { frustumCulled, count } = m; m.frustumCulled = false; if (count) m.count = 1; drawn.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); Object.assign(m, { frustumCulled, count }); if (performance.now() - since > 6) { await frame(); if (gone) return 0; since = performance.now(); } }
+      const all = [...solids, ...lines], bits = ({ from, upto }) => [from, upto].find((to) => to?.length), late = all.filter((m) => m.userData.from || bits(m.userData) || m.userData.player || !sight.intersectsObject(m)).flatMap((m) => (bits(m.userData) ? [.2, .5, .8].map((part) => [m, mix(...bits(m.userData), part)]) : [[m]])); let since = performance.now();
+      for (const [m, away] of late) { if (away) size = camera.projectionMatrix.elements[5] * tall / away / 2; for (const one of all) one.visible = one === m; const { frustumCulled, count, geometry: g } = m, { instanceCount } = g; m.frustumCulled = false; if (count) m.count = 1; if (instanceCount) g.instanceCount = 1; g.setDrawRange(0, 3); drawn.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); g.setDrawRange(0, Infinity); if (instanceCount) g.instanceCount = instanceCount; Object.assign(m, { frustumCulled, count }); if (performance.now() - since > 6) { await frame(); if (gone) return 0; since = performance.now(); } }
       const dot = new Uint8Array(4), done = () => renderer.readRenderTargetPixelsAsync(drawn, 0, 0, 1, 1, dot); await done(); if (gone) return 0; since = performance.now(); draw(scale); await done(); return performance.now() - since;
     },
     // What `pick` has to know, worked out beside the page while nothing moves.

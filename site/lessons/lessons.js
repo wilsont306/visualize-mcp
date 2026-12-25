@@ -103,32 +103,5 @@ export default {
     "steps": 7,
     "minutes": 8,
     "size": "0.2 MB, and about 6 MB to run Python"
-  },
-  "history": {
-    "page": "lessons/pyramid.html",
-    "picture": "lessons/pyramid.webp",
-    "small": "lessons/pyramid-phone.webp",
-    "title": "How to roof a room inside the Great Pyramid",
-    "goal": "Choose a stone roof that stands under a huge weight, and say why.",
-    "ask": "Teach me how the rooms in the Great Pyramid hold up",
-    "sources": 8,
-    "sites": 3,
-    "read": [
-      {
-        "title": "W. M. Flinders Petrie, The Pyramids and Temples of Gizeh (1883), chapters 6 and 7: the Great Pyramid, outside and inside",
-        "url": "https://commons.wikimedia.org/wiki/File:The_pyramids_and_temples_of_Gizeh_(IA_cu31924012038927).pdf"
-      },
-      {
-        "title": "G. Maspero, Manual of Egyptian Archaeology (English edition of 1895, with notes by Flinders Petrie)",
-        "url": "https://www.gutenberg.org/ebooks/14400"
-      },
-      {
-        "title": "OpenStax, University Physics Volume 1, section 12.3: Stress, Strain, and Elastic Modulus",
-        "url": "https://openstax.org/books/university-physics-volume-1/pages/12-3-stress-strain-and-elastic-modulus"
-      }
-    ],
-    "steps": 7,
-    "minutes": 6,
-    "size": "0.2 MB"
   }
 };

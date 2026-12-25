@@ -67,7 +67,7 @@ export class Pile {
     const { m, place } = this; place.push(m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size); this.normal.push((nx * m.c - nz * m.s) * 127, ny * 127, (nx * m.s + nz * m.c) * 127, 0);
     this.paper.push(paper[0], paper[1], paper[2], this.i); this.print.push(print[0], print[1], print[2], 0); return place.length / 3 - 1;
   }
-  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them, `print`: that of all of it in print, where no light changes it; `pen`: [colour, weight in the light, in print] of the line along the edge.
+  // Shapes at height y, t thick. `top`: its colour, `side`: that of the cut edge, `lip`: of the bevel between them, `print`: that of all of it in print, where no light changes it; `pen`: [colour, weight in the light, in print] of the line along the edge. With a fourth number it is only that thick where a unit has so many pixels: seen smaller it is thinner, and gone at a sixth of that.
   sheet(shapes, { y, t = .04, top, side, lip, print = top, pen, bevel = Math.min(.009, t * .3), inside = true }) {
     top = rgb(top); print = rgb(print); side = side ? rgb(side) : paler(top, .28); lip = lip ? rgb(lip) : paler(side, .35);
     const rows = bevel ? [[bevel, 0, .75, .66, lip], [0, bevel, .75, .66, lip], [0, bevel, 1, .02, side], [0, t, 1, .02, side]] : [[0, 0, 1, .02, side], [0, t, 1, .02, side]], m = rows.length;
@@ -95,11 +95,11 @@ export class Pile {
     if (pen) for (const rim of rims) this.pen(rim, pen, false, first); return this;
   }
   // A line drawn along points [x, y, z]. `first`: each of its points is a thing of its own, from this number on, and what lies between two of them goes with the second.
-  pen(line, [colour, weight, flat = weight], closed = false, first = null) {
+  pen(line, [colour, weight, flat = weight, full = 0], closed = false, first = null) {
     const L = this.pens, { m } = this, tone = rgb(colour), q = line.map(([x, y, z]) => [m.x + (x * m.c - z * m.s) * m.size, m.y + y * m.size, m.z + (x * m.s + z * m.c) * m.size]), n = q.length;
     // Each piece also knows the points before and after it, so that two that meet share their corner. Where the line ends it goes straight on.
     const at = (i) => q[closed ? (i + n) % n : i], on = (a, b) => b.map((v, i) => 2 * v - a[i]);
-    for (let i = 0; i < n - !closed; i++) { const a = q[i], b = at(i + 1); L.a.push(...a); L.b.push(...b); L.before.push(...at(i - 1) ?? on(b, a)); L.after.push(...at(i + 2) ?? on(a, b)); L.ink.push(...tone, first === null ? this.i : first + i + 1); L.weight.push(weight, flat); } return this;
+    for (let i = 0; i < n - !closed; i++) { const a = q[i], b = at(i + 1); L.a.push(...a); L.b.push(...b); L.before.push(...at(i - 1) ?? on(b, a)); L.after.push(...at(i + 2) ?? on(a, b)); L.ink.push(...tone, first === null ? this.i : first + i + 1); L.weight.push(weight, flat, full); } return this;
   }
   // a round rod along points [x, y, z], r thick, or r(t) from 0 to 1
   rod(line, r, { top, print = top, sides = 6, pen = null }) {

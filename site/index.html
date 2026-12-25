@@ -16,7 +16,7 @@
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The headline “Learn anything in a few minutes” over a cell: drawn as in a textbook at the left of a line, and in 3D at its right.">
+<meta property="og:image:alt" content="“Learn anything in a few minutes”, and under it “How does a cell work?” over a cell: drawn as in a textbook at the left of a line, and in 3D at its right.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
@@ -83,8 +83,8 @@
       </div>
       <p class="fine">Free and open source. No API key.</p>
     </div>
-    <p class="question">How does a cell work?</p>
-    <div class="hero-card">
+    <p class="question" id="question" aria-live="polite">How does a cell work?</p>
+    <div class="hero-card" role="group" aria-labelledby="question">
       <div class="hero-frame" data-of="biology">
         <figure class="book"><div>
         <picture><source media="(max-width: 700px)" srcset="hero/book/cell-phone.svg"><img src="hero/book/cell.svg" alt="An animal cell cut open, drawn as in a textbook, with letters for its parts"></picture>
@@ -125,23 +125,12 @@
         <figcaption><b>Figure 8.2</b> <span class="wide"><span>Find the area under the curve.</span> <span>Name A to F.</span></span><span class="narrow"><span>Find the area.</span> <span>Name A to F.</span></span><span class="phone"><span>Find the area.</span> <span>Name A to D.</span></span></figcaption><i aria-hidden="true">143</i>
       </div></figure>
       </div>
-      <div class="hero-frame" data-of="history" hidden>
-        <figure class="book"><div>
-        <picture><source media="(max-width: 700px)" srcset="hero/book/pyramid-phone.svg"><img src="hero/book/pyramid.svg" alt="The Great Pyramid cut open, drawn as in a textbook, with letters for its passages and rooms" loading="lazy"></picture>
-        <svg class="letters" aria-hidden="true">
-          <g class="wide"><g data-part="mouth"><line x1="29.17%" y1="51.05%" x2="34.96%" y2="59.13%"/><text x="29.17%" y="51.05%" dy="5.5">A</text></g><g data-part="gallery"><line x1="36.02%" y1="33.82%" x2="44.49%" y2="55.72%"/><text x="36.02%" y="33.82%" dy="5.5">B</text></g><g data-part="casing"><line x1="62.28%" y1="29.47%" x2="55.07%" y2="36.72%"/><text x="62.28%" y="29.47%" dy="5.5">C</text></g><g data-part="king"><line x1="66.06%" y1="40.26%" x2="51.51%" y2="50.17%"/><text x="66.06%" y="40.26%" dy="5.5">D</text></g><g data-part="queen"><line x1="69.19%" y1="51.05%" x2="49.92%" y2="57.24%"/><text x="69.19%" y="51.05%" dy="5.5">E</text></g><g data-part="pit"><line x1="70.61%" y1="70.53%" x2="50.53%" y2="74.91%"/><text x="70.61%" y="70.53%" dy="5.5">F</text></g></g>
-          <g class="phone"><g data-part="mouth"><line x1="36.24%" y1="30.18%" x2="35.53%" y2="54%"/><text x="36.24%" y="30.18%" dy="5.5">A</text></g><g data-part="gallery"><line x1="44.35%" y1="20.54%" x2="44.84%" y2="50.57%"/><text x="44.35%" y="20.54%" dy="5.5">B</text></g><g data-part="king"><line x1="58.56%" y1="20.54%" x2="51.74%" y2="44.93%"/><text x="58.56%" y="20.54%" dy="5.5">C</text></g><g data-part="pit"><line x1="52.6%" y1="78.04%" x2="50.77%" y2="69.68%"/><text x="52.6%" y="78.04%" dy="5.5">D</text></g></g>
-        </svg>
-        <figcaption><b>Figure 2.4</b> <span class="wide"><span>The Great Pyramid,</span> <span>cut from north to south.</span> <span>Name A to F.</span></span><span class="phone"><span>The Great Pyramid,</span> <span>cut north to south.</span> <span>Name A to D.</span></span></figcaption><i aria-hidden="true">27</i>
-      </div></figure>
-      </div>
     </div>
     <div class="subjects" role="group" aria-label="Pick a subject">
       <button type="button" data-subject="biology" data-asks="How does a cell work?" aria-pressed="true">Biology</button>
       <button type="button" data-subject="cs" data-asks="How does sorting work?" aria-pressed="false">Computer science</button>
       <button type="button" data-subject="chemistry" data-asks="How does an SN2 reaction work?" aria-pressed="false">Chemistry</button>
       <button type="button" data-subject="maths" data-asks="How does integration work?" aria-pressed="false">Maths</button>
-      <button type="button" data-subject="history" data-asks="What’s inside a pyramid?" aria-pressed="false">History</button>
     </div>
   </section>
 

@@ -1,4 +1,4 @@
-// Prints the textbook pages of the first screen: node site/tools/book.mjs [cell sort …]      without names: all five
+// Prints the textbook pages of the first screen: node site/tools/book.mjs [cell sort …]      without names: all of them
 // hero/book/<name>.js says how a page is drawn. Its drawing becomes a file, hero/book/<name>.svg, and <name>-phone.svg for a phone. Its words go into index.html, where the type of the book is: the letters around the drawing with their lines, and the caption.
 // So one sees the page before any script has come, and nothing takes its place when the 3D is there. A subject that has no page yet gets blank paper. tools/hero.mjs says when this has to be run again.
 import { access, readFile, writeFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { letters as outlines } from '../hero/letters.js';
 import { FAR, reader } from '../hero/sheets.js';
 
 const SITE = dirname(dirname(fileURLToPath(import.meta.url))), PAGE = join(SITE, 'index.html');
-export const NAMES = ['cell', 'sort', 'sn2', 'area', 'pyramid'];
+export const NAMES = ['cell', 'sort', 'sn2', 'area'];
 const NARROW = 30;                      // so many pixels to a unit make a paper on which a page says its shorter caption
 const KINDS = [{ kind: 'wide', end: '', phone: false, u: 76 }, { kind: 'phone', end: '-phone', phone: true, u: 56 }];   // `u`: pixels to a unit where the pens and the dots are just as they are meant
 

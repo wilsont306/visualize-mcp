@@ -2,10 +2,10 @@
 import { TAU, V, clamp, hyp, mix, smooth } from '../sheets.js';
 import { carried, curve, door, gene, golgi, onNucleus, onRough, plan, rest, roughHigh, skin } from '../plans/cell.js';
 
-// When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
+// When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const STEPS = [
-  [0, 'A recipe in the DNA is copied', 2.2], [2.8, 'The copy, a message, leaves by a pore', 4], [4.8, 'A ribosome reads it and builds a protein', 6.7], [7.1, 'The protein folds inside the rough ER', 8.5],
-  [8.9, 'A small bag, a vesicle, carries it on', 10.6], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.1], [16.3, 'The two join, and the protein is out', 17.4],
+  [0, 'A recipe in the DNA is copied', 2.2], [2.8, 'The copy, a message, leaves by a pore', 4.3], [4.8, 'A ribosome reads it and builds a protein', 6.7], [7.1, 'The protein folds inside the rough ER', 8.5],
+  [8.9, 'A small bag, a\u00a0vesicle, carries it on', 10.6], [11.7, 'The Golgi finishes it and sorts it', 13], [13.9, 'A new vesicle takes it to the membrane', 15.1], [16.3, 'The two join, and\u00a0the\u00a0protein is out', 17.4],
   [18.5, ['This is how insulin leaves a cell', 'Antibodies leave cells the same way', 'Digestive enzymes get out this way too', 'A real cell takes half an hour or more'], 19.6],
 ], END = 21;
 const LINKS = 40, BEADS = 22, BAG = .1, LOW = V(0, -.035, 0), HERE = [{ p: V() }];   // how many links the message has and how many beads the protein; how large a bag is, and how far under the middle of the protein its own is; and "where it was cut"
@@ -71,7 +71,7 @@ export function story(phone) {
     // Where one looks at `t`: from one step's place to the next one's, which may move with what is going on. The rides are seen more steeply, so that nothing comes to stand before the vesicle.
     view(t) {
       const i = STEPS.findLastIndex(([from]) => t >= from), all = [
-        () => [way.getPointAt(.5), .46], () => [way.getPointAt(.7).lerp(reader, soft(t, 3, 4.6)), .6], () => [reader.clone().lerp(window, .6), .32], () => [window, .27], () => [middleAt(t).lerp(V(nx, 0, nz), .08), .5, 62], () => [middleAt(t).lerp(sac(n / 2), .5), .55], () => [middleAt(t), .5, 62], () => [doorway(-.08), .46], () => [doorway(-.12), .62],
+        () => [way.getPointAt(.5), .46], () => [ring(gap, -.3, .1), .42], () => [reader.clone().lerp(window, .6), .32], () => [window, .27], () => [middleAt(t).lerp(V(nx, 0, nz), .08), .5, 62], () => [middleAt(t).lerp(sac(n / 2), .5), .55], () => [middleAt(t), .5, 62], () => [doorway(-.08), .46], () => [doorway(phone ? .05 : .45), .9],
       ], [b, r, steep = 52] = all[i](), [a, q, was = 52] = all[Math.max(0, i - 1)](), v = i ? soft(t, STEPS[i][0], STEPS[i][0] + 1.1) : 1; return { at: a.clone().lerp(b, v).toArray(), r: Math.exp(mix(Math.log(q), Math.log(r), v)), rise: mix(was, steep, v), turn: 0 };
     },
   };
