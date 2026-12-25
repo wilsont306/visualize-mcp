@@ -1,6 +1,7 @@
 // An SN2 reaction in three moments on its hill of energy: what its parts are called and do, where their names stand, and how near one can go.
 import { V } from '../sheets.js';
 import { beside, free, hoop, kept, moments, pair, plan, seen } from '../plans/sn2.js';
+import { story } from './sn2-story.js';
 
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
@@ -18,7 +19,7 @@ const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'h
 // On a computer one sees far to both sides, and never more than 1.42 units up and down, so that what is only there up close is there in the lowest box too (`NEAR` in sn2-parts.js); in the narrowest box a name has room only at the right of the words. On a phone there is more room under a part than beside it.
 const off = ({ x, y, z }, a = 0, b = 0, c = 0) => [x + a, y + b, z + c], between = (a, b, u = .5) => a.clone().lerp(b, u);
 const near = (L, phone) => {
-  const [before, halfway, after] = moments(L), two = pair(L), took = kept(L), made = off(between(halfway.O, halfway.C, .52)), broken = off(between(halfway.C, halfway.Br, .42)), fresh = off(between(after.O, after.C, .55)), flat = hoop(L, 1, 225).toArray(), first = (place) => V(...place).distanceTo(before.Br) < V(...place).distanceTo(after.Br);
+  const [before, halfway, after] = moments(L), two = pair(L), took = kept(L), made = off(between(halfway.O, halfway.C, .52)), broken = off(between(halfway.C, halfway.Br, .42)), fresh = off(between(after.O, after.C, .55)), flat = hoop(L, .5, 225).toArray(), first = (place) => V(...place).distanceTo(before.Br) < V(...place).distanceTo(after.Br);
   const high = phone ? { rise: 71, turn: -.3 } : { rise: 67 };                 // on what is there afterwards one looks from higher up: then the two electrons of the bromide stand clear of CH3, and the new bond of the hydrogen
   const views = phone ? {
     nucleophile: () => ({ at: off(before.O, .97), r: 1.55, inner: [['pair', off(two[1]), [-.32, -.75]]] }),
@@ -48,6 +49,6 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'sn2', parts: PARTS, own: OWN, layout(phone) { const L = plan(phone); return { eye: L.eye, ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: near(L, phone) }; },
+  name: 'sn2', parts: PARTS, own: OWN, action: 'Make it react', story, layout(phone) { const L = plan(phone); return { eye: L.eye, ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: near(L, phone) }; },
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: L.heights }; },
 };
