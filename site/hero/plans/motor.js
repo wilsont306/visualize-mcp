@@ -48,9 +48,9 @@ export const brush = (end) => { const { wide, from, to } = BRUSH, w = wide / 2, 
 export const holder = (end) => { const o = .25, i = .185, a = .95, b = 1.74, c = 1.84, s = CAN.flat - WALL + .02, arm = .13; return { outer: upside(end, [[o, -a], [o, -c], [arm, -c], [arm, -s], [-arm, -s], [-arm, -c], [-o, -c], [-o, -a], [-i, -a], [-i, -b], [i, -b], [i, -a]].reverse()), holes: [] }; };
 
 /* ---- What turns ---- */
-export const CORE = 1.36, SHAFT = .2, SLEEVE = .41, RING = { inner: .42, r: .68, gap: .32 };
+export const CORE = 1.36, SLEEVE = .41, RING = { inner: .42, r: .68, gap: .32 };
 // The shaft is flat on one side, so that one sees it turn.
-export const shaft = (more = 0) => { const r = SHAFT + more, a = Math.acos(.62); return { outer: bow(r, TAU * .75 + a, TAU * 1.75 - a), holes: [] }; };
+export const shaft = () => { const r = .2, a = Math.acos(.62); return { outer: bow(r, TAU * .75 + a, TAU * 1.75 - a), holes: [] }; };
 // The two halves of the ring (`side`: 1 the upper one, that the right side of the coil hangs on, and -1 the lower one with the left side), with a gap between them that is a little wider than a brush: no brush ever touches both.
 export const half = (side) => { const { inner, r, gap } = RING, a = Math.asin(gap / 2 / r), b = Math.asin(gap / 2 / inner), out = bow(r, TAU / 2 + a, TAU - a), inn = bow(inner, TAU - b, TAU / 2 + b); return { outer: round([out, [out.at(-1), inn[0]], inn, [inn.at(-1), out[0]]], .04).map(([u, v]) => [side * u, side * v]), holes: [] }; };
 // The coil lies on the core in two rows, the wires of its right side (1) and those of its left one (-1), each side turned half round against the other. `at`: where the middle of a wire is; `t`: at which angle from its side's middle.
