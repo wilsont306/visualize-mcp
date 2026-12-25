@@ -86,7 +86,7 @@ The server keeps the research behind a lesson for 30 days, so you can ask for mo
 | Linux | `$XDG_DATA_HOME/learn-mcp`, or `~/.local/share/learn-mcp` |
 | The hosted server | on Cloudflare, under an id nobody can guess |
 
-`LEARN_DATA_DIR` sets another folder. Where no folder can be written, the research lasts as long as the server runs. On your own computer each lesson is also written as a page into a private temporary folder.
+`LEARN_DATA_DIR` sets another folder. Where no folder can be written, the research lasts as long as the server runs. On your own computer each lesson is also written as a page into a private temporary folder, and deleted after 30 days.
 
 Your answers go from the page to the chat, not to the server. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font).
 

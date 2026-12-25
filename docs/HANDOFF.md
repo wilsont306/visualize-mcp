@@ -84,7 +84,7 @@ To see a lesson yourself, run `node src/server.js` in Claude Desktop, or open th
 
 Publishing can't be undone. The package has one maintainer on npm, and the Cloudflare account and the GitHub releases have one owner: each of these steps is theirs, or done with their consent.
 
-1. **The version.** It stands in five places: `package.json`, `package-lock.json` (twice), `version` in `src/learn.js`, `VERSION` in `src/page/lesson.js`. Write `docs/releases/<version>.md`. Run every test above, then merge into `main`.
+1. **The version.** It stands in five places: `package.json`, `package-lock.json` (twice), `version` in `src/learn.js`, `VERSION` in `src/page/lesson.js`. `npm test` compares them. Write `docs/releases/<version>.md`. Run every test above, then merge into `main`.
 2. **npm.** On `main`: `npm pack --dry-run` lists what goes out. Then `npm publish`, and `npm view visualize-mcp version` to see it there.
 3. **The bundle and the GitHub release.** The README and the website link to `visualize-mcp.mcpb` on the latest release, so the file keeps that name.
 
@@ -94,7 +94,7 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
    ```
 
 4. **The hosted server.** `npx wrangler login` once, then `npm run deploy:worker`. `/health` answers `ok`. Ask for a lesson in Claude, and look at the processor time with `npx wrangler tail --format json` (`cpuTime`): the free plan gives a request 10 ms, and a lesson can take more.
-5. **The website.** Both copies are live as one script that holds the files of `site/`. `npm run deploy:site` does not make that script: it sends the files as they are, without those `site/.assetsignore` names, and only to the Worker. The Pages project needs the same ones. Change the website's words about sources first (under Open).
+5. **The website.** Change its words about sources first (under Open). Then `npm run deploy:site` packs `site/` into one script, checks that script and the page on it, uploads it to the Worker and to Pages, and compares both addresses with the files. It stops at the first thing that fails. `node site/tools/deploy.mjs --dry-run` does all but the uploads. `node site/tools/live.mjs` says at any time whether what is live is what lies here.
 
 Then change the table at the top of this file.
 
@@ -123,7 +123,6 @@ The website isn't ready for lessons with this page. With all five made again, 11
 
 **Before or at the release**
 
-- Three branches with work for this version are not joined yet: `claude/rh-mend` (repairs to the tools and the page), `claude/site-tools` (one command that puts both copies of the website live) and `claude/site-orgo` (repairs to the picture of the SN2 reaction). Without the last one, `node site/tools/hero.mjs` fails one of its 43 checks: on a narrow phone two names cover some of the drawing.
 - Two sentences in `site/index.html` stop being true once the hosted server gives lessons on own notes: "It needs at least 3 from 2 sites, or it makes no lesson." (own notes need 2 web pages) and "Every written part links to the pages it came from." (a page of somebody's notes has no link). `site/tools/check.mjs` holds the first.
 - The history of `claude/release-next` holds about 170 MB of test pictures that are no longer in the folder. Merged as it is, every clone gets them for good. To keep them out, merge it as one commit, then delete the branches that hold them.
 
@@ -137,13 +136,13 @@ The website isn't ready for lessons with this page. With all five made again, 11
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
-- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. Apart from the three above and `claude/rh-scene-stock` (3D pictures that a lesson takes by name, still in work), they hold working notes and unfinished tries. The merged ones can be deleted once 0.6.0 is out.
+- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. Apart from `claude/rh-scene-stock` (3D pictures that a lesson takes by name, still in work), they hold working notes and unfinished tries. The merged ones can be deleted once 0.6.0 is out.
 - The icon in `assets/`, which the desktop bundle and the README show, is still the E of the first version. The website's is an open book.
 - For the owner to decide: a name that can be found ("learn" can't), and how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 
 ## Good to know
 
-- **Python.** The page starts it in a module worker, else in a classic one. In a frame with an origin of its own, as in a sandbox, only the classic one starts. Playwright sees a worker's requests but can't answer them reliably, so `page-tests/python.js` serves Python from a local server and sets `globalThis.__PYTHON_BASE__`, which only tests use.
+- **Python.** The page starts it in a module worker, else in a classic one. Where neither starts, the student's guess is checked in the chat. In a frame with an origin of its own, as in a sandbox, only the classic one starts. Playwright sees a worker's requests but can't answer them reliably, so `page-tests/python.js` serves Python from a local server and sets `globalThis.__PYTHON_BASE__`, which only tests use.
 - **Scrolling.** The chat may still be growing the frame when the page scrolls, which undoes the scroll. `inView` in `src/page/lesson.js` scrolls again after that: use it for whatever comes into view after the content grew.
 - **A refusal costs a whole lesson sent again.** Prefer a remark in `teach`'s reply to a new reason to refuse.
 - **Wikimedia Commons** limits requests by address and answers 429 when there are too many. A call waits that out once, if it fits into its 45 seconds. Otherwise a photo named by its file is shown with a link to its credit, and one that was searched for is left out.
