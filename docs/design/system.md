@@ -672,6 +672,9 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   (secondary, compact) at the top left, Esc, or a press on the same part again or beside it leads back to the side the
   student was on; the next step and Back go back first, and then begin. The switch is away meanwhile. In the whole
   lesson Esc leads back in the picture the keyboard is in, else in the one where the student went near a part last.
+- **Settings or Contents in the card's place** change nothing in it: the picture is as it was when the card is back, near a part
+  or on its way to the proof, and how the answer went is still not said. Going on to another step before the proof does
+  settle the answer, as it was given; the picture is at its proof when the student is back.
 - **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
   that moved 5px is none: it was for the page. Nor is the second of two within 300ms in one place: what it meets has only
   just come up under the hand. A finger's press counts where the finger was, even if the browser gives it to a button beside

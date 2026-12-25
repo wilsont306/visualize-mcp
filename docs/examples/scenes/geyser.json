@@ -3,7 +3,7 @@
   "id": "geyser",
   "caption": "A geyser, cut through the ground.",
   "simplified": "Real tubes are crooked and can be more than 20 m deep.",
-  "guess": {"q": "Bubbles push a little water out of {tube}. What does {low}, hotter than 100 °C, do then?", "options": ["It cools down slowly", "It turns to steam at once", "Nothing: it stays liquid"], "answer": 1, "because": "Only the weight of the water above kept it liquid. With less weight on it, it is far too hot and all turns to steam.", "after": 2},
+  "guess": {"q": "Bubbles push a little water out of {tube}. What does {low}, hotter than 100 °C, do then?", "options": ["It cools down slowly", "It turns to steam at once", "Nothing: it stays liquid"], "answer": 1, "because": "Only the weight of the water above kept it liquid. With less weight on it, it is far too hot to stay water and bursts into steam.", "after": 2},
   "parts": [
     {"id": "rock", "name": "Rock", "about": "Rain and melted snow sink down through its cracks.", "shape": "box", "at": [0, -7], "size": [20, 14], "tone": "grey"},
     {"id": "heat", "name": "Hot rock", "about": "Magma far below heats it, and it heats the water.", "in": "rock", "shape": "box", "at": [0, -12.5], "size": [20, 3], "tone": "red"},
