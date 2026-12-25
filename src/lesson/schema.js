@@ -267,6 +267,8 @@ const block = z.discriminatedUnion('type', [
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
+// The types that take no "sources", for the reply that says where to name a part of the student's own material.
+export const UNCITED = block.options.filter((o) => !('sources' in o.shape)).map((o) => o.shape.type.value);
 
 export const lessonSchema = z.strictObject({
   topic: text(LIMITS.title).describe('What the lesson teaches, as a title'),

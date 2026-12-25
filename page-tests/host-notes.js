@@ -68,24 +68,42 @@ for (const place of PLACES) test(`${place[2]}: each step says which part of thei
   });
 });
 
-test('several things of theirs go by their own names, together or with no web page beside them', { timeout: 120000 }, async () => {
+test('several things of theirs go by their own names, each page once, together or with no web page beside them', { timeout: 120000 }, async () => {
   const { args, result } = results['photosynthesis-notes'];
   const { brief } = result.structuredContent;
   const [note] = result.structuredContent.lesson.blocks;
-  const theirs = [['notes', 'page 1'], ['slides', 'slides 4 to 6'], ['slides', 'slide 9'], ['chapter', 'Chapter 4, page 80'], ['worksheet', 'question 2']].map(([type, part], i) => ({ id: i + 1, title: `Part ${i + 1}`, type, part, note: 'What it says.' }));
-  const lesson = { ...result.structuredContent.lesson, blocks: [[2, 3], [1, 2, 3, 7], [4, 1], [6, 5, 7]].map((sources, i) => ({ ...note, id: `n${i}`, sources })) };
-  results.several = { args: { ...args, lesson }, result: { ...result, structuredContent: { ...result.structuredContent, brief: { ...brief, sources: [...theirs, ...brief.sources.slice(5)] }, lesson } } };
-  await lessonIn([717, 'light'], 'several', async ({ frame }) => {
+  // 8 to 11 are headings of two pages that others are from too; 12 is written in capitals, 13 is called what it is about.
+  const theirs = [[1, 'notes', 'page 1'], [2, 'slides', 'slides 4 to 6'], [3, 'slides', 'Slide 9'], [4, 'chapter', 'Chapter 4, page 80'], [5, 'worksheet', 'question 2'], [8, 'notes', 'page 1'], [9, 'notes', 'page 2'], [10, 'notes', 'page 2'], [11, 'slides', 'slide 9'], [12, 'notes', 'NOTES p. 4'], [13, 'notes', 'Strong and weak', 'Strong and weak']]
+    .map(([id, type, part, title = `Part ${id}`]) => ({ id, title, type, part, note: 'What it says.' }));
+  const web = brief.sources.slice(5);
+  assert.deepEqual(web.map((s) => s.id), [6, 7]);
+  const SAID = [
+    [[2, 3], 'Your slides 4 to 6 and slide 9'],
+    [[1, 2, 3, 7], 'Your notes, page 1 · Your slides 4 to 6 and slide 9 · Source 7'],
+    [[4, 1], 'Your chapter 4, page 80 · Your notes, page 1'],
+    [[6, 5, 7], 'Your worksheet, question 2 · Sources 6, 7'],
+    // Two headings of one page, of two pages, and a slide that two sources are from.
+    [[1, 8, 7], 'Your notes, page 1 · Source 7'],
+    [[1, 8, 9, 10, 6, 7], 'Your notes, page 1 and page 2 · Sources 6, 7'],
+    [[3, 11], 'Your slide 9'],
+    [[12], 'Your notes p. 4'],
+    // An id given twice.
+    [[13, 13, 6, 6], 'Your notes, Strong and weak · Source 6'],
+  ];
+  const lesson = { ...result.structuredContent.lesson, blocks: SAID.map(([sources], i) => ({ ...note, id: `n${i}`, sources })) };
+  results.several = { args: { ...args, lesson }, result: { ...result, structuredContent: { ...result.structuredContent, brief: { ...brief, sources: [...theirs, ...web] }, lesson } } };
+  await lessonIn([717, 'light'], 'several', async ({ tab, frame, seen }) => {
     await press(frame);
-    for (const [id, said] of [
-      ['n0', 'Your slides 4 to 6 and slide 9'],
-      ['n1', 'Your notes, page 1 · Your slides 4 to 6 and slide 9 · Source 7'],
-      ['n2', 'Your chapter 4, page 80 · Your notes, page 1'],
-      ['n3', 'Your worksheet, question 2 · Sources 6, 7'],
-    ]) {
-      await goTo(frame, id);
-      assert.equal((await line(frame))[0][0], said);
+    for (const [i, [ids, said]] of SAID.entries()) {
+      await goTo(frame, `n${i}`);
+      assert.equal((await line(frame))[0][0], said, `sources ${ids.join(', ')}`);
     }
+    // The recap has a row for each source, so two of one page are told apart by what they are about.
+    await goTo(frame, 'recap');
+    await now(frame).locator('.srcs summary').click();
+    await fitted(tab, frame, seen);
+    const rows = await now(frame).locator('#sources li').evaluateAll((all) => all.map((li) => [li.value, li.innerText.split('\n')[0]]));
+    assert.deepEqual(rows.filter(([id]) => [1, 8, 12, 13].includes(id)), [[1, 'Your notes, page 1 · Part 1'], [8, 'Your notes, page 1 · Part 8'], [12, 'Your notes p. 4 · Part 12'], [13, 'Your notes, Strong and weak']]);
   });
 });
 

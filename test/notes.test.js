@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { KINDS, OWN_TYPES, PLAN, SOURCE_TYPES, checkBrief, isOwn, ownName } from '../src/research/brief.js';
+import { BLOCK_TYPES } from '../src/lesson/check.js';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore, localStore } from '../src/store.js';
 import { kvStore } from '../src/kv-store.js';
@@ -13,7 +14,7 @@ import { kvStore } from '../src/kv-store.js';
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const LEAF = JSON.parse(await read('../docs/examples/photosynthesis-notes.json')); // from a page of lecture notes
 const PAGE = await read('../docs/examples/photosynthesis-notes.txt');
-const QUICK = JSON.parse(await read('../docs/examples/quicksort.json')); // from the web alone
+const [QUICK, BALI, PYTHON] = await Promise.all(['quicksort', 'balisong-y2k', 'python-basics'].map(async (name) => JSON.parse(await read(`../docs/examples/${name}.json`)))); // from the web alone
 const FORMAT = await read('../docs/lesson-format.md');
 const copy = (x) => structuredClone(x);
 const changed = (from, change) => {
@@ -140,6 +141,27 @@ test('a part goes by what it is and where in it, and has the word for it once', 
     ['chapter', ['chapter 4, page 80'], 'chapter 4, page 80'],
     ['worksheet', ['question 2'], 'worksheet, question 2'],
     ['file', ['filename.pdf, page 2'], 'file, filename.pdf, page 2'],
+    // Capitals: the whole of that word is made small, in each place, and nothing else is.
+    ['notes', ['NOTES p. 4'], 'notes p. 4'],
+    ['notes', ['Notes from Tuesday, page 2'], 'notes from Tuesday, page 2'],
+    ['slides', ['Slide 4', 'SLIDES 9 to 12'], 'slide 4 and slides 9 to 12'],
+    ['slides', ['page 2', 'Slide 9'], 'slides, page 2 and slide 9'],
+    // A place written as the page shows it, "Your" and all, comes out the same.
+    ['notes', ['Your notes, page 1', 'page 2'], 'notes, page 1 and page 2'],
+    ['slides', ['your slides 4 to 6'], 'slides 4 to 6'],
+    ['worksheet', ['Worksheet, question 1', 'Worksheet, question 2'], 'worksheet, question 1 and question 2'],
+    ['notes', ['Notes'], 'notes'],
+  ]) assert.equal(ownName(type, parts), name);
+});
+
+test('a page that several sources are from is named once', () => {
+  for (const [type, parts, name] of [
+    ['notes', ['page 1', 'page 1'], 'notes, page 1'],
+    ['notes', ['page 1', 'page 1', 'page 2', 'page 2'], 'notes, page 1 and page 2'],
+    ['notes', ['page 2', 'page 1', 'page 2'], 'notes, page 2 and page 1'],
+    ['notes', ['page 1', 'Page 1 ', 'NOTES, page 1'], 'notes, page 1'],
+    ['slides', ['Slide 9', 'slide 9', 'SLIDE 9'], 'slide 9'],
+    ['slides', ['Lecture 7, slide 4', 'Lecture 8, slide 4', 'lecture 7, slide 4'], 'slides, Lecture 7, slide 4 and Lecture 8, slide 4'], // of two files
   ]) assert.equal(ownName(type, parts), name);
 });
 
@@ -188,12 +210,34 @@ test('with material the plan is for a lesson on exactly that: its parts, order a
   assert.equal((await call('research_plan', { topic: 'x', kind: 'concept', material: 'homework' })).refused, true, 'only the names it has');
 });
 
+test('with less than 8 minutes the plan for their material asks for one part of it all through, else for all of it', async () => {
+  const WHOLE = /Cover all of it, in its order and its terms, /;
+  const PART = /^3\. Take one part of it: the one they ask about, else the first that stands on its own\. Keep to its order and its terms, with examples and questions at its level, and what it says the exam asks\. Say which part it is, and offer the rest\.$/m;
+  for (const kind of KINDS) for (const material of ['notes', 'worksheet']) {
+    for (const minutes of [1, 5, 7]) {
+      const text = await plan({ kind, material, minutes });
+      assert.match(text, new RegExp(`^They have ${minutes} minutes?: research and teach one small part of it, `, 'm'));
+      assert.match(text, PART, `${kind}, ${minutes}`);
+      assert.doesNotMatch(text, /all of it, in|more than one lesson/, `${kind}, ${minutes}`);
+    }
+    for (const minutes of [undefined, 8, 14, 45]) {
+      const text = await plan({ kind, material, ...(minutes ? { minutes } : {}) });
+      assert.match(text, WHOLE, `${kind}, ${minutes}`);
+      assert.doesNotMatch(text, /one small part|one part of it/, `${kind}, ${minutes}`);
+    }
+  }
+  // All else in the plan is the same, whatever the time: what to read, check, put right and leave out.
+  const [few, usual] = [await plan({ material: 'notes', minutes: 5 }), await plan({ material: 'notes' })].map((t) => t.split('\n').filter((l) => /^\d/.test(l)));
+  assert.deepEqual(few.filter((l) => !usual.includes(l)), few.slice(2, 3));
+  assert.equal(few.length, usual.length);
+});
+
 test('without material the plan has none of this', async () => {
   for (const kind of KINDS) {
     const text = await plan({ kind });
     assert.match(text, new RegExp(`^Research plan for "x" \\(${kind}\\)\\.$`, 'm'));
     for (const line of [...PLAN.common, ...PLAN[kind]]) assert.ok(text.includes(line), line);
-    for (const line of PLAN.own) assert.ok(!text.includes(line), line);
+    for (const line of [...PLAN.own(false), ...PLAN.own(true)]) assert.ok(!text.includes(line), line);
     assert.match(text, /cite only pages you found in this conversation\./);
   }
 });
@@ -227,7 +271,7 @@ test('the reply to save_research counts what is theirs, says how the page names 
   const { text } = await saved(LEAF.research);
   const lines = text.split('\n');
   assert.match(lines[0], /"Photosynthesis: the two stages" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
-  assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\.$/m);
+  assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\. /m);
   assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed on it, make most blocks quiz and practice, .*If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
   const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it \("Your notes say …, but …"\), citing both the part and the web page:$/.test(l));
   assert.match(lines[at + 1], /^- The notes say the oxygen comes from the CO₂\. It comes from the water/);
@@ -242,6 +286,32 @@ test('the reply to save_research counts what is theirs, says how the page names 
   assert.match(mixed.text, /4 parts of their notes and slides, 3 web pages/);
   const says = await saved(changed(LEAF.research, (b) => b.sources.filter(isOwn).forEach((s) => (s.type = 'chapter'))));
   assert.match(says.text, /\("Your chapter says …, but …"\)/);
+  // Of two kinds, the one that has it wrong.
+  const slides = await saved(changed(LEAF.research, (b) => Object.assign(b.sources.find((s) => s.id === b.corrections[0].sources[0]), { type: 'slides', part: 'slide 4' })));
+  assert.match(slides.text, /as "Your notes, Big picture": [\s\S]*\("Your slides say …, but …"\)/);
+});
+
+test('what that reply asks for, teach takes: it names the blocks that take no sources, and has the block before one say where it is from', async () => {
+  // The three older examples, which have a block of every kind between them, each led here by slides of the student's.
+  const seen = new Set();
+  for (const { research, lesson } of [QUICK, BALI, PYTHON]) {
+    const { text, data } = await saved(changed(research, (b) => {
+      b.sources.push({ id: 90, title: 'What the class did', type: 'slides', part: 'slides 2 to 5', note: 'The idea.' });
+      for (const f of [...b.facts, ...(b.steps ?? [])]) f.sources.push(90);
+    }));
+    const [, named] = text.match(/^The page shows a part of their slides as "Your slides 2 to 5": .*, a diagram too\. A block of type (.+) takes no "sources": the block before it says which part it shows, and cites that part\.$/m) ?? [];
+    assert.ok(named, text);
+    const none = named.split(/, | or /);
+    const teach = (cites) => call('teach', { research: data.research, lesson: changed(lesson, (l) => l.blocks.filter((b) => cites(b.type)).forEach((b) => (b.sources = [90]))) });
+    const all = await teach((type) => !none.includes(type));
+    assert.equal(all.refused, false, all.text);
+    assert.doesNotMatch(all.text, /No block cites/);
+    for (const type of new Set(lesson.blocks.map((b) => b.type))) {
+      seen.add(type);
+      assert.equal((await teach((t) => t === type)).refused, none.includes(type), type);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [...BLOCK_TYPES].sort());
 });
 
 test('it says in one line what is kept of their material: only this research, how long and where', async () => {
@@ -276,7 +346,7 @@ test('the reply to teach names the parts no block cites and what no block puts r
   const teach = async (change) => (await call('teach', { research: data.research, lesson: changed(LEAF.lesson, change) })).text;
   // Their notes on the first stage, and the page that corrects them, cited in no one block any more.
   const text = await teach((l) => l.blocks.forEach((b) => (b.sources = b.id === 'big' ? [1, 7] : b.sources.filter((s) => s !== 2 && s !== 4))));
-  assert.match(text, /^No block cites their notes, Light reactions; their notes, Exam\. If the lesson leaves that out, say so in the chat, and offer it as the next one\.$/m);
+  assert.match(text, /^No block cites their notes, Light reactions \("The first stage"\); their notes, Exam \("What the exam asks"\)\. If the lesson leaves that out, say so in the chat, and offer it as the next one\.$/m);
   const lines = text.split('\n');
   const at = lines.indexOf('No block cites both the part and the web page of these, so tell the student in the chat:');
   assert.match(lines[at + 1], /^- The notes say the oxygen comes from the CO₂\./);
@@ -285,6 +355,23 @@ test('the reply to teach names the parts no block cites and what no block puts r
   const apart = await teach((l) => l.blocks.forEach((b) => (b.sources = b.id === 'big' ? [1, 7] : b.sources.filter((s) => s !== 7))));
   assert.doesNotMatch(apart, /^No block cites their notes/m);
   assert.match(apart, /^No block cites both the part and the web page of these, .*\n- The notes say the oxygen comes from the CO₂\./m);
+});
+
+test('where several sources are from one page, the reply to teach says which of them no block cites', async () => {
+  // The page of notes as a photo of it would be taken in: a source for each heading, all of them on page 1.
+  const { data } = await saved(changed(LEAF.research, (b) => {
+    b.sources.filter(isOwn).forEach((s) => (s.part = 'page 1'));
+    b.sources.find((s) => s.id === 3).title = `The second stage, ${'and what goes on in it, '.repeat(5)}`.trim();
+  }));
+  const left = async (...ids) => {
+    const { refused, text } = await call('teach', { research: data.research, lesson: changed(LEAF.lesson, (l) => l.blocks.forEach((b) => (b.sources = b.sources.filter((id) => !ids.includes(id))))) });
+    assert.equal(refused, false, text);
+    return text.match(/^No block cites (.*?)\. If the lesson leaves that out/m)?.[1];
+  };
+  assert.equal(await left(), undefined);
+  assert.equal(await left(4), 'their notes, page 1 ("What the exam asks")');
+  assert.equal(await left(2, 4), 'their notes, page 1 ("The first stage"); their notes, page 1 ("What the exam asks")');
+  assert.match(await left(3), /^their notes, page 1 \("The second stage, and what goes on in it, [^"]{1,45}…"\)$/); // a long one is cut
 });
 
 test('for a sheet of questions the tools teach what it needs, refuse its own ones on the page, and leave the sheet to the student', async () => {

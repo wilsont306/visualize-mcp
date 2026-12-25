@@ -1714,11 +1714,11 @@ export function start() {
   const yours = (type, parts) => `Your ${ownName(type, parts)}`;
   // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on: "Sources 1, 4",
   // each number a link with the source's title as its tooltip. What the student gave comes first, in words and with no
-  // link: "Your notes, page 3 · Source 4".
+  // link, each page once: "Your notes, page 3 · Source 4".
   const cited = (id) => (sourceOf(id) ? Object.assign(sourceLink(sourceOf(id), String(id)), { title: plain(sourceOf(id).title) }) : String(id));
   function cites(ids) {
     const own = ids.map(sourceOf).filter(isYours);
-    const web = ids.filter((id) => !isYours(sourceOf(id)));
+    const web = [...new Set(ids)].filter((id) => !isYours(sourceOf(id)));
     const parts = [...new Set(own.map((s) => s.type))].map((type) => [yours(type, own.filter((s) => s.type === type).map((s) => s.part))]);
     if (web.length) parts.push([web.length > 1 ? 'Sources ' : 'Source ', ...web.flatMap((id, k) => [k ? ', ' : '', cited(id)])]);
     return el('p', { className: 'cites' }, ...parts.flatMap((part, k) => (k ? [' · ', ...part] : part)));
@@ -2153,8 +2153,9 @@ export function start() {
           'ol',
           { id: 'sources' },
           ...brief.sources.map((s) => {
+            // A part may be called what it is about ("Strong and weak"): then its name has said it.
             const named = isYours(s)
-              ? [yours(s.type, [s.part]), ' · ', rich(s.title)]
+              ? [yours(s.type, [s.part]), ...(s.title.toLowerCase() === s.part.toLowerCase() ? [] : [' · ', rich(s.title)])]
               : [sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`)];
             return el('li', { id: `source-${s.id}`, value: s.id }, ...named, s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, rich(s.note)) : null);
           }),

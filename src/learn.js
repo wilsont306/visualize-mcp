@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
-import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
+import { lessonSchema, briefSchema, problemsSchema, sources, text, UNCITED } from './lesson/schema.js';
 import { checkBrief, isOwn, ownName, KINDS, OWN_TYPES, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -47,7 +47,7 @@ function ownNotes(brief, lesson, { practice }) {
   const left = practice ? [] : sources.filter((s) => own.has(s.id) && !lesson.blocks.some((b) => cites(b, [s.id])));
   const unsaid = practice ? [] : corrections.filter((c) => !lesson.blocks.some((b) => says(b, c.sources)));
   return [
-    ...(left.length ? [`No block cites ${left.map((s) => `their ${ownName(s.type, [s.part])}`).join('; ')}. If the lesson leaves that out, say so in the chat, and offer it as the next one.`] : []),
+    ...(left.length ? [`No block cites ${left.map((s) => `their ${ownName(s.type, [s.part])} ("${cut(s.title, 80)}")`).join('; ')}. If the lesson leaves that out, say so in the chat, and offer it as the next one.`] : []),
     ...(unsaid.length ? ['No block cites both the part and the web page of these, so tell the student in the chat:', ...unsaid.map((c) => `- ${cut(c.text, 160)}`)] : []),
     ...(examples.some((e) => own.has(e.source)) ? ['When they want to go through their own questions, do it in the chat, one at a time: they try first, then you say what is right and where it goes wrong, and show the way on one like it. Never write out finished answers to a sheet they hand in, even when they ask.'] : []),
   ];
@@ -185,7 +185,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const isSkill = kind === 'skill';
     // Their material stands in for the search and the facts it finds (the first two lines), and for what the kind needs but
     // the safety advice (a skill's last line).
-    const steps = material ? [...PLAN.own, ...PLAN.common.slice(2), ...(isSkill ? PLAN.skill.slice(-1) : [])] : [...PLAN.common, ...PLAN[kind]];
+    const steps = material ? [...PLAN.own(few), ...PLAN.common.slice(2), ...(isSkill ? PLAN.skill.slice(-1) : [])] : [...PLAN.common, ...PLAN[kind]];
     const lines = [
       `Research plan for "${topic}" (${kind})${material ? `, from the student's own ${material}` : ''}.`,
       FIRST_WORDS,
@@ -243,6 +243,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const { sources, misconceptions, corrections = [], prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
     const own = sources.filter(isOwn);
     const theirs = `their ${[...new Set(own.map((s) => s.type))].join(' and ')}`;
+    const wrong = own.find((s) => corrections.some((c) => c.sources.includes(s.id)))?.type; // what they have that gets something wrong
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${own.length ? `${plural(own.length, 'part')} of ${theirs}, ${sources.length - own.length} web pages` : `${brief.sources.length} sources`}, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
@@ -260,11 +261,11 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       ...(own.length
         ? [
-            `The page shows a part of ${theirs} as "Your ${ownName(own[0].type, [own[0].part])}": cite it in each block that teaches from it or gets them ready for its questions, a diagram too.`,
+            `The page shows a part of ${theirs} as "Your ${ownName(own[0].type, [own[0].part])}": cite it in each block that teaches from it or gets them ready for its questions, a diagram too. A block of type ${UNCITED.slice(0, -1).join(', ')} or ${UNCITED.at(-1)} takes no "sources": the block before it says which part it shows, and cites that part.`,
             'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
-      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it ("Your ${own[0].type} ${/s$/.test(own[0].type) ? 'say' : 'says'} …, but …"), citing both the part and the web page:`, ...corrections.map((c) => `- ${cut(c.text, 160)}`)] : []),
+      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), citing both the part and the web page:`, ...corrections.map((c) => `- ${cut(c.text, 160)}`)] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
       ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
