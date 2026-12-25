@@ -34,7 +34,7 @@
             null,
             "They do meet by chance. But bumping into someone is not yet a swap. What does hydroxide run into on the bromine’s side, and what on the other?"
           ],
-          "because": "The bromine stands in the doorway on its side. It is rich in electrons, tiny specks that push each other away, and so is hydroxide. Behind the carbon the way is open. There hydroxide grabs on with two electrons: a bond. A carbon can hold only four, so the bromine must let go. In class you will hear: the nucleophile (HO⁻) makes a backside attack, and the leaving group (Br) goes.",
+          "because": "The bromine stands in the doorway on its side. It is rich in electrons, tiny specks that push each other away, and so is hydroxide. Behind the carbon the way is open. There hydroxide grabs on with two electrons: a bond. A carbon can hold only four bonds, so the bromine must let go. In class you will hear: the nucleophile (HO⁻) makes a backside attack, and the leaving group (Br) goes.",
           "hint": "Picture the carbon in the middle and the bromine at its right. Send hydroxide in from the right, then from the left. What is in its way?",
           "again": {
             "q": "Three hydrogens and an iodine (I) sit on a carbon. The iodine points straight up. A sulfur group, CH₃S⁻, takes its place in an SN2 reaction. What would you see?",
@@ -314,7 +314,7 @@
       "keyframes": [
         {
           "t": 0,
-          "caption": "The carbon in the middle can hold four hands. All four are taken. Now hydroxide comes from the left with a pair of electrons (the orange stick) and wants in. Press Play: as it grabs on, the bromine lets go (the brown stick).",
+          "caption": "The carbon’s four bonds are like four hands, all taken. Now hydroxide comes from the left with two electrons (the orange stick). Press Play: as it grabs on, the bromine lets go (the brown stick).",
           "joints": {
             "ethyl": -19.471,
             "hydrogen": -22.208,
@@ -332,7 +332,7 @@
         },
         {
           "t": 3,
-          "caption": "Halfway. Hydroxide half holds on, the bromine has half let go. The three others stand in one flat ring, like the spokes of a wheel. Books call this moment the transition state. A real molecule never stops here.",
+          "caption": "Halfway. Hydroxide half holds on, the bromine has half let go. The three others lie flat, like the spokes of a wheel. Books call this moment the transition state. A real molecule never stops here.",
           "joints": {
             "ethyl": 0,
             "hydrogen": 0,
@@ -354,7 +354,7 @@
         },
         {
           "t": 12,
-          "caption": "After. Hydroxide holds on: the new bond is whole. The bromine leaves as bromide, Br⁻, and takes both electrons of the old bond along. Now drag the model to the right, look over hydroxide’s shoulder, and play it again.",
+          "caption": "After. Hydroxide holds on: the new bond is whole. The bromine leaves as bromide, Br⁻, with both electrons of the old bond. Now drag the model to the right, look over hydroxide’s shoulder, and play it again.",
           "joints": {
             "ethyl": 19.471,
             "hydrogen": 22.208,
@@ -1306,7 +1306,7 @@
       ],
       "title": "The same swap on paper",
       "summary": "Follow the two curved arrows",
-      "text": "A curved arrow shows two electrons on the move, never an atom. One pair of HO⁻ (the two dots) becomes the new bond. The old bond’s pair leaves with the bromine. The molecule is now like a glove pulled inside out: it fits the other hand. Books call the two hands S and R: (S)-2-bromobutane gives (R)-2-butanol. (In a real flask hydroxide mostly pulls off a hydrogen instead.)",
+      "text": "A curved arrow shows two electrons on the move, never an atom. One pair of HO⁻ (the two dots) becomes the new bond. The old bond’s pair leaves with the bromine. The molecule is now like a glove pulled inside out: it fits the other hand. Books call the two kinds of glove S and R: (S)-2-bromobutane gives (R)-2-butanol. (In a real flask hydroxide mostly pulls off a hydrogen instead.)",
       "sources": [
         1,
         5,
@@ -1338,7 +1338,7 @@
             "It may well be enough to use up all the CH₃Br in the end. But this is about how fast. How often does a CH₃Br meet a hydroxide now?",
             null
           ],
-          "because": "With twice as many people in a room, you bump into someone twice as often. So twice the hydroxide means twice the meetings and twice the swaps. Twice the CH₃Br doubles the speed as well. Both take part in the one step that is measured: the 2 in SN2. (S is for substitution, a swap. N is for nucleophilic: rich in electrons and looking for a nucleus, the core of an atom.)",
+          "because": "Put twice as many cats in a park, and each dog meets a cat twice as often. So twice the hydroxide means twice the swaps. Twice the CH₃Br doubles them too, just as twice the dogs would. Both take part in the one step that is measured: the 2 in SN2. (S is for substitution, a swap. N is for nucleophilic: rich in electrons and looking for a nucleus, an atom’s core.)",
           "hint": "A swap starts when the two meet. What happens to the number of meetings each second?",
           "again": {
             "q": "CH₃Br and hydroxide react in a flask, in one single step. Now you put in twice as much of both, all else the same. How fast does it go?",
@@ -1351,7 +1351,7 @@
             "why": [
               "There is twice as much of everything. But how often do the two meet? Double one first, then the other.",
               null,
-              "The mix is the same. But the room is more crowded now. How often do the two meet?"
+              "The mix is the same. But the park is more crowded now. How often do the two meet?"
             ],
             "because": "Twice the hydroxide doubles the meetings. Twice the CH₃Br doubles them once more. 2 × 2 = 4."
           }
@@ -1366,7 +1366,7 @@
             "speed-methyl",
             "speed-secondary"
           ],
-          "because": "The newcomer has to reach the carbon itself, like a door behind a crowd. Every CH₃ in place of an H hides more of it. One makes the swap 50 times slower, two 80 times slower again. With three the way is shut."
+          "because": "The newcomer has to reach the carbon itself, a door behind a crowd. Every CH₃ in place of an H hides more of it. One makes the swap 50 times slower, two 80 times slower again. With three the way is shut."
         }
       ],
       "sources": [
@@ -3156,7 +3156,7 @@
             "That comes out if you carry only HO across and hold the rest still. But here the whole molecule turns. When a friend turns half round, what do you see of them?",
             "HO and C₂H₅ lie flat on the page and stay flat. But H and CH₃ stuck out of it. Where does your nose point after half a turn?"
           ],
-          "because": "Turn half round, and your nose points the other way. So half a turn swaps wedge and dashes. That gives two right ways to draw what comes out: mirror the drawing, or put the new group in the old place and swap wedge and dashes. Do one of the two. Do both, and it is the glove for the wrong hand. (If the bromine itself is on a wedge, the second way puts the new group on the dashes.)",
+          "because": "Turn half round, and your nose points the other way. So half a turn swaps wedge and dashes. That gives two right ways to draw it: mirror the drawing, or put the new group in the old place and swap wedge and dashes. Do both, and it is the glove for the wrong hand. (If the bromine itself is on a wedge, the second way puts the new group on the dashes.)",
           "hint": "Hold up your right hand with the palm towards you. Turn it round like a page. Which side do you see now?",
           "again": {
             "q": "A molecule is drawn with Cl at the left, C₂H₅ on the wedge and H on the dashes. You turn it half round like a page, so that you see its back. Now Cl is at the right. Which group points at you?",
@@ -4250,7 +4250,7 @@
       ],
       "title": "Two drawings, one molecule",
       "summary": "Compare the middle and the right",
-      "text": "Middle and right are the same glove, S, seen from two sides. The one at the left was R. (The letters are worked out anew each time. The rule is that the molecule flips.) The newcomer, N₃⁻, is called azide. Chemists do use it for such swaps, but leave it on paper: small azides can explode. Your own cells use SN2 too, at an open carbon: one of their enzymes hands CH₃ groups to RNA this way.",
+      "text": "Middle and right are the same glove, S, from two sides. The one at the left was R. (The letters are worked out anew each time. The rule is the flip.) The newcomer, N₃⁻, is azide. Chemists do use it for such swaps, but leave it on paper: small azides can explode. Your cells use SN2 too, at an open carbon: an enzyme, a tiny tool, hands CH₃ groups to RNA, a copy of a gene.",
       "sources": [
         1,
         6,

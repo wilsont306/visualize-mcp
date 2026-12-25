@@ -38,12 +38,12 @@
           ],
           "answer": 2,
           "why": [
-            "A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, like a parcel, and each step takes its time.",
+            "A cell is tiny, so a quick trip sounds right. But the protein has to be built, folded, carried and packed, and each step takes its time.",
             "Building one can be that quick. But then it still has to be folded, carried on, finished and packed.",
             null,
             "It is slow for such a small place. But scientists marked new proteins and followed them. The first ones were packed long before a day was over."
           ],
-          "because": "A new protein travels like a parcel. Building it can take about a minute. The rest of the time goes into folding, carrying, finishing and packing. In 1967 two scientists marked new proteins in cells of a guinea pig’s pancreas and followed them. The first were packed after about an hour.",
+          "because": "A new protein travels like a parcel. Building it can take about a minute. The rest is folding, carrying, finishing and packing. In 1967 two scientists marked new proteins in cells of a guinea pig’s pancreas and followed them. The first were packed after about an hour.",
           "hint": "Like a parcel, it passes several stops. At each one something is done to it.",
           "again": {
             "q": "You mark the new proteins in a pancreas cell and look again 20 minutes later. How many full vesicles hold marks?",
@@ -1132,7 +1132,7 @@
           "side": "below"
         }
       ],
-      "text": "The way out, from left to right, is like a parcel’s: built, carried, packed, and then left waiting at the door. What travels is a protein, a tiny tool (solid dots). Ribosomes, the small rings, build it and make the ER look rough. ER is short for endoplasmic reticulum. Vesicles are bags made of the same kind of skin as the cell’s own, the membrane. The striped ones are packed full."
+      "text": "The way out, from left to right, is like a parcel’s: built, carried, packed, then left at the door. What travels is a protein, a tiny tool (solid dots). Ribosomes, the small rings, build it and make the ER look rough. (ER is short for endoplasmic reticulum.) Vesicles are bags of the same skin as the cell’s own, the membrane. The striped ones are packed full."
     },
     {
       "type": "quiz",
@@ -1217,7 +1217,7 @@
             "ribosome6",
             "ribosome7"
           ],
-          "why": "Like a dot of paint on one batch of parcels, the mark lets you find it again. It is radioactive. Ribosomes on the rough ER are building the batch now."
+          "why": "Like a dot of paint on one batch of parcels, the radioactive mark lets you find it again. Ribosomes on the rough ER are building the batch now."
         },
         {
           "text": "By about 10 minutes many marks are in small vesicles.",
@@ -1240,7 +1240,7 @@
             "cargo3",
             "cargo4"
           ],
-          "mistake": "“The Golgi makes proteins.” It is a packing station: they arrive already built. It changes, sorts and packs them."
+          "mistake": "“The Golgi makes proteins.” They arrive already built. It is a packing station: it changes, sorts and packs them."
         },
         {
           "text": "After about an hour the first ones sit in full vesicles.",
@@ -1266,7 +1266,7 @@
             "out3",
             "out4"
           ],
-          "why": "A signal comes from the gut. The vesicles join the membrane, like small soap bubbles joining a big one, and open to the outside."
+          "why": "A signal comes from the gut. Like small soap bubbles joining a big one, the vesicles join the membrane and open to the outside."
         }
       ]
     },
@@ -1321,7 +1321,7 @@
               "There would be a pile if the way out of the ER were broken. Here every step works.",
               null
             ],
-            "because": "The cell packs its proteins and keeps them, like parcels in a storeroom. Without a meal the signal stays away. So the full vesicles wait near the exit."
+            "because": "The cell keeps its packed proteins, like parcels in a storeroom. Without a meal the signal stays away, so the full vesicles wait near the exit."
           }
         },
         {
@@ -1340,7 +1340,7 @@
             "The Golgi has no fault. It still sorts the proteins, packs them and sends them on.",
             null
           ],
-          "because": "When a door is stuck, parcels pile up right in front of it, because everyone before it goes on working. The cell is the same: the stops before the broken step still work. Yeast cells whose vesicles can’t join the membrane get crammed with vesicles. So find the pile, then suspect the step after it.",
+          "because": "When a door is stuck, parcels pile up in front of it. In a cell too, the stops before the broken step still work. Yeast cells whose vesicles can’t join the membrane get crammed with vesicles. So find the pile, then suspect the step after it.",
           "hint": "Only the last step has a fault. How far can a new protein still get?",
           "again": {
             "q": "In other yeast cells the small vesicles leave the rough ER, but they can’t join the Golgi. Where do the new proteins pile up?",
@@ -1369,7 +1369,7 @@
             "cell-a",
             "cell-b"
           ],
-          "because": "Find the pile first. The step that should come right after it is the broken one. Nothing new reaches the stops beyond it."
+          "because": "Find the pile first. In these cells the step that should come right after it is the broken one. Nothing new reaches the stops beyond it."
         }
       ]
     },
@@ -2734,7 +2734,7 @@
             "The Golgi packed these vesicles, and they have left it. That step works.",
             "With a break there it would look just like this. But think of the time of day. Has anything told these vesicles to go?"
           ],
-          "because": "Parcels wait at a door until someone calls for them. Healthy pancreas cells store full vesicles until a meal sends the signal. Such a pile means a break only if nothing comes out even then.",
+          "because": "Healthy pancreas cells store full vesicles until a meal sends the signal, like parcels waiting to be called for. Such a pile means a break only if nothing comes out even then.",
           "hint": "What do full vesicles in the pancreas wait for?",
           "again": {
             "q": "An hour after lunch. The signal has come, and the pancreas cells next door have let proteins out. One cell got the signal too, but has let out nothing: not one of its full vesicles has opened. Which step has broken?",

@@ -1,14 +1,14 @@
 // Makes lesson.html again: sends brief.json through save_research and lesson.json through teach, over the local server,
 // and keeps the stand-alone page the server wrote. Prints everything the server says about the lesson.
 //   node make.mjs            with the tool in /home/user/visualize-mcp
-//   LEARN_REPO=/path node make.mjs   with another copy of it
+//   node make.mjs /path      with another copy of it (or LEARN_REPO=/path)
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const REPO = process.env.LEARN_REPO ?? '/home/user/visualize-mcp';
+const REPO = process.argv[2] ?? process.env.LEARN_REPO ?? '/home/user/visualize-mcp';
 const from = createRequire(join(REPO, 'package.json'));
 const lib = (name) => import(pathToFileURL(from.resolve(name)));
 const { Client } = await lib('@modelcontextprotocol/client');

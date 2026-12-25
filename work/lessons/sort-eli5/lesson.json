@@ -5,7 +5,7 @@
   "image": {
     "file": "IBM 077 Collator CHM.agr.jpg",
     "alt": "A grey machine in a museum. Behind clear plastic: belts, gears and wires. A motor hangs below, a stack of cards stands at the top right.",
-    "caption": "The IBM 077 of 1937 made one sorted stack of cards out of two. That is called merging. Holes stood for numbers and letters."
+    "caption": "The IBM 077 of 1937 made one sorted stack of cards out of two sorted ones. That is merging. Holes stood for numbers and letters."
   },
   "keyPoints": [
     "One number alone is always in order. Merge sort starts from single numbers and merges neighbours, round by round.",
@@ -45,7 +45,7 @@
             null,
             "Cutting is right. But look at the left half, `6 3 9 4`: it is as shuffled as before."
           ],
-          "because": "A queue of one person is always in order, and so is one number alone: nothing can be in the wrong place. So the single numbers are the first sorted parts. Merging joins them into longer parts, with the help of a second list. This is merge sort. Programmers call the list an array.",
+          "because": "A queue of one person is always in order, and so is one number alone. So the single numbers are the first sorted parts. Merging joins them into longer parts, with the help of a second list. This is merge sort. Programmers call the list an array.",
           "hint": "How short must a part be, so that it is in order whatever the numbers are?",
           "again": {
             "q": "Merge sort has cut the list `5 2 8 3` into four single numbers. Nothing has been compared yet. How many of the four parts are in order?",
@@ -110,7 +110,7 @@
           "why": [
             "You saw two of them. The first one is easy to miss: the 8 and the 2 were merged too, as two parts of one number each.",
             null,
-            "The 2 was compared 4 times, that is right. But two of these belong to one merge: there it met the 1 first, then the 7.",
+            "The 2 was compared 4 times. But two of these belong to one merge: there it met the 1 first, then the 7.",
             "7 is right for all the merges of the run. But in four of them the bar of the 2 was faded: it took no part."
           ],
           "hint": "Play step 2 once more. In every merge that the 2 goes through, it is copied back once.",
@@ -125,10 +125,10 @@
             ],
             "answer": 1,
             "why": [
-              "The 6 is merged with the 1 first, that is right. But then there are still two parts. What happens to them?",
+              "The 6 is merged with the 1 first. But then there are still two parts. What happens to them?",
               null,
               "3 is right for all the merges of this list. But one of them joins the 9 and the 4, without the 6.",
-              "There are 4 numbers, that is right. But a merge joins two parts. It is not there for one number alone."
+              "There are 4 numbers. But a merge joins two parts. It is not there for one number alone."
             ],
             "hint": "Write down the parts after each round: first four parts, then two, then one.",
             "because": "First the 6 is merged with the 1. Then `1 6` is merged with `4 9`, and the list is in order: `1 4 6 9`."
@@ -151,7 +151,7 @@
             "The list does end up like this, but that takes one round more."
           ],
           "hint": "Merge the first part with the second, and the third with the fourth. That is all one round does.",
-          "because": "Two queues, each in order of height, become one: the shorter of the two in front always goes first. Merging does this with numbers. When one part is empty, the rest of the other follows. So `3 8` and `2 6` become `2 3 6 8`.",
+          "because": "Two queues, each in order of height, become one: the shorter of the two in front always goes first. Numbers merge the same way. When one part is empty, the rest of the other follows. So `3 8` and `2 6` become `2 3 6 8`.",
           "again": {
             "q": "After round 1 a list has these sorted parts: `4 6`, `1 9`, `2 8` and `3 5`. What does it look like after round 2?",
             "options": [
@@ -187,7 +187,7 @@
             "Every number does go through the merging. But one round merges all the parts, not one number.",
             null
           ],
-          "because": "Every fold in a sheet of paper doubles the layers: 2, 4, 8. Every round doubles the sorted parts in the same way. After 3 rounds there are two of 8, and one more round merges them. So twice as many numbers need only one round more.",
+          "because": "Each fold makes paper twice as thick. Each round makes the sorted parts twice as long. After 3 rounds there are two of 8, and one more round merges them. So twice as many numbers need only one round more.",
           "again": {
             "q": "Merging a list of 64 names takes 6 rounds. How many rounds does a list of 32 names take?",
             "options": [
@@ -1489,7 +1489,7 @@
         },
         {
           "line": 5,
-          "text": "One round makes the parts twice as long, like folding paper: 2, 4, 8, 16 and so on. After ten rounds they are 1,024 numbers long, after ten more over a million."
+          "text": "One round makes the parts twice as long: 2, 4, 8, 16 and so on. After ten rounds they are 1,024 numbers long, after ten more over a million."
         }
       ]
     },
@@ -1517,13 +1517,13 @@
           ],
           "answer": 1,
           "why": [
-            "There is nothing to move, that is right. But Python does not know that yet. How can it find out?",
+            "There is nothing to move. But Python does not know that yet. How can it find out?",
             null,
             "That is what a shuffled list costs. This list has a very long sorted part, and Python looks for those first.",
             "There are about that many pairs. But even a shuffled list needs only about 20 million comparisons, because merging never compares most of the pairs."
           ],
           "hint": "What must Python do to find out that the list is in order?",
-          "because": "Walk along a queue once, look at each person and the one before, and you know if it is in order. Python does this with the numbers. It finds one sorted part and nothing to merge. Merging a shuffled list would cost about 20 million comparisons: at most one for each number in each of 20 rounds.",
+          "because": "Walk along a queue once, comparing each person with the one before, and you know if it is in order. Python does this with the numbers. It finds one sorted part and nothing to merge. Merging a shuffled list would cost about 20 million comparisons: at most one for each number in each of 20 rounds.",
           "again": {
             "q": "Python’s own sort looks for parts that are already in order and merges them. Now it gets a million numbers in random order. About how many times does it compare two numbers?",
             "options": [
@@ -1607,7 +1607,7 @@
           "answer": 3,
           "why": [
             "Every song has to be merged. But one round merges all the parts, not one song.",
-            "After round 1 there are 250 parts of two songs, that is right. But the question is how many rounds it takes until one part is left.",
+            "After round 1 there are 250 parts of two songs. But the question is how many rounds it takes until one part is left.",
             "The doubling is right. But 10 rounds are enough for 1,024 songs. Did you count the 1 as well? That is the start, before the first round.",
             null,
             "The doubling is right, and after 8 rounds the sorted parts are 256 songs long. But is that the whole playlist?"
@@ -1625,7 +1625,7 @@
             "answer": 2,
             "why": [
               "Every photo has to be merged. But one round merges all the parts, not one photo.",
-              "After round 1 there are 100 parts of two photos, that is right. But the question is how many rounds it takes until one part is left.",
+              "After round 1 there are 100 parts of two photos. But the question is how many rounds it takes until one part is left.",
               null,
               "The doubling is right, and after 7 rounds the sorted parts are 128 photos long. But are all the photos in one part then?"
             ],
