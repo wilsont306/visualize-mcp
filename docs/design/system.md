@@ -1,6 +1,6 @@
 # The lesson page's design system
 
-The owner picked this on 22 December 2026 from three directions drawn on the real page: **A, the doc**, with the filled
+This was picked on 22 December 2026 from three directions drawn on the real page: **A, the doc**, with the filled
 ✓ ✗ ? marks and the sticky foot of B, the player, and three styles in place of sixteen. The page is built to this file.
 A part that needs a value that is not here either changes, or the value is added here first.
 
@@ -158,7 +158,7 @@ documented values, which are also the fallbacks when a host sends none.
 - One meaning per colour: green fill means "go", never "correct" (correct is Claude's success colour, a different green);
   amber is only "not sure"; blue is only help; red only "not quite".
 - The page paints nothing. Inline, Claude's chat shows through; text must read on every ground Claude may put behind it:
-  light #FFFFFF, #FAF9F5, #F5F4ED; dark #141413, #262624, #30302E and the owner's #181818. The floors above hold on all of
+  light #FFFFFF, #FAF9F5, #F5F4ED; dark #141413, #262624, #30302E and #181818. The floors above hold on all of
   them.
 - A mode the chat is not in (Light or Dark, picked in Settings): Claude's variables are the chat's, so the page leaves
   them out, takes the documented values of the mode picked, and paints `--ds-surface` behind itself. It is the one time the
@@ -974,14 +974,14 @@ All use the card, the type and the spacing above, at most two short sentences an
 
 ## 6. Styles
 
-Three styles instead of sixteen (the owner: "Cut to 3 or 4"), picked from a visible row in Settings. Each is a set of
+Three styles instead of sixteen, picked from a visible row in Settings. Each is a set of
 tokens and nothing else.
 
 | Style | Feel | Sets |
 |---|---|---|
 | **Claude** (default everywhere, and always in the chat) | Claude's own look | nothing: Claude's variables |
 | **Paper** | a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the rail: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
-| **Bold** | "bold and clear" | edges 2px in `--ds-text` on the card, answers and outlined buttons; strong weight 700; card fill `--ds-surface` |
+| **Bold** | strong lines, easy to see | edges 2px in `--ds-text` on the card, answers and outlined buttons; strong weight 700; card fill `--ds-surface` |
 
 **What a style may set:** the page ground (none, a colour role, or one with the 24px squares, which stay outside the
 card), the card fill (none or one role), the edge weight (1 or 2px) and its role, and the strong weight (600 or 700).
@@ -1015,14 +1015,15 @@ versions of every screen).
 Where the directions, the judge and the fixes of this round pulled apart, this is what was decided and why.
 
 - **The names come out over the lesson, and nothing stands beside the card but the rail.** Until 25 December 2026 a list
-  with names and summaries was open beside the card from 1050px, and Contents opened in the card's place below that. The
-  owner asked for one rail at every width, with its names over the lesson when they are wanted, and the room for the card.
+  with names and summaries was open beside the card from 1050px, and Contents opened in the card's place below that. Now
+  there is one rail at every width, with its names over the lesson when they are wanted, and the card has the room.
 - **Later names are to be had while a question is open.** The judge suggested hiding them, since one could give an answer
-  away. The owner asked for titles and summaries of every step. The lesson's author is told instead that no name, summary
+  away. But the titles and summaries of every step are what lets a student go where they
+  want. The lesson's author is told instead that no name, summary
   or goal may answer a question. Only the Next line waits until the question is settled.
-- **How sure keeps three choices**, in the owner's words (Not sure, Think so, Sure).
+- **How sure keeps three choices** (Not sure, Think so, Sure).
 - **The recap keeps its text box.** Explaining in your own words is the most useful thing on that page.
-- **The rail keeps the number beside the mark**, since the owner asked for 1, 2, 3, 4 down the side.
+- **The rail keeps the number beside the mark**, so a step can be spoken of by its number.
 - **The card is 880px at most** (600 in the mock, 696 until the names left the side), so a picture has its words beside it,
   and the run's pseudocode, code and tables have room; lines of text are still held to about 69 characters.
 - **Playful is gone.** Its raised buttons need shadows of their own and thick edges, which a style may no longer set.

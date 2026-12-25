@@ -19,7 +19,7 @@ useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 // for a page to send one.
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 const TAKES = { takes: CAPS, refuses: CAPS, none: { updateModelContext: { text: {} } } };
-// The four widths the page is seen at: a phone and the owner's chat, where the host makes the frame as tall as the page,
+// The four widths the page is seen at: a phone and a chat, where the host makes the frame as tall as the page,
 // and Claude's side panel as it opens and full screen, whose height is the host's.
 const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
 

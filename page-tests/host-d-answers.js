@@ -1,6 +1,6 @@
 // A question and what it says back, measured against docs/design/system.md (section 4: Answer options, How sure, The
 // comment, Ask's list, The review card): every kind of question in every state a student meets, on a phone, in Claude's
-// side panel, in the owner's chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
+// side panel, in a chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
 // pictures show: SHOTS=/tmp/shots saves a sheet of the states in each look and in greys, the missed question and
 // Ask's list.
 import { test } from 'node:test';

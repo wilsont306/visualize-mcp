@@ -296,7 +296,7 @@ async function measured(host, { theme, width, style = 'claude' }) {
 }
 
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
-// styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
+// styles in turn; and a chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
   { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['a question in the run'], ['how-to steps with the 3D model']] },
   { name: 'panel', width: 620, full: true, columns: [['a wrong answer', 'the recap', 'code, with a line opened']] },

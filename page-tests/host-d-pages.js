@@ -15,7 +15,7 @@ const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 // As long as a goal may be.
 const LONGEST = 'Explain why a newly hatched duckling follows its mother wherever she goes, and predict who or what it will follow when its first hours go differently to usual.';
 
-// Where Claude shows the page: a phone's chat, the side panel as it opens, a chat as wide as the owner's, and full screen.
+// Where Claude shows the page: a phone's chat, the side panel as it opens, a chat 717px wide, and full screen.
 // The panel and full screen have a height of their own. In a chat the page is as tall as it asks to be, and the window
 // shows this much of it.
 const PLACES = {

@@ -776,7 +776,7 @@ test('in the chat the rail does not scroll: it shows the numbers round the step 
 test('an end of the rail shows the steps it counts by name: tapped, with nothing scrolled, the nearest of them shows, and the next tap opens it', { timeout: 240000 }, async () => {
   const long = await longLesson();
   let ups = 0; // how many times the end above was tried: only where the rail has one
-  // The owner's chat (717px) with balisong, 6 steps (8 rows, with the goal and the recap), under a cap: a mouse, and a
+  // A chat (717px) with balisong, 6 steps (8 rows, with the goal and the recap), under a cap: a mouse, and a
   // touch screen (numbers 44px apart). The 12-step lesson at 760px with Larger text, and on a touch screen, in a window
   // not much taller than ten numbers.
   for (const [name, width, touch, text, cap] of [['balisong', 717, false, null, 360], ['balisong', 717, true, null, 400], ['long', 760, false, 'larger', null], ['long', 760, true, null, null]]) {
