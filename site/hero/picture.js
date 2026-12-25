@@ -29,7 +29,7 @@ const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object
 //     { end, steps: [{ from, says, still }] }: when each step begins, in seconds, what is said (of several, another one each time), and the moment that shows it best, where it waits for the reader; and when all is over, and everything lies where it does when nothing is told
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
 //     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture. With { farther, aside } that is seen from so many
-//       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
+//       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing. With { wide, words } one never stands nearer than the box is wide enough for: so many units, and beside them so many pixels for the names, as in `fit`
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring }]: what is not said of one is as it is from far
 // A name is [part, at, to, ring]: the place its line goes to; where it stands, counted from the middle of what one looks at, in units from far and in parts of what one sees up close; and for a small thing, how large the ring
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
@@ -118,7 +118,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
 
   /* ---- What happens in it, told in steps (`story` of the scene). Its button stands low at the right as long as the page does not lie over its place; then what is said stands low in the middle, between a button back and one on. Each step plays up to the moment that shows it best, and waits there for the reader. Where one looks from goes along ---- */
   let tale = null, after = null, times = 0;   // `tale`: { t: the moment, step: the one that is said, goes: whether it plays, pace: how many seconds of it go by in one, and on the way back less than none }; `after`: { t, fast }: what is still on its way home when all is over; `times`: how often it was told
-  const watch = (t) => { const to = told.view?.(t) ?? {}; return to.at ? (to.whole ? toward(beside(to), withdrawn(to), to.whole) : beside(to)) : withdrawn(to); }, withdrawn = ({ farther = 1, aside: [x, y] = [0, 0] }) => ({ ...whole, far: whole.far * (phone ? farther : Math.max(farther, H / (H - FOOT))), aside: [x, phone ? whole.aside[1] + y : Math.min(whole.aside[1] + y, -FOOT / 2 / H)] });
+  const watch = (t) => { const to = told.view?.(t) ?? {}, { wide = 0, words = 0 } = to, near = to.at && beside({ ...to, r: Math.max(to.r, room() * wide / (W - words)) }); return near ? (to.whole ? toward(near, withdrawn(to), to.whole) : near) : withdrawn(to); }, withdrawn = ({ farther = 1, aside: [x, y] = [0, 0] }) => ({ ...whole, far: whole.far * (phone ? farther : Math.max(farther, H / (H - FOOT))), aside: [x, phone ? whole.aside[1] + y : Math.min(whole.aside[1] + y, -FOOT / 2 / H)] });
   // The names of a story. A name whose text changes keeps the width of the longest it has had, and its place.
   function call(t) {
     const list = told.names?.(t) ?? []; for (const n of named) if (n.told) seen(n, list.some(({ part }) => part === n.part));
