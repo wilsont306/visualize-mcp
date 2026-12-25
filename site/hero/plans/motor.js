@@ -18,7 +18,7 @@ export const FLOOR = -.84, UP = { housing: .26, magnet: .18, core: .3, coil: .42
 
 /* ---- Lines and outlines ---- */
 export const turned = ([u, v], t) => { const c = Math.cos(t), s = Math.sin(t); return [u * c - v * s, u * s + v * c]; };
-export const bow = (r, from, to, [u, v] = [0, 0], n = Math.max(3, Math.ceil(Math.abs(to - from) * r / .07))) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n; return [u + r * Math.cos(a), v + r * Math.sin(a)]; });
+const bow = (r, from, to, [u, v] = [0, 0], n = Math.max(3, Math.ceil(Math.abs(to - from) * r / .07))) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n; return [u + r * Math.cos(a), v + r * Math.sin(a)]; });
 export const circle = (r, at = [0, 0], n = Math.max(20, Math.round(r * 62))) => ({ outer: bow(r, 0, TAU, at, n).slice(1), holes: [] });
 const box = (a, b, c, d) => [[[a, b], [c, b]], [[c, b], [c, d]], [[c, d], [a, d]], [[a, d], [a, b]]], upside = (end, line) => line.map(([u, v]) => [-end * u, -end * v]);
 // Lines, each beginning where the one before it ends, as one, with round corners of about this size; the last one meets the first again, unless it is `open`.

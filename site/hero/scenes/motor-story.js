@@ -1,6 +1,6 @@
 // What happens in the motor when it is switched on, step by step: how far the current has come, how the coil is pushed, how far it has turned, and where one looks from. Times are in seconds, angles go with the clock.
 import { TAU, V, between, clamp, mix, smooth } from '../sheets.js';
-import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, nth, outside, place, plan, push, pushed, shaft, spin, strand, turned } from '../plans/motor.js';
+import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, shaft, spin, strand, turned } from '../plans/motor.js';
 
 const RAD = TAU / 360, SIDES = [1, -1], soft = (t, a, b) => smooth(a, b, t);
 
