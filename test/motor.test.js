@@ -1,8 +1,9 @@
-// The electric motor on the first screen of the site, worked out again from where its parts are: which way the current goes through it, which way its field pushes, and which way it turns; and that page and 3D lie over each other.
+// The electric motor on the first screen of the site, worked out again from where its parts are: which way the current goes through it, which way its field pushes, and which way it turns; that page and 3D lie over each other; and that what one sees when it is switched on is at every moment what the plan says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRUSH, CELL, CORE, LINES, MAGNET, RING, SLEEVE, SPRING, UP, WIRE, WIRES, cable, current, field, lead, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
-import { reader } from '../site/hero/sheets.js';
+import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
+import { story, turnedBy } from '../site/hero/scenes/motor-story.js';
+import { T, reader } from '../site/hero/sheets.js';
 
 const DEGREE = Math.PI / 180;
 const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -11,11 +12,28 @@ const way = ([from, to]) => to.map((v, i) => v - from[i]);
 const unit = (v) => v.map((x) => x / Math.hypot(...v));
 const near = (is, should, by, what) => assert.ok(Math.hypot(...is.map((v, i) => v - should[i])) <= by, `${what}: ${is.map((v) => v.toFixed(3))}, not ${should}`);
 
+// Where on the plan the reader sees a point of the scene
+function seen({ eye: { at, rise }, axis }, point) {
+  const eye = reader({ at, rise });
+  const [ahead, d] = [way([eye, at]), way([eye, point])];
+  const down = [0, -Math.cos(rise * DEGREE), Math.sin(rise * DEGREE)];
+  return [d[0], dot(d, down)].map((v, i) => (v * dot(ahead, ahead)) / dot(d, ahead) - axis[i]);
+}
+
 // The plan is measured to the right and down the page. A push needs a hand: to the right, up the page, and out of it towards the reader.
 const hand = ([u, v]) => [u, -v, 0];
 
 // The push on a wire at a place that carries this much current towards the reader, F = I L x B
 const pushed = (at, much) => cross([0, 0, much], hand(field(at)));
+// The push on a whole side when the core has turned so far: to the right and down, as the plan has it
+const pushes = (side, by) =>
+  WIRES.filter((wire) => wire.side === side).reduce(
+    ([a, b], { at }) => {
+      const [x, y] = pushed(turned(at, by), current(side, by));
+      return [a + x, b - y];
+    },
+    [0, 0],
+  );
 // How hard all wires together turn the core when it stands so: over zero is with the clock, as the reader sees it. `goes`: which way the current goes in a side
 const turns = (by, goes = (side) => current(side, by)) =>
   WIRES.reduce((sum, { side, at }) => {
@@ -100,15 +118,115 @@ for (const phone of [false, true]) {
   });
 
   test(`${where} everything in 3D covers the place where it is printed, however high it stands`, () => {
-    const { at, rise } = L.eye;
-    const [eye, tilt] = [reader(L.eye), rise * DEGREE];
-    const ahead = unit(way([eye, at]));
-    const far = Math.hypot(...way([eye, at]));
-    for (const h of [-0.8, 0, UP.shaft])
-      for (const p of [[0, 0], [-2.93, 0.4], [2.2, -1.9], [5, 1.1]]) {
-        const d = way([eye, place(L, p, h)]);
-        const seen = [d[0], -dot(d, [0, Math.cos(tilt), -Math.sin(tilt)])].map((v) => (v * far) / dot(d, ahead));
-        near(seen, [L.axis[0] + p[0], L.axis[1] + p[1]], 1e-6, `${p} at ${h}`);
+    for (const h of [-0.8, 0, UP.shaft]) for (const p of [[0, 0], [-2.93, 0.4], [2.2, -1.9], [5, 1.1]]) near(seen(L, place(L, p, h)), p, 1e-6, `${p} at ${h}`);
+  });
+
+  test(`${where} nothing that turns touches what stands still, wherever it is`, () => {
+    // An outline at the height of its upper face, seen straight from above; from there a thing goes straight down
+    const above = (outline, h) => outline.map((p) => place(L, p, h)).map(([x, , z]) => [x, z]);
+    const inside = ([x, z], outline) =>
+      outline.reduce((is, [a, b], i) => {
+        const [c, d] = outline.at(i - 1);
+        return b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a ? !is : is;
+      }, false);
+    const wall = above(can(WALL), UP.housing);
+    const still = [-1, 1].flatMap((side) => [
+      { what: 'a brush', outline: above(brush(side).outer, UP.brush), foot: UP.brush - DEEP.brush },
+      { what: 'a holder', outline: above(holder(side).outer, UP.holder), foot: UP.holder - DEEP.holder },
+      { what: 'a magnet', outline: above(magnet(side).outer, UP.magnet), foot: -Infinity },
+    ]);
+    const turning = [
+      ...WIRES.map(({ at }) => ({ what: 'a wire', points: circle(WIRE, at, 16).outer, top: UP.coil + 0.03 })),
+      ...[1, -1].flatMap((side) => [
+        { what: 'a wire to the ring', points: lead(side).flatMap((p) => circle(0.06, p, 6).outer), top: UP.lead },
+        { what: 'a half of the ring', points: half(side).outer, top: UP.ring },
+      ]),
+    ];
+    for (let by = 0; by < 360; by += 3)
+      for (const { what, points, top } of turning)
+        for (const p of above(points.map((q) => turned(q, by * DEGREE)), top)) {
+          assert.ok(inside(p, wall), `${what} is in the housing's wall at ${by} degrees`);
+          for (const { what: other, outline, foot } of still) assert.ok(top < foot || !inside(p, outline), `${what} is in ${other} at ${by} degrees`);
+        }
+    for (const wire of WIRES.filter(({ side }) => side > 0)) for (const { p, h } of turn(wire)) assert.ok(Math.hypot(...p) <= wire.r + 1e-9 && h - WIRE > FLOOR, 'behind the core the coil is no farther out, and clear of the floor');
+  });
+
+  // What the story puts where at a moment
+  const { end, steps, put } = story(phone);
+  const shown = (t) => {
+    const all = {};
+    put({ put: (name, things) => (all[name] = things), mark() {} }, t);
+    return all;
+  };
+  const [begins, last] = [steps[3].from, steps.at(-1).still];
+
+  test(`${where} dots, crosses, pushes and the lit half of the ring are at every moment as the plan says`, () => {
+    let swaps = 0;
+    let was = current(1);
+    for (let t = begins + 0.4; t < last; t += 0.02) {
+      const by = turnedBy(t);
+      const { rotor } = shown(t);
+      const when = `at ${((by / DEGREE) % 360).toFixed(1)} degrees`;
+      for (const side of [1, -1]) {
+        const right = turned([side, 0], by)[0] > 0;
+        const [goes, lit] = [current(side, by), rotor[ROTOR.ring + nth(side)].lit];
+        WIRES.forEach((wire, i) => {
+          if (wire.side === side) assert.deepEqual([rotor[ROTOR.dot + i], rotor[ROTOR.cross + i]].map(Boolean), [!right, right].map((is) => is && flow(by) > 0.01), `${when} a wire has the wrong sign`);
+        });
+        assert.ok(goes < 0 ? right && lit > 0 === flow(by) > 0 : !lit, `${when} the current comes in by the half of the ring that is at the upper brush`);
+        // The arrow goes where the sum of all pushes goes, and is as long as that is strong.
+        const [is, should, most] = [rotor[ROTOR.push + nth(side)], pushes(side, by), pushes(side, 0)];
+        const share = (Math.hypot(...should) / Math.hypot(...most)) * flow(by);
+        assert.equal(is !== null, share >= 0.12, `${when} the push`);
+        if (is) {
+          const [from, to] = push(side).map((p) => seen(L, new T.Vector3(...place(L, p, UP.push)).applyMatrix4(is.m).toArray()));
+          const whole = Math.hypot(...way(push(side)));
+          near(way([from, to]).map((v) => v / whole), should.map((v) => (v / Math.hypot(...should)) * share), 0.03, `${when} the arrow of the push`);
+        }
       }
+      if (current(1, by) === -was) [was, swaps] = [-was, swaps + 1];
+    }
+    assert.equal(swaps, 6, 'in three turns it swaps six times');
+  });
+
+  test(`${where} in the end all lies where it lay before, and nothing is lit`, () => {
+    const [rest, after] = [undefined, end].map(shown);
+    assert.deepEqual(after, rest);
+    for (const thing of Object.values(rest).flat()) {
+      assert.ok(!thing?.lit);
+      if (thing?.m) near(thing.m.elements, new T.Matrix4().elements, 1e-9, 'it is where it was cut');
+      if (thing?.turn !== undefined && thing.p && !thing.size) near([thing.turn, ...thing.p], [0, 0, 0, 0], 1e-9, 'it is where it was cut');
+    }
   });
 }
+
+test('the current swaps just while the gap of the ring passes the brush', () => {
+  // The brush above reaches so far to each side of the top, and each half of the ring so far to each side of its middle, seen from the shaft.
+  const [wide, far] = [Math.asin(BRUSH.wide / 2 / BRUSH.from), Math.PI / 2 - Math.asin(RING.gap / 2 / RING.r)];
+  for (let by = 0; by < 360; by += 0.25) {
+    const touches = [1, -1].filter((side) => {
+      const middle = turned([0, -side], by * DEGREE);
+      return Math.acos(Math.max(-1, Math.min(1, -middle[1]))) < wide + far;
+    });
+    assert.ok(touches.length < 2, `the brush joins both halves at ${by} degrees`);
+    assert.deepEqual([1, -1].filter((side) => current(side, by * DEGREE) < 0), touches, `at ${by} degrees the current goes away from the reader in the side whose half is at the brush above`);
+  }
+});
+
+test('it is told in short sentences, and turns in one movement that gathers speed and comes to a halt without a jerk', () => {
+  const { end, steps } = story(false);
+  assert.ok(end < 20 && steps.length <= 7);
+  steps.forEach(({ from, says, still }, i) => {
+    for (const words of [says].flat()) assert.ok(words.length <= 42, words);
+    assert.ok(from < still && still <= (steps[i + 1]?.from ?? end) && still < end, `step ${i + 1}`);
+  });
+  const frame = 1 / 60;
+  const [begins, last] = [steps[3].from, steps.at(-1).still];
+  const speeds = Array.from({ length: Math.ceil(end / frame) }, (_, i) => (turnedBy((i + 1) * frame) - turnedBy(i * frame)) / frame);
+  assert.ok(speeds.every((v, i) => v >= 0 && (i * frame > begins - frame || v === 0)), 'it never goes back, and waits until it is pushed');
+  assert.ok(Math.max(...speeds.slice(1).map((v, i) => Math.abs(v - speeds[i]))) < 0.12, 'no jerk');
+  near([turnedBy(last) / DEGREE, turnedBy(end) / DEGREE], [1080, 1080], 1e-6, 'it ends as it began');
+  const passed = Array.from({ length: 5 }, (_, i) => speeds.findIndex((_, k) => turnedBy(k * frame) >= i * Math.PI + 0.01) * frame);
+  const halves = passed.slice(1).map((t, i) => t - passed[i]);
+  assert.ok(halves.every((t, i) => !i || t < halves[i - 1]), `each half turn is quicker than the one before: ${halves.map((t) => t.toFixed(2))}`);
+});

@@ -14,7 +14,7 @@ export function place({ eye, axis: [a, b] }, [u, v], h) {
   return [ex + (x + a + u - ex) * k, h, ez + (z + (b + v) * Math.sin(t) - ez) * k];
 }
 // How high all stands above the page, or lies below it: each at its upper face; and how far some of it goes down from there. What turns goes under all that stands still in front of it: the coil with its signs and its wires to the ring under brushes, springs and holders, and only the ring itself is as high as the brushes.
-export const FLOOR = -.84, UP = { housing: .26, magnet: .18, core: .3, coil: .42, lead: .46, sleeve: .72, brush: .76, holder: .78, ring: .8, cable: .84, shaft: .96, push: .98 }, DEEP = { lead: .06, ring: .45, sleeve: .42, brush: .25, holder: .27 };
+export const FLOOR = -.84, UP = { housing: .26, magnet: .18, core: .3, coil: .42, lead: .46, sleeve: .72, brush: .77, holder: .78, ring: .79, cable: .84, shaft: .96, push: .98 }, DEEP = { lead: .06, ring: .45, sleeve: .42, brush: .25, holder: .27 };
 
 /* ---- Lines and outlines ---- */
 export const turned = ([u, v], t) => { const c = Math.cos(t), s = Math.sin(t); return [u * c - v * s, u * s + v * c]; };

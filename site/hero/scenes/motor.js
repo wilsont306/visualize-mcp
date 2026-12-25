@@ -21,7 +21,7 @@ const near = (L) => {
   const views = {
     magnet: (there) => { const s = side(there); return { at: on(s * 2.05, 0, .1), r: 1.2, rise: 50, turn: -s * .3, inner: [['field', on(s * 2.08, -.37, .3), [s * 1.35, -.82]], ['housing', on(s * 3.04, .3, UP.housing), [s * 1.05, .85]]] }; },
     coil: (there) => { const s = side(there), { at, field, current, push } = rule(L, s); return { at: off(at, .05, -.12, 0), r: .8, rise: 44, turn: .5, inner: [['current', off(current[s < 0 ? 1 : 0], 0, s < 0 ? -.1 : 0, 0), [-.62, -.92]], ['field', off(field[1], -.1, 0, 0), [1.1, .3]], ['push', off(push[1], 0, 0, -s * .1), s < 0 ? [1, -.7] : [-1, .55]]] }; },
-    commutator: () => ({ at: on(.05, 0, .45), r: .9, rise: 50, turn: -.2, inner: [['gap', on(.57, 0, UP.core), [.72, -.24]], ['shaft', on(-.08, .02, UP.shaft), [-.95, .24]], ['lead', on(-.86, .7, .5), [-.6, .98]]] }),
+    commutator: () => ({ at: on(.05, 0, .55), r: .9, rise: 50, turn: .1, inner: [['gap', on(.57, 0, UP.core), [.72, -.24]], ['shaft', on(-.08, .02, UP.shaft), [-.95, .24]], ['lead', on(-.86, .7, .5), [-.6, .98]]] }),
     brush: (there) => { const e = end(there); return { at: on(0, e * 1.2, .5), r: .72, rise: 50, turn: -.25, inner: [['spring', on(.1, e * 1.46, .55), [1.1, -.45]], ['holder', on(-.22, e * 1.3, UP.holder), [-1.1, .3]]] }; },
     core: () => ({ at: on(-.35, 1.35, 0), r: .95, rise: 38, turn: -.2, inner: [['sheet', on(-.7, 1.17, .1), [-1.25, .1]], ['back', on(-.6, 1.62, -.42), [-1.05, .8]]] }),
     battery: () => ({ at: on(L.battery ?? L.ends, 0, .3), r: 1.45, rise: 54, turn: L.battery ? -.13 : 0, inner: L.battery ? [['cable', on(L.battery, 1.6, .3), [-.8, .9]]] : [] }),

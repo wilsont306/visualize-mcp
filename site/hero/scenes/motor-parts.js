@@ -66,10 +66,10 @@ export function* parts(phone) {
   /* The brushes, each with its spring, in a holder on the housing. In the story the current lights them up. */
   const ways = [-1, 1].map((end) => ({ end, out: outside(L, end), first: begins(L, end) })), lights = { player: 'outside', stays: true };
   {
-    const p = pile(), hold = pile(), h = UP.brush, middle = UP.brush - DEEP.brush / 2, [a, b] = SPRING, n = 6 * 16;
+    const p = pile(), hold = pile(), h = UP.brush, middle = UP.brush - DEEP.brush / 2, [a, b] = SPRING, round = 26, n = 6 * round;
     for (const { end, out, first } of ways) {
       hold.sheet(on(holder(end), UP.holder), { y: UP.holder, t: DEEP.holder, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
-      wire(p.one(first + out.length + 1), Array.from({ length: n + 1 }, (_, i) => { const w = i / 16 * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, sides: 6, pen: [P.goldInk, .5, .6] });
+      wire(p.one(first + out.length + 1), Array.from({ length: n + 1 }, (_, i) => { const w = i / round * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, pen: [P.goldInk, .5, .6] });
       p.one(first + out.length + 2); for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * DEEP.brush / 3, t: DEEP.brush / 3 * .9, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
     }
     yield thing('brush', p, lights); yield thing('holder', hold);
