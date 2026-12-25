@@ -1,16 +1,16 @@
 // What happens in the picture when its slices are cut thinner: where everything that moves is at each moment, and what is said. Times are in seconds.
-// First each slice sends a copy of itself over into the tray, where they add up. Then all are cut in two, four times: each new half slides until its left corner touches the curve, and so its strip in the tray gets longer or shorter.
+// First each slice sends a copy of itself over into the tray, where they add up. Then all are cut in two, four times: each new half slides until its left corner touches the curve, and so its strip in the tray gets longer or shorter. At last the lines between them melt away, and what is left is the area itself.
 import { V, clamp, mix, smooth } from '../sheets.js';
 import { AXIS, CUTS, EDGE, END, EXACT, FACE, FIRST, GAP, LEAF, LEAVES, STEEP, THIN, blue, boards, crown, height, plan, raised, slices, sum as adds, told, wall } from '../plans/area.js';
 
-// When each step begins, what is said (of several, another one each time), and the moment of it that shows it best, for those who want no movement.
+// When each step begins, what is said (of several, another one each time), and the moment that shows it best, where it waits.
 const STEPS = [
   [0, `Six slices add up to ${told(adds(FIRST))}`, 2.9], [3.1, 'Cut each in two, and they fit better', 4.9], [5.3, 'Again, and half as much is missed', 6.8], [7.1, 'Thinner and thinner, closer and closer', 9.5],
-  [9.9, [`They close in on ${told(EXACT)}: the integral`, 'The sign for it, ∫, is a long S for sum', 'Isaac Newton printed such slices in 1687'], 11.5],
+  [9.7, [`They close in on ${told(EXACT)}: the integral`, 'The sign for it, ∫, is a long S for sum', 'Isaac Newton printed such slices in 1687'], 11],
 ];
 // When the tray is emptied: as soon as the line is out of the way, for print does not move; when the copies set out, one after the other, and how long each is on its way; when the knives of each cut set out, when they are through and the
-// halves begin to slide, and when those rest; and when all of it goes back. SWAP: how long the numbers and squares on the slices, and the gaps between them, take to go, and at the end to come back.
-const EMPTY = [.55, .9], FLY = [.85, .19, 1.05], CUT = [[3.1, 3.65, 4.5], [5.3, 5.7, 6.45], [7.1, 7.4, 8], [8.3, 8.55, 9.15]], BACK = [12.9, 13.9], SWAP = .35, LONG = BACK[1] + SWAP;
+// halves begin to slide, and when those rest; when the lines melt away, from the left to the right; and when all of it goes back. SWAP: how long the numbers and squares on the slices, and the gaps between them, take to go, and at the end to come back.
+const EMPTY = [.55, .9], FLY = [.85, .19, 1.05], CUT = [[3.1, 3.65, 4.5], [5.3, 5.7, 6.45], [7.1, 7.4, 8], [8.3, 8.55, 9.15]], MELT = [9.75, 10.65], BACK = [11.2, 12.2], SWAP = .35, LONG = BACK[1] + SWAP;
 const PALE = [0, 0, .15, .45, .65], STUD = [1, .8, .55, 0, 0], BLADE = [.011, .009, .0085, .0085];   // after each cut: how pale the lines are, and how large the studs on the curve; and how broad its knives are: on a small screen, too, more than a dot
 const fade = (u, h = 1) => u * (h ? .66 : .43);   // how pale a number is that has faded `u` of the way: at last as light as the slice it lies on, or, the 0, as the inner side of the wall; any paler, and one would see it again
 const soft = (t, a, b) => smooth(a, b, t), even = (t, a, b) => clamp((t - a) / (b - a)), one = END / THIN;   // `one`: how wide the thinnest slice is
@@ -25,21 +25,21 @@ export function story(phone) {
   // After each cut: how high the slice of each of the thinnest leaves is on the page, and how high it stands: below the wall, which is low near its left end. As long as studs cover their corners, all from the first old one on stand equally high.
   const after = CUTS.map((n, k) => { const l = slices(n), of = (j) => l[Math.floor(j * n / THIN)]; return { y: all.map((j) => of(j).h), high: all.map((j) => { const { x } = of(j); return STUD[k] && x >= END / FIRST ? high : tall(x); }) }; });
 
-  // How far it has been cut, from 0, six slices, to 4, ninety-six: `k` cuts, and `u` of the next one; `n`: how many slices there are, `y` and `high`: how high that of a leaf is by now, on the page and where it stands; `pale(i)`: how pale the line at the left of slice i is: one between two new halves comes up bit by bit
+  // How far it has been cut, from 0, six slices, to 4, ninety-six: `k` cuts, and `u` of the next one; `n`: how many slices there are, `y` and `high`: how high that of a leaf is by now, on the page and where it stands; `pale(i)`: how pale the line at the left of slice i is: one between two new halves comes up bit by bit; `melted`: up to which part of the way no lines are left
   function cut(t) {
     const c = t < BACK[0] ? CUT.reduce((s, [, a, b]) => s + soft(t, a, b), 0) : 4 * (1 - soft(t, ...BACK)), k = Math.min(3, Math.floor(c)), u = c - k, by = (l) => mix(l[k], l[k + 1], u), of = (what) => (j) => mix(after[k][what][j], after[k + 1][what][j], u);
-    return { k, u, n: CUTS[u ? k + 1 : k], y: of('y'), high: of('high'), by, pale: (i) => (u && i % 2 ? mix(1, by(PALE), soft(u, 0, .4)) : by(PALE)) };
+    return { k, u, n: CUTS[u ? k + 1 : k], y: of('y'), high: of('high'), by, melted: even(t, ...MELT) * (1 - soft(t, BACK[0], BACK[0] + SWAP)), pale: (i) => (u && i % 2 ? mix(1, by(PALE), soft(u, 0, .4)) : by(PALE)) };
   }
   // The copies as the tray gets them: the slice, and how far it has come
   const copies = (t) => order(six.map((s, i) => ({ ...s, i })).filter(({ h }) => h)).map((s, q) => ({ ...s, u: even(t, FLY[0] + q * FLY[1], FLY[0] + q * FLY[1] + FLY[2]) }));
 
   // The slices, side by side: leaves, each as high as its slice is by now, out to where their fronts stand; those fronts; and the lines at the ends of the slices and between them. `open`: how much of the gaps between the first ones is still there, on whose sides the lines then run.
-  function stand(light, { n, y, high: h, by, pale }, open) {
+  function stand(light, { n, y, high: h, by, pale, melted }, open) {
     const w = END / n, per = THIN / n, g = GAP * open, there = Array.from({ length: n }, (_, i) => ({ i, x: i * w, y: y(i * per), h: h(i * per) })).filter((s) => s.y > .001);
     const leaves = flush(all.filter((j) => j * one < STEEP && y(j) > .001).map((j) => ({ ...graph.box(j * one, (j + 1) * one, y(j), h(j)), c: LEAF[j] }))), between = [[STEEP, STEEP + GAP], [2.5 - GAP, 2.5 + GAP]].map(([a, b]) => ({ ...graph.box(a, b, height(b), high), c: LEAF[Math.floor(b / one)] })); light.put('leaves', leaves.concat(between).map((b) => before(b, FACE)));   // `between`: the first gaps on the falling side, where the slices stay as they are
     const low = there.filter(({ h }) => h < high - .002); light.put('fronts', flush([...low.map(({ x, y, h }) => graph.box(x, x + w, y, h)), graph.box(low.length ? low.at(-1).x + w : END / FIRST, last, 1, high)]).map((b) => upright(b, graph.foot)));
     const line = (x, { y, h }, pale) => { const { p, size: [, b, c] } = graph.box(x, x, Math.min(y, height(x)), h); return { p: V(p.x, AXIS + .05, p.z), size: [0, b - .05, c + FACE], pale }; };   // they end just over the axis, across which they would lie
-    light.put('ends', there.filter(({ x }) => x < STEEP).map(({ x, y, h }) => ({ ...graph.box(x + g, x + w - g, y, h), pale: by(PALE) }))); light.put('sides', there.flatMap((s) => [line(s.x + g, s, pale(s.i)), ...(open && s.x + w < END ? [line(s.x + w - g, s, 0)] : [])]).filter(({ size }) => size[1] > 0));
+    const lined = there.filter(({ x }) => x >= melted * END); light.put('ends', lined.filter(({ x }) => x < STEEP).map(({ x, y, h }) => ({ ...graph.box(x + g, x + w - g, y, h), pale: by(PALE) }))); light.put('sides', lined.flatMap((s) => [line(s.x + g, s, pale(s.i)), ...(open && s.x + w < END ? [line(s.x + w - g, s, 0)] : [])]).filter(({ size }) => size[1] > 0));
     light.put('slots', open ? six.slice(1).flatMap(({ x, h }, i) => [[x - g, x, Math.min(six[i].h, h)], [x, x + g, h]]).filter(([, , y]) => y).map(([a, b, y]) => over(graph.box(a, b, y, high))) : null);
     const [side] = graph.on(END / FIRST + GAP, 0, high); light.put('beside', open ? [{ p: V(side * (1 - open), 0, 0), size: [open, 1, 1] }] : null);
   }
@@ -51,8 +51,8 @@ export function story(phone) {
     if (u && u < 1) { const off = list[CUTS.length + k] = raised(L, crown(L, k), y); off.size[1] *= 1 - u; } light.put('over', list);
   }
   // The tray: the leaves of all slices that `lie` in it, one behind the other, a line at the end of each slice, and what is below: the body. `open`: how much of the gaps is there.
-  function fill(light, { n, y, pale }, lie, open) {
-    let sum = 0; const per = THIN / n, g = GAP * open, ends = [], leaves = order(all).flatMap((j) => { const from = sum, i = (lying ? j + 1 : j) / per; if (!lie(j) || y(j) < .001) return []; sum += one * y(j); if (i % 1 === 0) ends.push([sum, pale(i)]); return { ...strip(from, sum), c: LEAF[j] }; });
+  function fill(light, { n, y, pale, melted }, lie, open) {
+    let sum = 0; const per = THIN / n, g = GAP * open, ends = [], leaves = order(all).flatMap((j) => { const from = sum, i = (lying ? j + 1 : j) / per; if (!lie(j) || y(j) < .001) return []; sum += one * y(j); if (i % 1 === 0 && sum >= melted * EXACT) ends.push([sum, pale(i)]); return { ...strip(from, sum), c: LEAF[j] }; });
     light.put('strips', flush(leaves.filter(onTop)).map((b) => before(b, lying ? FACE : .001))); light.put('joints', ends.flatMap(([b, pale]) => (open ? [b - g, b + g].filter((m) => m < sum) : [b]).map((m) => ({ ...before(strip(m, m), lying ? FACE : 0), pale }))).filter(onTop));
     light.put('gaps', open ? ends.map(([b]) => over(strip(b - g, Math.min(b + g, sum)))) : null); const { p, size: [a, b, c] } = strip(0, sum - g); light.put('body', sum ? [{ p, size: [a, b - .003, c + FACE] }] : null);
   }
@@ -81,8 +81,9 @@ export function story(phone) {
     },
     // One stands a little farther off, so that the way back and what is said lie over nothing.
     view: () => (phone ? { farther: 1.04 } : { farther: 1.18, aside: [.055, 0] }),
-    // The two names beside the tray stay, and one of them counts along.
+    // Of the two names beside the tray one counts along, until there are no slices any more.
     names(t) {
+      if (t >= MELT[0]) return [{ part: 'exact', lit: true }];
       const { n, y } = cut(t), full = all.reduce((s, j) => s + one * y(j), 0), lies = t < CUT[0][0] ? copies(t).reduce((s, { w, h, u }) => s + w * h * soft(u, .9, 1), full * (1 - soft(t, ...EMPTY))) : full;   // what lies in the tray
       return [{ part: 'sum', says: `${n === FIRST ? 'Six' : n} slices ${told(lies)}`, lit: true }, { part: 'exact' }];
     },

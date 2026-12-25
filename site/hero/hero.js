@@ -8,16 +8,16 @@ const ask = (words) => { if (question.textContent === words) return; question.te
 /* ---- One frame for each subject, with its page, and in the open one the 3D at the right of the line. There is only ever one of those: it is made when its subject is asked for, and gone when another one is ---- */
 let chosen = 'biology', live = null, seen = false, times = 0;
 const run = () => live?.[seen && !document.hidden ? 'play' : 'pause']();
-async function show(subject) {
+async function show(subject, at) {
   const time = ++times, page = document.documentElement; live?.off(); live = null; delete page.dataset.ready; chosen = subject;
   for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.subject === subject); for (const frame of box.children) frame.hidden = frame.dataset.of !== subject;
   const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${SCENES[subject]}.js`), document.fonts.ready]); if (time !== times) return;
-  live = picture(box.querySelector(`[data-of=${subject}]`), scene, { calm, phone: small.matches }); run(); await live.ready; if (time !== times) return;
+  live = picture(box.querySelector(`[data-of=${subject}]`), scene, { calm, phone: small.matches, at }); run(); await live.ready; if (time !== times) return;
   page.dataset.ready = subject; for (const one of box.querySelectorAll('.book img')) one.loading = 'eager';   // now there is time for the other subjects' pages, so that each is there at once when one asks for it
 }
 for (const tab of tabs) tab.addEventListener('click', () => { if (tab.dataset.subject === chosen) return; show(tab.dataset.subject); ask(tab.dataset.asks); });
 const fit = () => live?.resize(), sharpen = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); sharpen(); }, { once: true });   // `sharpen`: the browser's zoom, or another screen, gives a pixel more dots or fewer
 new ResizeObserver(fit).observe(box); sharpen();
 new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
-small.addEventListener('change', () => show(chosen));   // on a small screen it is another picture
+small.addEventListener('change', () => show(chosen, live?.at));   // on a small screen it is another picture; a story goes on in it where it was
 row.classList.add('live'); show(chosen);
