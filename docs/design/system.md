@@ -976,7 +976,7 @@ tokens and nothing else.
 | Style | Feel | Sets |
 |---|---|---|
 | **Claude** (default everywhere, and always in the chat) | Claude's own look | nothing: Claude's variables |
-| **Paper** | the owner's "white wallpaper grid": a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the rail: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
+| **Paper** | a squared page with plain sheets on it | the page: `--ds-fill` with 24px squares in `--ds-hair`; the card and the rail: `--ds-surface`, so no squares behind text. Words on the page itself (the running head, the Next line) stand on plain `--ds-fill`. Every colour is one of Claude's variables, light and dark |
 | **Bold** | "bold and clear" | edges 2px in `--ds-text` on the card, answers and outlined buttons; strong weight 700; card fill `--ds-surface` |
 
 **What a style may set:** the page ground (none, a colour role, or one with the 24px squares, which stay outside the
