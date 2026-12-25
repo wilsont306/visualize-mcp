@@ -6,7 +6,7 @@ import { beside, free, hoop, kept, moments, pair, plan, seen } from '../plans/sn
 const PARTS = {
   nucleophile: ['Nucleophile', 'Hydroxide, HO⁻: it brings two electrons along'], backside: ['Backside', 'The free side of the carbon, straight across from the bromine'], halfway: ['Transition state', 'Halfway: one bond half made, the other half broken'],
   inversion: ['Inversion', 'The other three have flipped, like an umbrella in the wind'], leaving: ['Leaving group', 'Bromine: it goes, and takes two electrons with it'], hill: ['Energy', 'Halfway costs the most, and from there it goes downhill'],
-  pair: ['Electron pair', 'These two electrons become the new bond'], front: ['Front', 'No way in here: the bromine is in the way'], made: ['Half-made bond', 'Oxygen and carbon begin to share two electrons'], broken: ['Half-broken bond', 'The bromine is pulling its two electrons away'],
+  pair: ['Electron pair', 'These two electrons become the new bond'], front: ['Front', 'No way in here: the bromine is in the way'], made: ['Half-made bond', 'Oxygen and carbon begin to share two electrons'], broken: ['Half-broken bond', 'The bromine is taking both electrons of this bond'],
   plane: ['Flat', 'H, CH₃ and C₂H₅ lie in one plane, 120° apart'], bond: ['New bond', 'Made of the two electrons that the hydroxide brought'], kept: ['Electron pair', 'The two electrons of the old bond'],
 };
 // From far the small parts count as the one they belong to.
