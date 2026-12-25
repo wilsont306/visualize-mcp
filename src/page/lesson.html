@@ -963,7 +963,7 @@ tbody th { font-weight: var(--ds-strong); }
 .scene-close { background: var(--scene-paper); }
 /* Its words: names beside the drawing, or their letters in rings, and what is printed on a part. What is new is lit. */
 .scene text { fill: var(--scene-ink); dominant-baseline: central; text-anchor: middle; }
-.scene :is(.scene-prints, [data-lit="true"]) text { fill: var(--scene-edge); }
+.scene :is(.scene-prints:not([data-on="page"]), [data-lit="true"]) text { fill: var(--scene-edge); }
 .scene .ring { fill: var(--scene-paper); stroke: var(--scene-ink); }
 .scene [data-lit="true"] .ring { fill: var(--scene-now); }
 /* Their lines, and arrows, each on an edge that makes it show on any colour. */

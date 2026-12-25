@@ -680,8 +680,8 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   just come up under the hand. A finger's press counts where the finger was, even if the browser gives it to a button beside
   that, and on the dot at the end of a name's line it means that name. No part is pressed while the picture changes, or while
   a step waits or moves.
-- **Movement:** the change takes 1100ms with the answer and 500ms by the switch; a step takes 700ms, and so do the ways to a
-  part and back (260ms before a step). A step waits for a change that is not over, and a change for a step. On a device too
+- **Movement:** the change takes 1100ms with the answer and 500ms by the switch; a step takes 700ms (up to 1400ms where a
+  frame of it takes long), and so long, 700ms, do the ways to a part and back (260ms before a step). A step waits for a change that is not over, and a change for a step. On a device too
   slow to draw it, a step is there at once. With reduced motion everything is. The words change first, before anything is
   drawn.
 - **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when

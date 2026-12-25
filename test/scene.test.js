@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { checkLesson, readLesson } from '../src/lesson/check.js';
 import { LIMITS, checkScene } from '../src/scene/check.js';
-import { draw, drawing, growing, print, printing, rgb } from '../src/scene/draw.js';
+import { draw, drawing, growing, print, printing, rgb, stepTime } from '../src/scene/draw.js';
 import { INK, LOOKS, NOW, TONES } from '../src/scene/look.js';
 import { inked, model, modelling, present, whole } from '../src/scene/model.js';
 import { CELL, frame, layout, lead, placing, prints } from '../src/scene/names.js';
@@ -565,6 +565,10 @@ test('a pipe that goes back on its way keeps its depth: with more points or fewe
     const [, line, ...drops] = m.at(n, t);
     for (const g of drops) assert.ok(Math.abs(g.back - deepAt(line, g.cx)) < 0.02, `${g.key} is ${g.back} back, and its pipe ${deepAt(line, g.cx)}`);
   }
+});
+
+test('a step whose frames are slow to draw still moves, for longer; only where they are very slow it is there at once', () => {
+  assert.deepEqual([5, 50, 75, 100, 160, 161].map(stepTime), [700, 700, 1050, 1400, 1400, 0]);
 });
 
 test('signs show on what stands behind the cut too, and of a row on the nearest ones', () => {

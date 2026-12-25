@@ -2,7 +2,7 @@
 // on a switch on the picture goes from one to the other. A press on a part goes near it: the drawing is moved and enlarged, and drawn
 // again for that place meanwhile. Drawing is done in short pieces, one picture after another, so that a press never waits for it.
 // What a picture shows is worked out in src/scene/; the question round it is in lesson.js.
-import { drawing, growing, printing, rgb as channels } from '../scene/draw.js';
+import { drawing, growing, printing, rgb as channels, stepTime } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
 import { inked, modelling, whole } from '../scene/model.js';
 import { CELL, frame, lead as leading, placing } from '../scene/names.js';
@@ -15,8 +15,6 @@ const PIECE = 8; // the page can answer a press after this many milliseconds of 
 const GROW = 1100; // from the page to 3D, with the answer
 const TURN = 500; // and from one to the other by the switch
 const CLOSE = 0.025; // so close to either end the sharp drawing there takes over from the frames, for a frame is coarser
-const STEP = 700; // from one stage to the next
-const SLOW = 50; // where a frame of that takes longer than this, the next stage is there at once
 const GO = 700; // to a part, on to another, and back
 const QUICK = 260; // back, when a step waits for it
 const FADE = 200; // of a drawing from near, in or out
@@ -486,8 +484,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const at = (t) => m.at(Math.max(from, to), to < from ? 1 - t : t);
     const frame = (t) => (which === 'page' ? drawingPage(at(t), 1) : drawing3D(at(t), 1, true));
     const { value, took } = await inTurn(() => frame(0), wanted);
-    if (!value || took > SLOW) return;
-    await run(STEP, (t) => wanted() && paint(canvas[which], whole(frame(t))));
+    const ms = stepTime(took);
+    if (!value || !ms) return;
+    await run(ms, (t) => wanted() && paint(canvas[which], whole(frame(t))));
   }
 
   // ---- Near a part: a piece of the same picture, larger

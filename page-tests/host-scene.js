@@ -1259,6 +1259,20 @@ test('a name that only the page or only the 3D can point at shows on that side a
   });
 });
 
+test('a sign on a part is light on the dark page and dark on the colours of the 3D', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [10, 10], tone: 'grey', print: '2+' }];
+  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Is {ion} round?', options: ['Yes', 'No'], answer: 0, because: 'It is a ball.' }, parts };
+  await lessonIn({ theme: 'dark', blocks: [block('lock', { picture })] }, async ({ frame }) => {
+    const light = () => now(frame).locator('.scene-prints text').evaluateAll((all) => all.filter((t) => t.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((t) => [t.textContent, Number(getComputedStyle(t).fill.match(/\d+/)[0]) > 128]));
+    await until(light, (signs) => signs.length, 'the sign on the page');
+    assert.deepEqual(await light(), [['2+', true]], 'on the page of the question');
+    await answered(frame);
+    assert.deepEqual(await light(), [['2+', false]], 'in 3D');
+    await turnTo(frame, 'Textbook');
+    assert.deepEqual(await light(), [['2+', true]], 'on the page again');
+  });
+});
+
 test('the next step and Back go from a part to the whole picture first, and Continue leaves nothing behind', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ tab, frame }) => {
     const { stages } = PICTURES.lock;

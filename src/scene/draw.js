@@ -920,3 +920,9 @@ export function stroke({ W, H, rgba }, points, half, colour) {
       }
   }
 }
+
+const STEP = 700; // milliseconds from one stage to the next
+const SLOW = 160; // where a frame of that takes longer than this, the next stage is there at once
+const FRAMES = 14; // so many a movement has, or it gets more time, up to twice as much
+/** How long a step moves where a frame of it takes so many milliseconds. 0: the next stage is there at once. */
+export const stepTime = (took) => (took > SLOW ? 0 : Math.max(STEP, Math.min(2 * STEP, took * FRAMES)));
