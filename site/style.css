@@ -293,7 +293,7 @@ summary::-webkit-details-marker { display: none; }
   .kit { --to-heading: 280px; }
 }
 
-@media (max-width: 740px) {
+@media (max-width: 700px) {
   .ways-in { flex-direction: column; align-items: center; }
   .ways-in .btn, .pill { flex: none; width: min(470px, 100%); }
 }

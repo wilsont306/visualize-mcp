@@ -1,14 +1,12 @@
-/* The first screen: words in the middle, under them a question, the box with its picture, and under that the subjects. */
-.hero-first { --top: 62px; display: flex; flex-direction: column; min-height: calc(100svh - var(--top)); padding-bottom: 24px; }
-.hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; }
-/* One line is a little over 12 times as wide as its letters are large, and of two lines the longer one 7 times. */
-.hero-words h1 { font-size: min(76px, max(48px, 8.5svh), (100vw - 40px) / 12.6); } .hero-words .line { display: inline-block; white-space: nowrap; }
-.hero-words .lede { margin-top: 14px; } .hero-words .ways-in { margin-top: 16px; } 
-.hero-words .fine { margin-top: 9px; }
-.question { margin: clamp(12px, 2.6svh, 26px) 20px 0; text-align: center; font: 500 clamp(25px, 3.8svh, 34px)/1.15 var(--serif); }
+/* The first screen: words in the middle, under them a question, the box with its picture, and under that the subjects. All of it fills the window, and the box gets what the words leave. Where a window is much higher (`--high`: as high as the box may be for its width), what comes next follows at once. */
+.hero-first { --top: 62px; --high: min(580px, (100vw - 40px) * .46); display: flex; flex-direction: column; min-height: min(100svh - var(--top), 406px + var(--high)); padding-bottom: 24px; }
+.hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; } .hero-words .lede { margin-top: 14px; font-size: min(19.5px, (100vw - 57px) / 34.6); } .hero-words .ways-in { margin-top: 16px; } .hero-words .fine { margin-top: 9px; }
+/* The headline is one line, nearly 14 times as wide as its letters are large; on a phone it is two, the longer one 7 times. The questions are all one line, the longest 14 times, so that nothing moves when another one comes. A scroll bar may take 17 px of the window. */
+.hero-words h1 { font-size: min(76px, max(48px, 8.5svh), (100vw - 57px) / 13.8); } .hero-words .line { display: inline-block; white-space: nowrap; }
+.question { margin: clamp(12px, 2.6svh, 26px) 14px 0; text-align: center; font: 500 min(clamp(25px, 3.8svh, 34px), (100vw - 45px) / 14.2)/1.15 var(--serif); }
 
 /* The box with the picture, and under it the subjects */
-.hero-card { position: relative; flex: 1; width: min(1040px, 100% - 40px); min-height: 300px; max-height: 480px; margin: clamp(8px, 1.3svh, 13px) auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
+.hero-card { position: relative; flex: 1; width: min(1280px, 100% - 40px, max(1040px, (100svh - 460px) * 2.2)); min-height: 300px; max-height: var(--high); margin: clamp(8px, 1.3svh, 13px) auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
 .hero-frame { position: absolute; inset: 0; height: round(up, 100% - .05px, 1px); container-type: size; isolation: isolate; } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Where something else has just come up nothing can be pressed yet (`FRESH` in picture.js). */
 .hero-stage.fresh :not(.tell) { pointer-events: none; }
@@ -22,15 +20,11 @@
 .name:not([hidden]), .marks g:not(.off) { animation: named .3s both; } @keyframes named { from { opacity: 0; } }
 .aim > canvas { cursor: zoom-in; } .near:not(.aim) > canvas { cursor: zoom-out; }
 
-/* On a wide window all of this fills the first screen. Where the screen is much higher, what comes next follows at once. */
-@media (max-width: 1060px), (min-height: 1200px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-card { flex: none; height: 480px; } }
-@media (max-width: 1060px) { .hero-card { height: clamp(300px, 100svh - 446px, 42vw); } }
-@media (max-width: 860px) { .hero-words h1 { font-size: min(64px, max(40px, 8.5svh), (100vw - 40px) / 7.2); } }
-@media (max-width: 700px) {
-  .hero-words { padding-inline: 14px; } .question { margin-inline: 14px; } .hero-card { width: calc(100% - 28px); height: 420px; } .name { font-size: 14px; }
-}
-@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
+/* On a low window the words stand closer together, and on a small one the box is as high as its picture needs it. */
 @media (max-height: 760px) and (min-width: 701px) { .hero-words { padding-top: 20px; } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 13px; } .hero-words .fine { margin-top: 7px; } }
+@media (max-width: 700px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-words { padding-inline: 14px; } .hero-card { flex: none; width: calc(100% - 28px); height: 420px; max-height: none; } .name { font-size: 14px; } }
+@media (max-width: 599px) { .hero-words h1 { font-size: min(64px, max(40px, 8.5svh), (100vw - 40px) / 7.2); } .hero-words .lede { font-size: 18px; } }
+@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { width: 320px; margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
 
 /* Up close: a slip that says what it is and what it does, the names of its smaller parts, and the way back, which stands alone while a story is told */
 .about:not(.told) div { visibility: hidden; }
@@ -42,13 +36,14 @@
 .about svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 700px) { .hero-stage > .about { align-items: end; padding: 0 10px 10px; } .about div { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px 12px 9px; } .about b { flex: none; font-size: 19px; } .about span { margin: 0; font-size: 14px; } .about button { left: 10px; top: 10px; } }
 
-/* What happens in a drawing: its button low at the right; and while it is told, low in the middle, what is said, between a button back and one on, which keep their places */
+/* What happens in a drawing: its button low at the right; and while it is told, low in the middle, what is said, between a button back and one on, which keep their places.
+   Only one of the two is there: each goes at once, and the button is back when the whole picture is. The strip stays, unseen, for those who hear the page, so that they are told what is said in it. */
 .hero-stage > .tell, .hero-stage > .steps { z-index: 2; inset: auto 14px 12px auto; display: flex; box-sizing: border-box; width: auto; height: auto; border: 1px solid var(--ink); border-radius: 6px; background: #fff; transition: opacity .2s; } .hero-stage.telling > canvas { cursor: pointer; }
-/* Only one of the two is there: each goes at once, and the button is back when the whole picture is. The strip stays there for who hears the page, so that he is told what is said in it. */
-.near > .tell, .flies > .tell, .hero-stage > .covered { visibility: hidden; } .near > .tell, .flies > .tell, .hero-stage > .covered, .hero-stage:not(.telling) > .steps { opacity: 0; transition: none; } .hero-stage:not(.telling) > .steps { pointer-events: none; } .hero-stage:not(.telling) > .steps button { visibility: hidden; }
-.hero-stage > .steps { inset-inline: 0; justify-content: space-between; align-items: center; width: min(470px, 100% - 28px); min-height: 46px; margin-inline: auto; border-radius: 8px; box-shadow: 0 12px 18px -14px rgb(28 47 92 / .5); } .steps p { padding: 4px 6px; font-size: 17px; line-height: 1.25; text-align: center; text-wrap: balance; }
-.tell button, .steps button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } .steps button { flex: none; width: 44px; height: 36px; margin: 4px; padding: 0; } .steps .next { background: #ffe27a; } @media (hover: hover) { .tell button:hover { background: #ffe98a; } .steps button:hover { background: #ffd84d; } }
-.tell svg, .steps svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .steps svg { width: 18px; height: 18px; fill: none; stroke-width: 1.8; } .steps [aria-disabled=true] { background: none; color: #b4bac8; cursor: default; } .next path:last-child, .done .next path:first-child { display: none; } .done .next path:last-child { display: inline; }
+.near > .tell, .flies > .tell, .hero-stage > .covered, .hero-stage:not(.telling) > .steps { opacity: 0; transition: none; } .near > .tell, .flies > .tell, .hero-stage > .covered, .hero-stage:not(.telling) button:is(.prev, .next) { visibility: hidden; } .hero-stage:not(.telling) > .steps { pointer-events: none; }
+.hero-stage > .steps { inset-inline: 0; justify-content: space-between; align-items: center; width: min(430px, 100% - 28px); min-height: 42px; margin-inline: auto; border-radius: 8px; box-shadow: 0 12px 18px -14px rgb(28 47 92 / .5); } .steps p { padding: 4px 2px; font-size: 16px; line-height: 1.25; text-align: center; text-wrap: balance; }
+.tell button, .steps button { display: flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px 0 8px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; } @media (hover: hover) { .tell button:hover { background: #ffe98a; } }
+.steps button { flex: none; align-self: stretch; width: 44px; height: auto; margin: 4px; padding: 0; touch-action: manipulation; } .steps .next { background: #ffe27a; } .steps [aria-disabled=true] { color: #b4bac8; cursor: default; } @media (hover: hover) { .steps button:not([aria-disabled=true]):hover { background: #ffd84d; } }
+.tell svg, .steps svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } .steps svg { width: 18px; height: 18px; fill: none; stroke-width: 1.8; } .next path:last-child, .done .next path:first-child { display: none; } .done .next path:last-child { display: inline; }
 @media (max-width: 700px) { .hero-stage > .tell { inset: auto 10px 28px auto; } .tell button { height: 28px; padding: 0 9px 0 6px; font-size: 13px; } .hero-stage > .steps { bottom: 10px; width: calc(100% - 20px); min-height: 50px; } .steps p { font-size: 15px; } }
 
 /* The line, its handle, and what is on either side of it. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
