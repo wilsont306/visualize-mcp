@@ -12,7 +12,7 @@ const INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
 const DISCS = { flat: [-.86, -.60, -.34, -.08, .18, .40, .58], big: [-.86, -.62, -.36, -.10, .16, .40, .60, .76], small: [-.80, -.46, -.12, .20, .48, .72] }, LEAN = .2;
 
 export function* parts(phone) {
-  const NEAR = phone ? 55 : 100;         // so many pixels to a unit has one up close, and the whole picture never
+  const NEAR = phone ? 45 : 87;          // so many pixels to a unit has one up close in every box, and the whole picture only in the largest
   const L = plan(phone), eye = V(...reader(L.eye)), [before, halfway, after] = moments(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use });
 
   /* The hill: sheets one before the other, each a little lower than the one behind it, and on them what it is. */
@@ -52,7 +52,7 @@ export function* parts(phone) {
 
   // Two electrons, like two pearls
   const electrons = (list) => { const p = pile(); for (const { x, y, z } of list) { p.at(x, y, z); [[-.03, .07, 0x2b4684], [.02, .095, 0x3b5da8], [.07, .07, 0x6f92da]].forEach(([y, r, top], i) => p.sheet(disc(0, 0, r, 20), { y, t: .05, bevel: .008, top, pen: i === 1 ? [INK, 1.2, 1.3] : undefined })); } return p; };
-  // The hoop on the bonds of the three, only seen up close
+  // The hoop on the bonds of the three, seen when there is room for it
   const ring = (part, i) => { const p = pile(); p.rod(Array.from({ length: 73 }, (_, k) => hoop(L, i, k * 5).toArray()), .026, { top: P.hoop, sides: 8 }); return thing(part, p, { from: NEAR, bare: true }); };
 
   /* Before: the hydroxide with the pair of electrons that it brings, and the molecule that it comes to */
@@ -60,7 +60,7 @@ export function* parts(phone) {
     const to = all(), q = all(), r = all(); water(to, before); badge(to, 'O', 0); yield* both('nucleophile', to);
     yield thing('pair', electrons(pair(L)), { bare: true });
     // The way that they go, straight to the carbon and in one line with the bromine
-    const way = pile(), [from, end] = [pair(L)[0].clone().lerp(pair(L)[1], .5), free(L)], on = (t) => from.clone().lerp(end, t).toArray(); for (let i = 1; i < 7; i++) way.rod([on(i / 7), on((i + .55) / 7)], .022, { top: 0x35508f, sides: 8 }); yield thing('backside', way, { from: NEAR, bare: true });
+    const way = pile(), [from, end] = [pair(L)[0].clone().lerp(pair(L)[1], .5), free(L)], on = (t) => from.clone().lerp(end, t).toArray(); for (let i = 1; i < 7; i++) way.rod([on(i / 7), on((i + .55) / 7)], .022, { top: 0x35508f, sides: 8 }); yield thing('backside', way, { bare: true });
     three(q, before); bar(q, before, 'C', 'Br'); yield* both('backside', q); yield ring('backside', 0); ball(r, 'Br', before.Br); yield* both('leaving', r);
   }
   /* Halfway: the new bond and the old one both in pieces. Around it the brackets of the books */

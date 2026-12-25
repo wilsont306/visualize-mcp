@@ -15,20 +15,20 @@ const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'h
 /* ---- Up close ---- */
 // What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
 // from the middle to the right and down, 1 being as far as one sees. `place` is where one has clicked, or where the line of its name ends: the bromine is there twice as the leaving group, and one goes to the nearer.
-// On a computer one sees far to both sides and never more than 1.29 units up and down, so that what is only there up close is there in every box (`NEAR` in sn2-parts.js). On a phone there is more room under a part than beside it.
+// On a computer one sees far to both sides, and never more than 1.42 units up and down, so that what is only there up close is there in the lowest box too (`NEAR` in sn2-parts.js); in the narrowest box a name has room only at the right of the words. On a phone there is more room under a part than beside it.
 const off = ({ x, y, z }, a = 0, b = 0, c = 0) => [x + a, y + b, z + c], between = (a, b, u = .5) => a.clone().lerp(b, u);
 const near = (L, phone) => {
   const [before, halfway, after] = moments(L), two = pair(L), took = kept(L), made = off(between(halfway.O, halfway.C, .52)), broken = off(between(halfway.C, halfway.Br, .42)), fresh = off(between(after.O, after.C, .55)), flat = hoop(L, 1, 225).toArray(), first = (place) => V(...place).distanceTo(before.Br) < V(...place).distanceTo(after.Br);
   const views = phone ? {
     nucleophile: () => ({ at: off(before.O, .97), r: 1.55, inner: [['pair', off(two[1]), [-.32, -.75]]] }),
     backside: () => ({ at: off(before.C, -.16, -.1), r: 1.95, inner: [['pair', off(two[1]), [-.7, .68]], ['front', beside(L, before.Br, .3, -.36).toArray(), [.55, .42]]] }),
-    halfway: () => ({ at: off(halfway.C, .13, -.1, .3), r: 1.95, inner: [['made', made, [-.5, .92]], ['broken', broken, [.42, .36]], ['plane', flat, [.42, .6]]] }),
-    inversion: () => ({ at: off(after.C, .5, -.1, .3), r: 1.75, inner: [['bond', fresh, [-.56, .62]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.42), r: 1.4 } : { at: off(after.Br, -.78), r: 1.4, inner: [['kept', off(took[1]), [.1, .64]]] }), hill: () => ({ at: [-.2, .4, .6], r: 2.6, rise: 70 }),
+    halfway: () => ({ at: off(halfway.C, .3, -.1, .3), r: 2.1, rise: 62, inner: [['made', made, [-.5, .92]], ['broken', broken, [.42, .36]], ['plane', flat, [.42, .6]]] }),
+    inversion: () => ({ at: off(after.C, .5, -.1, .2), r: 1.85, rise: 70, turn: -.3, inner: [['bond', fresh, [-.55, .7]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.42), r: 1.4 } : { at: off(after.Br, -1, 0, -.1), r: 1.6, rise: 72, turn: -.3, inner: [['kept', off(took[1]), [.3, -.78]]] }), hill: () => ({ at: [-.2, .4, .6], r: 2.6, rise: 70 }),
   } : {
     nucleophile: () => ({ at: off(before.O, .56), r: 1.25, inner: [['pair', off(two[1]), [.1, -.9]]] }),
-    backside: () => ({ at: off(before.C, -.47, -.2, .15), r: 1.29, turn: -.3, inner: [['pair', off(two[1]), [-1.5, .8]], ['front', beside(L, before.Br, .2, -.4).toArray(), [1.75, .75]]] }),
-    halfway: () => ({ at: off(halfway.C, .15, -.1, .35), r: 1.29, inner: [['made', made, [-.7, .5]], ['broken', broken, [.62, .42]], ['plane', flat, [.62, .72]]] }),
-    inversion: () => ({ at: off(after.C, .5, -.1, .3), r: 1.29, inner: [['bond', fresh, [-1, -.95]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.4), r: 1.15 } : { at: off(after.Br, -.75), r: 1.15, inner: [['kept', off(took[1]), [.2, .62]]] }), hill: () => ({ at: [2, .4, 1.2], r: 2.1, rise: 52 }),
+    backside: () => ({ at: off(before.C, -.45, -.2, .3), r: 1.42, turn: -.15, inner: [['pair', off(two[1]), [-1.5, .8]], ['front', beside(L, before.Br, .2, -.4).toArray(), [1.45, .75]]] }),
+    halfway: () => ({ at: off(halfway.C, .27, -.1, .35), r: 1.34, inner: [['made', made, [-.8, .87]], ['broken', broken, [.62, .42]], ['plane', flat, [.75, .66]]] }),
+    inversion: () => ({ at: off(after.C, .71, -.1, .15), r: 1.34, rise: 66, inner: [['bond', fresh, [-.9, .3]]] }), leaving: (place) => (first(place) ? { at: off(before.Br, -.4), r: 1.15 } : { at: off(after.Br, -1.15, 0, .1), r: 1.2, rise: 68, inner: [['kept', off(took[1]), [.55, -1]]] }), hill: () => ({ at: [2, .4, 1.2], r: 2.1, rise: 52 }),
   };
   Object.assign(views, {
     pair: () => ({ at: off(between(...two)), r: .55 }), front: () => ({ at: off(before.Br), r: 1.1 }), made: () => ({ at: made, r: .8 }), broken: () => ({ at: broken, r: .85 }), plane: () => ({ at: off(halfway.C), r: 1.1 }), bond: () => ({ at: fresh, r: .75 }), kept: () => ({ at: off(between(...took)), r: .55 }),
@@ -40,7 +40,7 @@ const near = (L, phone) => {
 // `eye`: what one looks at and how steeply; `fit`: how many units the box has to hold from top to bottom and across, and how many pixels the names need beside them; `rest`: how far beside the middle the line comes to rest: in the new bond of the transition state.
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const LAYOUTS = {
-  wide: (L) => { const [before, , after] = moments(L); return { fit: { tall: 5.86, wide: 13.1, words: 16 }, rest: -.98,
+  wide: (L) => { const [before, , after] = moments(L); return { fit: { tall: 5.86, wide: 13.2, words: 16 }, rest: -.98,
     names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.6]], ['backside', off(free(L)), [-4.02, -1.05]], ['halfway', seen(L, L.bracket.right, -1.2, .08).toArray(), [3.5, -1.85]], ['inversion', beside(L, after.Me, 0, .32).toArray(), [4.03, -.55]], ['leaving', beside(L, after.Br, -.04, .43).toArray(), [5.35, -1.0]]] }; },
   phone: (L) => { const [before, , after] = moments(L); return { fit: { tall: 9.6, wide: 8.2, words: 8 }, rest: -.6,
     names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-4, -.45]], ['halfway', seen(L, L.bracket.right, L.bracket.top, .08).toArray(), [4, -4.2]], ['leaving', beside(L, after.Br, .04, .43).toArray(), [4, .85]]] }; },

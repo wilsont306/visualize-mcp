@@ -1,7 +1,9 @@
-// The reaction on the first screen of the site, worked out again from where its atoms stand: which hand its carbon is, its angles, its lengths and its charges.
+// The reaction on the first screen of the site, worked out again from where its atoms stand: which hand its carbon is, its angles, its lengths and its charges; and that its page lies under it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CHARGES, moments, plan } from '../site/hero/plans/sn2.js';
+import scene from '../site/hero/scenes/sn2.js';
 
 const PM = 125; // so many picometres is one unit of the picture
 const THREE = ['H', 'Me', 'Et']; // the hydrogen, CH3 and C2H5: they stay with the carbon
@@ -82,6 +84,15 @@ for (const phone of [false, true]) {
     assert.ok(long(before, 'C', 'O') > long(halfway, 'C', 'O') && long(after, 'C', 'Br') > long(halfway, 'C', 'Br'));
   });
 }
+
+// The page of the book lies under the 3D, and hero.css makes it as large as the scene says: first come its measures for a computer, then those for a phone.
+test('the page and the 3D have the same measure', () => {
+  const css = readFileSync(new URL('../site/hero/hero.css', import.meta.url), 'utf8');
+  const rules = [...css.matchAll(/(?:\.hero-frame|\[data-of=chemistry\]) \{ (--tall[^}]+)\}/g)].map(([, all]) => Object.fromEntries([...all.matchAll(/--(\w+): ([\d.]+)/g)].map(([, name, value]) => [name, Number(value)])));
+  assert.equal(rules.length, 4);
+  assert.deepEqual(Object.assign({}, ...rules.slice(0, 2)), scene.layout(false).fit);
+  assert.deepEqual(Object.assign({}, ...rules), scene.layout(true).fit);
+});
 
 test('there is one minus charge in every moment: on the oxygen, on both, on the bromine', () => {
   const at = (moment) => CHARGES.filter(([, i]) => i === moment).map(([what, , text]) => [what, text]);
