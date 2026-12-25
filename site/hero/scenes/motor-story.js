@@ -80,7 +80,7 @@ export function story(phone) {
       const i = step(t), by = turnedBy(t), arrow = pushes[0](by, by ? 1 : soft(t, 5.9, 6.6))?.middle, side = phone ? [2.15, .5] : [2.8, 1.5]; if (t < STEPS[i][0] + .5) return [];
       const all = [
         [['brush', [-.08, -.96], UP.brush, phone ? [-1.05, -.63] : [-1.3, -.3]]], phone ? [] : [['back', [-.7, 1.62], -.3, [-3.7, 1.75]]], [['field', [-1.84, 1], UP.coil + .09, phone ? [-2.2, .5] : [-3.7, 1.25]], ['push', arrow, UP.push, side]],
-        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [-1.4, -.9] : [-.85, -.15]]], [['commutator', turned([0, .55], by), UP.ring, phone ? [-.95, -1.02] : [-.7, -1.02]]], [],
+        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [-1.4, -.9] : [-.36, -.13]]], [['commutator', turned([0, .55], by), UP.ring, phone ? [-.95, -1.02] : [-.15, -1.38]]], [],
       ][i];
       return all.filter(([, p]) => p).map(([part, p, h, to]) => ({ part, at: place(L, p, h), to }));
     },
