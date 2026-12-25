@@ -18,7 +18,7 @@ put('fibres2');
 put('fibres', ...ids.map((id, i) => ({ id, ...(i < 2 ? {} : { name: old.name, about: 'Threads all round the lens. They hold it. Also called suspensory ligaments.' }), in: 'ring', shape: 'pipe', smooth: true, points: four(tight[i]), wide: +(process.env.TW ?? 0.38), tone: 'cream', row: { n: 10, round: 'lens' } })));
 for (const n of [1, 4]) { const c = p.stages[n].change; delete c.fibres; delete c.fibres2; ids.forEach((id, i) => { c[id] = { points: four((n === 1 ? slack : tight)[i]) }; }); }
 // ---- the lens in its ring, from the front
-const C = (process.env.C ?? '-14.6,-10.9').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
+const C = (process.env.C ?? '-14.8,-11.93').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
 const star = (L, R, wave) => Array.from({ length: N }, (_, i) => {
   const a = (2 * Math.PI * i) / N, at = (d, s) => [r(C[0] + d * Math.sin(a) + s * Math.cos(a)), r(C[1] + d * Math.cos(a) - s * Math.sin(a))];
   const go = Array.from({ length: wave ? 8 : 2 }, (_, k, n = wave ? 7 : 1) => [L + ((R - L) * k) / n, wave * Math.sin((2 * Math.PI * k) / n)]);
@@ -75,13 +75,18 @@ set('ray3', { points: [[-17.6, -5.2], [-12.25, -2.9], [-9.5, -1.7], [-5.2, 0.4],
 for (const id of ['ray1', 'ray2', 'ray3']) get(id).cut = true;
 // The slack threads swing gently enough for how thick they are: a sharper bend folds their inner edge.
 const swing = ([a, b], by) => { const [dx, dy] = [b[0] - a[0], b[1] - a[1]], long = Math.hypot(dx, dy); return Array.from({ length: 9 }, (_, i) => { const t = i / 8, s = by * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t) ** 0.5; return [r(a[0] + dx * t - (dy / long) * s), r(a[1] + dy * t + (dx / long) * s)]; }); };
-for (const id of ids) { const l = stage(2)[id].points; stage(2)[id] = { points: swing([l[0], l.at(-1)], 0.24) }; }
+// Behind its bulge the muscle steps back to its thin, flat part, as in the eye. The last circle of threads begins there and runs to the back of the lens: long and free enough for the line of its name to end at on a phone.
+const ringAt = (up) => { const half = [[-9.4, 5.2], ...up, [-5.2, 9.2], [-4, 10]]; return [...half, ...half.map(([x, y]) => [x, -y]).reverse()]; };
+const wide = ringAt([[-8.9, 5.6], [-8, 5.75], [-7.45, 6.05], [-7.25, 6.9], [-6.2, 7.9]]);
+set('ring', { points: wide }); stage(2).ring = { points: ringAt([[-8.9, 4.85], [-8, 5], [-7.45, 5.35], [-7.25, 6.35], [-6.2, 7.53]]) }; stage(5).ring = { points: wide };
+tight[2] = [[-6.7, 7.58], [-6.8, 4.12]]; slack[2] = [[-6.7, 7.12], [-6.87, 3.75]];
+ids.forEach((id, i) => { set(id, { points: four(tight[i]) }); stage(5)[id] = { points: four(tight[i]) }; stage(2)[id] = { points: swing([slack[i][0], slack[i].at(-1)], 0.24) }; });
 // The picture lies on the retina, down into its pit.
 const floor = [[8.89, -1.93], [9.4, 0], [8.89, 1.93], [8.28, 3.77], [7.3, 5.43], [5.98, 6.86], [4.4, 7.97]];
 const onRetina = (y, off) => { const i = floor.findIndex(([, b]) => b >= y) || 1, [a, b, c, d] = [floor[Math.max(0, i - 2)], floor[i - 1], floor[i], floor[i + 1]], at = (t) => [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)); let t = 0; while (at(t)[1] < y && t < 1) t += 0.002; const q = at(t), n = at(t + 0.01), long = Math.hypot(n[0] - q[0], n[1] - q[1]); return [r(q[0] - (off * (n[1] - q[1])) / long), r(q[1] + (off * (n[0] - q[0])) / long)]; };
 for (const [id, from, upTo, n] of [['pic1', 2.95, 6.3, 9], ['pic2', 1.15, 2.95, 6], ['pic3', 0, 1.15, 4]]) set(id, { points: Array.from({ length: n }, (_, i) => onRetina(from + ((upTo - from) * i) / (n - 1), get(id).wide / 2)) });
 // The pit has a name
-p.parts.splice(p.parts.findIndex((q) => q.id === 'ray1'), 0, { id: 'fovea', small: 'Fovea', about: 'A small pit in the retina. Here the eye sees sharpest.', in: 'retina', shape: 'path', points: [[9.12, 1.2], [9.25, 0.8], [9.36, 0.4], [9.4, 0], [9.36, -0.4], [9.25, -0.8], [9.12, -1.2], [9.5, -0.95], [9.68, -0.5], [9.72, 0], [9.68, 0.5], [9.5, 0.95]], round: 'lying', tone: 'cream' });
+p.parts.splice(p.parts.findIndex((q) => q.id === 'ray1'), 0, { id: 'fovea', small: 'Fovea', about: 'A small pit in the retina. Here the eye sees sharpest.', in: 'retina', shape: 'path', points: [[8.99, 1.6], [9.12, 1.2], [9.25, 0.8], [9.36, 0.4], [9.4, 0], [9.36, -0.4], [9.25, -0.8], [9.12, -1.2], [8.99, -1.6], [9.42, -1.4], [9.62, -0.9], [9.72, -0.4], [9.74, 0], [9.72, 0.4], [9.62, 0.9], [9.42, 1.4]], round: 'lying', tone: 'cream' });
 for (const id of ['ray1', 'ray2', 'ray3']) get(id).in.push('fovea');
 // The retina reaches as far forward as the layer behind it, and covers its edge.
 get('retina').points = get('retina').points.map(([x, y]) => (Math.abs(x + 3.53) < 0.01 ? [-4.37, Math.sign(y) * 9.38] : Math.abs(x + 3.11) < 0.01 ? [-3.98, Math.sign(y) * 8.24] : [x, y]));

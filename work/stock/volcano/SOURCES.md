@@ -14,6 +14,8 @@
 | Chamber, vent "or conduit", crater "the basin above a volcano's vent", a second way out on the flank, layers of lava and of ash; lava over the rim that ends part of the way down | 1, figures 11-4 and 11-24 |
 | Layers of lava alternate with ash and stones; steeper near the top; not over 10 km across | 1, "Composite Volcanoes"; 2, Types of Volcanoes |
 | Hardened magma fills the vent of a resting volcano, "the volcanic plug" | 2, Types of Volcanoes |
+| The plug breaks when gas presses from below; without a way out the pressure grows under it | NPS, Vulcanian Eruptions ("a hardened lava cap"), and USGS on Cordón Caulle (gas breaks the plug), both quoted by the search: https://home.nps.gov/articles/000/vulcanian-eruptions.htm , https://www.usgs.gov/publications/a-reappraisal-explosive-effusive-silicic-eruption-dynamics-syn-eruptive-assembly-lava |
+| What is left in the crater sinks back into the vent when an eruption ends. Seen at Kīlauea, whose lava is thinner than that of a composite volcano | USGS, lava drainback, 2024 and 2025 (quoted by the search): https://www.usgs.gov/observatories/hvo/news/photo-and-video-chronology-december-25-2024-kilauea-summit-eruption-pauses , https://www.usgs.gov/media/images/march-19-2025-lava-drainback-north-vent |
 | After the blast less gas comes; magma that has lost its gas runs out as lava. Often in this order, not always | Reviews and a study of Cordón Caulle (quoted by the search): https://www.nature.com/articles/s41467-018-05293-3.pdf , https://www.sciencedirect.com/science/article/abs/pii/S0012821X19304285 |
 | The chamber gives magma away, the ground over it sinks a little and rises when new magma comes | USGS, Deformation Monitoring at Mount St. Helens (quoted by the search): https://www.usgs.gov/volcanoes/mount-st.-helens/deformation-monitoring-mount-st-helens |
 | A dyke cuts across the layers, a sill lies between them | 1, chapter 7 |
@@ -25,4 +27,4 @@
 - Not said: a chamber is mostly a mush of crystals and melt, not a hall full of liquid (from my own knowledge, not looked up). How much smaller it gets is a guess. Dyke, sill, green ground and beds of rock are typical, not those of one volcano. The colours are not those of rock: rose is lava, grey is ash.
 
 ## How it was made
-`node make.mjs` writes `picture.json`. 59 parts, 66 things: within the limits of a ready-made picture. `old/` holds the first half.
+`node make.mjs` writes `picture.json`. 63 parts, 72 things: within the limits of a ready-made picture. `old/` holds the first half.

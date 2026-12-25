@@ -57,16 +57,17 @@ const LANES = {
   inL: [[4.7, 2.1], [4, 1.1], [3.5, 0], [3.4, -1], [3.2, -2.2], [2.9, -3.4], [2.9, -4.6]],
 };
 // Where each drop is on its lane: at rest, after the squeeze, half filled, full.
-// The lining comes first: near a part a drop goes by the name of what it is in first, also when it has moved on into the next room.
+// Near a part a drop goes by the name of what it is in first, also when it has moved on into the next room. So the lining, which has no name,
+// comes first: for all red drops, and for dark8. For the other blue ones not: then the view of the right atrium gets too near to name the vein above it.
 const DROPS = {
-  dark: { room: ['skinR', 'ra', 'rv'], out: ['skinR', 'rv', 'lungArteryRoom'], tone: 'blue', lanes: ['outR1', 'outR2', 'inR'] },
+  dark: { room: ['ra', 'rv'], out: ['rv', 'lungArteryRoom'], tone: 'blue', lanes: ['outR1', 'outR2', 'inR'] },
   fresh: { room: ['skinL', 'la', 'lv'], out: ['skinL', 'lv', 'rootRoom'], tone: 'red', lanes: ['outL1', 'outL2', 'inL'] },
 };
 const GO = {
   dark: { 1: [0, [0.38, 0.863]], 2: [1, [0.457, 0.74]], 3: [0, [0.319, 0.651]], 4: [1, [0.328, 0.47]], 5: [0, [0.162, 0.323], 0.218], 6: [1, [0.091, 0.186], 0.135], 7: [2, [0.143, 0.143, 0.411, 0.578]], 8: [2, [0.348, 0.348, 0.529, 0.746]], 9: [2, [0.531, 0.531, 0.83, 0.84]] },
   fresh: { 1: [0, [0.495, 0.96]], 2: [1, [0.544, 0.891]], 3: [0, [0.428, 0.801]], 4: [1, [0.2, 0.482]], 5: [0, [0.307, 0.395], 0.342], 6: [1, [0.027, 0.32], 0.105], 7: [2, [0.039, 0.039, 0.233, 0.49]], 8: [2, [0.3, 0.3, 0.464, 0.663]], 9: [2, [0.389, 0.389, 0.676, 0.818]] },
 };
-const drops = Object.entries(GO).flatMap(([side, set]) => Object.entries(set).map(([i, [lane, go]]) => ({ id: `${side}${i}`, in: lane === 2 ? DROPS[side].room : DROPS[side].out, shape: 'oval', along: DROPS[side].lanes[lane], go: go[0], size: [0.42, 0.42], tone: DROPS[side].tone })));
+const drops = Object.entries(GO).flatMap(([side, set]) => Object.entries(set).map(([i, [lane, go]]) => ({ id: `${side}${i}`, in: [...(`${side}${i}` === 'dark8' ? ['skinR'] : []), ...(lane === 2 ? DROPS[side].room : DROPS[side].out)], shape: 'oval', along: DROPS[side].lanes[lane], go: go[0], size: [0.42, 0.42], tone: DROPS[side].tone })));
 const flow = (step) => Object.fromEntries(Object.entries(GO).flatMap(([side, set]) => Object.entries(set).flatMap(([i, [lane, go, back]]) => {
   const at = lane === 2 ? go : [go[0], go[1], back ?? go[1], go[0]];
   return at[step] === at[step - 1] || (lane !== 2 && back === undefined && step > 1) ? [] : [[`${side}${i}`, { go: at[step] }]];
@@ -99,9 +100,9 @@ const parts = [
   inside('upperVeinRoom', ['upperVein', 'skinR', 'muscle'], [[-4, 6], [-4, 2.6]], 1.36),
   tube('lowerVein', [[-5.75, -3.6], [-5.38, -0.95]], 1.6, 'blue', { small: 'Inferior vena cava', about: 'Brings the blood back from the belly and the legs.' }),
   inside('lowerVeinRoom', ['lowerVein', 'skinR', 'muscle'], [[-5.8, -3.9], [-5.38, -0.95]], 1.26),
-  tube('lungVein1', [[7.6, 2.55], [5.4, 2.3]], 0.92, 'red', { small: 'Left pulmonary vein', about: 'Brings blood full of oxygen from the left lung. Each lung has two such veins.' }),
+  tube('lungVein1', [[7.2, 2.5], [5.4, 2.3]], 0.92, 'red', { small: 'Left pulmonary vein', about: 'Brings blood full of oxygen from the left lung. Each lung has two such veins.' }),
   inside('lungVein1Room', ['lungVein1', 'skinL', 'muscle'], [[7.9, 2.58], [4.4, 2.18]], 0.64),
-  tube('lungVein2', [[7.6, 0.75], [5.4, 1]], 0.92, 'red'),
+  tube('lungVein2', [[7.2, 0.8], [5.4, 1]], 0.92, 'red'),
   inside('lungVein2Room', ['lungVein2', 'skinL', 'muscle'], [[7.9, 0.72], [4.4, 1.11]], 0.64),
   room('ra', 'skinR', RA, 'Right atrium', 'The waiting room for blood that comes back from the body.'),
   room('rv', 'skinR', RV, 'Right ventricle', 'Pushes blood to the lungs. That takes only a small push, so its wall is thin.'),

@@ -17,8 +17,8 @@ const FOOT = -3.5; // where the vent begins: just under the chamber's roof, so t
 const hole = (rim, s) => ({ vent: both([[1, FOOT], [1.05, 0.4], [1.15, r(rim - 1.75)]]), crater: both([[1.15, r(rim - 1.8)], [2 * s, rim], [2 * s + 0.6, rim + 1.2]]) });
 const start = hole(RIM, 1), ashed = hole(r(RIM * ASH), ASH), lavaed = hole(r(RIM * LAVA), LAVA), topped = hole(r(RIM * TOP), TOP);
 const plugged = (low, top) => both([...(low > 0.4 ? [[1.13, low], [1.14, low + 0.2]] : [[1.02, low], [1.05, 0.4]]), [1.15, top], [0.7, top + 0.45]]);
-/** Magma that forces its way up through the cracks of the plug: wide below, to a point above. It rides up with the plug by 0.5. */
-const cracks = [[[-0.72, 2.98], [-0.46, 3.24], [-0.62, 3.5], [-0.28, 4.05], [-0.42, 3.52], [-0.2, 3.27], [-0.3, 2.98]], [[0.34, 2.98], [0.42, 3.2], [0.24, 3.42], [0.5, 3.75], [0.42, 3.44], [0.62, 3.22], [0.6, 2.98]]].map((points, i) => ({ id: `crack${i + 1}`, in: 'plug', shape: 'path', points, hide: true, cut: true, tone: 'red' }));
+/** The crack that splits the plug, with magma in it. It rides up with the plug by 0.5. */
+const crack = { id: 'crack', in: 'plug', shape: 'path', points: [[-0.42, 2.98], [-0.2, 3.3], [-0.42, 3.62], [-0.1, 4.12], [0.06, 4.12], [-0.12, 3.6], [0.14, 3.3], [0.02, 2.98]], hide: true, cut: true, tone: 'red' };
 /** The small cone on the slope. What is under the large one is not seen. */
 const side = (top) => [[5.4, 0], [5.6, 0.45], [6.8, r(top - 0.13)], [7.05, top], [7.95, top], [8.2, r(top - 0.13)], [9.4, 0.45], [9.6, 0]];
 const branch = [[0.8, -0.23], [3.6, 0.15], [6.2, 0.95], [7.5, 1.8], [7.5, 2.5]]; // set hard long ago: it ends a little over its small cone, and later ash buries it
@@ -40,7 +40,8 @@ const SHARD = [[0.1, 0.02], [0.45, -0.38], [0.97, -0.17], [1.3, -0.26], [1.15, 0
 const shard = (x, y, s, flip) => SHARD.map(([a, b]) => [r(x + (a - 0.68) * s * (flip ? -1 : 1)), r(y + b * s)]);
 const bits = [[0.45, 0.35, 0.58], [-0.48, 0.75, 0.5], [0.42, 1.25, 0.5], [-0.42, 1.7, 0.56], [0.5, 2.2, 0.42], [-0.45, 2.7, 0.46], [0.3, 3.15, 0.38]].map(([x, y, s], i) => ({ id: `bit${i + 1}`, in: 'jet', shape: 'path', points: shard(x, y, s, i % 2), deep: r(s * 0.7), tone: 'red' }));
 const bombs = [[-3.5, 6.75, 0.62], [3.6, 6.5, 0.62], [-5.2, 5.7, 0.5], [5.5, 5.5, 0.5]].map(([x, y, s], i) => ({ id: `bomb${i + 1}`, shape: 'path', points: shard(x, y, s, i % 2), deep: r(s * 0.7), hide: true, tone: 'red' }));
-const falling = [[4.4, 6.9, 0.42], [6.1, 7.4, 0.36], [7.9, 7.1, 0.42], [9.4, 7.5, 0.34], [5.5, 5.8, 0.36], [10.4, 6.2, 0.4], [6.6, 4.5, 0.34], [8.2, 4.5, 0.4], [10, 4.6, 0.34], [9.3, 3.3, 0.38], [11.3, 3.6, 0.34]].map(([x, y, s], i) => ({ id: `fall${i + 1}`, shape: 'path', points: shard(-x, y, s, i % 2), deep: r(s * 0.7), row: { n: 2, step: r(2 * x) }, hide: true, tone: 'grey' }));
+// No bit where the line of Crater's name goes.
+const falling = [[4.6, 7.2, 0.42], [6.2, 7.5, 0.36], [7.8, 7.15, 0.42], [9.3, 7.5, 0.34], [6.6, 4.5, 0.34], [8.2, 4.5, 0.4], [10, 4.6, 0.34], [9.3, 3.3, 0.38], [11.3, 3.6, 0.34]].map(([x, y, s], i) => ({ id: `fall${i + 1}`, shape: 'path', points: shard(-x, y, s, i % 2), deep: r(s * 0.7), row: { n: 2, step: r(2 * x) }, hide: true, tone: 'grey' }));
 
 /** One cloud: round humps along an outline, given as the places where two humps meet. */
 const humps = (meet, high = 0.42) => meet.flatMap(([x, y], i) => {
@@ -72,7 +73,7 @@ const parts = [
   { id: 'dike', small: 'Dyke', about: 'A crack that magma filled. It never reached the top and set hard.', in: [...under, ...layers], shape: 'pipe', points: [[-3.2, -3.8], [-3.6, -1.6], [-4, 1.1]], wide: 0.42, cut: true, tone: 'rose' },
   { id: 'branch', name: 'Side vent', about: 'An old second way out. It built the small cone, then set hard.', in: ['ground', ...layers, 'side', 'bed1', 'bed2', 'soil'], shape: 'pipe', points: branch, wide: 0.6, smooth: true, cut: true, tone: 'rose' },
   { id: 'chamber', name: 'Magma chamber', about: 'Hot melted rock with gas in it, kilometres below the ground.', empty: true, in: [...under.slice(0, 3), 'dike'], shape: 'path', points: chamber(1), smooth: true, round: 'standing' },
-  { id: 'feeder', empty: true, in: ['ground', 'bed1'], shape: 'pipe', points: [[-2.9, -7.8], [-2.5, -6.9], [-1.6, -5.9]], wide: 0.8 },
+  { id: 'feeder', empty: true, in: ['ground', 'bed1'], shape: 'pipe', points: [[-3.1, -7.8], [-2.75, -6.9], [-2.7, -5.9]], wide: 0.8 },
   { id: 'vent', name: 'Main vent', about: 'The way up, also called the conduit. After an eruption a plug shuts it.', empty: true, in: ['ground', 'branch', 'sill', ...layers, 'bed1', 'bed2', 'soil'], shape: 'path', points: start.vent, round: 'standing' },
   { id: 'crater', name: 'Crater', about: 'The bowl at the top, where the vent comes out.', empty: true, in: layers, shape: 'path', points: start.crater, round: 'standing' },
   { id: 'pool', in: 'chamber', shape: 'fill', level: 1, tone: 'red' },
@@ -80,19 +81,19 @@ const parts = [
   { id: 'mag', in: 'vent', shape: 'fill', level: 0.2, tone: 'red' },
   { id: 'lake', in: 'crater', shape: 'fill', level: 0, tone: 'red' },
   { id: 'plug', small: 'Plug', about: 'Lava that set hard in the vent and shuts it, like a cork.', in: 'vent', shape: 'path', points: plugged(-2, RIM - 1.8), round: 'standing', cut: true, tone: 'rose' },
-  ...cracks,
+  crack,
   ...gas,
   { id: 'jet', in: ['vent', 'crater', ...gone], hide: true, shape: 'path', points: both([[1.03, r(torn + 0.02)], [1.05, 0.4], [1.15, RIM - 1.8], [1.45, 4.5]]), round: 'standing', cut: true, tone: 'sky' },
   ...bits,
-  { id: 'column', in: 'crater', hide: true, shape: 'path', points: column, round: 'standing', cut: true, tone: 'grey' },
+  { id: 'column', small: 'Ash column', about: 'Hot gas carries the ash up, high above the mountain.', in: 'crater', hide: true, shape: 'path', points: column, round: 'standing', cut: true, tone: 'grey' },
   { id: 'cloud', on: 'column', name: 'Ash cloud', about: 'Hot gas with magma torn to tiny bits of glass and stone.', hide: true, shape: 'path', points: cloudy, round: 'all', deep: 5, tone: 'grey' },
   ...falling, ...bombs,
 ];
 const ids = (list) => list.map(({ id }) => id), grown = { coat: (s, tone) => ({ points: cone(s), tone }) };
 const stages = [
-  { do: 'Let the magma climb', then: 'The old plug breaks. The higher the bubbles, the larger', show: [...ids(gas), ...ids(cracks)], lit: 'gas14', first: ['mag', 'plug'],
+  { do: 'Let the magma climb', then: 'The old plug breaks. The higher the bubbles, the larger', show: [...ids(gas), 'crack'], lit: 'gas14', first: ['mag', 'plug'],
     change: { mag: { level: 0.961 }, plug: { points: plugged(RIM - 2.02, RIM - 1.3) } } },
-  { do: 'Let the froth burst', then: 'Gas and torn magma shoot out as a cloud of ash', say: 'Near the top the bubbles crowd so close that the magma tears to bits. All the gas gets free at once and rushes out, as from a shaken bottle of cola.', show: ['jet', 'column', 'cloud', ...ids(bombs)], hide: ['plug', ...ids(cracks), ...gone], lit: ['cloud', 'column'], first: ['plug', ...gone],
+  { do: 'Let the froth burst', then: 'Gas and torn magma shoot out as a cloud of ash', say: 'Near the top the bubbles crowd so close that the magma tears to bits. All the gas gets free at once and rushes out, as from a shaken bottle of cola.', show: ['jet', 'column', 'cloud', ...ids(bombs)], hide: ['plug', 'crack', ...gone], lit: ['cloud', 'column'], first: ['plug', ...gone],
     change: { plug: { points: plugged(RIM - 1.4, RIM - 0.68) }, mag: { level: TORN }, chamber: { points: chamber(0.93) } } },
   { do: 'Let the ash fall', then: 'It covers the cone all round: a new ash layer', say: 'It settles on every side, like snow. The chamber has given magma away, so it is a little smaller. The magma that comes now has little gas left.', show: ids(falling), hide: ['jet', 'column', ...ids(bombs), ...left], lit: 'coat1', first: ['jet', 'column', 'cloud', 'mag', ...ids(bombs), ...left],
     change: { mag: { level: 1 }, cloud: { points: flat }, coat1: grown.coat(ASH, 'grey'), coat2: grown.coat(ASH, 'grey'), vent: { points: ashed.vent }, crater: { points: ashed.crater }, side: { points: side(2.8) } } },

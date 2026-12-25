@@ -32,4 +32,4 @@ Flaps and strings are too thick; there are fewer strings, and only two flaps or 
 
 # How it is made
 `node make.mjs` writes `picture.json`. It is a ready-made picture: check it with `node tools/check.mjs` in the kit, which allows 90 parts and 140 things.
-Which side a name stands on hangs on where the drops lie (table `GO`): move one, and look at all widths again.
+Which side a name stands on hangs on where the drops lie (table `GO`): move one, and look at all widths again. The same table decides what a drop is called from near: see the note above `DROPS`.
