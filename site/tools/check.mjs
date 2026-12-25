@@ -116,7 +116,7 @@ function misfits() {
   const found = [], taken = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode, words = node.data.trim().slice(0, 40), el = node.parentElement;
-    if (!words || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || el.closest('.sr, .skip, .hero-frame, svg, .read a, .pill code, option, noscript')) continue;
+    if (!words || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || el.closest('.sr, .skip, .hero-frame, svg, .read a, option, noscript')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     for (const at of range.getClientRects()) {
@@ -180,11 +180,11 @@ const firstScreen = () => {
             const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const all = [...range.getClientRects()].filter((at) => at.width > 2); return Math.max(...all.map((at) => at.top)) < Math.min(...all.map((at) => at.bottom)) ? 1 : 2; };
             const wrapped = [...document.querySelectorAll('.subjects button')].map((tab) => tab.dataset.asks).filter((words) => { question.textContent = words; return lines(question) > 1; });
             question.textContent = asks;
-            const at = Object.fromEntries(['.top', 'h1', '.lede', '.ways-in', '.fine', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
+            const at = Object.fromEntries(['.top', 'h1', '.lede', '.ways-in', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
             const order = Object.entries(at).filter(([, { top }], i, all) => i && top < all[i - 1][1].bottom).map(([what]) => what);
             return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom };
           }), where = `at ${width} by ${height}`;
-          assert.equal(headline, width < 600 ? 2 : 1, `the headline has ${headline} lines ${where}`);
+          assert.equal(headline, width > 700 && height < 800 ? 1 : 2, `the headline has ${headline} lines ${where}`);
           assert.deepEqual(wrapped, [], `a question does not fit into a line ${where}`);
           assert.deepEqual(order, [], `it lies on what stands above it ${where}`);
           assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], where);
@@ -762,8 +762,8 @@ const ownTopic = () => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined });
     },
   }, async (page) => {
-    await page.locator('.pill .copy').click();
-    await page.locator('.pill .copied').waitFor();
+    await page.locator('.another .copy').click();
+    await page.locator('.another .copied').waitFor();
     assert.equal(await page.evaluate(() => window.paste()), WAYS.code.copies);
   });
 
@@ -771,7 +771,7 @@ const ownTopic = () => {
     check(`every tab shows its way and copies its exact text, on ${system}`, options, async (page) => {
       assert.equal(await page.getByRole('tab').count(), Object.keys(WAYS).length);
       for (const [way, { tab, copies, windows = copies, opens, says, leads }] of Object.entries(WAYS)) {
-        const text = system === 'Windows' ? windows : copies, pill = page.locator('.pill'), panel = page.getByRole('tabpanel', { name: tab, exact: true });
+        const text = system === 'Windows' ? windows : copies, panel = page.getByRole('tabpanel', { name: tab, exact: true });
         await page.getByRole('tab', { name: tab, exact: true }).click();
         assert.deepEqual(await ways(page), [way]);
         assert.deepEqual(await page.locator('[role=tab][aria-selected=true]').allInnerTexts(), [tab]);
@@ -781,25 +781,43 @@ const ownTopic = () => {
         if (opens) assert.equal(await panel.locator('.btn:visible').getAttribute('href'), opens);
         if (text) assert.equal(await copy(page, panel.locator('.copy:visible')), text);
 
-        // The picker at the top offers the same.
+        // The buttons at the top do the same, and say for which app; Claude Desktop has the main one.
+        if (way === 'desktop') continue;
         assert.equal(await page.locator('#tool option:checked').innerText(), tab);
-        if (text) assert.equal(await copy(page, pill.locator('.copy:visible')), text);
-        else assert.equal(await pill.locator('a:visible').getAttribute('href'), opens);
+        const there = page.locator('.another > :is(.copy, a):visible'), [verb, href] = opens ? ['Add to', opens] : way === 'web' ? ['Add to', '#install-web'] : [way === 'agent' ? 'Copy message for' : 'Copy command for'];
+        assert.equal((await there.innerText()).toLowerCase(), `${verb} ${tab}`.toLowerCase());
+        if (href) assert.equal(await there.getAttribute('href'), href);
+        else {
+          const { width } = await there.boundingBox();
+          assert.equal(await copy(page, there), text);
+          assert.match(await there.innerText(), way === 'agent' ? /^Copied\. Paste it to your agent$/ : /^Copied\. Paste it in a terminal$/);
+          assert.equal((await there.boundingBox()).width, width, 'nothing moves when its words change');
+        }
       }
     });
   }
 
+  check('what the button at the top says follows the app, also while it says that it has copied', {}, async (page) => {
+    const button = page.locator('.another .copy');
+    await button.click();
+    await page.waitForFunction(() => document.querySelector('[role=status]#heard').textContent === 'Copied. Paste it in a terminal');
+    await page.locator('#tool').selectOption('codex');
+    assert.equal(await button.innerText(), 'Copy command for Codex');
+    assert.equal(await copy(page, button), WAYS.codex.copies);
+    await page.waitForFunction(() => document.querySelector('.another .copy').innerText === 'Copy command for Codex');
+  });
+
   check('on a phone the way in is Claude on the web', PHONE, async (page) => {
     assert.equal(await page.getByRole('link', { name: 'Download for Claude Desktop' }).count(), 0);
-    assert.equal(await copy(page, page.locator('.pill .copy')), WAYS.web.copies);
-    await page.locator('#tool').selectOption('codex');
+    assert.deepEqual(await page.locator('.ways-in').getByRole('link').allInnerTexts(), ['Add it to Claude', 'Other apps']);
+    assert.equal(await page.locator('.ways-in :is(button, select):visible').count(), 0);
+    await page.locator('#tab-codex').click();
     await page.locator('.ways-in').getByRole('link', { name: 'Add it to Claude' }).click();
     await arrived(page, 'web');
 
     await page.locator('#tab-code').click(); // the tab with the most buttons
     const small = await page.locator('button:visible, select:visible, summary:visible, .btn:visible, nav a:visible, #topic').evaluateAll((buttons) => buttons.filter((el) => !el.closest('.hero-frame')).map((el) => [el.getBoundingClientRect().height, el.outerHTML.slice(0, 80)]).filter(([height]) => height < 44));
     assert.deepEqual(small, [], 'a finger needs 44 pixels');
-    assert.equal(await page.locator('#tool').evaluate((el) => getComputedStyle(el).fontSize), '16px', 'an iPhone zooms the page in on smaller type');
   });
 };
 
@@ -816,7 +834,7 @@ async function arrived(page, way) {
 
 const install = () => {
   check('the picker at the top picks the tab', {}, async (page) => {
-    for (const way of Object.keys(WAYS)) {
+    for (const way of Object.keys(WAYS).filter((way) => way !== 'desktop')) {
       await page.locator('#tool').selectOption(way);
       assert.deepEqual(await ways(page), [way]);
     }
@@ -829,7 +847,7 @@ const install = () => {
       for (const way of ['code', 'vscode']) {
         await page.locator(`#tab-${way}`).click();
         assert.equal(await page.locator('.open .open code').textContent(), WAYS[way][text]);
-        assert.equal(await page.locator('#pill-code').textContent(), WAYS[way][text]);
+        if (way === 'code') assert.equal(await copy(page, page.locator('.another .copy')), WAYS[way][text]);
         assert.equal(await page.locator('.open [data-pick-system][aria-pressed=true]').innerText(), name);
       }
     }
@@ -988,7 +1006,7 @@ const wholePage = () => {
         if (opens) assert.ok(await page.locator('.kit .btn:visible').evaluateAll((links, to) => links.some((link) => link.getAttribute('href') === to), opens), `no button for ${tab}`);
       }
       for (const text of [first.ask, `${first.sources} sources from ${first.sites} sites`, ...first.read.map(({ title }) => title), `and ${first.sources - first.read.length} more`, 'how tides work', 'how Python lists work']) assert.ok(all.includes(text), `not there to read: ${text}`);
-      assert.equal(await page.locator('.pill a:visible').getAttribute('href'), '#install');
+      assert.equal(await page.locator('.ways-in .all-ways:visible').getAttribute('href'), '#install');
       assert.equal(await page.locator('button:visible, select:visible, [data-start].btn:visible').count(), 0, 'no buttons that do nothing');
       assert.ok(await page.locator('.hero-frame:not([hidden]) .book img').isVisible());
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.checkVisibility() && getComputedStyle(el).opacity === '0').length), 0);

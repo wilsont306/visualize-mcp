@@ -21,8 +21,8 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hero/hero.css">
 <script src="main.js" defer></script>
@@ -62,26 +62,23 @@
       <div class="ways-in">
         <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
         <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
-        <div class="pill" role="group" aria-label="Or add it to the tool you use">
-          <div class="pill-tool">
-            <select id="tool" aria-label="Your tool">
-              <option value="agent">Your agent</option>
-              <option value="desktop">Claude Desktop</option>
-              <option value="web">Claude web</option>
+        <div class="another" role="group" aria-label="Or add it to another app">
+          <button class="btn quiet copy" type="button" data-copy="#for-code"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span class="says-now">Copy command for Claude Code</span><span class="says-then">Copied. Paste it in a terminal</span></button>
+          <a class="btn quiet" href="#install" hidden><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span></span></a>
+          <label class="btn quiet">Other apps<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            <select id="tool" aria-label="Other apps">
               <option value="code" selected>Claude Code</option>
               <option value="codex">Codex</option>
               <option value="gemini">Gemini CLI</option>
               <option value="cursor">Cursor</option>
               <option value="vscode">VS Code</option>
+              <option value="web">Claude web</option>
+              <option value="agent">Your agent</option>
             </select>
-            <svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-          </div>
-          <code id="pill-code">claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp</code>
-          <button class="copy" type="button" data-copy="#pill-code" aria-label="Copy it"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg></button>
-          <a class="pill-link" href="#install" hidden><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>Eight ways to add it</span></a>
+          </label>
         </div>
+        <a class="btn quiet all-ways" href="#install">Other apps</a>
       </div>
-      <p class="fine">Free and open source. No API key.</p>
     </div>
     <p class="question" id="question" aria-live="polite">How does a cell work?</p>
     <div class="hero-card" role="group" aria-labelledby="question">
@@ -217,7 +214,6 @@
     <div class="head">
       <h2 id="install-t">Get learn</h2>
       <p>Eight ways to add it. Pick where you chat.</p>
-      <p class="works">Works with Claude, Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor and VS Code.</p>
     </div>
     <div class="kit">
       <div class="tabs" hidden>
@@ -359,7 +355,7 @@
     <a href="https://www.npmjs.com/package/visualize-mcp">npm</a>
     <a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a>
   </nav>
-  <p>On npm it is visualize-mcp. Type: <a href="fonts/newsreader-LICENSE.txt">Newsreader</a>, <a href="fonts/geist-LICENSE.txt">Geist</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>. Photos in the lessons: <a href="lessons/photos.txt">who took them</a>.</p>
+  <p>On npm it is visualize-mcp. Type: <a href="fonts/figtree-LICENSE.txt">Figtree</a>, <a href="fonts/newsreader-LICENSE.txt">Newsreader</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>. Photos in the lessons: <a href="lessons/photos.txt">who took them</a>.</p>
 </footer>
 <p class="sr" role="status" id="heard"></p>
 

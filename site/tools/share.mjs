@@ -4,11 +4,11 @@ import sharp from 'sharp';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const LAYOUT = `
-  .top, .lede, .ways-in, .fine, .subjects, .tell { display: none !important; }
+  .top, .lede, .ways-in, .subjects, .tell { display: none !important; }
   .hero-first { box-sizing: border-box; height: 630px; min-height: 0; padding: 0 0 32px; }
   .hero-words { padding-top: 26px !important; }
-  .hero-words h1 { font-size: 74px; }
-  .question { margin: 8px 0 14px; font-size: 32px; }
+  .hero-words h1 { font-size: 72px; } .hero-words .line { display: inline-block; }
+  .question { margin: 10px 0 14px; font-size: 30px; }
   .hero-card { width: 1112px; max-height: none; }
 `;
 
