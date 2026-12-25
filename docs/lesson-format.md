@@ -4,7 +4,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 
 ## Research brief (`save_research`)
 
-`research_plan({ topic, kind, minutes? })` says what to look up and when to stop, since the student is waiting: 3 sources, the facts and the mistakes in hand, after about 6 to 10 searches. Before the search the model writes the student a sentence or two: what it is in plain words, or what to get ready, and that a lesson is coming. `minutes` is how long the student has, when they say so. Under 8, the plan asks for one small part of the topic in 3 or 4 blocks, after about 4 searches, with the rest offered in the chat; from 15, for a lesson of about ten minutes and then the next part.
+`research_plan({ topic, kind, minutes?, material? })` says what to look up and when to stop, since the student is waiting: 3 sources, the facts and the mistakes in hand, after about 6 to 10 searches. Before the search the model writes the student a sentence or two: what it is in plain words, or what to get ready, and that a lesson is coming. `minutes` is how long the student has, when they say so. Under 8, the plan asks for one small part of the topic in 3 or 4 blocks, after about 4 searches, with the rest offered in the chat; from 15, for a lesson of about ten minutes and then the next part. `material` is what the student gave of their own to learn from (below).
 
 | Field | Rules |
 |---|---|
