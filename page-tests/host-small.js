@@ -3,12 +3,12 @@
 // A photo's credit, and Ask and the other messages in a lesson opened as a page of its own, where there is no chat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openHost, useHost, now, primary, until, mediaFor, results, opened, picture, browser } from './harness.js';
+import { openHost, useHost, now, primary, press, until, mediaFor, results, opened, picture, browser, loadClip, trackHands } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
 import { readLesson } from '../src/lesson/check.js';
 
-useHost(['quicksort']);
+useHost(['quicksort', 'balisong-y2k']);
 
 test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 25000 }, async () => {
   const cases = [
@@ -38,9 +38,10 @@ test('a photo’s credit names its author and licence, or says that they are on 
 // ---- A lesson on a page of its own ---------------------------------------------------------------------------------
 
 // The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
-// Claude's address is answered here, and what was opened is kept.
-async function alone(context = {}, ex = 'quicksort') {
-  const { lesson, brief } = results[ex].result.structuredContent;
+// Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own.
+async function alone(context = {}, ex = 'quicksort', change = {}) {
+  const { lesson: whole, brief } = results[ex].result.structuredContent;
+  const lesson = { ...whole, ...change };
   const html = await buildLesson({ lesson, brief, media: {} });
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: 'reduce', ...context });
   const opens = [];
@@ -115,8 +116,6 @@ test('with no chat, the recap’s explanation opens in Claude with the sources t
     await until(() => page.locator('.explain-back').textContent(), (t) => /too long to open in Claude by itself/.test(t), 'what to do instead');
     assert.ok((await page.locator('#copy-text').inputValue()).includes('Ж'.repeat(3000)), 'whole');
     assert.equal(opens.length, 1);
-    const main = primary(page);
-    if ((await main.textContent()).includes('Practise more')) assert.equal(await now(page).locator('.why-off').textContent(), 'Opens in Claude, in a new tab.');
   } finally {
     await ctx.close();
   }
@@ -138,6 +137,80 @@ test('with no chat, the line that says a press opens Claude stands by the button
     assert.doesNotMatch(text, /practice tool/);
   } finally {
     await ctx.close();
+  }
+});
+
+test('with no chat, the recap says that Practise more opens Claude, once that is its button', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const { ctx, page, typed, lesson } = await alone({}, 'quicksort', { blocks: blocks.filter((b) => b.type === 'note').slice(0, 1) });
+  try {
+    await press(page);
+    await press(page);
+    assert.match(await primary(page).textContent(), /Practise more/);
+    assert.equal(await now(page).locator('.why-off').textContent(), 'Opens in Claude, in a new tab.');
+    await press(page);
+    assert.ok((await typed()).includes(lesson.topic));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, a comparison of two clips goes to Claude in a new tab, and the line under its button says so', { timeout: 60000 }, async () => {
+  const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+  const { ctx, page, typed } = await alone({}, 'balisong-y2k', { blocks: blocks.filter((b) => b.type === 'footage') });
+  try {
+    await press(page);
+    await trackHands(page);
+    await loadClip({ tab: page, frame: page });
+    await now(page).locator('.pro-compare > summary').click();
+    await loadClip({ tab: page, frame: page }, 'Load the pro clip');
+    await now(page).getByRole('button', { name: 'Track and compare' }).click();
+    const send = now(page).getByRole('button', { name: 'Ask Claude about this' });
+    await send.waitFor({ timeout: 40000 });
+    assert.equal(await now(page).locator('.report .tutor-note').textContent(), 'Opens in Claude, in a new tab.');
+    await send.click();
+    assert.match(await typed(), /I compared my attempt at .* they match \d+%/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, Ask on a question about a drawing’s parts gives Claude the names to choose from, and not which is which', { timeout: 25000 }, async () => {
+  const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+  const quiz = blocks.find((b) => b.type === 'quiz');
+  const q = quiz.questions.find((x) => x.kind === 'label');
+  const drawing = blocks.find((b) => b.id === q.diagram);
+  const { ctx, page, typed } = await alone({}, 'balisong-y2k', { blocks: [drawing, { ...quiz, questions: [q] }] });
+  try {
+    await press(page);
+    await press(page);
+    await page.locator('#ask-btn').click();
+    await now(page).locator('.ask-list .btn-row').first().click();
+    const text = await typed();
+    const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();
+    assert.ok(text.includes(`It shows a drawing, “${drawing.title}”, with ${names.length} numbered parts to name. The names to choose from: ${names.map((n) => `“${n}”`).join(', ')}.`), text);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, nothing on the page speaks of one, and a lesson that can’t be shown is asked for by its name', { timeout: 25000 }, async () => {
+  const { ctx, page } = await alone();
+  try {
+    await page.locator('#settings-btn').click();
+    await page.locator('#about summary').click();
+    assert.doesNotMatch(await page.locator('#settings').innerText(), /chat/i);
+    await page.getByRole('radio', { name: 'Match the device' }).waitFor();
+    assert.equal(await page.locator('#copy-text').getAttribute('aria-label'), 'Your message, to copy into a new chat');
+  } finally {
+    await ctx.close();
+  }
+  const broken = await alone({}, 'quicksort', { blocks: [] });
+  try {
+    await broken.page.locator('#retry').click();
+    assert.ok((await broken.typed()).includes(`Can you make the lesson “${broken.lesson.topic}” again?`));
+  } finally {
+    await broken.ctx.close();
   }
 });
 
@@ -210,6 +283,27 @@ const OVERLAP = {
   shapes: [{ kind: 'path', id: 'rod', points: [[10, 40], [100, 40]] }, { kind: 'circle', id: 'ball', at: [60, 40], r: 20, style: 'filled' }, { kind: 'circle', id: 'other', at: [130, 40], r: 14, style: 'shaded' }],
   labels: [{ on: 'ball', text: 'ball' }, { on: 'other', text: 'other' }],
 };
+test('an answer that ends in dots or “a.m.” keeps them in the list of why each is wrong', { timeout: 60000 }, async () => {
+  const q = { kind: 'choice', q: 'What comes next?', options: ['Eight.', 'It goes 2, 4, 6...', 'At 10 a.m.', 'None is left.'], answer: 0, why: [null, 'It stops.', 'No clock here.', 'One is.'], because: 'Two more each time.' };
+  const { tab, frame } = await showing([{ type: 'quiz', id: 'q', title: 'Next', questions: [q] }]);
+  try {
+    const pick = async (words) => {
+      await now(frame).locator('.opt', { hasText: words }).click();
+      await press(frame);
+    };
+    await pick('None is left.');
+    await now(frame).getByRole('button', { name: 'Try again' }).click();
+    await pick('None is left.');
+    await now(frame).getByText('Why each wrong answer is wrong').click();
+    assert.deepEqual(await now(frame).locator('.band details li').allTextContents(), ['It goes 2, 4, 6...: It stops.', 'At 10 a.m.: No clock here.', 'None is left: One is.']);
+    // It comes back in the review, with what was said.
+    await press(frame);
+    await until(() => now(frame).textContent(), (t) => t.includes('You said “None is left.” Try it again.'), 'the review');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a filled part that steps back is paler, and what is behind it still does not show through', { timeout: 60000 }, async () => {
   const { tab, frame } = await showing([OVERLAP, { type: 'steps', id: 'how', title: 'Look', diagram: 'parts', items: [{ text: 'Look at the other one.', highlight: ['other'] }, { text: 'Look at the ball.', highlight: ['ball'] }] }]);
   try {
@@ -257,12 +351,15 @@ test('the bars of a merge keep one scale, and the new list shows under them unti
       list: [...c.querySelectorAll('.merged span')].map((s) => s.textContent).filter(Boolean).map(Number),
       caption: c.querySelector('.algo-note').getBoundingClientRect().top - c.querySelector('.bars').getBoundingClientRect().top,
       last: /^Continue|Check/.test(c.querySelector('[data-primary]').textContent),
+      heading: c.querySelector('.merged').checkVisibility({ visibilityProperty: true }),
     }));
     const start = await look();
+    assert.equal(start.heading, false, 'no heading over nothing');
     const tall = new Map(start.bars);
     for (let k = 0; k < 80; k++) {
       await primary(frame).click();
-      const { bars, list, caption, last } = await look();
+      const { bars, list, caption, last, heading } = await look();
+      assert.equal(heading, list.length > 0 || !last, `its heading at move ${k + 1}`);
       if (last) return;
       for (const [v, height] of bars) assert.ok(Math.abs(height - tall.get(v)) < 0.6, `${v} is as tall at move ${k + 1}`);
       for (const v of input) assert.ok(list.includes(v) || bars.some(([x]) => x === v), `${v} is in sight at move ${k + 1}`);

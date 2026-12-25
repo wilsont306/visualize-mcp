@@ -26,8 +26,13 @@ function gist(b) {
   const says = TEACHES[b?.type]?.(b).filter(Boolean).join(' ');
   return says ? `This step says: ${quoted(clip(says, 700))}` : null;
 }
-// What the student can choose from in a question, in an order that says nothing (null for one they type).
-export function offered(q) {
+// What the student can choose from in a question, in an order that says nothing (null for one they type). drawing: the one
+// a question about its parts is on.
+export function offered(q, drawing = null) {
+  if (q.kind === 'label') {
+    const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();
+    return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))},` : ''} with ${names.length} numbered parts to name. The names to choose from: ${names.map(quoted).join(', ')}.`;
+  }
   const given = q.options ?? (q.items && [...q.items].sort());
   return given ? `I can ${q.items ? 'put these in order' : 'choose from'}: ${given.map((o) => quoted(clip(o, 200))).join(', ')}.` : null;
 }

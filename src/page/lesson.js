@@ -15,7 +15,7 @@ import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
-import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
 import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
@@ -157,6 +157,14 @@ export function start() {
   const ALONE = Boolean(window.__PARAMS__);
   // Beside a button that does so, on a page of its own.
   const leaves = () => (ALONE ? el('span', { className: 'small-note' }, LEAVES) : null);
+  // The page's own text is written for a chat (lesson.html).
+  if (ALONE) {
+    document.querySelector('[name="look"][value="auto"]').nextSibling.data = 'Match the device';
+    document.querySelector('#about .small-note').textContent = 'What this page knows of where it is open. Nothing about you or your answers is in it.';
+    $('copy-text').ariaLabel = 'Your message, to copy into a new chat';
+    $('style-pick').removeAttribute('aria-describedby');
+    $('style-note').remove(); // on the look lessons keep in the chat
+  }
   let brief = null;
   let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
   let notShown = []; // why: the problems the page found, for the model
@@ -1217,7 +1225,9 @@ export function start() {
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(o.replace(/\.$/, '')), ': ', rich(y))))) : null;
+        // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
+        const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
+        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(named(o)), ': ', rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1528,7 +1538,7 @@ export function start() {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask Claude to check it');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
         c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), `“${words}”`), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
         c.secondary(ask, leaves());
@@ -1627,7 +1637,7 @@ export function start() {
         const { r, shown } = state();
         const noun = kind === 'quiz' ? 'question' : 'problem';
         const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
-        return { ...a, seen: offered(q), sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
+        return { ...a, seen: offered(q, diagrams.get(q.diagram)), sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
       if (j === 0) return;
       // The next one opens as a step does, from the page's top, where the last one's comment had the page further down. In
@@ -1932,7 +1942,7 @@ export function start() {
   function wasLine(o, variant) {
     const now = variant ? 'Try it on a new case.' : null;
     if (o?.right && o.sure === 'guess') return `You guessed this one right. ${now ?? 'Now show you know it.'}`;
-    if (o?.said) return `You said ${inQuotes(o.said)}. ${now ?? 'Try it again.'}`;
+    if (o?.said) return `You said ${closed(inQuotes(o.said))} ${now ?? 'Try it again.'}`;
     return `You skipped this. ${now ?? 'Try it now.'}`;
   }
 
@@ -1988,7 +1998,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return { ...checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked) };
+        return { ...checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2010,7 +2020,7 @@ export function start() {
     const box = el('textarea', { className: 'reason', id, rows: 2, placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
-      el('p', { className: 'was' }, `You predicted ${inQuotes(o.said)}. Python printed ${inQuotes(o.truth)}.`),
+      el('p', { className: 'was' }, `You predicted ${closed(inQuotes(o.said))} Python printed ${closed(inQuotes(o.truth))}`),
       el('p', { className: 'q' }, 'Why did it print that?'),
       codeShown(b.code),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
@@ -2187,10 +2197,10 @@ export function start() {
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
         const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
-        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${said}.`];
-        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${said}.`];
+        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
+        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${closed(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
-        return [`where my code printed ${printed}`, `Your code printed ${printed}.`];
+        return [`where my code printed ${printed}`, `Your code printed ${closed(printed)}`];
       };
       const NOUN = { quiz: 'Question', practice: 'Problem' };
       // What is still to put right, each with what the student did there, for practice aimed at it.
@@ -3794,8 +3804,10 @@ export function start() {
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
-    // The request, then the first thing the page or the tool found, for Claude to go on.
-    retryText = [`Can you make the ${THING} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
+    // The request, then the first thing the page or the tool found, for Claude to go on. In a chat Claude has the lesson; a
+    // page of its own names it.
+    const topic = window.__PARAMS__?.lesson?.topic;
+    retryText = [`Can you make the ${THING}${typeof topic === 'string' ? ` ${quoted(clip(topic, 160))}` : ''} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
     $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
