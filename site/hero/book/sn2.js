@@ -8,7 +8,7 @@ const SIZE = .40, HALF = .135, GAP = .055;   // how large the letters of the ato
 const TEXT = { C: 'C', O: 'O', H: 'H', Ho: 'H', Br: 'Br', Me: 'CH3', Et: 'C2H5' };   // a group stands with its first letter, the carbon that its bond goes to, where its ball is in 3D
 
 // Letters are atoms here, a B would be boron and a C is carbon: so what has to be named has numbers. Where they stand, and where their lines end, if not where the names are in 3D: [right, down] from the middle.
-const SIGNS = { wide: { backside: [-4.42, .66, -3.76, .72] }, phone: { nucleophile: [-3.1, -.6], halfway: [3.62, -2.3, 2.87, -2.05], leaving: [3.4, 1.25] } };
+const SIGNS = { wide: { backside: [-4.42, .66, -3.76, .72], leaving: [5.4, -.6, 5.69, .44] }, phone: { nucleophile: [-3.1, -.6], halfway: [3.62, -2.3, 2.87, -2.05], leaving: [3.4, 1.25] } };
 
 export default function page({ spot, u, W, H, phone, letters }) {
   const L = plan(phone), p = printer(spot, u, W, H), { at } = p, on = (v) => at(v.x, v.y, v.z), view = (x, down) => [W / 2 + x * u, H / 2 + down * u], move = ([x, y], a, b) => [x + a * u, y + b * u];
