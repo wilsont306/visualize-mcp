@@ -137,17 +137,20 @@ test('a line is no longer than 96px and what its part takes up of it: with no gr
   assert.deepEqual([far.box, far.line], [null, null]);
 });
 
-test('the lines of a picture do not cross each other, or go through a name, from any side', () => {
+test('the lines of a picture do not cross each other, end at one spot, or go through a name, from any side', () => {
   for (const [what, { parts }, centre, dist, size] of [['molecule', SWAP, [0.37, -0.56, -0.46], 9.07, [324, 219]], ['crane', CRANE, [1.4, 1.19, -1.41], 11.15, [571, 220]]]) {
     let crossed = 0;
+    let joined = 0;
     for (let k = 0; k < 24; k++) {
       const { seen } = sight(parts, { yaw: (2 * Math.PI * k) / 24, centre, dist, size });
       const spots = place(sized(kinds(parts, (p) => words(p.id))), seen);
       sound(spots, seen, `${what}, side ${k}`);
       const lines = spots.flatMap((s) => (s?.line ? [s.line] : []));
       crossed += lines.filter((l, i) => lines.slice(i + 1).some((other) => meet(l, other))).length;
+      joined += lines.filter(([, end], i) => lines.slice(i + 1).some(([, other]) => Math.hypot(end.x - other.x, end.y - other.y) < 12)).length;
     }
     assert.equal(crossed, 0, what);
+    assert.equal(joined, 0, `${what}: ends`);
   }
 });
 
