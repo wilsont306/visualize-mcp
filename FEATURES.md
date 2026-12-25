@@ -102,7 +102,7 @@ caption and Play. The footage step starts with what to look for, and on a phone 
 
 ## 3D pictures
 
-A question beside a flat textbook page of a thing cut open: a heart, an eye, a volcano, a battery and six more. The press
+A question beside a flat textbook page of a thing cut open: a heart, an eye, a volcano, a battery and eight more. The press
 that checks the answer turns the page into 3D, which shows the answer before the page says how it went; then the
 picture's own steps go on. A switch goes between the page and 3D, and a press on a part goes near it. A lesson takes a
 picture by its name, and `research_plan` offers those that fit the topic. Their words are English.

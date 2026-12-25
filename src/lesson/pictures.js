@@ -5,8 +5,10 @@
 // What a topic is about when a picture may fit it: how a word in it begins, or a whole word where a space follows, or a few
 // words in a row. Rather a picture too many than one missed: the model reads what each shows, and leaves out what doesn't fit.
 export const ABOUT = {
+  'animal-cell': ['animal cell', 'plant and animal cell', 'eukaryot', 'cell structure', 'cell biology', 'cell membrane', 'parts of a cell', 'parts of the cell', 'inside a cell', 'organelle', 'ribosom', 'endoplasmic', 'golgi', 'vesicle', 'exocyto', 'protein synthesis', 'make proteins', 'makes proteins', 'secretory pathway'],
   battery: ['battery', 'batteries', 'galvanic', 'voltaic', 'daniell cell', 'dry cell', 'half cell', 'electrochem', 'electroly', 'redox', 'anode', 'cathode', 'salt bridge'],
   cone: ['cone ', 'cones ', 'conical', 'volume of a cylinder', 'volume of a pyramid', 'volume of solid', 'volumes of'],
+  ear: ['ear ', 'ears ', 'eardrum', 'hearing ', 'we hear ', 'cochlea', 'auditory', 'ossicle'],
   eye: ['eye ', 'eyes ', 'eyeball', 'eyesight', 'lens', 'retina', 'cornea', 'pupil ', 'vision ', 'ciliary', 'optic nerve', 'nearsight', 'shortsight', 'short sight', 'farsight', 'longsight', 'long sight', 'myopi', 'how we see ', 'need glasses'],
   geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
   heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
@@ -17,7 +19,7 @@ export const ABOUT = {
   volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
 };
 // What has one of these words and means something else.
-const ELSEWHERE = ['assault and battery', 'camera lens', 'computer vision', 'database lock', 'heart sutra', 'speaker of the house', 'better speaker', 'public speaker', 'tooth erupt'];
+const ELSEWHERE = ['assault and battery', 'camera lens', 'computer vision', 'court hearing', 'database lock', 'ear training', 'heart sutra', 'play by ear', 'playing by ear', 'speaker of the house', 'better speaker', 'public speaker', 'tooth erupt'];
 const MOST = 3; // pictures named at a time
 
 const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;

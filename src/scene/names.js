@@ -363,7 +363,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     let end = best.indexOf(cost);
     const put = [];
     for (let i = names.length - 1; i >= 0; i--) {
-      put.push({ k: names[i], side, end: [X[side], at(end)] });
+      put.push({ k: names[i], side, slot: end, end: [X[side], at(end)] });
       end = from[i][end];
     }
     return { cost, put };
@@ -382,8 +382,8 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     if (a.cost + b.cost < Infinity) tries.push({ cost: a.cost + b.cost + 30 * odd, put: [...a.put, ...b.put] }); // else a column has no room for them
   }
   let best = null;
-  for (const t of tries.sort((a, b) => a.cost - b.cost).slice(0, 16)) {
-    yield;
+  /** Where the lines end at every moment if the names stand like that; it is kept if it is the best so far. */
+  const look = (t) => {
     const tips = t.put.map(() => []);
     let faults = 0;
     let over = 0; // fine things under the lines
@@ -412,6 +412,8 @@ function* put(m, v, seen, words, { small, rim, tall }) {
           long += Math.hypot(tip[0] - end[0], tip[1] - end[1]);
           bad += a.spoiled([end, tip]);
           for (const b of row.slice(0, n)) wrong += clash([end, tip], line(b)) + (beside(tip, line(b)[1]) ? 0.5 : 0);
+          // In 3D a line can end elsewhere than on the page.
+          for (const b of row.slice(0, n)) if ((a.solid !== a.page || b.solid !== b.page) && a.solid && b.solid && a.page && b.page && cross(end, a.solid, b.end, b.solid)) wrong++;
         });
         return { row, wrong, bad, cost: long + 300 * wrong + SPOIL * bad };
       };
@@ -422,7 +424,25 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       over += bad;
     });
     const cost = t.cost + (500 * faults + 2 * SPOIL * over) / seen.length; // lines that are long are so at every moment
-    if (!best || cost < best.cost) best = { cost, faults, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
+    if (best && cost >= best.cost) return;
+    best = { cost, faults, of: t, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
+  };
+  for (const t of tries.sort((a, b) => a.cost - b.cost).slice(0, 16)) {
+    yield;
+    look(t);
+  }
+  // Where lines still cross, two names change places: whichever two help most, and again, as long as it helps.
+  const paid = ({ k, side, slot }) => price[k][side][slot];
+  for (let was = null; best?.faults && best !== was; ) {
+    was = best;
+    const { put, cost } = was.of;
+    for (const [i, a] of put.entries())
+      for (const b of put.slice(i + 1)) {
+        if (high[a.k] !== high[b.k]) continue;
+        const [c, d] = [{ ...b, k: a.k }, { ...a, k: b.k }];
+        yield;
+        look({ cost: cost - paid(a) - paid(b) + paid(c) + paid(d), put: put.map((one) => (one === a ? c : one === b ? d : one)) });
+      }
   }
   const by = letters(m);
   const names = (best?.put ?? []).map((l) => ({ ...l, letter: by.get(l.id) })).sort((a, b) => (a.letter < b.letter ? -1 : 1));
