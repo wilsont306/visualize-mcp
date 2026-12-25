@@ -1,5 +1,5 @@
 // Cuts Khufu's pyramid, opened from top to bottom, out of sheets of stone. Runs in the worker; the plan says where everything lies, in metres.
-import { Pile, V, clamp, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
+import { FAR, Pile, V, clamp, crowd, disc, hyp, lift, mix, random, rgb, steps, tint } from '../sheets.js';
 import { letters, shapes as printed } from '../letters.js';
 import { AROUND, BACK, BEAMS, BEDS, BEHIND, COFFIN, CRACK, DEEP, DUG, EDGES, GALLERY, HALF, HEART, HIDDEN, HOLLOWS, LIMB, LINED, METRE, NICHE, PLUG, REACH, ROOFS, SHAFTS, SINK, SLABS, TOP, TOWER, UNSEEN, WALLS, WAY, WELL, above, apart, at, below, box, cased, courses, dug, eye, lean, lined, nearestOf, over, rock, stone, way, wide } from '../plans/pyramid.js';
 
@@ -54,8 +54,8 @@ const tidy = (l, least = .36) => { const i = l.findIndex((a, i) => { const b = l
 const GLASS = .8;   // Over all that stands: from there a line of the page is seen whole, as if nothing stood before it
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
 const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, more = 0) => { const l = wider(HOLLOWS[k], thick(k) + more); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
-// From how many pixels to a unit the stones are drawn in their real size: between these two they take the place of the large ones bit by bit. The whole picture never has more than the first, a near view and the story never less than the second (at the story's end, on the smallest phone), so one only sees that on the way from one to the other.
-const NEAR = [76, 94], FULL = 360;   // … and `FULL`: from how many their lines are as thick as they are meant. As low as the courses are there, half of the wall would be ink otherwise.
+// How far off the reader stands when the stones get their real size: between these two they take the place of the large ones bit by bit. In every near view and in every step of the story he is nearer still, so one only sees that on the way there and back.
+const NEAR = [.9 * FAR, .67 * FAR], FULL = 360;   // … and `FULL`: from how many pixels to a unit their lines are as thick as they are meant. As low as the courses are there, half of the wall would be ink otherwise.
 // how large an outline is, and less than nothing for a hole
 const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) / 2;
 // an outline moved outwards
