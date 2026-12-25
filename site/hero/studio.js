@@ -1,7 +1,7 @@
 // The light, the pen and the squared paper that sheets are drawn with: half as a book prints it, half standing in the light.
 // Nothing in a picture but its players moves, so what darkens and what throws shadows is drawn once and kept; and once more, there where a player has gone.
 import * as T from '../vendor/three.js';
-import { rgb, stand } from './sheets.js';
+import { mix, rgb, stand } from './sheets.js';
 
 const PRINT = .5;                       // how much of a thing stays print when it stands in the light: 1 would be a flat page, 0 a model
 const BALLS = 4;                        // how many round shadows can be put anywhere, for players that throw none by themselves
@@ -136,10 +136,13 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     }
     if (many) { for (const [g, n] of one.crowds) g.instanceCount = count * n; one.away = false; one.now.fill(0); next.fill(0); next.set(place); seat(one); for (let i = 0; i < count; i++) dye(one, i, tone.subarray(i * 4)); }
   }
-  // The paper: as far as something stands on it, and a wide frame around that. In one piece it would have long thin triangles that reach behind the reader, which graphics cards draw askew.
+  // The paper: as far as something stands on it, and a wide frame around that, in pieces a few units large, which have all their corners in common with what lies beside them. Long triangles that reach behind the reader are drawn askew, and the squares would break where the frame begins.
   {
-    const box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], points = (l) => l.map((p) => new T.Vector2(...p)), shape = (outer, holes) => Object.assign(new T.Shape(points(outer)), { holes: holes.map((l) => new T.Path(points(l))) }), here = box(x0, z0, x1, z1);
-    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), shape(box(-30, -30, 30, 30), [here])]).rotateX(Math.PI / 2), material(SHEET, GROUND)), {}).renderOrder = 2;
+    const points = (l) => l.map((p) => new T.Vector2(...p)), shape = (outer, holes = []) => Object.assign(new T.Shape(points(outer)), { holes: holes.map((l) => new T.Path(points(l))) });
+    const cuts = (...at) => [...at.slice(1).flatMap((to, i) => { const n = Math.ceil((to - at[i]) / 4); return Array.from({ length: n }, (_, k) => mix(at[i], to, k / n)); }), at.at(-1)], X = cuts(-30, x0, x1, 30), Z = cuts(-30, z0, z1, 30);
+    const long = X.filter((x) => x >= x0 && x <= x1), deep = Z.filter((z) => z >= z0 && z <= z1), here = [...long.map((x) => [x, z0]), ...deep.slice(1).map((z) => [x1, z]), ...long.slice(0, -1).reverse().map((x) => [x, z1]), ...deep.slice(1, -1).reverse().map((z) => [x0, z])];
+    const frame = X.slice(1).flatMap((c, i) => Z.slice(1).flatMap((d, k) => { const a = X[i], b = Z[k]; return a >= x0 && c <= x1 && b >= z0 && d <= z1 ? [] : [shape([[a, b], [c, b], [c, d], [a, d]])]; }));
+    set(new T.Mesh(new T.ShapeGeometry([shape(here, hole), ...frame]).rotateX(Math.PI / 2), material(SHEET, GROUND)), {}).renderOrder = 2;
   }
 
   /* ---- The light: what stands where as seen from straight above, the same blurred three times for the darkening, and the shadows. Drawn once, and again there where a player has gone ---- */

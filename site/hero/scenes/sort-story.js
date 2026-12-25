@@ -79,7 +79,7 @@ export function story(phone) {
     },
     // Where one looks at `t`: down the page with the numbers, up to the last merge and the code, and back.
     view(t) {
-      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.05, 2.2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .3, 2.2], [8.3, 0, .3, 2.2], [9.3, 1.5, .95, 2.35]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
+      const all = phone ? [[0, 0, -.2, 3.46]] : [[3.8, 0, -1.05, 2.2], [5, 0, -.55, 2], [6.1, 0, -.55, 2], [7.2, 0, .3, 2.2], [8.3, 0, .3, 2.2], [9.3, 1.5, .5, 2.35]], q = all.findLastIndex(([at]) => t >= at), [a, ...from] = all[Math.max(0, q)], [b, ...next] = all[q + 1] ?? all.at(-1), [x, z, r] = from.map((v, k) => mix(v, next[k], b > a ? soft(t, a, b) : 1));
       return { at: [x, .1, z], r, rise: L.eye.rise, turn: 0, whole: soft(t, HOME, END - .1) };
     },
   };
