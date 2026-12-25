@@ -495,6 +495,8 @@ Five kinds. One state set for all of them.
 
 - One caption line at the end of the step's text: "Sources 1, 4", each number an underlined link with the source's title
   as its tooltip. 16px under the text, 16px over the foot's rule.
+- What the student gave comes first, in words and with no link, as there is nothing to open: "Your notes, page 3 ·
+  Source 5". The recap's list names it the same way, then says the part's title.
 - A question shows it once it is settled, in the comment (above). Code and a run show it from the start: it says where the
   rules they follow come from, not what they print or do.
 - Must not: use brackets, or say the sources' names (the recap lists them).
