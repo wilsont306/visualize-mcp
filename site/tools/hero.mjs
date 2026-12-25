@@ -135,9 +135,11 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     if (phone) part = true; else await stage.and(page.locator('.aim')).waitFor({ timeout: 1500 }).then(async () => { [part] = await stage.locator('.name.on').allTextContents(); }, () => {});
   }
   assert.ok(part, 'no part is found by pointing at it'); if (!phone) assert.equal(await under(at), 'canvas: zoom-in');
-  // the line lies at its right: nothing
-  await move(line, share + 12); if (!phone) { await page.mouse.move(at[0], at[1] + 1); await frames(page, 6); } const before = await page.evaluate(() => window.it.drawings), stood = await line.inputValue(); assert.match(await under(at), /: default$/); assert.equal(await stage.locator('.name.on').count(), 0, 'what is printed looks like a button');
-  await press(...at); await frames(page, 10); assert.deepEqual([await near(), await line.inputValue(), await page.evaluate(() => window.it.drawings)], [false, stood, before], 'a press on the page does something'); if (phone) await page.waitForTimeout(600);   // or the browser takes the next tap for the second one of two
+  // the line lies at its right: nothing, nor close to the line, where a press that does not move it is handed on
+  for (const off of [12, 1]) {
+    await move(line, share + off); if (!phone) { await page.mouse.move(at[0], at[1] + 1); await frames(page, 6); } const before = await page.evaluate(() => window.it.drawings), stood = await line.inputValue(); if (off > 1) assert.match(await under(at), /: default$/); assert.equal(await stage.locator('.name.on').count(), 0, 'what is printed looks like a button');
+    await press(...at); await frames(page, 10); assert.deepEqual([await near(), await line.inputValue(), await page.evaluate(() => window.it.drawings)], [false, stood, before], 'a press on the page does something'); await page.waitForTimeout(600);   // or the browser takes the next one for the second of two
+  }
   // the line lies at its left: there, back, and there again
   await move(line, share - 12); await frames(page, 3); const keeps = () => page.evaluate(() => ({ ...window.it.keeps, VertexArray: 0 })), kept = await keeps(), sheet = stage.locator('xpath=../figure/div');
   const way = async (go) => {

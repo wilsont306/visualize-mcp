@@ -183,9 +183,12 @@ const firstScreen = () => {
     assert.equal(await wide(), 0);
   });
 
-  check('without 3D a picture stands in the box', {}, async (page) => {
+  check('without 3D the page of a textbook stands in the box, and there is nothing to press', {}, async (page) => {
     await said(page, SUBJECTS[0].asks);
-    assert.ok(await page.locator('.hero-frame:not([hidden]) .still img').evaluate((img) => img.checkVisibility() && img.complete && img.naturalWidth > 600));
+    const box = boxOf(page, SUBJECTS[0].subject);
+    assert.ok(await box.locator('.book img').evaluate((img) => img.checkVisibility() && img.complete && img.naturalWidth > 0));
+    assert.match(await box.locator('.book figcaption').innerText(), /^Figure \d/);
+    assert.equal(await box.locator('button:visible, input:visible, canvas').count(), 0);
   });
 
   // One subject after the other, as they stand in the row, with less motion asked for: so all is in its place at once. What moves by itself comes last.
@@ -196,7 +199,7 @@ const firstScreen = () => {
         await press(page.locator(`.subjects [data-subject=${subject}]`));
         await drawn(page, subject);
         await said(page, asks);
-        const box = boxOf(page, subject), line = box.locator('.seam-range'), from = Number(await line.inputValue()), grip = await box.locator('.seam i').boundingBox();
+        const box = boxOf(page, subject), line = box.locator('.seam-range'), from = await rests(line), grip = await box.locator('.seam i').boundingBox();
         assert.ok(from > 10 && from < 90, `the line stands at ${from}`);
         await run({ subject, box, line, from, x: grip.x + grip.width / 2, y: grip.y + grip.height / 2, names: box.locator('.names button:visible') });
       });
@@ -213,9 +216,10 @@ const firstScreen = () => {
     const to = Number(await line.inputValue());
     assert.ok(Math.abs(from - to - 18000 / (await box.boundingBox()).width) < 3, `the line went from ${from} to ${to}`);
     await line.focus();
-    for (const [key, at] of [['ArrowRight', to + 1], ['Home', 0], ['End', 100]]) {
+    for (const [key, at] of [['ArrowRight', to + 1], ['End', 100], ['Home', 0]]) {
       await page.keyboard.press(key);
       assert.equal(Number(await line.inputValue()), at, key);
+      if (key === 'End') assert.equal(await names.count(), 0, 'on the page of the textbook there is nothing to go to');
     }
     await visit(page, box, names.first(), (name) => name.press('Enter'), () => page.keyboard.press('Enter'));
     assert.ok(await names.first().evaluate((name) => name === document.activeElement), 'the keyboard is back at the name it came from');
@@ -888,7 +892,7 @@ const wholePage = () => {
       for (const text of [first.ask, `${first.sources} sources from ${first.sites} sites`, ...first.read.map(({ title }) => title), `and ${first.sources - first.read.length} more`, 'how tides work', 'how Python lists work']) assert.ok(all.includes(text), `not there to read: ${text}`);
       assert.equal(await page.locator('.pill a:visible').getAttribute('href'), '#install');
       assert.equal(await page.locator('button:visible, select:visible, [data-start].btn:visible').count(), 0, 'no buttons that do nothing');
-      assert.ok(await page.locator('.hero-frame:not([hidden]) .still img').isVisible());
+      assert.ok(await page.locator('.hero-frame:not([hidden]) .book img').isVisible());
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *')].filter((el) => el.checkVisibility() && getComputedStyle(el).opacity === '0').length), 0);
       assert.deepEqual([await page.evaluate(misfits), await page.evaluate(() => document.documentElement.scrollWidth)], [[], width]);
     });
