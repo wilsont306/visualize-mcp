@@ -132,12 +132,26 @@ for (const phone of [false, true]) {
     }
   });
 
-  test(`${where} what is only drawn up close is there in the smallest box too`, () => {
-    const from = Math.max(...[...parts(phone)].map((part) => (Number.isFinite(part.from) ? part.from : 0))); // from so many pixels to a unit
-    const room = phone ? 0.42 * 290 : 0.43 * 287; // so many pixels the kit gives to what one looks at, in the narrowest box of a phone and in the lowest of a computer
-    for (const part of Object.keys(scene.parts)) {
-      for (const at of [before.Br, after.Br]) if (part !== 'hill') assert.ok(room / scene.layout(phone).near(part, at.toArray()).r >= from, `${part}: ${(room / scene.layout(phone).near(part, at.toArray()).r).toFixed(1)} pixels to a unit, and ${from} are needed`);
+  test(`${where} what is there for close by comes wherever one goes nearer, and never in the whole picture`, () => {
+    const { fit, near: close } = scene.layout(phone);
+    const { steps, view } = scene.story(phone);
+    const limits = [...parts(phone)].flatMap(({ from, upto }) => [from, upto]).filter(Boolean);
+    const wrong = new Set();
+    assert.ok(limits.length && view(steps.at(-1).still).whole === 1, 'at the last step one sees the whole picture');
+    for (const [W, H] of phone ? [[290, 418], [360, 418], [670, 418]] : [[659, 329], [1038, 288], [1038, 445], [1278, 578]]) {
+      const k = Math.min((H - (H < 360 ? 32 : 0)) / fit.tall, (W - fit.words) / fit.wide); // so many pixels has a unit of the whole picture in a box so wide and so high
+      const off = ({ r, wide = 0, words = 0 }, high) => FAR * k * Math.max(r / Math.min(high, W * (phone ? 0.42 : 0.27)), wide / (W - words)); // and so far off the kit puts the reader who goes nearer
+      const nearer = [
+        ...Object.keys(scene.parts).flatMap((part) => [before.Br, after.Br].map((at) => [`close to ${part}`, off(close(part, at.toArray()), H * (phone ? 0.36 : 0.43))])),
+        ...steps.slice(0, -1).map(({ still }, i) => [`at step ${i + 1}`, off(view(still), phone ? H * 0.36 : (H - 60) * 0.46)]),
+      ];
+      for (const limit of limits) {
+        const comes = (far) => (limit.length ? (far - limit[0]) / (limit[1] - limit[0]) : k * FAR >= limit * far); // over 0 it begins to come, at 1 it is there; or it is there at once from so many pixels to a unit
+        if (comes(FAR) > 0) wrong.add(`there in the whole picture in ${W} x ${H}`);
+        for (const [name, far] of nearer) if (comes(far) < 1) wrong.add(`missing ${name} in ${W} x ${H}`);
+      }
     }
+    assert.deepEqual([...wrong], []);
   });
 
   test(`${where} the charge of the bromine hides nothing of the brackets and of the double dagger, from far or from near`, () => {
