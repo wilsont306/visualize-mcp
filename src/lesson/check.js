@@ -390,9 +390,9 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     if (!options.includes(v)) return bad(where, `must be one of ${options.join(', ')}`), false;
     return true;
   };
-  // A photo: { file } or { search }, with what it shows (alt) and an optional caption.
-  const image = (where, v) => {
-    if (v === undefined || !table(where, v, ['file', 'search', 'alt', 'caption'])) return;
+  // A photo: { file } or { search }, with what it shows (alt) and an optional caption, which a question's photo has not.
+  const image = (where, v, fields = ['file', 'search', 'alt', 'caption']) => {
+    if (v === undefined || !table(where, v, fields)) return;
     if ((v.file === undefined) === (v.search === undefined)) bad(where, 'needs "file" (the exact name of a Wikimedia Commons file) or "search" (words to search Commons with), one of the two');
     if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.file) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
       bad(`${where}.file`, 'must be a Commons file name such as "Rubik\'s cube.svg" (jpg, png, gif, svg, webp or tiff), not a link');
@@ -419,6 +419,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
   const diagrams = new Map(); // id -> { shapes: Set, labelled: Set }
+  const pointedAt = new Set(); // the ids of those that a step, stage, card or question shows
   lesson.blocks.forEach((b, i) => {
     if (!isTable(b) || out.has(`${i}`)) return;
     unit = { block: i };
@@ -436,6 +437,7 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
   // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
   const pointAt = (where, diagram, highlight) => {
     const d = diagrams.get(diagram);
+    pointedAt.add(diagram);
     if (!d) return bad(`${where}.diagram`, `"${called(diagram)}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].map(called).join(', ')})` : ''}`), null;
     if (highlight !== undefined) list(`${where}.highlight`, highlight, 1, LIMITS.highlight).forEach((h, k) => {
       if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${called(diagram)}"`);
@@ -500,9 +502,9 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     });
   };
 
-  // A question's or problem's "again": the same kind on a new case, in its fields without kind (and a predict's without
-  // reveal), which the review asks in place of the one the student missed. check checks it as it checks the question or
-  // problem. What it finds is marked, so the page drops the "again" and keeps the question or problem.
+  // A question's or problem's "again": the same kind on a new case, in its fields without kind, which the review asks in
+  // place of the one the student missed. check checks it as it checks the question or problem. What it finds is marked, so
+  // the page drops the "again" and keeps the question or problem.
   const again = (where, v, fields, check) => {
     if (v === undefined) return;
     const was = unit;
@@ -511,48 +513,57 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     unit = was;
   };
 
-  // A choice or predict question's question, options and reasons; its "again" has the same.
-  const CHOICE_FIELDS = ['q', 'options', 'answer', 'why', 'because', 'hint'];
-  const choice = (where, q) => {
-    options(where, q);
-    text(`${where}.because`, q.because, LIMITS.line, { optional: true });
-    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+  // What a question or problem shows with its words: a drawing of the lesson, with parts lit up and names that wait for
+  // the answer, or a photo.
+  const PICTURE = ['diagram', 'highlight', 'hide', 'image'];
+  const picture = (where, q) => {
+    image(`${where}.image`, q.image, ['file', 'search', 'alt']);
+    if (q.diagram === undefined) {
+      for (const f of ['highlight', 'hide']) if (q[f] !== undefined) bad(`${where}.${f}`, 'needs a diagram to name shapes on');
+      return;
+    }
+    if (q.image !== undefined) bad(`${where}.image`, 'is one picture too many: a question shows its diagram or a photo');
+    const d = pointAt(where, q.diagram, q.highlight);
+    if (d && q.hide !== undefined) list(`${where}.hide`, q.hide, 1, LIMITS.highlight).forEach((h, k) => {
+      if (!d.labelled.has(h)) bad(`${where}.hide[${k}]`, `"${h}" has no label on diagram "${called(q.diagram)}" to hide`);
+    });
   };
 
-  const question = (where, q) => {
-    if (!isTable(q)) return bad(where, 'must be an object');
-    if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
-    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items', 'because'], label: ['q', 'diagram', 'targets', 'because'] };
-    table(where, q, ['kind', ...fields[q.kind]]);
+  // A quiz question of the given kind, apart from its kind: what it has, and what its "again" has too.
+  const QUESTION_FIELDS = {
+    choice: ['q', 'options', 'answer', 'why', 'because', 'hint', 'reveal', ...PICTURE],
+    order: ['q', 'items', 'because', 'hint', ...PICTURE],
+    label: ['q', 'diagram', 'targets', 'because', 'hint'],
+  };
+  QUESTION_FIELDS.predict = QUESTION_FIELDS.choice;
+  const question = (where, q, kind) => {
     text(`${where}.q`, q.q, LIMITS.line);
-    if (q.kind === 'choice' || q.kind === 'predict') {
-      choice(where, q);
-      again(`${where}.again`, q.again, CHOICE_FIELDS, (w, v) => {
-        if (text(`${w}.q`, v.q, LIMITS.line)) novel(`${w}.q`, v.q);
-        choice(w, v);
-      });
+    novel(`${where}.q`, q.q);
+    if (kind === 'choice' || kind === 'predict') {
+      options(where, q);
+      for (const f of ['because', 'hint']) text(`${where}.${f}`, q[f], LIMITS.line, { optional: true });
+      if (q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
+    } else {
+      // Why the order is what it is, or what tells the parts apart, and a nudge after a miss: the page can do without them.
+      for (const f of ['because', 'hint']) if (q[f] !== undefined) droppable(f, () => text(`${where}.${f}`, q[f], LIMITS.line));
     }
-    // Why the order is what it is, or what tells the parts apart: shown with the answer, as a choice question's is.
-    if ((q.kind === 'order' || q.kind === 'label') && q.because !== undefined) droppable('because', () => text(`${where}.because`, q.because, LIMITS.line));
-    if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
-    if (q.kind === 'order') {
+    if (kind === 'order') {
       const items = list(`${where}.items`, q.items, 3, LIMITS.order);
       items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
       if (new Set(items).size !== items.length) bad(`${where}.items`, 'must all be different');
     }
-    if (q.kind === 'label') {
-      const d = pointAt(where, q.diagram);
-      const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
-      if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
-      targets.forEach((t, k) => {
-        if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
-        else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
-      });
-    }
+    if (kind !== 'label') return picture(where, q);
+    const d = pointAt(where, q.diagram);
+    const targets = list(`${where}.targets`, q.targets, 1, LIMITS.targets);
+    if (new Set(targets).size !== targets.length) bad(`${where}.targets`, 'must all be different');
+    targets.forEach((t, k) => {
+      if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${called(q.diagram)}"`);
+      else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${called(q.diagram)}" to name it with`);
+    });
   };
 
   const FIELDS = {
-    diagram: ['title', 'view', 'shapes', 'labels', 'text'],
+    diagram: ['title', 'view', 'shapes', 'labels', 'text', 'step'],
     steps: ['title', 'diagram', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
@@ -670,6 +681,8 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
       }
       // What to notice in the drawing, under it.
       if (b.text !== undefined) droppable('text', () => text(`${at}.text`, b.text, LIMITS.line));
+      // Whether it is a step of the lesson, or only there for what names it.
+      if (b.step !== undefined) droppable('step', () => typeof b.step === 'boolean' || bad(`${at}.step`, 'must be true or false'));
     }
 
     if (b.type === 'steps') {
@@ -741,8 +754,12 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
 
     if (b.type === 'quiz') {
       list(`${at}.questions`, b.questions, 1, LIMITS.questions).forEach((q, k) => item(i, k, () => {
-        question(`${at}.questions[${k}]`, q);
-        novel(`${at}.questions[${k}].q`, q?.q);
+        const where = `${at}.questions[${k}]`;
+        if (!isTable(q)) return bad(where, 'must be an object');
+        if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
+        table(where, q, ['kind', ...QUESTION_FIELDS[q.kind], 'again']);
+        question(where, q, q.kind);
+        again(`${where}.again`, q.again, QUESTION_FIELDS[q.kind], (w, v) => question(w, v, q.kind));
       }));
     }
 
@@ -901,6 +918,9 @@ function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) 
     }
   });
   unit = {};
+  if (!lenient) lesson.blocks.forEach((b, i) => {
+    if (b?.type === 'diagram' && b.step === false && !pointedAt.has(b.id)) bad(`blocks[${i}].step`, 'is false, so nobody sees this diagram: no question, step, stage or card names it');
+  });
 
   return problems;
 }
