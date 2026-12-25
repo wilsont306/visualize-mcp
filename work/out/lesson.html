@@ -50,6 +50,8 @@
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
   /* The tallest a photo or a drawing may be, and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
   --ds-picture: 360px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  /* A picture in 3D: a low window has room for its question and answers with it, at any size of text. */
+  --ds-scene: clamp(190px, calc(100vh - 496px * var(--k) * var(--kf)), 340px);
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -131,9 +133,10 @@
 /* The page goes by the width it gets, whatever the display mode, at two widths: 600 and 1050px. The narrowest frames
  * (Claude's side panel can be about 320px wide) give a little more of it to the step. */
 @media not all and (min-width: 360px) { :root { --ds-page: var(--ds-s3); } }
+@media not all and (min-width: 600px) { :root { --ds-scene: clamp(190px, calc(100vh - 584px * var(--k) * var(--kf)), 340px); } }
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-bars: 220px; } }
-:root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; }
+:root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; --ds-scene: 340px; }
 /* On a phone the 3D model has what the rest of its card leaves of the height the chat gives the view, where it says. */
 @media not all and (min-width: 600px) { :root[data-display="inline"] { --ds-stage: clamp(130px, calc(var(--cap, 1000px) - 470px), 220px); } }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }
@@ -501,6 +504,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .acts { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); margin: var(--ds-s4) calc(-1 * var(--ds-s3)) 0; padding: var(--ds-s4) var(--ds-s3) 0; border-top: var(--ds-line) solid var(--ds-hair); }
 .acts .sec { display: flex; flex-wrap: wrap; gap: var(--ds-s2); align-items: center; min-width: 0; }
 .acts .sec:empty, .why-off:empty { display: none; }
+.acts .sec:has(> .sure) { flex: 1 1 0; } /* where the row is short, its label goes over it, and the main button stays beside it */
 .acts .btn-go { margin-left: auto; }
 /* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
  * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
@@ -948,7 +952,7 @@ tbody th { font-weight: var(--ds-strong); }
 /* The page of a textbook and the thing in 3D lie on each other. --scene-grown, from 0 to 1, is how far the one has turned into
  * the other. A picture has one look in every style: its colours, its line widths and how high its switch is come with it
  * (src/scene/look.js), set on it as properties by scene.js, and so does the size of its names. */
-.scene { position: relative; box-sizing: content-box; overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); color: var(--scene-ink); background: var(--scene-paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.scene { position: relative; box-sizing: content-box; max-height: var(--ds-scene); overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); color: var(--scene-ink); background: var(--scene-paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .scene > :is(canvas, svg), .scene-world, .scene-world > *, .scene-drawn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The drawings of both sides, and of the way between them, add up to one: each counts as much as it is opaque. */
 .scene-drawn { isolation: isolate; }
@@ -89757,18 +89761,18 @@ function columns(rows) {
   for (const r of [...rows].sort((a, b) => b - a)) high[high[0] <= high[1] ? 0 : 1] += (Math.ceil(r / STEP) + 0.5) * STEP;
   return Math.max(...high);
 }
-function frame(m, W, measure, text = 1) {
+function frame(m, W, measure, text = 1, high = HIGH) {
   const by = letters(m);
   const named = m.scene.parts.filter((p) => by.has(p.id)).map((p) => [p.id, measure(p.name)]);
   const tall = new Map(named.map(([id, s]) => [id, s.lines * text]));
   const column = Math.max(56, ...named.map(([, s]) => s.wide)) + 28;
   const names = columns([...tall.values()].map(rowOf)) + FOOT;
-  const small = W < 480 || W - 2 * column < 0.42 * W || names > HIGH;
+  const small = W < 480 || W - 2 * column < 0.42 * W || names > high;
   const side = small ? (W < 300 ? 38 : 46) : column;
   const room = { left: side, right: side, top: 18, bottom: 40 };
   const { edge } = view(m, W, 1000, room);
   const need = ((edge[3] - edge[1]) * (W - 2 * side)) / (edge[2] - edge[0]) + 58;
-  const H = Math.round(small ? clamp(need, 190, 300) : clamp(Math.max(need, names), 250, HIGH));
+  const H = Math.round(small ? clamp(need, 190, Math.min(300, high)) : clamp(Math.max(need, names), Math.min(250, high), high));
   return { v: view(m, W, H, room), W, H, small, tall, rim: small ? Math.min(30, side - 12) : column - 18 };
 }
 function* placing(m, f) {
@@ -90401,12 +90405,13 @@ function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
     ground.replaceChildren(fade, svg('path', { d: squares(v, square), stroke: look.rule, fill: 'none' }), svg('rect', { y: from - 2, width: l.W, height: Math.max(0, to - from), fill: `url(#${id})` }));
   }
   const box = () => ({ viewBox: `0 0 ${l.W} ${l.H}` });
+  const tallest = () => parseFloat(getComputedStyle(node).maxHeight);
   function size(W) {
     point(null);
     drawn = {};
     now = style();
     look = LOOKS[now.dark ? 'dark' : 'light'];
-    l = { ...frame(m, W, measure, now.text), far: [] };
+    l = { ...frame(m, W, measure, now.text, tallest()), tallest: tallest(), far: [] };
     const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
     for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
@@ -90721,7 +90726,7 @@ function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
   });
   const fit = guarded(() => {
     const W = node.clientWidth;
-    if (W && W !== l?.W) size(W);
+    if (W && (W !== l?.W || tallest() !== l.tallest)) size(W);
   });
   const watch = guarded((entries) => {
     inView = entries.at(-1).isIntersecting;
@@ -90737,6 +90742,7 @@ function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
     list,
     model: m,
     size,
+    fit,
     draw,
     repaint: guarded(() => {
       const next = style();
@@ -91219,7 +91225,8 @@ function start() {
         band.hidden = false;
         if (c.leaving) return;
         say(wordsShown(comment));
-        queueMicrotask(() => inView(() => showWithActs(comment)));
+        const { beside } = c;
+        queueMicrotask(() => inView(() => (beside ? showInTurn(c.acts, comment, beside) : showWithActs(comment))));
       },
       reason(text, { lead = '', back = false, write = rich } = {}) {
         if (!text && !back) return null;
@@ -91230,6 +91237,7 @@ function start() {
         return parts.length ? el('div', { className: 'comment-more' }, ...parts) : null;
       },
       leaving: false,
+      beside: null,
       clear({ keepHint = false } = {}) {
         band.replaceChildren(...(keepHint ? band.querySelectorAll(':scope > .hint') : []));
         band.hidden = !band.childElementCount;
@@ -92087,7 +92095,7 @@ function start() {
         finish('right');
       });
       c.secondary(skipWhy);
-      box.focus();
+      box.focus({ preventScroll: Boolean(v.prove) });
     }
     pose();
     return () => ({ r: last, shown });
@@ -92166,7 +92174,7 @@ function start() {
       told.replaceChildren(...[then && el('p', {}, el('b', {}, rich(then))), more && k !== proof && el('p', {}, rich(more))].filter(Boolean));
       told.hidden = !told.childElementCount;
     }
-    const bring = () => inView(() => showWithActs(picture.node));
+    const bring = () => inView(() => showInTurn(c.acts, told, picture.node));
     function turnTo(k) {
       tellStep(k);
       if (!told.hidden) say(wordsShown(told));
@@ -92179,6 +92187,7 @@ function start() {
       c.primary(nextAfter(k), () => k < proof && toProof(k + 1));
       c.busy(k === 0 || k === proof);
       await over;
+      await cardBack();
       if (!proved || picture.stage !== k) return;
       if (!k) say(`Now in 3D: ${[...letters.keys()].filter((id) => picture.model.at(0).some((g) => g.id === id && !g.hidden)).map((id) => names.get(id)).join(', ')}.`);
       c.busy(false);
@@ -92188,7 +92197,9 @@ function start() {
       const then = proved;
       proved = null;
       c.leave = ({ covered } = {}) => !covered && picture.leave(0);
+      c.beside = picture.node;
       then();
+      c.beside = null;
     }
     function foot(k) {
       v.group.hidden = c.band.hidden = k !== proof;
@@ -92196,8 +92207,8 @@ function start() {
       c.secondary(k > proof && back);
     }
     function walk(k) {
-      turnTo(k);
       foot(k);
+      turnTo(k);
     }
     back.addEventListener('click', () => walk(picture.stage - 1));
     function fault(err) {
@@ -92214,6 +92225,7 @@ function start() {
     }
 
     c.repaint = picture.repaint;
+    c.seat = picture.fit;
     c.back = () => {
       if (!picture.near) return false;
       picture.leave();
@@ -93367,6 +93379,8 @@ function start() {
   const openers = () => ({ contents: toggles.find(isShown), settings: $('settings-btn') });
   let behind = null;
   const cardTop = () => steps[at].row.getBoundingClientRect().top;
+  const forCard = [];
+  const cardBack = () => panel && new Promise((go) => forCard.push(go));
   let openedBy = null;
   function openPanel(name, { step, from = null } = {}) {
     const due = inlineInChat() && Math.abs(frameOff()) > 1;
@@ -93395,6 +93409,7 @@ function start() {
     panel = behind = null;
     placePanels();
     fit();
+    for (const go of forCard.splice(0)) go();
     if (!back) return;
     const place = () => (y ? scrollY + cardTop() - top : 0);
     if (paced) inView(() => land(steps[at], place()));
