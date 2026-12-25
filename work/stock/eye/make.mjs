@@ -18,13 +18,13 @@ put('fibres2');
 put('fibres', ...ids.map((id, i) => ({ id, ...(i < 2 ? {} : { name: old.name, about: 'Threads all round the lens. They hold it. Also called suspensory ligaments.' }), in: 'ring', shape: 'pipe', smooth: true, points: four(tight[i]), wide: +(process.env.TW ?? 0.38), tone: 'cream', row: { n: 10, round: 'lens' } })));
 for (const n of [1, 4]) { const c = p.stages[n].change; delete c.fibres; delete c.fibres2; ids.forEach((id, i) => { c[id] = { points: four((n === 1 ? slack : tight)[i]) }; }); }
 // ---- the lens in its ring, from the front
-const C = (process.env.C ?? '-14.8,-11.93').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
+const C = (process.env.C ?? '-14.8,-11.12').split(',').map(Number), N = 16, circle = (R, n = 32) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [r(C[0] + R * Math.sin(a)), r(C[1] + R * Math.cos(a))]; });
 const star = (L, R, wave) => Array.from({ length: N }, (_, i) => {
   const a = (2 * Math.PI * i) / N, at = (d, s) => [r(C[0] + d * Math.sin(a) + s * Math.cos(a)), r(C[1] + d * Math.cos(a) - s * Math.sin(a))];
   const go = Array.from({ length: wave ? 8 : 2 }, (_, k, n = wave ? 7 : 1) => [L + ((R - L) * k) / n, wave * Math.sin((2 * Math.PI * k) / n)]);
   return [...go.map(([d, s]) => at(d, s - 0.08)), ...go.reverse().map(([d, s]) => at(d, s + 0.08))];
 }).flat();
-const OUT = +(process.env.R ?? 4.2), REST = [r(OUT * 0.607), r(OUT * 0.82), 0], NEAR = [r(OUT * 0.525), r(OUT * 0.68), 0.22];
+const OUT = +(process.env.R ?? 3.8), REST = [r(OUT * 0.607), r(OUT * 0.82), 0], NEAR = [r(OUT * 0.525), r(OUT * 0.68), 0.22];
 p.parts.push(
   { id: 'frontRing', small: 'Ring from the front', about: 'The same ciliary muscle, seen from the front.', shape: 'path', points: circle(OUT), deep: 1.6, tone: 'red' },
   { id: 'frontHole', empty: true, in: 'frontRing', shape: 'path', points: circle(REST[1]) },
