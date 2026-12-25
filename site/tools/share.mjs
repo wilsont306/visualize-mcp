@@ -16,7 +16,7 @@ const site = await serve(), browser = await chromium.launch({ args: ['--use-angl
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true, reducedMotion: 'reduce' });
 await page.addInitScript((style) => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: style }))), LAYOUT);
 await page.goto(site.address);
-await page.waitForFunction(() => document.documentElement.dataset.ready && document.querySelector('.asks').textContent !== 'anything'); // the box is drawn, and the headline has said its last
+await page.waitForFunction(() => document.querySelector('.seam-range')?.value < 100 && document.querySelector('.asks').textContent !== 'anything'); // the line stands in the box, and the headline has said its last
 await page.locator('.asks').evaluate((asks) => { asks.textContent = 'anything'; });
 await page.waitForFunction(() => document.getAnimations().length === 0);
 const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(join(SITE, 'share.png'));
