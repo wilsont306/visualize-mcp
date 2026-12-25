@@ -107,6 +107,6 @@ export function* parts(phone) {
       for (let i = 0; i < 3; i++) { const y = .22 + i * .055; body.sheet(on(beside(cell(CELL.nub * [1, .92, .7][i], CELL.top - CELL.nub, CELL.top - .012), x), y), { y, t: .05, top: [0xb7c5e0, 0xcbd7ed, 0xe7edf8][i], print: 0xdbe4f4, pen: [INK, i ? .5 : 1.1, i ? 0 : 1.3] }); }
       print(body, '+', x, (CELL.top + CELL.cap) / 2, .56, high + .02, 0xffffff); print(body, '−', x, CELL.foot - .34, .56, high + .02);
     } else for (const end of [-1, 1]) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .38; body.sheet(on(circle(.21, c, 30), y), { y, t: .34, top: 0xf0be78, side: P.gold[0], print: 0xedbb74, pen: [P.goldInk, 1.2, 1.4] }); print(body, end < 0 ? '+' : '−', ...c, .44, y + .014); }
-    yield thing('cable', wires, lights); yield thing('cable', heads, { player: 'heads' }); yield thing('battery', body);
+    yield thing('cable', wires, lights); yield thing('cable', heads, { player: 'heads' }); yield thing(x ? 'battery' : 'cable', body);
   }
 }

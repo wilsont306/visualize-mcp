@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BRUSH, CELL, CORE, DEEP, FLOOR, LINES, MAGNET, RING, ROTOR, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, brush, cable, can, circle, current, field, flow, half, holder, lead, magnet, nth, place, plan, pole, push, rule, spin, turn, turned } from '../site/hero/plans/motor.js';
 import motor from '../site/hero/scenes/motor.js';
+import { parts } from '../site/hero/scenes/motor-parts.js';
 import { story, turnedBy } from '../site/hero/scenes/motor-story.js';
 import { T, reader } from '../site/hero/sheets.js';
 
@@ -20,6 +21,10 @@ function seen({ eye: { at, rise }, axis }, point) {
   const down = [0, -Math.cos(rise * DEGREE), Math.sin(rise * DEGREE)];
   return [d[0], dot(d, down)].map((v, i) => (v * dot(ahead, ahead)) / dot(d, ahead) - axis[i]);
 }
+
+// To the right and up, for a reader who stands so steeply and has gone round so far; and where a place of the scene is in what he sees up close, from the middle to the right and up, 1 being as far as he sees
+const across = ({ turn, rise }) => [[Math.cos(turn), 0, -Math.sin(turn)], [-Math.sin(turn) * Math.sin(rise * DEGREE), Math.cos(rise * DEGREE), -Math.cos(turn) * Math.sin(rise * DEGREE)]];
+const lies = (view, point) => across(view).map((to) => dot(way([view.at, point]), to) / view.r);
 
 // The plan is measured to the right and down the page. A push needs a hand: to the right, up the page, and out of it towards the reader.
 const hand = ([u, v]) => [u, -v, 0];
@@ -152,6 +157,30 @@ for (const phone of [false, true]) {
     for (const wire of WIRES.filter(({ side }) => side > 0)) for (const { p, h } of turn(wire)) assert.ok(Math.hypot(...p) <= wire.r + 1e-9 && h - WIRE > FLOOR, 'behind the core the coil is no farther out, and clear of the floor');
   });
 
+  const things = [...parts(phone)];
+  const there = [...new Set(things.map(({ part }) => part))];
+
+  test(`${where} one goes up to what one has clicked on, and it is what the slip says`, () => {
+    const { own, near: up } = { ...motor, ...motor.layout(phone) }; // as picture.js reads them
+    const points = things.filter(({ sheets }) => sheets).flatMap(({ part, sheets: { position } }) => Array.from({ length: position.length / 3 }, (_, i) => ({ part: own[part] ?? part, at: [...position.subarray(i * 3, i * 3 + 3)] })));
+    const called = new Set(points.map(({ part }) => part));
+    assert.equal(called.has('battery'), !!L.battery, 'the wires are called a battery only where one is');
+    for (const part of called) {
+      const all = points.filter((one) => one.part === part).map(({ at }) => at);
+      const views = new Map(all.map((at) => up(part, at)).map((view) => [String(view.at), view]));
+      for (const view of views.values()) {
+        const far = Math.min(...all.filter((_, i) => i % 5 === 0).map((at) => Math.hypot(...lies(view, at))));
+        assert.ok(far < 0.5, `up at the ${part} the nearest of it is ${far.toFixed(2)} off the middle, where 1 is as far as one sees`);
+      }
+    }
+    if (L.battery) return;
+    for (const end of [-1, 1])
+      for (const u of [0, 1, 2, L.ends]) {
+        const view = up('cable', place(L, [u, end * 2.08], UP.cable));
+        for (const far of [1.5, L.ends]) for (const v of lies(view, place(L, [far, end * 2.08], 0.34))) assert.ok(Math.abs(v) < 1, `one who clicks ${u} beside the shaft sees the ${end < 0 ? 'plus' : 'minus'} at the end of that wire, and which way the current goes`);
+      }
+  });
+
   // What the story puts where at a moment
   const { end, steps, put } = story(phone);
   const shown = (t) => {
@@ -198,12 +227,11 @@ for (const phone of [false, true]) {
     tale.put(light);
     const i = WIRES.findIndex(({ side }) => side > 0);
     const [u, v] = WIRES[i].at;
-    for (const part in motor.parts)
+    for (const part of there)
       for (const side of [-1, 1]) {
         const view = motor.layout(phone).near(part, place(L, [side * 2, side], 0));
-        const [turn, rise] = [view.turn, view.rise * DEGREE];
-        const [right, up] = [[Math.cos(turn), 0, -Math.sin(turn)], [-Math.sin(turn) * Math.sin(rise), Math.cos(rise), -Math.cos(turn) * Math.sin(rise)]];
-        tale.face(light, turn);
+        const [right, up] = across(view);
+        tale.face(light, view.turn);
         for (const slope of [-1, 1]) {
           const line = way([-0.04, 0.04].map((far) => new T.Vector3(...place(L, [u + far, v + slope * far], UP.coil)).applyMatrix4(signs[WIRES.length + i].m).toArray()));
           const steep = Math.abs(Math.atan2(dot(line, up), Math.abs(dot(line, right)))) / DEGREE;
