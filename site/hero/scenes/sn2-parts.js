@@ -11,7 +11,7 @@ const INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
 const TEXT = { Ho: 'H', Me: 'CH3', Et: 'C2H5' }, BAR = .075;                   // what is written on a ball, if that is not its name here; and how thick a bond is, from its middle
 
 export function* parts(phone) {
-  const NEAR = phone ? 45 : 87, TOLD = phone ? 45 : 70;   // so many pixels to a unit has one up close in every box, and the whole picture only in the largest; and so many in the story, which one sees from farther off in a narrow or a low box
+  const NEAR = phone ? 45 : 82, TOLD = phone ? 45 : 70;   // so many pixels to a unit has one up close in every box, and the whole picture only in the largest; and so many in the story, which one sees from farther off in a narrow or a low box
   const L = plan(phone), eye = V(...reader(L.eye)), [before, halfway, after] = moments(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...(p.arrays ?? p), ...use });
 
   /* The hill: sheets one before the other, each a little lower than the one behind it, and on them what it is. */

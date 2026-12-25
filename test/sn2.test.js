@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ACROSS, DOWN } from '../site/hero/leaf.js';
 import { ATOMS, BADGE, CHARGES, FLAT, RADIUS, TILT, bond, charge, height, moments, plan, seen } from '../site/hero/plans/sn2.js';
 import scene from '../site/hero/scenes/sn2.js';
+import { parts } from '../site/hero/scenes/sn2-parts.js';
 import { FAR, reader } from '../site/hero/sheets.js';
 
 const PM = 125; // so many picometres is one unit of the picture
@@ -128,6 +129,14 @@ for (const phone of [false, true]) {
       const far = ({ at }) => Math.hypot((x / 100 - 0.5) * ACROSS - at[0], (y / 100 - 0.5) * DOWN - at[1]);
       const nearest = letters.reduce((a, b) => (far(b) < far(a) ? b : a));
       assert.equal(far(nearest) < 0.6 ? nearest.name : 'nothing', MEANT[part], `the number of ${part}`);
+    }
+  });
+
+  test(`${where} what is only drawn up close is there in the smallest box too`, () => {
+    const from = Math.max(...[...parts(phone)].map((part) => (Number.isFinite(part.from) ? part.from : 0))); // from so many pixels to a unit
+    const room = phone ? 0.42 * 290 : 0.43 * 287; // so many pixels the kit gives to what one looks at, in the narrowest box of a phone and in the lowest of a computer
+    for (const part of Object.keys(scene.parts)) {
+      for (const at of [before.Br, after.Br]) if (part !== 'hill') assert.ok(room / scene.layout(phone).near(part, at.toArray()).r >= from, `${part}: ${(room / scene.layout(phone).near(part, at.toArray()).r).toFixed(1)} pixels to a unit, and ${from} are needed`);
     }
   });
 

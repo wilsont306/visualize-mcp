@@ -17,7 +17,7 @@ const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'h
 /* ---- Up close ---- */
 // What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
 // from the middle to the right and down, 1 being as far as one sees. `place` is where one has clicked, or where the line of its name ends: the bromine is there twice as the leaving group, and one goes to the nearer.
-// On a computer one sees far to both sides, and never more than 1.42 units up and down, so that what is only there up close is there in the lowest box too (`NEAR` in sn2-parts.js); in the narrowest box a name has room only at the right of the words. On a phone there is more room under a part than beside it.
+// On a computer one sees far to both sides, and never more than 1.5 units up and down, so that what is only there up close is there in the lowest box too (`NEAR` in sn2-parts.js); in the narrowest box a name has room only at the right of the words. On a phone there is more room under a part than beside it.
 const off = ({ x, y, z }, a = 0, b = 0, c = 0) => [x + a, y + b, z + c], between = (a, b, u = .5) => a.clone().lerp(b, u);
 const near = (L, phone) => {
   const [before, halfway, after] = moments(L), two = pair(L), took = kept(L), made = off(between(halfway.O, halfway.C, .47)), broken = off(between(halfway.C, halfway.Br, .42)), fresh = off(between(after.O, after.C, .55)), flat = hoop(L, .5, 110).toArray(), first = (place) => V(...place).distanceTo(before.Br) < V(...place).distanceTo(after.Br);
@@ -36,8 +36,8 @@ const near = (L, phone) => {
   };
   const small = (a, b) => (phone ? a : b);                                    // what is written on a ball is never cut in two
   Object.assign(views, {
-    pair: () => ({ at: off(between(...two), ...small([0], [-.2, 0, -.07])), r: small(.8, .6) }), front: () => ({ at: off(before.Br, -.17, 0, -.43), r: 1.1 }), made: () => ({ at: off(V(...made), .07, 0, small(0, -.05)), r: small(1.1, .95), ...over }), broken: () => ({ at: off(V(...broken), ...small([.34, 0, .2], [.25, 0, -.05])), r: small(1.23, 1.15), ...over }), plane: () => ({ at: off(halfway.C, ...small([.4, -.1, .3], [.62, -.1, 0])), r: small(1.9, 1.4), ...over }),
-    bond: () => ({ at: fresh, r: .75, ...high }), kept: () => ({ at: off(between(...took), ...small([.12], [-.12, 0, -.09])), r: small(.95, .85), turn: -.15, ...high }),
+    pair: () => ({ at: off(between(...two), ...small([0], [-.2, 0, -.07])), r: small(.8, .6) }), front: () => ({ at: off(before.Br, ...small([-.17, 0, -.43], [-1.17, 0, .12])), r: small(1.1, 1.2) }), made: () => ({ at: off(V(...made), ...small([.27, 0, .3], [.07, 0, -.05])), r: small(1.3, .95), ...over }), broken: () => ({ at: off(V(...broken), ...small([0, 0, .6], [.25, 0, -.05])), r: small(1.55, 1.15), ...over }), plane: () => ({ at: off(halfway.C, ...small([.65, -.1, .3], [.62, -.1, 0])), r: small(1.8, 1.4), ...over }),
+    bond: () => ({ at: off(V(...fresh), ...small([.35, 0, .3], [.45, 0, -.1])), r: small(1.2, .95), rise: 60, turn: .15 }), kept: () => ({ at: off(between(...took), ...small([-.13, 0, .3], [-.39, 0, .06])), r: small(1.2, 1), turn: -.15, ...high }),
     s: () => ({ at: off(before.C, ...small([-.3, -.1, .25], [0, -.2, .3])), r: small(2.05, 1.42), rise: 60 }), r: () => ({ at: off(after.C, ...small([.58, -.1, .25], [.35, -.2, .3])), r: small(2.05, 1.42), rise: 64 }),   // both hands from equally near, each with all four that it holds
   });
   return (part, place) => { const view = views[part]?.(place); return view && { rise: 56, turn: 0, inner: [], ...view }; };
