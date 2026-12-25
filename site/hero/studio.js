@@ -27,14 +27,14 @@ void main() {
   if (by > 0) { mat4 m = thing(paper.a); mat3 t = mat3(m); p.xyz = t * position + m[3].xyz; n = t * (n / max(vec3(dot(t[0], t[0]), dot(t[1], t[1]), dot(t[2], t[2])), 1e-9)); colour *= linear(vec3(m[0].w, m[1].w, m[2].w)); mark = m[3].w; }
   p = modelMatrix * p; place = p.xyz; lean = normalize(mat3(modelMatrix) * n); gl_Position = projectionMatrix * viewMatrix * p;
 }`;
-const LIGHT = `uniform sampler2D near, mid, wide; uniform highp sampler2DShadow shade, follows; uniform bool live; uniform mat4 lamp; uniform vec3 sun; uniform vec4 bounds, balls[${BALLS}]; uniform vec2 texel; varying vec3 place;
+const LIGHT = `uniform sampler2D near, mid, wide; uniform highp sampler2DShadow shade, follows; uniform bool live; uniform mat4 lamp; uniform vec3 sun; uniform vec4 bounds, balls[${BALLS}]; uniform vec2 texel; uniform int skip; varying vec3 place;
 vec2 above(vec2 p) { vec2 q = (p - bounds.xy) / bounds.zw; return vec2(q.x, 1. - q.y); }
 vec2 spot(int i) { float r = sqrt((float(i) + .5) / 14.), a = float(i) * 2.39996; return vec2(cos(a), sin(a)) * r; }
 float shadow(vec3 p, vec3 n) {
   float over = max(texture2D(mid, above(p.xz + sun.xz / sun.y * .10)).r, texture2D(near, above(p.xz + sun.xz / sun.y * .05)).r) - p.y;
   float spread = clamp(over * .11, .0045, .06);                                      // near what throws it a shadow is sharp, further off it is soft
   vec4 q = lamp * vec4(p + n * (.006 + spread * .25), 1.); vec3 c = q.xyz * .5 + .5; c.z -= .0006 + spread * .010; if (c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1.) return 1.;
-  float s = 0.; for (int i = 0; i < 14; i++) { vec3 at = vec3(c.xy + spot(i) * spread * texel, c.z); float l = texture(shade, at); s += live ? min(l, texture(follows, at)) : l; } return s / 14.;
+  float s = 0., all = 0.; for (int i = 0; i < 14; i += skip) { vec3 at = vec3(c.xy + spot(i) * spread * texel, c.z); float l = texture(shade, at); s += live ? min(l, texture(follows, at)) : l; all++; } return s / all;
 }
 float open(vec3 p) {                                                                  // how much sky reaches a point: how far the things around it stand above it, near by and further off
   vec2 uv = above(p.xz); float a = clamp((texture2D(near, uv).r - p.y) / .09, 0., 1.), b = clamp((texture2D(mid, uv).r - p.y) / .34, 0., 1.), c = clamp((texture2D(wide, uv).r - p.y) / 1.1, 0., 1.);
@@ -73,8 +73,15 @@ void main() {
 const INK = `varying vec3 tone; varying vec2 thick; varying float mark; uniform float faint, told, dots; ${COLOUR}
 void main() { float a = clamp(max(thick.x, .9 * dots) / 2. - abs(thick.y) + .5, 0., 1.) * min(1., thick.x / dots / .9); if (a < .01) discard; gl_FragColor = vec4(shown(mix(tone, vec3(.6, .66, .78), max(faint, -mark - told))), a); }`;
 const FULL = 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-// What has been drawn, onto the screen. `part`: how much of its picture the drawing fills, across and down; one that has fewer dots than the screen is drawn out.
-const SHOW = 'varying vec2 at; uniform sampler2D drawn; uniform vec2 part; void main() { gl_FragColor = vec4(texture2D(drawn, min(at * part, part - .5 / vec2(textureSize(drawn, 0)))).rgb, 1.); }';
+// What has been drawn, onto the screen. `part`: how much of its picture the drawing fills, across and down. If that has fewer dots than the screen, there are curves between them (Catmull and Rom: four dots across and four down, read at five places), so that all edges stay as clear as they can be.
+const SHOW = `varying vec2 at; uniform sampler2D drawn; uniform vec2 part;
+vec3 look(vec2 p, vec2 all) { return texture2D(drawn, min(p, part * all - .5) / all).rgb; }
+void main() {
+  vec2 all = vec2(textureSize(drawn, 0)), p = at * part * all; if (part.x == 1.) { gl_FragColor = vec4(look(p, all), 1.); return; }
+  vec2 c = floor(p - .5) + .5, f = p - c, a = f * (-.5 + f * (1. - .5 * f)), b = 1. + f * f * (-2.5 + 1.5 * f), d = f * (.5 + f * (2. - 1.5 * f)), e = f * f * (-.5 + .5 * f), m = b + d, q = c + d / m;
+  vec3 s = look(q, all) * m.x * m.y + (look(vec2(q.x, c.y - 1.), all) * a.y + look(vec2(q.x, c.y + 2.), all) * e.y) * m.x + (look(vec2(c.x - 1., q.y), all) * a.x + look(vec2(c.x + 2., q.y), all) * e.x) * m.y;
+  gl_FragColor = vec4(s / (m.x * m.y + m.x * (a.y + e.y) + m.y * (a.x + e.x)), 1.);
+}`;
 const BLUR = 'varying vec2 at; uniform sampler2D from; uniform vec2 by; void main() { float s = 0., w = 0.; for (int i = -12; i <= 12; i++) { float k = exp(-float(i * i) / 60.); s += texture2D(from, at + by * float(i)).r * k; w += k; } gl_FragColor = vec4(s / w, 0., 0., 1.); }';
 
 // One graphics card for all pictures, one after the other. Its programs are the same for all of them, so the first picture leaves its own `known` when it goes, and no other one has to wait for them.
@@ -87,7 +94,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
   const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture
   const drawn = target(1, 1, { samples: 4 }); renderer.info.autoReset = false;
-  const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: new T.Vector2(), size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
+  const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: new T.Vector2(), skip: 1, size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
   const materials = [], material = (vertexShader, fragmentShader, uniforms = {}, use = {}) => { const m = new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...uniforms }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }); materials.push(m); return m; };
   const only = new T.Mesh(new T.PlaneGeometry(2, 2)), front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), cover = (material, to) => { only.material = material; renderer.setRenderTarget(to); renderer.render(only, front); };
   const show = material(FULL, SHOW, { drawn: { value: drawn.texture }, part: { value: new T.Vector2(1, 1) } }, { depthTest: false });
@@ -179,9 +186,9 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
       for (let i = 0; i < tone.length / 4; i++) if (sight.intersectsSphere(round.copy(boundingSphere).applyMatrix4(it.fromArray(place, i * 16)))) { at.array.set(place.subarray(i * 16, i * 16 + 16), m.count * 16); tones.array.set(tone.subarray(i * 4, i * 4 + 4), m.count++ * 4); }
     }
   }
-  // All of it, `share` of the dots across and down that it could have, and then on the screen
+  // All of it, `share` of the dots across and down that it could have, and then on the screen. With fewer dots the shadows are looked up at fewer places, too.
   function draw(scale, share = 1) {
-    const { width, height } = drawn, w = Math.round(width * share), h = Math.round(height * share); drawn.viewport.set(0, 0, w, h); drawn.scissor.set(0, 0, w, h); U.size.value.set(w / 2, h / 2); U.dots.value = dots * share; show.uniforms.part.value.set(w / width, h / height);
+    const { width, height } = drawn, w = Math.round(width * share), h = Math.round(height * share); drawn.viewport.set(0, 0, w, h); drawn.scissor.set(0, 0, w, h); U.size.value.set(w / 2, h / 2); U.dots.value = dots * share; U.skip.value = share < .7 ? 3 : 1; show.uniforms.part.value.set(w / width, h / height);
     renderer.info.reset(); if (moved) follow(moved); size = scale; gather(); for (const m of [...solids, ...lines]) m.visible = here(m.userData) && shown(m.userData); renderer.setClearColor(0xfbfcfe, 1); renderer.setRenderTarget(drawn); renderer.render(scene, camera); cover(show, null);
   }
   const same = () => then.equals(now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), number = () => { same(); then.copy(now); seen = coming = null; gather(); take(which, camera, ids, (use) => here(use) && shown(use)); return new Uint8Array(across * tall * 4); };   // all of it as numbers

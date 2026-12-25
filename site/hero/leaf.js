@@ -15,8 +15,8 @@ export function leaf(frame) {
     cut(x) { book.style.width = `${x.toFixed(2)}px`; },
     // `gone`: a function that says whether the letter of a part has given way to a name. The line stands at `x`, and pushes along the letters whose lines still end in the book.
     push(x, gone) { for (const one of letters) { const off = gone(one.part), near = one.y > grip[0] - 10 && one.y < grip[1] + 10 ? HANDLE : BESIDE; one.g.classList.toggle('off', off); if (!off) set(one, Math.min(one.home, x - near)); } },
-    // As the reader sees it who has left his place: a sheet that lies where the scene stands on the ground. Nine numbers, row by row, that say where a place of the box has gone; or nothing.
-    lie(to) { paper.style.transform = to ? `matrix3d(${[to[0], to[3], 0, to[6], to[1], to[4], 0, to[7], 0, 0, 1, 0, to[2], to[5], 0, to[8]].map((v) => +(v / to[8]).toPrecision(8)).join()})` : ''; },
+    // As the reader sees it who has left his place: a sheet on the ground of the scene. `to`: the sixteen numbers of the matrix that says where a place of the box has gone; or nothing.
+    lie(to) { paper.style.transform = to ? `matrix3d(${to.map((v) => +(v / to[15]).toPrecision(8)).join()})` : ''; },
     // whole again, as it was at first sight
     off() { for (const one of letters) { set(one, one.home); one.g.classList.remove('off'); } book.style.width = paper.style.transform = ''; },
   };

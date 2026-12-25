@@ -10,6 +10,7 @@ const WAIT = 600;                       // how long the whole page lies there be
 const THERE = 1050, ON = 850;           // how long the way up to a part takes, and from one to the next
 const STEP = 90;                        // so many milliseconds of it may one picture take, that one sees a movement and no jumps; a slow computer takes longer on the way
 const SMOOTH = 14, LEAST = .35;         // while something moves a picture gets only so many of its dots that it is drawn in as many milliseconds, but at least this part of them across and down
+const LATE = 30, TIMELY = 18;           // one that takes longer than this gets fewer dots, and if none took longer than that they get more the next time
 const AGAIN = 3;                        // so many pixels further back goes the line before a name gives its place back to the letter, so that they do not take turns under a hand that trembles
 const FIRM = 5;                         // a hand that goes further than this many pixels while it is down has not clicked
 const BESIDE = 16, END = 9;             // what moves in a story is hard to hit: a click so many pixels beside it still counts; and so far around the dot at the end of a name's line one means that name
@@ -59,8 +60,8 @@ export function picture(frame, scene, { calm, phone }) {
     const far = Math.exp(mix(Math.log(from.far), Math.log(to.far), u)), v = Math.abs(from.far - to.far) < .05 * to.far ? u : (far - from.far) / (to.far - from.far), all = (a, b) => a.map((c, i) => mix(c, b[i], v));
     return { at: all(from.at, to.at), far, rise: mix(from.rise, to.rise, u), turn: mix(from.turn, to.turn, u), aside: all(from.aside, to.aside) };
   };
-  const fly = (ms) => { glide.t = Math.min(1, glide.t + ms / glide.long); view = toward(glide.from, glide.to, ease(glide.t)); look(); if (glide.t === 1) { glide = null; show(); } };
-  const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; if (tale) hide(); else stage.classList.add('flies'); } wake(); };
+  const fly = (ms) => { const { from, to, long, t } = glide; glide.t = Math.min(1, t + ms / long); view = glide.t < 1 ? toward(from, to, ease(glide.t)) : to; look(); if (view === to) { glide = null; show(); } };
+  const go = (to, long) => { if (calm.matches) { glide = null; view = to; look(); show(); } else { glide = { from: view, to, t: 0, long }; stage.classList.add('flies'); } wake(); };
   let fresh = 0, soon; const renew = (long = FRESH) => { fresh = performance.now() + long; stage.classList.add('fresh'); clearTimeout(soon); soon = setTimeout(() => stage.classList.remove('fresh'), long); };   // `fresh`: until when that is so
   // Near by all is in 3D: the line goes out of the way, and comes back when one goes back.
   function visit(part, place) {
@@ -72,12 +73,12 @@ export function picture(frame, scene, { calm, phone }) {
   /* ---- Names: real buttons, each with a line to a dot on its part ---- */
   // `inner`: one of those that are there up close; `told`: one of a story
   const name = ([part, at, to, ring = 0], inner = false, told = false) => {
-    const b = layer.appendChild(html('button', inner ? 'name inner' : 'name')), g = marks.appendChild(svg('g', {})), lines = [svg('path', { class: 'under' }), svg('path', {})], dot = svg('circle', { r: 3.4 }); g.append(...lines, dot);
-    b.type = 'button'; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part, at)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
+    const b = layer.appendChild(html('button', inner ? 'name inner' : told ? 'name told' : 'name')), g = marks.appendChild(svg('g', { class: told ? 'told' : 'off' })), lines = [svg('path', { class: 'under' }), svg('path', {})], dot = svg('circle', { r: 3.4 }); g.append(...lines, dot);
+    b.type = 'button'; b.hidden = !told; b.textContent = parts[part][0]; b.addEventListener('click', () => visit(part, at)); for (const o of ['pointerenter', 'focus']) b.addEventListener(o, () => point(part)); for (const o of ['pointerleave', 'blur']) b.addEventListener(o, () => point(null));
     return { part, at: V(...at), to, ring, inner, told, b, g, lines, dot };
   };
   let named = names.map((n) => name(n)), past = [], blocks = []; const far = named.slice();   // `far`: those of the whole picture, and after them in `named` those of what one has gone up to; `past`: those that are fading away; `blocks`: what else stands in the box
-  const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); }, hide = () => { for (const n of named) if (!n.told) seen(n, false); };
+  const seen = (n, yes) => { n.b.hidden = !yes; n.g.classList.toggle('off', !yes); };
   const block = () => { blocks = [...about.there, ...(tale ? [tell] : [])].map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4]); };
   function show() {
     for (const { b, g } of past.splice(0)) { b.remove(); g.remove(); } for (const n of named) if (!n.told) seen(n, !tale && (close ? n.inner : !n.inner && n.on)); if (close || tale) { block(); lay(); } else follow(here * W);
@@ -120,7 +121,7 @@ export function picture(frame, scene, { calm, phone }) {
     }
   }
   const says = html('p', ''), act = html('button', ''), word = (text, label = 'Pause') => { if (text !== null) says.textContent = Array.isArray(text) ? text[times % text.length] : text; act.lastChild.textContent = label; act.classList.toggle('goes', label === 'Pause'); if (tale) block(); };
-  function start() { renew(); begin(true); close = null; point(null); about.back(act); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); hide(); if (calm.matches) return next(); word(null); go(watch(0), THERE); }
+  function start() { renew(); begin(true); close = null; point(null); about.back(act); line.aside(); tale = { t: 0, step: -1, goes: !calm.matches }; stage.classList.add('telling'); if (calm.matches) { show(); return next(); } word(null); go(watch(0), THERE); }
   function stop() {
     if (!tale) return; tale = null; stage.classList.remove('telling'); for (const part in light.parts) light.mark(part); told.put(light); word('', scene.action);
     named = named.filter((n) => { if (n.told) { n.b.remove(); n.g.remove(); } return !n.told; });
@@ -145,7 +146,7 @@ export function picture(frame, scene, { calm, phone }) {
     const it = light.pick(x / W * 2 - 1, 1 - y / H * 2, now); if (it === undefined) return; const { part: id, at } = it ?? {}, part = close && (id === close.part || close.inner.some(([part]) => part === id)) ? id : own[id] ?? id; return parts[part] || id === 'story' ? { part, at } : null;
   };
   const fade = (ms) => {
-    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || best < 1 || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
+    let busy = false; for (const [id, { faint }] of Object.entries(light.parts)) { const to = !lit || id === lit || own[id] === lit || own[lit] === id ? 0 : .34, v = pale[id] ?? 0; if (v === to) continue; const now = calm.matches || best < .7 || Math.abs(to - v) < .01 ? to : mix(v, to, 1 - Math.exp(-ms / 70)); faint.value = pale[id] = now; busy ||= now !== to; stale = true; } return busy;
   };
   const place = (e) => { const { left, top } = stage.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
   // In the book nothing can be pressed. While a story is told, a click on what it is about, or beside everything, is one on its button.
@@ -165,7 +166,8 @@ export function picture(frame, scene, { calm, phone }) {
   function turn(t) {
     asked = 0; const gap = last ? t - last : 16, ms = gap < STEP ? gap : Math.max(STEP, gap * .45); last = t; if (aim && !glide && !tale) { const it = found(aim, false); if (it !== undefined) { point(it && it.part !== close?.part ? it.part : null); aim = null; } }
     const crossing = line.turn(ms), plays = !!tale?.goes && on; if (plays) play(ms); if (glide) fly(ms); const goes = !!glide || plays, fades = fade(ms);
-    if (goes) { slow = mix(slow || gap, gap, .15); if (slow > 30 && best > LEAST) { best = Math.max(LEAST, best * .8); slow = 0; } } else slow = 0; if (share !== (goes ? best : 1)) { share = goes ? best : 1; stale = true; }
+    if (goes) { slow = mix(slow || gap, gap, .15); if (slow > LATE && best > LEAST) { best = Math.max(LEAST, best * .8); slow = 0; } } else { if (slow && slow < TIMELY) best = Math.min(1, best * 1.25); slow = 0; }
+    if (share !== (goes ? best : 1)) { share = goes ? best : 1; stale = true; }
     if (stale) draw(); if (crossing || goes || fades) wake(); else { last = 0; light.look()?.then(() => { if (aim) wake(); }); }
   }
   // The line sets out when the picture is there and someone looks at it.
