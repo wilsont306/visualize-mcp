@@ -96,23 +96,40 @@ const answer = whole(0, LIMITS.options - 1).describe('Index of the right option'
 const why = some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option, read before a second try, so without the right answer; null for the right one');
 const qhint = line.optional().describe("A nudge after a miss that doesn't give the answer away");
 const because = line.optional().describe('The rule that makes the right option right, in a sentence. Someone who guessed right reads only this');
-// A new case of a question or problem, for the review to ask in its place. fields are its own, and without names what
-// they leave out: kind, and a predict's reveal. What each field is for is said on the question or problem itself, so
-// here they are bare.
+// The same field where it was described before: what it is for is said once.
 const bare = (field) => field.meta({ ...field.meta(), description: undefined });
-const again = (fields, without = 'kind') =>
-  z
-    .strictObject(Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, bare(field)])))
-    .optional()
-    .describe(`The same idea on a new case, without ${without}, for the review: clear by itself, with a different right answer`);
+// The picture a question or problem shows with its words. A photo of its own has no caption: the student reads the
+// question, and what is in the photo is the answer more often than not.
+const commons = { file: text(LIMITS.file).optional(), search: text(LIMITS.short).optional() };
+const picture = {
+  diagram: name.optional().describe('A diagram to look at while they answer, by its id'),
+  highlight,
+  hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels give the answer away, the wrong options too: they show once it is given'),
+  image: z.strictObject({ ...commons, alt: text(LIMITS.alt).describe('What can be seen in it, without the answer') }).optional().describe('Or a photo, as on a step'),
+};
+const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));
+// A new case of a question or problem, for the review to ask in its place: the same fields but its kind. check.js reads
+// them as it reads the question's own, so the model is told that here, and not shown every field a second time.
+const again = z.looseObject({}).optional().describe('The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer');
 
-const choiceFields = { q: line, options, answer, why, because, hint: qhint };
-const predictFields = { ...choiceFields, q: line.describe('A change or situation; the student predicts what happens') };
+// Said short after the first.
+const againToo = z.looseObject({}).optional().describe('A new case, for the review: the same without kind and again');
+
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('choice'), ...choiceFields, again: again(choiceFields) }),
-  z.strictObject({ kind: z.literal('predict'), ...predictFields, reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'), again: again(predictFields, 'kind or reveal') }),
-  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, in a sentence, e.g. what has to happen before what. The page shows it with the answer') }),
-  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart, in a sentence. The page shows it with the answer') }),
+  z.strictObject({
+    kind: z.enum(['choice', 'predict']).describe('predict: q is a change or situation, and the student predicts what happens'),
+    q: line,
+    options,
+    answer,
+    why,
+    because,
+    hint: qhint,
+    ...picture,
+    reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'),
+    again,
+  }),
+  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain, again: againToo }),
+  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint), again: againToo }),
 ]);
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
@@ -120,13 +137,18 @@ const wrong = (answer) => some(z.strictObject({ answer, why: line }), 1, LIMITS.
 const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number()), hint: line.optional(), solution };
 const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers; how they are typed is ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
 const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
-const problem = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('number'), ...numberFields, again: again(numberFields) }),
-  z.strictObject({ kind: z.literal('text'), ...textFields, again: again(textFields) }),
-  z.strictObject({ kind: z.literal('choice'), ...pickFields, again: again(pickFields) }),
-]);
-if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
-export const problemsSchema = some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");
+// shown: what a problem may show with its words. A set from the practice tool has no drawings to show, and its page loads
+// no photos.
+const problems = (shown = {}) => {
+  const problem = z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('number'), ...numberFields, ...shown, again: againToo }),
+    z.strictObject({ kind: z.literal('text'), ...textFields, ...shown, again: againToo }),
+    z.strictObject({ kind: z.literal('choice'), ...pickFields, ...shown, again }),
+  ]);
+  if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
+  return some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");
+};
+export const problemsSchema = problems();
 
 const part = z.strictObject({
   id,
@@ -166,6 +188,7 @@ const block = z.discriminatedUnion('type', [
     shapes: some(shape, 1, LIMITS.shapes).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG. Each id is unique: letters, digits, - and _, a letter first. style is thin (a fine line), dashed, filled (solid ink) or shaded (hatched)'),
     labels: some(z.strictObject({ on: name.describe('A shape id'), text: text(LIMITS.short), side: z.enum(SIDES).optional() }), 0, LIMITS.shapes).optional(),
     text: line.optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
+    step: z.boolean().optional().describe('false: no step of its own, seen only where a question, step, stage or card names it'),
     sources: sources.optional(),
   }).describe('A labelled drawing of named shapes, which steps, stages, cards and questions can point at'),
   z.strictObject({
@@ -212,7 +235,7 @@ const block = z.discriminatedUnion('type', [
   }).describe('Things side by side, or a small table: the rows of some data, or what a query gives'),
   z.strictObject({ type: z.literal('flashcards'), ...base, cards: some(z.strictObject({ front: line, back: line, diagram: diagramRef, highlight }), 1, LIMITS.cards), sources }).describe('Cards to turn over, for what has to be known by heart: terms, signs, numbers'),
   z.strictObject({ type: z.literal('quiz'), ...base, questions: some(question, 1, LIMITS.questions), sources }).describe('Questions the page marks: choose, predict what happens, put in order, or label a diagram'),
-  z.strictObject({ type: z.literal('practice'), ...base, problems: problemsSchema, sources }).describe('Problems to work out, each answered by a number, a short text or a choice, with a worked solution'),
+  z.strictObject({ type: z.literal('practice'), ...base, problems: problems(pictureAgain), sources }).describe('Problems to work out, each answered by a number, a short text or a choice, with a worked solution'),
   z.strictObject({
     type: z.literal('algorithm'),
     ...base,

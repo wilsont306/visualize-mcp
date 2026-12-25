@@ -287,9 +287,9 @@ test('the card is in the middle of the frame, up to 880px wide, with its lines o
       await toStep(frame, 3);
       assert.equal(isBeside(await parts('.figure svg', 'figcaption')), false, `${what}: a wide drawing has the card's width`);
       await toStep(frame, 4);
-      const [svg, picks, q] = await parts('svg.drawing, .label-ask svg', '.label-picks', '.q');
+      const [svg, picks, q] = await parts('.with-look svg', '.label-picks', '.q');
       assert.equal(isBeside([svg, picks]), beside, `${what}: a drawing and the lists to name its parts from: ${JSON.stringify([svg, picks])}`);
-      assert.ok(q.bottom <= Math.min(svg.top, picks.top) + 1, `${what}: the question over both`);
+      assert.ok(q.bottom <= picks.top + 1 && (beside ? q.left >= svg.right : q.top >= svg.bottom), `${what}: the question over its lists`);
       if (beside) assert.ok(picks.bottom - svg.top <= height, 'all of it in one view');
     });
   }

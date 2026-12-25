@@ -630,12 +630,19 @@ export function shapeOf({ shapes }) {
 const laid = new WeakMap();
 
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
-// that order (a label quiz). Returns the drawing (svg), in the box it measures its column by, and highlight(ids), which
-// lights other shapes without redrawing.
-export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) {
+// that order (a label quiz); hidden: shape ids whose labels say "?" until they may be told, in the room the words will
+// take, so that nothing moves then. Returns the drawing (svg), in the box it measures its column by, highlight(ids), which
+// lights other shapes without redrawing, tell(), which puts the hidden labels' words in, and wide: whether it is more than
+// twice as wide as high, which half a card makes too small.
+export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed = '' } = {}) {
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
   const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
-  svg.setAttribute('aria-label', `${block.title ?? 'Diagram'}${named.length ? `. Labelled parts: ${named.join(', ')}` : ''}`);
+  const describe = () => {
+    const said = named.filter((_, i) => !hidden.includes(block.labels[i].on));
+    const kept = named.length - said.length;
+    svg.setAttribute('aria-label', [block.title ?? 'Diagram', said.length && `Labelled parts: ${said.join(', ')}`, kept && `Marked with a question mark: ${kept === 1 ? '1 part' : `${kept} parts`}`].filter(Boolean).join('. '));
+  };
+  describe();
   const hatch = `hatch-${++uid}`;
   const groups = new Map(); // shape id -> its <g>
   const marks = new Map(); // shape id -> its label's <g>
@@ -703,8 +710,9 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
       const anchor = l.number || l.side === 'in' || l.side === 'above' || l.side === 'below' ? 'middle' : l.side === 'left' ? 'end' : 'start';
       const x = ML + (anchor === 'middle' ? (x0 + x1) / 2 : anchor === 'end' ? x1 : x0);
       if (l.number) g.append(svgEl('circle', { cx: x, cy: MT + (y0 + y1) / 2, r: (x1 - x0) / 2, class: 'badge' }));
-      const text = svgEl('text', { x, y: MT + y0 + (y1 - y0 - l.lines.length * type.line) / 2 + type.base, 'text-anchor': anchor });
-      l.lines.forEach((line, i) => {
+      const lines = hidden.includes(l.on) ? ['?'] : l.lines;
+      const text = svgEl('text', { x, y: MT + y0 + (y1 - y0 - lines.length * type.line) / 2 + type.base, 'text-anchor': anchor });
+      lines.forEach((line, i) => {
         const span = svgEl('tspan', { x, dy: i ? type.line : 0 });
         span.textContent = line;
         text.append(span);
@@ -733,6 +741,7 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
   const box = Object.assign(document.createElement('div'), { className: 'drawing' });
   box.append(svg, ruler);
   let drawn = '';
+  let shown = null; // the layout this drawing has; laid may hold another one's by now
   const fit = () => {
     const width = Math.floor(ruler.getBoundingClientRect().width);
     const height = words.offsetHeight;
@@ -741,11 +750,18 @@ export function drawDiagram(block, { lit = [], numbered = [], seed = '' } = {}) 
     drawn = now;
     const key = `${now} ${numbered}`;
     if (laid.get(block)?.key !== key) laid.set(block, { key, L: fitLabels(block, { width, height, type: typeAt(ruler), numbered }) });
-    render(laid.get(block).L);
+    shown = laid.get(block).L;
+    render(shown);
   };
   made.add(fit);
   const sizes = new ResizeObserver(fit);
   sizes.observe(ruler);
   sizes.observe(words);
-  return { svg: box, highlight };
+  const tell = () => {
+    if (!hidden.length) return;
+    hidden = [];
+    describe();
+    if (shown) render(shown);
+  };
+  return { svg: box, highlight, tell, wide: shapeOf(block) > 2 };
 }

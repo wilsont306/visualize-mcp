@@ -567,6 +567,7 @@
               "bite",
               "pivot"
             ],
+            "hint": "Which edge of the blade would cut on a real knife? Each handle is named for its side.",
             "because": "The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots."
           }
         ],

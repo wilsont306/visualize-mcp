@@ -50,21 +50,29 @@ function fullest(photo) {
     region: () => ({ points: points() }),
   };
   const choice = () => ({ options: upto(LIMITS.options, line), answer: LIMITS.options - 1, why: upto(LIMITS.options, (i) => (i < LIMITS.options - 1 ? line(i) : null)) });
-  const asked = () => ({ q: line('asked'), ...choice(), because: line('because'), hint: line('hint') });
+  // A question shows a drawing or a photo, not both: the first of a kind has the one, the next the other.
+  const shows = (round) => {
+    if (round % 2 === 0) return { ...pointing(), hide: pointing().highlight };
+    const { caption: _caption, ...shot } = image();
+    return { image: shot };
+  };
+  const asked = () => ({ q: line('asked'), because: line('because'), hint: line('hint') });
+  const twice = (make) => (round) => ({ ...make(round), again: make(round) });
+  const pick = twice((round) => ({ ...asked(), ...choice(), reveal: pointing(), ...shows(round) }));
   const question = {
-    choice: () => ({ ...asked(), again: asked() }),
-    predict: () => ({ ...asked(), reveal: pointing(), again: asked() }),
-    order: () => ({ q: line('asked'), items: upto(LIMITS.order, (i) => long(LIMITS.short, i)), because: line('because') }),
-    label: () => ({ q: line('asked'), diagram: named('drawing'), targets: upto(LIMITS.targets, (i) => named(`s${i}`)), because: line('because') }),
+    choice: pick,
+    predict: pick,
+    order: twice((round) => ({ ...asked(), items: upto(LIMITS.order, (i) => long(LIMITS.short, i)), ...shows(round) })),
+    label: twice(() => ({ ...asked(), diagram: named('drawing'), targets: upto(LIMITS.targets, (i) => named(`s${i}`)) })),
   };
   const set = () => ({ q: line('set'), hint: line('hint'), solution: upto(LIMITS.solution, line) });
   const wrong = (answer) => upto(LIMITS.wrong, (i) => ({ answer: answer(i), why: line('why') }));
   const problem = {
-    number: () => ({ ...set(), answer: 8, tolerance: 1, unit: long(LIMITS.short, 'cm'), wrong: wrong((i) => 10 * (i + 1)) }),
-    text: () => ({ ...set(), accept: upto(LIMITS.accept, (i) => long(LIMITS.short, i)), wrong: wrong((i) => long(LIMITS.short, `no ${i}`)) }),
-    choice: () => ({ ...set(), ...choice() }),
+    number: twice((round) => ({ ...set(), answer: 8, tolerance: 1, unit: long(LIMITS.short, 'cm'), wrong: wrong((i) => 10 * (i + 1)), ...shows(round) })),
+    text: twice((round) => ({ ...set(), accept: upto(LIMITS.accept, (i) => long(LIMITS.short, `yes ${i}`)), wrong: wrong((i) => long(LIMITS.short, `no ${i}`)), ...shows(round) })),
+    choice: twice((round) => ({ ...set(), ...choice(), ...shows(round) })),
   };
-  const every = (all, make) => (i) => ({ kind: all[i % all.length], ...make[all[i % all.length]]() });
+  const every = (all, make) => (i) => ({ kind: all[i % all.length], ...make[all[i % all.length]](Math.floor(i / all.length)) });
   const lastLines = (n) => (i) => ({ line: LIMITS.codeLines - n + 1 + i, text: long(LIMITS.step, i) });
   const program = (start) => `${start}${'\n#'.repeat(LIMITS.codeLines - 1)}`.padEnd(LIMITS.code, '#');
   const block = {
@@ -74,6 +82,7 @@ function fullest(photo) {
       shapes: upto(LIMITS.shapes, (i) => ({ ...every(SHAPE_KINDS, shape)(i), id: named(`s${i}`), style: 'thin' })),
       labels: upto(LIMITS.shapes, (i) => ({ on: named(`s${i}`), text: long(LIMITS.short, i), side: 'left' })),
       text: line('text'),
+      step: true,
     },
     steps: {
       diagram: named('drawing'),
@@ -84,7 +93,7 @@ function fullest(photo) {
     compare: { columns: upto(LIMITS.columns, (i) => long(LIMITS.title, i)), rows: upto(LIMITS.rows, (i) => ({ aspect: long(LIMITS.title, i), cells: upto(LIMITS.columns, line) })) },
     flashcards: { cards: upto(LIMITS.cards, (i) => ({ front: line(i), back: line(i), ...pointing() })) },
     quiz: { questions: upto(LIMITS.questions, every(QUESTION_KINDS, question)) },
-    practice: { problems: upto(LIMITS.problems, (i) => { const p = every(PROBLEM_KINDS, problem)(i); return { ...p, again: problem[p.kind]() }; }) },
+    practice: { problems: upto(LIMITS.problems, every(PROBLEM_KINDS, problem)) },
     algorithm: { algorithm: 'quick', input: upto(LIMITS.array[1], () => 99) },
     rig: {
       parts: upto(LIMITS.parts, (i) => ({ id: named(`p${i}`), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tone: 'ink', ...(i ? { parent: named('p0'), axis: 'x' } : {}) })),
@@ -126,16 +135,22 @@ function fullest(photo) {
 // Each place has a name, such as "blocks[].quiz.questions[].order.items[]": the kind of a block, question, problem or
 // shape is part of it, and "(name)" is a key the model picks.
 
-const kindOf = ({ type, kind } = {}) => (type?.const ?? kind?.const ? `.${type?.const ?? kind.const}` : '');
+// Two kinds with the same fields are described once, and are a place each.
+const kindsOf = ({ type, kind } = {}) => [(type ?? kind)?.enum ?? (type ?? kind)?.const].flat().map((k) => (k ? `.${k}` : ''));
 function* inSchema(s, name) {
   if (s.oneOf ?? s.anyOf) {
-    for (const option of s.oneOf ?? s.anyOf) yield* inSchema(option, name + kindOf(option.properties));
+    for (const option of s.oneOf ?? s.anyOf) for (const kind of option.properties ? kindsOf(option.properties) : ['']) yield* inSchema(option, name + kind);
     return;
   }
   if (s.type !== 'null') yield [name, s];
-  for (const [k, p] of Object.entries(s.properties ?? {})) yield* inSchema(p, name ? `${name}.${k}` : k);
+  for (const [k, p] of Object.entries(s.properties ?? {})) {
+    const at = name ? `${name}.${k}` : k;
+    yield* inSchema(p, at);
+    // An "again" is said to be the same object without kind and again: so are its places.
+    if (k === 'again') for (const [own, field] of Object.entries(s.properties)) if (own !== 'kind' && own !== 'again') yield* inSchema(field, `${at}.${own}`);
+  }
   if (s.propertyNames) yield* inSchema(s.propertyNames, `${name}.(name)`);
-  if (typeof s.additionalProperties === 'object') yield* inSchema(s.additionalProperties, `${name}.(name)=`);
+  if (s.additionalProperties?.type) yield* inSchema(s.additionalProperties, `${name}.(name)=`);
   if (s.type === 'array' && !s.prefixItems) yield* inSchema(s.items, `${name}[]`);
 }
 // Every place in a value, named the same way: { name, where, v, put }. where is how a message names it once it is v; put
@@ -231,7 +246,10 @@ test('the numbers stated are the ones checked: at each one a lesson passes, and 
 test('practice states the same numbers for its problems, and its own title and research id take what they say', async () => {
   const teaches = kinds().find((b) => b.properties.type.const === 'practice');
   const { research, title, problems, sources } = practice.inputSchema.properties;
-  assert.deepEqual(problems, teaches.properties.problems);
+  // The same problems, but for the pictures, which a set has none of.
+  const plain = structuredClone(teaches.properties.problems);
+  for (const { properties } of plain.items.oneOf) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(delete properties[shown]);
+  assert.deepEqual(problems, plain);
   assert.equal(sources.minItems, 1);
   assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);
   const id = `r-${'a'.repeat(research.maxLength - 2)}`;

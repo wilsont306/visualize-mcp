@@ -48,8 +48,8 @@
   --ds-outline: 352px; --ds-card-max: 880px; /* the steps with their names, over the lesson; the card at its widest */
   --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
-  /* The tallest a photo or a drawing may be, and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
-  --ds-picture: 360px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
+  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -605,6 +605,24 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* What a row says of itself once the answer is shown. */
 .answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
 
+/* What a question shows with its words, a drawing or a photo: over them, low enough that both fit a phone, and beside them
+ * in the widest frames, but for a drawing more than twice as wide as high (.wide). Where the page scrolls in its frame it
+ * stays in view while the student answers (but for a phone's keyboard), with the plain ground behind it once something goes
+ * by under it (.stuck, from lesson.js), and what comes into view comes to rest under it (--over is what it covers). */
+.with-look { --look: var(--ds-look); --over: calc(var(--ds-look) + var(--ds-s2)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s4); margin-top: var(--ds-s2); }
+.earlier { --look: var(--ds-look); }
+:is(.look, .earlier) .ruler span { height: var(--look); }
+:is(.look, .earlier) .photo img { max-width: calc(var(--look) * var(--photo-shape, 9)); max-height: var(--look); }
+:root:not([data-display="inline"]) .nb:not(.low) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
+:root:not([data-display="inline"]) .with-look > :last-child * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--over) + var(--ds-s2)); }
+.look.stuck { background: var(--ds-surface); }
+@media (min-width: 1050px) {
+  .with-look:not(.wide) { --look: var(--ds-picture); --over: 0px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  :root:not([data-display="inline"]) .with-look:not(.wide) > .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); margin-inline: 0; padding: 0; }
+}
+.earlier li > .look-back { margin-block: var(--ds-s2); }
+.foot > .earlier { margin-top: var(--ds-s3); }
+
 /* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be
  * pressed, until there is another try. */
 .opt { cursor: pointer; }
@@ -679,12 +697,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .drawing.dim .label:not(.lit) text { fill: var(--ds-text-2); }
 /* What to notice in a drawing or a note's photo, under it, read as the lesson's own text. */
 .figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
-/* In the widest frames the words, or the lists to name its parts from, are beside it, unless it is a drawing that needs the
- * width (withDrawing in lesson.js). */
+/* In the widest frames the words are beside it, unless it is a drawing that needs the width (diagramBlock in lesson.js). */
 @media (min-width: 1050px) {
   .beside { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
   .beside figcaption { margin-top: 0; }
-  .beside > .q { grid-column: 1 / -1; }
   .body > .photo.figure { float: left; width: 50%; margin: 0 var(--ds-s5) var(--ds-s3) 0; }
   .body > .photo.figure ~ p, .body:has(> .photo.figure) ~ .foot > .cites { display: flow-root; }
   .body > .photo.figure + p { margin-top: 0; }

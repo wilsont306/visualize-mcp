@@ -787,29 +787,31 @@
           },
           {
             "kind": "text",
-            "q": "fruits = ['fig', 'kiwi', 'lime', 'pear', 'plum']. What is fruits[1:3]?",
+            "q": "This list is called fruits. Which slice of it takes just the two lit items?",
+            "diagram": "indexes",
+            "highlight": ["i1", "i2"],
             "accept": [
-              "['kiwi', 'lime']",
-              "[\"kiwi\", \"lime\"]",
-              "['kiwi','lime']",
-              "kiwi, lime",
-              "kiwi lime"
+              "fruits[1:3]",
+              "[1:3]",
+              "fruits[1:-2]",
+              "fruits[-4:3]",
+              "fruits[-4:-2]"
             ],
             "wrong": [
               {
-                "answer": "['kiwi', 'lime', 'pear']",
-                "why": "That takes index 3 as well, but a slice stops before its end."
+                "answer": "fruits[1:2]",
+                "why": "That takes only 'kiwi', the first one lit."
               },
               {
-                "answer": "['fig', 'kiwi']",
-                "why": "That counts from 1. The first item, `'fig'`, is at index 0."
+                "answer": "fruits[2:3]",
+                "why": "That takes only 'lime'. The first item, 'fig', is at index 0."
               }
             ],
-            "hint": "Index 1 is the second item; the slice stops before index 3.",
+            "hint": "Read the index of the first lit item. Then think of where a slice stops.",
             "solution": [
-              "Index 1 is 'kiwi' and index 2 is 'lime'.",
-              "Index 3 ('pear') is the end, which is left out.",
-              "So the slice is ['kiwi', 'lime']."
+              "The lit items are at indexes 1 and 2.",
+              "A slice stops before its end, so the end is 3.",
+              "The slice is fruits[1:3]."
             ]
           },
           {

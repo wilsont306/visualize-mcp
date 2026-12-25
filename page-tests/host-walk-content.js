@@ -193,7 +193,7 @@ test('the buttons work for any sorting algorithm: insertion sort on the numbers 
 
 // ---- A reason with the answer to an order or label question ---------------------------------------------------------
 
-test('a balisong order question missed, then shown, says why; so does a label question after a second miss', { timeout: 60000 }, async () => {
+test('a balisong order question missed, then shown, says why; so does a label question once its answer is shown', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('balisong-y2k');
   try {
     const quiz = lessonOf('balisong-y2k').blocks.find((b) => b.type === 'quiz');
@@ -218,7 +218,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     await shoot(tab, frame, 'walk-content-why');
     await press(frame); // Next question
 
-    // The label question, missed twice: the names, then why.
+    // The label question, missed twice, which is not the end of it; then the names, and why.
     const pickFirst = async () => {
       for (const select of await now(frame).locator('.label-picks select:enabled').all()) await select.selectOption({ index: 1 });
     };
@@ -229,7 +229,10 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     await press(frame); // Try again
     await pickFirst();
     await press(frame);
-    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'The answer']);
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite']);
+    assert.ok(!(await band().textContent()).includes(labels.because), 'nor after a second miss');
+    for (const more of ['Need a hint?', 'Show answer']) await now(frame).getByRole('button', { name: more }).click();
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'Hint', 'The answer']);
     assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why: ${labels.because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
