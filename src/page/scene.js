@@ -457,6 +457,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       if (passed() === 1) delete node.dataset.moving; // else the way back does that, once it is over
       name();
     }
+    delete node.dataset.stepping; // each word lies on its part again
     const pieces = m.at(n);
     const flat = () => drawingPage(pieces, dots());
     const deep = () => drawing3D(pieces, dots(), false);
@@ -740,7 +741,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const mine = ++round;
     n = to;
     drawn = {}; // no hand can point at anything in the new stage before it is drawn
-    node.dataset.moving = true;
+    node.dataset.moving = node.dataset.stepping = true;
     listNames();
     await painted();
     if (!calm() && Math.abs(to - was) === 1) await move(was, to, () => mine === round);

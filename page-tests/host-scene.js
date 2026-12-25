@@ -1273,6 +1273,30 @@ test('a sign on a part is light on the dark page and dark on the colours of the 
   });
 });
 
+test('while a step moves its parts no sign stays behind where a part was, and at rest each is on its part again', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [6, 6], tone: 'grey', print: '2+' }, { id: 'ground', name: 'Ground', shape: 'box', at: [10, 1], size: [30, 1], tone: 'straw' }];
+  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Where does {ion} go?', options: ['Right', 'Left'], answer: 0, because: 'It goes right.', after: 1 }, parts, stages: [{ do: 'Let it go', then: 'It goes right', change: { ion: { at: [20, 5] } } }] };
+  await lessonIn({ moves: true, blocks: [block('lock', { picture })] }, async ({ frame }) => {
+    await answered(frame);
+    const scene = now(frame).locator('.scene');
+    const place = () => scene.evaluate((it) => [...it.querySelectorAll('.scene-prints text')].filter((t) => t.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((t) => Math.round(t.getBoundingClientRect().x)));
+    const [before] = await place();
+    await scene.evaluate((it) => {
+      const seen = (window.signs = []);
+      const look = () => {
+        if (it.dataset.stepping) seen.push([...it.querySelectorAll('.scene-prints')].some((p) => Number(getComputedStyle(p).opacity) > 0));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await primary(frame).click();
+    const [after] = await until(place, (places) => places.length && places[0] !== before, 'the sign at its new place');
+    assert.ok(after > before + 50, 'it has gone along');
+    const seen = await frame.evaluate(() => window.signs);
+    assert.ok(seen.length > 1 && !seen.includes(true), `a sign showed in ${seen.filter(Boolean).length} of ${seen.length} frames of the way`);
+  });
+});
+
 test('the next step and Back go from a part to the whole picture first, and Continue leaves nothing behind', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock'), note('after')] }, async ({ tab, frame }) => {
     const { stages } = PICTURES.lock;
