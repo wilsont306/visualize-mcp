@@ -103,7 +103,7 @@ const commons = { file: text(LIMITS.file).optional(), search: text(LIMITS.short)
 const picture = {
   diagram: name.optional().describe('A diagram to look at while they answer, by its id'),
   highlight,
-  hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels give the answer away: they show once it is given'),
+  hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels give the answer away, the wrong options too: they show once it is given'),
   image: z.strictObject({ ...commons, alt: text(LIMITS.alt).describe('What can be seen in it, without the answer') }).optional().describe('Or a photo, as on a step'),
 };
 const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));

@@ -1236,7 +1236,10 @@ export function start() {
         render();
       },
       // The learner's order stays, with the misplaced ones marked; the comment gives the right order.
-      reveal: () => {},
+      reveal: () => {
+        marks = order.map((item, k) => (item === k ? 'right' : 'wrong'));
+        render();
+      },
       reset: () => {
         marks = null;
         locked = false;
@@ -1332,12 +1335,24 @@ export function start() {
         },
       };
     });
+    // A name that is in place is in no other list.
+    const narrow = () =>
+      picks.forEach((p) => {
+        if (p.kept) return;
+        const left = texts.filter((_, k) => !picks[k].kept);
+        for (const option of [...p.select.options].slice(1)) {
+          const at = left.indexOf(option.value);
+          if (at < 0) option.remove();
+          else left.splice(at, 1);
+        }
+        p.choose(p.select.value);
+      });
     const v = {
       q: q.q,
       kind: 'Label the diagram',
       narrows: true,
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
-      look: { node: fig.svg },
+      look: { node: fig.svg, wide: fig.wide },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
@@ -1354,19 +1369,21 @@ export function start() {
           if (!p.right()) p.slot.append(el('span', { className: 'tag' }, `Answer: ${texts[k]}`));
         }),
       // The names that were right stay, with their mark: only the others are to choose again.
-      reset: () =>
+      reset: () => {
         picks.forEach((p) => {
           if (p.kept) return;
           p.row.className = '';
           p.slot.replaceChildren();
           p.choose('');
           p.lock(false);
-        }),
+        });
+        narrow();
+      },
       lock: () => picks.forEach((p) => p.lock(true)),
       focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
-      // The lesson's hint, or else the first number not right yet, named. Not where it is the only one left: that would be
-      // the answer.
-      canHint: () => Boolean(q.hint) || picks.filter((p) => !p.kept).length > 1,
+      // The lesson's hint, or else the first number not right yet, named. Not where only two are left: that would be the
+      // answer.
+      canHint: () => Boolean(q.hint) || picks.filter((p) => !p.kept).length > 2,
       fills: () => !q.hint,
       hint() {
         if (q.hint) return q.hint;
@@ -1376,6 +1393,7 @@ export function start() {
         p.lock(true);
         p.mark('right');
         p.kept = true;
+        narrow();
         v.onChange?.();
         return `Number ${k + 1} is “${texts[k]}”. It is filled in now.`;
       },
@@ -1543,7 +1561,7 @@ export function start() {
       const text = hint ?? v.hint();
       if (fills) v.focus({ preventScroll: true });
       if (text) c.tell('hint', 'Hint', text);
-      c.gate(needs()); // it may have ruled out the option picked
+      if (practice || !missed) c.gate(needs()); // it may have ruled out the option picked; Try again waits for nothing
       secondaries();
       onHint();
       c.refocus();
@@ -1602,6 +1620,7 @@ export function start() {
       light(lit);
       return {
         node: fig.svg,
+        wide: fig.wide,
         tell() {
           fig.tell();
           if (q.reveal?.diagram === q.diagram) light(q.reveal.highlight ?? lit);
@@ -1631,18 +1650,24 @@ export function start() {
     v.look ??= pictureOf(q, `${b.id}:${i}${fresh ? ':again' : ''}`);
     if (v.look) {
       v.look.node.classList.add('look');
-      v.node = el('div', { className: 'with-look' }, v.look.node, v.node);
+      v.node = el('div', { className: `with-look${v.look.wide ? ' wide' : ''}` }, v.look.node, v.node);
     }
     return v;
   }
 
   // The problems before one, to look up: what they gave and asked for is often what the next one starts from. Folded, with
-  // the answer of each that has been shown, under the comments. None for the first.
-  function earlier(b, j) {
+  // its picture and, once it has been shown, its answer, under the comments. None for the first.
+  // A name the one in play leaves open is open here too.
+  function earlier(b, j, { diagram, hide = [] } = b.problems[j]) {
     if (!j) return [];
     const answerOf = (q) => (q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer]);
     const keys = itemKeys(b);
-    const lines = b.problems.slice(0, j).map((q, k) => el('li', {}, rich(q.q), ...(outcomes.has(keys[k]) ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : [])));
+    const lines = b.problems.slice(0, j).map((q, k) => {
+      const told = outcomes.has(keys[k]);
+      const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
+      look?.node.classList.add('look-back');
+      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.node);
+    });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
   }
@@ -1651,6 +1676,7 @@ export function start() {
   function questionsBlock(b, c, kind) {
     const list = kind === 'quiz' ? b.questions : b.problems;
     const keys = itemKeys(b);
+    const noun = kind === 'quiz' ? 'question' : 'problem';
     const results = new Map();
     if (kind === 'quiz') scores.set(b.id, results);
     const finished = new Set(); // the ones whose turn is over: answered, shown or skipped
@@ -1697,11 +1723,12 @@ export function start() {
         solution: kind === 'practice' ? q.solution : null,
         sources: b.sources,
         later: true,
-        onHint: () => tell({ block: b.id, type: kind, problem: j + 1, hint: true }),
+        // With what they answered, where that was the last thing told.
+        onHint: () => tell({ ...(focus?.block === b.id && focus[noun] === j + 1 ? focus : { block: b.id, type: kind, [noun]: j + 1 }), hint: true }),
         first: (r) => {
           results.set(j, r.right);
           noteOutcome(b, j, kind, r.right, r);
-          tell({ block: b.id, type: kind, [kind === 'quiz' ? 'question' : 'problem']: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
+          tell({ block: b.id, type: kind, [noun]: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
         },
         done: (state) => {
           finished.add(j);
@@ -1719,7 +1746,6 @@ export function start() {
       // questions for the block wait until every question in it has its answer on the card.
       c.asks = () => {
         const { r, shown } = state();
-        const noun = kind === 'quiz' ? 'question' : 'problem';
         const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
         return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
@@ -3519,7 +3545,7 @@ export function start() {
     return insets.top + (over && $('head').offsetHeight + 2 * over);
   }
   // Tells the stylesheet how much of the view the two cover (--bar-h and --foot-h, for what is brought into view and the 3D
-  // model to stay clear of), which of them is out of its place in the page now (.stuck, for the ground behind it), and
+  // model to stay clear of), which of them, or of the pictures with a question, is out of its place in the page now (.stuck, for the ground behind it), and
   // whether the host leaves little of the view clear, as with a phone's keyboard up (.low, for the model to give its room to
   // the count). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
   // card's, too: each time a rule came or went by it, the browser would lay the code out again, with a bar at its side.
@@ -3531,6 +3557,7 @@ export function start() {
     nb.classList.toggle('low', !inlineInChat() && innerHeight - insets.top - insets.bottom < 550);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
+    for (const look of document.querySelectorAll('.with-look > .look')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.parentElement.getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
     if (!foot) return;
     // Its place: over what comes after it in the card, else at the card's end.

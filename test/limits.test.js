@@ -143,9 +143,13 @@ function* inSchema(s, name) {
     return;
   }
   if (s.type !== 'null') yield [name, s];
-  for (const [k, p] of Object.entries(s.properties ?? {})) yield* inSchema(p, name ? `${name}.${k}` : k);
+  for (const [k, p] of Object.entries(s.properties ?? {})) {
+    const at = name ? `${name}.${k}` : k;
+    yield* inSchema(p, at);
+    // An "again" is said to be the same object without kind and again: so are its places.
+    if (k === 'again') for (const [own, field] of Object.entries(s.properties)) if (own !== 'kind' && own !== 'again') yield* inSchema(field, `${at}.${own}`);
+  }
   if (s.propertyNames) yield* inSchema(s.propertyNames, `${name}.(name)`);
-  // (An "again" takes what its question does, which only the check says.)
   if (s.additionalProperties?.type) yield* inSchema(s.additionalProperties, `${name}.(name)=`);
   if (s.type === 'array' && !s.prefixItems) yield* inSchema(s.items, `${name}[]`);
 }

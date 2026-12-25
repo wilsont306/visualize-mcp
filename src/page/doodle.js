@@ -102,6 +102,12 @@ function trimmed(block) {
   return { ...block, view: [w, h], shapes: block.shapes.map((s) => (s.points ? { ...s, points: s.points.map(move) } : { ...s, at: move(s.at) })) };
 }
 
+// How many times as wide as high a diagram's shapes are.
+function across(block) {
+  const [w, h] = trimmed(block).view;
+  return w / h;
+}
+
 // Points spaced about every `step` px along a polyline.
 function resample(pts, step = 5) {
   const out = [pts[0]];
@@ -626,7 +632,8 @@ const laid = new WeakMap();
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
 // that order (a label quiz); hidden: shape ids whose labels say "?" until they may be told, in the room the words will
 // take, so that nothing moves then. Returns the drawing (svg), in the box it measures its column by, highlight(ids), which
-// lights other shapes without redrawing, and tell(), which puts the hidden labels' words in.
+// lights other shapes without redrawing, tell(), which puts the hidden labels' words in, and wide: whether it is more than
+// twice as wide as high, which half a card makes too small.
 export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed = '' } = {}) {
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
   const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
@@ -734,6 +741,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   const box = Object.assign(document.createElement('div'), { className: 'drawing' });
   box.append(svg, ruler);
   let drawn = '';
+  let shown = null; // the layout this drawing has; laid may hold another one's by now
   const fit = () => {
     const width = Math.floor(ruler.getBoundingClientRect().width);
     const height = words.offsetHeight;
@@ -742,7 +750,8 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     drawn = now;
     const key = `${now} ${numbered}`;
     if (laid.get(block)?.key !== key) laid.set(block, { key, L: fitLabels(block, { width, height, type: typeAt(ruler), numbered }) });
-    render(laid.get(block).L);
+    shown = laid.get(block).L;
+    render(shown);
   };
   made.add(fit);
   const sizes = new ResizeObserver(fit);
@@ -752,7 +761,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     if (!hidden.length) return;
     hidden = [];
     describe();
-    if (laid.has(block) && drawn) render(laid.get(block).L);
+    if (shown) render(shown);
   };
-  return { svg: box, highlight, tell };
+  return { svg: box, highlight, tell, wide: across(block) > 2 };
 }

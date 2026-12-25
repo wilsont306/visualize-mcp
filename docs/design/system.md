@@ -425,16 +425,17 @@ Five kinds. One state set for all of them.
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first".
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
-  item that moves goes past them. A second miss does not end them: "Need a hint?" fills in the first wrong place, and
-  Show answer says the rest.
+  item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
+  fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
+  items marked.
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
 
 - Under the eyebrow: over the words and at most `--ds-look` tall, or beside them from 1050px, the picture first and a little
-  wider, both from the same line.
-- Where the page scrolls in its frame it stays under the head on `--ds-surface`, and what takes the focus comes to rest
-  under it. It scrolls away in the chat (the chat scrolls, not the page) and with a phone's keyboard open.
+  wider, both from the same line. A drawing more than twice as wide as high stays over them there too.
+- Where the page scrolls in its frame it stays under the head, on `--ds-surface` only while something is under it, and what
+  takes the focus comes to rest under it. It scrolls away in the chat (the chat scrolls, not the page) and with a phone's keyboard open.
 - A name that would give the answer away is a "?" in the name's place, so nothing moves when the name comes back with the
   answer. A skip does not bring it.
 - A drawing the question reveals lights up in the one that is there. It is not drawn twice.
@@ -475,7 +476,7 @@ Five kinds. One state set for all of them.
 - A practice problem's worked solution is a fold, "Compare with the worked solution", open where the answer was picked, not
   typed: picking shows no working.
 - From a practice's second problem on, the last thing over the foot's rule is a fold, "Look back at problem 1" ("problems 1
-  and 2", "problems 1 to 3"): each one's question, and its answer once that has been shown.
+  and 2", "problems 1 to 3"): each one's question, its picture, and its answer once that has been shown.
 - A note from the lesson (tip, safety, left-out): the same comment with a `--ds-text-2` rule.
 - States: appears with a 200ms fade, in view with the main button under it; one too tall for that shows from its head.
   Nothing else animates.

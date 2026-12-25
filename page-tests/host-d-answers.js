@@ -65,7 +65,8 @@ function drawn({ phone, least, k: scale = 1 }) {
   const edge = parseFloat(getComputedStyle(card).borderLeftWidth) + parseFloat(getComputedStyle(card).paddingLeft);
   const [left, right] = [box(card).left + edge, box(card).right - edge];
   // The answers' own edge: the card's, or their column's where they stand beside a drawing.
-  const start = card.querySelector('.with-look') ? box(card.querySelector('.with-look > :last-child')).left : left;
+  const column = [...card.querySelectorAll('.with-look > *')].map(box);
+  const start = column.length && column[1].left >= column[0].right ? column[1].left : left;
   // The lines of the words in node, which are all it holds.
   const lines = (node) => {
     const words = document.createRange();
@@ -341,14 +342,18 @@ async function everyState({ frame }, look) {
   await look('names', 'missed', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
   await press(frame); // Try again
   await look('names', 'another try', names(() => ''), []);
-  await choose(() => same);
+  // The name in place is in no other list, so now each gets the next one's.
+  const open = parts.filter((part) => part !== same);
+  const next = (part) => open[(open.indexOf(part) + 1) % open.length];
+  assert.deepEqual((await card.locator('.label-picks select:enabled').first().locator('option').allTextContents()).slice(1).sort(), [...open].sort());
+  await choose((k) => next(parts[k]));
   await press(frame);
-  await look('names', 'missed twice', names(() => ` “${same}” ✗, wrong rule`), [WRONG]);
+  await look('names', 'missed twice', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG]);
   // The lesson's hint goes under that; the answer names the rest.
   await beside(frame, 'Need a hint?').click();
-  await look('names', 'a hint', names(() => ` “${same}” ✗, wrong rule`), [WRONG, HINT]);
+  await look('names', 'a hint', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG, HINT]);
   await beside(frame, 'Show answer').click();
-  await look('names', 'the answer', names((part) => ` “${same}” ✗, wrong rule, Answer: ${part}`), [WRONG, HINT, ANSWER]);
+  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Answer: ${part}`), [WRONG, HINT, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);

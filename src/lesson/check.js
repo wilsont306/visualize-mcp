@@ -129,10 +129,18 @@ export function lessonNotes(lesson) {
   // Each quiz question and practice problem, by the name a line gives it.
   const asked = lesson.blocks.flatMap((b) => (itemsOf(b) ?? []).map((q, k) => [`"${b.id}" #${k + 1}`, q]));
   const picks = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.options);
-  // A number in a drawing may be there for another reason than the answer, so it is only pointed out.
+  // What a picture says may be there for another reason than the answer, so what is not certain is only pointed out.
   const drawings = new Map(lesson.blocks.filter((b) => b.type === 'diagram').map((b) => [b.id, b]));
-  const shown = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q?.diagram && !q.targets && givenAway(q, drawings.get(q.diagram).labels).length).map(([name]) => name);
-  if (shown.length) notes.push(`The right answer of ${shown.join(', ')} stands in the drawing beside the question. If that gives it away, next time put the shape's id in "hide": its label then shows once they have answered.`);
+  const pictured = asked.flatMap(([name, q]) => [[name, q], [`${name} again`, q.again]]).filter(([, q]) => q && !q.targets && (q.diagram || q.image));
+  const where = (test) => pictured.filter(([, q]) => test(q, drawings.get(q.diagram)?.labels ?? [])).map(([name]) => name).join(', ');
+  const shown = where((q, labels) => givenAway(q, labels).length);
+  if (shown) notes.push(`The right answer of ${shown} stands in the drawing beside the question. If that gives it away, next time put the shape's id in "hide": its label then shows once they have answered.`);
+  const left = where(leftOver);
+  if (left) notes.push(`The drawing beside ${left} names every wrong option and has a "?" for the right one, so ruling out is enough. Next time put the wrong options' shapes in "hide" too.`);
+  const numbered = where(numbersSteps);
+  if (numbered) notes.push(`The drawing beside ${numbered} numbers the steps to put in order. Next time put those labels in "hide", or show the drawing after the answer.`);
+  const told = where((q) => q.image && says(q.image.alt, q));
+  if (told) notes.push(`The photo's "alt" on ${told} says the right answer, and it is read out and stands in for a photo that does not load. Next time say what can be seen without naming it.`);
   // How long an option is for the student: the page shows code without its backticks.
   const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
   const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
@@ -148,22 +156,56 @@ export function lessonNotes(lesson) {
   return notes;
 }
 
-// The names in a question's drawing that say its right answer, as { on, text, sure }: those it does not hide, but for
-// one that stands among the names of wrong options, where the student still has to choose. sure: a word, or on a part
-// that is lit up; not a number on another part, which may be one of several. labels: the drawing's.
-function givenAway(q, labels) {
-  const seen = (Array.isArray(labels) ? labels : []).filter((l) => isTable(l) && typeof l.text === 'string' && !q.hide?.includes?.(l.on));
-  const lit = (l) => Boolean(q.highlight?.includes?.(l.on));
-  // (Telling whether two texts read the same takes a while, so it is asked only of those that end alike.)
-  const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-  const alike = (a, b) => (a.endsWith(b) || b.endsWith(a)) && a !== '' && b !== '';
-  const reads = (l, answers) => answers.some((a) => typeof a === 'string' && alike(bare(l.text), bare(a)) && sameText(l.text, a));
-  const [right, wrong] = Array.isArray(q.options)
+// The right answers of a question or problem, and its wrong options.
+const answersOf = (q) =>
+  Array.isArray(q.options)
     ? [[q.options[q.answer]], q.options.filter((_, k) => k !== q.answer)]
     : [Array.isArray(q.accept) ? q.accept : [`${q.answer}`, `${q.answer} ${q.unit ?? ''}`], []];
-  return seen
-    .filter((l) => reads(l, right) && !seen.some((other) => reads(other, wrong) && (lit(other) || !lit(l))))
-    .map((l) => ({ on: l.on, text: l.text, sure: lit(l) || !/\d/.test(l.text) }));
+// The labels of a question's drawing that can be read, and those that are "?" until it is answered.
+const labelsOf = (q, labels, hidden = false) => (Array.isArray(labels) ? labels : []).filter((l) => isTable(l) && typeof l.text === 'string' && Boolean(q.hide?.includes?.(l.on)) === hidden);
+// Whether a label is one of these answers. (Telling whether two texts read the same takes a while, so it is asked only of
+// those that end alike.)
+const letters = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const alike = (a, b) => (a.endsWith(b) || b.endsWith(a)) && a !== '' && b !== '';
+const reads = (l, answers) => answers.some((a) => typeof a === 'string' && alike(letters(l.text), letters(a)) && sameText(l.text, a));
+// Whether a text has all the words of another in a row, but for a leading article.
+const spaced = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
+// Whether a text beside a question says its right answer, and none of its wrong options.
+const says = (text, q) => {
+  const [right, wrong] = answersOf(q);
+  return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
+};
+
+// The names in a question's drawing that say its right answer, as { on, text, sure }: those it does not hide, but for
+// one that stands among the names of wrong options, where the student still has to choose. sure: a word, or on a part
+// that is lit up; not a number on another part, which may be one of several, and not a lit part's name inside a longer
+// answer ("The retina at the back"). labels: the drawing's.
+function givenAway(q, labels) {
+  const seen = labelsOf(q, labels);
+  const lit = (l) => Boolean(q.highlight?.includes?.(l.on));
+  const [right, wrong] = answersOf(q);
+  const inside = (l) => lit(l) && (q.options ?? q.accept) && right.some((a) => holds(a, l.text)) && !seen.some((other) => lit(other) && wrong.some((a) => holds(a, other.text)));
+  return seen.flatMap((l) => {
+    const said = reads(l, right) && !seen.some((other) => reads(other, wrong) && (lit(other) || !lit(l)));
+    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && (lit(l) || !/\d/.test(l.text)) }] : [];
+  });
+}
+// The labels of a question's drawing that name its wrong options and can be read.
+const wrongNames = (q, labels) => labelsOf(q, labels).filter((l) => reads(l, answersOf(q)[1]));
+// Whether every wrong option's name can be read in a question's drawing, and the right one's is a "?": nobody has to know it.
+function leftOver(q, labels) {
+  const [right, wrong] = answersOf(q);
+  return wrong.length > 0 && labelsOf(q, labels, true).some((l) => reads(l, right)) && wrong.every((a) => wrongNames(q, labels).some((l) => reads(l, [a])));
+}
+// Whether two or more labels of an order question's drawing say an item's place: "1. Hook down".
+function numbersSteps(q, labels) {
+  const placed = labelsOf(q, labels).filter((l) => {
+    const [, k, name] = l.text.match(/^\s*(\d+)[\s.):]+(.+)$/) ?? [];
+    const item = q.items?.[k - 1];
+    return typeof item === 'string' && (holds(item, name) || holds(name, item));
+  });
+  return placed.length > 1;
 }
 
 // ---- Text as the student reads it --------------------------------------------------------------------------------
@@ -558,7 +600,10 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
     if (d && q.hide !== undefined) list(`${where}.hide`, q.hide, 1, LIMITS.highlight).forEach((h, k) => {
       if (!d.labelled.has(h)) bad(`${where}.hide[${k}]`, `"${h}" has no label on diagram "${called(q.diagram)}" to hide`);
     });
-    if (d && !lenient) givenAway(q, d.labels).filter((l) => l.sure).forEach((l) => bad(`${where}.hide`, `must have "${l.on}": its label "${l.text}" is the right answer, and stands in the drawing beside the question`));
+    if (!d || lenient) return;
+    const others = wrongNames(q, d.labels).map((l) => `"${called(l.on)}"`);
+    const too = others.length ? `. Hide ${others.join(', ')} too: with the wrong options' names there, ruling out is enough` : '';
+    givenAway(q, d.labels).filter((l) => l.sure).forEach((l) => bad(`${where}.hide`, `must have "${l.on}": its label "${l.text}" is the right answer, and stands in the drawing beside the question${too}`));
   };
 
   // A quiz question of the given kind, apart from its kind: what it has, and what its "again" has too.

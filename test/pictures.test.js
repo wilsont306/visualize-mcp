@@ -56,9 +56,30 @@ test('a name in the drawing that is the right answer has to be hidden, unless a 
   const among = { ...PICK, options: ['fulcrum', 'load'], diagram: 'lever' };
   assert.deepEqual(said([among]), []);
   assert.deepEqual(said([{ ...among, highlight: ['pivot', 'load'] }]), []);
-  assert.deepEqual(said([{ ...among, highlight: ['pivot'] }]), [told('blocks[1].questions[0]')]);
+  assert.deepEqual(said([{ ...among, highlight: ['pivot'] }]), [`${told('blocks[1].questions[0]')}. Hide "load" too: with the wrong options' names there, ruling out is enough`]);
   // The page, which can do nothing about it, shows the question.
   assert.deepEqual(readLesson(lessonOf([{ ...PICK, diagram: 'lever' }]), { brief: BRIEF }).problems, []);
+});
+
+test('what else a picture says of the answer is pointed out: by ruling out, in a longer option, in a photo’s words, by numbered steps', () => {
+  const notes = (q, drawing) => lessonNotes(lessonOf([q], [NUMBER], drawing)).join('\n');
+  const among = { ...PICK, options: ['the fulcrum', 'the load', 'a beam'], why: [null, 'No.', 'No.'], ...look };
+  assert.deepEqual(said([among]), []);
+  assert.match(notes(among), /^The drawing beside "check" #1 names every wrong option and has a "\?" for the right one/);
+  assert.equal(notes({ ...among, hide: ['pivot', 'load', 'beam'] }), '');
+  assert.equal(notes({ ...among, hide: ['pivot', 'load'] }), '', 'two are left to tell apart');
+  const longer = { ...PICK, options: ['The load on the left', 'The spring under it'], answer: 0, why: [null, 'No.'], diagram: 'lever', highlight: ['load'] };
+  assert.deepEqual(said([longer]), []);
+  assert.match(notes(longer), /^The right answer of "check" #1 stands in the drawing/);
+  assert.equal(notes({ ...longer, highlight: undefined }), '');
+  assert.equal(notes({ ...longer, hide: ['load'] }), '');
+  const shot = { ...PICK, image: { ...image, alt: 'A board on a Fulcrum of stone' } };
+  assert.match(notes(shot), /^The photo's "alt" on "check" #1 says the right answer/);
+  assert.equal(notes({ ...PICK, image }), '');
+  assert.equal(notes({ ...shot, image: { ...image, alt: 'A fulcrum and a spring' } }), '');
+  const steps = { ...DRAWING, labels: DRAWING.labels.map((l, i) => ({ ...l, text: ['1. Stone', '2. Plank', '3. Push', 'lamp'][i] })) };
+  assert.match(notes({ ...ORDER, diagram: 'lever' }, steps), /^The drawing beside "check" #1 numbers the steps/);
+  assert.equal(notes({ ...ORDER, diagram: 'lever', hide: ['beam', 'pivot', 'load'] }, steps), '');
 });
 
 test('a number in the drawing that is the answer is pointed out, and refused only where it is lit', () => {
@@ -127,5 +148,9 @@ test('a count typed with the noun the question asks about is the count, and with
   for (const typed of ['20 rounds', ' 20 Rounds. ', '20rounds']) assert.equal(countOnly(typed, rounds), '20', typed);
   for (const typed of ['20', '20 comparisons', '20 or 21 rounds', 'rounds', '20%']) assert.equal(countOnly(typed, rounds), typed);
   assert.equal(countOnly('2 minutes', 'How many hours are 120 minutes?'), '2 minutes');
+  assert.equal(countOnly('7 rounds', 'After 3 rounds you have 12 points. How many rounds until 28?'), '7');
+  assert.equal(countOnly('1 box', 'How many boxes do you need?'), '1');
+  assert.equal(countOnly('1 round', rounds), '1');
+  assert.equal(countOnly('2 box', 'How many boxes do you need?'), '2 box');
   assert.equal(countOnly('1,000 long steps', 'How many long steps?'), '1,000');
 });

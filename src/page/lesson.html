@@ -603,19 +603,21 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .answers .tag { margin-block: calc((var(--row) - var(--ds-cap-row)) / 2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
 
 /* What a question shows with its words, a drawing or a photo: over them, low enough that both fit a phone, and beside them
- * in the widest frames. Where the page scrolls in its frame it stays in view while the student answers (but for a phone's
- * keyboard), and what comes into view comes to rest under it. */
-.with-look { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s4); margin-top: var(--ds-s2); }
-@media not all and (min-width: 1050px) {
-  .look .ruler span { height: var(--ds-look); }
-  .look .photo img { max-width: calc(var(--ds-look) * var(--photo-shape, 9)); max-height: var(--ds-look); }
-  :root:not([data-display="inline"]) .nb:not(.low) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); background: var(--ds-surface); }
-  :root:not([data-display="inline"]) .with-look > :last-child * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-look) + var(--ds-s4)); }
-}
+ * in the widest frames, but for a drawing more than twice as wide as high (.wide). Where the page scrolls in its frame it
+ * stays in view while the student answers (but for a phone's keyboard), with the plain ground behind it once something goes
+ * by under it (.stuck, from lesson.js), and what comes into view comes to rest under it (--over is what it covers). */
+.with-look { --look: var(--ds-look); --over: calc(var(--ds-look) + var(--ds-s2)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-s4); margin-top: var(--ds-s2); }
+.earlier { --look: var(--ds-look); }
+:is(.look, .earlier) .ruler span { height: var(--look); }
+:is(.look, .earlier) .photo img { max-width: calc(var(--look) * var(--photo-shape, 9)); max-height: var(--look); }
+:root:not([data-display="inline"]) .nb:not(.low) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
+:root:not([data-display="inline"]) .with-look > :last-child * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--over) + var(--ds-s2)); }
+.look.stuck { background: var(--ds-surface); }
 @media (min-width: 1050px) {
-  .with-look { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
-  :root:not([data-display="inline"]) .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
+  .with-look:not(.wide) { --look: var(--ds-picture); --over: 0px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--ds-s5); align-items: start; }
+  :root:not([data-display="inline"]) .with-look:not(.wide) > .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); margin-inline: 0; padding: 0; }
 }
+.earlier li > .look-back { margin-block: var(--ds-s2); }
 .foot > .earlier { margin-top: var(--ds-s3); }
 
 /* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be

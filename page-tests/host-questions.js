@@ -3,7 +3,7 @@
 // it is answered; what was right in an order or a drawing stays, and help says one thing more at a time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, show, now, press, primary, label, until, results, claude, picture, snap, saveSheet, goTo, steady, SHOTS, shoot } from './harness.js';
+import { useHost, openHost, show, now, press, primary, label, until, results, claude, picture, snap, saveSheet, goTo, at, steady, SHOTS, shoot } from './harness.js';
 
 useHost();
 
@@ -21,9 +21,10 @@ const seesaw = {
   ],
   labels: [{ on: 'beam', text: 'beam' }, { on: 'pivot', text: 'fulcrum' }, { on: 'load', text: 'load' }, { on: 'push', text: 'push' }],
 };
-const crane = { ...seesaw, id: 'crane', labels: seesaw.labels.map((l) => ({ ...l, text: `crane ${l.text}` })) };
+// As high as wide, nearly: it has room beside the words.
+const crane = { ...seesaw, id: 'crane', view: [120, 90], shapes: [...seesaw.shapes, { kind: 'rect', id: 'mast', at: [58, 46], size: [4, 40] }], labels: seesaw.labels.map((l) => ({ ...l, text: `crane ${l.text}` })) };
 const PICK = {
-  kind: 'choice', q: 'The beam turns on the lit part. What is that part called?', diagram: 'seesaw', highlight: ['pivot'], hide: ['pivot'],
+  kind: 'choice', q: 'The beam turns on the lit part. What is that part called?', diagram: 'seesaw', highlight: ['pivot'], hide: ['pivot', 'load', 'push'],
   options: ['The load', 'The fulcrum', 'The push'], answer: 1, why: ['The load is the thing to lift.', null, 'The push is what you do at the other end.'],
   because: 'A lever turns round its fulcrum, which itself stays where it is.', reveal: { diagram: 'seesaw', highlight: ['pivot', 'beam'] },
 };
@@ -44,8 +45,8 @@ const lessonOf = ({ questions = [PICK], problems = [NUMBER] } = {}) => ({
   ],
 });
 // A lesson open in the chat, or full screen, at the step named.
-async function open(given, { width = 717, height = null, context = CHAT, step = 'check', media = {}, touch = false } = {}) {
-  const host = await openHost({}, { ...context, ...(height ? { containerDimensions: { width, height } } : {}), ...(touch ? { deviceCapabilities: { touch: true } } : {}) }, { width, height, touch });
+async function open(given, { width = 717, height = null, context = CHAT, step = 'check', media = {}, touch = false, can = {} } = {}) {
+  const host = await openHost(can, { ...context, ...(height ? { containerDimensions: { width, height } } : {}), ...(touch ? { deviceCapabilities: { touch: true } } : {}) }, { width, height, touch });
   await host.tab.route(/upload\.wikimedia\.org/, (r) => (r.request().url().includes('gone') ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: picture(800, 600) })));
   const { args, result } = results.quicksort;
   const lesson = lessonOf(given);
@@ -65,10 +66,10 @@ const items = (card) => card.locator('.order-list > li').evaluateAll((all) => al
 test('a question shows its drawing: a name that gives it away is a question mark until the answer, and then nothing has moved', async () => {
   const { tab, frame, card } = await open();
   const places = () => card.locator('.look .shape').evaluateAll((all) => all.map((g) => JSON.stringify(g.getBoundingClientRect())));
-  assert.deepEqual(await names(card), { beam: 'beam', pivot: '?', load: 'load', push: 'push' });
+  assert.deepEqual(await names(card), { beam: 'beam', pivot: '?', load: '?', push: '?' });
   assert.deepEqual(await card.locator('.look .shape.lit').evaluateAll((all) => all.map((g) => g.dataset.shape)), ['pivot']);
   const said = () => card.locator('.look svg').getAttribute('aria-label');
-  assert.equal(await said(), 'Diagram. Labelled parts: beam, load, push. Marked with a question mark: 1 part');
+  assert.equal(await said(), 'Diagram. Labelled parts: beam. Marked with a question mark: 3 parts');
   const before = await places();
   if (SHOTS) await shoot(tab, frame, 'question-picture');
   await card.locator('.opt').nth(0).click();
@@ -79,6 +80,7 @@ test('a question shows its drawing: a name that gives it away is a question mark
   await press(frame);
   assert.deepEqual(await names(card), { beam: 'beam', pivot: 'fulcrum', load: 'load', push: 'push' });
   assert.equal(await said(), 'Diagram. Labelled parts: beam, fulcrum, load, push');
+  await steady(frame); // the chat has given it the height it asked for
   assert.deepEqual(await places(), before);
   // What it reveals in the same drawing is lit there, not drawn a second time.
   assert.deepEqual((await card.locator('.look .shape.lit').evaluateAll((all) => all.map((g) => g.dataset.shape))).sort(), ['beam', 'pivot']);
@@ -106,24 +108,25 @@ test('a drawing that is no step of its own is in no list of steps, and a questio
   assert.equal(await frame.locator('#map-list [data-step]:not([data-step="goal"], [data-step="recap"])').count(), 3);
   await press(frame);
   await goTo(frame, 'check');
-  assert.deepEqual(await names(card), { beam: 'crane beam', pivot: '?', load: 'crane load', push: 'crane push' });
+  assert.deepEqual(await names(card), { beam: 'crane beam', pivot: '?', load: '?', push: '?' });
   await card.locator('.opt').nth(1).click();
   await press(frame);
   assert.equal(await card.locator('.comment .doodle').count(), 1, 'another drawing comes in the comment, as ever');
 });
 
-test('the picture is over the words in a phone and the chat, and beside them full screen', async () => {
+test('the picture is over the words in a phone and the chat, and beside them full screen, but for a wide drawing', async () => {
   for (const [width, context, over] of [[390, CHAT, true], [620, FULL, true], [717, CHAT, true], [1280, FULL, false]]) {
     const shots = [];
-    const { tab, frame, card } = await open({ questions: [PICK, ORDER, NAMES] }, { width, context, height: context === FULL ? 800 : null });
-    for (const kind of ['choice', 'order', 'label']) {
+    const questions = [PICK, ORDER, NAMES, { ...PICK, diagram: 'crane' }, { ...NAMES, diagram: 'crane' }];
+    const { tab, frame, card } = await open({ questions }, { width, context, height: context === FULL ? 800 : null });
+    for (const kind of ['choice', 'order', 'label', 'choice, high', 'label, high']) {
       if (kind !== 'order') {
         const [look, words] = await Promise.all(['.look', '.with-look > :last-child'].map((part) => card.locator(part).boundingBox()));
-        if (over) assert.ok(look.y + look.height <= words.y && look.height <= 260, `${width}: over them, ${JSON.stringify(look)}`);
+        if (over || !kind.endsWith('high')) assert.ok(look.y + look.height <= words.y && look.height <= 260, `${width}: over them, ${JSON.stringify(look)}`);
         else assert.ok(look.x + look.width <= words.x && Math.abs(look.y - words.y) < 1, `${width}: beside them`);
       }
       if (SHOTS) shots.push({ name: `${kind}, ${width}`, png: await snap(tab, frame) });
-      if (kind !== 'label') await beside(card, 'Skip').click();
+      if (kind !== 'label, high') await beside(card, 'Skip').click();
     }
     if (SHOTS) await saveSheet(`question-widths-${width}`, [shots], width);
     await tab.close();
@@ -136,6 +139,8 @@ test('where the page scrolls in its frame, the picture stays in view down to the
   await tab.setViewportSize({ width: 800, height: 640 }); // full screen, the frame has the whole tab
   setContext({ displayMode: 'fullscreen' });
   await until(() => frame.evaluate(() => innerHeight), (h) => h === 640, 'the frame to take its height');
+  const ground = () => card.locator('.look').evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert.equal(await ground(), 'rgba(0, 0, 0, 0)', 'nothing is under it yet');
   const last = card.locator('.opt').last();
   await last.scrollIntoViewIfNeeded();
   await steady(frame);
@@ -146,6 +151,7 @@ test('where the page scrolls in its frame, the picture stays in view down to the
   });
   assert.ok(seen.scrolled > 0, 'the step is longer than the view');
   assert.ok(seen.top >= -1 && seen.bottom < seen.high, JSON.stringify(seen));
+  assert.equal(await ground(), 'rgb(255, 255, 255)', 'the answers go by under it');
   // An answer the keyboard goes to comes to rest under it.
   await last.locator('input').focus();
   await last.locator('input').press('ArrowDown');
@@ -239,9 +245,80 @@ test('a drawing’s parts: the hint names the first one missed, the right ones s
   assert.equal(await label(frame), 'Try again');
   await press(frame);
   assert.deepEqual(await rows(), ['right beam true', 'right fulcrum true', '  false', 'right push true']);
+  assert.deepEqual(await picks.nth(2).locator('option').allTextContents(), ['Choose…', 'load'], 'a name in place is in no other list');
   await picks.nth(2).selectOption('load');
   await press(frame);
   assert.match((await comments(card))[0], /^Correct Why: The load and the push are at the ends/);
+});
+
+test('a drawing’s parts: with two names left there is no hint, as one of them would tell the other', async () => {
+  const { frame, card } = await open({ questions: [NAMES] });
+  const picks = card.locator('.label-picks select');
+  for (const [k, text] of ['beam', 'fulcrum', 'push', 'load'].entries()) await picks.nth(k).selectOption(text);
+  await press(frame);
+  assert.equal(await beside(card, 'Need a hint?').count(), 0);
+  assert.equal(await beside(card, 'Show answer').count(), 1);
+});
+
+// The names of a question's drawing come with its answer in the layout it has itself, whatever another drawing of the same
+// diagram was laid out for since.
+const { reveal: _reveal, ...LIT } = PICK;
+const drawn = (card) => card.locator('.look').evaluate((e) => {
+  const { width, height } = e.querySelector('svg').getBoundingClientRect();
+  return { width, height, view: e.querySelector('svg').getAttribute('viewBox') };
+});
+test('the names come back though another question numbers the same drawing', async () => {
+  const { args, result } = results.quicksort;
+  const lesson = lessonOf({ questions: [LIT] });
+  lesson.blocks.push({ type: 'quiz', id: 'parts', title: 'Name the parts', questions: [NAMES], sources: [1] });
+  lesson.pace = 'page';
+  const host = await openHost({}, FULL, { width: 620, height: 800 });
+  await host.bridge.sendToolInput({ arguments: { ...args, lesson } });
+  await host.bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson, media: {} } });
+  await until(() => host.frame.evaluate(() => document.documentElement.dataset.ready), Boolean, 'the lesson to open');
+  const card = host.frame.locator('#step-check');
+  await until(() => host.frame.locator('#step-parts .look .label').count(), (n) => n === 4, 'the drawing to label');
+  const before = await drawn(card);
+  await card.locator('.opt').nth(1).click();
+  await card.locator('[data-primary]').click();
+  assert.deepEqual(await names(card), { beam: 'beam', pivot: 'fulcrum', load: 'load', push: 'push' });
+  assert.deepEqual(await drawn(card), before);
+});
+
+test('a look at the step that shows the same drawing larger leaves the question’s own as it was, answered too', async () => {
+  const { args, result } = results.quicksort;
+  const lesson = lessonOf({ questions: [LIT] });
+  const { step: _step, ...own } = seesaw;
+  lesson.blocks[1] = { ...own, title: 'A plank on a stone' };
+  const { frame, bridge } = await openHost({}, CHAT, { width: 717 });
+  await bridge.sendToolInput({ arguments: { ...args, lesson } });
+  await bridge.sendToolResult({ ...result, structuredContent: { ...result.structuredContent, lesson, media: {} } });
+  await until(() => frame.evaluate(() => document.documentElement.dataset.ready), Boolean, 'the lesson to open');
+  const card = now(frame);
+  await frame.getByRole('button', { name: /Test me first/ }).click();
+  await steady(frame);
+  assert.equal(await at(frame), 'step-check');
+  const before = await drawn(card);
+  await frame.locator('body').press('Alt+ArrowLeft'); // a look at the drawing's own step
+  await steady(frame);
+  assert.equal(await at(frame), 'step-seesaw');
+  assert.notEqual(await card.locator('.doodle').getAttribute('viewBox'), before.view, 'the step has it larger');
+  await goTo(frame, 'check');
+  await steady(frame);
+  await card.locator('.opt').nth(1).click();
+  await press(frame);
+  assert.equal((await names(card)).pivot, 'fulcrum');
+  assert.deepEqual(await drawn(card), before);
+});
+
+test('a hint leaves the student’s own answer in what Claude is told', async () => {
+  const { frame, card, seen } = await open({ problems: [{ ...NUMBER, hint: 'Compare the two ends.' }] }, { step: 'sums', can: { updateModelContext: { text: {} } } });
+  await card.locator('.answer').fill('7');
+  await press(frame);
+  await beside(card, 'Need a hint?').click();
+  const last = await until(() => seen.context.at(-1), (t) => /"hint":true/.test(t ?? ''), 'the hint to be told');
+  const { now: said } = JSON.parse(last.slice(last.indexOf('{')));
+  assert.deepEqual([said.problem, said.answered, said.right, said.hint], [1, '7', false, true]);
 });
 
 test('the lesson’s own hint comes first, and fills nothing in', async () => {
@@ -253,6 +330,24 @@ test('the lesson’s own hint comes first, and fills nothing in', async () => {
   assert.deepEqual((await comments(card)).slice(1), ['Hint What does the plank rest on?']);
   assert.deepEqual(await items(card), before);
   assert.equal(await label(frame), 'Try again');
+  // And they can go on from there.
+  assert.equal(await primary(frame).getAttribute('aria-disabled'), null);
+  await press(frame);
+  assert.equal(await label(frame), 'Check');
+  await card.locator('.order-list .moves > :enabled').first().click();
+  await press(frame);
+  assert.match((await comments(card))[0], /^(Not quite|Correct)/);
+});
+
+test('an order’s answer, shown after help, has the misplaced ones marked', async () => {
+  const { frame, card } = await open({ questions: [ORDER] });
+  await card.locator('.order-list .moves > :enabled').first().click();
+  await press(frame);
+  await beside(card, 'Need a hint?').click();
+  await beside(card, 'Show answer').click();
+  const rows = await items(card);
+  assert.ok(rows.some((r) => r.mark === 'wrong'));
+  assert.deepEqual(rows.map((r) => r.mark), rows.map((r, k) => (r.text === ORDER.items[k] ? 'right' : 'wrong')));
 });
 
 test('the review asks an order and a drawing’s parts on their new case, and shows a question’s drawing again', async () => {
@@ -286,6 +381,8 @@ test('practice: a count with its noun is the count, a picked answer says why, an
   assert.equal(await back.locator('summary').innerText(), 'Look back at problem 1');
   await back.locator('summary').click();
   assert.match(await back.innerText(), /The load is 1 m from the fulcrum[\s\S]*Answer: 3/);
+  await until(() => back.locator('.doodle .label').count(), (n) => n === 4, 'its drawing, where its numbers may stand');
+  if (SHOTS) await shoot(tab, frame, 'practice-look-back-open');
   await card.locator('.answer').fill('4 loads');
   await press(frame);
   assert.match((await comments(card))[0], /^Not quite/, '“4 loads” is a number the question gives');
