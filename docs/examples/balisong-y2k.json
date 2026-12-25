@@ -160,8 +160,8 @@
     "level": "beginner",
     "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
     "keyPoints": [
-      "As you open, the bite handle rolls around your thumb, which stays still, and you catch it in your normal grip.",
-      "Keep your fingertips out of the handles' path: closing handles pinch, even on a trainer.",
+      "The bite handle rolls around your thumb like a wheel around its axle. Keep the thumb still, and catch the handle in your normal grip.",
+      "Keep your fingertips out of the handles' path: closing handles pinch like a door, even on a trainer.",
       "Learn it slowly, on a trainer. Speed comes once the motion is clean.",
       "Once 8 tries out of 10 are clean, you are ready for the next move."
     ],
@@ -171,7 +171,7 @@
         "id": "intro",
         "title": "What the Y2K rollover is",
         "summary": "A handle rolls round your thumb.",
-        "text": "A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade. The Y2K rollover (also called the thumb or zen rollover) is an opening where one handle rolls around your thumb and over your hand before you catch it. It builds on the basic opening, so learn that first if it is new to you.",
+        "text": "A wheel turns round an axle that stays still. Here your thumb is the axle and a knife handle is the wheel. It rolls round your thumb and over your hand, and you catch it. This is the Y2K rollover, also called the thumb or zen rollover. The folding knife is a balisong, or butterfly knife: two handles swing around its blade. Learn the basic opening first.",
         "sources": [
           1,
           2
@@ -368,11 +368,11 @@
         "keyframes": [
           {
             "t": 0,
-            "caption": "Closed, held by the safe handle; the blade is hidden between the handles."
+            "caption": "Closed. You hold the safe handle, and the blade hides between the two handles."
           },
           {
             "t": 0.8,
-            "caption": "Open: the bite handle swings out and the blade starts to show.",
+            "caption": "Open: the bite handle swings out like a door, and the blade starts to show.",
             "joints": {
               "bite": -90,
               "blade": 45
@@ -385,7 +385,7 @@
           },
           {
             "t": 1.6,
-            "caption": "The bite handle rolls around the thumb.",
+            "caption": "The bite handle rolls around your thumb, its axle.",
             "joints": {
               "bite": -200,
               "blade": 120
@@ -398,7 +398,7 @@
           },
           {
             "t": 2.4,
-            "caption": "Over the back of the hand.",
+            "caption": "On over the back of your hand.",
             "joints": {
               "bite": -300,
               "blade": 165
@@ -450,23 +450,23 @@
             "t": 0.8
           },
           {
-            "text": "Let the handle roll around your thumb; keep the thumb still as its axle.",
+            "text": "Let the handle roll around your thumb. Keep the thumb still: it is the axle.",
             "highlight": [
               "bite"
             ],
             "rig": "move",
             "t": 1.6,
-            "mistake": "Gripping with the fingertips: they end up in the handle's path and get pinched."
+            "mistake": "Gripping with the fingertips. They end up in the handle's path and get pinched."
           },
           {
-            "text": "Catch it back in your normal grip with the knife open.",
+            "text": "Catch it in your normal grip, with the knife open.",
             "highlight": [
               "safe",
               "bite"
             ],
             "rig": "move",
             "t": 3.2,
-            "why": "Landing it in a standard grip lets you chain it into the next move."
+            "why": "From your normal grip you can go straight on to the next move."
           }
         ],
         "tries": {
@@ -527,10 +527,10 @@
             "answer": 0,
             "why": [
               null,
-              "Teachers say to learn it slowly.",
+              "Slow is right: teachers say to learn it slowly.",
               "An edge would cut you, not pinch you."
             ],
-            "because": "The closing handles are pinch points: a fingertip in their path gets caught, so keep your fingertips clear of it.",
+            "because": "The handles close like a door, and a fingertip in their path gets pinched. So keep your fingertips clear of it.",
             "again": {
               "q": "A friend grips the trainer hard so it can't slip, and keeps getting pinched. What should they change?",
               "options": [
@@ -544,7 +544,7 @@
                 "They grip it hard already, and still get pinched.",
                 "Speed doesn't clear the path: teachers say to learn it slowly first."
               ],
-              "because": "The handles need room to swing; a tight grip puts fingertips in their path, where they get pinched."
+              "because": "Like a door, the handles need room to swing. A tight grip puts fingertips in their path, where they get pinched."
             }
           },
           {
@@ -556,7 +556,7 @@
               "Let the handle roll around your thumb",
               "Catch the knife in your normal grip"
             ],
-            "because": "The rollover happens during the opening: the bite handle can only swing out once you open, it rolls around your thumb on the way, and the catch ends the move."
+            "because": "The knife has to open before the bite handle can swing out. On its way the handle rolls around your thumb. The catch ends the move."
           },
           {
             "kind": "label",
@@ -567,7 +567,7 @@
               "bite",
               "pivot"
             ],
-            "because": "The bite handle sits on the edge side, where a real blade can bite you; the safe handle sits on the blunt back. Both handles swing on the pivots."
+            "because": "The bite handle sits on the edge side, where a real blade can bite you. The safe handle sits on the blunt back. Both swing on the pivots, their hinges."
           }
         ],
         "sources": [

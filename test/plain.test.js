@@ -60,6 +60,9 @@ test('a word of the course that has been given its idea is not named: said, expl
     'The orange ball, hydroxide, comes in.',
     'Hydroxide, the orange ball, comes in.',
     'Hydroxide, a small ball with a tail, comes in.',
+    'Hydroxide, tiny specks with a tail, comes in.',
+    'Hydroxide, far too small to see, comes in.',
+    'Hydroxide, which carries two sticks, comes in.',
     'Hydroxide is a small ball with a tail.',
     'Hydroxide works like a thief.',
     'Here comes hydroxide. It is the orange ball.',
@@ -173,6 +176,13 @@ test('plain texts get no remark; the same said as a textbook does gets one', () 
     ['Chlorophyll exhibits strong absorption of light. Chlorophyll is green.', 'Chlorophyll absorbs light.'],
     ['Fermentation results in the production of gas by the yeast, and the retention of the gas by the gluten network causes the dough to rise.', ''],
   ]) assert.ok(hardSentences(notes(book), brief(research)).length > 0, book);
+});
+
+test('the worked examples, which a model copies, have no sentence to say again', async () => {
+  for (const name of ['balisong-y2k', 'quicksort', 'python-basics']) {
+    const { research, lesson } = await load(name);
+    assert.deepEqual(hardSentences(lesson, research), [], name);
+  }
 });
 
 // ---- What teach says ---------------------------------------------------------------------------------------------

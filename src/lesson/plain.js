@@ -92,11 +92,12 @@ const SAID = [
   [/[“"‘]\s*$/, /^\s*[”"’]/],
 ];
 // ...or a word explained on the spot, by what comes after it ("the pivot (the last item)", "a vesicle is a tiny bag",
-// "ribosomes, the small rings, build", "an ion works like a magnet")...
+// "ribosomes, the small rings, build", "electrons, tiny specks", "the nucleus, which keeps the recipes", "an ion works like
+// a magnet")...
 const EXPLAINED = [
   /^\s*\(/,
   /^\s+(?:is|are|was|were)\s+(?:(?:just|simply|really|only|also|nothing\s+but)\s+)?(?:an?|the|one|two|three|any|what|where|when|how|like|made|something|somebody|your|tiny|small|big|short|long)\b/i,
-  /^\s*,\s+(?:(?:which|that|who)\s+(?:is|are|means?)|or|an?|one|your|two|three|like|where|made)\b/i,
+  /^\s*,\s+(?:(?:which|that|who)\s+(?:is|are|means?|keeps?|holds?|makes?|builds?|carry|carries)|or|an?|one|your|two|three|like|where|made|tiny|small|big|far)\b/i,
   /^\s*,\s+(?:the|its|their)\s[^,.]{2,60}[,.]/i,
   /\b(?:like|the\s+way|as\s+if|acts?\s+as|works?\s+as)\s+(?:an?|the|your|two|people|when)\b/i,
 ];

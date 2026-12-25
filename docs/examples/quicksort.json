@@ -83,8 +83,8 @@
     "level": "intermediate",
     "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
     "keyPoints": [
-      "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place, and each side is sorted the same way.",
-      "On a list already in order the last item is always the largest, so each split compares every item left and takes out only the pivot.",
+      "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place. Each side is sorted the same way.",
+      "On a list already in order the last item is always the largest. So each split compares every item left and takes out only the pivot.",
       "That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible."
     ],
     "blocks": [
@@ -93,7 +93,7 @@
         "id": "idea",
         "title": "Partition around a pivot",
         "summary": "Smaller ones go left of the last item.",
-        "text": "Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, and put the pivot just after them. The pivot is now in its final place. Then partition each side the same way. Taking the last item as the pivot is called Lomuto partitioning.",
+        "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to that child's left, and now that child stands in the right place for good. Then do the same with each side. Quicksort does this with a list. The one you pick is the pivot, and the split is called a partition. Always picking the last item is Lomuto partitioning.",
         "sources": [
           1,
           4
@@ -140,12 +140,12 @@
             ],
             "answer": 2,
             "why": [
-              "The first partition alone makes 7 comparisons, one with each of the other items, and more partitions follow.",
+              "The first partition alone makes 7 comparisons, one with each of the other items. And more partitions follow.",
               "17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.",
               null,
-              "That is 8 × 8: as if all 8 items were compared each time. The range gets shorter after each partition."
+              "That is 8 × 8, as if all 8 items were compared each time. But after each partition fewer are left."
             ],
-            "because": "In order, the last item is always the largest, so each partition compares every other item with it and peels off only the pivot: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+            "because": "In order, the last one in the row is always the largest. So each partition compares all the others with it, and only the pivot leaves the row: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
             "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
             "again": {
               "q": "Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?",
@@ -157,12 +157,12 @@
               ],
               "answer": 1,
               "why": [
-                "The first partition alone makes 9 comparisons, one with each of the other items, and more partitions follow.",
+                "The first partition alone makes 9 comparisons, one with each of the other items. And more partitions follow.",
                 null,
                 "That counts the pivot too, but a pivot is not compared with itself.",
-                "That is 10 × 10: as if all 10 items were compared each time. The range gets shorter after each partition."
+                "That is 10 × 10, as if all 10 items were compared each time. But after each partition fewer are left."
               ],
-              "because": "Each pivot is the largest item left, so each partition compares all the others with it and peels off only the pivot: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
+              "because": "Each pivot is the largest item left. So each partition compares all the others with it, and only the pivot leaves the row: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
               "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"
             }
           }
@@ -189,15 +189,15 @@
           {
             "aspect": "Average time",
             "cells": [
-              "O(n log n)",
-              "O(n log n)"
+              "O(n log n): twice the items, a little more than twice the work",
+              "O(n log n): the same"
             ]
           },
           {
             "aspect": "Already sorted input",
             "cells": [
-              "O(n²): every partition is lopsided",
-              "O(n log n) expected"
+              "O(n²): every split is lopsided, and twice the items make four times the work",
+              "O(n log n) expected: a bad pivot every time is very unlikely"
             ]
           }
         ],
@@ -221,19 +221,19 @@
             "kind": "number",
             "q": "Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a pivot does it make?",
             "answer": 15,
-            "hint": "Each partition compares every other item in its range with the pivot, and peels off only the pivot.",
+            "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
             "solution": [
-              "Partition of 6 items: 5 comparisons; the pivot 12 stays at the end.",
-              "Then 5 items: 4; then 4: 3; then 3: 2; then 2: 1.",
+              "Partition of 6 items: 5 comparisons. The pivot 12 stays at the end.",
+              "Then 5 items are left: 4 comparisons. Then 3, then 2, then 1.",
               "5 + 4 + 3 + 2 + 1 = 15."
             ],
             "again": {
               "q": "Lomuto quicksort sorts [5, 10, 15, 20, 25, 30, 35], which is already in order. How many comparisons with a pivot does it make?",
               "answer": 21,
-              "hint": "Each partition compares every other item in its range with the pivot, and peels off only the pivot.",
+              "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
               "solution": [
-                "Partition of 7 items: 6 comparisons; the pivot 35 stays at the end.",
-                "Then 6 items: 5; then 4, 3, 2 and 1.",
+                "Partition of 7 items: 6 comparisons. The pivot 35 stays at the end.",
+                "Then 6 items are left: 5 comparisons. Then 4, then 3, then 2, then 1.",
                 "6 + 5 + 4 + 3 + 2 + 1 = 21."
               ]
             }
@@ -252,9 +252,9 @@
             ],
             "hint": "In a range that is already in order, which number is the last one?",
             "solution": [
-              "In a range already in order, the last number is the largest.",
+              "In a list already in order, the last number is the largest.",
               "No number is bigger than the pivot, so none goes to its right.",
-              "Each split removes only the pivot: that is why a sorted list is the slowest case."
+              "Each split takes out only the pivot. That is why a sorted list is the slowest case."
             ]
           }
         ],
