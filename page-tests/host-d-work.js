@@ -182,7 +182,7 @@ const WALKS = [
     await see('the run, to start with');
     for (let k = 0; k < 6; k++) await press(frame);
     await see('the run, six moves in');
-    for (const fold of await card.locator('.algo-lines summary:visible, .algo-folds summary').all()) await fold.click();
+    for (const fold of await card.locator('.algo-lines:not([open]) summary, .algo-folds summary').all()) await fold.click();
     await card.locator('.algo-more .tick').click();
     while (await card.locator('.algo-ask').isHidden()) await press(frame);
     await see('the run, its folds open, with a round to guess');

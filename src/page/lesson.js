@@ -1644,6 +1644,7 @@ export function start() {
     c.body.append(
       ...algorithmBlock(b, {
         ...ctx(),
+        level: lesson.level,
         c,
         disc,
         next: NEXT,

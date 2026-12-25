@@ -109,14 +109,14 @@ export function practiceView(problem, disc) {
   return v;
 }
 
-// ctx: c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
+// ctx: level (the lesson's), c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
 // record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
 // problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown),
 // showInTurn(...parts) (what show calls to bring parts into view: where they don't all fit, the last wins), say, tell,
 // and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls when
 // the test path opens the step.
 export function algorithmBlock(b, ctx) {
-  const { c, say, tell, btn, player, choice, icon, inView, showInTurn } = ctx;
+  const { c, level, say, tell, btn, player, choice, icon, inView, showInTurn } = ctx;
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
   let run = trace(b.algorithm, b.input ?? freshArray(8, rand));
@@ -154,12 +154,18 @@ export function algorithmBlock(b, ctx) {
   const play = player(['Play']);
   // The comparisons each order of these numbers took, side by side, once they have been put in another order.
   const runs = el('p', { className: 'algo-runs', tabIndex: -1, hidden: true });
-  // The pseudocode, each line hung from its own indent. Under 1050px it is folded to the line in play, and on a phone to
-  // its heading (CSS).
+  // The pseudocode, each line hung from its own indent. Folded, it is the line in play, and on a phone its heading (CSS).
   const code = el('ol', { className: 'pseudo', id: `${b.id}-pseudo` }, ...info.pseudo.map((line) => el('li', {}, el('code', {}, ...codeWords(line)))));
   [...code.children].forEach((li, i) => li.style.setProperty('--in', info.pseudo[i].search(/\S/)));
   const allLines = el('details', { className: 'algo-lines' }, el('summary', {}, `All ${info.pseudo.length} lines`));
   allLines.firstChild.setAttribute('aria-controls', code.id);
+  // In the widest frames all of it stands open beside the bars, but folded for a beginner, until the student folds or
+  // opens it. The page widens under a run: a lesson opened in full screen.
+  const widest = matchMedia('(min-width: 1050px)');
+  const unfold = () => (allLines.open = widest.matches && level !== 'beginner');
+  allLines.firstChild.addEventListener('click', () => widest.removeEventListener('change', unfold), { once: true });
+  widest.addEventListener('change', unfold);
+  unfold();
   const reset = btn('Start again', 'compact');
   const fresh = btn('New array', 'compact');
   const inOrder = btn('In order', 'compact');

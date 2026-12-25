@@ -833,10 +833,10 @@ tbody th { font-weight: var(--ds-strong); }
 
 /* ---- The run of an algorithm ---------------------------------------------------------------------------------------- */
 /* A figure: the bars, what this move does as their caption, and a key to their colours; then how far the run is, with a
- * way back. The pseudocode is under them, or beside them in the widest frames. Practice comes last, right above the band
+ * way back. The pseudocode is under them, or beside them in the widest frames while it is open. Practice comes last, right above the band
  * and the card's foot, as any question does. The pivot wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: var(--ds-s4) var(--ds-s5); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1050px) { .algo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+@media (min-width: 1050px) { .algo:has(.algo-lines[open]) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
 .bars { isolation: isolate; margin-top: var(--ds-s5); display: flex; align-items: flex-end; gap: var(--ds-s1); height: var(--ds-bars); border-bottom: var(--ds-line) solid var(--ds-text-2); scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s5)); }
 @media not all and (min-width: 600px) { .bars { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s5)); } }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
@@ -897,13 +897,10 @@ tbody th { font-weight: var(--ds-strong); }
 .pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); }
 .pseudo code { flex: 1; min-width: 0; padding: 0; background: none; line-height: inherit; white-space: pre-wrap; padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
 .pseudo li.on code { font-weight: var(--ds-strong); }
-/* Under 1050px, folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
-@media (min-width: 1050px) { .algo-lines { display: none; } }
-@media not all and (min-width: 1050px) {
-  .algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
-}
+/* Folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
+.algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
 /* What the run needs less often, folded, and the way to the practice and back. */
 .algo-folds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s5); }
 .algo-folds details { min-width: 0; }

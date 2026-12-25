@@ -209,3 +209,22 @@ test('a filled part that steps back is paler, and what is behind it still does n
     await tab.close();
   }
 });
+
+test('the pseudocode beside a run folds to the line in play and gives the bars its room; for a beginner it starts so', { timeout: 60000 }, async () => {
+  const run = { type: 'algorithm', id: 'run', title: 'Merge them', algorithm: 'merge', input: [3, 6, 4, 9, 7, 2, 8, 1] };
+  for (const level of ['intermediate', 'beginner']) {
+    const { tab, frame } = await showing([run], { level, width: 1200, height: 900 });
+    try {
+      const at = () => now(frame).evaluate((c) => ({ lines: [...c.querySelectorAll('.pseudo li')].filter((li) => getComputedStyle(li).visibility === 'visible').length, bars: c.querySelector('.bars').offsetWidth }));
+      const fold = () => now(frame).locator('.algo-lines summary').click();
+      if (level === 'beginner') await fold();
+      const open = await at();
+      await fold();
+      const folded = await at();
+      assert.deepEqual([open.lines, folded.lines], [5, 1], level);
+      assert.ok(folded.bars > open.bars * 1.3, `${level}: ${folded.bars} after ${open.bars}`);
+    } finally {
+      await tab.close();
+    }
+  }
+});

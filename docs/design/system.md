@@ -630,8 +630,9 @@ Five kinds. One state set for all of them.
   the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
   with Next move in view.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
-- Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
-  that line shows, and on a phone none, with a fold "All 6 lines" on the heading's row. A line too long for its column
+- Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. A fold
+  "All 6 lines" stands on the heading's row: folded, only that line shows, and on a phone none. From 1050px it starts open,
+  beside the bars, except in a lesson for beginners, and folded it gives the bars its room. A line too long for its column
   breaks between clauses and hangs from its own indent.
 - What a run needs less often is folded under it: "More controls" (the speed, the same numbers in order and reversed, a new
   array) and how fast it is, which a phone shows once "More controls" is open. "Try one yourself", a compact button at that
@@ -832,7 +833,7 @@ versions of every screen).
 - **The lesson's title is a running head** at 14px, so each step's own heading leads.
 - **The outline opens beside the card from 1050px.** Below that, Contents opens in the card's place.
 - Quiet text buttons become outlined ones; the opening page lists its steps open; the code block follows the look; the
-  pseudocode folds below 1050px.
+  pseudocode starts folded below 1050px, and for beginners at every width.
 
 ---
 
