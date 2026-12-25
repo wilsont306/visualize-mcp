@@ -171,6 +171,18 @@ const firstScreen = () => {
     assert.ok((await page.locator('.hero-card').boundingBox()).y < 800 - 200);
   });
 
+  check('while the headline goes over to its question nothing is wider than the window', {}, async (page) => { // else a scroll bar flashes where it takes room, as on Windows
+    const wide = () => page.evaluate(() => new Promise((done) => {
+      const line = document.querySelector('h1 .line'), from = document.querySelector('.asks').textContent; let most = 0, moved = false;
+      requestAnimationFrame(function look() {
+        most = Math.max(most, document.documentElement.scrollWidth - innerWidth);
+        const moves = line.getAnimations().length > 0; moved ||= moves;
+        if (moves || !moved || document.querySelector('.asks').textContent === from) requestAnimationFrame(look); else done(most);
+      });
+    }));
+    assert.equal(await wide(), 0);
+  });
+
   check('without 3D a picture stands in the box', {}, async (page) => {
     await said(page, SUBJECTS[0].asks);
     assert.ok(await page.locator('.hero-frame:not([hidden]) .still img').evaluate((img) => img.checkVisibility() && img.complete && img.naturalWidth > 600));
@@ -440,6 +452,27 @@ const lessons = () => {
       assert.deepEqual([...wrong], []);
     });
   }
+
+  check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page) => {
+    await page.locator('.go .btn').click();
+    await running(page).locator('.step[data-state=now] h2').waitFor();
+    if (!await pressFirst(page, '.opt:has(:enabled)', 480)) { // the first card only says where it goes
+      await pressFirst(page, '.acts [data-primary]', 480);
+      await cameUp(page, 'h2');
+      assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480), 'no question comes');
+    }
+    const sure = await cameUp(page, '.sure:not([hidden])');
+    assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
+    await goTo(page, 'Step 4'); // its photo folds away before the last part, and what follows moves up
+    const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
+    await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
+    for (let was = ''; /^Next/.test(await leads());) {
+      assert.ok(await pressFirst(page, '.acts [data-primary]', 300));
+      const part = await cameUp(page, '[aria-current=step]');
+      assert.ok(part.whole && part.words !== was, `“${part.words}” stands at ${part.from} to ${part.to}`);
+      was = part.words;
+    }
+  });
 
   check('each one starts in its frame at its first step, goes on to the next, and is still there after another', { reducedMotion: 'reduce' }, async (page) => {
     const which = page.locator('.which'), box = page.locator('.lesson');

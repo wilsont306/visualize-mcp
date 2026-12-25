@@ -76,14 +76,17 @@ function follow(frame) {
   new MutationObserver((changes) => {
     if (!inSight(frame)) return; // it is put away, or the reader is elsewhere on the page. Asked before the frame gets shorter: from the foot of a long step all of it would be out of sight.
     const added = changes.flatMap(({ addedNodes }) => [...addedNodes]), question = added.map((node) => node.querySelector?.('.q')).find(Boolean), answer = changes.find(({ target, addedNodes }) => target.matches('.band') && addedNodes.length)?.target;
-    if (changes.some(({ type }) => type === 'attributes')) { // steps opened and closed; the whole lesson on one page sees to itself
+    const set = (name, wanted) => changes.find(({ target, attributeName }) => attributeName === name && target.matches(wanted))?.target, part = set('aria-current', '[aria-current=step]'), sure = set('hidden', '.sure:not([hidden])');
+    if (changes.some(({ attributeName }) => attributeName === 'data-state')) { // steps opened and closed; the whole lesson on one page sees to itself
       const step = main.querySelector('.step[data-state=now]'), head = step.querySelector('.cell-h'); fit();
       if (!main.matches('.whole')) bring(head, { to: step.querySelector('h2') ?? head, lead: step });
     } else if (question) {
       const step = question.closest('.step'); fit(); bring(question, { lead: step.offsetHeight + GAP < innerHeight - bar.offsetHeight ? step : question }); // the whole card where the window has room for it
-    } else if (answer) { fit(); bring(answer, { to: answer.parentElement.querySelector(':scope > .acts') }); } else return;
+    } else if (answer) { fit(); bring(answer, { to: answer.parentElement.querySelector(':scope > .acts') });
+    } else if (part) { const step = part.closest('.step'); fit(); bring(part, { to: part.parentElement, lead: step.offsetHeight + GAP < innerHeight - bar.offsetHeight ? step : part });
+    } else if (sure) { fit(); bring(sure); } else return;
     keys = null;
-  }).observe(main.querySelector('#steps'), { subtree: true, childList: true, attributeFilter: ['data-state'] });
+  }).observe(main.querySelector('#steps'), { subtree: true, childList: true, attributeFilter: ['data-state', 'aria-current', 'hidden'] });
   page.addEventListener('focusin', ({ target }) => {
     keys = target; requestAnimationFrame(() => { if (keys === target && inSight(frame) && !target.matches(':active, [type=radio], .whole h2')) bring(target); }); // not what one presses oneself, nor a title that the whole lesson on one page goes to by itself
   });
