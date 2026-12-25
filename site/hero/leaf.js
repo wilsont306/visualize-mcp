@@ -4,13 +4,13 @@ const BESIDE = 14, HANDLE = 36, SIGN = 17;   // how far from the line the middle
 const STRIP = 72;                       // under so many pixels it is only a strip
 
 export function leaf(frame) {
-  const book = frame.querySelector('.book'), paper = book.firstElementChild; let letters = [], middle = 0, unit = 1, grip = [0, 0];
+  const book = frame.querySelector('.book'), paper = book.firstElementChild, drawing = book.querySelector('img'); let letters = [], middle = 0, unit = 1, grip = [0, 0];
   const set = (one, x) => { if (one.x === x) return; one.x = x; const at = `${(((x - middle) / ACROSS / unit + .5) * 100).toFixed(3)}%`; one.sign.setAttribute('x', at); one.lead.setAttribute('x1', at); };
   return {
     // The box has another size: `u` pixels to a unit. `handle`: from where to where down the box the line has its handle
     resize({ W, u, phone, handle }) {
-      for (const one of letters) set(one, one.home); middle = W / 2; unit = u; grip = handle;
-      letters = [...book.querySelectorAll(`.${phone ? 'phone' : 'wide'} > [data-part]`)].map((g) => { const sign = g.querySelector(':scope > text'), home = middle + (parseFloat(sign.getAttribute('x')) / 100 - .5) * ACROSS * u, { top, height } = sign.getBoundingClientRect(); return { g, sign, lead: g.querySelector('line'), part: g.dataset.part, home, x: home, y: top + height / 2 - frame.getBoundingClientRect().top }; }).sort((a, b) => b.home - a.home);
+      for (const one of letters) set(one, one.home); middle = W / 2; unit = u; grip = handle; const { offsetTop: top, offsetHeight: high } = drawing;   // these also hold while it lies askew, or its letters are gone
+      letters = [...book.querySelectorAll(`.${phone ? 'phone' : 'wide'} > [data-part]`)].map((g) => { const sign = g.querySelector(':scope > text'), home = middle + (parseFloat(sign.getAttribute('x')) / 100 - .5) * ACROSS * u; return { g, sign, lead: g.querySelector('line'), part: g.dataset.part, home, x: home, y: top + parseFloat(sign.getAttribute('y')) / 100 * high }; }).sort((a, b) => b.home - a.home);
     },
     // so many pixels of it are left. A strip has no page number: at the foot of a low box the handle is in its place then.
     cut(x) { book.style.width = `${x.toFixed(2)}px`; book.classList.toggle('strip', x < STRIP); },
