@@ -1,6 +1,7 @@
 // Merge sort: what the parts of the picture are called and do, where their names stand, and what one sees when one goes up to them.
 import { clamp, hyp, lift } from '../sheets.js';
 import { CARD, COMPARED, DEEP, LAST, MANY, across, frames, line, merges, plan, sign, spot, stack } from '../plans/sort.js';
+import page from '../book/sort.js';
 import { story } from './sort-story.js';
 
 // What each part is called, and what it is or does in a few words.
@@ -46,7 +47,7 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'sort', parts: PARTS, own: OWN, action: 'Run it', story,
+  name: 'sort', page, parts: PARTS, own: OWN, action: 'Run it', story,
   layout(phone) { const L = plan(phone); let views; return { ...LAYOUTS[phone ? 'phone' : 'wide'](L), near: (...asked) => (views ??= near(L, phone))(...asked) }; },
   ground: (phone) => ({ bounds: plan(phone).bounds, heights: [0, .8] }),
 };
