@@ -1,6 +1,6 @@
 /* The first screen: words in the middle, under them a question, the box with its picture, and under that the subjects. All of it fills the window, and the box gets what the words leave. Where a window is much higher (`--high`: as high as the box may be for its width), what comes next follows at once. */
 .hero-first { --top: 62px; --high: min(580px, 50vw - 20px); display: flex; flex-direction: column; min-height: min(100svh - var(--top), 470px + var(--high)); padding-bottom: 24px; }
-.hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; } .hero-words .lede { margin-top: 14px; font-size: min(20px, (100vw - 57px) / 34.6); } .hero-words .ways-in { margin-top: 22px; }
+.hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; } .hero-words .ways-in { margin-top: 28px; }
 /* The headline is two lines, the longer one 7 times as wide as its letters are large, or one line on a low window, 14 times as wide. The questions are all one line, the longest 14 times, so that nothing moves when another one comes. A scroll bar may take 17 px of the window. */
 .hero-words h1 { font-size: min(64px, max(50px, 9svh - 17px)); } .hero-words .line { white-space: nowrap; }
 .question { margin: clamp(14px, 5svh - 19px, 34px) 14px 0; text-align: center; font: 640 min(clamp(22px, 2.75svh, 26px), (100vw - 45px) / 14.6)/1.2 var(--sans); letter-spacing: -.015em; }
@@ -22,9 +22,9 @@
 
 /* On a low window the words stand closer together, and on a small one the box is as high as its picture needs it. */
 @media (max-height: 759px) and (min-width: 701px) { .hero-words .line { display: inline-block; } }
-@media (max-height: 839px) and (min-width: 701px) { .hero-words { padding-top: clamp(12px, 6svh - 24px, 22px); } .hero-words h1 { font-size: min(48px, (100vw - 57px) / 14); } .hero-words .lede { margin-top: 7px; font-size: 18px; } .hero-words .ways-in { margin-top: 14px; } .hero-words .btn { height: 50px; } }
+@media (max-height: 839px) and (min-width: 701px) { .hero-words { padding-top: clamp(12px, 6svh - 24px, 22px); } .hero-words h1 { font-size: min(48px, (100vw - 57px) / 14); } .hero-words .ways-in { margin-top: 18px; } .hero-words .btn { height: 50px; } }
 @media (max-width: 700px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-words { padding-inline: 14px; } .hero-words .line { white-space: normal; } .hero-card { flex: none; width: calc(100% - 28px); height: 420px; max-height: none; } .name { font-size: 14px; } }
-@media (max-width: 599px) { .hero-words h1 { font-size: min(60px, max(40px, 8svh), (100vw - 40px) / 7.2); } .hero-words .lede { font-size: 18px; } }
+@media (max-width: 599px) { .hero-words h1 { font-size: min(60px, max(40px, 8svh), (100vw - 40px) / 7.2); } }
 @media (max-width: 700px) { .subjects { margin: 14px 14px 0; } .subjects button { padding-inline: 13px; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; line-height: 18px; } }
 
 /* Up close: a slip that says what it is and what it does, the names of its smaller parts, and the way back, which stands alone while a story is told */
