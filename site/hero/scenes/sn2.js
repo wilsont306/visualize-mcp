@@ -6,12 +6,13 @@ import { story } from './sn2-story.js';
 // What each part is called, and what it is or does in a few words.
 const PARTS = {
   nucleophile: ['Nucleophile', 'Hydroxide, HO⁻: it brings two electrons along'], backside: ['Backside', 'The free side of the carbon, straight across from the bromine'], halfway: ['Transition state', 'Halfway: one bond half made, the other half broken'],
-  inversion: ['Inversion', 'The other three have flipped, like an umbrella in the wind'], leaving: ['Leaving group', 'Bromine: it goes, and takes two electrons with it'], hill: ['Energy', 'Halfway costs the most, and from there it goes downhill'],
+  inversion: ['Inversion', 'H and the carbon groups CH₃ and C₂H₅ stay, but flip like an umbrella in the wind'], leaving: ['Leaving group', 'Bromine: it goes, and takes two electrons with it'], hill: ['Energy', 'Halfway costs the most, and from there it goes downhill'],
   pair: ['Electron pair', 'These two electrons become the new bond'], front: ['Front', 'No way in here: the bromine is in the way'], made: ['Half-made bond', 'Oxygen and carbon begin to share two electrons'], broken: ['Half-broken bond', 'The bromine is taking both electrons of this bond'],
   plane: ['Flat', 'H, CH₃ and C₂H₅ lie in one plane, 120° apart'], bond: ['New bond', 'Made of the two electrons that the hydroxide brought'], kept: ['Electron pair', 'The two electrons of the old bond'],
+  s: ['Before: S', 'Like a left glove, it fits one hand only. S is for sinister, Latin for left'], r: ['After: R', 'Like a left glove pulled inside out: now it fits the right hand. R is for rectus, right'],
 };
 // From far the small parts count as the one they belong to.
-const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'halfway', bond: 'inversion', kept: 'leaving' };
+const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'halfway', bond: 'inversion', kept: 'leaving', s: 'backside', r: 'inversion' };
 
 /* ---- Up close ---- */
 // What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
@@ -36,6 +37,7 @@ const near = (L, phone) => {
   Object.assign(views, {
     pair: () => ({ at: off(between(...two), ...small([0], [-.2, 0, -.07])), r: small(.8, .6) }), front: () => ({ at: off(before.Br, -.17, 0, -.43), r: 1.1 }), made: () => ({ at: made, r: small(1, .8) }), broken: () => ({ at: small(off(V(...broken), .14), broken), r: small(1.1, .85) }), plane: () => ({ at: off(halfway.C, small(.2, .08), -.1, small(.17, .3)), r: small(1.72, 1.24) }),
     bond: () => ({ at: fresh, r: .75, ...high }), kept: () => ({ at: off(between(...took), ...small([.12], [-.12, 0, -.09])), r: small(.95, .85), turn: -.15, ...high }),
+    s: () => ({ at: off(before.C, ...small([-.3, -.1, .25], [0, -.2, .3])), r: small(2.05, 1.42), rise: 60 }), r: () => ({ at: off(after.C, ...small([.58, -.1, .25], [.35, -.2, .3])), r: small(2.05, 1.42), rise: 64 }),   // both hands from equally near, each with all four that it holds
   });
   return (part, place) => { const view = views[part]?.(place); return view && { rise: 56, turn: 0, inner: [], ...view }; };
 };
@@ -45,9 +47,9 @@ const near = (L, phone) => {
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const LAYOUTS = {
   wide: (L) => { const [before, , after] = moments(L); return { fit: { tall: 5.86, wide: 13.2, words: 16 }, rest: -.87,
-    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.6]], ['backside', off(free(L)), [-4.02, -1.2]], ['halfway', seen(L, L.bracket.right, -1.62, .08).toArray(), [3.5, -1.85]], ['inversion', beside(L, after.Me, 0, .32).toArray(), [4.03, -.55]], ['leaving', beside(L, after.Br, .1, .43).toArray(), [5.47, -1.2]]] }; },
+    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.6]], ['backside', off(free(L)), [-4.02, -1.2]], ['halfway', seen(L, L.bracket.right, -1.62, .08).toArray(), [3.44, -1.85]], ['inversion', beside(L, after.C, .25, -.2).toArray(), [3.46, 1.33]], ['leaving', beside(L, after.Br, .1, .43).toArray(), [5.47, -1.2]]] }; },
   phone: (L) => { const [before, , after] = moments(L); return { fit: { tall: 10.7, wide: 8.2, words: 8 }, rest: -.29,
-    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-4, -1.14]], ['halfway', seen(L, L.bracket.right, L.bracket.top, .08).toArray(), [4, -4.85]], ['leaving', beside(L, after.Br, .04, .43).toArray(), [4, .2]]] }; },
+    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-4, -1.21]], ['halfway', seen(L, L.bracket.right, L.bracket.top, .08).toArray(), [4, -4.85]], ['leaving', beside(L, after.Br, .04, .43).toArray(), [4, .05]]] }; },
 };
 
 export default {

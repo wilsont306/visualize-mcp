@@ -11,7 +11,7 @@ const INK = 0x1f2f57, WHITE = [[0xb9c3da, 0xffffff], 0x4c5a80, 0xf4f6fb], P = {
 const TEXT = { Ho: 'H', Me: 'CH3', Et: 'C2H5' }, BAR = .075;                   // what is written on a ball, if that is not its name here; and how thick a bond is, from its middle
 
 export function* parts(phone) {
-  const NEAR = phone ? 45 : 87;          // so many pixels to a unit has one up close in every box, and the whole picture only in the largest
+  const NEAR = phone ? 45 : 87, TOLD = phone ? 45 : 70;   // so many pixels to a unit has one up close in every box, and the whole picture only in the largest; and so many in the story, which one sees from farther off in a narrow or a low box
   const L = plan(phone), eye = V(...reader(L.eye)), [before, halfway, after] = moments(L), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...(p.arrays ?? p), ...use });
 
   /* The hill: sheets one before the other, each a little lower than the one behind it, and on them what it is. */
@@ -69,10 +69,10 @@ export function* parts(phone) {
     const o = V(), told = (player, p, use) => thing('story', p, { player, bare: true, ...use }), it = four(), lines = pile(), signs = four(), bows = pile();
     // The balls; the lines around them, circles that the story gives their shape; what throws their shadows; and their letters twice, for from far they stand upright only in one place: as they are before, and as they are afterwards
     ATOMS.forEach((what, i) => { for (const p of [lines, ...Object.values(it)]) p.one(i).at(); body(it.p, what); line(lines, what, V(1), V(0, 0, 1)); cloud(it.s, what); [before, after].forEach((m, k) => { for (const p of [it.far, it.near]) p.one(i + k * ATOMS.length); name(it, what, m[what], aside(eye, m[what], discs(what).at(-1)).negate()); }); });
-    yield told('balls', it.p); yield told('lines', lines); yield told('letters', it.far, { upto: NEAR }); yield told('letters', it.near, { from: NEAR }); yield told('shadows', it.s, { bare: false, upto: 0 });
+    yield told('balls', it.p); yield told('lines', lines); yield told('letters', it.far, { upto: TOLD }); yield told('letters', it.near, { from: TOLD }); yield told('shadows', it.s, { bare: false, upto: 0 });
     // Many of one: the pieces of bonds, cut along x from 0 to 1, and the electrons; then the way of the first two, the hoop, and the charges
-    yield told('bonds', crowd(stick(pile(), o, V(1), V(0, 0, BAR)), Array(10).fill({}))); yield told('electrons', crowd(pearl(pile()), Array(4).fill({}))); yield told('way', dashes(pile(), o, V(1))); yield told('hoop', ring(pile().at(...halfway.C.clone().negate().toArray()), .5), { from: NEAR });
-    CHARGES.forEach((one, i) => { for (const p of Object.values(signs)) p.one(i); badge(signs, one, o); }); yield told('charges', signs.p); yield told('charges', signs.far, { upto: NEAR }); yield told('charges', signs.near, { from: NEAR });
+    yield told('bonds', crowd(stick(pile(), o, V(1), V(0, 0, BAR)), Array(10).fill({}))); yield told('electrons', crowd(pearl(pile()), Array(4).fill({}))); yield told('way', dashes(pile(), o, V(1))); yield told('hoop', ring(pile().at(...halfway.C.clone().negate().toArray()), .5), { from: TOLD });
+    CHARGES.forEach((one, i) => { for (const p of Object.values(signs)) p.one(i); badge(signs, one, o); }); yield told('charges', signs.p); yield told('charges', signs.far, { upto: TOLD }); yield told('charges', signs.near, { from: TOLD });
     // The arrows: each point of their lines is a thing, so that they roll out, and after those the head is one
     arrows(L).forEach((way, i) => { const first = i * (POINTS + 1), [top, side] = P.arrow, use = { t: .05, top, side, pen: [INK, 1.2, 1.3] }; bows.at().strip(way.map((p) => p.toArray()), .075, { ...use, first }).one(first + POINTS).at().sheet({ outer: HEAD, holes: [] }, { ...use, y: .012, bevel: 0 }); }); yield told('arrows', bows);
   }
