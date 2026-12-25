@@ -859,7 +859,7 @@ export function* printing(pieces, given, { look = LOOKS.light, lit = false } = {
 }
 const HAIR = 5e-4; // so much of its depth moves nothing yet: with it one sees what of a thing would show with none
 /** The change from the page to 3D: one thing, which grows out of the page. Gives at(grown), a frame of it: 0 is the page, 1 a quick
- *  drawing in 3D, and between them the thing has so much of its depth and so much of its colours. */
+ *  drawing in 3D, and between them the thing has so much of its depth and so much of its colours. at.pieces(grown): the same in pieces. */
 export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {}) {
   const { W, H } = view;
   const how = { look, lit, one: kin(pieces) };
@@ -899,7 +899,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
   }
   yield;
   yield* frame(HAIR); // for start; and code that has run once runs faster, so the first frame one sees comes as soon as the next
-  return (grown) => (grown ? whole(frame(grown)) : flat);
+  return Object.assign((grown) => (grown ? whole(frame(grown)) : flat), { pieces: frame });
 }
 /** A line through some points, `half` dots to each side. */
 export function stroke({ W, H, rgba }, points, half, colour) {

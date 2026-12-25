@@ -46,10 +46,12 @@ const button = (className, id, ...inside) => {
   return node;
 };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FILM = [6, 3, 9, 12, 1, 8, 4, 10, 2, 7, 5, 11]; // the frames of a step that is drawn ahead, of twelve: whatever is there of them is spread over the way
+const FILM = [6, 3, 9, 12, 1, 8, 4, 10, 2, 7, 5, 11]; // the frames of a movement that is drawn ahead, of twelve: whatever is there of them is spread over the way
 const FEW = 4; // so many of them show a movement
 const PLAY = 1000; // how long that takes
 const FAST = 40; // a frame that takes less than this is drawn as it is shown
+/** The frame of those drawn ahead that is nearest to a share t of the way. */
+const nearest = (frames, t) => frames.reduce((best, it) => (Math.abs(it.t - t) < Math.abs(best.t - t) ? it : best)).value;
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const reading = document.createElement('canvas').getContext('2d'); // to measure names with
 let made = 0; // what has a name of its own on the page so far: a sheet of squared paper its gradient, a switch its two sides
@@ -210,7 +212,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   let turning = false; // it is on the way from one to the other
   let near = null; // the part one is near: { p, g } as in near.js, spot: the place on it that was pressed, size: what l was then, and what nearby() gave
   let left = null; // the id of the name the keyboard went near by
-  let drawn = {}; // what there is of this stage: page, solid and near, each with whose every dot is; and change: at(), the frames between page and solid, or making: what works it out
+  let drawn = {}; // what there is of this stage: page, solid and near, each with whose every dot is; and change: at(), the frames between page and solid, or making: what works it out; and grows: those frames that are drawn ahead
   let film = null; // the step after this stage, drawn ahead: { size, which, from, frames }, each frame { t, value }
   let inView = false; // or nearly
   let due = false; // it has changed since it was last drawn
@@ -374,17 +376,20 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
         const [from, to] = [grown, end()];
         if (!drawn[side]) put(side, at(to)); // its sharp drawing isn't ready yet
         if (calm()) break;
+        const grows = drawn.grows ?? [];
+        let shows = null;
         await run(ms * Math.abs(to - from), (t) => {
           if (!wanted() || to !== end()) return false;
           grown = mix(from, to, t);
-          paint(canvas.frames, at(grown));
+          const next = grows.length < FEW ? at(grown) : nearest(grows, grown);
+          if (next !== shows) paint(canvas.frames, (shows = next));
           mixed(grown);
         });
       }
     }
     if (!wanted()) return;
     arrive();
-    drawAhead();
+    filmAhead();
   });
   /** One movement after another: a change to the other side waits for a step that still moves, and a step for a change. */
   const oneByOne = (work) => (moves = moves.then(work));
@@ -485,7 +490,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     node.dataset.sharp = stage;
     const mine = drawn;
     if (!calm()) await make(() => prepare(mine));
-    drawAhead();
+    filmAhead();
   });
   /** Where a frame takes long, those of the next step are drawn ahead, each in pieces and in its turn, so that the press only has to show them. */
   const drawAhead = guarded(async () => {
@@ -507,6 +512,26 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     }
     node.dataset.ahead = mine.from;
   });
+  /** The same for the change to the other side. A press stops it; what is there then is shown, and the rest follows after. */
+  let growths = 0; // how often that was begun: only the last one goes on
+  const growAhead = guarded(async () => {
+    const mine = drawn;
+    const time = ++growths;
+    const wanted = () => drawn === mine && time === growths && inView && !turning;
+    if (calm() || !mine.change || !wanted()) return;
+    const grows = (mine.grows ??= []);
+    for (const i of FILM.slice(grows.length)) {
+      const t = ease(i / FILM.length);
+      const { value, took } = await inTurn(() => mine.change.pieces(t), wanted);
+      if (!value || took < FAST) return;
+      grows.push({ t, value });
+    }
+    node.dataset.grows = n;
+  });
+  const filmAhead = async () => {
+    await drawAhead();
+    await growAhead();
+  };
   /** The movement from one stage to the one beside it, on the side that shows: as it was drawn ahead, or each frame drawn at once. The first of those is drawn in pieces, to see how long one takes. */
   async function move(from, to, wanted) {
     const which = shown();
@@ -515,8 +540,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       let shows = null;
       await run(PLAY, (t) => {
         if (!wanted()) return false;
-        const next = frames.reduce((best, it) => (Math.abs(it.t - t) < Math.abs(best.t - t) ? it : best));
-        if (next !== shows) paint(canvas[which], (shows = next).value);
+        const next = nearest(frames, t);
+        if (next !== shows) paint(canvas[which], (shows = next));
       });
       return;
     }
@@ -792,7 +817,9 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   });
   const watch = guarded((entries) => {
     inView = entries.at(-1).isIntersecting;
-    if (inView && due) draw();
+    if (!inView) film = drawn.grows = null; // a lesson can have many pictures, and these are large
+    else if (due) draw();
+    else filmAhead();
   });
   choose(side);
   arrive();

@@ -682,8 +682,9 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   a step waits or moves.
 - **Movement:** the change takes 1100ms with the answer and 500ms by the switch; a step takes 700ms (up to 1400ms
   where a frame of it takes long), the ways to a part and back 700ms (260ms before a step). A step waits for a change
-  that is not over, and a change for a step. Where a frame takes more than 40ms, twelve of the next step are drawn
-  ahead while the student reads, and the press plays them in 1000ms. On a device too slow for either, a step is there
+  that is not over, and a change for a step. Where a frame takes more than 40ms, twelve of the next step and
+  twelve of the change are drawn ahead while the student reads; the press plays the step in 1000ms, the change in its
+  own time. They are let go once the card is out of view. On a device too slow for either, a step is there
   at once. With reduced motion everything is. The words change first, before anything is drawn.
 - **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
   the thing stands there, and each step's words. The switch is two radio buttons, "Textbook page" and "3D". From then on
