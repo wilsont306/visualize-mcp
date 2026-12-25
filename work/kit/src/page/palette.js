@@ -1,0 +1,29 @@
+// The figures' colours: they are only ever a drawing's, never the page's own text, nor a result. The rest of the page
+// takes its colours from Claude (docs/design/system.md, section 2).
+
+// In a diagram and in the run, in a light look: the grey of a pencil line, and the few that each stand for one idea, the
+// same one in every figure. In OKLCH: [lightness 0..1, chroma, hue in degrees]. page.js writes them into the page as
+// custom properties; the dark look has its own (lesson.html, the tokens).
+const PALETTE = {
+  graphite: [0.54, 0.012, 75], // pencil lines
+  kinetic: [0.64, 0.175, 42],
+  kineticText: [0.52, 0.16, 38], // a lit label, 4.5:1 on a card
+  potential: [0.56, 0.13, 248],
+  velocity: [0.62, 0.12, 168],
+  force: [0.55, 0.16, 345],
+};
+
+const percent = (v) => `${Math.round(v * 1000) / 10}%`;
+
+// Every colour as a custom property: --graphite, --kinetic-text and so on.
+export function cssTokens() {
+  return Object.entries(PALETTE)
+    .map(([name, [l, c, h]]) => `--${name.replace(/[A-Z]/g, (up) => `-${up.toLowerCase()}`)}: oklch(${percent(l)} ${c} ${h});`)
+    .join('\n  ');
+}
+
+// The parts of a 3D model, by the tone the lesson gives each, with their edges in ink, and the skeleton drawn over a
+// clip, which wears the accent; and the light on the model, from above and off the floor. One set for both looks: the
+// stage behind them keeps one ground.
+export const TONES = { ink: '#2b3448', metal: '#b9bec7', wood: '#a0714a', skin: '#e2b89a', accent: '#d9733c', paper: '#f3eee2' };
+export const LIGHTS = { sky: '#ffffff', floor: '#b8b0a0' };

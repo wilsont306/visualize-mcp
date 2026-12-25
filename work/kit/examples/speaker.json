@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "speaker",
+  "caption": "A loudspeaker, cut down the middle and seen from the side.",
+  "simplified": "The frame and the soft rings that hold the paper cone are left out.",
+  "guess": {"q": "On this page {coil} is two small bars, one above and one below. What is it really?", "options": ["Two springs", "Two small magnets", "One ring of wire"], "answer": 2, "because": "The cut goes through the ring twice. On paper only the two places it was cut are left.", "after": 0},
+  "parts": [
+    {"id": "magnet", "name": "Magnet", "about": "It stays where it is. Its field fills the gap round the coil.", "shape": "box", "at": [-3, 0], "size": [4, 8], "round": "lying", "tone": "red"},
+    {"id": "slot", "small": "Air gap", "about": "The narrower it is, the stronger the field in it.", "empty": true, "in": "magnet", "shape": "box", "at": [-2.2, 0], "size": [2.4, 4]},
+    {"id": "post", "name": "Middle post", "about": "Iron. It leads the magnet’s field through the coil.", "in": "slot", "shape": "box", "at": [-2.2, 0], "size": [2.4, 2], "tone": "grey"},
+    {"id": "coil", "name": "Coil", "about": "Thin wire, wound many times. A current makes it a magnet too.", "in": "slot", "shape": "path", "points": [[-2.1, 1.48], [-1.971, 1.6], [-1.843, 1.48], [-1.714, 1.6], [-1.586, 1.48], [-1.457, 1.6], [-1.329, 1.48], [-1.2, 1.6], [-1.071, 1.48], [-0.943, 1.6], [-0.814, 1.48], [-0.686, 1.6], [-0.557, 1.48], [-0.429, 1.6], [-0.3, 1.48], [-0.3, -1.48], [-0.429, -1.6], [-0.557, -1.48], [-0.686, -1.6], [-0.814, -1.48], [-0.943, -1.6], [-1.071, -1.48], [-1.2, -1.6], [-1.329, -1.48], [-1.457, -1.6], [-1.586, -1.48], [-1.714, -1.6], [-1.843, -1.48], [-1.971, -1.6], [-2.1, -1.48]], "tone": "straw"},
+    {"id": "hole", "empty": true, "in": "coil", "shape": "box", "at": [-1.2, 0], "size": [1.8, 2.4]},
+    {"id": "cone", "name": "Paper cone", "about": "Pushes the air to and fro. That is the sound you hear.", "with": "coil", "shape": "path", "points": [[-0.3, -1.6], [4, -7], [4.3, -7], [0.1, -1.4], [0.1, 1.4], [4.3, 7], [4, 7], [-0.3, 1.6]], "round": "lying", "tone": "white"}
+  ],
+  "stages": [
+    {"do": "Send current one way", "then": "The coil and the cone jump out", "say": "Current turns the coil into a magnet, and the big magnet pushes it away.", "change": {"coil": {"at": [-0.6, 0]}}},
+    {"do": "Turn the current round", "then": "Both are pulled back in", "say": "Now the coil pulls the other way. Hundreds of times a second, and you hear a tone.", "change": {"coil": {"at": [-1.5, 0]}}}
+  ]
+}

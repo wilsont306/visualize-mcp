@@ -1,0 +1,846 @@
+// The rules a lesson for the teach tool must meet. The model in the chat writes the lesson from its saved research
+// brief; nothing here writes or fixes content, it only lists what is wrong, so the model can resend the whole lesson
+// at once. Written blocks must cite the brief's sources, practice must not copy the sources' own exercises, and the
+// computed blocks (algorithm) and drawn ones (diagram, rig) must hold together. The server checks every lesson with
+// this before it draws one; the page reads it again, leniently (readLesson). Both read its text as the student reads
+// it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
+import { ALGORITHMS } from '../engines/algorithms.js';
+import { copiedFrom } from '../research/brief.js';
+import { checkWords } from '../scene/words.js';
+
+export const LIMITS = {
+  blocks: 12,
+  title: 120, // a topic, a block's title, a column's name
+  summary: 100, // a block's summary: one line under its name in the outline of steps (lessons are asked for about 40)
+  line: 400, // a step, a card's side, a quiz question, an option, an explanation
+  short: 80, // a label, a stage's name, a list item
+  note: 360, // a note: a few short sentences
+  goal: 160, // the lesson's goal: one sentence
+  step: 200, // one step of a how-to: one action
+  alt: 160, // a photo's description and caption
+  view: 200, // a diagram's width and height, in its own units
+  shapes: 40,
+  points: 40, // points in one path, arrow or region
+  steps: 15,
+  tries: 30, // how many times "Try it" asks for the move
+  stages: 10,
+  columns: 4,
+  rows: 12,
+  cards: 30,
+  questions: 15,
+  options: 5,
+  order: 8,
+  targets: 10,
+  highlight: 10,
+  problems: 12,
+  accept: 8,
+  solution: 8,
+  parts: 20,
+  keyframes: 40,
+  seconds: 60,
+  array: [3, 12],
+  checkpoints: 8,
+  code: 3000, // characters in a code block's code or solution
+  codeLines: 60,
+  notes: 8, // line notes on a code block, and lines that differ in another language
+  also: 3, // other languages beside a code block
+  language: 20, // a language's name
+  asks: 2, // questions a block offers under Ask
+  ask: 120, // one of them
+};
+
+// A photo comes from Wikimedia Commons, by its exact file name or by words to search with (src/media/commons.js).
+export const IMAGE_FILE = /\.(jpe?g|png|gif|svg|webp|tiff?)$/i;
+export const fileName = (s) => String(s).trim().replace(/^(file|image):/i, '').replace(/_/g, ' ');
+
+export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code'];
+// Blocks the model writes from its research: each must cite the brief's sources it came from.
+export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'code'];
+const MAY_CITE = ['diagram', 'scene']; // drawn blocks, which can name the sources they come from
+// A code block: predict what code prints, then run it; run and play with it; change it to do something new; or write
+// it. The page runs it (Python, in the browser), so predictions and attempts are marked against real output: for
+// modify and make, against what the block's solution prints.
+export const CODE_TASKS = ['predict', 'run', 'modify', 'make'];
+export const LANGUAGES = ['python'];
+// steps: one block at a time, with review and a recap at the end (the default); page: every block on one page.
+export const PACES = ['steps', 'page'];
+export const PROBLEM_KINDS = ['number', 'text', 'choice'];
+export const PART_SHAPES = ['box', 'cylinder', 'sphere'];
+export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper'];
+export const AXES = ['x', 'y', 'z'];
+export const TRACKS = ['hands', 'body'];
+export const SHAPE_KINDS = ['circle', 'ellipse', 'rect', 'path', 'arrow', 'region'];
+export const SHAPE_STYLES = ['thin', 'dashed', 'filled', 'shaded'];
+export const SIDES = ['left', 'right', 'above', 'below'];
+export const LEVELS = ['beginner', 'intermediate', 'advanced'];
+export const QUESTION_KINDS = ['choice', 'predict', 'order', 'label'];
+export const ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+
+const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every(isNum);
+
+// The box a shape covers, in the diagram's units: [x0, y0, x1, y1]. Shapes are checked before this is asked.
+export function shapeBox(s) {
+  if (s.kind === 'circle') return [s.at[0] - s.r, s.at[1] - s.r, s.at[0] + s.r, s.at[1] + s.r];
+  if (s.kind === 'ellipse') return [s.at[0] - s.r[0], s.at[1] - s.r[1], s.at[0] + s.r[0], s.at[1] + s.r[1]];
+  if (s.kind === 'rect') return [s.at[0], s.at[1], s.at[0] + s.size[0], s.at[1] + s.size[1]];
+  const xs = s.points.map((p) => p[0]);
+  const ys = s.points.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
+
+// Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
+// list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
+// blocks cite, its examples what practice must not copy, its references the footage a footage block compares with.
+export function checkLesson(lesson, { brief } = {}) {
+  return findProblems(lesson, { brief }).map(say);
+}
+
+// What a lesson checkLesson passed could still do better, for teach's result: the choice and predict questions with no
+// "because" (the reason the right answer is right) and the blocks with no title. Both are optional, so a lesson
+// without them is shown; these lines ask the model to add them next time, one line each.
+export function lessonNotes(lesson) {
+  const notes = [];
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const unreasoned = lesson.blocks.flatMap((b) =>
+    b.type === 'quiz' ? b.questions.flatMap((q, k) => ((q.kind === 'choice' || q.kind === 'predict') && q.because === undefined ? [`"${b.id}" #${k + 1}`] : [])) : [],
+  );
+  if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
+  const untitled = lesson.blocks.filter((b) => b.title === undefined).map((b) => `"${b.id}"`);
+  if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
+  return notes;
+}
+
+// ---- Text as the student reads it --------------------------------------------------------------------------------
+// Lesson text comes from what the model read on the web, and a web page can hold text no one sees: zero-width and tag
+// characters, direction overrides, controls. The page sends lesson text to the chat inside the student's own message,
+// so text the student cannot read must not be in it. The server (teach) and the page (readLesson) clean lesson text
+// where they read it, so the page shows, tells the model and sends the same text; every message is cleaned again just
+// before it goes (tidy, in page/asks.js).
+
+// Every way of breaking a line.
+const BREAKS = /\r\n|[\r\v\f\u0085\u2028\u2029]/g;
+// What no one sees: controls (but a line break or a tab), format characters, the characters a font draws as nothing,
+// and half of a surrogate pair. A character is kept only where an emoji or a writing system needs it (keeps).
+const UNSEEN = /[^\P{Cc}\n\t]|[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}]/u;
+// Format characters that print: marks over the digits after them, such as Arabic's end of a verse (۝).
+const PRINTED = /[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}]/u;
+// The scripts where a zero-width joiner or non-joiner picks how letters join or stack: the joined ones (Arabic, Syriac,
+// N'Ko, Adlam, Hanifi Rohingya, Mongolian) and those of South and Southeast Asia.
+const JOINED = new RegExp(`[${['Arab', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mong', 'Deva', 'Beng', 'Guru', 'Gujr', 'Orya', 'Taml', 'Telu', 'Knda', 'Mlym', 'Sinh', 'Tibt', 'Mymr', 'Khmr', 'Java', 'Bali', 'Sund', 'Lana'].map((s) => `\\p{scx=${s}}`).join('')}]`, 'u');
+// The three flags made of tag letters: Scotland, England and Wales. Other tag letters make no flag, only hidden text.
+const TAG_FLAG = /^\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0073}\u{E0063}\u{E0074}|\u{E0065}\u{E006E}\u{E0067}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}/u;
+const is = (re) => (c) => re.test(c);
+const isLetter = is(/[\p{L}\p{M}]/u);
+const isPicture = is(/\p{Extended_Pictographic}/u);
+const isEmoji = is(/\p{Emoji}/u);
+const isModifier = is(/\p{Emoji_Modifier}/u);
+const isMongolian = (c) => /\p{L}/u.test(c) && /\p{scx=Mong}/u.test(c);
+const isJoiner = (c) => c === '\u200C' || c === '\u200D';
+const isJoined = (c) => isLetter(c) && JOINED.test(c);
+
+// Whether an unseen character c stays: last is the character kept before it, next the one after it.
+function keeps(c, last, next) {
+  if (c === '\n' || c === '\t' || PRINTED.test(c)) return true;
+  if (isJoiner(c)) {
+    // One joiner beside a letter or mark of a script that joins or stacks letters: after it (Persian میخواهم, Hindi
+    // क्ष), or before it, unless that is taken out too (an Arabic letter's middle or last form on its own:
+    // \u200Dب\u200D, \u200Dب)...
+    if (isJoined(last) || (!isJoiner(last) && isJoined(next) && !UNSEEN.test(next))) return true;
+    // ...or a zero-width joiner that links two emoji into one (👨‍👩‍👧), after the first one's selector or skin tone.
+    return c === '\u200D' && (isPicture(last) || isModifier(last) || last === '\uFE0F') && isPicture(next);
+  }
+  // One variation selector after an emoji or a keycap's digit: emoji or text style (❤️, ☺︎, 1️⃣).
+  if (c === '\uFE0E' || c === '\uFE0F') return isEmoji(last);
+  // One Mongolian variation selector or vowel separator after a Mongolian letter.
+  if (c >= '\u180B' && c <= '\u180F') return isMongolian(last);
+  return false;
+}
+
+// Text as the student reads it: every line break a \n, and no character that no one sees, except where an emoji or a
+// writing system needs it. Cleaning it again changes nothing.
+export function cleanText(text) {
+  const s = String(text).replace(BREAKS, '\n');
+  if (!UNSEEN.test(s)) return s;
+  const chars = [...s];
+  let out = '';
+  let last = ''; // the last character kept
+  for (let i = 0; i < chars.length; i++) {
+    const flag = chars[i] === '\u{1F3F4}' ? TAG_FLAG.exec(chars.slice(i, i + 7).join(''))?.[0] : null;
+    if (flag) {
+      out += flag;
+      last = chars[i];
+      i += 6;
+    } else if (!UNSEEN.test(chars[i]) || keeps(chars[i], last, chars[i + 1] ?? '')) {
+      out += chars[i];
+      last = chars[i];
+    }
+  }
+  return out;
+}
+
+// A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
+// space, as the page shows them. lines holds the paths of the texts that keep their lines; skip, the names of fields
+// left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
+function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
+  if (typeof v === 'string') {
+    const kept = cleanText(v);
+    if (kept !== v.replace(BREAKS, '\n')) found.push(where);
+    return lines.has(where) ? kept : kept.replace(/\s*\n\s*/g, ' ');
+  }
+  const at = (k) => (where ? `${where}.${k}` : k);
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
+  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, skip, found })]));
+  return v;
+}
+
+// A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
+// is shown on one line, so it is put on one. found gets where characters were taken out, worded as checkLesson words
+// where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
+export function cleanLesson(lesson, found = []) {
+  if (!isTable(lesson)) return lesson;
+  const lines = new Set();
+  (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
+    if (b?.type === 'note') lines.add(`blocks[${i}].text`);
+    if (b?.type !== 'code') return;
+    lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
+    (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
+  });
+  return cleanAll(lesson, '', { lines, found });
+}
+
+// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
+// left as they are.
+export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
+
+// How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
+// so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
+// and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
+// block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
+// question or problem is shown without it (so is an order or label question's "because"); so is an optional field on a
+// block that the page can do without (its summary, a steps block's tries, a diagram's text, any block's ask), and
+// the block is shown without it. It shows nothing when there is no topic or no block left, or when the lesson does
+// not match its research: a block cites a source, or footage a reference, that the research does not have.
+// Returns { lesson, leftOut, problems }: the lesson to show, or null; what was left out, each as { where, part, title,
+// at }, where part is 'block', 'question' or 'problem', title is a block's own, and at is the index in lesson.blocks of
+// the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
+// checkLesson words them. In the lesson returned, "again" is read only on the questions and problems that take it
+// (choice and predict questions, number and text problems); on any other, it is a field the page does not know. Its
+// text is read as the student reads it (cleanLesson), and checked so. The lesson given is not changed.
+export function readLesson(given, { brief } = {}) {
+  const problems = [];
+  const nothing = () => ({ lesson: null, leftOut: [], problems });
+  const lesson = cleanLesson(given);
+  const out = new Set(); // "2": blocks[2] is left out; "2:1": question or problem 1 in it is
+  // Each round leaves out or drops what has a problem, then looks again, since what pointed at it has one now. Every
+  // problem a round finds is in something not yet left out or dropped, so each round leaves out or drops something, or
+  // ends.
+  for (;;) {
+    const found = findProblems(lesson, { brief, lenient: true, out });
+    if (!found.length) break;
+    problems.push(...found.map(say));
+    for (const p of found) {
+      if (p.research) return nothing();
+      if (p.block === undefined) {
+        // On the lesson itself: a goal, level, pace or photo it cannot read is dropped; any other problem leaves nothing.
+        const field = p.where.match(/^\w+/)[0];
+        if (!DROPPABLE.includes(field)) return nothing();
+        delete lesson[field];
+      } else if (p.drop) dropFrom(lesson, p.block, p.item, p.drop);
+      else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined && !q.drop)) out.add(`${p.block}`);
+      else out.add(`${p.block}:${p.item}`);
+    }
+    // A quiz or practice block with none of its questions or problems left is left out as a whole.
+    lesson.blocks.forEach((b, i) => {
+      const items = itemsOf(b);
+      if (items?.length && items.every((_, k) => out.has(`${i}:${k}`))) out.add(`${i}`);
+    });
+    if (lesson.blocks.every((_, i) => out.has(`${i}`))) return nothing();
+  }
+
+  const shown = [];
+  const leftOut = [];
+  let gap = []; // blocks left out since the last one shown
+  lesson.blocks.forEach((b, i) => {
+    if (out.has(`${i}`)) {
+      const title = typeof b?.title === 'string' && b.title.trim() && b.title.length <= LIMITS.title ? b.title : null;
+      gap.push({ where: `blocks[${i}]`, part: 'block', title });
+      return;
+    }
+    const at = shown.length;
+    leftOut.push(...gap.map((x) => ({ ...x, at })));
+    gap = [];
+    const items = itemsOf(b);
+    if (items?.some((_, k) => out.has(`${i}:${k}`))) {
+      const [key, part] = b.type === 'quiz' ? ['questions', 'question'] : ['problems', 'problem'];
+      items.forEach((_, k) => out.has(`${i}:${k}`) && leftOut.push({ where: `blocks[${i}].${key}[${k}]`, part, title: null, at }));
+      b = { ...b, [key]: items.filter((_, k) => !out.has(`${i}:${k}`)) };
+    }
+    shown.push(b);
+  });
+  leftOut.push(...gap.map((x) => ({ ...x, at: shown.length })));
+  return { lesson: { ...lesson, blocks: shown }, leftOut, problems };
+}
+
+const DROPPABLE = ['goal', 'image', 'level', 'pace'];
+// A block's quiz questions or practice problems: what the page may leave out one at a time.
+function itemsOf(b) {
+  const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
+  return Array.isArray(items) ? items : null;
+}
+// Drops a field from block i, or from its quiz question or practice problem k. The lesson is readLesson's own copy; the
+// block and the item are copied before the field goes, so the lesson it was given is not changed.
+function dropFrom(lesson, i, k, field) {
+  const b = lesson.blocks[i];
+  const without = (x) => {
+    const { [field]: _dropped, ...kept } = x;
+    return kept;
+  };
+  const key = b.type === 'quiz' ? 'questions' : 'problems';
+  const next = k === undefined ? without(b) : { ...b, [key]: b[key].map((y, n) => (n === k ? without(y) : y)) };
+  lesson.blocks = lesson.blocks.map((x, j) => (j === i ? next : x));
+}
+const say = (p) => `${p.where}: ${p.what}`;
+
+// Every problem with a lesson, as { where, what }, with where it is: block is the index of the block it is in, and
+// item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
+// its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
+// ("again", an order or label question's "because"), or of the block (its "summary", a steps block's "tries", a
+// diagram's "text", any block's "ask").
+// lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
+// lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
+function findProblems(lesson, { brief, lenient = false, out = new Set() } = {}) {
+  const problems = [];
+  let unit = {}; // the block, and the question or problem in it, that what is found now is in
+  const bad = (where, what) => {
+    problems.push({ where, what, ...unit });
+    return false;
+  };
+  // A citation of a source or reference the research brief does not have: the lesson is not from this research.
+  const mismatch = (where, what) => {
+    problems.push({ where, what, ...unit, research: true });
+    return false;
+  };
+
+  // Each returns true when the value is fine, and says what is wrong otherwise.
+  const text = (where, v, max, { optional = false } = {}) => {
+    if (v === undefined && optional) return true;
+    if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
+    if (v.length > max) return bad(where, `must be at most ${max} characters, not ${v.length}`), false;
+    return true;
+  };
+  const list = (where, v, min, max) => {
+    const range = max === Infinity ? `${min} or more` : `${min} to ${max}`;
+    if (!Array.isArray(v)) return bad(where, `must be a list of ${range}`), false;
+    if (v.length < min || v.length > max) return bad(where, `must have ${range} entries, not ${v.length}`), false;
+    return true;
+  };
+  const table = (where, v, keys) => {
+    if (!isTable(v)) return bad(where, 'must be an object'), false;
+    const extra = Object.keys(v).filter((k) => !keys.includes(k));
+    if (extra.length && !lenient) bad(where, `has fields it does not take: ${extra.join(', ')} (it takes ${keys.join(', ')})`);
+    return true;
+  };
+  // An optional field the page can do without: what is wrong in it is put down to the field, which the page drops.
+  const droppable = (field, check) => {
+    const was = unit;
+    unit = { ...unit, drop: field };
+    check();
+    unit = was;
+  };
+  const oneOf = (where, v, options, { optional = false } = {}) => {
+    if (v === undefined && optional) return true;
+    if (!options.includes(v)) return bad(where, `must be one of ${options.join(', ')}`), false;
+    return true;
+  };
+  // A photo: { file } or { search }, with what it shows (alt) and an optional caption.
+  const image = (where, v) => {
+    if (v === undefined || !table(where, v, ['file', 'search', 'alt', 'caption'])) return;
+    if ((v.file === undefined) === (v.search === undefined)) bad(where, 'needs "file" (the exact name of a Wikimedia Commons file) or "search" (words to search Commons with), one of the two');
+    if (v.file !== undefined && text(`${where}.file`, v.file, LIMITS.title) && (/^[a-z]+:\/\//i.test(v.file) || !IMAGE_FILE.test(fileName(v.file)))) {
+      bad(`${where}.file`, 'must be a Commons file name such as "Rubik\'s cube.svg" (jpg, png, gif, svg, webp or tiff), not a link');
+    }
+    if (v.search !== undefined) text(`${where}.search`, v.search, LIMITS.short);
+    text(`${where}.alt`, v.alt, LIMITS.alt);
+    text(`${where}.caption`, v.caption, LIMITS.alt, { optional: true });
+  };
+
+  if (!table('lesson', lesson, ['topic', 'level', 'goal', 'image', 'pace', 'blocks'])) return problems;
+  text('topic', lesson.topic, LIMITS.title);
+  text('goal', lesson.goal, LIMITS.goal, { optional: lenient });
+  image('image', lesson.image);
+  oneOf('level', lesson.level, LEVELS, { optional: true });
+  oneOf('pace', lesson.pace, PACES, { optional: true });
+  if (!list('blocks', lesson.blocks, 1, lenient ? Infinity : LIMITS.blocks)) return problems;
+
+  // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
+  const ids = new Set();
+  const diagrams = new Map(); // id -> { shapes: Set, labelled: Set }
+  lesson.blocks.forEach((b, i) => {
+    if (!isTable(b) || out.has(`${i}`)) return;
+    unit = { block: i };
+    if (typeof b.id === 'string' && ID.test(b.id)) {
+      if (ids.has(b.id)) bad(`blocks[${i}].id`, `"${b.id}" is used by another block`);
+      ids.add(b.id);
+    }
+    if (b.type === 'diagram') {
+      const shapes = new Set(Array.isArray(b.shapes) ? b.shapes.filter(isTable).map((s) => s.id) : []);
+      const labelled = new Set(Array.isArray(b.labels) ? b.labels.filter(isTable).map((l) => l.on) : []);
+      if (typeof b.id === 'string') diagrams.set(b.id, { shapes, labelled });
+    }
+  });
+  unit = {};
+
+  // A diagram id and shape ids on it, as a step, stage, card or reveal names them.
+  const pointAt = (where, diagram, highlight) => {
+    const d = diagrams.get(diagram);
+    if (!d) return bad(`${where}.diagram`, `"${diagram}" is not a diagram in this lesson${diagrams.size ? ` (diagrams: ${[...diagrams.keys()].join(', ')})` : ''}`), null;
+    if (highlight === undefined) return d;
+    if (!list(`${where}.highlight`, highlight, 1, LIMITS.highlight)) return d;
+    highlight.forEach((h, k) => {
+      if (!d.shapes.has(h)) bad(`${where}.highlight[${k}]`, `"${h}" is not a shape on diagram "${diagram}"`);
+    });
+    return d;
+  };
+  const maybePointAt = (where, v) => {
+    if (v.diagram === undefined) {
+      if (v.highlight !== undefined) bad(`${where}.highlight`, 'needs a diagram to highlight shapes on');
+      return;
+    }
+    pointAt(where, v.diagram, v.highlight);
+  };
+
+  const shape = (where, s, [w, h], seen) => {
+    if (!isTable(s)) return bad(where, 'must be an object');
+    const fields = { circle: ['at', 'r'], ellipse: ['at', 'r'], rect: ['at', 'size', 'corner'], path: ['points', 'curve', 'closed'], arrow: ['points', 'curve'], region: ['points'] };
+    if (!oneOf(`${where}.kind`, s.kind, SHAPE_KINDS)) return;
+    table(where, s, ['id', 'kind', 'style', ...fields[s.kind]]);
+    if (typeof s.id !== 'string' || !ID.test(s.id)) bad(`${where}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    else if (seen.has(s.id)) bad(`${where}.id`, `"${s.id}" is used by another shape on this diagram`);
+    else seen.add(s.id);
+    oneOf(`${where}.style`, s.style, SHAPE_STYLES, { optional: true });
+    let ok = true;
+    if (s.kind === 'circle' || s.kind === 'ellipse' || s.kind === 'rect') {
+      if (!isPoint(s.at)) ok = bad(`${where}.at`, 'must be [x, y]');
+    }
+    if (s.kind === 'circle' && !(isNum(s.r) && s.r > 0)) ok = bad(`${where}.r`, 'must be a number above 0');
+    if (s.kind === 'ellipse' && !(isPoint(s.r) && s.r[0] > 0 && s.r[1] > 0)) ok = bad(`${where}.r`, 'must be [rx, ry], both above 0');
+    if (s.kind === 'rect') {
+      if (!(isPoint(s.size) && s.size[0] > 0 && s.size[1] > 0)) ok = bad(`${where}.size`, 'must be [width, height], both above 0');
+      if (s.corner !== undefined && !(isNum(s.corner) && s.corner >= 0)) bad(`${where}.corner`, 'must be a number, 0 or more');
+    }
+    if (s.kind === 'path' || s.kind === 'arrow' || s.kind === 'region') {
+      const min = s.kind === 'region' ? 3 : 2;
+      if (!list(`${where}.points`, s.points, min, LIMITS.points)) ok = false;
+      else if (!s.points.every(isPoint)) ok = bad(`${where}.points`, 'must each be [x, y]');
+      for (const flag of ['curve', 'closed']) if (s[flag] !== undefined && typeof s[flag] !== 'boolean') bad(`${where}.${flag}`, 'must be true or false');
+    }
+    if (!ok) return;
+    const [x0, y0, x1, y1] = shapeBox(s);
+    if (x0 < 0 || y0 < 0 || x1 > w || y1 > h) bad(where, `goes outside the diagram's view, 0 to ${w} across and 0 to ${h} down`);
+  };
+
+  const options = (where, q) => {
+    if (!list(`${where}.options`, q.options, 2, LIMITS.options)) return;
+    q.options.forEach((o, k) => text(`${where}.options[${k}]`, o, LIMITS.line));
+    if (new Set(q.options).size !== q.options.length) bad(`${where}.options`, 'must all be different');
+    if (!(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)) return bad(`${where}.answer`, `must be the index of the right option, 0 to ${q.options.length - 1}`);
+    if (!Array.isArray(q.why) || q.why.length !== q.options.length) return bad(`${where}.why`, `must have one entry per option (${q.options.length}): why each wrong option is wrong, and null for the right one`);
+    q.why.forEach((y, k) => {
+      if (k === q.answer) {
+        if (y !== null) bad(`${where}.why[${k}]`, 'must be null: it is the right option');
+      } else text(`${where}.why[${k}]`, y, LIMITS.line);
+    });
+  };
+
+  // A question's or problem's "again": the same kind on a new case, in its fields without kind (and a predict's without
+  // reveal), which the review asks in place of the one the student missed. check checks it as it checks the question or
+  // problem. What it finds is marked, so the page drops the "again" and keeps the question or problem.
+  const again = (where, v, fields, check) => {
+    if (v === undefined) return;
+    const was = unit;
+    unit = { ...unit, drop: 'again' };
+    if (table(where, v, fields)) check(where, v);
+    unit = was;
+  };
+
+  // A choice or predict question's question, options and reasons; its "again" has the same.
+  const CHOICE_FIELDS = ['q', 'options', 'answer', 'why', 'because', 'hint'];
+  const choice = (where, q) => {
+    options(where, q);
+    text(`${where}.because`, q.because, LIMITS.line, { optional: true });
+    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+  };
+
+  const question = (where, q) => {
+    if (!isTable(q)) return bad(where, 'must be an object');
+    if (!oneOf(`${where}.kind`, q.kind, QUESTION_KINDS)) return;
+    const fields = { choice: [...CHOICE_FIELDS, 'again'], predict: [...CHOICE_FIELDS, 'reveal', 'again'], order: ['q', 'items', 'because'], label: ['q', 'diagram', 'targets', 'because'] };
+    table(where, q, ['kind', ...fields[q.kind]]);
+    text(`${where}.q`, q.q, LIMITS.line);
+    if (q.kind === 'choice' || q.kind === 'predict') {
+      choice(where, q);
+      again(`${where}.again`, q.again, CHOICE_FIELDS, (w, v) => {
+        if (text(`${w}.q`, v.q, LIMITS.line)) novel(`${w}.q`, v.q);
+        choice(w, v);
+      });
+    }
+    // Why the order is what it is, or what tells the parts apart: shown with the answer, as a choice question's is.
+    if ((q.kind === 'order' || q.kind === 'label') && q.because !== undefined) droppable('because', () => text(`${where}.because`, q.because, LIMITS.line));
+    if (q.kind === 'predict' && q.reveal !== undefined && table(`${where}.reveal`, q.reveal, ['diagram', 'highlight'])) pointAt(`${where}.reveal`, q.reveal.diagram, q.reveal.highlight);
+    if (q.kind === 'order' && list(`${where}.items`, q.items, 3, LIMITS.order)) {
+      q.items.forEach((it, k) => text(`${where}.items[${k}]`, it, LIMITS.short));
+      if (new Set(q.items).size !== q.items.length) bad(`${where}.items`, 'must all be different');
+    }
+    if (q.kind === 'label') {
+      const d = pointAt(where, q.diagram);
+      if (list(`${where}.targets`, q.targets, 1, LIMITS.targets)) {
+        if (new Set(q.targets).size !== q.targets.length) bad(`${where}.targets`, 'must all be different');
+        q.targets.forEach((t, k) => {
+          if (d && !d.shapes.has(t)) bad(`${where}.targets[${k}]`, `"${t}" is not a shape on diagram "${q.diagram}"`);
+          else if (d && !d.labelled.has(t)) bad(`${where}.targets[${k}]`, `"${t}" has no label on diagram "${q.diagram}" to name it with`);
+        });
+      }
+    }
+  };
+
+  const FIELDS = {
+    diagram: ['title', 'view', 'shapes', 'labels', 'text'],
+    steps: ['title', 'diagram', 'items', 'tries'],
+    cycle: ['title', 'loop', 'stages'],
+    compare: ['title', 'columns', 'rows'],
+    flashcards: ['title', 'cards'],
+    quiz: ['title', 'questions'],
+    note: ['title', 'text', 'image'],
+    practice: ['title', 'problems'],
+    algorithm: ['title', 'algorithm', 'input'],
+    rig: ['title', 'parts', 'keyframes'],
+    footage: ['title', 'track', 'references', 'checkpoints'],
+    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'notes', 'also'],
+    scene: ['title', 'picture'],
+  };
+  const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
+  const refIds = new Set((brief?.references ?? []).map((r) => r.id));
+  const examples = brief?.examples ?? [];
+  const novel = (where, q) => {
+    const e = typeof q === 'string' ? copiedFrom(q, examples) : null;
+    if (e) bad(where, `copies an exercise from source ${e.source} ("${e.text.slice(0, 60)}${e.text.length > 60 ? '…' : ''}"): change the situation, the numbers and the wording`);
+  };
+  const rigs = new Map(); // id -> { duration }
+  lesson.blocks.forEach((b, i) => {
+    if (isTable(b) && b.type === 'rig' && !out.has(`${i}`) && Array.isArray(b.keyframes) && isNum(b.keyframes.at(-1)?.t)) rigs.set(b.id, b.keyframes.at(-1).t);
+  });
+  // Checks a quiz question or practice problem, with what it finds put down to it.
+  const item = (i, k, check) => {
+    if (out.has(`${i}:${k}`)) return;
+    unit = { block: i, item: k };
+    check();
+    unit = { block: i };
+  };
+  // A practice problem of the given kind, apart from its kind: what a number, text or choice problem has, and what its
+  // "again" has too.
+  const PROBLEM_FIELDS = { number: ['q', 'hint', 'solution', 'answer', 'tolerance', 'unit'], text: ['q', 'hint', 'solution', 'accept'], choice: ['q', 'hint', 'solution', 'options', 'answer', 'why'] };
+  const problem = (where, q, kind) => {
+    if (text(`${where}.q`, q.q, LIMITS.line)) novel(`${where}.q`, q.q);
+    text(`${where}.hint`, q.hint, LIMITS.line, { optional: true });
+    if (list(`${where}.solution`, q.solution, 1, LIMITS.solution)) q.solution.forEach((line, n) => text(`${where}.solution[${n}]`, line, LIMITS.line));
+    if (kind === 'number') {
+      if (!isNum(q.answer)) bad(`${where}.answer`, 'must be a number');
+      if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
+      text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
+    }
+    if (kind === 'text' && list(`${where}.accept`, q.accept, 1, LIMITS.accept)) q.accept.forEach((a, n) => text(`${where}.accept[${n}]`, a, LIMITS.short));
+    if (kind === 'choice') options(where, q);
+  };
+
+  lesson.blocks.forEach((b, i) => {
+    if (out.has(`${i}`)) return;
+    unit = { block: i };
+    const at = `blocks[${i}]`;
+    if (!isTable(b)) return bad(at, 'must be an object');
+    // A picture in 3D (scene) is shown, but not yet offered: BLOCK_TYPES, which the model reads, does not name it.
+    if (b.type !== 'scene' && !oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
+    table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...([...CITED, ...MAY_CITE].includes(b.type) ? ['sources'] : [])]);
+    if (CITED.includes(b.type) || (MAY_CITE.includes(b.type) && b.sources !== undefined)) {
+      if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
+      else b.sources.forEach((id, k) => {
+        if (brief && !sourceIds.has(id)) mismatch(`${at}.sources[${k}]`, `${JSON.stringify(id)} is not a source in the research brief`);
+      });
+    }
+    if (typeof b.id !== 'string' || !ID.test(b.id)) bad(`${at}.id`, 'must be a name of letters, digits, - and _, starting with a letter, at most 32 long');
+    text(`${at}.title`, b.title, LIMITS.title, { optional: b.type !== 'scene' });
+    // What the step is for, in a line: shown under its name in the outline of steps.
+    if (b.summary !== undefined) droppable('summary', () => text(`${at}.summary`, b.summary, LIMITS.summary));
+    // Questions a curious student would ask at this step: the page offers them under Ask.
+    if (b.ask !== undefined) droppable('ask', () => {
+      if (list(`${at}.ask`, b.ask, 0, LIMITS.asks)) b.ask.forEach((q, k) => text(`${at}.ask[${k}]`, q, LIMITS.ask));
+    });
+
+    if (b.type === 'diagram') {
+      const view = isPoint(b.view) && b.view.every((v) => v > 0 && v <= LIMITS.view) ? b.view : null;
+      if (!view) bad(`${at}.view`, `must be [width, height], each above 0 and at most ${LIMITS.view}`);
+      const seen = new Set();
+      if (list(`${at}.shapes`, b.shapes, 1, LIMITS.shapes)) b.shapes.forEach((s, k) => shape(`${at}.shapes[${k}]`, s, view ?? [Infinity, Infinity], seen));
+      if (b.labels !== undefined && list(`${at}.labels`, b.labels, 0, LIMITS.shapes)) {
+        const named = new Set();
+        b.labels.forEach((l, k) => {
+          const where = `${at}.labels[${k}]`;
+          if (!table(where, l, ['on', 'text', 'side'])) return;
+          if (!seen.has(l.on)) bad(`${where}.on`, `"${l.on}" is not a shape on this diagram`);
+          else if (named.has(l.on)) bad(`${where}.on`, `"${l.on}" already has a label`);
+          named.add(l.on);
+          text(`${where}.text`, l.text, LIMITS.short);
+          oneOf(`${where}.side`, l.side, SIDES, { optional: true });
+        });
+      }
+      // What to notice in the drawing, under it.
+      if (b.text !== undefined) droppable('text', () => text(`${at}.text`, b.text, LIMITS.line));
+    }
+
+    if (b.type === 'steps') {
+      if (b.diagram !== undefined) pointAt(at, b.diagram);
+      if (list(`${at}.items`, b.items, 2, LIMITS.steps)) {
+        b.items.forEach((s, k) => {
+          const where = `${at}.items[${k}]`;
+          if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+          if (s.rig !== undefined || s.t !== undefined) {
+            if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
+            else if (!(isNum(s.t) && s.t >= 0 && s.t <= rigs.get(s.rig))) bad(`${where}.t`, `must be a time in the rig's move, 0 to ${rigs.get(s.rig)} s`);
+          }
+          text(`${where}.text`, s.text, LIMITS.step);
+          image(`${where}.image`, s.image);
+          for (const f of ['tip', 'mistake', 'why']) text(`${where}.${f}`, s[f], LIMITS.line, { optional: true });
+          if (s.highlight !== undefined) {
+            if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
+            else pointAt(where, b.diagram, s.highlight);
+          }
+        });
+      }
+      // Try it: do the move count times, and say how many worked; target is how many should.
+      if (b.tries !== undefined) droppable('tries', () => {
+        const where = `${at}.tries`;
+        if (!table(where, b.tries, ['count', 'target', 'what'])) return;
+        const { count, target, what } = b.tries;
+        const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+        const counted = whole(count, 2, LIMITS.tries);
+        if (!counted) bad(`${where}.count`, `must be a whole number from 2 to ${LIMITS.tries}: how many times to do the move`);
+        if (!whole(target, 1, counted ? count : LIMITS.tries)) bad(`${where}.target`, `must be a whole number from 1 to ${counted ? count : 'count'}: how many of the tries should work`);
+        text(`${where}.what`, what, LIMITS.step, { optional: true });
+      });
+    }
+
+    if (b.type === 'cycle') {
+      if (typeof b.loop !== 'boolean') bad(`${at}.loop`, 'must be true (the last stage leads back to the first) or false');
+      if (list(`${at}.stages`, b.stages, 2, LIMITS.stages)) {
+        b.stages.forEach((s, k) => {
+          const where = `${at}.stages[${k}]`;
+          if (!table(where, s, ['name', 'text', 'diagram', 'highlight'])) return;
+          text(`${where}.name`, s.name, LIMITS.short);
+          text(`${where}.text`, s.text, LIMITS.line);
+          maybePointAt(where, s);
+        });
+      }
+    }
+
+    if (b.type === 'compare') {
+      const cols = list(`${at}.columns`, b.columns, 2, LIMITS.columns) ? b.columns : null;
+      cols?.forEach((c, k) => text(`${at}.columns[${k}]`, c, LIMITS.title));
+      if (list(`${at}.rows`, b.rows, 1, LIMITS.rows)) {
+        b.rows.forEach((r, k) => {
+          const where = `${at}.rows[${k}]`;
+          if (!table(where, r, ['aspect', 'cells'])) return;
+          text(`${where}.aspect`, r.aspect, LIMITS.title);
+          if (cols && (!Array.isArray(r.cells) || r.cells.length !== cols.length)) return bad(`${where}.cells`, `must have one entry per column (${cols.length})`);
+          r.cells?.forEach?.((c, n) => text(`${where}.cells[${n}]`, c, LIMITS.line));
+        });
+      }
+    }
+
+    if (b.type === 'flashcards' && list(`${at}.cards`, b.cards, 1, LIMITS.cards)) {
+      b.cards.forEach((c, k) => {
+        const where = `${at}.cards[${k}]`;
+        if (!table(where, c, ['front', 'back', 'diagram', 'highlight'])) return;
+        text(`${where}.front`, c.front, LIMITS.line);
+        text(`${where}.back`, c.back, LIMITS.line);
+        maybePointAt(where, c);
+      });
+    }
+
+    if (b.type === 'quiz' && list(`${at}.questions`, b.questions, 1, LIMITS.questions)) {
+      b.questions.forEach((q, k) => item(i, k, () => {
+        question(`${at}.questions[${k}]`, q);
+        novel(`${at}.questions[${k}].q`, q?.q);
+      }));
+    }
+
+    if (b.type === 'practice' && list(`${at}.problems`, b.problems, 1, LIMITS.problems)) {
+      b.problems.forEach((q, k) => item(i, k, () => {
+        const where = `${at}.problems[${k}]`;
+        if (!isTable(q)) return bad(where, 'must be an object');
+        if (!oneOf(`${where}.kind`, q.kind, PROBLEM_KINDS)) return;
+        const takesAgain = q.kind === 'number' || q.kind === 'text';
+        table(where, q, ['kind', ...PROBLEM_FIELDS[q.kind], ...(takesAgain ? ['again'] : [])]);
+        problem(where, q, q.kind);
+        if (takesAgain) again(`${where}.again`, q.again, PROBLEM_FIELDS[q.kind], (w, v) => problem(w, v, q.kind));
+      }));
+    }
+
+    if (b.type === 'algorithm') {
+      oneOf(`${at}.algorithm`, b.algorithm, Object.keys(ALGORITHMS));
+      if (b.input !== undefined && list(`${at}.input`, b.input, ...LIMITS.array) && !b.input.every((v) => Number.isInteger(v) && v >= 1 && v <= 99)) bad(`${at}.input`, 'must be whole numbers from 1 to 99');
+    }
+
+    if (b.type === 'rig') {
+      const parts = new Map();
+      if (list(`${at}.parts`, b.parts, 1, LIMITS.parts)) {
+        b.parts.forEach((p, k) => {
+          const where = `${at}.parts[${k}]`;
+          if (!table(where, p, ['id', 'parent', 'shape', 'size', 'at', 'offset', 'axis', 'tone'])) return;
+          if (typeof p.id !== 'string' || !ID.test(p.id)) bad(`${where}.id`, 'must be a short name');
+          else if (parts.has(p.id)) bad(`${where}.id`, `"${p.id}" is used by another part`);
+          else parts.set(p.id, p);
+          oneOf(`${where}.shape`, p.shape, PART_SHAPES);
+          if (!(isTriple(p.size) && p.size.every((v) => v > 0))) bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
+          for (const f of ['at', 'offset']) if (p[f] !== undefined && !isTriple(p[f])) bad(`${where}.${f}`, 'must be [x, y, z]');
+          oneOf(`${where}.tone`, p.tone, TONES, { optional: true });
+          if (p.parent === undefined) {
+            if (p.axis !== undefined) bad(`${where}.axis`, 'is for a part with a parent: the hinge it turns on');
+          } else oneOf(`${where}.axis`, p.axis, AXES);
+        });
+        const roots = b.parts.filter((p) => isTable(p) && p.parent === undefined);
+        if (roots.length !== 1) bad(`${at}.parts`, `must have exactly one part with no parent (the root), not ${roots.length}`);
+        b.parts.forEach((p, k) => {
+          if (!isTable(p) || p.parent === undefined) return;
+          if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
+          const seen = new Set([p.id]);
+          for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
+            if (seen.has(q.id)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
+            seen.add(q.id);
+          }
+        });
+      }
+      if (list(`${at}.keyframes`, b.keyframes, 2, LIMITS.keyframes)) {
+        let last = -1;
+        b.keyframes.forEach((f, k) => {
+          const where = `${at}.keyframes[${k}]`;
+          if (!table(where, f, ['t', 'caption', 'joints', 'turn', 'move'])) return;
+          if (!(isNum(f.t) && f.t > last && f.t <= LIMITS.seconds)) bad(`${where}.t`, k === 0 ? 'must be 0 or more, in seconds' : `must be after the keyframe before (${last} s) and at most ${LIMITS.seconds} s`);
+          if (k === 0 && f.t !== 0) bad(`${where}.t`, 'must be 0: the first keyframe is the start');
+          if (isNum(f.t)) last = f.t;
+          text(`${where}.caption`, f.caption, LIMITS.line, { optional: true });
+          for (const g of ['turn', 'move']) if (f[g] !== undefined && !isTriple(f[g])) bad(`${where}.${g}`, 'must be [x, y, z]');
+          if (f.joints !== undefined) {
+            if (!isTable(f.joints)) bad(`${where}.joints`, 'must map part ids to hinge angles in degrees');
+            else for (const [id, v] of Object.entries(f.joints)) {
+              if (!parts.has(id) || parts.get(id).parent === undefined) bad(`${where}.joints.${id}`, 'is not a part with a hinge (a part with a parent)');
+              else if (!(isNum(v) && Math.abs(v) <= 1080)) bad(`${where}.joints.${id}`, 'must be an angle in degrees, -1080 to 1080');
+            }
+          }
+        });
+      }
+    }
+
+    if (b.type === 'footage') {
+      oneOf(`${at}.track`, b.track, TRACKS);
+      if (brief && brief.kind !== 'skill') bad(at, 'compares footage of a physical skill: the research brief is not for a skill');
+      if (list(`${at}.references`, b.references, 1, 10)) {
+        b.references.forEach((r, k) => {
+          if (brief && !refIds.has(r)) mismatch(`${at}.references[${k}]`, `"${r}" is not a reference in the research brief${refIds.size ? ` (references: ${[...refIds].join(', ')})` : ''}`);
+        });
+      }
+      if (b.checkpoints !== undefined && list(`${at}.checkpoints`, b.checkpoints, 1, LIMITS.checkpoints)) {
+        b.checkpoints.forEach((c, k) => {
+          if (!table(`${at}.checkpoints[${k}]`, c, ['name', 'what'])) return;
+          text(`${at}.checkpoints[${k}].name`, c.name, LIMITS.short);
+          text(`${at}.checkpoints[${k}].what`, c.what, LIMITS.line);
+        });
+      }
+    }
+
+    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
+    if (b.type === 'scene') {
+      if (!isTable(b.picture) || b.picture.v !== 1) bad(`${at}.picture`, 'must be a picture with "v": 1');
+      else for (const problem of checkWords(b.picture).problems) bad(`${at}.picture`, problem);
+    }
+
+    if (b.type === 'note') {
+      text(`${at}.text`, b.text, LIMITS.note);
+      image(`${at}.image`, b.image);
+    }
+
+    if (b.type === 'code') {
+      oneOf(`${at}.language`, b.language, LANGUAGES);
+      const task = oneOf(`${at}.task`, b.task, CODE_TASKS) ? b.task : null;
+      if (text(`${at}.prompt`, b.prompt, LIMITS.line) && (task === 'modify' || task === 'make')) novel(`${at}.prompt`, b.prompt);
+      text(`${at}.hint`, b.hint, LIMITS.line, { optional: true });
+      const program = (where, v, { empty = false } = {}) => {
+        if (typeof v !== 'string') return bad(where, 'must be Python code, as text');
+        if (!empty && !v.trim()) return bad(where, 'must not be empty');
+        if (v.length > LIMITS.code) bad(where, `must be at most ${LIMITS.code} characters, not ${v.length}`);
+        const lines = v.split('\n').length;
+        if (lines > LIMITS.codeLines) bad(where, `must be at most ${LIMITS.codeLines} lines, not ${lines}`);
+        if (/\binput\s*\(/.test(v)) bad(where, 'uses input(), which cannot work on the page: put the values in the code');
+      };
+      // make may start from an empty editor; the others show code to read, run or change.
+      program(`${at}.code`, b.code, { empty: task === 'make' });
+      if (task === 'modify' || task === 'make') {
+        if (b.solution === undefined) bad(`${at}.solution`, `is needed for ${task}: code that does what the prompt asks; the page marks the student's attempt against what it prints`);
+        else program(`${at}.solution`, b.solution);
+        if (typeof b.solution === 'string' && typeof b.code === 'string' && b.solution.trim() === b.code.trim()) bad(`${at}.solution`, 'is the same as the starting code: there is nothing to change');
+      } else if (task && b.solution !== undefined) bad(`${at}.solution`, `is only for modify and make: a ${task} block is marked against what its own code prints`);
+      // A line number that names a line of the given code.
+      const linesOf = (v) => (typeof v === 'string' ? v.split('\n').length : 0);
+      const lineIn = (where, n, code) => {
+        if (!(Number.isInteger(n) && n >= 1 && n <= linesOf(code))) bad(where, `must be a line of the code, 1 to ${linesOf(code)}`);
+      };
+      if (b.notes !== undefined && list(`${at}.notes`, b.notes, 1, LIMITS.notes)) {
+        const seen = new Set();
+        b.notes.forEach((n, k) => {
+          if (!table(`${at}.notes[${k}]`, n, ['line', 'text'])) return;
+          lineIn(`${at}.notes[${k}].line`, n.line, b.code);
+          text(`${at}.notes[${k}].text`, n.text, LIMITS.step);
+          if (seen.has(n.line)) bad(`${at}.notes[${k}].line`, `has a note already: one note per line`);
+          seen.add(n.line);
+        });
+      }
+      if (b.also !== undefined && list(`${at}.also`, b.also, 1, LIMITS.also)) {
+        const names = new Set();
+        b.also.forEach((a, k) => {
+          const w = `${at}.also[${k}]`;
+          if (!table(w, a, ['language', 'code', 'match', 'differs'])) return;
+          if (text(`${w}.language`, a.language, LIMITS.language)) {
+            const name = a.language.trim().toLowerCase();
+            if (name === 'python') bad(`${w}.language`, 'is Python, which the block already shows');
+            if (names.has(name)) bad(`${w}.language`, `is listed twice`);
+            names.add(name);
+          }
+          if (typeof a.code !== 'string' || !a.code.trim()) bad(`${w}.code`, 'must be the program in that language, as text');
+          else {
+            if (a.code.length > LIMITS.code) bad(`${w}.code`, `must be at most ${LIMITS.code} characters, not ${a.code.length}`);
+            if (linesOf(a.code) > LIMITS.codeLines) bad(`${w}.code`, `must be at most ${LIMITS.codeLines} lines, not ${linesOf(a.code)}`);
+          }
+          if (a.match !== undefined && list(`${w}.match`, a.match, 1, LIMITS.codeLines)) {
+            a.match.forEach((m, j) => {
+              if (!table(`${w}.match[${j}]`, m, ['python', 'line'])) return;
+              lineIn(`${w}.match[${j}].python`, m.python, b.code);
+              lineIn(`${w}.match[${j}].line`, m.line, a.code);
+            });
+          }
+          if (a.differs !== undefined && list(`${w}.differs`, a.differs, 1, LIMITS.notes)) {
+            a.differs.forEach((d, j) => {
+              if (!table(`${w}.differs[${j}]`, d, ['line', 'text'])) return;
+              lineIn(`${w}.differs[${j}].line`, d.line, a.code);
+              text(`${w}.differs[${j}].text`, d.text, LIMITS.step);
+            });
+          }
+        });
+      }
+    }
+  });
+  unit = {};
+
+  return problems;
+}

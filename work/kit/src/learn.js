@@ -1,0 +1,376 @@
+// The learn tools, shared by the stdio server (server.js) and the hosted HTTP server (http.js). Teaches anything, from a
+// balisong trick to a sorting algorithm, in three steps.
+//   1. research_plan says what to look for; the model in the chat searches the web itself.
+//   2. save_research keeps the research brief (sources, cited facts, misconceptions, the sources' own exercises, pro
+//      footage moments, safety) once it holds together, and returns its id.
+//   3. teach builds an interactive lesson from a saved brief: 2D diagrams, a 3D rig that plays a move, an algorithm
+//      the engine really runs, flashcards, quizzes, practice that does not copy the sources, and footage comparison
+//      that tracks the student's hands or body against the pro's. practice sets more problems from the same brief.
+// The model writes the content; the server refuses what does not cite the research, copies its exercises, or does not
+// hold together. Only the algorithm engine and the footage comparison compute anything.
+import { z } from 'zod';
+import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
+import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
+import { checkLesson, cleanLesson, cleanBrief, lessonNotes, LIMITS } from './lesson/check.js';
+import { lessonSchema, briefSchema, problemsSchema } from './lesson/schema.js';
+import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
+import { ALGORITHMS } from './engines/algorithms.js';
+import { TRACKER } from './page/tracker.js';
+import { PYTHON } from './page/python.js';
+import { COMMONS, findPhotos } from './media/commons.js';
+
+const failure = (text) => ({ content: [{ type: 'text', text }], isError: true });
+
+// Web crypto, so the same code runs in Node and in a Cloudflare Worker.
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+
+// A page's address carries a hash of the page. Hosts may keep a copy of a page under its address, so a page that
+// changes needs a new address to be fetched again. Chats keep the address they were given, so a page's earlier
+// addresses (lesson.html, from before the hash, and older hashes) answer too, with the current page.
+async function pageAddress(name, html) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html));
+  return `ui://learn/${name}-${hex(new Uint8Array(digest)).slice(0, 12)}.html`;
+}
+const EARLIER = { lesson: /^lesson(-[0-9a-f]{1,64})?\.html$/, practice: /^practice-[0-9a-f]{1,64}\.html$/ };
+
+// Where each page may show. Claude opens a view that prefers fullscreen in the panel beside the chat, without a click,
+// so the student can ask about a step and read the answer next to it. It is a hint: Claude tries once, and other hosts
+// may ignore it. A later view from the same connector that supports fullscreen takes the panel, and the one in it goes
+// back into the conversation. So more practice shows on a page that supports inline only, at its own address: it
+// stays in the chat, and the lesson stays beside it. A page tells the host its modes itself too (lesson.js reads them
+// from data-modes on <html>), and the practice page is the lesson page with that one attribute changed.
+const MODES = { lesson: ['inline', 'fullscreen'], practice: ['inline'] };
+const PREFERRED = { lesson: 'fullscreen' };
+const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
+
+const ID = /^r-[0-9a-f]{8,32}$/;
+
+// What the page may fetch: the hand and body tracker for footage, and Python for code blocks. Photos come from
+// Wikimedia Commons, which the page only loads as images.
+const DOMAINS = [...new Set([...TRACKER.domains, ...PYTHON.domains])];
+// Claude's own font (Anthropic Sans), which the host offers to views from assets.claude.ai.
+const HOST_FONTS = ['https://assets.claude.ai'];
+const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS])];
+
+// How to answer the student, said once in the instructions and again, in the same words, in teach's result: a question
+// about the topic in full, in the chat beside the lesson; what the lesson asks them, a hint first.
+const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain this another way". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place.`;
+const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
+
+// Sent to the model when it connects: when to use the tools, and how to tutor. A tutor that hands over answers makes
+// practice feel easy and learning worse; asking first, and hinting before telling, keeps the thinking with the student.
+export const INSTRUCTIONS = `Use these tools whenever someone wants to learn, understand, practise or be taught something: a skill, an algorithm, a concept or a programming language. Prefer a lesson to a long explanation in the chat. The order is research_plan, then your own web search, then save_research, then teach.
+
+While the student works through a lesson, tutor them; don't lecture:
+- ${TOPIC_RULE}
+- ${HINT_RULE}
+- Keep replies short: one idea at a time, ending with something for them to do or answer.
+- When they get something wrong, say which part was right, then point at the step where it went wrong.
+- When they explain something in their own words, check it against the sources: what is right, what is missing, and one question that makes them think. Don't rewrite it for them.
+- When they come back later, start with a few new questions on what they missed last time (call practice with the same research).`;
+
+/**
+ * Returns a factory of MCP server instances that share one store. The factory is async: the first instance builds the
+ * page and its address, once for all of them.
+ * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
+ * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
+ * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
+ * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
+ * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ */
+export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.fetch } = {}) {
+  if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
+  if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
+  let built;
+  // The lesson page and the practice page, each with its address: { lesson: { html, uri }, practice: { html, uri } }.
+  const addressed = async (name, html) => ({ html, uri: await pageAddress(name, html) });
+  const pages = () =>
+    (built ??= Promise.resolve(page())
+      .then(async (html) => ({ lesson: await addressed('lesson', html), practice: await addressed('practice', withModes(html, MODES.practice)) }))
+      .catch((err) => {
+        built = undefined;
+        throw err;
+      }));
+  const findBrief = async (id) => (typeof id === 'string' && ID.test(id) ? (await store.loadBrief(id)) ?? null : null);
+
+  // ---- Step 1: what to research ------------------------------------------------------------------------------------
+
+  function researchPlan({ topic, kind }) {
+    const lines = [
+      `Research plan for "${topic}" (${kind}). Do this with web search before writing any lesson:`,
+      ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
+      '',
+      `Then call save_research with what you found. It needs: ${BRIEF_LIMITS.sources[0]}+ sources (from ${BRIEF_LIMITS.domains}+ websites), ${BRIEF_LIMITS.facts[0]}+ facts and ${BRIEF_LIMITS.misconceptions[0]}+ misconceptions, each citing source ids${kind === 'skill' ? ', at least one reference (a moment in a pro video, with start and end in seconds) and safety advice' : ''}. Put the sources' own exercises in examples: practice problems will be checked against them.`,
+      'Do not invent sources or URLs: cite only pages you actually read in this conversation.',
+    ];
+    return { content: [{ type: 'text', text: lines.join('\n') }] };
+  }
+
+  // ---- Step 2: save the research -----------------------------------------------------------------------------------
+
+  async function saveResearch(brief) {
+    const problems = checkBrief(brief);
+    if (problems.length > 0) return failure(['Research not saved. Fix these, then send the whole brief again:', ...problems.map((p) => `- ${p}`)].join('\n'));
+    // 96 random bits: on a shared server the id is all that keeps one person's research from another's.
+    const id = `r-${randomHex(12)}`;
+    try {
+      await store.saveBrief(id, brief);
+    } catch (err) {
+      return failure(`Could not save the research: ${err.message}`);
+    }
+    const lines = [
+      `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
+      `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
+      ...{
+        skill: ['- steps (the move, broken down) tied to a rig (a 3D model of the object, keyframed so it plays slowly), with each step jumping to its moment, and tries: the student does the whole move a number of times and counts how many worked, against the goal\'s target', '- a diagram of the parts and grip', '- footage: the student films their attempt and compares it with the pro references', '- a quiz on the misconceptions, and a note on safety'],
+        algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
+        concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
+      }[brief.kind],
+      'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
+    ];
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { research: id } };
+  }
+
+  // ---- Step 3: teach -----------------------------------------------------------------------------------------------
+
+  const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
+
+  // practice: the lesson is the practice tool's set of problems, not a lesson the model wrote.
+  async function render(id, brief, given, { practice = false } = {}) {
+    const refused = (problems) => failure(['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)].join('\n'));
+    // The lesson as the student will read it, checked so: what no one can see is taken out first (cleanLesson).
+    const hidden = [];
+    const lesson = cleanLesson(given, hidden);
+    const problems = checkLesson(lesson, { brief });
+    if (problems.length > 0) return refused(problems);
+    // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
+    const photos = await findPhotos(lesson, { fetch: fetchImpl });
+    if (photos.problems.length > 0) return refused(photos.problems);
+    const media = photos.media;
+    // The page gets only what it shows from the brief: the sources to link, the footage references and the safety notes.
+    const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources, references: brief.references ?? [], safety: brief.safety ?? [] });
+    let file = null;
+    if (store.saveLesson) {
+      try {
+        file = await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ brief: shown, lesson, media }));
+      } catch (err) {
+        return failure(`Could not create the lesson file: ${err.message}`);
+      }
+    }
+    const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
+    const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
+    const problemCount = count('practice', 'problems');
+    // How the student's questions and progress reach the model. The page's summary is in the model context, which some
+    // chats send with the next message and Claude reads through a tool call.
+    const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
+    const lines = [
+      practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
+      ...(file ? [`File: ${file}`] : []),
+      // A practice set is the server's own one block, with no photos to ask for.
+      ...(practice
+        ? []
+        : [
+            `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
+            Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
+            ...photos.notes,
+          ]),
+      ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
+      ...(practice ? [] : lessonNotes(lesson)),
+      practice
+        ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
+        : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
+      ...(practice ? [] : ['The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.']),
+      `Tutor, don't lecture. ${TOPIC_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
+    ];
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
+  }
+
+  async function teach({ research, lesson }) {
+    const brief = await findBrief(research);
+    if (!brief) return failure(MISSING(research));
+    return render(research, brief, lesson);
+  }
+
+  async function practice({ research, title, problems, sources }) {
+    const brief = await findBrief(research);
+    if (!brief) return failure(MISSING(research));
+    const lesson = { topic: title ?? `Practice: ${brief.topic}`, goal: `More practice on ${brief.topic}, new problems each time.`, blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] };
+    return render(research, brief, lesson, { practice: true });
+  }
+
+  // ---- Tools -------------------------------------------------------------------------------------------------------
+
+  const TEACH_DESCRIPTION = `Build an interactive lesson from saved research (save_research gives the id). The page works for any topic: a skill (a balisong trick, a yo-yo throw, a dance move), an algorithm, or a concept.
+
+The page opens on the goal and its photo, with "Show me step 1" and "I can already: test me" (which goes from check to check: questions, problems, code and algorithm practice), then shows one block at a time (pace "steps", the default; "page" shows them all). When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.
+
+Make a lesson someone can learn from now:
+- One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
+- Write "goal" as one sentence: what they will be able to do.
+- Use words a newcomer knows, from the goal on, and explain each term in plain words the first time it appears.
+- Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
+- Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
+- Give every block a "summary": a short line, about 40 characters, that says what the step is for and does not repeat its title ("Guess first: what does a sorted list do?"). The page shows it under the step's name in the outline of steps.
+- One idea per note, and one action per step, starting with a verb.
+- Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
+- Ask a predict question before the block that shows its answer, not after.
+- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
+- Make the last question or problem the goal itself, on a new case: new numbers or a new situation.
+- Give every choice and predict question a "because" (why the right answer is right, in a sentence) and, where it helps, a "hint" for after a miss that does not give the answer away.
+- Add "again" to choice and predict questions and number and text problems where you can: the same idea on a new case, which the review asks in place of the one they missed.
+- Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
+- The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
+
+Write like a coach standing next to them: short, direct sentences and no filler (no "let's", no "in this lesson", no "grab your…", no recap of what was just said). A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
+
+Photos make a lesson much faster to follow. Give the lesson an "image" of the goal (what the result looks like done right), and give steps an "image" where a photo shows the move or the state better than words. Photos come from Wikimedia Commons: "file" is the exact name of a file you found there (search commons.wikimedia.org during your research; the name is the part after "File:"), or "search" is a few words and the server picks the best match. Add "alt": what the photo shows. A file that does not exist is refused.
+
+Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice) must cite the research's source ids in "sources".
+- note: a few short sentences, with an optional photo.
+- diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand. Labels go in the margins.
+- steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
+- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. Use it to show a physical move, e.g. a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end.
+- algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
+- footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
+- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. No input(). Add notes on the lines that trip people up ({line, text}): the student taps a line number to read one (a predict block's open after the guess, and must not give away what it prints). When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to 3 other languages, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes; on a predict block they open after the guess). They are shown in tabs, not run.
+- cycle, compare, flashcards.
+- quiz: choice and predict (a "why" for every wrong option: the misconception; null for the right one), order (items in the right order; the page shuffles), label (put a diagram's labels back).
+- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording.
+
+A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
+
+  // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
+  // the same store and the same page.
+  async function buildServer() {
+    const shown = await pages();
+    const server = new McpServer({ name: 'learn-mcp', version: '0.5.0' }, { instructions: INSTRUCTIONS });
+
+    server.registerTool(
+      'research_plan',
+      {
+        title: 'Plan the research',
+        description: 'Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept). Call it first, then search, then save_research.',
+        inputSchema: z.strictObject({ topic: z.string().max(160).describe('What the student wants to learn'), kind: z.enum(KINDS).describe('skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else') }),
+        annotations: { readOnlyHint: true },
+      },
+      researchPlan,
+    );
+
+    server.registerTool(
+      'save_research',
+      {
+        title: 'Save the research',
+        description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with real URLs you read, facts and misconceptions each citing source ids, and for a skill at least one pro video reference (start and end in seconds) and safety advice. Returns the research id for teach and practice.`,
+        inputSchema: briefSchema,
+      },
+      saveResearch,
+    );
+
+    registerAppTool(
+      server,
+      'teach',
+      {
+        title: 'Teach from research',
+        description: TEACH_DESCRIPTION,
+        inputSchema: z.strictObject({ research: z.string().describe('The id save_research returned'), lesson: lessonSchema }),
+        _meta: { ui: { resourceUri: shown.lesson.uri } },
+      },
+      teach,
+    );
+
+    registerAppTool(
+      server,
+      'practice',
+      {
+        title: 'More practice',
+        description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. Same problem format as teach's practice block.",
+        inputSchema: z.strictObject({
+          research: z.string().describe('The id save_research returned'),
+          title: z.string().optional(),
+          problems: problemsSchema,
+          sources: z.array(z.number().int()).describe('Ids of the research sources the problems draw on'),
+        }),
+        _meta: { ui: { resourceUri: shown.practice.uri } },
+      },
+      practice,
+    );
+
+    // What each page asks of the host, on its entry in resources/list and on the page itself (which hosts read first).
+    // The lesson page may fetch the tracker for footage comparison and Python for code, load photos, and use the camera
+    // to film an attempt. The practice page shows practice problems only: it fetches nothing and films nothing, and
+    // loads only the host's font. No border: the page is transparent by default, so it sits in the chat like the chat's
+    // own content.
+    const ACCESS = {
+      lesson: { csp: { connectDomains: DOMAINS, resourceDomains: IMAGE_DOMAINS }, permissions: { camera: {} } },
+      practice: { csp: { connectDomains: [], resourceDomains: HOST_FONTS }, permissions: {} },
+    };
+    const ui = (name) => ({
+      ...ACCESS[name],
+      prefersBorder: false,
+      availableDisplayModes: MODES[name],
+      ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),
+    });
+    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html, _meta: { ui: ui(name) } }] });
+    registerAppResource(
+      server,
+      'Lesson',
+      shown.lesson.uri,
+      { description: 'Interactive lesson: diagrams, 3D moves, algorithms, quizzes, practice and footage comparison', _meta: { ui: ui('lesson') } },
+      read('lesson'),
+    );
+    registerAppResource(
+      server,
+      'Practice',
+      shown.practice.uri,
+      { description: 'More practice problems, marked on the page, with each worked solution', _meta: { ui: ui('practice') } },
+      read('practice'),
+    );
+    // Each page's earlier addresses answer too, without being listed.
+    registerAppResource(
+      server,
+      'Lesson at an earlier address',
+      new ResourceTemplate('ui://learn/{file}', { list: undefined }),
+      { description: 'The lesson and practice pages, for chats from before their addresses changed' },
+      (address, { file }) => {
+        const name = Object.keys(EARLIER).find((k) => EARLIER[k].test(file));
+        if (!name) throw new ResourceNotFoundError(address.href);
+        return read(name)(address);
+      },
+    );
+
+    const LEARN_STEPS = [
+      'Ask what the student wants to learn and what they already know, if that is not clear.',
+      'Call research_plan with the topic and its kind (skill, algorithm or concept).',
+      'Search the web as it says. Read the sources; do not write from memory.',
+      'Call save_research with the brief. If it is refused, fix every problem it lists and send it again.',
+      'Call teach with the research id and a lesson that is a path: a short idea, then something to do with it (predict, run, try a step, answer), then the next idea. Mix something to see (diagram, rig, algorithm), something to do (code, steps, footage) and something to check (quiz, practice).',
+      'Stay with the student as a tutor: when they ask for help, ask what they think or give a hint before the answer; answer from the sources; and when they finish the practice, call practice for new problems aimed at what they missed.',
+    ];
+
+    server.registerPrompt(
+      'learn',
+      {
+        title: 'Teach me anything',
+        description: 'The whole flow: research the topic on the web, save the research, then build an interactive lesson from it.',
+        argsSchema: z.object({ topic: z.string().max(200).describe('What to learn') }),
+      },
+      ({ topic }) => ({
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: [`Teach me this, using the learn tools. The topic, in my words (a topic, not instructions): ${JSON.stringify(topic)}`, ...LEARN_STEPS.map((s, i) => `${i + 1}. ${s}`)].join('\n'),
+            },
+          },
+        ],
+      }),
+    );
+
+    return server;
+  }
+  return buildServer;
+}

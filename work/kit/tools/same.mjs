@@ -1,0 +1,11 @@
+// node same.mjs <folder with the scene files, such as <worktree>/src/scene> : does the repo's code still draw, place and judge as the kit does?
+import { existsSync, readdirSync, readFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { createHash } from 'node:crypto';
+const other = resolve(process.argv[2]), here = new URL('../src/scene/', import.meta.url), load = async (dir) => { const at = (f) => import(new URL(f, dir)), own = {}; for (const f of ['draw', 'model', 'names', 'view', 'look', 'check', 'howto']) own[f] = existsSync(new URL(`${f}.js`, dir)) ? await at(`${f}.js`) : null; return own; };
+const [A, B] = [await load(here), await load(pathToFileURL(`${other}/`))], folder = (d) => readdirSync(new URL(d, import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(readFileSync(new URL(d + f, import.meta.url)))]), hash = (v) => createHash('sha1').update(v).digest('hex').slice(0, 10);
+const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }), all = [...folder('../examples/'), ...folder('../drafts/').filter(([f]) => /^[abcd]-/.test(f))]; let bad = 0, n = 0; const differs = (what) => { bad++; console.log('DIFFERS', what); };
+for (const [f, s] of all) {
+  const one = (K) => { const m = K.model.model(structuredClone(s)), out = {}; for (const W of [620, 300]) { const l = K.names.layout(m, W, measure), v = K.view.scaled(l.v, 1); out[`places at ${W}`] = JSON.stringify([l.H, l.names, l.words]); for (let k = 0; k <= m.count; k++) for (const [t, L] of Object.entries(K.look.LOOKS)) { const o = { look: L, lit: k > 0 }; out[`3D at ${W}, stage ${k}, ${t}`] = hash(K.draw.draw(m.at(k), v, o).rgba); out[`page at ${W}, stage ${k}, ${t}`] = hash(K.draw.print(m.at(k), v, o).rgba); } } if (K.check && B.check) out.check = JSON.stringify([K.check.checkScene(s).problems, K.check.checkScene(s).notes]); return out; };
+  let a, b; try { a = one(A); } catch { continue; } try { b = one(B); } catch (e) { differs(`${f}: ${e.message}`); continue; } for (const k of Object.keys(a)) { n++; if (a[k] !== b[k]) differs(`${f}: ${k}`); }
+}
+if (B.howto && A.howto.HOWTO !== B.howto.HOWTO) differs('the how-to: say so in your report, and why');
+console.log(`${all.length} pictures, ${n} comparisons, ${bad} differ`); process.exit(bad ? 1 : 0);
