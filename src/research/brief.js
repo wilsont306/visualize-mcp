@@ -8,9 +8,10 @@
 
 export const KINDS = ['skill', 'algorithm', 'concept'];
 export const SOURCE_TYPES = ['video', 'article', 'docs', 'paper', 'book', 'forum', 'course'];
-// What the student gave: it has no address, only a place in it ("page 3").
+// What the student gave: it has no address, only a place in it ("page 3"). Lecture notes a search found have one, and are
+// a page on the web like any other.
 export const OWN_TYPES = ['notes', 'slides', 'chapter', 'worksheet', 'file'];
-export const isOwn = (source) => OWN_TYPES.includes(source?.type);
+export const isOwn = (source) => OWN_TYPES.includes(source?.type) && !source.url;
 // Its name, after "Your" on the page and "their" for the model: "notes, page 3". A place that starts with the word for it
 // has it once: "slides 4 to 6", "slide 9".
 export function ownName(type, parts) {
@@ -135,11 +136,11 @@ export function checkBrief(brief) {
       if (isOwn(s)) {
         own.add(s.id);
         text(`${at}.part`, s.part, L.part);
-        if (s.url) bad(`${at}.url`, `must be left out: "${s.type}" is what the student gave you. A page on the web is one of ${SOURCE_TYPES.join(', ')}`);
         return;
       }
-      if (s.part) bad(`${at}.part`, `must be left out: it is for what the student gave you (${OWN_TYPES.join(', ')})`);
-      if (!SOURCE_TYPES.includes(s.type)) bad(`${at}.type`, `must be one of ${[...SOURCE_TYPES, ...OWN_TYPES].join(', ')}`);
+      if (OWN_TYPES.includes(s.type)) bad(`${at}.type`, `"${s.type}" is only for what the student gave you, and goes without a url. A page you found is one of ${SOURCE_TYPES.join(', ')}`);
+      else if (!SOURCE_TYPES.includes(s.type)) bad(`${at}.type`, `must be one of ${SOURCE_TYPES.join(', ')}`);
+      else if (s.part) bad(`${at}.part`, `must be left out: it is for what the student gave you (${OWN_TYPES.join(', ')})`);
       const d = typeof s.url === 'string' && /^https?:\/\//.test(s.url) ? domainOf(s.url) : null;
       if (!d) bad(`${at}.url`, 'must be the full http(s) address of the page');
       else domains.add(d);

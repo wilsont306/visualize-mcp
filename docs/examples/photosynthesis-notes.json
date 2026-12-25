@@ -155,7 +155,7 @@
   "lesson": {
     "topic": "Photosynthesis: the two stages",
     "level": "beginner",
-    "goal": "Say for each stage of photosynthesis where it happens, what goes in and what comes out, and what stops when one thing runs out.",
+    "goal": "Explain where each stage of photosynthesis happens, what goes in, what comes out and what stops it.",
     "keyPoints": [
       "Light reactions, in the thylakoids: light and water go in. Oxygen, ATP and NADPH come out.",
       "Calvin cycle, in the stroma: CO₂, ATP and NADPH go in. Sugar comes out, and ADP and NADP⁺ go back.",
@@ -181,7 +181,7 @@
         "type": "quiz",
         "id": "mark",
         "title": "Where does the oxygen come from?",
-        "summary": "Guess first, then see how it was found out.",
+        "summary": "Guess first, then see how we know.",
         "questions": [
           {
             "kind": "predict",

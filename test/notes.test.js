@@ -103,13 +103,17 @@ test('a part of theirs says where in it and has no address; a web page has an ad
   const [own, web] = [LEAF.research.sources.findIndex(isOwn), LEAF.research.sources.findIndex((s) => !isOwn(s))];
   const says = (i, change) => checked(LEAF.research, (b) => change(b.sources[i]));
   for (const change of [(s) => delete s.part, (s) => (s.part = ' ')]) assert.deepEqual(says(own, change), [`sources[${own}].part: must be some text`]);
-  // A web page can't pass for the student's by its type.
-  assert.deepEqual(says(own, (s) => (s.url = 'https://example.com/leaf')), [`sources[${own}].url: must be left out: "notes" is what the student gave you. A page on the web is one of ${SOURCE_TYPES.join(', ')}`]);
+  // A page a search found, such as a course's lecture notes, can't pass for the student's by its type: what is wrong is the
+  // type, said once, not the address.
+  const found = `sources[${web}].type: "notes" is only for what the student gave you, and goes without a url. A page you found is one of ${SOURCE_TYPES.join(', ')}`;
+  assert.deepEqual(says(web, (s) => (s.type = 'notes')), [found]);
+  assert.deepEqual(says(web, (s) => Object.assign(s, { type: 'notes', part: 'page 3' })), [found]);
+  assert.deepEqual(checked(QUICK.research, (b) => (b.sources[0].type = 'slides')), [found.replace(`sources[${web}]`, 'sources[0]').replace('"notes"', '"slides"')], 'nor count as theirs');
   assert.deepEqual(says(web, (s) => (s.part = 'page 80')), [`sources[${web}].part: must be left out: it is for what the student gave you (${OWN_TYPES.join(', ')})`]);
   assert.deepEqual(says(own, (s) => (s.url = '')), [], 'an empty one is left out');
   assert.deepEqual(says(web, (s) => (s.part = '')), []);
   for (const type of OWN_TYPES) assert.deepEqual(says(own, (s) => (s.type = type)), [], type);
-  assert.deepEqual(says(web, (s) => (s.type = 'handout')), [`sources[${web}].type: must be one of ${[...SOURCE_TYPES, ...OWN_TYPES].join(', ')}`]);
+  assert.deepEqual(says(web, (s) => (s.type = 'handout')), [`sources[${web}].type: must be one of ${SOURCE_TYPES.join(', ')}`]);
 });
 
 test('what their material gets wrong is put right by a web page: each correction cites both', () => {
