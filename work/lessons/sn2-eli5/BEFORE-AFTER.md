@@ -1,6 +1,6 @@
 # How an SN2 reaction works. Before and after
 
-Only what teaches was written again. Questions, choices, numbers and sources are as they were. 35 texts: 1242 words before, 1241 after. The texts that are not listed stayed.
+Only what teaches was written again. Questions, choices, numbers and sources are as they were. 35 texts: 1242 words before, 1243 after. The texts that are not listed stayed.
 
 **`image.caption`**
 - Before: Keep this umbrella in mind. A molecule is about to do the same.
@@ -140,4 +140,4 @@ Only what teaches was written again. Questions, choices, numbers and sources are
 
 **`[6:both].text`**
 - Before: Middle and right are one and the same molecule, the S hand. The one at the left was the R hand. (The letters are worked out anew each time. That the molecule turns over is the rule.) Chemists do use azide for such swaps, but leave it on paper: small azides can explode. Your own cells use SN2 too, at an open carbon: one of their enzymes hands CH₃ groups to RNA this way.
-- After: Middle and right are the same glove, S, from two sides. The one at the left was R. (The letters are worked out anew each time. The rule is the flip.) The newcomer, N₃⁻, is azide. Chemists do use it for such swaps, but leave it on paper: small azides can explode. Your cells use SN2 too, at an open carbon: an enzyme, a tiny tool, hands CH₃ groups to RNA, a copy of a gene.
+- After: Middle and right are the same glove, S, from two sides. The one at the left was R. (The letters are worked out anew each time. The rule is that the molecule flips.) The newcomer, N₃⁻, is azide. Chemists do use it for such swaps, but leave it on paper: small azides can explode. Your cells use SN2 too, at an open carbon: an enzyme, a tiny tool, hands CH₃ groups to RNA, a copy of a gene.
