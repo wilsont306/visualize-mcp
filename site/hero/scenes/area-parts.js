@@ -9,7 +9,7 @@ const INK = 0x1f2f57, WHITE = 0xffffff, PAGE = 0xfbfcfe, P = {
   over: 0xf3cd92, overSide: 0xffc885, overInk: 0x74480f, ruler: 0xf6f8fd, rulerSide: 0xd3def2, yellow: 0xffd23f, yellowSide: 0xe5a51e,
   grey: .14, squares: .13,              // how black the slices are printed, and how heavy the squares on them
 };
-const NEAR = 122;                       // from how many pixels to a unit the small print shows, and what is said of the whole curve no longer does
+const NEAR = 122, CLOSE = 210;          // NEAR: from how many pixels to a unit the small print shows, and what is said of the whole curve no longer does; CLOSE: from how many the 1 of the upright axis goes as well, since one would only see half of it
 const shape = (outer, holes = []) => ({ outer: area(outer) > 0 ? outer : outer.slice().reverse(), holes }), box = ([x0, z0], [x1, z1]) => shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
 const along = (a, b, n, f) => Array.from({ length: n + 1 }, (_, i) => f(mix(a, b, i / n)));
 // What is left of an outline where `f` is above 0
@@ -118,9 +118,9 @@ export function* parts(phone) {
     for (let i = 0; i <= 12; i++) mark([[X + i * U / 4, Z], [X + i * U / 4, Z + (i % 4 ? .07 : .14)]], [INK, .7, i % 4 ? .7 : 1.1]); for (let i = 0; i <= 8; i++) mark([[X, Z - i * U / 4], [X - (i % 4 ? .07 : .14), Z - i * U / 4]], [INK, .7, i % 4 ? .7 : 1.1]);
     const arrow = (x, z, dx, dz) => p.sheet(shape([[x + dx * .2, z + dz * .2], [x - dz * .075, z + dx * .075], [x + dx * .04, z + dz * .04], [x + dz * .075, z - dx * .075]].map(([a, b]) => up(a, b, AXIS))), { y: AXIS + .01, t: .05, top: INK, ink: 1 });
     arrow(X + RIGHT, Z, 1, 0); arrow(X, Z - HIGH, 0, -1);
-    [0, 1, 2, 3].forEach((n) => type(p, `${n}`, X + n * U, Z + wide + .37, .37, .5)); [1, 2].forEach((n) => type(p, `${n}`, X - wide - .2, Z - n * U + .12, .37, .5)); type(p, 'x', X + RIGHT + .02, Z + wide + .28, .42, .5); type(p, 'y', X - .32, Z - HIGH, .42, .5);
-    const says = pile(); type(says, 'y = ½x²(3 − x)', X + (phone ? .15 : .13) * U, Z - (phone ? 2.16 : 1.98) * U, phone ? .37 : .42);
-    yield thing('axis', p); yield thing('axis', says, { upto: NEAR, bare: true });
+    [0, 1, 2, 3].forEach((n) => type(p, `${n}`, X + n * U, Z + wide + .37, .37, .5)); type(p, 'x', X + RIGHT + .02, Z + wide + .28, .42, .5);
+    const one = pile(), says = pile(); [one, says].forEach((to, i) => type(to, `${i + 1}`, X - wide - .2, Z - (i + 1) * U + .12, .37, .5)); type(says, 'y', X - .32, Z - HIGH, .42, .5); type(says, 'y = ½x²(3 − x)', X + (phone ? .15 : .13) * U, Z - (phone ? 2.16 : 1.98) * U, phone ? .37 : .42);
+    yield thing('axis', p); yield thing('axis', one, { upto: CLOSE, bare: true }); yield thing('axis', says, { upto: NEAR, bare: true });
   }
 
   /* ---- The tray: it holds as much as the wall along the curve does. In it the same slices, each made as wide as the tray; what is missing is left open. ---- */
