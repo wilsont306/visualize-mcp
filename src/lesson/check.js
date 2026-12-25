@@ -151,7 +151,10 @@ export function lessonNotes(lesson) {
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
   // An order is the same answer when its items are, and names to put back when the parts are.
   const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : q.items ? q.items.join('\n') : q.targets ? [q.diagram, ...q.targets.toSorted()].join('\n') : `${q.answer}`);
-  const repeats = (q) => (q.accept || (q.answer !== undefined && !q.options) ? sameText(right(q.again), right(q)) : right(q.again) === right(q));
+  const repeats = (q) => {
+    const [now, then] = [right(q), right(q.again)];
+    return now === then || (Boolean(q.accept) && (alike(letters(then), letters(now)) || (/\d/.test(now) && /\d/.test(then))) && sameText(then, now)); // with a number each, they may be a time: "18:00", "6 pm"
+  };
   const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
   if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
   if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
@@ -179,18 +182,23 @@ const says = (text, q) => {
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
 
+// What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
+// one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
+const isNumber = (l) => /^[^\p{L}]*\d/u.test(l.text);
+const isMark = (l) => /^\s*[a-zα-ω][\d'′]*\s*$/iu.test(l.text);
 // The names in a question's drawing that say its right answer, as { on, text, sure }: those it does not hide, but for
-// one that stands among the names of wrong options, where the student still has to choose. sure: a word, or on a part
-// that is lit up; not a number on another part, which may be one of several, and not a lit part's name inside a longer
-// answer ("The retina at the back"). labels: the drawing's.
+// one that stands among the names of wrong options, where the student still has to choose. sure: a name no other in the
+// drawing could stand in for, since it is the only one lit up, or, where the answer is typed, the only one there is; not
+// a number or a letter, and not a lit part's name inside a longer answer ("The retina at the back"). labels: the drawing's.
 function givenAway(q, labels) {
   const seen = labelsOf(q, labels);
   const lit = (l) => Boolean(q.highlight?.includes?.(l.on));
   const [right, wrong] = answersOf(q);
   const inside = (l) => lit(l) && (q.options ?? q.accept) && right.some((a) => holds(a, l.text)) && !seen.some((other) => lit(other) && wrong.some((a) => holds(a, other.text)));
+  const alone = (l) => !seen.some((other) => !isNumber(other) && !reads(other, right) && (lit(other) || !lit(l)));
   return seen.flatMap((l) => {
     const said = reads(l, right) && !seen.some((other) => reads(other, wrong) && (lit(other) || !lit(l)));
-    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && (lit(l) || !/\d/.test(l.text)) }] : [];
+    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && !isNumber(l) && !isMark(l) && (Boolean(q.options) || alone(l)) }] : [];
   });
 }
 // The labels of a question's drawing that name its wrong options and can be read.
@@ -284,6 +292,7 @@ export function cleanText(text) {
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
+    if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
     return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));

@@ -7,7 +7,9 @@
 //   there has said what it is. English only.
 // - a noun for a deed ("the rotation of the coil"), which hides who does what. English only.
 // It would rather miss one than name a sentence that is fine: each line asks the model to write something again. Server
-// only: the page does not load this, nor the list of everyday words.
+// only: the page does not load this, nor the list of everyday words. It runs at every teach call, and a hosted server has a
+// few milliseconds for one (README, "On Cloudflare Workers"): each word is looked at once, and the dearer patterns only read
+// the few words and sentences that can be something.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { clip, quoted } from '../page/asks.js';
 import { EVERYDAY } from './everyday.js';
@@ -42,10 +44,9 @@ export function everyday(w, deeper = true) {
   return false;
 }
 
-// One key for the forms of a word: merge, merges, merged, merging.
+// One key for the forms of a word (in lower case): merge, merges, merged, merging.
 const stem = (word) =>
   word
-    .toLowerCase()
     .replace(/ies$/, 'y')
     .replace(/(s|x|z|ch|sh)es$/, '$1')
     .replace(/([^su])s$/, '$1')
@@ -57,26 +58,66 @@ const stem = (word) =>
 
 // The text as it is read aloud: a piece of code, or a row of numbers with their signs, is one word.
 const plainly = (text) => text.replace(/`[^`\n]+`/g, 'x').replace(/\d[\d.,]*(?:[\s+\-−–×·*/=]+\d[\d.,]*)+/g, '1');
+// A sentence ends at a stop with a space and a capital after it, or at a stop that is never anything else: the danda of
+// Hindi and Bengali, the Urdu full stop, the Arabic question mark, those of Armenian, Burmese, Khmer and Ethiopic, and the
+// wide ones of Chinese and Japanese, which no space follows.
+const STOPS = '।॥۔؟։။។៕።。！？';
+const ENDS = new RegExp(`\\n+|(?<=[.!?…]["”’')\\]]?)\\s+(?=["“‘'([]?[\\p{Lu}\\p{Lo}\\p{N}\`])|(?<=[${STOPS}]["”’')\\]」』）]?)(?![${STOPS}"”’')\\]」』）])\\s*`, 'u');
 const sentencesOf = (text) =>
   text
-    .split(/\n+|(?<=[.!?…]["”’')\]]?)\s+(?=["“‘'([]?[\p{Lu}\p{Lo}\p{N}`])/u)
+    .split(ENDS)
     .map((s) => s.trim())
     .filter(Boolean);
+const PARTS = /[;:؛]\s|[；：፤]|\s[–—]\s|—/;
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[’'.,-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
-// The words of the longest stretch of a sentence, where they make one to stop at: more than LONG, and not all short ones,
-// as where a language writes each syllable by itself (Vietnamese). Else 0.
-function stretch(sentence) {
-  const words = plainly(sentence).split(/[;:]\s|\s[–—]\s|—/).map((part) => part.match(WORD) ?? []);
+const LETTERS = LONG * 4; // the least a stretch to stop at has
+// The words of the longest stretch of a sentence (as it is read aloud), where they make one to stop at: more than LONG, and
+// not all short ones, as where a language writes each syllable by itself (Vietnamese). Else 0.
+function stretch(s) {
+  if (s.length < LETTERS + LONG) return 0; // too few, with what stands between them
+  const words = s.split(PARTS).map((part) => part.match(WORD) ?? []);
   const longest = words.reduce((a, b) => (b.length > a.length ? b : a), []);
-  return longest.length > LONG && longest.join('').length > LONG * 4 ? longest.length : 0;
+  return longest.length > LONG && longest.join('').length > LETTERS ? longest.length : 0;
 }
 
 // ---- Words of the course ----------------------------------------------------------------------------------------
 
-const LETTERS = /\p{L}[\p{L}\p{M}]*(?:[’']\p{L}+)?/gu;
-// The words of a text one by one, each with where it stands. A word's 's is not part of it; "don't" is no word here.
-const wordsOf = (text) =>
-  [...text.matchAll(LETTERS)].map((m) => ({ word: m[0].replace(/[’']s$/, ''), at: m.index, end: m.index + m[0].length })).filter(({ word }) => !/[’']/.test(word));
+// A word in an English text. Its 's is not part of it; "don't" is no word here.
+const ENGLISH = /[a-zA-ZÀ-ɏ]+(?:[’'][a-zA-Z]+)?/g;
+const COMMON = new Set(['the', 'of', 'and', 'is', 'are', 'it', 'you', 'to', 'that']);
+const NOTHING = { key: null, common: false, deed: false };
+const FREQUENT = { ...NOTHING, common: true };
+// What there is to know of a word: key, which its forms share, or null for one on the list of everyday words.
+function about(whole) {
+  const word = whole.replace(/[’']s$/, '');
+  if (/[’']/.test(word)) return NOTHING;
+  const w = word.toLowerCase();
+  if (COMMON.has(w)) return FREQUENT;
+  const deed = isDeed(w);
+  if (!deed && EVERYDAY.has(w)) return NOTHING;
+  return { word, key: stem(w), common: false, deed, small: word[0] === w[0] };
+}
+// What stands in a text: words, those not on the list, each as about() says, with its place among all; deed, whether one of
+// them is a noun for a deed; and how many words it has, how many of them are among the commonest, and how many letters.
+// known: what about() said of each word met so far, so that it is asked once.
+function read(text, known) {
+  const all = text.match(ENGLISH) ?? [];
+  const found = { words: [], deed: false, count: all.length, common: 0, letters: 0 };
+  for (let place = 0; place < all.length; place++) {
+    let it = known.get(all[place]);
+    if (it === undefined) known.set(all[place], (it = LISTED.get(all[place]) ?? about(all[place])));
+    found.letters += all[place].length;
+    if (it.common) found.common++;
+    if (it.deed) found.deed = true;
+    if (it.key !== null) found.words.push({ ...it, place });
+  }
+  return found;
+}
+// Where such a word stands in its text.
+function standing(text, { word, place }) {
+  let k = 0;
+  for (const { index } of text.matchAll(ENGLISH)) if (k++ === place) return { at: index, end: index + word.length };
+}
 
 // A sentence that gives a name...
 const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands?\s+for|short\s+for|words?|terms?|labell?ed|says?)\b/i;
@@ -84,15 +125,15 @@ const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands
 // one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)", "and you have an arpeggio"). A name
 // may have up to three words ("it keeps turning round: alternating current")...
 const SAID = [
-  [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/iu],
+  [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/i],
   [/,\s+(?:or\s+)?(?:(?:an?|the|its|their)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
-  [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*[,.;:)]/u],
-  [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:\p{L}+\s+){0,2}["“]?$/iu, /^(?:\s+\p{L}+){0,2}["”]?\s*[.,;:!?)]/u],
-  [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[\p{L}\s]{2,40}\s$/iu, /^\s*[.,;]/],
-  [/[:–—]\s*(?:(?:an?|the)\s+)?(?:\p{L}+\s+){0,2}$/iu, /^(?:\s+\p{L}+){0,2}\s*[.!?]?$/u],
+  [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[,.;:)]/i],
+  [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[.,;:!?)]/i],
+  [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[a-zà-ɏ\s]{2,40}\s$/i, /^\s*[.,;]/],
+  [/[:–—]\s*(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*[.!?]?$/i],
   [/^\W*(?:(?:an?|the)\s+)?$/i, /^\s*[:–—]/],
   [/\([^)]*$/, /^[^(]*\)/],
-  [/[“"‘]\s*(?:\p{L}+\s+){0,2}$/u, /^(?:\s+\p{L}+){0,2}\s*[”"’]/u],
+  [/[“"‘]\s*(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*[”"’]/i],
 ];
 // ...or a word explained on the spot, by what comes after it ("the pivot (the last item)", "a vesicle is a tiny bag",
 // "ribosomes, the small rings, build", "electrons, tiny specks", "the nucleus, which keeps the recipes", "an ion works like
@@ -108,7 +149,7 @@ const EXPLAINED = [
 const NEXT = /^(?:That|This|It|They|These|Those|Each)\s+(?:is|are|means?)\b/;
 const tells = (sentence, { at, end }, next = '') => {
   const [before, after] = [sentence.slice(0, at), sentence.slice(end)];
-  return NAMING.test(sentence) || SAID.some(([b, a]) => b.test(before) && a.test(after)) || EXPLAINED.some((a) => a.test(after)) || NEXT.test(next);
+  return NAMING.test(sentence) || NEXT.test(next) || EXPLAINED.some((a) => a.test(after)) || SAID.some(([b, a]) => b.test(before) && a.test(after));
 };
 
 // ---- Nouns for deeds --------------------------------------------------------------------------------------------
@@ -136,15 +177,31 @@ const DEEDS = Object.fromEntries(
     .split(';')
     .map((pair) => pair.trim().split(': ')),
 );
-const DEED = `(${Object.keys(DEEDS).join('|')})s?`;
-const A = '(?:the|an?|this|that|its|their|any|each|every|no)';
-const HOW = `(?:(?!${A}\\s)[a-z]+\\s+)?`; // "rapid", in "the rapid expansion of the gas"
+const isDeed = (w) => Object.hasOwn(DEEDS, w) || Object.hasOwn(DEEDS, w.replace(/s$/, ''));
+// Where one hides who does what, by what stands before it and after it: "the rotation of the coil", "an increase in pressure",
+// "evaporation takes place", "undergoes a rapid expansion".
 const HIDDEN = [
-  `${A}\\s+${HOW}${DEED}\\s+of\\s+(?:${A}\\s+)?[a-z]+`,
-  `${A}\\s+${HOW}(increase|decrease|reduction)\\s+in\\s+(?:${A}\\s+)?[a-z]+`,
-  `${DEED}\\s+(?:occur(?:s|red)?|takes?\\s+place|took\\s+place|(?:is|are|was|were)\\s+(?:performed|carried\\s+out))\\b`,
-  `(?:undergo(?:es)?|underwent|perform(?:s|ed)?|carr(?:y|ies|ied)\\s+out|results?\\s+in|resulted\\s+in)\\s+(?:${A}\\s+)?${HOW}${DEED}\\b`,
-].map((pattern) => new RegExp(`\\b${pattern}`, 'i'));
+  { before: /\b(?:the|an?|this|that|its|their|any|each|every|no)\s+(?:[a-z]+\s+)?$/i, after: /^\s+of\s+(?:(?:the|an?|this|that|its|their|any|each|every|no)\s+)?[a-z]+/i },
+  { of: /^(?:increase|decrease|reduction)$/i, before: /\b(?:the|an?|this|that|its|their|any|each|every|no)\s+(?:[a-z]+\s+)?$/i, after: /^\s+in\s+(?:(?:the|an?|this|that|its|their|any|each|every|no)\s+)?[a-z]+/i },
+  { before: /$/, after: /^\s+(?:occur(?:s|red)?|takes?\s+place|took\s+place|(?:is|are|was|were)\s+(?:performed|carried\s+out))\b/i },
+  { before: /\b(?:undergo(?:es)?|underwent|perform(?:s|ed)?|carr(?:y|ies|ied)\s+out|results?\s+in|resulted\s+in)\s+(?:(?:the|an?|this|that|its|their|any|each|every|no)\s+)?(?:[a-z]+\s+)?$/i, after: /^/ },
+];
+// The first of a sentence's nouns for a deed that does so, as { noun, said }: the noun, and with what stands round it.
+function hides(sentence, nouns) {
+  const each = nouns.map((w) => ({ noun: w.word, ...standing(sentence, w) }));
+  for (const { of = /^/, before, after } of HIDDEN) {
+    for (const { noun, at, end } of each) {
+      const front = of.test(noun) && sentence.slice(0, at).match(before);
+      const back = front && sentence.slice(end).match(after);
+      if (back) return { noun, said: nearest(front[0]) + noun + back[0] };
+    }
+  }
+}
+// "the coil the rotation" has two articles before the noun: only the nearer one goes with it.
+const nearest = (front) => front.replace(/^(?:the|an?|this|that|its|their|any|each|every|no)\s+(?=(?:the|an?|this|that|its|their|any|each|every|no)\s+$)/i, '');
+
+// What about() says of the words of the list, once for all lessons.
+const LISTED = new Map([...EVERYDAY].map((w) => [w, about(w)]));
 
 // ---- A lesson's texts, in the order the student meets them ------------------------------------------------------
 
@@ -204,72 +261,91 @@ function inOrder(lesson) {
 
 // ---- What is hard -----------------------------------------------------------------------------------------------
 
-const COMMON = /^(?:the|of|and|is|are|it|you|to|that)$/i;
 const RESEARCHED = ['summary', 'facts', 'misconceptions', 'steps', 'examples'];
+const FIRST_IDEA = 'comes before what it is: the idea first, then its name';
 
 // The hard sentences of what a lesson teaches: [{ where, sentence, why: [what makes it hard, and what to do] }]. brief
 // is the research the lesson is built from. The lesson has passed checkLesson.
 export function hardSentences(lesson, brief = {}) {
+  const known = new Map();
+  const asRead = new Map();
+  const sentences = (text = '') => {
+    if (!asRead.has(text)) {
+      asRead.set(text, sentencesOf(text).map((sentence) => {
+        const s = plainly(sentence);
+        return { sentence, s, ...read(s, known) };
+      }));
+    }
+    return asRead.get(text);
+  };
   const texts = inOrder(lesson);
-  const questions = new Set(texts.map((t) => t.asked ?? '')); // each once, however many comments answer it
-  const every = [...texts.map((t) => t.text ?? t.asks ?? ''), ...questions].flatMap((text) => sentencesOf(plainly(text)));
-  const words = every.flatMap((s) => s.match(WORD) ?? []);
-  const english = words.filter((w) => COMMON.test(w)).length > words.length / 10;
+  for (const { text, asks, asked } of texts) [text, asks, asked].forEach(sentences);
+  const every = new Map([...asRead.values()].flat().map((one) => [one.s, one])); // each once, however often it stands there
+  const total = (of) => [...every.values()].reduce((n, one) => n + of(one), 0);
+  const english = total((one) => one.common) > total((one) => one.count) / 10 && total((one) => one.letters) > total((one) => one.s.length) / 2;
 
   // How often each word is used, and whether it is only ever written as a name is.
   const uses = new Map();
-  for (const s of new Set(every)) {
-    wordsOf(s).forEach(({ word }, k) => {
-      const use = uses.get(stem(word)) ?? { count: 0, small: false, name: false };
+  for (const { words } of english ? every.values() : []) {
+    for (const { key, small, place } of words) {
+      let use = uses.get(key);
+      if (use === undefined) uses.set(key, (use = { count: 0, small: false, name: false }));
       use.count++;
-      if (!/^\p{Lu}/u.test(word)) use.small = true;
-      else if (k > 0) use.name = true;
-      uses.set(stem(word), use);
-    });
+      if (small) use.small = true;
+      else if (place > 0) use.name = true;
+    }
   }
-  const stems = (text) => new Set(wordsOf(plainly(text)).map(({ word }) => stem(word)));
-  const read = new Map([...questions].map((q) => [q, stems(q)])); // the words of a question, read before its comments
-  const topic = stems(lesson.topic);
-  const researched = stems(JSON.stringify(RESEARCHED.map((k) => brief[k] ?? '')));
-  const ofCourse = (word) => {
-    const { count = 0, small, name } = uses.get(stem(word)) ?? {};
-    return count > 1 && (small || !name) && !topic.has(stem(word)) && researched.has(stem(word)) && !everyday(word.toLowerCase());
+  const keys = (...all) => new Set(all.flatMap((one) => one.words.map((w) => w.key)));
+  const topic = keys(...sentences(lesson.topic));
+  let researched;
+  const inResearch = (key) => (researched ??= keys(read(JSON.stringify(RESEARCHED.map((k) => brief[k] ?? '')).replace(/\\[nrt]/g, ' '), known))).has(key);
+  const lookUp = new Map(); // whether somebody may have to look a word up
+  const ofCourse = ({ word, key }) => {
+    const { count, small, name } = uses.get(key);
+    if (count < 2 || (name && !small) || topic.has(key)) return false;
+    if (!lookUp.has(word)) lookUp.set(word, !everyday(word.toLowerCase()) && inResearch(key));
+    return lookUp.get(word);
   };
 
   const found = [];
   const given = new Set(); // the words of the course that the lesson has given so far
   for (const { where, text, asked, asks, shown } of texts) {
-    if (shown !== undefined) stems(shown).forEach((key) => given.add(key));
-    const sentences = sentencesOf(asks ?? text ?? '');
-    sentences.forEach((sentence, k) => {
-      const s = plainly(sentence);
+    if (shown) keys(read(plainly(shown), known)).forEach((key) => given.add(key));
+    const all = sentences(asks ?? text);
+    const said = asked && keys(...sentences(asked)); // the words of a question, read before its comments
+    all.forEach(({ sentence, s, words, deed: noun }, k) => {
       const why = [];
-      const long = where && stretch(sentence);
+      const long = where ? stretch(s) : 0;
       if (long) why.push(`${long} words in one go: make it two sentences`);
-      for (const w of english ? wordsOf(s) : []) {
-        const key = stem(w.word);
-        if (given.has(key) || !ofCourse(w.word)) continue;
-        if (tells(s, w, sentences[k + 1])) given.add(key);
-        else if (where && !read.get(asked).has(key)) {
-          why.push(`"${w.word}" comes before what it is: the idea first, then its name`);
-          given.add(key); // named once
+      for (const w of english ? words : []) {
+        if (given.has(w.key) || !ofCourse(w)) continue;
+        if (tells(s, standing(s, w), all[k + 1]?.sentence)) given.add(w.key);
+        else if (where && !said?.has?.(w.key)) {
+          why.push(`"${w.word}" ${FIRST_IDEA}`);
+          given.add(w.key); // named once
         }
       }
-      const known = (noun) => topic.has(stem(noun)) || given.has(stem(noun));
-      const deed = where && english && !NAMING.test(s) && HIDDEN.map((re) => s.match(re)).find((m) => m && !known(m[1]));
-      if (deed) why.push(`"${deed[0]}" hides who does what: say it with a verb (${DEEDS[deed[1].toLowerCase()]})`);
+      if (where && english && noun && !NAMING.test(s)) {
+        const deed = hides(s, words.filter((w) => w.deed && !topic.has(w.key) && !given.has(w.key)));
+        const verb = deed && (DEEDS[deed.noun.toLowerCase()] ?? DEEDS[deed.noun.toLowerCase().replace(/s$/, '')]);
+        if (deed) why.push(`"${deed.said}" hides who does what: say it with a verb (${verb})`);
+      }
       if (why.length) found.push({ where, sentence, why });
     });
   }
   return found;
 }
 
-// The same in lines for teach's result, or none. The lesson is shown all the same.
+// The same in lines for teach's result, or none. The lesson is shown all the same. A word that comes too early is no reason
+// to have the student wait for the whole lesson once more: the model can say what it is in the chat.
 export function plainNotes(lesson, brief) {
   const hard = hardSentences(lesson, brief);
   if (!hard.length) return [];
+  const again = hard.some(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA)));
   return [
-    `Hard to follow, in what teaches (the page shows the lesson all the same). Say ${hard.length === 1 ? 'this' : 'these'} again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay.`,
+    again
+      ? `Hard to follow, in what teaches (the page shows the lesson all the same). Say ${hard.length === 1 ? 'this' : 'these'} again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay.`
+      : `The lesson is fine as it is: don't send it again for this. ${hard.length === 1 ? 'A word' : 'Some words'} may come before the student knows what ${hard.length === 1 ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),
   ];

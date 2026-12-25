@@ -86,11 +86,11 @@ The repo is set up for Workers: `worker/index.js` serves the same routes, resear
 
 1. Install the project's tools, Wrangler included: `npm install`
 2. Sign in to Cloudflare: `npx wrangler login`
-3. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
+3. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of the `id` that stands there, which is this project's own.
 4. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
 5. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
 
-`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 1 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
+`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 1 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU. Measured in Cloudflare's runtime on an ordinary machine, `teach` takes 3 to 5 ms once warm for a usual lesson (up to about 13 kB) and 7 to 11 ms for one of 20 to 30 kB; the first request a fresh Worker serves takes longer, 10 ms for the list of tools and 20 to 45 ms for a lesson. How strictly Cloudflare counts was not measured: if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
 
 ## How it works
 

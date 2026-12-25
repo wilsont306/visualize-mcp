@@ -42,6 +42,7 @@ const cut = (text, max) => {
 // For a lesson on the student's own material, what is left for the chat: the parts of it no block cites, what it gets wrong
 // that no block puts right (one that cites both the part and the web page), and how to go through its own questions.
 function ownNotes(brief, lesson, { practice }) {
+  if (!brief.sources.some(isOwn)) return [];
   const { sources, corrections = [], examples = [] } = cleanBrief(brief);
   const own = new Set(sources.filter(isOwn).map((s) => s.id));
   const cites = (b, ids) => ids.some((id) => b.sources?.includes(id));
@@ -77,6 +78,9 @@ const EARLIER = { lesson: /^lesson(-[0-9a-f]{1,64})?\.html$/, practice: /^practi
 const MODES = { lesson: ['inline', 'fullscreen'], practice: ['inline'] };
 const PREFERRED = { lesson: 'fullscreen' };
 const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
+const practicePage = (html) => withModes(html, MODES.practice);
+// The addresses of the two pages. They take a while to work out, so a Worker gets them with its page, from when it was built.
+export const pageAddresses = async (html) => ({ lesson: await pageAddress('lesson', html), practice: await pageAddress('practice', practicePage(html)) });
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 const researchId = text(34).describe('The id save_research returned');
@@ -165,17 +169,19 @@ While the student works through a lesson, tutor them; don't lecture:
  * store.keeps, when present, says for how many days and where ({ days, where }), for the reply on a student's own notes.
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
- * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ * ahead of time, and addresses, what pageAddresses says of it. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  */
-export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.fetch } = {}) {
+export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = globalThis.fetch } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   let built;
-  // The lesson page and the practice page, each with its address: { lesson: { html, uri }, practice: { html, uri } }.
-  const addressed = async (name, html) => ({ html, uri: await pageAddress(name, html) });
+  // The lesson page and the practice page, each with its address: { lesson: { html(), uri }, practice: { html(), uri } }.
   const pages = () =>
     (built ??= Promise.resolve(page())
-      .then(async (html) => ({ lesson: await addressed('lesson', html), practice: await addressed('practice', withModes(html, MODES.practice)) }))
+      .then(async (html) => {
+        const uri = addresses ?? (await pageAddresses(html));
+        return { lesson: { html: () => html, uri: uri.lesson }, practice: { html: () => practicePage(html), uri: uri.practice } };
+      })
       .catch((err) => {
         built = undefined;
         throw err;
@@ -494,7 +500,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       availableDisplayModes: MODES[name],
       ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),
     });
-    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html, _meta: { ui: ui(name) } }] });
+    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html(), _meta: { ui: ui(name) } }] });
     registerAppResource(
       server,
       'Lesson',

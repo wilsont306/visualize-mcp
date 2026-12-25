@@ -19,9 +19,18 @@ const LETTER = 0.3; // typed
 const EXPLAIN = 105; // two or three sentences in their own words, for the recap
 const DEFAULT_CLIP = 10; // a pro's moment, where the page has yet to hear its length
 
-// Words as a reader counts them. Chinese and Japanese put no spaces between theirs: one is about a character and a half.
-const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu;
-const wordsIn = (text) => (text.match(UNSPACED)?.length ?? 0) * 0.7 + (text.replace(UNSPACED, ' ').match(/[\p{L}\p{N}]\S*/gu)?.length ?? 0);
+// Words as a reader counts them. Some languages put no spaces between theirs: in Chinese and Japanese one is about a
+// character and a half, in Thai, Lao, Khmer and Burmese about four signs.
+const UNSPACED = [
+  [/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu, 0.7],
+  [/[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu, 0.25],
+];
+function wordsIn(text) {
+  if (!/[^\0-\x7f]/.test(text)) return text.match(/[a-zA-Z0-9]\S*/g)?.length ?? 0; // most texts, and much sooner counted
+  let words = 0;
+  for (const [signs, each] of UNSPACED) text = text.replace(signs, () => ((words += each), ' '));
+  return words + (text.match(/[\p{L}\p{N}]\S*/gu)?.length ?? 0);
+}
 // The time to read some texts, any of which may be left out. A list counts as its texts.
 const read = (...texts) => texts.flat(Infinity).reduce((t, x) => t + (x === undefined || x === null ? 0 : wordsIn(String(x))), 0) / PACE;
 const sum = (list, of) => list.reduce((t, x) => t + of(x), 0);

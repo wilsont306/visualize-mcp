@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { createLearn, MAX_CALL } from '../src/learn.js';
+import { createLearn, pageAddresses, MAX_CALL } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -349,4 +349,19 @@ test('a lesson breaking the rules is refused with every problem listed', async (
   assert.equal(r.refused, true);
   assert.match(r.text, /77 is not a source/);
   assert.match(r.text, /input/);
+});
+
+test('a Worker is given its pages’ addresses, and works none out at a request', async (t) => {
+  const html = '<html data-modes="inline fullscreen">';
+  const addresses = await pageAddresses(html);
+  assert.ok(names(addresses.lesson, html));
+  assert.ok(names(addresses.practice, html.replace('inline fullscreen', 'inline')));
+  const digest = t.mock.method(crypto.subtle, 'digest');
+  const own = await createLearn(hostedStore(), { page: () => html, addresses })();
+  assert.equal(digest.mock.callCount(), 0);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const reader = new Client({ name: 'address-test', version: '0' });
+  await Promise.all([own.connect(a), reader.connect(b)]);
+  for (const uri of Object.values(addresses)) assert.ok(names(uri, (await reader.readResource({ uri })).contents[0].text));
+  await reader.close();
 });

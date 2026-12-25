@@ -24,8 +24,8 @@ function origin(request) {
   return `${proto}://${host}`;
 }
 
-export function createWebApp({ store, page, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
+export function createWebApp({ store, page, addresses, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
+  const mcp = createMcpHandler(createLearn(store, { page, addresses }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {

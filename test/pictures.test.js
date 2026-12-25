@@ -49,7 +49,7 @@ test('every kind but a label question may show a drawing or a photo, and so may 
 
 test('a name in the drawing that is the right answer has to be hidden, unless a wrong option stands there too', () => {
   const told = (at) => `${at}.hide: must have "pivot": its label "the Fulcrum" is the right answer, and stands in the drawing beside the question`;
-  assert.deepEqual(said([{ ...PICK, diagram: 'lever' }], [{ ...TEXT, diagram: 'lever' }]), [told('blocks[1].questions[0]'), told('blocks[2].problems[0]')]);
+  assert.deepEqual(said([{ ...PICK, diagram: 'lever' }], [{ ...TEXT, diagram: 'lever', highlight: ['pivot'] }]), [told('blocks[1].questions[0]'), told('blocks[2].problems[0]')]);
   const { kind: _k, ...again } = PICK;
   assert.deepEqual(said([{ ...PICK, again: { ...again, diagram: 'lever' } }]), [told('blocks[1].questions[0].again')]);
   // Which of the parts in the drawing it is stays a question, but not where the right one alone is lit.
@@ -82,12 +82,28 @@ test('what else a picture says of the answer is pointed out: by ruling out, in a
   assert.equal(notes({ ...ORDER, diagram: 'lever', hide: ['beam', 'pivot', 'load'] }, steps), '');
 });
 
-test('a number in the drawing that is the answer is pointed out, and refused only where it is lit', () => {
+test('a typed answer may stand in the drawing where another name there could be it, too', () => {
+  const named = (...texts) => ({ ...DRAWING, labels: DRAWING.labels.slice(0, texts.length).map((l, i) => ({ ...l, text: texts[i] })) });
+  const typed = (accept, drawing, shown = {}) => said([PICK], [{ ...TEXT, accept, diagram: 'lever', ...shown }], drawing);
+  // Which corner, which lamp: the student reads its letter in the drawing, and types it.
+  assert.deepEqual(typed(['Q', 'corner Q'], named('P', 'Q', 'R')), []);
+  assert.deepEqual(typed(['Q', 'corner Q'], named('P', 'Q', 'R'), { highlight: ['pivot'] }), []);
+  assert.deepEqual(typed(['green'], named('Red', 'Green', 'Blue')), []);
+  assert.deepEqual(typed(['fulcrum'], DRAWING), []);
+  assert.match(lessonNotes(lessonOf([PICK], [{ ...TEXT, diagram: 'lever' }])).join('\n'), /^The right answer of "sums" #1 stands in the drawing/, 'but it is pointed out');
+  // The only name there, or the only one lit, is the answer itself.
+  for (const [drawing, shown] of [[named('5 cm', 'fulcrum')], [named('the fulcrum', 'fulcrum')], [DRAWING, { highlight: ['pivot'] }], [DRAWING, { highlight: ['pivot', 'five'] }], [DRAWING, { hide: ['beam', 'load'] }]]) assert.match(typed(['fulcrum'], drawing, shown).join('\n'), /is the right answer, and stands in the drawing/);
+  assert.deepEqual(typed(['fulcrum'], DRAWING, { highlight: ['pivot', 'load'] }), []);
+});
+
+test('a number in the drawing that is the answer is pointed out, lit or not: it may be one the student is given', () => {
   const asked = { ...NUMBER, diagram: 'lever' };
   assert.deepEqual(said([PICK], [asked]), []);
   assert.deepEqual(lessonNotes(lessonOf([PICK], [asked])), ['The right answer of "sums" #1 stands in the drawing beside the question. If that gives it away, next time put the shape\'s id in "hide": its label then shows once they have answered.']);
   assert.deepEqual(lessonNotes(lessonOf([PICK], [{ ...asked, hide: ['five'] }])), []);
-  assert.match(said([PICK], [{ ...asked, highlight: ['five'] }])[0], /^blocks\[2\]\.problems\[0\]\.hide: must have "five"/);
+  const lit = lessonOf([PICK], [{ ...asked, highlight: ['five'] }]);
+  assert.deepEqual(checkLesson(lit, { brief: BRIEF }), []);
+  assert.match(lessonNotes(lit)[0], /^The right answer of "sums" #1 stands in the drawing/);
 });
 
 test('a drawing that is no step stands apart from the steps on the page, and has to be shown by something', () => {

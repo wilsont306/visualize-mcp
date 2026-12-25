@@ -49,6 +49,17 @@ test('words count, wherever the student reads them, and a new case for the revie
   assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
 });
 
+test('the same said in a language that puts no spaces between its words takes about as long', () => {
+  const q = { kind: 'choice', q: 'Why?', options: ['a', 'b'], answer: 0, why: [null, 'c'], because: 'So.' };
+  const lesson = (text) => ({ goal: 'g', blocks: [{ type: 'note', id: 'n', text: Array(20).fill(text).join(' ') }, { type: 'quiz', id: 'q', questions: [q] }] });
+  const [english, ...others] = [
+    'Plants make their own food. They take water in through their roots. They take air in through their leaves. Light from the sun gives them the push. That is how sugar is made in a leaf.',
+    'พืชสร้างอาหารของตัวเองได้ รากดูดน้ำจากดินขึ้นมา ใบรับอากาศเข้าไป แสงแดดให้พลังงานแก่ใบ แล้วใบก็สร้างน้ำตาลขึ้นมา',
+    'រុក្ខជាតិបង្កើតអាហារដោយខ្លួនឯង។ ឫសស្រូបទឹកពីដី។ ស្លឹកយកខ្យល់ចូល។ ពន្លឺព្រះអាទិត្យផ្តល់ថាមពល។ ដូច្នេះស្លឹកបង្កើតស្ករ។',
+  ].map((text) => secondsOf(lesson(text)).steps[0]);
+  for (const other of others) assert.ok(other > english * 0.6 && other < english * 1.5, `${other} seconds, and ${english} in English`);
+});
+
 test('a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it', async () => {
   const picture = await load('scenes/lock');
   const of = (block) => secondsOf({ goal: 'Say how a lock works.', blocks: [{ id: 'l', title: 'Lock', ...block }] }).steps[0];
