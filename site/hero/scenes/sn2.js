@@ -41,7 +41,7 @@ const near = (L, phone) => {
 // Names: the part, the place on it where its line ends, and where the name stands, counted from the middle of the picture.
 const LAYOUTS = {
   wide: (L) => { const [before, , after] = moments(L); return { fit: { tall: 5.86, wide: 13.2, words: 16 }, rest: -.98,
-    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.6]], ['backside', off(free(L)), [-4.02, -1.05]], ['halfway', seen(L, L.bracket.right, -1.2, .08).toArray(), [3.5, -1.85]], ['inversion', beside(L, after.Me, 0, .32).toArray(), [4.03, -.55]], ['leaving', beside(L, after.Br, -.04, .43).toArray(), [5.35, -1.0]]] }; },
+    names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-5.72, -.6]], ['backside', off(free(L)), [-4.02, -1.05]], ['halfway', seen(L, L.bracket.right, -1.2, .08).toArray(), [3.5, -1.85]], ['inversion', beside(L, after.Me, 0, .32).toArray(), [4.03, -.55]], ['leaving', beside(L, after.Br, -.04, .43).toArray(), [5.35, -1.13]]] }; },
   phone: (L) => { const [before, , after] = moments(L); return { fit: { tall: 9.6, wide: 8.2, words: 8 }, rest: -.6,
     names: [['nucleophile', beside(L, before.O, -.02, .33).toArray(), [-4, -.45]], ['halfway', seen(L, L.bracket.right, L.bracket.top, .08).toArray(), [4, -4.2]], ['leaving', beside(L, after.Br, .04, .43).toArray(), [4, .85]]] }; },
 };
