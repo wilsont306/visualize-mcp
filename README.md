@@ -13,6 +13,7 @@ An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tide
 - **Answers that say why.** You say how sure you are, then see why the right answer is right and what was wrong with yours. What you miss comes back at the end, as a new case where the lesson has one.
 - **A recap.** You explain the goal in your own words, and Claude checks it in the chat.
 - **Ask.** It opens a short list of questions that fit the step you are on. The one you tap goes to Claude in the chat.
+- **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
 - **Sources.** Every written step names what it was made from, with a link to each web page.
 
 A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip: the page tracks hands or body in both.
