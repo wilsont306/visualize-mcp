@@ -1,15 +1,15 @@
 // An electric motor as a figure in a physics textbook, printed from its plan: the cut across the shaft in black and one grey, with the poles, the lines of the field, a dot or a cross for each current, and the push on both sides of the coil.
 import { letters as outlines } from '../letters.js';
 import { mix } from '../sheets.js';
-import { CELL, CORE, LINES, SLEEVE, SPRING, WALL, WIRE, WIRES, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, plan, push, shaft, sign, wall } from '../plans/motor.js';
+import { CELL, CORE, LINES, SLEEVE, SPRING, WALL, WIRE, WIRES, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, plan, push, rise, shaft, sign, wall } from '../plans/motor.js';
 import { INK, printer } from './print.js';
 
 // N, S and F already mean something here, so what has to be named has numbers. Where they stand, [right, down] from the shaft; on a phone they stand in a row above it.
-const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .42], battery: [4.55, .5] }, ROW = { magnet: -2.6, commutator: .5, coil: 2.55 };
+const SIGNS = { core: [-3.5, 1.72], magnet: [-3.72, -.62], brush: [3.12, -1.62], commutator: [3.45, -.78], coil: [3.5, .3], battery: [6.42, .72] }, ROW = { magnet: -1.55, commutator: .5, coil: 2.55 };
 
 export default function page({ spot, u, W, H, phone, letters }) {
   const L = plan(phone), p = printer(spot, u, W, H), [a, b] = L.axis, on = ([x, y]) => [W / 2 + (a + x) * u, H / 2 + (b + y) * u], flat = (line) => line.map(on), shape = ({ outer, holes }, use) => p.shape([outer, ...holes].map(flat), use), beside = ({ outer }, x) => ({ outer: outer.map(([c, d]) => [c + x, d]), holes: [] });
-  const black = (loops) => p.raw(`<path d="${loops.map((l) => `M${flat(l).map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('')}" fill="${INK}"/>`), write = (text, x, y, size) => black(outlines(text, x, y + size * .34, size, .5));
+  const black = (loops) => p.raw(`<path d="${loops.map((l) => `M${flat(l).map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('')}" fill="${INK}"/>`), write = (text, x, y, size) => black(outlines(text, x, y + size * rise(text), size, .5));
 
   /* What stands still: the housing with its two magnets */
   shape(wall(), { tone: 3, wide: 1.7 }); p.shape([flat(can(WALL))], { wide: 1.2 }); for (const side of [-1, 1]) { shape(magnet(side), { tone: 1, wide: 1.6 }); write(side < 0 ? 'N' : 'S', side * 2.57, 0, .62); }
@@ -31,6 +31,6 @@ export default function page({ spot, u, W, H, phone, letters }) {
   for (const side of [-1, 1]) { black([arrow(push(side), .085, .3, .25).outer]); write('F', side * 1.02, side * 1.42, .44); }
 
   p.letters(letters.map(({ part, end }) => { const [x, y] = on(phone ? [ROW[part], -2.95] : SIGNS[part]); return { part, end, x, y }; }), { signs: '123456' });
-  if (phone) p.caption('17.3', ['Name 1 to 3.']); else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
+  if (phone) p.caption('17.3', ['Name 1 to 3.']); else { p.caption('17.3', ['An electric motor.', 'Name 1 to 6.', 'Which way does it turn?'], ['Name 1 to 6.', 'Which way does it turn?']); p.text(24, H - 18, ['318'], { size: 14 }); }
   return p.page;
 }

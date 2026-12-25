@@ -1,7 +1,7 @@
 // Cuts an electric motor, open across its shaft, out of sheets. Runs in the worker; the plan says where everything lies.
 import { Pile, V, TAU, mix, steps, tint } from '../sheets.js';
 import { letters, shapes } from '../letters.js';
-import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, push, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
+import { CELL, CORE, FLOOR, LINES, SLEEVE, SPRING, UP, WALL, WIRE, WIRES, around, arrow, brush, cable, can, cell, circle, current, half, holder, lead, magnet, place, plan, push, rise, rule, shaft, sight, sign, spin, turn, wall } from '../plans/motor.js';
 
 // One box of pigments: [deep, pale] of each family, and the colour its lines are drawn in. North is red and south is blue; whatever the current runs through is gold; the field is violet, the push green.
 // NEAR: how far off the reader stands when what is only there up close begins to come, and when it has.
@@ -14,7 +14,7 @@ export function* parts(phone) {
   const L = plan(phone), pile = () => new Pile(), thing = (part, p, use) => ({ part, ...p.arrays, ...use });
   // What lies on the page at [u, v] from the shaft, there where one sees it so high up. A thing goes straight down from its upper face.
   const spot = (p, h) => place(L, p, h), at = (h) => (p) => { const [x, , z] = spot(p, h); return [x, z]; }, on = ({ outer, holes }, h) => ({ outer: outer.map(at(h)), holes: holes.map((l) => l.map(at(h))) }), beside = ({ outer, holes }, u) => ({ outer: outer.map(([a, b]) => [a + u, b]), holes });
-  const print = (p, words, u, v, size, h, top = INK) => { for (const s of shapes(letters(words, u, v + size * .34, size, .5))) p.sheet(on(s, h), { y: h, t: .02, top, side: top, bevel: .003 }); };
+  const print = (p, words, u, v, size, h, top = INK) => { for (const s of shapes(letters(words, u, v + size * rise(words), size, .5))) p.sheet(on(s, h), { y: h, t: .02, top, side: top, bevel: .003 }); };
   // A wire as a pen draws it: round, with a line along either side of it as the reader sees them, except where it goes straight away from him
   const wire = (p, points, r, { top, print, pen, sides = 8 }) => { const l = points.map((q) => V(...q)), thick = typeof r === 'function' ? r : () => r; p.rod(points, r, { top, print, sides }); const rims = [[[], []]]; l.forEach((q, i) => { const side = l[Math.min(l.length - 1, i + 1)].clone().sub(l[Math.max(0, i - 1)]).normalize().cross(sight(L, q)); if (side.length() < .42) { if (rims.at(-1)[0].length) rims.push([[], []]); return; } side.setLength(thick(i / (l.length - 1))); rims.at(-1)[0].push(q.clone().add(side).toArray()); rims.at(-1)[1].push(q.clone().sub(side).toArray()); }); for (const rim of rims.flat()) if (rim.length > 1) p.pen(rim, pen); };
   const dart = (p, [from, to], { top, print, pen }) => { const a = V(...from), b = V(...to), n = a.clone().lerp(b, 1 - .2 / a.distanceTo(b)); wire(p, [a.toArray(), n.toArray()], .03, { top, print, pen, sides: 10 }); wire(p, [n.toArray(), b.toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); wire(p, [n.toArray(), n.clone().lerp(b, -.012).toArray()], (t) => .085 * (1 - t), { top, print, pen, sides: 14 }); };   // an arrow that stands in space

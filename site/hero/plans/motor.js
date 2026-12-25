@@ -94,6 +94,8 @@ export const cable = ({ battery, ends }, end) => {
 };
 // Where the arrow head on it is, that says which way the current goes
 export const sign = ({ battery }, end) => { const u = battery ? battery * .62 : 1.5; return [[u - end * .17, end * OUT], [u + end * .17, end * OUT]]; };
+// How far the middle of a printed sign is above the line it is written on, in parts of its size
+export const rise = (sign) => ('+−'.includes(sign) ? .232 : .345);
 export const cell = (wide = CELL.r, from = CELL.top, to = CELL.foot) => ({ outer: round(box(-wide, from, wide, to), .08), holes: [] });
 
 // The line of sight of someone who stands where the reader does, from a place in the scene: for the outlines of round things
