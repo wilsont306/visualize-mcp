@@ -217,12 +217,12 @@ check('a story goes on where it was when the window gets small or large, and ano
   await stage.locator('.next').click(); assert.notEqual(await words.textContent(), says); await pick(page, other); if (other === subject) return; await ready(page, other); await rests(stage.locator('.seam-range')); assert.equal(await told.count(), 0); assert.ok(await stage.locator('.tell button').isVisible());
 });
 
-// Of a box that stands partly below the window Chrome once left out a piece of the 3D.
+// Of a box that stands partly below the window Chrome once left out a piece of the 3D: there it has to look as it does further up. It shows only in a picture of the whole window.
 check('the 3D is whole when the box stands partly below the window', { ...PHONE, sizes: ['360x740'] }, async (page) => {
   await page.evaluate(() => { window.it.speed = 1; });
   for (const { subject, name } of pictures) {
     await pick(page, subject); await ready(page, subject); await rests(page.locator('.hero-frame:not([hidden]) .seam-range')); await page.waitForTimeout(400); const looks = [];
-    for (const to of [0, 1]) { const clip = await page.locator('.hero-card').evaluate((box, to) => { scrollTo({ top: 0, behavior: 'instant' }); const { left, top, width } = box.getBoundingClientRect(), by = to && Math.floor(top - 80); scrollTo({ top: by, behavior: 'instant' }); return { x: left, y: top - by, width, height: Math.floor(innerHeight - top) }; }, to); await frames(page, 3); looks.push(await sharp(await page.screenshot({ clip })).raw().toBuffer()); }
+    for (const to of [0, 1]) { const place = await page.locator('.hero-card').evaluate((box, to) => { scrollTo({ top: 0, behavior: 'instant' }); const { left, top, width } = box.getBoundingClientRect(), by = to && Math.floor(top - 80); scrollTo({ top: by, behavior: 'instant' }); return { left: Math.round(left), top: Math.round(top - by), width: Math.floor(width), height: Math.floor(innerHeight - top) }; }, to); await frames(page, 3); looks.push(await sharp(await page.screenshot()).extract(place).raw().toBuffer()); }
     let other = 0; looks[0].forEach((v, i) => { other += Math.abs(v - looks[1][i]) > 24; }); assert.ok(looks[0].length === looks[1].length && other < looks[0].length / 1000, `${name}: ${(other / looks[0].length * 100).toFixed(1)}% of it is another picture there`);
   }
 });

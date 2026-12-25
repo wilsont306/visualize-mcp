@@ -175,14 +175,14 @@ const firstScreen = () => {
         for (const height of [640, 700, 768, 844, 900, 1080, 1200]) {
           await page.setViewportSize({ width, height });
           await page.evaluate(frame);
-          const { headline, wrapped, order, box, subjects, limit } = await page.evaluate(() => {
+          const { headline, wrapped, order, box, subjects } = await page.evaluate(() => {
             const one = (what) => document.querySelector(what), question = one('.question'), asks = question.textContent;
             const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); const all = [...range.getClientRects()].filter((at) => at.width > 2); return Math.max(...all.map((at) => at.top)) < Math.min(...all.map((at) => at.bottom)) ? 1 : 2; };
             const wrapped = [...document.querySelectorAll('.subjects button')].map((tab) => tab.dataset.asks).filter((words) => { question.textContent = words; return lines(question) > 1; });
             question.textContent = asks;
             const at = Object.fromEntries(['.top', 'h1', '.lede', '.ways-in', '.fine', '.question', '.hero-card', '.subjects'].map((what) => [what, one(what).getBoundingClientRect()]));
             const order = Object.entries(at).filter(([, { top }], i, all) => i && top < all[i - 1][1].bottom).map(([what]) => what);
-            return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom, limit: Number.parseFloat(getComputedStyle(one('.hero-card')).maxHeight) };
+            return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom };
           }), where = `at ${width} by ${height}`;
           assert.equal(headline, width < 600 ? 2 : 1, `the headline has ${headline} lines ${where}`);
           assert.deepEqual(wrapped, [], `a question does not fit into a line ${where}`);
@@ -192,7 +192,7 @@ const firstScreen = () => {
           else {
             assert.ok(subjects <= height, `the subjects are out of sight ${where}`);
             assert.ok(box.width >= Math.min(1040, width - 40) && box.height >= 290, `the box is ${box.width} by ${box.height} ${where}`);
-            assert.ok(box.height > limit - 1 || box.height < 291 || height - subjects < 26, `the box could be higher than ${box.height} ${where}`);
+            assert.ok(box.height > Math.min(580, width / 2 - 20) - 1 || box.height < 291 || height - subjects < 26, `the box could be higher than ${box.height} ${where}`); // higher than about half its width only its corners would grow
           }
         }
       }
