@@ -25,7 +25,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   /* Bonds, from letter to letter. A wedge comes towards the reader, hashes go away from him, and dots are a bond that is only half there. */
   const wide = (what) => long(what === 'Br' ? 'Br' : TEXT[what][0], SIZE) / 2, rim = (what, e, f, gap = GAP) => Math.min((wide(what) + gap) / Math.max(Math.abs(e), .01), (HALF + gap) / Math.max(Math.abs(f), .01)) * u;   // how far from the middle of a letter its border is, that way
   const bond = (m, from, to, how) => {
-    const [x, y] = m[from], [dx, dy] = [m[to][0] - x, m[to][1] - y], all = Math.hypot(dx, dy), [e, f] = [dx / all, dy / all], s = rim(from, e, f), t = all - rim(to, e, f), q = (d, b = 0) => [x + e * d - f * b, y + f * d + e * b]; drawn.push([q(s), q(t)]);
+    const [x, y] = m[from], [dx, dy] = [m[to][0] - x, m[to][1] - y], all = Math.hypot(dx, dy), [e, f] = [dx / all, dy / all], s = rim(from, e, f), t = all - rim(to, e, f), q = (d, b = 0) => [x + e * d - f * b, y + f * d + e * b]; drawn.push(...(how === 'wedge' || how === 'hash' ? [0, .078, -.078] : [0]).map((b) => [q(s), q(t, b * u)]));
     if (!how) p.line([q(s), q(t)], { wide: 1.7 }); else if (how === 'wedge') black([q(s), q(t, .075 * u), q(t, -.075 * u)]);
     else if (how === 'half') { const n = Math.round((t - s) / (.085 * u)); for (let i = 0; i <= n; i++) p.dot(q(mix(s, t, i / n)), .02 * u); }
     else { const n = Math.max(3, Math.round((t - s) / (.06 * u))); for (let i = 0; i < n; i++) { const v = (i + .5) / n, w = (.016 + .062 * v) * u; p.line([q(mix(s, t, v), w), q(mix(s, t, v), -w)], { wide: 1.4 }); } }
