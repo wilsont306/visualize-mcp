@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +28,14 @@ export const chromium = {
   },
 };
 
+export function wranglerFolder() {
+  try {
+    return dirname(require.resolve('wrangler/package.json'));
+  } catch (cause) {
+    throw new Error('wrangler is not here yet. Run npm ci first.', { cause });
+  }
+}
+
 export const serve = ({ packed = false } = {}) => (packed ? serveScript() : serveFolder());
 
 async function serveFolder() {
@@ -48,7 +56,7 @@ async function serveFolder() {
 async function serveScript() {
   const settings = join(PACKED, 'workerd.capnp');
   if (!existsSync(settings)) throw new Error('There is no packed script yet. Run node site/tools/pack.mjs.');
-  const { default: workerd } = createRequire(require.resolve('wrangler/package.json'))('workerd');
+  const { default: workerd } = createRequire(join(wranglerFolder(), 'package.json'))('workerd');
   const running = spawn(workerd, ['serve', '--control-fd=3', settings], { stdio: ['ignore', 'ignore', 'inherit', 'pipe'] }), says = running.stdio[3], close = () => running.kill('SIGKILL');
   process.on('exit', close); // also when the tool ends with an error
   const { port } = await new Promise((listens, fails) => {

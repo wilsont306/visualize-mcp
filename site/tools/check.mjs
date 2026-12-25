@@ -43,6 +43,8 @@ const OLD_LINKS = { 'install-oneclick': 'desktop', 'install-npx': 'desktop', 'in
 // The subjects in the row under the box, and the question of each, which stands over it.
 const SUBJECTS = [...html.matchAll(/data-subject="(\w+)" data-asks="([^"]+)"/g)].map(([, subject, asks]) => ({ subject, asks }));
 
+// The page shows the commands for the system it is opened on. So that the checks see the same on every computer, each page says it is on a Mac, unless its check says otherwise.
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, SMALL = { width: 360, height: 640 }; // the less there is to draw, the quicker
 
@@ -63,7 +65,7 @@ const site = await serve({ packed: process.argv.includes('--packed') }), solid =
 // `loses`: files are held back on purpose, and the browser says so.
 function check(name, { path = '', before, three = false, loses = false, ...options }, run) {
   it(name, async (t) => {
-    const context = await (three ? solid : flat).newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
+    const context = await (three ? solid : flat).newContext({ userAgent: MAC, viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     context.setDefaultTimeout(three ? 40000 : 5000);
     if (before) await context.addInitScript(before);
     await context.route(PYTHON, (route) => route.fulfill(PRINTS_20));
@@ -1024,6 +1026,12 @@ const wholePage = () => {
     const picture = await readFile(join(SITE, 'share.png'));
     assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [1200, 630]);
     assert.deepEqual([meta['og:image:width'], meta['og:image:height']], ['1200', '630']);
+  });
+
+  it('three.js comes with the licence it points to', async () => {
+    const [, name] = (await read('vendor/three.js')).match(/licence, see (\S+\.txt)/), answer = await fetch(`${site.address}vendor/${name}`);
+    assert.equal(answer.status, 200, name);
+    assert.match(await answer.text(), /Copyright © .* three\.js authors[^]*Permission is hereby granted/);
   });
 
   it('the numbers in the words are true', () => {

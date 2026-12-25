@@ -1,5 +1,6 @@
 // Packs the website into one script that answers for every file itself: node site/tools/pack.mjs
 // It goes into site-packed/, which git leaves out, and deploy.mjs puts it live from there. The same files make the same script, byte for byte, on every system.
+import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { published } from './files.mjs';
@@ -39,3 +40,7 @@ const config :Workerd.Config = (
 );
 `);
 console.log(`${files.length} files, ${(script.length / 1e6).toFixed(2)} MB: ${SCRIPT}`);
+
+// A file that was left lying here by mistake goes live as well, so it says which ones git does not know. Without git it cannot tell.
+const { status, stdout } = spawnSync('git', ['ls-files', '-z'], { cwd: SITE, encoding: 'utf8' }), known = new Set(stdout?.split('\0')), strange = files.map(({ path }) => path.slice(1)).filter((name) => !known.has(name));
+if (status === 0 && strange.length) console.log(`Not in git, but in the script: ${strange.map((name) => `site/${name}`).join(', ')}`);

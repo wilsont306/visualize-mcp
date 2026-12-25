@@ -1,5 +1,0 @@
-# Files in site/ that are not part of the published website.
-tools/
-hero/book/*.js
-wrangler.jsonc
-.assetsignore
