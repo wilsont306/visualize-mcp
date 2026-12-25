@@ -708,7 +708,8 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       assert.ok(turns.length === 2 && turns[0] > 0.4 && turns[0] < 0.6 && turns[1] > 0 && turns[1] < 0.2 && way.at(-1) === 1, `up, down and up: ${way}`);
       const jump = Math.max(...way.map((share, i) => (i ? Math.abs(share - way[i - 1]) : 0)));
       assert.ok(jump < 0.12, `it never jumps: ${jump}`);
-      assert.equal(await differs(tab, solid, await shot(), 0), 0, 'and it is the same picture again');
+      // But for a step or two of 255, by which the browser rounds the rim of a name's ring differently now and then.
+      assert.equal(await differs(tab, solid, await shot(), 2), 0, 'and it is the same picture again');
 
       // A step moves what shows, and the other side has it too.
       for (const word of ['3D', 'Textbook']) {
