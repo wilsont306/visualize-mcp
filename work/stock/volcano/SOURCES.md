@@ -4,6 +4,9 @@
 1. **Physical Geology**, D. Dunnington's edition of the textbooks by K. Panchuk (University of Saskatchewan) and S. Earle (BCcampus), chapter 11 "Volcanism". **Text read in full; figures 11-4, 11-5 and 11-24 looked at**, from the book's own files on 25 December 2026: https://raw.githubusercontent.com/paleolimbot/physical-geology/master/11-volcanism.Rmd (the book's page: https://opentextbc.ca/geology/chapter/4-3-types-of-volcanoes/ and those beside it; not reachable from here). `sill` and `dike` are in chapter 7, `07-igneous-rocks.Rmd`.
 2. **USGS**, two pages, **read only as a search engine quoted them** (the pages can't be opened from here): Soda Bottle Volcano, https://pubs.usgs.gov/gip/19/downloads/Chapter_1/Activities/SodaBottle_volcano.pdf , and Types of Volcanoes, https://pubs.usgs.gov/gip/volc/types.html
 
+   **Not named to the student** (25 December, after the review): nobody here opened them.
+3. **OpenStax, Chemistry 2e, 9.2 The Ideal Gas Law**, opened on 25 December 2026 in the publisher's file https://raw.githubusercontent.com/openstax/osbooks-chemistry-bundle/main/modules/m68751/index.cnxml (page: https://openstax.org/books/chemistry-2e/pages/9-2-relating-pressure-volume-amount-and-temperature-the-ideal-gas-law). Of a diver's bubbles, not of magma: "As the bubbles rise, the pressure decreases, so their volume increases as suggested by Boyle’s law." With 1 (gas leaves magma as bubbles when the pressure falls) it carries the answer. The page's `checked.sources` names 1 and 3, 1 by the book's reading page, https://paleolimbot.github.io/physical-geology/volcanism.html, which is made from the file that was read.
+
 `picture.json` has no field for sources (the check refuses one). The lesson's block has `sources`: these two belong there.
 
 | Said or drawn | Where |
