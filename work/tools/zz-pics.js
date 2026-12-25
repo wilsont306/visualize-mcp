@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { useHost, openHost, until, now, press, checkAs, show, claude, paintChat, steady, toStep } from './harness.js';
+useHost([process.env.LES]);
+const OUT = process.env.OUT;
+const l = JSON.parse(await readFile('/home/user/work/lessons/sn2-eli5/lesson.json')); const lesson = l.lesson ?? l;
+for (const [theme, width] of [['light', 1280], ['dark', 1280], ['light', 717], ['light', 390]])
+  test(`${theme} ${width}`, async () => {
+    const touch = width < 600, full = width === 1280;
+    const h = await openHost({ updateModelContext: { text: {} }, message: { text: {} } }, { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) }, { width, touch, dots: 2 });
+    const { tab, frame } = h;
+    await tab.setViewportSize({ width: full || touch ? width : 800, height: 800 });
+    if (full) h.setContext({ displayMode: 'fullscreen' });
+    await paintChat(tab, theme);
+    await show(h, { example: process.env.LES });
+    await press(frame);
+    const shot = async (n) => { await steady(frame); await tab.waitForTimeout(600); await tab.screenshot({ path: `${OUT}/${theme}-${width}-${n}.png`, fullPage: true }); };
+    await toStep(frame, 2);
+    await tab.waitForTimeout(500); await tab.mouse.move(700, 790);
+    await shot('step2-list-closed');
+    await frame.locator(touch ? '#segs' : '#map-btn').click();
+    await shot('step2-list-open');
+    await tab.keyboard.press('Escape');
+    await frame.locator('#ask-btn').click().catch(() => {});
+    await shot('ask');
+    await tab.keyboard.press('Escape');
+    await toStep(frame, 3); await tab.mouse.move(700, 790);
+    await shot('text-and-picture');
+    await toStep(frame, 4); await tab.mouse.move(700, 790);
+    await shot('question');
+    await now(frame).locator('.opt').first().click();
+    await checkAs(frame, 'Think so');
+    await shot('wrong-answer');
+    await tab.close();
+  }, { timeout: 90000 });
