@@ -2,7 +2,7 @@
 // are put together at a line. They show the same things from the same place, so every outline runs through the line; and to move the line, nothing has to be drawn again.
 // Nothing in a picture but its players moves, so what darkens and what throws shadows is drawn once and kept; and once more, there where a player has gone.
 import * as T from '../vendor/three.js';
-import { hyp, rgb, stand } from './sheets.js';
+import { rgb, stand } from './sheets.js';
 
 const BLACK = true;                     // the page is printed in black ink; without this, in the pale colours of the parts
 const PRINT = .5;                       // how much of a thing stays print when it stands in the light: 1 would be a flat page, 0 a model
@@ -31,7 +31,7 @@ void main() {
   if (by > 0) { mat4 m = thing(paper.a); mat3 t = mat3(m); p.xyz = t * position + m[3].xyz; n = t * (n / max(vec3(dot(t[0], t[0]), dot(t[1], t[1]), dot(t[2], t[2])), 1e-9)); colour *= linear(vec3(m[0].w, m[1].w, m[2].w)); mark = m[3].w; }
   p = modelMatrix * p; place = p.xyz; lean = normalize(mat3(modelMatrix) * n); gl_Position = projectionMatrix * viewMatrix * p;
 }`;
-const LIGHT = `uniform sampler2D near, mid, wide; uniform highp sampler2DShadow shade, follows; uniform bool live; uniform mat4 lamp; uniform vec3 sun; uniform vec4 bounds, balls[${BALLS}]; uniform float texel; varying vec3 place;
+const LIGHT = `uniform sampler2D near, mid, wide; uniform highp sampler2DShadow shade, follows; uniform bool live; uniform mat4 lamp; uniform vec3 sun; uniform vec4 bounds, balls[${BALLS}]; uniform vec2 texel; varying vec3 place;
 vec2 above(vec2 p) { vec2 q = (p - bounds.xy) / bounds.zw; return vec2(q.x, 1. - q.y); }
 vec2 spot(int i) { float r = sqrt((float(i) + .5) / 14.), a = float(i) * 2.39996; return vec2(cos(a), sin(a)) * r; }
 float shadow(vec3 p, vec3 n) {
@@ -101,7 +101,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   const scene = new T.Scene(), W = x1 - x0, D = z1 - z0, sun = new T.Vector3(-.44, 1, -.36).normalize();   // the light comes from the top left of the picture
   const own = [], mine = (one) => { own.push(one); return one; }, target = (w, h, use) => mine(new T.WebGLRenderTarget(w, h, use));   // `own`: what has to go with the picture
   const both = target(1, 1, { count: 2, samples: 4, minFilter: T.NearestFilter, magFilter: T.NearestFilter }), up = new Uint8Array(COLUMNS), passed = mine(new T.DataTexture(up, COLUMNS, 1, T.RedFormat)); passed.minFilter = passed.magFilter = T.LinearFilter; passed.needsUpdate = true; renderer.info.autoReset = false;
-  const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: 1, size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
+  const U = Object.fromEntries(Object.entries({ near: null, mid: null, wide: null, shade: null, follows: null, live: false, lamp: new T.Matrix4(), sun, bounds: new T.Vector4(x0, z0, W, D), texel: new T.Vector2(), size: new T.Vector2(1, 1), dots: 1, square, balls: Array.from({ length: BALLS }, () => new T.Vector4(0, 0, 0, 0)) }).map(([k, value]) => [k, { value }]));
   const materials = [], material = (vertexShader, fragmentShader, uniforms = {}, use = {}) => { const m = new T.ShaderMaterial({ uniforms: { ...U, moves: { value: null }, by: { value: 0 }, ...uniforms }, vertexShader, fragmentShader, side: T.DoubleSide, ...use }); materials.push(m); return m; }, two = { glslVersion: T.GLSL3 };
   const only = new T.Mesh(new T.PlaneGeometry(2, 2)), front = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), cover = (material, to) => { only.material = material; renderer.setRenderTarget(to); renderer.render(only, front); };
   const join = material(FULL, JOIN, { page: { value: both.textures[0] }, light: { value: both.textures[1] }, passed: { value: passed }, line: { value: 1 } }, { depthTest: false });
@@ -156,7 +156,9 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
   const which = material(SHEET, 'varying vec3 place; uniform float id; uniform vec2 heights; void main() { gl_FragColor = vec4((place.y - heights.x) / (heights.y - heights.x), id / 255., 0., 1.); }', { id: { value: 0 }, heights: { value: new T.Vector2(low, high) } });
   const blur = material(FULL, BLUR, { from: { value: null }, by: { value: new T.Vector2() } }, { depthTest: false });
   const above = new T.OrthographicCamera(-W / 2, W / 2, D / 2, -D / 2, 0, 20); above.position.set(x0 + W / 2, 10, z0 + D / 2); above.up.set(0, 0, -1); above.lookAt(x0 + W / 2, 0, z0 + D / 2); above.updateMatrixWorld();
-  const r = hyp(W, D) / 2 * .8, lamp = new T.OrthographicCamera(-r, r, r * .72, -r * .72, 1, 24); lamp.position.copy(sun).multiplyScalar(12).add(new T.Vector3(x0 + W / 2, 0, z0 + D / 2)); lamp.lookAt(x0 + W / 2, 0, z0 + D / 2); lamp.updateMatrixWorld(); U.lamp.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse); U.texel.value = .5 / r;
+  // The lamp. What it sees lies the way the plan does, and has room for all of the scene; `reach`: how far that goes to each side, and up and down
+  const side = new T.Vector3(sun.y, -sun.x, 0).normalize(), reach = [side, sun.clone().cross(side)].map(({ x, y, z }) => (Math.abs(x) * W + Math.abs(z) * D) / 2 + Math.abs(y) * Math.max(-low, high)), lamp = new T.OrthographicCamera(-reach[0], reach[0], reach[1], -reach[1], 1, 24);
+  lamp.up.set(0, 0, -1); lamp.position.copy(sun).multiplyScalar(12).add(new T.Vector3(x0 + W / 2, 0, z0 + D / 2)); lamp.lookAt(x0 + W / 2, 0, z0 + D / 2); lamp.updateMatrixWorld(); U.lamp.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse); U.texel.value.set(...reach.map((r) => .5 / r));
   const here = ({ player }) => !player || !players[player].away, roams = ({ player, bare, stays }) => !!player && !bare && !stays, stands = (use) => !use.bare && !roams(use) && here(use), goes = (use) => roams(use) && here(use);
   // Draws those things of the scene that `these` says yes to, without their lines; `over`: over what is there already.
   const take = (material, from, to, these, over = false) => { for (const l of lines) l.visible = false; for (const m of solids) m.visible = these(m.userData); scene.overrideMaterial = material; renderer.setClearColor(0x000000, 1); renderer.autoClear = !over; renderer.setRenderTarget(to); renderer.render(scene, from); renderer.autoClear = true; scene.overrideMaterial = null; };
