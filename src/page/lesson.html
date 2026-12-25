@@ -872,6 +872,7 @@ tbody th { font-weight: var(--ds-strong); }
 .merged > div { display: flex; gap: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); text-align: center; }
 .merged span { flex: 1; min-width: 0; min-height: calc(var(--ds-cap-row) + 2 * var(--ds-line)); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-sm); }
 .merged .off { border-color: transparent; }
+.merged.idle { visibility: hidden; } /* before the first merge and after the last */
 .merged + .algo-caption { margin-top: var(--ds-s2); }
 .algo-caption, .algo-tally, .rig-caption { display: grid; }
 :is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }

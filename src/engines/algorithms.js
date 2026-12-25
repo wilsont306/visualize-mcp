@@ -64,13 +64,14 @@ const numbers = (count) => (count === 1 ? '1 number' : `${count} numbers`);
 const positions = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, k) => ({ text: String(lo + k), value: lo + k }));
 const values = (list) => [...new Set(list)].sort((x, y) => x - y).map((v) => ({ text: String(v), value: v }));
 
-// Runs `name` on a copy of `input`. Steps: { op, i, j, line, note, array, tag?, ptr?, merged? }, where op is compare, swap,
-// write, pivot (the item that leads the round: the pivot, the key, the smallest so far), done (index i is in its final
-// place; the last done may list several in `all`) or range (lo i to hi j is being worked on). tag is a word over one
-// bar while it matters ({ at, text }: the pivot for its whole partition); ptr holds the pseudocode's index variables
-// to draw under the bars ({ i }); merged is the new list a merge builds, for positions lo to hi ({ lo, hi, list }). Also returns the counts of comparisons and writes; rounds, the array after each
-// outer round, and ends, the step that ends each; and asks: for each round after the first, a question about where it
-// goes, asked at step `at`, before the round's first move ({ at, q, options: [{ text, value }], answer, why }).
+// Runs `name` on a copy of `input`. Steps: { op, i, j, line, note, array, tag?, ptr?, merged? }, where op is compare,
+// swap, write, pivot (the item that leads the round: the pivot, the key, the smallest so far), done (index i is in its
+// final place; the last done may list several in `all`) or range (lo i to hi j is being worked on). tag is a word over one
+// bar while it matters ({ at, text }: the pivot for its whole partition); ptr holds the pseudocode's index variables to
+// draw under the bars ({ i }); merged is the new list a merge builds, for positions lo to hi ({ lo, hi, list }). Also
+// returns the counts of comparisons and writes; rounds, the array after each outer round, and ends, the step that ends
+// each; and asks: for each round after the first, a question about where it goes, asked at step `at`, before the round's
+// first move ({ at, q, options: [{ text, value }], answer, why }).
 export function trace(name, input) {
   if (!ALGORITHMS[name]) throw new Error(`no algorithm "${name}"`);
   const a = input.slice();
@@ -84,7 +85,8 @@ export function trace(name, input) {
   let tag = null;
   let ptr = null;
   let merged = null;
-  const step = (op, i, j, line, note) => steps.push({ op, i, j, line, note, array: a.slice(), ...(tag && { tag: { ...tag } }), ...(ptr && { ptr: { ...ptr } }), ...(merged && { merged: { ...merged, list: [...merged.list] } }) });
+  const step = (op, i, j, line, note) =>
+    steps.push({ op, i, j, line, note, array: a.slice(), ...(tag && { tag: { ...tag } }), ...(ptr && { ptr: { ...ptr } }), ...(merged && { merged: { ...merged, list: [...merged.list] } }) });
   const compare = (i, j, line, note) => {
     comparisons++;
     step('compare', i, j, line, note);
@@ -199,9 +201,10 @@ export function trace(name, input) {
         if (x <= y) p++;
         else q++;
       }
-      while (p <= mid) out.push(a[p++]);
-      while (q <= hi) out.push(a[q++]);
-      out.forEach((v, k) => write(lo + k, v, 4, `Copy ${v} back to position ${lo + k}.`));
+      const rest = [...a.slice(p, mid + 1), ...a.slice(q, hi + 1)]; // of the one half that has any left
+      out.push(...rest);
+      const last = `Only ${rest.join(', ')} ${rest.length === 1 ? 'is left, so it goes' : 'are left, so they go'} last. `;
+      out.forEach((v, k) => write(lo + k, v, 4, `${k ? '' : last}Copy ${v} back to position ${lo + k}.`));
       endRound();
     };
     sort(0, n - 1);

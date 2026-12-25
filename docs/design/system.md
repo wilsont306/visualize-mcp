@@ -513,8 +513,9 @@ Five kinds. One state set for all of them.
   first" (secondary) and "Start" (main).
 - Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`), 24 apart, where the names keep at least 240
   (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
-  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence; one that is not known is
-  said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia Commons"). On a phone the photo comes first, full
+  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence;
+  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia
+  Commons"). On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it.
 - A photo taller than it is wide is held to 240px in height (`--ds-photo-tall`), at its column's start, on a phone too, so
@@ -537,7 +538,8 @@ Five kinds. One state set for all of them.
 - Opens in the card's place, like Contents. Heading "Settings"; one row per setting: label (`--ds-cap`/600 `--ds-text-2`,
   96px column) and a segment group: Show (One step · Whole lesson, or Whole set on a practice set's page), Mode (Match the
   chat · Light · Dark), Text (Normal · Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and
-  in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over" (secondary; it asks first). Foot: "Done ↵".
+  in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over"
+  (secondary; it asks first). Foot: "Done ↵". A page of its own has no chat to match: Mode says "Match the device".
 - On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
   the column grows with a label too wide for it (larger text): a label stays on one line.
 - "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
@@ -613,8 +615,9 @@ Five kinds. One state set for all of them.
   1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
   bar too, on a 1px line down to its own.
 - All bars of a run are on one scale, that of its largest number. A merge has "The new list" under them, a box for each
-  position it goes back to, which fills as it is built and stays while it is copied back: no number goes out of sight. Its
-  row keeps its place all through the run.
+  position it goes back to, which fills as it is built and stays while it is copied back: no number goes out of sight. The
+  numbers left once a half runs out come last, and the caption says so. Before the first merge and after the last the row
+  is not seen, but keeps its place.
 - A bar outside the part being worked on is hollow, its number in `--ds-text-2`. One in its final place keeps its colour to
   the end.
 - Nothing moves from move to move: the box of the caption, of the count and of the one line of pseudocode is each as tall
@@ -647,7 +650,8 @@ Five kinds. One state set for all of them.
 ### Diagrams
 
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
-  orange. A part that is not in play steps back: it is paler, never see-through, so what it covers stays covered; its label keeps its contrast, in `--ds-text-2`.
+  orange. A part that is not in play steps back: it is paler, never see-through, so what it covers stays covered;
+  its label keeps its contrast, in `--ds-text-2`.
 - Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
   puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
   may add about a quarter.

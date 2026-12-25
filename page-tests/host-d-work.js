@@ -1258,13 +1258,27 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
       card.locator('svg.doodle:visible').evaluateAll((all) =>
         all.map((svg) => {
           const [box, room] = [svg, svg.closest('.body, .band')].map((e) => e.getBoundingClientRect());
-          const ink = (e) => getComputedStyle(e).getPropertyValue('--ink');
-          const rest = [...svg.querySelectorAll('.shape:not(.lit)')].map(ink);
+          // How far a shape's ink is from its ground, as the student sees it: paler is nearer.
+          const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          const seen = (colour) => {
+            pen.fillStyle = colour;
+            pen.fillRect(0, 0, 1, 1);
+            return [...pen.getImageData(0, 0, 1, 1).data];
+          };
+          const paint = (e, value) => {
+            const probe = e.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+            probe.style.color = value;
+            const colour = seen(getComputedStyle(probe).color);
+            probe.remove();
+            return colour;
+          };
+          const ink = (e) => Math.hypot(...paint(e, 'var(--ink)').map((v, k) => v - paint(e, 'var(--ds-surface)')[k]));
+          const rest = [...svg.querySelectorAll('.shape:not(.lit)')];
           return {
             whole: box.height > 60 && box.left > room.left - 1 && box.right < room.right + 1 && Math.abs(box.width - svg.viewBox.baseVal.width) < 1,
             words: [...svg.querySelectorAll('.label')].map((l) => [l.dataset.label, l.querySelector('text').textContent.trim()]).sort(),
             lit: [...svg.querySelectorAll('.shape.lit')].map((g) => g.dataset.shape),
-            back: rest.length > 0 && rest.every((paler) => paler !== ink(svg)),
+            back: rest.length > 0 && rest.every((g) => ink(g) < 0.65 * ink(svg) && getComputedStyle(g).opacity === '1'),
           };
         }),
       );

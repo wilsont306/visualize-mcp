@@ -173,6 +173,11 @@ test('a busy Commons is asked once more after the time it says, for every photo 
   const still = await findPhotos(withPhotos(lesson), { fetch: twice.fetch });
   assert.equal(twice.turned(), 2, 'one wait, not a second');
   assert.equal(still.media.lesson.unchecked, true);
+
+  // Busy again for the search, after the wait for the names.
+  const [first, later] = [busy(1, 0, known), busy(9, 0)];
+  const { media: found } = await findPhotos(withPhotos(lesson), { fetch: (url, init) => (new URL(url).searchParams.get('generator') ? later : first).fetch(url, init) });
+  assert.deepEqual([Object.keys(found), later.turned()], [['lesson'], 1], 'one wait in a call, whatever it asks');
 });
 
 test('no question to Commons goes on past the time a call has, however many photos it looks for and after a wait too', async (t) => {

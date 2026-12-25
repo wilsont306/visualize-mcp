@@ -109,12 +109,12 @@ export function practiceView(problem, disc) {
   return v;
 }
 
-// ctx: level (the lesson's), c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary that moves on),
-// record(right, { said, truth, problem }) (the step's result: the first check of the first problem), skip() (the first
-// problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has grown),
-// showInTurn(...parts) (what show calls to bring parts into view: where they don't all fit, the last wins), say, tell,
-// and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls when
-// the test path opens the step.
+// ctx: level (the lesson's), c (the cell: primary, gate, secondary, tell, clear, setOutcome, asks), next (the primary
+// that moves on), record(right, { said, truth, problem }) (the step's result: the first check of the first problem),
+// skip() (the first problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has
+// grown), showInTurn(...parts) (what show calls to bring parts into view: where they don't all fit, the last wins), say,
+// tell, and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls
+// when the test path opens the step.
 export function algorithmBlock(b, ctx) {
   const { c, level, say, tell, btn, player, choice, icon, inView, showInTurn } = ctx;
   const info = ALGORITHMS[b.algorithm];
@@ -211,6 +211,7 @@ export function algorithmBlock(b, ctx) {
     );
     seatTag();
     const { lo, hi, list } = s?.merged ?? { lo: 0, hi: -1, list: [] };
+    merged?.classList.toggle('idle', hi < 0);
     merged?.replaceChildren(el('p', { className: 'small-note' }, 'The new list'), el('div', {}, ...a.map((_, i) => el('span', { className: i < lo || i > hi ? 'off' : '' }, String(list[i - lo] ?? '')))));
     const tag = s?.tag ? ` The ${s.tag.text}, ${a[s.tag.at]}, is at position ${s.tag.at}.` : '';
     const ptr = s?.ptr ? ` ${Object.entries(s.ptr).map(([name, at]) => `${name} = ${at}`).join(', ')}.` : '';
