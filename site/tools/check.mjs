@@ -143,14 +143,14 @@ const said = (page, asks) => page.waitForFunction((words) => document.querySelec
 const boxOf = (page, subject) => page.locator(`.hero-frame[data-of=${subject}]`);
 
 // Where the line in the box has come to rest, in hundredths of the way across.
-const rests = (line) => line.evaluate((range) => new Promise((done) => {
+const rests = (line, below = 100) => line.evaluate((range, below) => new Promise((done) => {
   let was = range.value, since = performance.now();
   requestAnimationFrame(function look(now) {
     if (range.value !== was) [was, since] = [range.value, now];
-    if (was < 100 && now - since > 400) done(Number(was));
+    if (was < below && now - since > 400) done(Number(was));
     else requestAnimationFrame(look);
   });
-}));
+}), below);
 
 // When the way there is over, also a moment after: until then what has come up cannot be pressed.
 const there = (box, what = ':not(.near, .telling)') => box.locator(`.hero-stage${what}:not(.flies, .fresh)`).waitFor();
@@ -172,7 +172,7 @@ const firstScreen = () => {
   for (const [name, widths] of Object.entries({ phones: [320, 360, 390, 430, 540, 599, 600, 700], computers: [701, 760, 820, 1024, 1280, 1366, 1440, 1536, 1920] })) {
     check(`the first screen fits into every window on ${name}, and its box is as large as it can be`, {}, async (page) => {
       for (const width of widths) {
-        for (const height of [640, 700, 768, 844, 900, 1080, 1200]) {
+        for (const height of [640, 700, 759, 760, 839, 844, 900, 1080, 1200]) {
           await page.setViewportSize({ width, height });
           await page.evaluate(frame);
           const { headline, wrapped, order, box, subjects } = await page.evaluate(() => {
@@ -184,7 +184,7 @@ const firstScreen = () => {
             const order = Object.entries(at).filter(([, { top }], i, all) => i && top < all[i - 1][1].bottom).map(([what]) => what);
             return { headline: lines(one('h1')), wrapped, order, box: at['.hero-card'], subjects: at['.subjects'].bottom };
           }), where = `at ${width} by ${height}`;
-          assert.equal(headline, width > 700 && height < 800 ? 1 : 2, `the headline has ${headline} lines ${where}`);
+          assert.equal(headline, width > 700 && height < 760 ? 1 : 2, `the headline has ${headline} lines ${where}`);
           assert.deepEqual(wrapped, [], `a question does not fit into a line ${where}`);
           assert.deepEqual(order, [], `it lies on what stands above it ${where}`);
           assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], where);
@@ -295,6 +295,11 @@ const firstScreen = () => {
       await page.keyboard.press(key);
       assert.equal(Number(await line.inputValue()), at, key);
       if (key === 'End') assert.equal(await names.count(), 0, 'on the page of the textbook there is nothing to go to');
+    }
+    for (const [side, at] of [['.seam-solid', from], ['.seam-page', 100], ['.seam-page', from], ['.seam-solid', 0]]) {
+      await box.locator(side).click();
+      assert.equal(await rests(line, 101), at, `after a press on ${side}`);
+      assert.equal(await box.locator('.hero-stage.near').count(), 0, 'it is not meant for what lies under it');
     }
     const has = (one) => one.evaluate((el) => el === document.activeElement);
     await visit(box, names.first(), (name) => name.press('Enter'), () => page.keyboard.press('Enter'));

@@ -150,7 +150,7 @@ main { background: var(--squares), var(--paper); }
 .lesson iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .first { position: relative; z-index: 1; display: block; height: 100%; background: #fff; color: var(--ink); text-decoration: none; }
 .first img { display: block; width: min(820px, 100%); height: auto; margin-inline: auto; }
-.cue { position: absolute; top: 13px; right: 13px; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; font-size: 14.5px; font-weight: 560; }
+.cue { position: absolute; top: 13px; right: 13px; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; font-size: 14.5px; font-weight: 560; }
 .first:hover .cue, [data-now=loads] .cue { background: #ffe98a; }
 .cue svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 :is([data-now=loads], [data-now=lost]) > .cue svg { display: none; }
@@ -166,7 +166,7 @@ main { background: var(--squares), var(--paper); }
 .grow::after { content: attr(data-words); visibility: hidden; overflow: hidden; white-space: pre; }
 .grow::after, .grow input { grid-area: 1 / 1; min-width: 1ch; }
 .grow input { width: 0; min-width: 100%; padding: 0; border: 0; outline: 0; background: none; letter-spacing: inherit; }
-.topic .btn { align-self: center; gap: 10px; min-width: 122px; font: 620 17px var(--sans); letter-spacing: 0; }
+.topic .btn { align-self: center; gap: 10px; min-width: 131px; font: 620 17px var(--sans); letter-spacing: 0; }
 .under { margin-top: 16px; color: var(--ink-2); }
 .plate { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 24px; margin: 38px -6px 0; }
 .plate li, .plate button { display: block; width: 100%; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 500; line-height: 1.35; text-align: center; }
@@ -229,10 +229,10 @@ main { background: var(--squares), var(--paper); }
 .how a { text-underline-offset: 3px; }
 .box { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 11px 12px 11px 18px; border: 1px solid var(--ink); border-radius: 8px; }
 .box code { flex: 1; min-width: 0; font-size: 14px; line-height: 1.6; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.box .copy:not(.btn) { flex: none; min-width: 104px; padding: 0 14px; background: var(--ink); color: #fff; font-size: 15.5px; font-weight: 620; }
+.box .copy:not(.btn) { flex: none; min-width: 111px; height: 46px; padding: 0 14px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 620; }
 .box .copy .i { width: 18px; height: 18px; }
 .box .copy:hover { background: #2c3548; }
-.box .btn { height: 46px; margin-left: -7px; }
+.box .btn { height: 46px; margin-left: -7px; font-size: 16px; }
 .needs { margin-top: 12px; color: var(--ink-2); font-size: 14.5px; }
 .system { float: right; display: flex; gap: 6px; }
 .system button { height: 34px; padding: 0 11px; font-size: 14.5px; }
@@ -292,9 +292,9 @@ summary::-webkit-details-marker { display: none; }
 }
 
 @media (max-width: 700px) {
-  .ways-in { flex-direction: column; align-items: center; gap: 12px; }
+  .ways-in, .ways { flex-direction: column; align-items: center; gap: 12px; }
   .ways-in .btn { gap: 12px; font-size: 17px; }
-  .ways-in > * { width: min(470px, 100%); }
+  :is(.ways-in, .ways) > * { width: min(470px, 100%); }
 }
 
 /* Where there is no room for both of its buttons, one leads to all the ways. */
@@ -350,7 +350,7 @@ summary::-webkit-details-marker { display: none; }
   .box { flex-direction: column; align-items: stretch; padding: 14px; }
   .box .btn { width: 100%; margin: 0; }
   .file { text-align: center; }
-  .system { float: none; width: fit-content; margin: 0 0 8px -8px; }
+  .system { float: none; width: fit-content; margin: 0 0 8px; }
   .tabbed .by-system .how { min-height: 0; padding-top: 0; }
   .last { padding-block: 104px 96px; }
   .foot { grid-template-columns: minmax(0, 1fr); }

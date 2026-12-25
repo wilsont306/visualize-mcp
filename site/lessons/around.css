@@ -8,7 +8,7 @@
 .around :focus-visible { outline: 2px solid #2b4a8b; outline-offset: 3px; }
 .around-home { gap: 9px; font-size: 20px; font-weight: 620; letter-spacing: -.01em; }
 .around-home svg { width: 23px; height: 23px; fill: none; stroke: #2b4a8b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.around .around-get { padding: 0 16px; border-radius: 6px; background: #1d2433; color: #fff; font-weight: 560; }
+.around .around-get { padding: 0 16px; border-radius: 8px; background: #1d2433; color: #fff; font-weight: 560; }
 .around .around-get:hover { background: #2c3548; }
 /* What the page says where no script runs, or one did not come; otherwise the lesson (around.js). */
 .around-off { margin: 40px 20px; font: 420 17px/1.5 var(--font-sans); }
