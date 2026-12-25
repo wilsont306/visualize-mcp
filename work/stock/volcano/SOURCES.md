@@ -1,7 +1,7 @@
 # Volcano: sources
 
 ## The two that carry the picture
-1. **Physical Geology**, D. Dunnington's edition of the textbooks by K. Panchuk (University of Saskatchewan) and S. Earle (BCcampus), chapter 11 "Volcanism". **Read in full, with its figures**, from the book's own files on 25 December 2026: https://raw.githubusercontent.com/paleolimbot/physical-geology/master/11-volcanism.Rmd (the book's page: https://opentextbc.ca/geology/chapter/4-3-types-of-volcanoes/ and those beside it; not reachable from here). `sill` and `dike` are in chapter 7, `07-igneous-rocks.Rmd`.
+1. **Physical Geology**, D. Dunnington's edition of the textbooks by K. Panchuk (University of Saskatchewan) and S. Earle (BCcampus), chapter 11 "Volcanism". **Text read in full; figures 11-4, 11-5 and 11-24 looked at**, from the book's own files on 25 December 2026: https://raw.githubusercontent.com/paleolimbot/physical-geology/master/11-volcanism.Rmd (the book's page: https://opentextbc.ca/geology/chapter/4-3-types-of-volcanoes/ and those beside it; not reachable from here). `sill` and `dike` are in chapter 7, `07-igneous-rocks.Rmd`.
 2. **USGS**, two pages, **read only as a search engine quoted them** (the pages can't be opened from here): Soda Bottle Volcano, https://pubs.usgs.gov/gip/19/downloads/Chapter_1/Activities/SodaBottle_volcano.pdf , and Types of Volcanoes, https://pubs.usgs.gov/gip/volc/types.html
 
 `picture.json` has no field for sources (the check refuses one). The lesson's block has `sources`: these two belong there.
@@ -22,7 +22,7 @@
 
 ## Drawn otherwise than it is
 - Said in `simplified`: the vent is far too wide, the bubbles too large, the chamber too near, the slope too steep (31 degrees from foot to rim, 51 at the steepest; the first half found 10 to 30 for real ones, in a search extract of BCcampus 4.3), and one eruption adds far too thick a coat.
-- Not said: a chamber is mostly a mush of crystals and melt, not a hall full of liquid. How much smaller it gets is a guess. Dyke, sill, green ground and beds of rock are typical, not those of one volcano. The colours are not those of rock: rose is lava, grey is ash.
+- Not said: a chamber is mostly a mush of crystals and melt, not a hall full of liquid (from my own knowledge, not looked up). How much smaller it gets is a guess. Dyke, sill, green ground and beds of rock are typical, not those of one volcano. The colours are not those of rock: rose is lava, grey is ash.
 
 ## How it was made
 `node make.mjs` writes `picture.json`. 59 parts, 66 things: within the limits of a ready-made picture. `old/` holds the first half.

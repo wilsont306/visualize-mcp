@@ -1,4 +1,7 @@
 // node make.mjs [picture.json] : writes the volcano. x to the right, y up, the ground at 0; all outlines are of the cut.
+// Sources (more in SOURCES.md): Physical Geology, chapter 11 Volcanism,
+// https://raw.githubusercontent.com/paleolimbot/physical-geology/master/11-volcanism.Rmd ; USGS, Soda Bottle Volcano,
+// https://pubs.usgs.gov/gip/19/downloads/Chapter_1/Activities/SodaBottle_volcano.pdf (read only as a search quoted it).
 import { writeFileSync } from 'node:fs';
 const r = (n) => +n.toFixed(2), both = (half) => [...half.map(([x, y]) => [r(-x), r(y)]), ...half.toReversed().map(([x, y]) => [r(x), r(y)])];
 const HALF = [[9.1, 0], [7.5, 0.76], [5.9, 1.76], [4.35, 2.95], [3.15, 4.2], [2.3, 5.25], [1.7, 5.5]], RIM = 5.5;
