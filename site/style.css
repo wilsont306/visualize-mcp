@@ -104,6 +104,7 @@ h1 .line { display: block; }
 .another > .copy .i { grid-area: 1 / 1; }
 .another > .copy span { grid-area: 1 / 2; }
 .copied .says-now, .copy:not(.copied) .says-then { visibility: hidden; }
+.another > .copied, .another > .copied:hover { background: #ffe98a; }
 .all-ways { display: none; }
 
 /* ---------- The sheet: its squares run on from the first screen to the end of the lesson, and fade out into plain paper ---------- */
@@ -118,11 +119,11 @@ main { background: var(--squares), var(--paper); }
 /* ---------- The lesson. Its words stand on the lines of the sheet, 28px apart, as in a notebook; --to-line (main.js) moves this part down to the next line. ---------- */
 
 .taken { position: relative; z-index: 1; container-type: inline-size; padding: calc(93px + var(--to-line, 0px)) 0 110px; line-height: 28px; }
-.taken h2 { padding-top: 5px; margin-bottom: -5px; line-height: 56px; }
+.taken h2 { padding-top: 3px; margin-bottom: -3px; line-height: 56px; }
 .lead { margin-top: 14px; color: var(--ink-2); font-size: 18px; text-wrap: balance; }
 .taken .beside { margin-top: 42px; }
 .story { grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 28px; } /* beside the lesson and the row under it, so that neither moves with what stands here */
-.story h3 { position: relative; top: -2px; font: 680 21px/28px var(--sans); letter-spacing: -.015em; }
+.story h3 { position: relative; top: -3px; font: 680 21px/28px var(--sans); letter-spacing: -.015em; }
 .story p { font-size: 16.5px; }
 .story .bubble { width: fit-content; margin: 6px 0 8.5px; padding: 5px 16px 6px; border: 1.25px solid var(--ink); border-radius: 17px 17px 4px 17px; background: #e1e8fb; font-weight: 480; text-wrap: balance; }
 .read { color: var(--ink-2); font-size: 14.5px; }

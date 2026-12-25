@@ -67,7 +67,7 @@ function show() {
   const option = [...tool.options].find(({ value }) => value === way);
   if (!option) return;
   tool.value = way;
-  const adds = one('.btn', panel), code = one('.open code[id]', panel) ?? one('code[id]', panel), copies = one('.copy', another), link = one('a', another);
+  const adds = one('.btn', panel), code = one(':scope .open code[id]', panel) ?? one('code[id]', panel), copies = one('.copy', another), link = one('a', another);
   link.hidden = !(adds || way === 'web');
   copies.hidden = !link.hidden;
   link.href = adds?.href ?? `#install-${way}`;
