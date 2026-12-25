@@ -4058,7 +4058,7 @@ export function start() {
     addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());
-    buildAhead(lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : []))));
+    buildAhead(lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : []))), { style: pageLook, card: () => document.querySelector('.step[data-state="now"] > .cell') });
     at = 0;
     setView(!showsWhole());
     document.documentElement.dataset.ready = 'true';

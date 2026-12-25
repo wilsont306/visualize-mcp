@@ -15,6 +15,7 @@ useHost(['quicksort']);
 
 // Six of them, for what has to fit into a window.
 const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
+const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8')); // the most names, so the most work
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
 const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))])));
 const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
@@ -1400,6 +1401,77 @@ test('the page of a textbook is there before its letters are: they take longer',
     await primary(frame).click();
     assert.equal(await until(() => frame.evaluate(() => window.lettersFirst), (first) => first !== undefined, 'the page to be drawn'), false);
     await until(() => now(frame).locator('.scene').evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the letters and all the rest');
+  });
+});
+
+test('the letters have their places before the student comes to the picture', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [note('before'), { id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ frame }) => {
+    // Long work goes on in pieces, with a pause after each: once there are no more, all is done that is done ahead.
+    await frame.evaluate(() => {
+      const Channel = MessageChannel;
+      window.pauses = 0;
+      window.last = performance.now();
+      window.MessageChannel = function () {
+        window.pauses++;
+        window.last = performance.now();
+        return new Channel();
+      };
+    });
+    await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
+    const between = frame.evaluate(
+      () =>
+        new Promise((over) => {
+          const put = CanvasRenderingContext2D.prototype.putImageData;
+          let from = null;
+          CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+            const scene = this.canvas.closest('.scene');
+            if (scene && from === null) {
+              from = window.pauses;
+              new MutationObserver(() => scene.dataset.moving === undefined && over(window.pauses - from)).observe(scene, { attributes: true });
+            }
+            return put.apply(this, all);
+          };
+        }),
+    );
+    await primary(frame).click();
+    const pieces = await between;
+    assert.ok(pieces <= 5, `after the drawing the letters took ${pieces} pieces of work more`);
+  });
+});
+
+test('back on the page before the letters are there, the student gets the page first', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [{ id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ tab, frame }) => {
+    const scene = now(frame).locator('.scene');
+    const data = () => scene.evaluate(({ dataset }) => ({ ...dataset }));
+    await until(data, (d) => d.sharp === '0', 'the picture', 30000);
+    await now(frame).locator('.opt').first().click();
+    await primary(frame).click();
+    await until(data, (d) => d.side === 'solid' && d.sharp !== undefined && d.moving === undefined && d.turning === undefined, 'the 3D', 30000);
+    await scene.locator('.scene-sides .seg').first().click();
+    await until(data, (d) => d.side === 'page' && d.moving === undefined, 'the page again', 30000);
+    await scene.locator('.scene-name').first().click();
+    await until(data, (d) => d.near === 'sharp', 'the part from near', 30000);
+    // At another width all is drawn again. As soon as that has begun, the student goes back.
+    await scene.evaluate((node) => {
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      window.sides = [];
+      window.early = null;
+      const [page, solid] = node.querySelectorAll('.scene-world:not(.scene-close) .scene-drawn > canvas');
+      CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+        if (this.canvas === page) window.sides.push('page');
+        if (this.canvas === solid) window.sides.push('solid');
+        if (window.early === null && window.sides.length) {
+          window.early = node.dataset.moving !== undefined;
+          node.querySelector('.scene-back').click();
+        }
+        return put.apply(this, all);
+      };
+    });
+    await setWidth(tab, frame, 640);
+    await until(data, (d) => d.sharp !== undefined && d.near === undefined && d.moving === undefined, 'all of it at the new width', 40000);
+    const { sides, early } = await frame.evaluate(() => ({ sides: window.sides, early: window.early }));
+    assert.equal(early, true, 'the letters were there already');
+    assert.deepEqual(sides, ['solid', 'page', 'solid']); // a rough 3D, begun while the student was near; then what they see
   });
 });
 

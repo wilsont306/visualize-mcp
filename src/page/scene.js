@@ -118,16 +118,70 @@ function modelOf(given) {
   const it = building(given);
   return (it.m ??= whole(it.work));
 }
+
+/** How large a name is, as the page looks now: its pixels in width and its lines. */
+const measuring = ({ family, text }) => (words) => {
+  reading.font = `${TYPE.weight} ${TYPE.size}px ${family}`;
+  const lines = broken(words);
+  return { wide: Math.max(...lines.map((t) => reading.measureText(t).width)) * text + 8, lines: lines.length };
+};
+/** How tall a picture may be, by the page's own rule: a low window needs room for the answers too. */
+const tallest = (node) => parseFloat(getComputedStyle(node).maxHeight);
+
+const laid = new WeakMap(); // of each model, for the last sizes, what places its names there: { key, work, places }
+const SIZES = 2;
+/** What works out where the names go in a frame, or has done so. */
+function layingOf(m, { v, W, H, small, tall, rim }) {
+  const all = laid.get(m) ?? laid.set(m, []).get(m);
+  const key = JSON.stringify([W, H, small, rim, [...tall]]);
+  let it = all.find((other) => other.key === key);
+  if (!it) {
+    it = { key, work: placing(m, { v, W, H, small, tall, rim }), places: null };
+    all.unshift(it);
+    all.length = Math.min(all.length, SIZES);
+  }
+  return it;
+}
+/** The names' places in a frame: goes on from where that was left, for a card can be reached while it is done ahead. */
+function* laying(m, f) {
+  const it = layingOf(m, f);
+  while (!it.places) {
+    let step;
+    try {
+      step = it.work.next();
+    } catch (err) {
+      laid.delete(m); // whoever needs them begins again
+      throw err;
+    }
+    if (step.done) {
+      const { seen, words, cramped, names, faults, hidden } = step.value;
+      it.places = { seen, words, cramped, names, faults, hidden };
+    } else yield;
+  }
+  return it.places;
+}
+
 let ahead = null; // the pictures of the lesson that is open
-/** Builds the models of a lesson's pictures one after another while nothing else is drawn, so that no card has to wait for its own. */
-export async function buildAhead(pictures) {
+/** Builds the models of a lesson's pictures one after another while nothing else is drawn, and finds the places of their names, so that no
+ *  card has to wait for its own. style(): as for scenePicture. card(): the card that shows: the pictures will be as wide as it lets them. */
+export async function buildAhead(pictures, { style, card }) {
   ahead = pictures;
   await painted();
+  const wanted = () => ahead === pictures;
+  const first = () => queue.then(() => still); // what is drawn goes before
   for (const given of pictures) {
     const it = building(given);
-    const { value } = await inPieces(() => it.work, () => ahead === pictures && !it.m, () => queue.then(() => still)).catch(() => ({})); // a fault is told by its card
+    const { value } = await inPieces(() => it.work, () => wanted() && !it.m, first).catch(() => ({})); // a fault is told by its card
     if (value) it.m = value;
     else if (!it.m) models.delete(given); // the work on it is over: whoever needs it begins again
+    if (!it.m || !wanted()) continue;
+    await document.fonts.ready;
+    const probe = card()?.appendChild(el('div', 'scene'));
+    if (!probe) continue;
+    const [W, high] = [probe.clientWidth, tallest(probe)];
+    probe.remove();
+    const look = style();
+    if (W) await inPieces(() => laying(it.m, frame(it.m, W, measuring(look), look.text, high)), wanted, first).catch(() => {});
   }
 }
 
@@ -248,11 +302,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   const dots = () => Math.min(2, Math.max(1, devicePixelRatio)); // for each pixel of a sharp drawing
 
   // ---- The names
-  const measure = (words) => {
-    reading.font = `${TYPE.weight} ${TYPE.size}px ${now.family}`;
-    const lines = broken(words);
-    return { wide: Math.max(...lines.map((t) => reading.measureText(t).width)) * now.text + 8, lines: lines.length };
-  };
+  const measure = (words) => measuring(now)(words);
   /** How large a name is on its scrap of paper, near. */
   const scrap = (p) => {
     const { wide, lines } = measure(p.name ?? p.small);
@@ -407,15 +457,14 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     ground.replaceChildren(fade, svg('path', { d: squares(v, square), stroke: look.rule, fill: 'none' }), svg('rect', { y: from - 2, width: l.W, height: Math.max(0, to - from), fill: `url(#${id})` }));
   }
   const box = () => ({ viewBox: `0 0 ${l.W} ${l.H}` });
-  /** How tall it may be, by the page's own rule: a low window needs room for the answers too. */
-  const tallest = () => parseFloat(getComputedStyle(node).maxHeight);
   /** The size is known at once from the width and the window's height, so nothing jumps when the drawing comes. */
   function size(W) {
     point(null); // what a hand rests on may lie elsewhere now,
     drawn = {}; // and nothing can be pointed at before it is drawn again
     now = style();
     look = LOOKS[now.dark ? 'dark' : 'light'];
-    l = { ...frame(m, W, measure, now.text, tallest()), tallest: tallest(), far: [] };
+    const high = tallest(node);
+    l = { ...frame(m, W, measure, now.text, high), tallest: high, far: [] };
     const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
     for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
@@ -474,7 +523,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     if (early && !(await show())) return;
     // Where the names go is the same at every stage: it is worked out once for each size.
     await make(function* () {
-      if (!to.names) Object.assign(to, yield* placing(m, to));
+      if (!to.names) Object.assign(to, yield* laying(m, to));
     });
     if (!wanted()) return;
     l.stage = n;
@@ -486,7 +535,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     }
     delete node.dataset.stepping; // each word lies on its part again
     if (!early && !(await show())) return;
-    sharpen(make, n, first === 'page' ? { solid: deep } : { solid: deep, page: flat });
+    // Near a part it began with the 3D; the student can be back on the page by now, and then that is what they wait for.
+    sharpen(make, n, first === 'page' ? { solid: deep } : shown() === 'page' ? { page: flat, solid: deep } : { solid: deep, page: flat });
   });
   const sharpen = guarded(async (make, stage, sharp) => {
     for (const [which, work] of Object.entries(sharp)) {
@@ -824,7 +874,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   // Its size goes by the width it gets and by how tall it may be, and it is drawn once it comes near the view.
   const fit = guarded(() => {
     const W = node.clientWidth;
-    if (W && (W !== l?.W || tallest() !== l.tallest)) size(W);
+    if (W && (W !== l?.W || tallest(node) !== l.tallest)) size(W);
   });
   const watch = guarded((entries) => {
     inView = entries.at(-1).isIntersecting;
