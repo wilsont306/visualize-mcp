@@ -10,7 +10,7 @@ const WAIT = 600;                       // how long the whole page lies there be
 const THERE = 1050, ON = 850;           // how long the way up to a part takes, and from one to the next
 const FOOT = 60;                        // in a wide box a story leaves so many pixels free at the foot, for what is said
 const QUICK = 2.5, TURNS = 12, SLOWS = .35;   // so many times as fast a story goes back, and on to where the next step begins, and the farther it is the faster; by how much its pace may change in a second; and over how long it slows down where it comes to rest
-const STEP = 90;                        // so many milliseconds of it may one picture take, that one sees a movement and no jumps; a slow computer takes longer on the way
+const STEP = 120;                       // so many milliseconds of it may one picture take, that one sees a movement and no jumps, however late it is; a slow computer takes longer on the way
 const SMOOTH = 14, LEAST = .35;         // while something moves a picture gets only so many of its dots that it is drawn in as many milliseconds, but at least this part of them across and down
 const LATE = 30, TIMELY = 18;           // one that takes longer than this gets fewer dots, and if none took longer than that they get more the next time
 const AGAIN = 3;                        // so many pixels further back goes the line before a name gives its place back to the letter, so that they do not take turns under a hand that trembles
@@ -187,7 +187,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   const draw = () => { stale = false; book.lie(view === whole ? null : ground().multiply(laid).elements); if (tale) lay(); light.draw(scale(), share); };
   function wake() { if (!asked && built) asked = requestAnimationFrame(turn); }
   function turn(t) {
-    asked = 0; const gap = last ? t - last : 16, ms = gap < STEP ? gap : Math.max(STEP, gap * .45); last = t; if (aim && !glide && !tale) { const it = found(aim, false); if (it !== undefined) { point(it && it.part !== close?.part ? it.part : null); aim = null; } }
+    asked = 0; const gap = last ? t - last : 16, ms = Math.min(gap, STEP); last = t; if (aim && !glide && !tale) { const it = found(aim, false); if (it !== undefined) { point(it && it.part !== close?.part ? it.part : null); aim = null; } }
     const crossing = line.turn(ms), plays = !!tale?.goes; if (plays) play(ms); if (after) settle(ms); if (glide) fly(ms); const goes = !!glide || plays, fades = fade(ms);
     if (goes) { slow = mix(slow || gap, gap, .15); if (slow > LATE && best > LEAST) { best = Math.max(LEAST, best * .8); slow = 0; } } else { if (slow && slow < TIMELY) best = Math.min(1, best * 1.25); slow = 0; }
     if (share !== (goes ? best : 1)) { share = goes ? best : 1; stale = true; }
