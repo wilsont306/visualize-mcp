@@ -55,7 +55,9 @@ function missed(q) {
 }
 const asked = (q) => answered(q) + MISSED * missed(q);
 
-const NAMED = 150; // a ready-made picture, by its name alone
+const NAMED = 150; // one that is only named yet: as long as the ready-made ones take on the whole
+const whole = (picture) => Boolean(picture?.guess?.options);
+
 // A picture in 3D: a guess at the flat page, then its steps to the proof and past it, each looked at.
 function pictured({ caption, simplified, guess, stages = [] }) {
   const { q, options, because } = guess;
@@ -72,9 +74,9 @@ const SECONDS = {
   compare: (b) => read(b.columns, b.rows.map((r) => [r.aspect, r.cells])) + 3,
   flashcards: (b) => (1 + MISSED) * sum(b.cards, (c) => read(c.front, c.back) + 4 + PRESS),
   // On the page a picture in 3D is a quiz of one question, which has it (picture).
-  // While the lesson is on its way it has only the name of a ready-made one: as long as those take on the whole.
-  scene: (b) => (typeof b.picture === 'string' ? NAMED : pictured(b.picture)),
-  quiz: (b) => (b.picture ? pictured(b.picture) : sum(b.questions, asked)),
+  // While the lesson is on its way it has only the name of a ready-made one, or whatever the chat wrote there.
+  scene: (b) => (whole(b.picture) ? pictured(b.picture) : NAMED),
+  quiz: (b) => (whole(b.picture) ? pictured(b.picture) : sum(b.questions, asked)),
   practice: (b) => sum(b.problems, asked),
   // The first dozen moves are read, the others go by; then a round by hand on new numbers.
   algorithm: (b) => {
