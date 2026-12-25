@@ -4,7 +4,7 @@ const n1 = (n) => Math.round(n * 10) / 10;
 export const INK = '#2b2a28', GREY = ['#fcfbf7', '#ebe8e0', '#d5d2c9', '#b3b0a7', '#7b7972'];
 export function printer(spot, u, W, H) {
   const out = [], pen = Math.max(.7, Math.min(1.15, u / 90)), at = (x, y, z) => spot([x, y, z]).map(n1), way = (points, closed) => `M${points.map((q) => q.map(n1).join(' ')).join('L')}${closed ? 'Z' : ''}`;
-  const path = (d, { fill = 'none', ink = INK, wide = 1.3, dash }) => out.push(`<path d="${d}" fill="${fill}"${ink === 'none' ? '' : ` stroke="${ink}" stroke-width="${n1(wide * pen)}"`}${dash ? ` stroke-dasharray="${dash}"` : ''}/>`);
+  const path = (d, { fill = 'none', ink = INK, wide = 1.3 }) => out.push(`<path d="${d}" fill="${fill}"${ink === 'none' ? '' : ` stroke="${ink}" stroke-width="${n1(wide * pen)}"`}/>`);
   const p = {
     at, pen, raw(s) { out.push(s); },
     line(points, { closed = false, ...use } = {}) { path(way(points, closed), use); },
