@@ -49,12 +49,12 @@ function clashes() {
 }
 // The same up at whatever one can click on, named or not: at a place every twelve pixels, across and down. For a reader who wants no movement, since he is up there at once.
 function everywhere(stage) {
-  const canvas = stage.querySelector('canvas'), { left, top, width, height } = stage.getBoundingClientRect(), found = new Set();
+  const canvas = stage.querySelector('canvas'), { left, top, width, height } = stage.getBoundingClientRect(), up = new Set(), found = new Set();
   for (let y = 6; y < height; y += 12) for (let x = 6; x < width; x += 12) {
     canvas.dispatchEvent(new MouseEvent('click', { clientX: left + x, clientY: top + y, bubbles: true })); if (!stage.classList.contains('near')) continue;
-    for (const one of window.clashes()) found.add(`${one}, up at ${stage.querySelector('.about b').textContent}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    const part = stage.querySelector('.about b').textContent; up.add(part); for (const one of window.clashes()) found.add(`${one}, up at ${part}`); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   }
-  return [...found];
+  return { up: [...up], found: [...found] };
 }
 
 /* ---- From outside ---- */
@@ -98,15 +98,17 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
     await page.setViewportSize(box(size)); await to(100); await frames(page, 5); await crisp(page); const shots = []; for (const what of ['live', 'still']) { await show(what); await frames(page, 2); shots.push(await page.locator('.hero-card').screenshot()); } await show('all');
     const { by, moved } = await apart(...shots); assert.deepEqual(moved, [], `${size}: the still picture does not lie on the live one`); assert.ok(by < LIKE, `${size}: the still picture is another one (${by.toFixed(1)}), make it again with still.mjs`);
   }
-  // Wherever one goes up to, names keep clear and lead to something in the box.
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await to(0); for (const size of use.sizes.slice(0, 2)) { await page.setViewportSize(box(size)); await frames(page, 4); assert.deepEqual(await stage.evaluate(everywhere), [], size); } await page.emulateMedia({ reducedMotion: 'no-preference' });
   await to(rest); await page.evaluate(() => { window.it.blind = true; }); const names = await there();
   // Who points at the end of a name's line means that name.
   if (use === COMPUTER) for (const [i, one] of names.entries()) {
     const [x, y] = await stage.locator('.marks g:not(.off) circle').nth(i).evaluate((dot) => { const { left, top } = dot.ownerSVGElement.getBoundingClientRect(); return [left + +dot.getAttribute('cx'), top + +dot.getAttribute('cy')]; });
     await page.mouse.move(x + 4, y + 4); await frames(page, 3); assert.deepEqual(await stage.locator('.name.on').allTextContents(), [one], 'at the end of its line');
   }
-  await page.mouse.move(2, 2); await frames(page, 3); await page.evaluate(() => { Object.assign(window.it, { now: [0, 0], most: [0, 0] }); });   // from here on it is counted how much is drawn at a time
+  await page.mouse.move(2, 2);
+  // Wherever one goes up to, names keep clear and lead to something in the box.
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => { window.it.blind = false; }); await to(0);
+  for (const size of use.sizes.slice(0, 2)) { await page.setViewportSize(box(size)); await frames(page, 4); const { up, found } = await stage.evaluate(everywhere); assert.ok(up.length > 1, `one can go up to ${up}`); assert.deepEqual(found, [], size); }
+  await page.emulateMedia({ reducedMotion: 'no-preference' }); await to(rest); await frames(page, 3); await page.evaluate(() => { Object.assign(window.it, { blind: true, now: [0, 0], most: [0, 0] }); });   // from here on it is counted how much is drawn at a time
   // Names keep clear, whatever the size: from far, and up at each of the parts.
   for (const [i, size] of use.sizes.entries()) {
     await page.setViewportSize(box(size)); await frames(page, 4); await clear(page, size); if (i > 1) continue;
