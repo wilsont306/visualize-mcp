@@ -3,7 +3,7 @@ import { FLOOR, UP, WALL, can, place, plan, rule } from '../plans/motor.js';
 
 // What each part is called, and what it does in a few words.
 const PARTS = {
-  magnet: ['Magnet', 'Stays still, and its field pushes on the coil'], coil: ['Coil', 'One long wire, wound round the iron core'], commutator: ['Commutator', 'Swaps the current’s way every half turn'],
+  magnet: ['Magnet', 'Stays still, and its field pushes on the coil'], coil: ['Coil', 'One long wire, wound round the iron core'], commutator: ['Commutator', 'A split ring that swaps the current every half turn'],
   brush: ['Brush', 'Rubs on the ring and hands the current on'], core: ['Iron core', 'Leads the field right through the coil'], battery: ['Battery', 'Keeps the current going round'],
   current: ['Current', 'Dot: it comes towards you. Cross: it goes away'], field: ['Field', 'It runs from the north pole to the south pole'], push: ['Push', 'Always at right angles to field and current'],
   gap: ['Gap', 'When it passes the brushes, the current swaps its way'], lead: ['Wire to the coil', 'Joins one half of the ring to the coil'], shaft: ['Shaft', 'Turns with the core, and drives the wheel or the fan'], spring: ['Spring', 'Keeps the brush pressed on the ring'], holder: ['Holder', 'Lets no current through'],
@@ -15,7 +15,7 @@ const OWN = { housing: 'magnet', shaft: 'commutator', gap: 'commutator', lead: '
 /* ---- Up close ---- */
 // What one sees when one goes up to a part: the middle of it, how many units around it, how steeply and from which side, and the smaller parts with a name there: the place its line goes to, and where the name stands,
 // from the middle to the right and down, 1 being as far as one sees. `there` is where one has clicked, or where the line of its name ends: what is there twice one sees where one has clicked.
-const near = (L, phone) => {
+const near = (L) => {
   const on = (u, v, h) => place(L, [u, v], h), [x, , z] = on(0, 0, 0), side = ([a]) => (a < x ? -1 : 1), end = ([, , c]) => (c < z ? -1 : 1), off = ([a, b, c], d, e, f) => [a + d, b + e, c + f];
   const views = {
     magnet: (there) => { const s = side(there); return { at: on(s * 2.05, 0, .1), r: 1.2, rise: 50, turn: -s * .3, inner: [['field', on(s * 2.08, -.37, .3), [s * 1.35, -.82]], ['housing', on(s * 3.04, .3, UP.housing), [s * 1.05, .85]]] }; },
@@ -41,6 +41,6 @@ const LAYOUTS = {
 
 export default {
   name: 'motor', parts: PARTS, own: OWN,
-  layout(phone) { const L = plan(phone), { names, ...rest } = LAYOUTS[phone ? 'phone' : 'wide']; return { eye: L.eye, ...rest, names: names.map(([part, p, h, to]) => [part, place(L, p, h), to]), near: near(L, phone) }; },
+  layout(phone) { const L = plan(phone), { names, ...rest } = LAYOUTS[phone ? 'phone' : 'wide']; return { eye: L.eye, ...rest, names: names.map(([part, p, h, to]) => [part, place(L, p, h), to]), near: near(L) }; },
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: [FLOOR, 1.1], hole: [can(WALL / 3).map((p) => { const [x, , z] = place(L, p, UP.housing); return [x, z]; }).reverse()] }; },
 };
