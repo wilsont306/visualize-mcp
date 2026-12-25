@@ -53,7 +53,7 @@ export async function print(name) {
     around += `\n          <g class="${kind}">${free}${Object.entries(signs).map(([part, { words, at: [x, y], end, marks }]) => `<g data-part="${part}">${marks && `<svg viewBox="0 0 ${W} ${H}">${marks}</svg>`}<line x1="${share(x, W)}" y1="${share(y, H)}" x2="${share(end[0], W)}" y2="${share(end[1], H)}"/><text x="${share(x, W)}" y="${share(y, H)}" dy="5.5">${words}</text></g>`).join('')}</g>`;
     if (phone) caption += `<span class="phone">${say(still)}</span>`; else { const full = say(still), short = say(edge(NARROW)); leaf = still.find((w) => /^\d+$/.test(w)) ?? ''; caption = `<b>${still.find((w) => w?.startsWith('Figure'))}</b> <span class="wide">${full}</span>${short === full ? '' : `<span class="narrow">${short}</span>`}`; }
   }
-  return { files, words: `\n        <svg class="letters" aria-hidden="true">${around}\n        </svg>\n        <figcaption>${caption}</figcaption>${leaf && `<i>${leaf}</i>`}\n      ` };
+  return { files, words: `\n        <svg class="letters" aria-hidden="true">${around}\n        </svg>\n        <figcaption>${caption}</figcaption>${leaf && `<i aria-hidden="true">${leaf}</i>`}\n      ` };
 }
 // index.html with the words of a page put in after its drawing
 export function set(html, name, words) {
