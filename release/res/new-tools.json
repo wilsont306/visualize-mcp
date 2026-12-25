@@ -1,0 +1,3091 @@
+[
+ {
+  "name": "research_plan",
+  "title": "Plan the research",
+  "description": "Step 1 of teaching anything: what to look up with web search before a lesson can be built, by kind of topic (a physical skill, an algorithm, or a concept), and when to stop. Call it first, then search, then save_research. When the student gave you material of their own to learn from (notes, slides, a chapter, a worksheet), name it in \"material\": the plan is then for a lesson on exactly that.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "topic": {
+     "type": "string",
+     "maxLength": 160,
+     "description": "What the student wants to learn"
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "skill",
+      "algorithm",
+      "concept"
+     ],
+     "description": "skill: done with the body or hands; algorithm: a procedure a computer runs; concept: anything else"
+    },
+    "minutes": {
+     "description": "How long they have, in minutes, when they say so",
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "material": {
+     "description": "What the student gave you to learn from, when they did: notes (also a photo of the board), slides, a chapter, a worksheet, or another file",
+     "type": "string",
+     "enum": [
+      "notes",
+      "slides",
+      "chapter",
+      "worksheet",
+      "file"
+     ]
+    }
+   },
+   "required": [
+    "topic",
+    "kind"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "save_research",
+  "title": "Save the research",
+  "description": "Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: 3+ sources from 2+ websites with their real URLs, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. When the student's own material says what to teach, its parts are sources too, with 2+ web pages to check it. Returns the research id for teach and practice.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "topic": {
+     "type": "string",
+     "maxLength": 160,
+     "description": "What the student wants to learn, e.g. \"Balisong: the Y2K rollover\" or \"Quicksort\""
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "skill",
+      "algorithm",
+      "concept"
+     ],
+     "description": "skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand"
+    },
+    "summary": {
+     "type": "string",
+     "maxLength": 500,
+     "description": "What the research found, in two or three sentences"
+    },
+    "sources": {
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "1, 2, 3..."
+       },
+       "title": {
+        "type": "string",
+        "maxLength": 160,
+        "description": "The page's title; for the student's own material what that part is about, with no name of a person"
+       },
+       "url": {
+        "description": "A web page's full address",
+        "type": "string"
+       },
+       "part": {
+        "description": "In place of url, for the student's own material: where in it, e.g. \"page 3\", \"slides 4 to 6\" or \"question 2\" (of several files, \"Lecture 5, page 3\")",
+        "type": "string",
+        "maxLength": 60
+       },
+       "type": {
+        "type": "string",
+        "enum": [
+         "video",
+         "article",
+         "docs",
+         "paper",
+         "book",
+         "forum",
+         "course",
+         "notes",
+         "slides",
+         "chapter",
+         "worksheet",
+         "file"
+        ],
+        "description": "notes, slides, chapter, worksheet and file are only for what the student gave you (a photo of the board is notes): the page shows it to them as \"Your notes, page 3\""
+       },
+       "note": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "What this source contributed. If you read only a search extract of it, say so"
+       }
+      },
+      "required": [
+       "id",
+       "title",
+       "type",
+       "note"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "description": "At least 3 sources from at least 2 websites, found with web search in this conversation. When the student's own material says what to teach: its parts, and at least 2 web pages"
+    },
+    "facts": {
+     "maxItems": 40,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minItems": 1,
+        "description": "Ids of its research sources"
+       }
+      },
+      "required": [
+       "text",
+       "sources"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "description": "What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true"
+    },
+    "misconceptions": {
+     "maxItems": 15,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minItems": 1,
+        "description": "Ids of its research sources"
+       }
+      },
+      "required": [
+       "text",
+       "sources"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "description": "Mistakes and wrong ideas learners have"
+    },
+    "corrections": {
+     "description": "What the student's own material gets wrong, leaves unclear, or leaves out though one needs it, and what is right. Each cites its part and the web page that shows it",
+     "maxItems": 15,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minItems": 1,
+        "description": "Ids of its research sources"
+       }
+      },
+      "required": [
+       "text",
+       "sources"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "steps": {
+     "description": "The steps of the skill or procedure, in order, as experts teach them",
+     "maxItems": 30,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minItems": 1,
+        "description": "Ids of its research sources"
+       }
+      },
+      "required": [
+       "text",
+       "sources"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "examples": {
+     "description": "The exercises and worked examples the sources use. Practice is checked against these and must not copy them",
+     "maxItems": 30,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "source": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "required": [
+       "text",
+       "source"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "references": {
+     "description": "Skills, optional: moments in a professional or expert video to compare the student with. Leave it out when no video turned up, or its times are not given",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "maxLength": 32,
+        "description": "A short name, e.g. \"pro-slow\""
+       },
+       "source": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "A video source"
+       },
+       "start": {
+        "type": "number",
+        "description": "In seconds, as its page or the player's chapters give it: don't guess"
+       },
+       "end": {
+        "type": "number",
+        "description": "In seconds, the same way"
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "What to watch in this moment"
+       }
+      },
+      "required": [
+       "id",
+       "source",
+       "start",
+       "end",
+       "what"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "safety": {
+     "description": "How to practise safely (gear, a trainer version, where). A skill needs at least one",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "sources": {
+        "type": "array",
+        "items": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minItems": 1,
+        "description": "Ids of its research sources"
+       }
+      },
+      "required": [
+       "text",
+       "sources"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "prerequisites": {
+     "description": "What to know or have first",
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "minItems": 0
+    },
+    "minutes": {
+     "description": "How long the student has, when they said so",
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "topic",
+    "kind",
+    "summary",
+    "sources",
+    "facts",
+    "misconceptions"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "find_photos",
+  "title": "Find photos",
+  "description": "Shows you photos from Wikimedia Commons to choose from for a lesson: for each one its exact file name, what Commons says it shows, and a small picture, so you have seen a photo before you use it. Call it in place of web searches for pictures, for a photo of the goal and of a step a photo shows better than words. Give \"search\" or \"files\", one of the two. The words you search with name what the photo should show, and nothing about the student.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "search": {
+     "description": "1 to 3 searches, each a few words for what the photo should show, e.g. [\"bowline knot\", \"tying a bowline\"]",
+     "minItems": 1,
+     "maxItems": 3,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     }
+    },
+    "files": {
+     "description": "Or the exact names of 1 to 6 files on Wikimedia Commons, the part after \"File:\", to see those",
+     "minItems": 1,
+     "maxItems": 6,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true,
+   "openWorldHint": true
+  }
+ },
+ {
+  "name": "teach",
+  "title": "Teach from research",
+  "description": "Build an interactive lesson from saved research (save_research gives the id), on any topic: a skill (a balisong trick, a dance move), an algorithm or a concept.\n\nThe page opens on the goal, its photo and every step's title, with \"Start\" and \"Test me first\" (from check to check: questions, problems, code and algorithm practice), then shows one block at a time. When the student checks an answer they say how sure they are, and it is marked ✓, ✗ or ? (correct but not sure: they explain why). What they miss comes back at the end, then a recap: they explain the goal in their own words, sent to you, and see what to go over. The page keeps a summary of how they are doing, which in some chats you read through a tool call: it lists their confident mistakes (sureButWrong) and the reasons they wrote (explained), so tutor those first.\n\nWrite what teaches as for a bright five-year-old: notes, steps, captions, hints, every why and because, solutions, summaries and key points. What asks (questions, options, problems, code) stays at the level of the course, in its words. In what teaches:\n- Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. Then say what happens, then why.\n- One idea a sentence, about twelve words. Say who does what: \"the magnet pushes the wire\", not \"a force acts on the conductor\".\n- Everyday words first, the course's word last, once the idea stands: \"Books call this halfway moment the transition state.\" From then on, use it.\n- True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Where it would mislead, say so in a few words. Leave out no fact, unit or condition. A formula comes after the idea it writes down.\n- Shorter, not longer, and never talking down: no baby talk, no \"imagine you are\", no praise, no jokes, no exclamation marks, no filler (\"let's\", \"in this lesson\", a recap of what was just said).\n\nMake a lesson someone can learn from now:\n- One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.\n- Write \"goal\" as one sentence that starts with a verb: what they will be able to do (\"Explain why ice floats.\"). The recap asks it back as a question.\n- Set \"level\" to where the lesson really starts; if it builds on a skill, say so in the first block.\n- Give every block a short \"title\" that names its idea, not its kind: \"Partition around a pivot\", not \"Quiz\".\n- Give every block a \"summary\": a short line, about 40 characters, that says what the step is for and does not repeat its title (\"Guess first: what does a sorted list do?\"). The page shows it under the step's name in the list of steps.\n- One idea per note, and one action per step, starting with a verb.\n- When a rule doesn't hold everywhere, say where it stops, in the block that gives it (\"on most coasts\").\n- Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.\n- Ask a predict question before the block that shows its answer, not after.\n- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose \"because\" teaches it.\n- Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.\n- Give every choice and predict question of a quiz a \"because\": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a \"hint\" for after a miss.\n- Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a \"diagram\", its parts lit by \"highlight\", or a photo in \"image\". Names in the drawing that give the answer away go in \"hide\", the wrong options' too. No picture that only decorates, or that shows the answer. A drawing only questions use has \"step\": false.\n- Add \"again\" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.\n- Give the lesson \"keyPoints\": 2 to 4 things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.\n- Add \"ask\" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as \"Why does the duckling follow the first thing it sees?\". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.\n- The goal and every step's title and summary show from the start, and a step's \"ask\" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.\n\nA note is at most 360 characters and a step at most 200. Write code inside text in backticks, like `len(x)`: the page shows it as code.\n\nPhotos make a lesson faster to follow. Give the lesson an \"image\" of the goal (the result, done right), and give steps an \"image\" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for \"file\". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption (\"the taped tip is the tail\"); \"alt\" is what is really in the picture. \"search\" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.\n\nBlocks, shown in order (at most 12). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice, code) must cite the research's source ids in \"sources\".\n- note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces, as in every text but code.\n- diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand, each label in or by its shape.\n- steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes, jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.\n- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream), blue, green. Each part is named in it by its id, or its label on the steps' diagram, so make ids words a student can read.\n- algorithm: one of bubble, insertion, selection, merge, quick, heap. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.\n- footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.\n- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: `import sqlite3` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a \"how is this different\" lesson, add also: the same program in up to 3 other languages, in tabs and not run, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes).\n- cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.\n- compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.\n- flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.\n- quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a \"why\" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.\n- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem \"wrong\": 1 to 4 likely wrong answers, each with a \"why\" that says what went wrong on the way there, without the right answer.\n\nThe lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "research": {
+     "type": "string",
+     "maxLength": 34,
+     "description": "The id save_research returned"
+    },
+    "lesson": {
+     "type": "object",
+     "properties": {
+      "topic": {
+       "type": "string",
+       "maxLength": 120,
+       "description": "What the lesson teaches, as a title"
+      },
+      "level": {
+       "description": "Where the lesson really starts: beginner assumes nothing",
+       "type": "string",
+       "enum": [
+        "beginner",
+        "intermediate",
+        "advanced"
+       ]
+      },
+      "pace": {
+       "description": "steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page",
+       "type": "string",
+       "enum": [
+        "steps",
+        "page"
+       ]
+      },
+      "goal": {
+       "type": "string",
+       "maxLength": 160,
+       "description": "One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it"
+      },
+      "image": {
+       "description": "A photo of the goal: the result, done right. The page shows it first",
+       "type": "object",
+       "properties": {
+        "file": {
+         "description": "The exact name of a Commons file you have seen, as find_photos gives it",
+         "type": "string",
+         "maxLength": 240
+        },
+        "search": {
+         "description": "Or words to search Commons with, when the exact picture does not matter",
+         "type": "string",
+         "maxLength": 80
+        },
+        "alt": {
+         "type": "string",
+         "maxLength": 160,
+         "description": "What is really in the picture, for people who cannot see it"
+        },
+        "caption": {
+         "description": "A few words under the photo, naming any parts that could be mixed up",
+         "type": "string",
+         "maxLength": 160
+        }
+       },
+       "required": [
+        "alt"
+       ],
+       "additionalProperties": false
+      },
+      "keyPoints": {
+       "description": "What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe",
+       "maxItems": 4,
+       "type": "array",
+       "items": {
+        "type": "string",
+        "maxLength": 160
+       },
+       "minItems": 2
+      },
+      "blocks": {
+       "maxItems": 12,
+       "type": "array",
+       "items": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "note"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "text": {
+            "type": "string",
+            "maxLength": 360,
+            "description": "One idea, in a few short, direct sentences"
+           },
+           "image": {
+            "description": "A photo: \"file\" or \"search\", one of the two",
+            "type": "object",
+            "properties": {
+             "file": {
+              "description": "The exact name of a Commons file you have seen, as find_photos gives it",
+              "type": "string",
+              "maxLength": 240
+             },
+             "search": {
+              "description": "Or words to search Commons with, when the exact picture does not matter",
+              "type": "string",
+              "maxLength": 80
+             },
+             "alt": {
+              "type": "string",
+              "maxLength": 160,
+              "description": "What is really in the picture, for people who cannot see it"
+             },
+             "caption": {
+              "description": "A few words under the photo, naming any parts that could be mixed up",
+              "type": "string",
+              "maxLength": 160
+             }
+            },
+            "required": [
+             "alt"
+            ],
+            "additionalProperties": false
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "text",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "A short text: one idea in a few sentences, with a photo if one helps"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "diagram"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "view": {
+            "type": "array",
+            "prefixItems": [
+             {
+              "type": "number"
+             },
+             {
+              "type": "number"
+             }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[width, height] of the drawing area, each at most 200; shapes must fit inside"
+           },
+           "shapes": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+             "oneOf": [
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "circle"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "at": {
+                 "type": "array",
+                 "prefixItems": [
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ],
+                 "items": false,
+                 "minItems": 2,
+                 "maxItems": 2,
+                 "description": "centre"
+                },
+                "r": {
+                 "type": "number",
+                 "description": "radius"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "at",
+                "r"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "ellipse"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "at": {
+                 "type": "array",
+                 "prefixItems": [
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ],
+                 "items": false,
+                 "minItems": 2,
+                 "maxItems": 2,
+                 "description": "centre"
+                },
+                "r": {
+                 "type": "array",
+                 "prefixItems": [
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ],
+                 "items": false,
+                 "minItems": 2,
+                 "maxItems": 2,
+                 "description": "[rx, ry]"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "at",
+                "r"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "rect"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "at": {
+                 "type": "array",
+                 "prefixItems": [
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ],
+                 "items": false,
+                 "minItems": 2,
+                 "maxItems": 2,
+                 "description": "top-left corner"
+                },
+                "size": {
+                 "type": "array",
+                 "prefixItems": [
+                  {
+                   "type": "number"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ],
+                 "items": false,
+                 "minItems": 2,
+                 "maxItems": 2,
+                 "description": "[width, height]"
+                },
+                "corner": {
+                 "description": "corner radius",
+                 "type": "number"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "at",
+                "size"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "path"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "points": {
+                 "maxItems": 40,
+                 "type": "array",
+                 "items": {
+                  "type": "array",
+                  "prefixItems": [
+                   {
+                    "type": "number"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[x, y] in the diagram's units, y down"
+                 },
+                 "minItems": 2
+                },
+                "curve": {
+                 "description": "smooth through the points",
+                 "type": "boolean"
+                },
+                "closed": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "points"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "arrow"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "points": {
+                 "maxItems": 40,
+                 "type": "array",
+                 "items": {
+                  "type": "array",
+                  "prefixItems": [
+                   {
+                    "type": "number"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[x, y] in the diagram's units, y down"
+                 },
+                 "minItems": 2,
+                 "description": "from the tail to the head"
+                },
+                "curve": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "points"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "region"
+                },
+                "id": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "style": {
+                 "type": "string",
+                 "enum": [
+                  "thin",
+                  "dashed",
+                  "filled",
+                  "shaded"
+                 ]
+                },
+                "points": {
+                 "maxItems": 40,
+                 "type": "array",
+                 "items": {
+                  "type": "array",
+                  "prefixItems": [
+                   {
+                    "type": "number"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[x, y] in the diagram's units, y down"
+                 },
+                 "minItems": 3,
+                 "description": "a closed outline, shaded inside"
+                }
+               },
+               "required": [
+                "kind",
+                "id",
+                "points"
+               ],
+               "additionalProperties": false
+              }
+             ]
+            },
+            "minItems": 1,
+            "description": "Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG. Each id is unique: letters, digits, - and _, a letter first. style is thin (a fine line), dashed, filled (solid ink) or shaded (hatched)"
+           },
+           "labels": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "on": {
+               "type": "string",
+               "maxLength": 32,
+               "description": "A shape id"
+              },
+              "text": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "side": {
+               "type": "string",
+               "enum": [
+                "left",
+                "right",
+                "above",
+                "below"
+               ]
+              }
+             },
+             "required": [
+              "on",
+              "text"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 0
+           },
+           "text": {
+            "description": "One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it",
+            "type": "string",
+            "maxLength": 400
+           },
+           "step": {
+            "description": "false: no step of its own, seen only where a question, step, stage or card names it",
+            "type": "boolean"
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "view",
+           "shapes"
+          ],
+          "additionalProperties": false,
+          "description": "A labelled drawing of named shapes, which steps, stages, cards and questions can point at"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "steps"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "diagram": {
+            "description": "The id of a diagram block in this lesson",
+            "type": "string",
+            "maxLength": 32
+           },
+           "items": {
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "text": {
+               "type": "string",
+               "maxLength": 200,
+               "description": "One action, starting with a verb"
+              },
+              "image": {
+               "description": "A photo, when one shows it better than words: what the step says at that moment, from the student's side where that matters. A still, not a GIF, which loops with no way to stop it, unless the motion is the point",
+               "type": "object",
+               "properties": {
+                "file": {
+                 "description": "The exact name of a Commons file you have seen, as find_photos gives it",
+                 "type": "string",
+                 "maxLength": 240
+                },
+                "search": {
+                 "description": "Or words to search Commons with, when the exact picture does not matter",
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "alt": {
+                 "type": "string",
+                 "maxLength": 160,
+                 "description": "What is really in the picture, for people who cannot see it"
+                },
+                "caption": {
+                 "description": "A few words under the photo, naming any parts that could be mixed up",
+                 "type": "string",
+                 "maxLength": 160
+                }
+               },
+               "required": [
+                "alt"
+               ],
+               "additionalProperties": false
+              },
+              "highlight": {
+               "description": "Shape ids on the diagram to light up",
+               "maxItems": 10,
+               "type": "array",
+               "items": {
+                "type": "string",
+                "maxLength": 32
+               },
+               "minItems": 1
+              },
+              "tip": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "mistake": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "why": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "rig": {
+               "description": "A rig block to jump to the moment of this step",
+               "type": "string",
+               "maxLength": 32
+              },
+              "t": {
+               "description": "That moment, in seconds",
+               "type": "number",
+               "minimum": 0,
+               "maximum": 60
+              }
+             },
+             "required": [
+              "text"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 2
+           },
+           "tries": {
+            "description": "Skills: after the last step, \"Try it\" asks the student to do the whole move count times and say how many worked, against the target. Below it, they pick the step that went wrong and go over it",
+            "type": "object",
+            "properties": {
+             "count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 30,
+              "description": "How many times to do the whole move, e.g. 10"
+             },
+             "target": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30,
+              "description": "How many of them should work: the goal, e.g. 8 for \"8 times out of 10\""
+             },
+             "what": {
+              "description": "What counts as a try that worked, e.g. \"The handle lands back in your grip, fingers clear\"",
+              "type": "string",
+              "maxLength": 200
+             }
+            },
+            "required": [
+             "count",
+             "target"
+            ],
+            "additionalProperties": false
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "items",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "A how-to, one action at a time, each with its photo, diagram shapes or moment of a rig"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "cycle"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "loop": {
+            "type": "boolean",
+            "description": "true when the last stage leads back to the first, as in a life cycle"
+           },
+           "stages": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "text": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "diagram": {
+               "description": "The id of a diagram block in this lesson",
+               "type": "string",
+               "maxLength": 32
+              },
+              "highlight": {
+               "description": "Shape ids on the diagram to light up",
+               "maxItems": 10,
+               "type": "array",
+               "items": {
+                "type": "string",
+                "maxLength": 32
+               },
+               "minItems": 1
+              }
+             },
+             "required": [
+              "name",
+              "text"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 2
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "loop",
+           "stages",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Stages in order, each a name and what happens in it; it can lead back to the start"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "compare"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "columns": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 2,
+            "description": "The things compared, or a table's column names"
+           },
+           "rows": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "aspect": {
+               "type": "string",
+               "maxLength": 120,
+               "description": "The row's name, on its left"
+              },
+              "cells": {
+               "maxItems": 4,
+               "type": "array",
+               "items": {
+                "type": "string",
+                "maxLength": 400
+               },
+               "minItems": 2,
+               "description": "One per column"
+              }
+             },
+             "required": [
+              "aspect",
+              "cells"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "columns",
+           "rows",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Things side by side, or a small table: the rows of some data, or what a query gives"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "flashcards"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "cards": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "front": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "back": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "diagram": {
+               "description": "The id of a diagram block in this lesson",
+               "type": "string",
+               "maxLength": 32
+              },
+              "highlight": {
+               "description": "Shape ids on the diagram to light up",
+               "maxItems": 10,
+               "type": "array",
+               "items": {
+                "type": "string",
+                "maxLength": 32
+               },
+               "minItems": 1
+              }
+             },
+             "required": [
+              "front",
+              "back"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "cards",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Cards to turn over, for what has to be known by heart: terms, signs, numbers"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "quiz"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "questions": {
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+             "oneOf": [
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "enum": [
+                  "choice",
+                  "predict"
+                 ],
+                 "description": "predict: q is a change or situation, and the student predicts what happens"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "options": {
+                 "maxItems": 5,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 400
+                 },
+                 "minItems": 2,
+                 "description": "Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place"
+                },
+                "answer": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "maximum": 4,
+                 "description": "Index of the right option"
+                },
+                "why": {
+                 "maxItems": 5,
+                 "type": "array",
+                 "items": {
+                  "maxLength": 400,
+                  "type": [
+                   "string",
+                   "null"
+                  ]
+                 },
+                 "minItems": 2,
+                 "description": "What is wrong with each option, read before a second try, so without the right answer; null for the right one"
+                },
+                "because": {
+                 "description": "The rule that makes the right option right, in a sentence. Someone who guessed right reads only this",
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "hint": {
+                 "description": "A nudge after a miss that doesn't give the answer away",
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "diagram": {
+                 "description": "A diagram to look at while they answer, by its id",
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "highlight": {
+                 "description": "Shape ids on the diagram to light up",
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "hide": {
+                 "description": "Shape ids whose labels give the answer away, the wrong options too: they show once it is given",
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "image": {
+                 "description": "Or a photo, as on a step",
+                 "type": "object",
+                 "properties": {
+                  "file": {
+                   "type": "string",
+                   "maxLength": 240
+                  },
+                  "search": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "alt": {
+                   "type": "string",
+                   "maxLength": 160,
+                   "description": "What can be seen in it, without the answer"
+                  }
+                 },
+                 "required": [
+                  "alt"
+                 ],
+                 "additionalProperties": false
+                },
+                "reveal": {
+                 "description": "A diagram shown once they have answered",
+                 "type": "object",
+                 "properties": {
+                  "diagram": {
+                   "type": "string",
+                   "maxLength": 32
+                  },
+                  "highlight": {
+                   "description": "Shape ids on the diagram to light up",
+                   "maxItems": 10,
+                   "type": "array",
+                   "items": {
+                    "type": "string",
+                    "maxLength": 32
+                   },
+                   "minItems": 1
+                  }
+                 },
+                 "required": [
+                  "diagram"
+                 ],
+                 "additionalProperties": false
+                },
+                "again": {
+                 "description": "The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "options",
+                "answer",
+                "why"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "order"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "items": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 80
+                 },
+                 "minItems": 3,
+                 "description": "Written in the right order, each clear on its own: the page shuffles them"
+                },
+                "because": {
+                 "description": "Why this is the order, e.g. what has to happen before what",
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "hint": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "diagram": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "highlight": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "hide": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "image": {
+                 "type": "object",
+                 "properties": {
+                  "file": {
+                   "type": "string",
+                   "maxLength": 240
+                  },
+                  "search": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "alt": {
+                   "type": "string",
+                   "maxLength": 160,
+                   "description": "What can be seen in it, without the answer"
+                  }
+                 },
+                 "required": [
+                  "alt"
+                 ],
+                 "additionalProperties": false
+                },
+                "again": {
+                 "description": "A new case, for the review: the same without kind and again",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "items"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "label"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "diagram": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "targets": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1,
+                 "description": "Shape ids whose labels the student must put back; each needs a label on that diagram"
+                },
+                "because": {
+                 "description": "What tells the parts apart",
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "hint": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "again": {
+                 "description": "A new case, for the review: the same without kind and again",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "diagram",
+                "targets"
+               ],
+               "additionalProperties": false
+              }
+             ]
+            },
+            "minItems": 1
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "questions",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Questions the page marks: choose, predict what happens, put in order, or label a diagram"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "practice"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "problems": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+             "oneOf": [
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "number"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "answer": {
+                 "type": "number"
+                },
+                "tolerance": {
+                 "description": "How far off an answer may be; default 0",
+                 "type": "number"
+                },
+                "unit": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "wrong": {
+                 "description": "Likely wrong answers. why: what went wrong on the way there, without the right answer",
+                 "maxItems": 4,
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "answer": {
+                    "type": "number"
+                   },
+                   "why": {
+                    "type": "string",
+                    "maxLength": 400
+                   }
+                  },
+                  "required": [
+                   "answer",
+                   "why"
+                  ],
+                  "additionalProperties": false
+                 },
+                 "minItems": 1
+                },
+                "hint": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "solution": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 400
+                 },
+                 "minItems": 1,
+                 "description": "The worked solution, a line per step"
+                },
+                "diagram": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "highlight": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "hide": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "image": {
+                 "type": "object",
+                 "properties": {
+                  "file": {
+                   "type": "string",
+                   "maxLength": 240
+                  },
+                  "search": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "alt": {
+                   "type": "string",
+                   "maxLength": 160,
+                   "description": "What can be seen in it, without the answer"
+                  }
+                 },
+                 "required": [
+                  "alt"
+                 ],
+                 "additionalProperties": false
+                },
+                "again": {
+                 "description": "A new case, for the review: the same without kind and again",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "answer",
+                "solution"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "text"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "accept": {
+                 "maxItems": 20,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 80
+                 },
+                 "minItems": 1,
+                 "description": "Right answers; how they are typed is ignored"
+                },
+                "wrong": {
+                 "description": "Likely wrong answers. why: what went wrong on the way there, without the right answer",
+                 "maxItems": 4,
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "answer": {
+                    "type": "string",
+                    "maxLength": 80
+                   },
+                   "why": {
+                    "type": "string",
+                    "maxLength": 400
+                   }
+                  },
+                  "required": [
+                   "answer",
+                   "why"
+                  ],
+                  "additionalProperties": false
+                 },
+                 "minItems": 1
+                },
+                "hint": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "solution": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 400
+                 },
+                 "minItems": 1,
+                 "description": "The worked solution, a line per step"
+                },
+                "diagram": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "highlight": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "hide": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "image": {
+                 "type": "object",
+                 "properties": {
+                  "file": {
+                   "type": "string",
+                   "maxLength": 240
+                  },
+                  "search": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "alt": {
+                   "type": "string",
+                   "maxLength": 160,
+                   "description": "What can be seen in it, without the answer"
+                  }
+                 },
+                 "required": [
+                  "alt"
+                 ],
+                 "additionalProperties": false
+                },
+                "again": {
+                 "description": "A new case, for the review: the same without kind and again",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "accept",
+                "solution"
+               ],
+               "additionalProperties": false
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kind": {
+                 "type": "string",
+                 "const": "choice"
+                },
+                "q": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "options": {
+                 "maxItems": 5,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 400
+                 },
+                 "minItems": 2,
+                 "description": "Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place"
+                },
+                "answer": {
+                 "type": "integer",
+                 "minimum": 0,
+                 "maximum": 4,
+                 "description": "Index of the right option"
+                },
+                "why": {
+                 "maxItems": 5,
+                 "type": "array",
+                 "items": {
+                  "maxLength": 400,
+                  "type": [
+                   "string",
+                   "null"
+                  ]
+                 },
+                 "minItems": 2,
+                 "description": "What is wrong with each option, read before a second try, so without the right answer; null for the right one"
+                },
+                "hint": {
+                 "type": "string",
+                 "maxLength": 400
+                },
+                "solution": {
+                 "maxItems": 8,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 400
+                 },
+                 "minItems": 1,
+                 "description": "The worked solution, a line per step"
+                },
+                "diagram": {
+                 "type": "string",
+                 "maxLength": 32
+                },
+                "highlight": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "hide": {
+                 "maxItems": 10,
+                 "type": "array",
+                 "items": {
+                  "type": "string",
+                  "maxLength": 32
+                 },
+                 "minItems": 1
+                },
+                "image": {
+                 "type": "object",
+                 "properties": {
+                  "file": {
+                   "type": "string",
+                   "maxLength": 240
+                  },
+                  "search": {
+                   "type": "string",
+                   "maxLength": 80
+                  },
+                  "alt": {
+                   "type": "string",
+                   "maxLength": 160,
+                   "description": "What can be seen in it, without the answer"
+                  }
+                 },
+                 "required": [
+                  "alt"
+                 ],
+                 "additionalProperties": false
+                },
+                "again": {
+                 "description": "The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer",
+                 "type": "object",
+                 "properties": {},
+                 "additionalProperties": {}
+                }
+               },
+               "required": [
+                "kind",
+                "q",
+                "options",
+                "answer",
+                "why",
+                "solution"
+               ],
+               "additionalProperties": false
+              }
+             ]
+            },
+            "minItems": 1,
+            "description": "New problems, not the sources' own exercises"
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "problems",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Problems to work out, each answered by a number, a short text or a choice, with a worked solution"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "algorithm"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "algorithm": {
+            "type": "string",
+            "enum": [
+             "bubble",
+             "insertion",
+             "selection",
+             "merge",
+             "quick",
+             "heap"
+            ],
+            "description": "Under More controls, In order and Reversed run the same numbers sorted and largest first, with the comparisons of each side by side: point the student there for best and worst cases"
+           },
+           "input": {
+            "description": "Whole numbers to start with; a random array if left out",
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 99
+            },
+            "minItems": 3
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "algorithm"
+          ],
+          "additionalProperties": false,
+          "description": "A sorting algorithm the page really runs, not you: animated step by step, with practice on fresh numbers"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "rig"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "parts": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "maxLength": 32,
+               "description": "Unique: letters, digits, - and _, a letter first"
+              },
+              "parent": {
+               "description": "The part this one hangs from; leave out for the one root part",
+               "type": "string",
+               "maxLength": 32
+              },
+              "shape": {
+               "type": "string",
+               "enum": [
+                "box",
+                "cylinder",
+                "sphere"
+               ]
+              },
+              "size": {
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                }
+               ],
+               "items": false,
+               "minItems": 3,
+               "maxItems": 3,
+               "description": "[x, y, z] in the rig's units; a cylinder is [diameter, length, diameter], its length along y"
+              },
+              "at": {
+               "description": "Where the hinge is, in the parent's frame (for the root: where it stands)",
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                }
+               ],
+               "items": false,
+               "minItems": 3,
+               "maxItems": 3
+              },
+              "offset": {
+               "description": "Where the part's centre is from its hinge, in its own frame",
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                }
+               ],
+               "items": false,
+               "minItems": 3,
+               "maxItems": 3
+              },
+              "axis": {
+               "description": "The axis the hinge turns about, in the parent's frame (y up, z towards the viewer). Every part but the root needs one, even a fixed one; the root has none",
+               "type": "string",
+               "enum": [
+                "x",
+                "y",
+                "z"
+               ]
+              },
+              "tone": {
+               "type": "string",
+               "enum": [
+                "ink",
+                "metal",
+                "wood",
+                "skin",
+                "accent",
+                "paper",
+                "blue",
+                "green"
+               ]
+              }
+             },
+             "required": [
+              "id",
+              "shape",
+              "size"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "A 3D object of simple parts on hinges, e.g. a balisong: a root handle, the blade on the pivot, the other handle on the pivot"
+           },
+           "keyframes": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "t": {
+               "type": "number",
+               "minimum": 0,
+               "maximum": 60,
+               "description": "s; the first is 0"
+              },
+              "caption": {
+               "type": "string",
+               "maxLength": 400
+              },
+              "joints": {
+               "description": "Hinge angles in degrees, by part id; a joint left out keeps its angle",
+               "type": "object",
+               "propertyNames": {
+                "type": "string",
+                "maxLength": 32
+               },
+               "additionalProperties": {
+                "type": "number",
+                "minimum": -1080,
+                "maximum": 1080
+               }
+              },
+              "turn": {
+               "description": "The root's rotation about x, y, z in degrees",
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                }
+               ],
+               "items": false,
+               "minItems": 3,
+               "maxItems": 3
+              },
+              "move": {
+               "description": "The root's position",
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "number"
+                }
+               ],
+               "items": false,
+               "minItems": 3,
+               "maxItems": 3
+              }
+             },
+             "required": [
+              "t"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 2,
+            "description": "The move, keyframe by keyframe; the page eases between them and plays it at any speed"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "parts",
+           "keyframes"
+          ],
+          "additionalProperties": false,
+          "description": "A 3D model of stiff parts on hinges that plays a move, to slow down and turn round"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "footage"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "track": {
+            "type": "string",
+            "enum": [
+             "hands",
+             "body"
+            ],
+            "description": "What to track: hands (finger and wrist angles) or body (elbows, shoulders, hips, knees)"
+           },
+           "references": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 32
+            },
+            "minItems": 1,
+            "description": "Ids of the research brief's references: the pro moments to study"
+           },
+           "checkpoints": {
+            "description": "What to look for when comparing",
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "what": {
+               "type": "string",
+               "maxLength": 400
+              }
+             },
+             "required": [
+              "name",
+              "what"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "track",
+           "references"
+          ],
+          "additionalProperties": false,
+          "description": "The student's own video of a move beside a pro's, with timing and joint angles compared"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "const": "code"
+           },
+           "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Unique: letters, digits, - and _, a letter first"
+           },
+           "title": {
+            "description": "Its idea, as its heading and in the outline of steps",
+            "type": "string",
+            "maxLength": 120
+           },
+           "summary": {
+            "description": "What it is for, in about 40 characters (100 at most)",
+            "type": "string",
+            "maxLength": 100
+           },
+           "ask": {
+            "description": "Up to 2 questions to offer, at most 120 characters each",
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "minItems": 0
+           },
+           "language": {
+            "type": "string",
+            "enum": [
+             "python"
+            ]
+           },
+           "task": {
+            "type": "string",
+            "enum": [
+             "predict",
+             "run",
+             "modify",
+             "make"
+            ],
+            "description": "predict: the student guesses what the code prints, then runs it to check; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it"
+           },
+           "prompt": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "What to do, e.g. \"What does this print?\" or \"Change it so it prints the squares from 1 to 5\""
+           },
+           "code": {
+            "type": "string",
+            "maxLength": 3000,
+            "description": "The code shown (for make, a starting point; may be empty). Up to 60 lines; no input()"
+           },
+           "solution": {
+            "description": "modify and make only: code that does what the prompt asks, up to 60 lines. The page marks the attempt against what it prints",
+            "type": "string",
+            "maxLength": 3000
+           },
+           "hint": {
+            "type": "string",
+            "maxLength": 400
+           },
+           "notes": {
+            "description": "Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: \"`b = a` does not copy the list: both names now point at one list\"}. In a predict block they open only after the guess, but still never give away what it prints",
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "line": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 60
+              },
+              "text": {
+               "type": "string",
+               "maxLength": 200
+              }
+             },
+             "required": [
+              "line",
+              "text"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           },
+           "also": {
+            "description": "The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess",
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "language": {
+               "type": "string",
+               "maxLength": 20,
+               "description": "The language, e.g. JavaScript, Java or C"
+              },
+              "code": {
+               "type": "string",
+               "maxLength": 3000,
+               "description": "The same program in that language, line for line where it can be. Up to 60 lines"
+              },
+              "match": {
+               "description": "Lines that do the same job: a Python line and the line here",
+               "maxItems": 60,
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "python": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                 },
+                 "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                 }
+                },
+                "required": [
+                 "python",
+                 "line"
+                ],
+                "additionalProperties": false
+               },
+               "minItems": 1
+              },
+              "differs": {
+               "description": "Lines here that look like the Python but behave differently, e.g. {line: 3, text: \"/ between two whole numbers drops the fraction here\"}. On a predict block they show after the guess, as its notes do",
+               "maxItems": 8,
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60
+                 },
+                 "text": {
+                  "type": "string",
+                  "maxLength": 200
+                 }
+                },
+                "required": [
+                 "line",
+                 "text"
+                ],
+                "additionalProperties": false
+               },
+               "minItems": 1
+              }
+             },
+             "required": [
+              "language",
+              "code"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 1
+           },
+           "sources": {
+            "type": "array",
+            "items": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "minItems": 1,
+            "description": "Ids of its research sources"
+           }
+          },
+          "required": [
+           "type",
+           "id",
+           "language",
+           "task",
+           "prompt",
+           "code",
+           "sources"
+          ],
+          "additionalProperties": false,
+          "description": "Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it"
+         }
+        ]
+       },
+       "minItems": 1,
+       "description": "4 to 8 blocks, about ten minutes in all, shown in order"
+      }
+     },
+     "required": [
+      "topic",
+      "goal",
+      "blocks"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "research",
+    "lesson"
+   ],
+   "additionalProperties": false
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://learn/lesson-2b3607a2c133.html"
+   },
+   "ui/resourceUri": "ui://learn/lesson-2b3607a2c133.html"
+  }
+ },
+ {
+  "name": "practice",
+  "title": "More practice",
+  "description": "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. The problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old. Same problem format as teach's practice block.",
+  "inputSchema": {
+   "type": "object",
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "properties": {
+    "research": {
+     "type": "string",
+     "maxLength": 34,
+     "description": "The id save_research returned"
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "problems": {
+     "maxItems": 12,
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "number"
+         },
+         "q": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "answer": {
+          "type": "number"
+         },
+         "tolerance": {
+          "description": "How far off an answer may be; default 0",
+          "type": "number"
+         },
+         "unit": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "wrong": {
+          "description": "Likely wrong answers. why: what went wrong on the way there, without the right answer",
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "answer": {
+             "type": "number"
+            },
+            "why": {
+             "type": "string",
+             "maxLength": 400
+            }
+           },
+           "required": [
+            "answer",
+            "why"
+           ],
+           "additionalProperties": false
+          },
+          "minItems": 1
+         },
+         "hint": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "solution": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 400
+          },
+          "minItems": 1,
+          "description": "The worked solution, a line per step"
+         },
+         "again": {
+          "description": "A new case, for the review: the same without kind and again",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+         }
+        },
+        "required": [
+         "kind",
+         "q",
+         "answer",
+         "solution"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "text"
+         },
+         "q": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "accept": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 80
+          },
+          "minItems": 1,
+          "description": "Right answers; how they are typed is ignored"
+         },
+         "wrong": {
+          "description": "Likely wrong answers. why: what went wrong on the way there, without the right answer",
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "answer": {
+             "type": "string",
+             "maxLength": 80
+            },
+            "why": {
+             "type": "string",
+             "maxLength": 400
+            }
+           },
+           "required": [
+            "answer",
+            "why"
+           ],
+           "additionalProperties": false
+          },
+          "minItems": 1
+         },
+         "hint": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "solution": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 400
+          },
+          "minItems": 1,
+          "description": "The worked solution, a line per step"
+         },
+         "again": {
+          "description": "A new case, for the review: the same without kind and again",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+         }
+        },
+        "required": [
+         "kind",
+         "q",
+         "accept",
+         "solution"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "const": "choice"
+         },
+         "q": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "options": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 400
+          },
+          "minItems": 2,
+          "description": "Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place"
+         },
+         "answer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Index of the right option"
+         },
+         "why": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+           "maxLength": 400,
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "minItems": 2,
+          "description": "What is wrong with each option, read before a second try, so without the right answer; null for the right one"
+         },
+         "hint": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "solution": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 400
+          },
+          "minItems": 1,
+          "description": "The worked solution, a line per step"
+         },
+         "again": {
+          "description": "The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+         }
+        },
+        "required": [
+         "kind",
+         "q",
+         "options",
+         "answer",
+         "why",
+         "solution"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "minItems": 1,
+     "description": "New problems, not the sources' own exercises"
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "minItems": 1,
+     "description": "Ids of the research sources the problems draw on"
+    }
+   },
+   "required": [
+    "research",
+    "problems",
+    "sources"
+   ],
+   "additionalProperties": false
+  },
+  "_meta": {
+   "ui": {
+    "resourceUri": "ui://learn/practice-f9322684b532.html"
+   },
+   "ui/resourceUri": "ui://learn/practice-f9322684b532.html"
+  }
+ }
+]

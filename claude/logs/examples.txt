@@ -1,0 +1,14 @@
+######## balisong-y2k: 3 questions or problems, 5 steps that teach (note, diagram, rig, steps, footage, quiz)
+SAVE_RESEARCH SAYS: 
+TEACH SAYS: No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+It takes about 20 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. Most of the time goes to "you-vs-pro" (about 5 min), "how" (about 4 min), "check" (about 4 min).
+######## quicksort: 3 questions or problems, 3 steps that teach (note, algorithm, quiz, compare, practice)
+SAVE_RESEARCH SAYS: 
+TEACH SAYS: No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+######## python-basics: 8 questions or problems, 10 steps that teach (note, diagram, code, diagram, code, compare, cycle, code, quiz, practice, code, flashcards)
+SAVE_RESEARCH SAYS: 
+TEACH SAYS: No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+It takes about 20 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. Most of the time goes to "practice" (about 6 min), "check" (about 3 min), "cards" (about 2 min).
+######## photosynthesis-notes: 4 questions or problems, 5 steps that teach (note, quiz, diagram, cycle, note, compare, quiz)
+SAVE_RESEARCH SAYS: 
+TEACH SAYS: No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.

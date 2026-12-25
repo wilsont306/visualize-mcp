@@ -1,0 +1,3 @@
+the first page, two steps in: {"step":"step-bars","button":"Continue","marks":["Goal, seen","Step 1: Nine heads in ten flips, correct","Step 2: Rainy days in four months","Step 3: A plant food with p = 0.03, not started","Recap, not started"],"stored":[]}
+the lesson sent again: {"step":"step-goal","button":"Start","marks":["Goal","Step 1: Nine heads in ten flips, not started","Step 2: Rainy days in four months, not started","Step 3: A plant food with p = 0.03, not started","Recap, not started"],"stored":[]}
+exit 0

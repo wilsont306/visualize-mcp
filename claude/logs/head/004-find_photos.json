@@ -1,0 +1,17 @@
+{
+ "args": {
+  "search": [
+   "zipper",
+   "zip fastener teeth",
+   "metal zipper"
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "The search for \"zipper\" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).\nWikimedia Commons has no picture for \"zip fastener teeth\".\nThe search for \"metal zipper\" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).\nTry other words (fewer find more), or leave the photo out."
+   }
+  ]
+ }
+}

@@ -1,0 +1,40 @@
+PIC main-c/00-opening.png
+--- reads:
+What a p-value is
+GOAL
+Ask
+
+Say in your own words what a p-value tells you, and what it does not.
+
+3 steps · about 2 min · beginner
+
+See the 3 steps
+I can already: test me
+Show me step 1
+↵
+--- reads:
+LOOK
+· 2 of 3
+Ask
+What a fair coin does by chance
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+Say the coin is fair. Flip it 10 times, count the heads, and start again, many times over. Most runs end near 5 heads. The dark bars are the runs at least as far out as 9 heads: about 1 in 100, or 0.01. Books call this share the p-value. It starts from a fair coin. So it can not tell you how likely it is that the coin is fair.
+
+Sources [1], [3]
+
+Continue
+↵
+PIC main-c/01-runs.png
+PIC full 01-runs-full
+errors []
+exit 0

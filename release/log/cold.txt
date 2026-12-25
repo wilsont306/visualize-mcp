@@ -1,0 +1,6 @@
+old quicksort: teach as the first request of a fresh Worker least 43.6, middle 49.7 ms; the second least 2.9, middle 3.7 ms
+old balisong-y2k: teach as the first request of a fresh Worker least 42.9, middle 53.6 ms; the second least 3.3, middle 4.4 ms
+old python-basics: teach as the first request of a fresh Worker least 45.6, middle 50.6 ms; the second least 6.0, middle 7.0 ms
+new quicksort: teach as the first request of a fresh Worker least 87.9, middle 100.4 ms; the second least 13.2, middle 15.0 ms
+new balisong-y2k: teach as the first request of a fresh Worker least 77.7, middle 84.8 ms; the second least 10.4, middle 11.9 ms
+new python-basics: teach as the first request of a fresh Worker least 123.8, middle 156.9 ms; the second least 15.4, middle 19.3 ms

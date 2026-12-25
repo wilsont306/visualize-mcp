@@ -1,0 +1,386 @@
+: object required(research,lesson)
+  research: string [maxLength=34]  // The id save_research returned
+  lesson: object required(topic,goal,blocks)
+    topic: string [maxLength=120]  // What the lesson teaches, as a title
+    level: enum beginner|intermediate|advanced  // Where the lesson really starts: beginner assumes nothing
+    pace: enum steps|page  // steps (the default): one block at a time, with a review of missed questions and a recap; page: all on one page
+    goal: string [maxLength=160]  // One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it
+    image: object required(alt)  // A photo of the goal: the result, done right. The page shows it first
+      file: string [maxLength=240]  // The exact name of a Commons file you have seen, as find_photos gives it
+      search: string [maxLength=80]  // Or words to search Commons with, when the exact picture does not matter
+      alt: string [maxLength=160]  // What is really in the picture, for people who cannot see it
+      caption: string [maxLength=160]  // A few words under the photo, naming any parts that could be mixed up
+    keyPoints: array [minItems=2 maxItems=4]  // What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe
+      [items]: string [maxLength=160]
+    blocks: array [minItems=1 maxItems=12]  // 4 to 8 blocks, about ten minutes in all, shown in order
+      [items]: oneOf
+        oneOf#0: object required(type,id,text,sources)  // A short text: one idea in a few sentences, with a photo if one helps
+          type: "note"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          text: string [maxLength=360]  // One idea, in a few short, direct sentences
+          image: object required(alt)  // A photo: "file" or "search", one of the two
+            file: string [maxLength=240]  // The exact name of a Commons file you have seen, as find_photos gives it
+            search: string [maxLength=80]  // Or words to search Commons with, when the exact picture does not matter
+            alt: string [maxLength=160]  // What is really in the picture, for people who cannot see it
+            caption: string [maxLength=160]  // A few words under the photo, naming any parts that could be mixed up
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#1: object required(type,id,view,shapes)  // A labelled drawing of named shapes, which steps, stages, cards and questions can point at
+          type: "diagram"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          view: array [minItems=2 maxItems=2]  // [width, height] of the drawing area, each at most 200; shapes must fit inside
+          shapes: array [minItems=1 maxItems=40]  // Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG. Each id is unique: letters, digits, - and _, a letter first. style is thin (a fine line), dashed, filled (solid ink) or shaded (hatched)
+            [items]: oneOf
+              oneOf#0: object required(kind,id,at,r)
+                kind: "circle"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                at: array [minItems=2 maxItems=2]  // centre
+                r: number  // radius
+              oneOf#1: object required(kind,id,at,r)
+                kind: "ellipse"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                at: array [minItems=2 maxItems=2]  // centre
+                r: array [minItems=2 maxItems=2]  // [rx, ry]
+              oneOf#2: object required(kind,id,at,size)
+                kind: "rect"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                at: array [minItems=2 maxItems=2]  // top-left corner
+                size: array [minItems=2 maxItems=2]  // [width, height]
+                corner: number  // corner radius
+              oneOf#3: object required(kind,id,points)
+                kind: "path"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                points: array [minItems=2 maxItems=40]
+                  [items]: array [minItems=2 maxItems=2]  // [x, y] in the diagram's units, y down
+                curve: boolean  // smooth through the points
+                closed: boolean
+              oneOf#4: object required(kind,id,points)
+                kind: "arrow"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                points: array [minItems=2 maxItems=40]  // from the tail to the head
+                  [items]: array [minItems=2 maxItems=2]  // [x, y] in the diagram's units, y down
+                curve: boolean
+              oneOf#5: object required(kind,id,points)
+                kind: "region"
+                id: string [maxLength=32]
+                style: enum thin|dashed|filled|shaded
+                points: array [minItems=3 maxItems=40]  // a closed outline, shaded inside
+                  [items]: array [minItems=2 maxItems=2]  // [x, y] in the diagram's units, y down
+          labels: array [minItems=0 maxItems=40]
+            [items]: object required(on,text)
+              on: string [maxLength=32]  // A shape id
+              text: string [maxLength=80]
+              side: enum left|right|above|below
+          text: string [maxLength=400]  // One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it
+          step: boolean  // false: no step of its own, seen only where a question, step, stage or card names it
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#2: object required(type,id,items,sources)  // A how-to, one action at a time, each with its photo, diagram shapes or moment of a rig
+          type: "steps"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          diagram: string [maxLength=32]  // The id of a diagram block in this lesson
+          items: array [minItems=2 maxItems=15]
+            [items]: object required(text)
+              text: string [maxLength=200]  // One action, starting with a verb
+              image: object required(alt)  // A photo, when one shows it better than words: what the step says at that moment, from the student's side where that matters. A still, not a GIF, which loops with no way to stop it, unless the motion is the point
+                file: string [maxLength=240]  // The exact name of a Commons file you have seen, as find_photos gives it
+                search: string [maxLength=80]  // Or words to search Commons with, when the exact picture does not matter
+                alt: string [maxLength=160]  // What is really in the picture, for people who cannot see it
+                caption: string [maxLength=160]  // A few words under the photo, naming any parts that could be mixed up
+              highlight: array [minItems=1 maxItems=10]  // Shape ids on the diagram to light up
+                [items]: string [maxLength=32]
+              tip: string [maxLength=400]
+              mistake: string [maxLength=400]
+              why: string [maxLength=400]
+              rig: string [maxLength=32]  // A rig block to jump to the moment of this step
+              t: number [minimum=0 maximum=60]  // That moment, in seconds
+          tries: object required(count,target)  // Skills: after the last step, "Try it" asks the student to do the whole move count times and say how many worked, against the target. Below it, they pick the step that went wrong and go over it
+            count: integer [minimum=2 maximum=30]  // How many times to do the whole move, e.g. 10
+            target: integer [minimum=1 maximum=30]  // How many of them should work: the goal, e.g. 8 for "8 times out of 10"
+            what: string [maxLength=200]  // What counts as a try that worked, e.g. "The handle lands back in your grip, fingers clear"
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#3: object required(type,id,loop,stages,sources)  // Stages in order, each a name and what happens in it; it can lead back to the start
+          type: "cycle"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          loop: boolean  // true when the last stage leads back to the first, as in a life cycle
+          stages: array [minItems=2 maxItems=10]
+            [items]: object required(name,text)
+              name: string [maxLength=80]
+              text: string [maxLength=400]
+              diagram: string [maxLength=32]  // The id of a diagram block in this lesson
+              highlight: array [minItems=1 maxItems=10]  // Shape ids on the diagram to light up
+                [items]: string [maxLength=32]
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#4: object required(type,id,columns,rows,sources)  // Things side by side, or a small table: the rows of some data, or what a query gives
+          type: "compare"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          columns: array [minItems=2 maxItems=4]  // The things compared, or a table's column names
+            [items]: string [maxLength=120]
+          rows: array [minItems=1 maxItems=12]
+            [items]: object required(aspect,cells)
+              aspect: string [maxLength=120]  // The row's name, on its left
+              cells: array [minItems=2 maxItems=4]  // One per column
+                [items]: string [maxLength=400]
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#5: object required(type,id,cards,sources)  // Cards to turn over, for what has to be known by heart: terms, signs, numbers
+          type: "flashcards"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          cards: array [minItems=1 maxItems=30]
+            [items]: object required(front,back)
+              front: string [maxLength=400]
+              back: string [maxLength=400]
+              diagram: string [maxLength=32]  // The id of a diagram block in this lesson
+              highlight: array [minItems=1 maxItems=10]  // Shape ids on the diagram to light up
+                [items]: string [maxLength=32]
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#6: object required(type,id,questions,sources)  // Questions the page marks: choose, predict what happens, put in order, or label a diagram
+          type: "quiz"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          questions: array [minItems=1 maxItems=15]
+            [items]: oneOf
+              oneOf#0: object required(kind,q,options,answer,why)
+                kind: enum choice|predict  // predict: q is a change or situation, and the student predicts what happens
+                q: string [maxLength=400]
+                options: array [minItems=2 maxItems=5]  // Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place
+                  [items]: string [maxLength=400]
+                answer: integer [minimum=0 maximum=4]  // Index of the right option
+                why: array [minItems=2 maxItems=5]  // What is wrong with each option, read before a second try, so without the right answer; null for the right one
+                  [items]: string|null [maxLength=400]
+                because: string [maxLength=400]  // The rule that makes the right option right, in a sentence. Someone who guessed right reads only this
+                hint: string [maxLength=400]  // A nudge after a miss that doesn't give the answer away
+                diagram: string [maxLength=32]  // A diagram to look at while they answer, by its id
+                highlight: array [minItems=1 maxItems=10]  // Shape ids on the diagram to light up
+                  [items]: string [maxLength=32]
+                hide: array [minItems=1 maxItems=10]  // Shape ids whose labels give the answer away, the wrong options too: they show once it is given
+                  [items]: string [maxLength=32]
+                image: object required(alt)  // Or a photo, as on a step
+                  file: string [maxLength=240]
+                  search: string [maxLength=80]
+                  alt: string [maxLength=160]  // What can be seen in it, without the answer
+                reveal: object required(diagram)  // A diagram shown once they have answered
+                  diagram: string [maxLength=32]
+                  highlight: array [minItems=1 maxItems=10]  // Shape ids on the diagram to light up
+                    [items]: string [maxLength=32]
+                again: object  // The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer
+              oneOf#1: object required(kind,q,items)
+                kind: "order"
+                q: string [maxLength=400]
+                items: array [minItems=3 maxItems=8]  // Written in the right order, each clear on its own: the page shuffles them
+                  [items]: string [maxLength=80]
+                because: string [maxLength=400]  // Why this is the order, e.g. what has to happen before what
+                hint: string [maxLength=400]
+                diagram: string [maxLength=32]
+                highlight: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                hide: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                image: object required(alt)
+                  file: string [maxLength=240]
+                  search: string [maxLength=80]
+                  alt: string [maxLength=160]  // What can be seen in it, without the answer
+                again: object  // A new case, for the review: the same without kind and again
+              oneOf#2: object required(kind,q,diagram,targets)
+                kind: "label"
+                q: string [maxLength=400]
+                diagram: string [maxLength=32]
+                targets: array [minItems=1 maxItems=10]  // Shape ids whose labels the student must put back; each needs a label on that diagram
+                  [items]: string [maxLength=32]
+                because: string [maxLength=400]  // What tells the parts apart
+                hint: string [maxLength=400]
+                again: object  // A new case, for the review: the same without kind and again
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#7: object required(type,id,problems,sources)  // Problems to work out, each answered by a number, a short text or a choice, with a worked solution
+          type: "practice"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          problems: array [minItems=1 maxItems=12]  // New problems, not the sources' own exercises
+            [items]: oneOf
+              oneOf#0: object required(kind,q,answer,solution)
+                kind: "number"
+                q: string [maxLength=400]
+                answer: number
+                tolerance: number  // How far off an answer may be; default 0
+                unit: string [maxLength=80]
+                wrong: array [minItems=1 maxItems=4]  // Likely wrong answers. why: what went wrong on the way there, without the right answer
+                  [items]: object required(answer,why)
+                    answer: number
+                    why: string [maxLength=400]
+                hint: string [maxLength=400]
+                solution: array [minItems=1 maxItems=8]  // The worked solution, a line per step
+                  [items]: string [maxLength=400]
+                diagram: string [maxLength=32]
+                highlight: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                hide: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                image: object required(alt)
+                  file: string [maxLength=240]
+                  search: string [maxLength=80]
+                  alt: string [maxLength=160]  // What can be seen in it, without the answer
+                again: object  // A new case, for the review: the same without kind and again
+              oneOf#1: object required(kind,q,accept,solution)
+                kind: "text"
+                q: string [maxLength=400]
+                accept: array [minItems=1 maxItems=20]  // Right answers; how they are typed is ignored
+                  [items]: string [maxLength=80]
+                wrong: array [minItems=1 maxItems=4]  // Likely wrong answers. why: what went wrong on the way there, without the right answer
+                  [items]: object required(answer,why)
+                    answer: string [maxLength=80]
+                    why: string [maxLength=400]
+                hint: string [maxLength=400]
+                solution: array [minItems=1 maxItems=8]  // The worked solution, a line per step
+                  [items]: string [maxLength=400]
+                diagram: string [maxLength=32]
+                highlight: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                hide: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                image: object required(alt)
+                  file: string [maxLength=240]
+                  search: string [maxLength=80]
+                  alt: string [maxLength=160]  // What can be seen in it, without the answer
+                again: object  // A new case, for the review: the same without kind and again
+              oneOf#2: object required(kind,q,options,answer,why,solution)
+                kind: "choice"
+                q: string [maxLength=400]
+                options: array [minItems=2 maxItems=5]  // Alike in length and form, each wrong one a real mistake. Shown in this order: vary the right one's place
+                  [items]: string [maxLength=400]
+                answer: integer [minimum=0 maximum=4]  // Index of the right option
+                why: array [minItems=2 maxItems=5]  // What is wrong with each option, read before a second try, so without the right answer; null for the right one
+                  [items]: string|null [maxLength=400]
+                hint: string [maxLength=400]
+                solution: array [minItems=1 maxItems=8]  // The worked solution, a line per step
+                  [items]: string [maxLength=400]
+                diagram: string [maxLength=32]
+                highlight: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                hide: array [minItems=1 maxItems=10]
+                  [items]: string [maxLength=32]
+                image: object required(alt)
+                  file: string [maxLength=240]
+                  search: string [maxLength=80]
+                  alt: string [maxLength=160]  // What can be seen in it, without the answer
+                again: object  // The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]
+        oneOf#8: object required(type,id,algorithm)  // A sorting algorithm the page really runs, not you: animated step by step, with practice on fresh numbers
+          type: "algorithm"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          algorithm: enum bubble|insertion|selection|merge|quick|heap  // Under More controls, In order and Reversed run the same numbers sorted and largest first, with the comparisons of each side by side: point the student there for best and worst cases
+          input: array [minItems=3 maxItems=12]  // Whole numbers to start with; a random array if left out
+            [items]: integer [minimum=1 maximum=99]
+        oneOf#9: object required(type,id,parts,keyframes)  // A 3D model of stiff parts on hinges that plays a move, to slow down and turn round
+          type: "rig"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          parts: array [minItems=1 maxItems=20]  // A 3D object of simple parts on hinges, e.g. a balisong: a root handle, the blade on the pivot, the other handle on the pivot
+            [items]: object required(id,shape,size)
+              id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+              parent: string [maxLength=32]  // The part this one hangs from; leave out for the one root part
+              shape: enum box|cylinder|sphere
+              size: array [minItems=3 maxItems=3]  // [x, y, z] in the rig's units; a cylinder is [diameter, length, diameter], its length along y
+              at: array [minItems=3 maxItems=3]  // Where the hinge is, in the parent's frame (for the root: where it stands)
+              offset: array [minItems=3 maxItems=3]  // Where the part's centre is from its hinge, in its own frame
+              axis: enum x|y|z  // The axis the hinge turns about, in the parent's frame (y up, z towards the viewer). Every part but the root needs one, even a fixed one; the root has none
+              tone: enum ink|metal|wood|skin|accent|paper|blue|green
+          keyframes: array [minItems=2 maxItems=40]  // The move, keyframe by keyframe; the page eases between them and plays it at any speed
+            [items]: object required(t)
+              t: number [minimum=0 maximum=60]  // s; the first is 0
+              caption: string [maxLength=400]
+              joints: object  // Hinge angles in degrees, by part id; a joint left out keeps its angle
+                [additional]: number [minimum=-1080 maximum=1080]
+              turn: array [minItems=3 maxItems=3]  // The root's rotation about x, y, z in degrees
+              move: array [minItems=3 maxItems=3]  // The root's position
+        oneOf#10: object required(type,id,track,references)  // The student's own video of a move beside a pro's, with timing and joint angles compared
+          type: "footage"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          track: enum hands|body  // What to track: hands (finger and wrist angles) or body (elbows, shoulders, hips, knees)
+          references: array [minItems=1 maxItems=10]  // Ids of the research brief's references: the pro moments to study
+            [items]: string [maxLength=32]
+          checkpoints: array [minItems=1 maxItems=8]  // What to look for when comparing
+            [items]: object required(name,what)
+              name: string [maxLength=80]
+              what: string [maxLength=400]
+        oneOf#11: object required(type,id,language,task,prompt,code,sources)  // Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it
+          type: "code"
+          id: string [maxLength=32]  // Unique: letters, digits, - and _, a letter first
+          title: string [maxLength=120]  // Its idea, as its heading and in the outline of steps
+          summary: string [maxLength=100]  // What it is for, in about 40 characters (100 at most)
+          ask: array [minItems=0 maxItems=2]  // Up to 2 questions to offer, at most 120 characters each
+            [items]: string [maxLength=120]
+          language: enum python
+          task: enum predict|run|modify|make  // predict: the student guesses what the code prints, then runs it to check; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it
+          prompt: string [maxLength=400]  // What to do, e.g. "What does this print?" or "Change it so it prints the squares from 1 to 5"
+          code: string [maxLength=3000]  // The code shown (for make, a starting point; may be empty). Up to 60 lines; no input()
+          solution: string [maxLength=3000]  // modify and make only: code that does what the prompt asks, up to 60 lines. The page marks the attempt against what it prints
+          hint: string [maxLength=400]
+          notes: array [minItems=1 maxItems=8]  // Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open only after the guess, but still never give away what it prints
+            [items]: object required(line,text)
+              line: integer [minimum=1 maximum=60]
+              text: string [maxLength=200]
+          also: array [minItems=1 maxItems=3]  // The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess
+            [items]: object required(language,code)
+              language: string [maxLength=20]  // The language, e.g. JavaScript, Java or C
+              code: string [maxLength=3000]  // The same program in that language, line for line where it can be. Up to 60 lines
+              match: array [minItems=1 maxItems=60]  // Lines that do the same job: a Python line and the line here
+                [items]: object required(python,line)
+                  python: integer [minimum=1 maximum=60]
+                  line: integer [minimum=1 maximum=60]
+              differs: array [minItems=1 maxItems=8]  // Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. On a predict block they show after the guess, as its notes do
+                [items]: object required(line,text)
+                  line: integer [minimum=1 maximum=60]
+                  text: string [maxLength=200]
+          sources: array [minItems=1]  // Ids of its research sources
+            [items]: integer [minimum=1]

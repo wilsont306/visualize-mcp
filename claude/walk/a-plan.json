@@ -1,0 +1,6 @@
+{"file":"/tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-1dbdd5ef-0d70-469a-92aa-0dc340e6995e.html","dir":"a3","acts":["start","js:[...document.querySelectorAll('.chip')].map(e=>(e.getAttribute('aria-label')||'')+' | '+e.textContent).slice(0,12)",
+"#:3D step","go:3","buttons","in:Next pose","shot:06-pose2","in:Next pose","shot:06-pose3","in:Next pose","shot:06-pose4","in:Next pose","shot:06-pose5","in:Next pose","in:Next pose","shot:06-pose7","in:Next pose","buttons","next","buttons","shot:06-after-poses",
+"#:steps with moments","go:4","text","shot:07-step-1","buttons","next","text","shot:07-step-2","next","text","shot:07-step-3","next","text","shot:07-step-4","next","text","shot:07-step-5","buttons",
+"#:check","go:5","text","shot:08-check","opt:The slider, which","next","text","shot:08-check-wrong","buttons","next","opt:The bumps","next","text","shot:08-check-right",
+"#:worn","go:6","text","shot:09-worn",
+"#:goal","go:7","text","shot:10-goal","opt:Bend the teeth","next","text","next","opt:Squeeze the two","next","text","shot:10-goal-right","buttons","next","text","shot:11-after"]}

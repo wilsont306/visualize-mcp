@@ -1,0 +1,14 @@
+opened in 244 ms; title: Quicksort, with a last-item pivot
+step-goal: "Start"
+step-idea: "Continue"
+step-run: "Next move"
+step-check: "Check" (off)
+step-check: "Try again"
+step-check: "Check" (off)
+step-check: "Continue"
+step-vs: "Continue"
+step-practice: "Check" (off)
+step-practice: "Next problem"
+step-practice: "Check" (off)
+errors: []
+requests: []

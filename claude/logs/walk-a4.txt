@@ -1,0 +1,259 @@
+PIC a4/00-contents.png
+--- reads:
+
+
+##### review 1
+--- reads:
+Review 1 of 3 · Predict
+
+1
+Pull on a closed zipper
+
+You said “The teeth pop open where you pull”. Try it again.
+
+A jacket is zipped up to the top. You hold its two sides at chest height, far below the slider, and pull them apart hard. What happens?
+
+The teeth stay locked all the way
+, correct
+B
+The slider runs down and opens them
+C
+The teeth pop open where you pull
+
+Correct
+
+Why: Each closed tooth sits in the one next to it. So the teeth hold each other, and the slider does not have to help.
+
+Why each wrong answer is wrong
+
+Source 1
+
+Next
+Check what holds what (question 1)
+Continue
+PIC a4/01-review-1-right.png
+
+##### review 2, a wrong pick
+--- reads:
+Review 2 of 3
+
+5
+Check what holds what
+
+You said “The slider, which pulls the whole row tight”. Try it on a new case.
+
+You cut the slider off a closed zipper with pliers and leave the teeth alone. What do the closed teeth do?
+
+A
+They spring open, all of them at once
+B
+They fall open slowly, from the top down
+C
+They stay closed, held by each other
+Skip
+Pick an answer first
+Check
+--- reads:
+Review 2 of 3
+
+5
+Check what holds what
+
+You said “The slider, which pulls the whole row tight”. Try it on a new case.
+
+You cut the slider off a closed zipper with pliers and leave the teeth alone. What do the closed teeth do?
+
+They spring open, all of them at once
+, not quite
+B
+They fall open slowly, from the top down
+C
+They stay closed, held by each other
+
+Not quite
+
+Nothing pushes on the teeth when the slider goes.
+
+Show answer
+Try again
+PIC a4/02-review-2-wrong.png
+BUTTONS ["Show answer","Try again"]
+--- reads:
+Review 2 of 3
+
+5
+Check what holds what
+
+You said “The slider, which pulls the whole row tight”. Try it on a new case.
+
+You cut the slider off a closed zipper with pliers and leave the teeth alone. What do the closed teeth do?
+
+A
+They spring open, all of them at once
+B
+They fall open slowly, from the top down
+They stay closed, held by each other
+, correct
+
+Correct
+
+Why: The slider locks and unlocks the teeth, but the teeth do the holding.
+
+Why each wrong answer is wrong
+
+Sources 1, 2, 5
+
+Next
+A tent door that will not stay shut (problem 1)
+Continue
+PIC a4/03-review-2-right.png
+BUTTONS ["1","2","5","Next A tent door that will not stay shut (problem 1)","Continue"]
+
+##### review 3
+--- reads:
+Review 3 of 3
+
+7
+A tent door that will not stay shut
+
+You said “Bend the teeth so that they lean up more”. Try it on a new case.
+
+The zipper of a bag opens behind the slider, always at the same place. There, two teeth are missing. A friend wants to squeeze the slider with pliers. What do you say?
+
+A
+Squeeze it hard, so that it reaches right over the gap
+B
+No use: a slider can not lock teeth that are gone
+C
+Good idea: the slider has spread and presses too little
+Skip
+Pick an answer first
+Check
+--- reads:
+Review 3 of 3
+
+7
+A tent door that will not stay shut
+
+You said “Bend the teeth so that they lean up more”. Try it on a new case.
+
+The zipper of a bag opens behind the slider, always at the same place. There, two teeth are missing. A friend wants to squeeze the slider with pliers. What do you say?
+
+A
+Squeeze it hard, so that it reaches right over the gap
+No use: a slider can not lock teeth that are gone
+, correct
+C
+Good idea: the slider has spread and presses too little
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+The zipper opens at one place only, and there two teeth are missing.
+Their neighbours have no bump to sit on, so they come loose.
+The slider works. The row of teeth has to be replaced.
+
+Sources 3, 4
+
+Next
+Recap
+Continue
+PIC a4/04-review-3-right.png
+BUTTONS ["3","4","Next Recap","Continue"]
+
+##### recap
+--- reads:
+Recap
+Explain it in your own words
+
+How would you explain how a zipper's slider closes and opens the teeth, and why a zipper can split open behind it?
+
+Open in Claude
+
+It opens in a new tab, where Claude checks it against the sources.
+
+1
+not quite
+2
+put right in the review
+
+Go over these
+5
+Check what holds what
+You said “The slider, which pulls the whole row tight”. Missed in the review.
+Not quite
+Not tried yet
+2
+How two teeth hold on
+3
+The slider goes up, then down
+4
+What the slider does to a tooth
+
+and 1 more
+
+Key points
+Sources (5)
+Opens in Claude, in a new tab.
+Practise more
+PIC a4/05-recap.png
+BUTTONS ["Open in Claude","5 Check what holds what You said “The slider, which pulls th","2 How two teeth hold on","3 The slider goes up, then down","4 What the slider does to a tooth","","","","","","Practise more"]
+JS [
+ "Key points",
+ "Sources (5)"
+]
+JS 0
+--- reads:
+Recap
+Explain it in your own words
+
+How would you explain how a zipper's slider closes and opens the teeth, and why a zipper can split open behind it?
+
+Open in Claude
+
+It opens in a new tab, where Claude checks it against the sources.
+
+1
+not quite
+2
+put right in the review
+
+Go over these
+5
+Check what holds what
+You said “The slider, which pulls the whole row tight”. Missed in the review.
+Not quite
+Not tried yet
+2
+How two teeth hold on
+3
+The slider goes up, then down
+4
+What the slider does to a tooth
+
+and 1 more
+
+Key points
+The teeth hold each other. The slider only tips them in and out, one at a time.
+The two rows stand half a step apart, so every bump has a hollow to land in.
+A zipper that splits behind the slider often has a slider that has spread. Bent or missing teeth do it too.
+Sources (5)
+
+Written by the AI from these sources. Ask if something looks wrong.
+
+How Zippers Work (page 2) · article · science.howstuffworks.com
+The hook and hollow on each tooth, the wedges inside the slider, and why the closed teeth hold. Read as a search extract.
+Zipper · article · en.wikipedia.org
+The slider's Y-shaped channel meshes or separates the rows, depending on the way it moves. Read as a search extract.
+Repairing Zipper Slider · docs · ifixit.com
+A loose slider does not keep the teeth together, so they split open behind it; pliers squeeze it back. Read as a search extract.
+How to Fix a Jacket Zipper · article · rei.com
+Teeth that separate behind the slider are a sign that the slider is worn out. Read as a search extract.
+Zipper (history and making) · article · encyclopedia.com
+Sundback's teeth: a nib on one side and a dimple on the other, with the two rows staggered. Read as a search extract.
+Opens in Claude, in a new tab.
+Practise more
+PIC full 06-recap-open
+errors []
+exit 0

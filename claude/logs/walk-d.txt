@@ -1,0 +1,31 @@
+PIC d/00-opening.png
+--- reads:
+Practice: what a p-value says
+Ask
+1
+
+Practice
+
+what a p-value says
+
+4 problems · about 10 min
+
+Start
+BUTTONS ["Start"]
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+1
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+Skip
+Type an answer first
+Check
+PIC d/01-first.png
+BUTTONS ["Skip","Check"]
+errors []
+exit 0

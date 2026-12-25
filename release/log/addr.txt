@@ -1,0 +1,14 @@
+new server ui://learn/lesson.html -> the new lesson page, back under ui://learn/lesson.html
+new server ui://learn/lesson-8d87882d6856.html -> the new lesson page, back under ui://learn/lesson-8d87882d6856.html
+new server ui://learn/lesson-2b3607a2c133.html -> the new lesson page, back under ui://learn/lesson-2b3607a2c133.html
+new server ui://learn/practice-f9322684b532.html -> the new practice page, back under ui://learn/practice-f9322684b532.html
+new server ui://learn/lesson-ffffffffffff.html -> the new lesson page, back under ui://learn/lesson-ffffffffffff.html
+new server ui://learn/practice-ffffffffffff.html -> the new practice page, back under ui://learn/practice-ffffffffffff.html
+new server ui://learn/other.html -> error -32602 Resource not found: ui://learn/other.html
+0.5.0 server ui://learn/lesson.html -> the 0.5.0 page, back under ui://learn/lesson.html
+0.5.0 server ui://learn/lesson-8d87882d6856.html -> the 0.5.0 page, back under ui://learn/lesson-8d87882d6856.html
+0.5.0 server ui://learn/lesson-2b3607a2c133.html -> the 0.5.0 page, back under ui://learn/lesson-2b3607a2c133.html
+0.5.0 server ui://learn/practice-f9322684b532.html -> error -32602 Resource not found: ui://learn/practice-f9322684b532.html
+0.5.0 server ui://learn/lesson-ffffffffffff.html -> the 0.5.0 page, back under ui://learn/lesson-ffffffffffff.html
+0.5.0 server ui://learn/practice-ffffffffffff.html -> error -32602 Resource not found: ui://learn/practice-ffffffffffff.html
+0.5.0 server ui://learn/other.html -> error -32602 Resource not found: ui://learn/other.html

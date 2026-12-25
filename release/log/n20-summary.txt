@@ -1,0 +1,56 @@
+TAP version 13
+# Subtest: every kind of block takes a summary: the server passes it, and the page reads it as it is
+ok 1 - every kind of block takes a summary: the server passes it, and the page reads it as it is
+  ---
+  duration_ms: 85.169381
+  ...
+# Subtest: a lesson with no summaries is taken as before, with nothing said about them
+ok 2 - a lesson with no summaries is taken as before, with nothing said about them
+  ---
+  duration_ms: 15.76243
+  ...
+# Subtest: a summary that is a number is refused by the server, and dropped by the page, which keeps the block
+ok 3 - a summary that is a number is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 16.654916
+  ...
+# Subtest: a summary that is a list is refused by the server, and dropped by the page, which keeps the block
+ok 4 - a summary that is a list is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 15.204657
+  ...
+# Subtest: a summary that is empty is refused by the server, and dropped by the page, which keeps the block
+ok 5 - a summary that is empty is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 11.35144
+  ...
+# Subtest: a summary that is too long is refused by the server, and dropped by the page, which keeps the block
+ok 6 - a summary that is too long is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 6.77665
+  ...
+# Subtest: the schema takes text only
+ok 7 - the schema takes text only
+  ---
+  duration_ms: 0.977016
+  ...
+# Subtest: a block with a problem of its own is still left out, whatever its summary says
+ok 8 - a block with a problem of its own is still left out, whatever its summary says
+  ---
+  duration_ms: 0.832245
+  ...
+# Subtest: the examples give every block a summary: one line, about 80 characters at most, that is not its title again
+ok 9 - the examples give every block a summary: one line, about 80 characters at most, that is not its title again
+  ---
+  duration_ms: 0.476388
+  ...
+# Subtest: teach asks for a summary on every block, and its schema has one on every kind
+ok 10 - teach asks for a summary on every block, and its schema has one on every kind
+  ---
+  duration_ms: 22.823338
+  ...
+# Subtest: teach takes a lesson with summaries and refuses one whose summary is too long, naming it
+ok 11 - teach takes a lesson with summaries and refuses one whose summary is too long, naming it
+  ---
+  duration_ms: 109.612652
+  ...

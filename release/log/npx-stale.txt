@@ -1,0 +1,9 @@
+the newest on npm: 0.5.0
+npx -y visualize-mcp: {"name":"learn-mcp","version":"0.5.0"} in 1079 ms
+npx -y visualize-mcp: {"name":"learn-mcp","version":"0.5.0"} in 857 ms
+npx -y visualize-mcp@latest: {"name":"learn-mcp","version":"0.5.0"} in 2612 ms
+3350ab99ec3171c2
+d31fd929706985dd
+npm 9.8.1, which Node 20.6 comes with:
+node /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/npm9/node_modules/npm/bin/npx-cli.js -y visualize-mcp: {"name":"learn-mcp","version":"0.3.1"} in 3510 ms
+node /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/npm9/node_modules/npm/bin/npx-cli.js -y visualize-mcp: {"name":"learn-mcp","version":"0.5.0"} in 1619 ms

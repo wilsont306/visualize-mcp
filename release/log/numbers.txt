@@ -1,0 +1,17 @@
+"1/2"              meant 0.5     new reads 1        WRONG   0.5.0 reads 1        WRONG
+"3/4"              meant 0.75    new reads 3        WRONG   0.5.0 reads 3        WRONG
+"1 1/2"            meant 1.5     new reads 1        WRONG   0.5.0 reads 1        WRONG
+"50%"              meant 0.5     new reads 50       WRONG   0.5.0 reads 50       WRONG
+"1 000"            meant 1000    new reads 1        WRONG   0.5.0 reads 1        WRONG
+"12 500"           meant 12500   new reads 12       WRONG   0.5.0 reads 12       WRONG
+"10^3"             meant 1000    new reads 10       WRONG   0.5.0 reads 10       WRONG
+"3 x 10^5"         meant 300000  new reads 3        WRONG   0.5.0 reads 3        WRONG
+"3×10⁵"            meant 300000  new reads 3        WRONG   0.5.0 reads 3        WRONG
+"1.5e3"            meant 1500    new reads 1500     right   0.5.0 reads 1500     right
+"2,5"              meant 2.5     new reads 2.5      right   0.5.0 reads 25       WRONG
+"1,000"            meant 1000    new reads 1000     right   0.5.0 reads 1000     right
+".5"               meant 0.5     new reads 0.5      right   0.5.0 reads 0.5      right
+"$12"              meant 12      new reads 12       right   0.5.0 reads 12       right
+"−4"               meant -4      new reads -4       right   0.5.0 reads 4        WRONG
+"x = 7"            meant 7       new reads 7        right   0.5.0 reads 7        right
+"15 comparisons"   meant 15      new reads 15       right   0.5.0 reads 15       right

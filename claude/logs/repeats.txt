@@ -1,0 +1,6 @@
+{
+  repliesOfTeachAndPractice: 20927,
+  readBeforeWordForWord: 14235,
+  tutorLine: 873,
+  ofItInTheInstructions: 445
+}

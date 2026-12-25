@@ -1,0 +1,17 @@
+--- reads:
+2
+Rainy days in four months
+Jan
+Apr
+Jul
+Oct
+Rainy days in one town. January has 19, April 14, July 1 and October 16.
+
+Source 1
+
+Next
+3 A plant food with p = 0.03
+Continue
+PIC late/bars-new.png
+errors []
+exit 0

@@ -1,0 +1,137 @@
+{
+ "args": {
+  "topic": "How a zipper works",
+  "kind": "concept",
+  "summary": "A zipper is two rows of small teeth, set half a step apart, each with a bump on one side and a hollow on the other. The slider is a wedge in a Y-shaped channel: it tilts the teeth so each bump slips into the next hollow, or out of it, one tooth at a time. Once the teeth lie flat they hold each other, and a worn, spread slider is the usual reason a zipper splits open again.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "How Zippers Work (page 2)",
+    "url": "https://science.howstuffworks.com/innovation/everyday-innovations/zipper2.htm",
+    "type": "article",
+    "note": "The hook and hollow on each tooth, the wedges inside the slider, and why the closed teeth hold. Read as a search extract."
+   },
+   {
+    "id": 2,
+    "title": "Zipper",
+    "url": "https://en.wikipedia.org/wiki/Zipper",
+    "type": "article",
+    "note": "The slider's Y-shaped channel meshes or separates the rows, depending on the way it moves. Read as a search extract."
+   },
+   {
+    "id": 3,
+    "title": "Repairing Zipper Slider",
+    "url": "https://www.ifixit.com/Guide/Repairing+Zipper+Slider/35496",
+    "type": "docs",
+    "note": "A loose slider does not keep the teeth together, so they split open behind it; pliers squeeze it back. Read as a search extract."
+   },
+   {
+    "id": 4,
+    "title": "How to Fix a Jacket Zipper",
+    "url": "https://www.rei.com/learn/expert-advice/how-to-fix-a-jacket-zipper.html",
+    "type": "article",
+    "note": "Teeth that separate behind the slider are a sign that the slider is worn out. Read as a search extract."
+   },
+   {
+    "id": 5,
+    "title": "Zipper (history and making)",
+    "url": "https://www.encyclopedia.com/manufacturing/news-wires-white-papers-and-books/zipper",
+    "type": "article",
+    "note": "Sundback's teeth: a nib on one side and a dimple on the other, with the two rows staggered. Read as a search extract."
+   }
+  ],
+  "facts": [
+   {
+    "text": "Each tooth has a hook (a small bump) on one side and a hollow on the other. When the zipper is closed, each hook sits in the hollow of the next tooth on the opposite row.",
+    "sources": [
+     1,
+     5
+    ]
+   },
+   {
+    "text": "The two rows are offset by half a step, so a tooth of one row lands in the gap between two teeth of the other row.",
+    "sources": [
+     1,
+     5
+    ]
+   },
+   {
+    "text": "The slider has a Y-shaped channel: two separate rows go in at the two arms, and one joined row comes out at the stem. Moved the other way, it separates them.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "Going up, the slider's slanted inner edges push the two rows towards each other, and the hooks settle into the hollows one after the other.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "Going down, a wedge in the slider pushes against the slanted edges of the hooks and pivots each tooth off the tooth below it.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "Closed teeth are very hard to separate by pulling the two strips apart, but the slider separates them easily, because it turns the teeth one at a time.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "When the slider's plates have spread, it no longer presses the teeth together: the zipper looks closed and then splits open behind the slider. Squeezing the plates with pliers brings the grip back for a while; a new slider is the lasting fix.",
+    "sources": [
+     3,
+     4
+    ]
+   },
+   {
+    "text": "Where the simple rule stops: a split can also come from bent or missing teeth, and then a tighter slider does not help.",
+    "sources": [
+     3,
+     4
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "The slider holds the zipper closed. In fact the teeth hold each other once the slider has passed; the slider only locks and unlocks them.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "When a zipper splits open behind the slider, the teeth are worn. More often the slider has spread and no longer presses the teeth together.",
+    "sources": [
+     3,
+     4
+    ]
+   },
+   {
+    "text": "The teeth of the two rows stand opposite each other. In fact the rows are offset by half a step, or they could not mesh.",
+    "sources": [
+     1,
+     5
+    ]
+   }
+  ],
+  "examples": [
+   {
+    "text": "HowStuffWorks compares the wedge in the slider with a plow that pushes what is in front of it to the left and right.",
+    "source": 1
+   }
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-57e7843a1508cc790f125fee: \"How a zipper works\" (concept), 5 sources, 8 facts, 3 misconceptions, 1 source exercises.\nNext: call teach with research \"r-57e7843a1508cc790f125fee\" and a lesson built from it. Suggested blocks for a concept:\n- a diagram or a cycle, compare, flashcards\n- a quiz on the misconceptions and practice problems that are not the sources' exercises\nKeep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- The slider holds the zipper closed. In fact the teeth hold each other once the slider has passed; the slider only locks and unlocks them.\n- When a zipper splits open behind the slider, the teeth are worn. More often the slider has spread and no longer presses the teeth together.\n- The teeth of the two rows stand opposite each other. In fact the rows are offset by half a step, or they could not mesh."
+   }
+  ],
+  "structuredContent": {
+   "research": "r-57e7843a1508cc790f125fee"
+  }
+ }
+}

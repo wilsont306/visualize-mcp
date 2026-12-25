@@ -1,0 +1,41 @@
+--- exports that no other file of src names (T: a test does, W: the worker or a script does)
+src/engines/motion.js: FEATURES NOBODY; in its own file 4 more times
+src/engines/motion.js: fillGaps NOBODY; in its own file 2 more times
+src/engines/motion.js: dtw T; in its own file 1 more times
+src/http.js: startHttp T; in its own file 1 more times
+src/kv-store.js: kvStore W; in its own file 0 more times
+src/learn.js: INSTRUCTIONS T; in its own file 1 more times
+src/lesson/check.js: CITED NOBODY; in its own file 2 more times
+src/lesson/check.js: SHAPE_KINDS T; in its own file 1 more times
+src/lesson/check.js: QUESTION_KINDS T; in its own file 1 more times
+src/lesson/plain.js: LONG T; in its own file 2 more times
+src/lesson/plain.js: hardSentences T; in its own file 1 more times
+src/media/commons.js: filePage NOBODY; in its own file 2 more times
+src/media/commons.js: filePath T; in its own file 2 more times
+src/media/commons.js: photoRefs T; in its own file 1 more times
+src/page/answers.js: straighten T; in its own file 3 more times
+src/page/asks.js: MESSAGE NOBODY; in its own file 2 more times
+src/page/codeview.js: plainError T; in its own file 1 more times
+src/page/codeview.js: diffWords T; in its own file 1 more times
+src/page/codeview.js: diffRows NOBODY; in its own file 1 more times
+src/page/doodle.js: fitLabels T; in its own file 1 more times
+src/page/footage.js: atTime NOBODY; in its own file 1 more times
+src/page.js: bakeParams NOBODY; in its own file 1 more times
+src/page.js: withoutComments T; in its own file 1 more times
+src/page.js: moduleFunction NOBODY; in its own file 1 more times
+src/research/brief.js: domainOf NOBODY; in its own file 1 more times
+src/scene/author.js: mended NOBODY; in its own file 0 more times
+src/scene/author.js: understood NOBODY; in its own file 0 more times
+src/scene/check.js: checking NOBODY; in its own file 1 more times
+src/scene/names.js: layout T; in its own file 0 more times
+src/web.js: CORS NOBODY; in its own file 3 more times
+--- named only where they are made
+src/lesson/everyday.js: classic
+src/lesson/everyday.js: lettuce
+--- imports not used
+--- classes and ids of the style sheet that neither markup nor script names
+#cell-recap
+--- custom properties set and never read
+
+--- custom properties read and never set
+--font-sans --color-text-primary --color-text-secondary --color-text-tertiary --color-text-disabled --color-border-secondary --color-border-tertiary --color-background-secondary --color-background-primary --color-ring-primary --color-text-success --color-text-danger --color-text-warning --color-text-info --color-text-inverse --safe-top --safe-right --safe-bottom --safe-left --scene-ink --scene-paper --scene-edge --scene-now --scene-lead --scene-arrow --scene-under --scene-tip --scene-lead-under --scene-arrow-under --scene-head-under --scene-switch

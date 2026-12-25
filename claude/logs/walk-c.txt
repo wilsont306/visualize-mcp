@@ -1,0 +1,180 @@
+PIC c/00-opening.png
+--- reads:
+What a p-value is
+Ask
+1
+2
+3
+
+Goal
+
+Say in your own words what a p-value tells you, and what it does not.
+
+3 steps · about 5 min · beginner
+
+1
+Nine heads in ten flips
+2
+What a fair coin does by chance
+3
+A plant food with p = 0.03
+Test me first
+Start
+--- reads:
+1
+Nine heads in ten flips
+
+Predict
+
+A friend flips a coin 10 times and gets 9 heads. How often does a fair coin give 9 or more heads in 10 flips?
+
+A
+About 1 time in 10
+B
+About 1 time in 100
+C
+About 1 time in 1,000
+Skip
+Make a prediction first
+Check
+--- reads:
+1
+Nine heads in ten flips
+
+Predict
+
+A friend flips a coin 10 times and gets 9 heads. How often does a fair coin give 9 or more heads in 10 flips?
+
+About 1 time in 10
+, not quite
+B
+About 1 time in 100
+C
+About 1 time in 1,000
+
+Not quite
+
+Even 8 or more heads come less often than that. It comes back at the end.
+
+Need a hint?
+Try again
+PIC c/01-guess-wrong.png
+--- reads:
+1
+Nine heads in ten flips
+
+Predict
+
+A friend flips a coin 10 times and gets 9 heads. How often does a fair coin give 9 or more heads in 10 flips?
+
+A
+About 1 time in 10
+About 1 time in 100
+, correct
+C
+About 1 time in 1,000
+
+Correct
+
+Why: Ten flips can fall in 1,024 ways. Only 11 of them have 9 or 10 heads, and that is about 1 in 100.
+
+Why each wrong answer is wrong
+
+Sources 2, 3
+
+Next
+2 What a fair coin does by chance
+Continue
+PIC c/02-guess-right.png
+
+##### diagram
+--- reads:
+2
+What a fair coin does by chance
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+Say the coin is fair. Flip it 10 times, count the heads, and start again, many times over. Most runs end near 5 heads. The dark bars are the runs at least as far out as 9 heads: about 1 in 100, or 0.01. Books call this share the p-value. It starts from a fair coin. So it can not tell you how likely it is that the coin is fair.
+
+Sources 1, 3
+
+Next
+3 A plant food with p = 0.03
+Continue
+PIC c/03-runs.png
+BUTTONS ["1","3","Next 3 A plant food with p = 0.03","Continue"]
+
+##### new case
+--- reads:
+3
+A plant food with p = 0.03
+
+Plants with a new food grew taller than plants without it, with p = 0.03. Which sentence is right?
+
+A
+The chance that the food does nothing at all is 3 in 100.
+B
+The food has a big effect, because 0.03 is such a small number.
+C
+If the food did nothing, chance would give such a gap 3 times in 100.
+Skip
+Pick an answer first
+Check
+PIC c/04-newcase.png
+--- reads:
+3
+A plant food with p = 0.03
+
+Plants with a new food grew taller than plants without it, with p = 0.03. Which sentence is right?
+
+The chance that the food does nothing at all is 3 in 100.
+, not quite
+B
+The food has a big effect, because 0.03 is such a small number.
+C
+If the food did nothing, chance would give such a gap 3 times in 100.
+
+Not quite
+
+The number is worked out as if the food did nothing. Can it then say how likely that is? It comes back at the end.
+
+Need a hint?
+Try again
+PIC c/05-newcase-wrong.png
+BUTTONS ["Need a hint?","Try again"]
+--- reads:
+3
+A plant food with p = 0.03
+
+Plants with a new food grew taller than plants without it, with p = 0.03. Which sentence is right?
+
+A
+The chance that the food does nothing at all is 3 in 100.
+B
+The food has a big effect, because 0.03 is such a small number.
+If the food did nothing, chance would give such a gap 3 times in 100.
+, correct
+
+Correct
+
+Why: A p-value starts from "the food does nothing". Then it says how often chance alone gives a gap at least this big.
+
+Why each wrong answer is wrong
+
+Sources 1, 2
+
+Next
+Review what you missed
+Continue
+PIC c/06-newcase-right.png
+BUTTONS ["1","2","Next Review what you missed","Continue"]
+errors []
+exit 0

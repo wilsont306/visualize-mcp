@@ -1,0 +1,15 @@
+{
+ "args": {
+  "topic": "Tie a bowline",
+  "kind": "skill",
+  "minutes": 5
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research plan for \"Tie a bowline\" (skill).\nBefore you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes. Don't give away what the lesson will ask them to guess.\nThey have 5 minutes: research and teach one small part of it, in 3 or 4 blocks whatever teach's text says, and offer the rest in the chat.\nGive save_research \"minutes\": 5.\n\n1. Search the web for 3 or more sources from 2 or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, if its note says so.\n2. Keep the facts the lesson needs (3 or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.\n3. Collect the mistakes and wrong ideas learners have.\n4. For each idea, note an everyday thing it is like, and where the likeness stops.\n5. Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (what the result looks like done right) and of a step a photo shows better than words. It shows you the photos, each with the exact name the lesson uses. An abstract topic needs none.\n6. Get the steps as experts teach them, in order: the grip or stance, the motion, the timing, the names of the parts.\n7. Find out how a beginner can tell it came out right, what each common mistake looks like, how to undo it or start again, and what they need to hand.\n8. Find the safety advice: gear, a practice version, a safe place, and how beginners get hurt.\nOnly if it turns up on the way: the sources' own exercises, what to know or have first, a fact that surprises, a professional or expert video. Its start and end times come from its page or the player's chapters: don't guess them.\nStop with 3 sources, the facts, the mistakes and the safety advice in hand: the student is waiting. About 4 searches are enough; send several at once when one doesn't need another's answer.\n\nThen call save_research, with source ids on every fact and mistake.\nDo not invent sources or URLs: cite only pages you found in this conversation."
+   }
+  ]
+ }
+}

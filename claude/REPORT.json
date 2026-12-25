@@ -1,0 +1,101 @@
+{
+ "verdict": "FAIL",
+ "mustFix": [
+  {
+   "title": "The time budget in save_research's reply is wrong for how-to steps, 3D models, cards and worked problems, so a lesson built to it is called too long and has to be written again.",
+   "where": "src/learn.js:269 (the text), judged by src/lesson/time.js:129; seen in the replies of save_research and teach",
+   "how": "The reply says: \"a question or a problem one to one and a half ... a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\" The second version of my zipper lesson had exactly that: 4 questions and 4 steps (drawing, 3D model, how-to, drawing). teach answered: \"It takes about 15 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again.\" By the server's own clock, over the project's four examples and my lessons, a practice problem takes 1.9 min on average, how-to steps 1.8 to 4.1, a 3D model 0.7 to 1.7, a set of cards 2, a card of code 1.1 to 1.7 and footage 4.7. The text names none of the last five, though for a skill the same reply suggests how-to steps, a 3D model and footage. The project's own skill example, with only 3 questions, is told \"about 20 min ... cut it\" too. Cost for me: the whole zipper lesson once more (12,832 letters), one more wait for the student, and one good question lost.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/006-save_research.json and 009-teach.json (the two replies); /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/clock3.txt (minutes per kind of step, made by client/clock3.mjs beside it); /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/examples.txt (the project's examples sent through the tools)",
+   "wayOut": "Name the missing times in that line (how-to steps two to four, a 3D model, a set of cards or a practice problem two, code one to two) and say: about three questions when there are how-to steps or a 3D model. My third version, with three questions, passed."
+  },
+  {
+   "title": "One sentence of 22 or 23 words makes teach ask for the whole lesson again, even when the student has already begun.",
+   "where": "src/lesson/plain.js:272 (reply of teach)",
+   "how": "The only hard sentence of my p-value lesson had 23 words. The reply: \"Say this again ... and call teach once more with the whole lesson.\" The time remark says \"Unless they have begun\"; this one does not, and the same reply says that a new lesson takes the place of the open one. The page that is sent again starts at the goal with every step \"not started\", so a student who has begun loses their answers. All three of my lessons came back with this remark on the first try. Together with the time remark that made 3, 2 and 2 rounds: I wrote 67,755 letters for lessons that had 28,809 in their first version. Both remarks are new since 0.5.0.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/018-teach.json (p-value), 014-teach.json (notes), 008-teach.json (zipper); /tmp/claude-0/s/187930985799/scratchpad/whole/claude/walk/again.mjs with its output /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/walk-again.txt",
+   "wayOut": "Add \"Unless they have begun\" here too. For one or two sentences say \"Next time\", as the other remarks do, and ask for a new round only when many are hard."
+  },
+  {
+   "title": "A typed fraction is read as its first number: right answers are marked wrong, and a wrong one is marked right.",
+   "where": "src/page/answers.js:316 (readNumber), in every number problem; seen at 1000x800",
+   "how": "\"A bag holds 1 red and 2 blue marbles ... What is the probability that it is red?\" (answer 0.333): type 1/3 and the page says \"Not quite\". \"A path climbs 4 m for every 2 m forward. What is its slope?\" (answer 2): type 2/4, the usual upside-down mistake, and the page says \"Correct\", because it reads 2. In my p-value practice 7/64, the very fraction of the worked solution, got \"Not quite\" (there the question asked for 2 decimals, but the page does not say that this is the reason). \"- 8\" with a space is wrong for -8, and \"1 000\" is read as 1. Nothing tells Claude that fractions are not read. 0.5.0 does the same, so it is old, but every maths student will meet it.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/late/f1-third.png, f2-two-quarters.png, f3-minus-space.png, and fm1-third.png, fm2-two-quarters.png for 0.5.0; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/d2/03-fraction.png; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/read-number.txt",
+   "wayOut": "Read a/b and 1 1/2 as numbers, and allow a space after the minus and between thousands. If something is left over that is not the unit, say \"Type one number\" and don't count the try."
+  },
+  {
+   "title": "A label with side \"below\" is put inside its shape when it fits, without a word to Claude, so a bar chart loses its axis.",
+   "where": "src/page/doodle.js:571 (the place inside comes first, the side is not looked at); src/lesson/schema.js:191 (side has no description)",
+   "how": "The one drawing in my p-value lesson is a chart of 0 to 10 heads, each number with side \"below\". The page puts 2 to 8 in the middle of the bars, at different heights, and only 0, 1, 9 and 10 under the line. A number inside a bar reads as that bar's value: \"5\" in the tallest, \"4\" and \"6\" in two bars of the same height. 0.5.0 draws the same lesson with all eleven numbers in a row under the bars. With month names it is the same: three stand in the bars, one below. docs/design/system.md:797 wants names inside where they fit, but Claude is not told that its side is then ignored.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/c/03-runs.png against /tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/main-c/01-runs-full.png (0.5.0); /tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/late/bars-new.png against bars-050.png",
+   "wayOut": "When some labels that ask for the same side do not fit inside, put them all on that side (or always obey a side that is given). Say in the schema what side does."
+  }
+ ],
+ "nice": [
+  {
+   "title": "Claude cannot make the new cut-open 3D picture (scene): no tool text names it, and teach refuses it.",
+   "where": "src/lesson/schema.js (the list of blocks); docs/lesson-format.md:127 and :137",
+   "how": "Task (a) asked for one. I had to use the older 3D model on hinges (rig) instead. The reply for a concept does not suggest it, and its parts can't slide against each other, so I faked the slider's path with a hinge 200 units away. The scene I then wrote by hand from docs/lesson-format.md passed the project's own check at the first try and looks right on the page, but teach answers \"Invalid discriminator value\". Line 127 says honestly that the tools don't offer it yet. Line 137 says that teach checks its words, which is not so: teach stops before that.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/a-scene-teach.txt; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/scene/01-flat.png and 02-answered.png",
+   "wayOut": "Correct line 137 now; offer scene to Claude in a later version, when its text is worth the letters."
+  },
+  {
+   "title": "Every chat pays 31 percent more letters for the tools, and two thirds of teach's and practice's replies repeat what Claude has read.",
+   "where": "tools/list and the server's instructions; src/learn.js:343",
+   "how": "Tools and instructions: 46,569 letters in 0.5.0, 61,074 now. tools/list went from 46,194 to 59,874, the instructions from 1,025 to 2,028, teach's text from 5,978 to 10,139 and its schema from 31,236 to 36,503, save_research's schema from 3,750 to 5,610; find_photos is new with 1,016. The list of prompts is the same (259); the text of the learn prompt went from 980 to 1,332. The Node HTTP server sends exactly the same as stdio. Of the 20,927 letters that teach and practice answered in my chat, I had read 14,235 word for word before. The \"Tutor, don't lecture\" line (873 letters) comes each time, and half of it also stands in the instructions.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/compare.txt and /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/repeats.txt; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/client/hosted.mjs",
+   "wayOut": "Send the tutor and page lines only with the first lesson from a piece of research, and say each writing rule in one place."
+  },
+  {
+   "title": "For a student's own notes one text says cover all of it, and the next says cut it.",
+   "where": "src/research/brief.js:84 against src/lesson/time.js:129",
+   "how": "Half a page of notes gave 9 facts, 4 mistakes and 1 correction. The plan says: \"Cover all of it, in its order and its terms ... and what it says the exam asks.\" My first version did, with five questions, and got \"It takes about 15 min ... cut it\". To fit I dropped the question on isotonic water and the last problem on a new case, though teach's own text asks for such a problem at the end. The lesson got worse.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/011-research_plan.json and 014-teach.json; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/lessons/b-lesson-1.json against b-lesson-2.json",
+   "wayOut": "Say in the plan what to leave for the next lesson first, or allow 15 minutes for a lesson on notes."
+  },
+  {
+   "title": "teach asks for a photo where research_plan has said that none is needed.",
+   "where": "src/learn.js:333 against src/research/brief.js:55",
+   "how": "The plan for the p-value: \"An abstract topic needs none.\" teach, both times: \"No photos. A photo of the goal ... makes a lesson much faster to follow.\" The quicksort example gets it too. The remark itself is as old as 0.5.0.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/016-research_plan.json, 018-teach.json and 019-teach.json; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/examples.txt",
+   "wayOut": "Say it only for a skill, or add \"unless the topic is abstract\"."
+  },
+  {
+   "title": "\"The right option is the longest\" comes up when it is one letter longer.",
+   "where": "src/lesson/check.js:148",
+   "how": "Three questions with options of 28, 28 and 29 letters get the remark on all three. In my p-value lesson the right option was 6 letters longer out of 69, which no student would notice. Claude then rewrites good options for nothing, or learns to skip the remark.",
+   "proof": "I called lessonNotes in src/lesson/check.js with three such questions and got the remark; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/019-teach.json for my own lesson",
+   "wayOut": "Count it only when the right option is longer by about a fifth."
+  },
+  {
+   "title": "The check for hard words takes everyday words, and words of the student's own notes, for new terms of the course.",
+   "where": "src/lesson/plain.js and src/lesson/everyday.js",
+   "how": "It flagged \"pliers\" in the zipper lesson, and \"cells\" in a photo's caption for a student whose notes are about cells: \"comes before what it is: the idea first, then its name\". Of 210 everyday things I tried, 12 are not in its list: pliers, peg, cell, cells, anchor, bacteria, virus, prism, chord, valve, faucet, tentacle.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/008-teach.json and 014-teach.json; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/client/words.mjs",
+   "wayOut": "Add these words, and don't flag a word that names a part of the student's own notes."
+  },
+  {
+   "title": "A part of a 3D model takes its name from any drawing in the lesson, not only from the steps' drawing as teach's text says.",
+   "where": "src/page/lesson.js:1009 (partNames)",
+   "how": "In my zipper model the green teeth are all alike. One of them has the same id as a shape in a question's drawing, so the page calls it \"tooth of the right row\", while another green tooth beside it is \"right tooth\". It looks as if they were two kinds of teeth.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/a3/05-rig.png and 06-pose5.png",
+   "wayOut": "Use only the steps' own drawing, or change the text to \"any drawing with the same id\"."
+  },
+  {
+   "title": "The pictures from find_photos are too small to judge, also when one photo is asked for by name.",
+   "where": "src/media/commons.js:30",
+   "how": "The reply says to give a photo's name in \"files\" to see it on its own. It comes back 250 px wide as before: a wide photo of a zipper's slider is 250 x 84 px, too small to see how the teeth lie, though Claude is told to look before it uses one. Also, \"could not be reached (it answered cirrussearch-too-busy-error)\" contradicts itself; a second try worked.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/claude/shots/026.jpeg; /tmp/claude-0/s/187930985799/scratchpad/whole/claude/logs/head/005-find_photos.json and 002-find_photos-REFUSED.json",
+   "wayOut": "For a photo asked for by name send a wider copy (500 px or more); say \"was too busy\" when it answered."
+  }
+ ],
+ "sound": "All four things got made, from the tools' own texts alone, in 20 calls: zipper 10 (plan, 5 photo calls, save, 3 times teach), notes 5, p-value 4, practice 1. One refusal, and it came from Wikimedia (too busy); a second try worked. No research, lesson or practice set of the four tasks was refused by a check. Rounds until taught: 3, 2, 2, and 1 for the practice. Letters written: 45,159, 21,556, 11,471 and 3,307; letters read: 15,790, 13,521, 8,002 and 1,640, and 11 small pictures.\n\nIn the browser at 1000x800, without a script error:\n- Zipper: photo with credit, guess, drawing, 3D model with readable names, how-to steps that move the model to the right moment, names hidden as \\\"?\\\" until the question is answered, review on a new case, recap.\n- Notes: the wrong line is put right in the step that teaches it, the sources read \\\"Your notes, lines 1 to 3\\\", no person's name is left, a likely wrong number gets the reason I wrote for it, \\\"-8 %\\\" is taken, and the cards turn.\n- P-value: 3 steps, \\\"about 5 min\\\". The plan says outright that its 3 or 4 blocks go before teach's text, and that was clear at once. \\\"Test me first\\\", \\\"How sure?\\\" and the review on a new case work.\n- Practice: reasons, hint, worked solution, review and count come out as meant.\n\nIn the project's stand-in chat the messages to Claude are short and name the step, the question and the answer. A wrong explanation typed in the recap arrives with a clear request to check it. Practice with the same research works after a restart of the server, and an unknown id is refused with what to do. The Node HTTP server and stdio send the same tool texts. The reviewed folder is unchanged at 3d5799c.",
+ "notChecked": [
+  "A real Claude chat: whether a lesson that is sent again really takes the place of the open one there, and how often Claude would follow the remark. I only saw that the new page starts from nothing.",
+  "The sources in full. WebSearch worked (10 searches), but all four web pages I tried to open were blocked in this sandbox. I worked from search extracts, and each source in my lessons says so.",
+  "Tokens. I counted letters. At about four letters a token, tools and instructions would be some 15,000 tokens instead of 11,600; that is an estimate.",
+  "The Cloudflare Worker and its 10 ms. I only compared the tool list of the Node HTTP server.",
+  "Code, algorithm and footage steps, order and label questions, other languages, dark mode, phone and touch in lessons of my own.",
+  "The scene block beyond one picture written by hand: I saw it flat and in 3D after the answer, not its later stages.",
+  "What obeying every label's side would do to the drawings in the project's examples; I did not try it."
+ ]
+}

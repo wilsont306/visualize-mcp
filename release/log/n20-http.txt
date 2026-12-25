@@ -1,0 +1,41 @@
+TAP version 13
+# Subtest: over HTTP the server offers the same five tools, the learn prompt and the lesson page with its CSP
+ok 1 - over HTTP the server offers the same five tools, the learn prompt and the lesson page with its CSP
+  ---
+  duration_ms: 392.546602
+  ...
+# Subtest: research saved in one connection can be taught from in another, and the result carries no file path
+ok 2 - research saved in one connection can be taught from in another, and the result carries no file path
+  ---
+  duration_ms: 146.531389
+  ...
+# Subtest: teach refuses research it does not have, and a made-up or malformed id finds nothing
+ok 3 - teach refuses research it does not have, and a made-up or malformed id finds nothing
+  ---
+  duration_ms: 39.105234
+  ...
+# Subtest: with a data directory, saved research survives a restart
+ok 4 - with a data directory, saved research survives a restart
+  ---
+  duration_ms: 147.459012
+  ...
+# Subtest: the hosted store forgets research after the days it keeps it, and the oldest past its cap
+ok 5 - the hosted store forgets research after the days it keeps it, and the oldest past its cap
+  ---
+  duration_ms: 0.436124
+  ...
+# Subtest: the plain routes: a health check, a page that says how to connect, and 404 elsewhere
+ok 6 - the plain routes: a health check, a page that says how to connect, and 404 elsewhere
+  ---
+  duration_ms: 8.025974
+  ...
+# Subtest: a call that is too large hears how large one may be and what to do, before all of it is in
+ok 7 - a call that is too large hears how large one may be and what to do, before all of it is in
+  ---
+  duration_ms: 92.874277
+  ...
+# Subtest: the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks
+ok 8 - the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks
+  ---
+  duration_ms: 0.526605
+  ...

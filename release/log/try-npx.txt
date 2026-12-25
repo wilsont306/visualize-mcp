@@ -1,0 +1,19 @@
+npx ready after 2324 ms; {"name":"learn-mcp","version":"0.5.0"} protocol 2025-06-18 capabilities {"tools":{"listChanged":true},"resources":{"listChanged":true},"prompts":{"listChanged":true}}
+tools: research_plan, save_research, find_photos, teach -> ui://learn/lesson-2b3607a2c133.html, practice -> ui://learn/practice-f9322684b532.html (59880 characters)
+save_research: ok r-b8c105f5f9bd953e03a41942 
+teach: ok 
+Lesson: Quicksort, with a last-item pivot (from research r-b8c105f5f9bd953e03a41942)
+File: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/npx/tmp/learn-mcp-g0Ckwc/lesson-07726031-f3ae-4bef-99f2-0aaaf7a59222.html
+Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 1 quiz question and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next me
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last.
+page: ui://learn/lesson-2b3607a2c133.html text/html;profile=mcp-app 3146181 characters {"ui":{"csp":{"connectDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com"],"resourceDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com","https://commons.wikimedia.org","https://upload.wikimedia.org","https://thumb.wikimedia.org","https://assets.claude.ai"]},"permissions":{"cam
+file: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/npx/tmp/learn-mcp-g0Ckwc/lesson-07726031-f3ae-4bef-99f2-0aaaf7a59222.html
+stderr: ""
+ended {"code":0,"sig":null}
+
+real	0m2.640s
+user	0m2.317s
+sys	0m0.901s

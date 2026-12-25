@@ -1,0 +1,14 @@
+old: loading the bundle 146.6 ms of processor, 157.7 ms
+first request (initialize) 40.1 (cpu 38.7)
+first tools/list 12.7 (cpu 12.6)
+first save_research balisong-y2k.json 7.2 (cpu 6.8)
+first save_research python-basics.json 2.7 (cpu 2.8)
+first save_research quicksort.json 2.7 (cpu 2.6)
+first teach balisong-y2k.json 12.9 (cpu 13.7)
+first teach python-basics.json 9.6 (cpu 8.7)
+first teach quicksort.json 4.0 (cpu 3.9)
+warm balisong-y2k.json: teach, median 1.6 ms, least 1.3; save_research, median 1.2, least 1.0
+warm python-basics.json: teach, median 3.0 ms, least 2.6; save_research, median 1.2, least 1.0
+warm quicksort.json: teach, median 1.1 ms, least 1.0; save_research, median 1.0, least 0.9
+warm tools/list: median 5.3 ms, least 4.1
+warm resources/read: median 35.2 ms, least 28.7

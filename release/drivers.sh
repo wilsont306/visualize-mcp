@@ -1,0 +1,2 @@
+cd /tmp/claude-0/s/187930985799/scratchpad/whole/release/tree-new
+for a in "host-progress.js|the recap names the goal" "host-walk-page.js|Try these again gives a fresh try" "host-progress.js|the recap asks the goal back"; do f=${a%%|*}; n=${a#*|}; echo "== $f, \"$n\": tests in the file with that name: $(grep -c "test('$n" page-tests/$f)"; node --test --test-name-pattern="$n" page-tests/$f 2>&1 | grep -E '^(ok|not ok|# (tests|pass|fail|skipped|duration))'; done > /tmp/claude-0/s/187930985799/scratchpad/whole/release/log/drivers.txt 2>&1

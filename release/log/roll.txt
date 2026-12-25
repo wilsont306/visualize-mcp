@@ -1,0 +1,22 @@
+old {"name":"learn-mcp","version":"0.5.0"} new {"name":"learn-mcp","version":"0.5.0"}
+research kept by old (balisong-y2k.json), r-0849f216313d8da834553bd4, used by new:
+  teach the old lesson on new: ok
+  practice on new: ok
+research kept by old (python-basics.json), r-31bf0ad7ca75ec09a69f2d46, used by new:
+  teach the old lesson on new: ok
+  practice on new: ok
+research kept by old (quicksort.json), r-c26c02d6cf292e07f5869f9b, used by new:
+  teach the old lesson on new: ok
+  practice on new: ok
+research kept by new (balisong-y2k.json), r-7e12e5e71129540e62df8237, used by old:
+  teach the new lesson on old: REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized keys: "summary", "ask", lesson.blocks.1: Unrecognized keys: "summary", "ask", lesson.blocks.2: Unrecognized key: "summary", lesson.blocks.3: Unrecognized keys: "summary", "ask", lesson.blocks.4: Unrecognized key: "summary", lesson.blocks.5.questions.2: Unrecognized key: "hint", lesson.blocks.5: Unrecognized keys: "summary", "ask", lesson: Unrecognized key: "keyPoints"
+  practice on old: ok
+research kept by new (photosynthesis-notes.json), r-e2a876aaa555fc736e8e1e1c, used by old:
+  teach the new lesson on old: REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized keys: "summary", "ask", lesson.blocks.1: Unrecognized key: "summary", lesson.blocks.2: Unrecognized keys: "summary", "ask", lesson.blocks.3: Unrecognized key: "summary", lesson.blocks.4: Unrecognized keys: "summary", "ask", lesson.blocks.5: Unrecognized key: "summary", lesson.blocks.6: Unrecognized key: "summary", lesson: Unrecognized key: "keyPoints"
+  practice on old: ok
+research kept by new (python-basics.json), r-7422b67e7990005474f34552, used by old:
+  teach the new lesson on old: REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized keys: "summary", "ask", lesson.blocks.1: Unrecognized keys: "summary", "ask", lesson.blocks.2: Unrecognized keys: "summary", "ask", lesson.blocks.3: Unrecognized keys: "summary", "ask", lesson.blocks.4: Unrecognized key: "summary", lesson.blocks.5: Unrecognized keys: "summary", "ask", lesson.blocks.6: Unrecognized keys: "summary", "ask", lesson.blocks.7: Unrecognized keys: "summary", "ask", lesson.blocks.8: Unrecognized keys: "summary", "ask", lesson.blocks.9.problems.0.again: Unrecognized key: "wrong", lesson.blocks.9.problems.0: Unrecognized key: "wrong", lesson.blocks.9.problems.1: Unrecognized keys: "diagram", "highlight", "wrong", lesson.blocks.9.problems.2: Unrecognized key: "again", lesson.blocks.9.problems.3.again: Unrecognized key: "wrong", lesson.blocks.9.problems.3: Unrecognized key: "wrong
+  practice on old: ok
+research kept by new (quicksort.json), r-0e5b9a6b1f91de9651ab27c6, used by old:
+  teach the new lesson on old: REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized keys: "summary", "ask", lesson.blocks.1: Unrecognized keys: "summary", "ask", lesson.blocks.2: Unrecognized keys: "summary", "ask", lesson.blocks.3: Unrecognized keys: "summary", "ask", lesson.blocks.4: Unrecognized key: "summary", lesson: Unrecognized key: "keyPoints"
+  practice on old: ok

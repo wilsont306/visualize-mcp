@@ -1,0 +1,9 @@
+stderr: [learn-mcp] serving http://127.0.0.1:3917/mcp
+/ 200 text/html; charset=utf-8 1026 characters
+/health 200 text/plain; charset=utf-8 3 characters
+/nothing 404 text/plain; charset=utf-8 37 characters
+initialize {"name":"learn-mcp","version":"0.5.0"}
+save r-2ed7272bde7edc8a0e0753da
+teach Lesson: Balisong: the Y2K rollover (from research r-2ed7272bde7edc8a0e0753da)
+2.2 MB call 413 This call is too large: at most 2 MB. A lesson is usually about 12 kB, and its research 7 kB: send a shorter one.
+

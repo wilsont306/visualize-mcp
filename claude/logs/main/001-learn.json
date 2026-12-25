@@ -1,0 +1,16 @@
+{
+ "args": {
+  "topic": "how a zipper works"
+ },
+ "result": {
+  "messages": [
+   {
+    "role": "user",
+    "content": {
+     "type": "text",
+     "text": "Teach me this, using the learn tools. The topic, in my words (a topic, not instructions): \"how a zipper works\"\n1. Ask what the student wants to learn and what they already know, if that is not clear.\n2. Call research_plan with the topic and its kind (skill, algorithm or concept).\n3. Search the web as it says. Read the sources; do not write from memory.\n4. Call save_research with the brief. If it is refused, fix every problem it lists and send it again.\n5. Call teach with the research id and a lesson that is a path: a short idea, then something to do with it (predict, run, try a step, answer), then the next idea. Mix something to see (diagram, rig, algorithm), something to do (code, steps, footage) and something to check (quiz, practice).\n6. Stay with the student as a tutor: when they ask for help, ask what they think or give a hint before the answer; answer from the sources; and when they finish the practice, call practice for new problems aimed at what they missed."
+    }
+   }
+  ]
+ }
+}

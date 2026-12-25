@@ -1,0 +1,184 @@
+{
+ "research": "r-f9769062ee0206900e73d596",
+ "lesson": {
+  "topic": "What a p-value is",
+  "level": "beginner",
+  "goal": "Say in your own words what a p-value tells you, and what it does not.",
+  "blocks": [
+   {
+    "type": "quiz",
+    "id": "guess",
+    "title": "Nine heads in ten flips",
+    "sources": [
+     2,
+     3
+    ],
+    "questions": [
+     {
+      "kind": "predict",
+      "q": "A friend flips a coin 10 times and gets 9 heads. How often does a fair coin give 9 or more heads in 10 flips?",
+      "options": [
+       "About 1 time in 10",
+       "About 1 time in 100",
+       "About 1 time in 1,000"
+      ],
+      "answer": 1,
+      "why": [
+       "Even 8 or more heads come less often than that.",
+       null,
+       "That is about how often all 10 are heads."
+      ],
+      "because": "Ten flips can fall in 1,024 ways. Only 11 of them have 9 or 10 heads, and that is about 1 in 100.",
+      "hint": "All ten heads come once in 1,024 tries. Nine heads can come about in ten ways: the one tail can be any of the flips."
+     }
+    ]
+   },
+   {
+    "type": "diagram",
+    "id": "bars",
+    "title": "Rainy days in four months",
+    "view": [
+     200,
+     125
+    ],
+    "sources": [
+     1
+    ],
+    "text": "Rainy days in one town. January has 19, April 14, July 1 and October 16.",
+    "shapes": [
+     {
+      "kind": "rect",
+      "id": "jan",
+      "at": [
+       16,
+       15
+      ],
+      "size": [
+       30,
+       95
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "apr",
+      "at": [
+       62,
+       40
+      ],
+      "size": [
+       30,
+       70
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "jul",
+      "at": [
+       108,
+       105
+      ],
+      "size": [
+       30,
+       5
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "oct",
+      "at": [
+       154,
+       30
+      ],
+      "size": [
+       30,
+       80
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "path",
+      "id": "floor",
+      "points": [
+       [
+        6,
+        110
+       ],
+       [
+        194,
+        110
+       ]
+      ]
+     }
+    ],
+    "labels": [
+     {
+      "on": "jan",
+      "text": "Jan",
+      "side": "below"
+     },
+     {
+      "on": "apr",
+      "text": "Apr",
+      "side": "below"
+     },
+     {
+      "on": "jul",
+      "text": "Jul",
+      "side": "below"
+     },
+     {
+      "on": "oct",
+      "text": "Oct",
+      "side": "below"
+     }
+    ]
+   },
+   {
+    "type": "quiz",
+    "id": "new-case",
+    "title": "A plant food with p = 0.03",
+    "sources": [
+     1,
+     2
+    ],
+    "questions": [
+     {
+      "kind": "choice",
+      "q": "Plants with a new food grew taller than plants without it, with p = 0.03. Which sentence is right?",
+      "options": [
+       "The chance that the food does nothing at all is 3 in 100.",
+       "The food has a big effect, because 0.03 is such a small number.",
+       "If the food did nothing, chance would give such a gap 3 times in 100."
+      ],
+      "answer": 2,
+      "why": [
+       "The number is worked out as if the food did nothing. Can it then say how likely that is?",
+       "A tiny gap can give a small p-value too, when there are very many plants.",
+       null
+      ],
+      "because": "A p-value starts from \"the food does nothing\". Then it says how often chance alone gives a gap at least this big.",
+      "hint": "What was supposed about the coin before the share was counted?",
+      "again": {
+       "q": "Runners with a new shoe were faster than runners without it, with p = 0.40. Which sentence is right?",
+       "options": [
+        "If the shoe did nothing, chance would give such a gap 40 times in 100.",
+        "The chance that the shoe does nothing for a runner is 40 in 100.",
+        "The shoe does nothing for a runner, because 0.40 is a big number."
+       ],
+       "answer": 0,
+       "why": [
+        null,
+        "The number is worked out as if the shoe did nothing. Can it then say how likely that is?",
+        "Chance could have made this gap. That does not show that the shoe did not."
+       ],
+       "because": "A big p-value says that chance alone often gives a gap like this. It does not prove that nothing is there."
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

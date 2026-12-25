@@ -1,0 +1,17 @@
+new: loading the bundle 186.4 ms of processor, 176.3 ms
+first request (initialize) 54.5 (cpu 48.6)
+first tools/list 7.5 (cpu 9.4)
+first save_research balisong-y2k.json 10.0 (cpu 16.5)
+first save_research photosynthesis-notes.json 4.4 (cpu 4.5)
+first save_research python-basics.json 3.6 (cpu 3.6)
+first save_research quicksort.json 3.1 (cpu 3.0)
+first teach balisong-y2k.json 50.0 (cpu 48.8)
+first teach photosynthesis-notes.json 23.0 (cpu 22.3)
+first teach python-basics.json 48.4 (cpu 50.4)
+first teach quicksort.json 9.6 (cpu 22.0)
+warm balisong-y2k.json: teach, median 5.8 ms, least 4.3; save_research, median 1.5, least 1.1
+warm photosynthesis-notes.json: teach, median 7.8 ms, least 6.5; save_research, median 1.5, least 1.2
+warm python-basics.json: teach, median 9.7 ms, least 8.3; save_research, median 1.4, least 1.2
+warm quicksort.json: teach, median 4.4 ms, least 4.0; save_research, median 1.1, least 0.8
+warm tools/list: median 1.2 ms, least 1.1
+warm resources/read: median 29.8 ms, least 27.6

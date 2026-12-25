@@ -1,0 +1,12 @@
+balisong-y2k
+first: 38.4 ms = schema 13.1, cleanLesson 1.2, checkLesson 4.2, findPhotos (no photos) 0.5, cleanBrief 0.2, timeNote 1.6, lessonNotes 0.4, plainNotes 17.1
+second: 6.7 ms = schema 0.8, cleanLesson 0.4, checkLesson 0.7, findPhotos (no photos) 0.0, cleanBrief 0.2, timeNote 0.2, lessonNotes 0.1, plainNotes 4.3
+warm: 3.2 ms = schema 0.3, cleanLesson 0.2, checkLesson 0.2, findPhotos (no photos) 0.0, cleanBrief 0.1, timeNote 0.1, lessonNotes 0.0, plainNotes 2.4
+python-basics
+first: 80.6 ms = schema 16.9, cleanLesson 3.2, checkLesson 25.5, findPhotos (no photos) 0.7, cleanBrief 0.3, timeNote 2.0, lessonNotes 0.8, plainNotes 31.1
+second: 13.7 ms = schema 1.0, cleanLesson 0.7, checkLesson 3.4, findPhotos (no photos) 0.1, cleanBrief 0.2, timeNote 0.4, lessonNotes 0.3, plainNotes 7.6
+warm: 7.5 ms = schema 0.5, cleanLesson 0.4, checkLesson 0.8, findPhotos (no photos) 0.0, cleanBrief 0.1, timeNote 0.2, lessonNotes 0.1, plainNotes 5.5
+quicksort
+first: 44.0 ms = schema 9.8, cleanLesson 0.9, checkLesson 2.8, findPhotos (no photos) 0.4, cleanBrief 0.3, timeNote 2.5, lessonNotes 8.0, plainNotes 19.2
+second: 9.7 ms = schema 0.4, cleanLesson 0.2, checkLesson 0.6, findPhotos (no photos) 0.1, cleanBrief 0.1, timeNote 0.2, lessonNotes 1.8, plainNotes 6.4
+warm: 4.8 ms = schema 0.2, cleanLesson 0.2, checkLesson 0.2, findPhotos (no photos) 0.0, cleanBrief 0.1, timeNote 0.2, lessonNotes 0.1, plainNotes 3.8

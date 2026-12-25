@@ -1,0 +1,15 @@
+0.5.0 ready after 203 ms; {"name":"learn-mcp","version":"0.5.0"} protocol 2025-06-18 capabilities {"tools":{"listChanged":true},"resources":{"listChanged":true},"prompts":{"listChanged":true}}
+tools: research_plan, save_research, teach -> ui://learn/lesson-8d87882d6856.html, practice -> ui://learn/lesson-8d87882d6856.html (46199 characters)
+save_research: ok r-9465d50e14bb47116094e935 
+teach: ok 
+Lesson: Quicksort, with a last-item pivot (from research r-9465d50e14bb47116094e935)
+File: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/old/tmp/learn-mcp-FxAm4v/lesson-4e90f093-cdc2-475a-87af-9af6a1c7f7ed.html
+Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 1 quiz questions and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+page: ui://learn/lesson-8d87882d6856.html text/html;profile=mcp-app 2909321 characters {"ui":{"csp":{"connectDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com"],"resourceDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com","https://commons.wikimedia.org","https://upload.wikimedia.org","https://thumb.wikimedia.org","https://assets.claude.ai"]},"permissions":{"camera":{}},"prefersBorder":false}}
+file: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/old/tmp/learn-mcp-FxAm4v/lesson-4e90f093-cdc2-475a-87af-9af6a1c7f7ed.html
+stderr: ""
+ended {"code":0,"sig":null}

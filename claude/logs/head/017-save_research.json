@@ -1,0 +1,92 @@
+{
+ "args": {
+  "topic": "What a p-value is",
+  "kind": "concept",
+  "minutes": 5,
+  "summary": "A p-value says how often chance alone would give a result at least as far out as the one you saw. It is worked out as if nothing special were going on. It does not say how likely it is that nothing special is going on, and it says nothing on how big an effect is.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "The ASA's Statement on p-Values: Context, Process, and Purpose",
+    "url": "https://tandfonline.com/doi/full/10.1080/00031305.2016.1154108",
+    "type": "paper",
+    "note": "Six principles: a p-value shows how badly data fit a model, and is not the probability that a hypothesis is true. Read as a search extract."
+   },
+   {
+    "id": 2,
+    "title": "P-value in plain English",
+    "url": "https://s4be.cochrane.org/blog/2016/03/21/p-value-in-plain-english-2",
+    "type": "article",
+    "note": "Coin flips: a two-sided p-value of about 0.0004 for 18 heads in 20 flips. Read as a search extract."
+   },
+   {
+    "id": 3,
+    "title": "Data Science in R: A Gentle Introduction, Lesson 10: p-values",
+    "url": "https://bookdown.org/jgscott/DSGI/p-values.html",
+    "type": "book",
+    "note": "A p-value is worked out by supposing that the null hypothesis is true. Read as a search extract."
+   }
+  ],
+  "facts": [
+   {
+    "text": "The p-value is the probability of a result at least as extreme as the one seen, worked out as if the null hypothesis (nothing special is going on) were true.",
+    "sources": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "text": "A fair coin gives 9 or 10 heads in 10 flips with probability 11/1024, about 0.01.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "The smaller the p-value, the worse the data fit the null hypothesis.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "0.05 is a common line for calling a result statistically significant. It is a habit, not a law, and a decision should not rest on it alone.",
+    "sources": [
+     1,
+     2
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "A p-value of 0.01 means that there is a 1 % chance that the null hypothesis is true. It is worked out as if the null hypothesis were true, so it can not say how likely that is.",
+    "sources": [
+     1,
+     2
+    ]
+   },
+   {
+    "text": "A small p-value means a big or important effect.",
+    "sources": [
+     1
+    ]
+   }
+  ],
+  "examples": [
+   {
+    "text": "18 heads in 20 flips of a coin: p is about 0.0004 (two-sided).",
+    "source": 2
+   }
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-ef2ce2bfd906b3eb6ab37e90: \"What a p-value is\" (concept), 3 sources, 4 facts, 2 misconceptions, 1 source exercises.\nNext: call teach with research \"r-ef2ce2bfd906b3eb6ab37e90\" and a lesson built from it. Suggested blocks for a concept:\n- a diagram or a cycle, compare, flashcards\n- a quiz on the misconceptions and practice problems that are not the sources' exercises\nKeep it to 5 minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- A p-value of 0.01 means that there is a 1 % chance that the null hypothesis is true. It is worked out as if the null hypothesis were true, so it can not say…\n- A small p-value means a big or important effect."
+   }
+  ],
+  "structuredContent": {
+   "research": "r-ef2ce2bfd906b3eb6ab37e90"
+  }
+ }
+}

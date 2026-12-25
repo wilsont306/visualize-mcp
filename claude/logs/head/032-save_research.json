@@ -1,0 +1,92 @@
+{
+ "args": {
+  "topic": "Quicksort",
+  "kind": "algorithm",
+  "summary": "Quicksort picks a pivot, partitions the array so smaller items go before it, and sorts each side the same way. It averages O(n log n) comparisons, but the simple Lomuto version, which takes the last item as the pivot, takes O(n²) on an array that is already sorted; a random or median-of-three pivot avoids that.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "Quicksort (Wikipedia)",
+    "url": "https://en.wikipedia.org/wiki/Quicksort",
+    "type": "article",
+    "note": "Overview, the Lomuto and Hoare partition schemes, complexity."
+   },
+   {
+    "id": 2,
+    "title": "CIS 5511: Quicksort lecture notes (Temple University)",
+    "url": "https://cis.temple.edu/~wangp/5511-PT/Lecture/5511-05.htm",
+    "type": "course",
+    "note": "When the pivot always lands at an end, the running time is T(n) = T(n − 1) + Θ(n) = Θ(n²)."
+   },
+   {
+    "id": 3,
+    "title": "Quicksort worst-case time complexity (Baeldung)",
+    "url": "https://www.baeldung.com/cs/quicksort-time-complexity-worst-Case",
+    "type": "article",
+    "note": "Worst case O(n²) from consistently unbalanced pivots; average O(n log n)."
+   },
+   {
+    "id": 4,
+    "title": "Lomuto partitioning (Emory CS171)",
+    "url": "https://math.oxford.emory.edu/site/cs171/partioningAlternateTechnique/",
+    "type": "course",
+    "note": "The basic version selects the last element of the sub-array as the pivot; random or median-of-three pivots prevent the worst case recurring."
+   }
+  ],
+  "facts": [
+   {
+    "text": "Lomuto partitioning takes the last item of the sub-array as the pivot.",
+    "sources": [
+     4
+    ]
+   },
+   {
+    "text": "On average quicksort takes O(n log n) time; at worst O(n²).",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "With a last-item pivot, an already sorted array is the worst case: each partition leaves everything on one side.",
+    "sources": [
+     2,
+     4
+    ]
+   },
+   {
+    "text": "Choosing the pivot at random, or as the median of three items, makes the worst case unlikely.",
+    "sources": [
+     4
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).",
+    "sources": [
+     2,
+     3
+    ]
+   },
+   {
+    "text": "A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst.",
+    "sources": [
+     2,
+     4
+    ]
+   }
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-01178ccb57c0f39ee5759f64: \"Quicksort\" (algorithm), 4 sources, 4 facts, 2 misconceptions.\nNext: call teach with research \"r-01178ccb57c0f39ee5759f64\" and a lesson built from it. Suggested blocks for a algorithm:\n- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays\n- steps or a diagram of the idea, compare (against similar algorithms)\n- quiz and practice problems that are not the sources' exercises\nKeep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).\n- A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst."
+   }
+  ],
+  "structuredContent": {
+   "research": "r-01178ccb57c0f39ee5759f64"
+  }
+ }
+}

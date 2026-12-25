@@ -1,0 +1,16 @@
+new balisong-y2k.json: 6.25 ms of processor for a warm teach
+new photosynthesis-notes.json: 9.05 ms of processor for a warm teach
+new python-basics.json: 12.37 ms of processor for a warm teach
+new quicksort.json: 6.02 ms of processor for a warm teach
+memo balisong-y2k.json: 5.25 ms of processor for a warm teach
+memo photosynthesis-notes.json: 8.65 ms of processor for a warm teach
+memo python-basics.json: 9.28 ms of processor for a warm teach
+memo quicksort.json: 4.69 ms of processor for a warm teach
+new balisong-y2k.json: 6.64 ms of processor for a warm teach
+new photosynthesis-notes.json: 11.55 ms of processor for a warm teach
+new python-basics.json: 13.08 ms of processor for a warm teach
+new quicksort.json: 6.12 ms of processor for a warm teach
+memo balisong-y2k.json: 5.26 ms of processor for a warm teach
+memo photosynthesis-notes.json: 7.94 ms of processor for a warm teach
+memo python-basics.json: 9.46 ms of processor for a warm teach
+memo quicksort.json: 4.82 ms of processor for a warm teach

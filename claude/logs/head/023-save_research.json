@@ -1,0 +1,170 @@
+{
+ "args": {
+  "topic": "Osmosis: which way water moves, and what it does to cells",
+  "kind": "concept",
+  "summary": "The student's notes on osmosis: the membrane, the three kinds of solution, animal and plant cells, and a potato experiment with percentage change. Checked against a textbook and a revision page. One line is the wrong way round: water goes to the side with more dissolved stuff, not away from it.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "Ms Okafor: what osmosis is",
+    "part": "lines 1 to 3",
+    "type": "notes",
+    "note": "The membrane, the definition, and the direction of the water, which is the wrong way round there."
+   },
+   {
+    "id": 2,
+    "title": "Hypotonic, hypertonic, isotonic",
+    "part": "lines 4 to 6",
+    "type": "notes",
+    "note": "What each kind of solution does to a cell."
+   },
+   {
+    "id": 3,
+    "title": "Plant cells",
+    "part": "line 7",
+    "type": "notes",
+    "note": "Turgid, flaccid, plasmolysis, and why the wall matters."
+   },
+   {
+    "id": 4,
+    "title": "The potato experiment of Lukas Brandt and Mia",
+    "part": "the experiment",
+    "type": "notes",
+    "note": "Potato sticks in pure water and salt water, weighed before and after, and the formula for percentage change."
+   },
+   {
+    "id": 5,
+    "title": "Biology for AP Courses, 5.2 Passive Transport",
+    "url": "https://openstax.org/books/biology-ap-courses/pages/5-2-passive-transport",
+    "type": "book",
+    "note": "Water moves from the side with less solute to the side with more solute, through a semipermeable membrane. Read as a search extract."
+   },
+   {
+    "id": 6,
+    "title": "Required Practical: Osmosis",
+    "url": "https://www.savemyexams.com/gcse/biology/aqa/18/revision-notes/1-cell-biology/1-3-transport-in-cells/1-3-5-required-practical-osmosis",
+    "type": "course",
+    "note": "Percentage change = change in mass divided by the first mass, times 100; plus means water went in, minus means it went out. Read as a search extract."
+   }
+  ],
+  "facts": [
+   {
+    "text": "A cell membrane is partially permeable: water gets through, while big molecules such as sugar do not, and salt can not just pass either.",
+    "sources": [
+     1,
+     5
+    ]
+   },
+   {
+    "text": "Osmosis is the movement of water through a partially permeable membrane.",
+    "sources": [
+     1,
+     5
+    ]
+   },
+   {
+    "text": "Water moves from the side with less dissolved in it to the side with more dissolved in it.",
+    "sources": [
+     5
+    ]
+   },
+   {
+    "text": "In a hypotonic solution (less dissolved outside than in the cell) water goes in and the cell swells; an animal cell can burst, which is called lysis.",
+    "sources": [
+     2,
+     5
+    ]
+   },
+   {
+    "text": "In a hypertonic solution (more dissolved outside) water goes out and the cell shrivels.",
+    "sources": [
+     2,
+     5
+    ]
+   },
+   {
+    "text": "In an isotonic solution there is no net movement: water goes both ways, as much in as out.",
+    "sources": [
+     2,
+     5
+    ]
+   },
+   {
+    "text": "A plant cell has a wall, so it does not burst. Full of water it is turgid (stiff); with less water it is flaccid; when it loses even more, the membrane comes off the wall: plasmolysis.",
+    "sources": [
+     3
+    ]
+   },
+   {
+    "text": "Percentage change = (after - before) / before x 100. A plus means that water went in, a minus that water went out.",
+    "sources": [
+     4,
+     6
+    ]
+   },
+   {
+    "text": "The potato: the rule holds for net movement. Even while a potato gains water, some water molecules leave it.",
+    "sources": [
+     2,
+     6
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "Water goes from where more is dissolved to where less is dissolved. It is the other way round.",
+    "sources": [
+     1,
+     5
+    ]
+   },
+   {
+    "text": "In an isotonic solution water stands still. It goes both ways, equally fast.",
+    "sources": [
+     2,
+     5
+    ]
+   },
+   {
+    "text": "Every cell in pure water bursts. A plant cell has a wall and only gets stiff.",
+    "sources": [
+     3,
+     5
+    ]
+   },
+   {
+    "text": "The salt or sugar moves to even things out. The membrane holds it back; the water moves.",
+    "sources": [
+     1,
+     5
+    ]
+   }
+  ],
+  "corrections": [
+   {
+    "text": "The notes say that water goes from where there is more dissolved stuff to where there is less. It is the other way round: water goes to the side with more dissolved stuff.",
+    "sources": [
+     1,
+     5
+    ]
+   }
+  ],
+  "examples": [
+   {
+    "text": "Potato sticks for 30 minutes: 2.0 g becomes 2.3 g in pure water, 2.0 g becomes 1.7 g in 5 % salt water.",
+    "source": 4
+   }
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-10754b942846e5c9ee5dc3e4: \"Osmosis: which way water moves, and what it does to cells\" (concept), 4 parts of their notes, 2 web pages, 9 facts, 4 misconceptions, 1 source exercises.\nNext: call teach with research \"r-10754b942846e5c9ee5dc3e4\" and a lesson built from it. Suggested blocks for a concept:\n- a diagram or a cycle, compare, flashcards\n- a quiz on the misconceptions and practice problems that are not the sources' exercises\nKeep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nThe page shows a part of their notes as \"Your notes, lines 1 to 3\": cite it in each block that teaches from it or gets them ready for its questions, a diagram too. A block of type algorithm, rig or footage takes no \"sources\": the block before it says which part it shows, and cites that part.\nKeep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.\nSay each of these once, kindly, in the block that teaches it (\"Your notes say …, but …\"), citing both the part and the web page:\n- The notes say that water goes from where there is more dissolved stuff to where there is less. It is the other way round: water goes to the side with more…\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- Water goes from where more is dissolved to where less is dissolved. It is the other way round.\n- In an isotonic solution water stands still. It goes both ways, equally fast.\n- Every cell in pure water bursts. A plant cell has a wall and only gets stiff.\n- The salt or sugar moves to even things out. The membrane holds it back; the water moves.\nOf their notes only this research is kept, for 30 days, on the student's own computer."
+   }
+  ],
+  "structuredContent": {
+   "research": "r-10754b942846e5c9ee5dc3e4"
+  }
+ }
+}

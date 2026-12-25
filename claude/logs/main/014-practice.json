@@ -1,0 +1,127 @@
+{
+ "args": {
+  "research": "r-f9769062ee0206900e73d596",
+  "title": "typed numbers",
+  "sources": [
+   1
+  ],
+  "problems": [
+   {
+    "kind": "number",
+    "q": "A bag holds 1 red and 2 blue marbles. You take one without looking. What is the probability that it is red?",
+    "answer": 0.333,
+    "tolerance": 0.01,
+    "solution": [
+     "One of the three marbles is red.",
+     "1 / 3 = 0.333."
+    ]
+   },
+   {
+    "kind": "number",
+    "q": "A path climbs 4 m for every 2 m forward. What is its slope?",
+    "answer": 2,
+    "tolerance": 0.01,
+    "solution": [
+     "Slope is up over forward.",
+     "4 / 2 = 2."
+    ]
+   },
+   {
+    "kind": "number",
+    "q": "It is -3 degrees and gets 5 degrees colder. What does the thermometer show?",
+    "answer": -8,
+    "tolerance": 0,
+    "unit": "degrees",
+    "solution": [
+     "-3 - 5 = -8."
+    ]
+   }
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Lesson: typed numbers (from research r-f9769062ee0206900e73d596)\nFile: /tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/main/learn-mcp-WQCB7B/lesson-e8cde393-659d-4cbf-84a8-8a4851b45ad3.html\nBlocks: practice \"practice\"\nNo photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see \"image\" in the lesson format.\nThe page marks 0 quiz questions and 3 practice problems by itself. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.\nThe page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.\nTutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id."
+   }
+  ],
+  "structuredContent": {
+   "brief": {
+    "topic": "What a p-value is",
+    "kind": "concept",
+    "sources": [
+     {
+      "id": 1,
+      "title": "The ASA's Statement on p-Values: Context, Process, and Purpose",
+      "url": "https://tandfonline.com/doi/full/10.1080/00031305.2016.1154108",
+      "type": "paper",
+      "note": "Six principles: a p-value shows how badly data fit a model, and is not the probability that a hypothesis is true. Read as a search extract."
+     },
+     {
+      "id": 2,
+      "title": "P-value in plain English",
+      "url": "https://s4be.cochrane.org/blog/2016/03/21/p-value-in-plain-english-2",
+      "type": "article",
+      "note": "Coin flips: a two-sided p-value of about 0.0004 for 18 heads in 20 flips. Read as a search extract."
+     },
+     {
+      "id": 3,
+      "title": "Data Science in R: A Gentle Introduction, Lesson 10: p-values",
+      "url": "https://bookdown.org/jgscott/DSGI/p-values.html",
+      "type": "book",
+      "note": "A p-value is worked out by supposing that the null hypothesis is true. Read as a search extract."
+     }
+    ],
+    "references": [],
+    "safety": []
+   },
+   "lesson": {
+    "topic": "typed numbers",
+    "goal": "More practice on What a p-value is, new problems each time.",
+    "blocks": [
+     {
+      "type": "practice",
+      "id": "practice",
+      "title": "Practice",
+      "problems": [
+       {
+        "kind": "number",
+        "q": "A bag holds 1 red and 2 blue marbles. You take one without looking. What is the probability that it is red?",
+        "answer": 0.333,
+        "tolerance": 0.01,
+        "solution": [
+         "One of the three marbles is red.",
+         "1 / 3 = 0.333."
+        ]
+       },
+       {
+        "kind": "number",
+        "q": "A path climbs 4 m for every 2 m forward. What is its slope?",
+        "answer": 2,
+        "tolerance": 0.01,
+        "solution": [
+         "Slope is up over forward.",
+         "4 / 2 = 2."
+        ]
+       },
+       {
+        "kind": "number",
+        "q": "It is -3 degrees and gets 5 degrees colder. What does the thermometer show?",
+        "answer": -8,
+        "tolerance": 0,
+        "unit": "degrees",
+        "solution": [
+         "-3 - 5 = -8."
+        ]
+       }
+      ],
+      "sources": [
+       1
+      ]
+     }
+    ]
+   },
+   "media": {}
+  }
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "teach": {
+  "uri": "ui://learn/lesson-2b3607a2c133.html",
+  "ui": {
+   "csp": {
+    "connectDomains": [
+     "https://cdn.jsdelivr.net",
+     "https://storage.googleapis.com"
+    ],
+    "resourceDomains": [
+     "https://cdn.jsdelivr.net",
+     "https://storage.googleapis.com",
+     "https://commons.wikimedia.org",
+     "https://upload.wikimedia.org",
+     "https://thumb.wikimedia.org",
+     "https://assets.claude.ai"
+    ]
+   },
+   "permissions": {
+    "camera": {}
+   },
+   "prefersBorder": false,
+   "availableDisplayModes": [
+    "inline",
+    "fullscreen"
+   ],
+   "preferredDisplayMode": "fullscreen"
+  },
+  "file": "new-page-teach.html"
+ },
+ "practice": {
+  "uri": "ui://learn/practice-f9322684b532.html",
+  "ui": {
+   "csp": {
+    "connectDomains": [],
+    "resourceDomains": [
+     "https://assets.claude.ai"
+    ]
+   },
+   "permissions": {},
+   "prefersBorder": false,
+   "availableDisplayModes": [
+    "inline"
+   ]
+  },
+  "file": "new-page-practice.html"
+ }
+}

@@ -1,0 +1,28 @@
+{"n":13,"at":"2026-12-25T16:07:06.702Z","ms":860,"method":"tools/call","name":"find_photos","tag":"b","wrote":75,"read":2168,"structured":0,"meta":0,"isError":false,"thrown":false}
+"Plasmolysis of red onion (Allium cepa) cells.jpg" (found for "plasmolysis onion cells")
+Commons says it shows: “Plasmolysis of red onion ( Allium cepa ) cells observed under a microscope at 400x magnification. The image shows stomata, shrinking purple vacuoles and cell nucleus.”
+3090 × 3098 px. Licence: CC BY 4.0. Author: Trương Minh Khải.
+[image]
+"Plasmolysis.gif" (found for "plasmolysis onion cells")
+Commons says it shows: “Plasmolysis of red onion skin cells in saltwater solution. 400x magnification, 8x speed.”
+581 × 450 px, may move (GIF). Licence: CC0. Author: Gabe Classon.
+No picture here: it is too big.
+"Onion peel under a microscope(hypertensive solution).jpg" (found for "plasmolysis onion cells")
+Commons says it shows: “Plasmolysis of onion peel. Cells are immersed in a hypertonic solution of the sodium chloride salt. There is a separation of protoplast from the cell wall.”
+2592 × 1456 px. Licence: CC BY 4.0. Author: Kristina Tsimlyakowa.
+[image]
+"Onion peel under a microscope(restoration of the norm).jpg" (found for "plasmolysis onion cells")
+Commons says it shows: “Deplasmolysis of the onion peel. In plasmolized cells immersed in pure water, plasmolysis disappears, deplasmolysis occurs. Deplasmolysis occurs more rapidly than plasmolysis, and does not have inter…”
+2592 × 1456 px. Licence: CC BY 4.0. Author: Kristina Tsimlyakowa.
+[image]
+"Onion peel under a microscope(normal).jpg" (found for "plasmolysis onion cells")
+Commons says it shows: “Plasmolysis of onion peel. Cells are normal, the turgor is not broken.”
+2592 × 1456 px. Licence: CC BY 4.0. Author: Kristina Tsimlyakowa.
+[image]
+"Плазмолиз клетки кожицы лука.jpg" (found for "plasmolysis onion cells")
+Commons says it shows: “Plasmolysis of skin cells onion.”
+3120 × 4160 px. Licence: CC BY 4.0. Author: Мария130401.
+[image]
+The search for "potato sticks raw" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).
+The search for "wilted lettuce" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).
+Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.

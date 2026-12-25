@@ -1,0 +1,156 @@
+Validating manifest...
+Manifest schema validation passes!
+
+Icon validation warnings:
+
+  - Icon validation passed. Recommended size is 512×512 pixels for best display in Claude Desktop.
+
+📦  visualize-mcp@0.5.0
+Archive Contents
+  11.6kB assets/icon.png
+    302B assets/icon.svg
+   1.0kB LICENSE
+    856B manifest.json
+   7.7kB node_modules/.package-lock.json
+   1.2kB node_modules/cross-spawn/index.js
+   1.1kB node_modules/cross-spawn/LICENSE
+   1.5kB node_modules/cross-spawn/package.json
+   6.5kB node_modules/cross-spawn/README.md
+   1.1kB node_modules/eventsource-parser/LICENSE
+   2.7kB node_modules/eventsource-parser/package.json
+   6.5kB node_modules/eventsource-parser/README.md
+    129B node_modules/eventsource-parser/stream.js
+   1.1kB node_modules/eventsource/LICENSE
+   3.3kB node_modules/eventsource/package.json
+   5.1kB node_modules/eventsource/README.md
+     23B node_modules/isexe/.npmignore
+   1.2kB node_modules/isexe/index.js
+    765B node_modules/isexe/LICENSE
+    909B node_modules/isexe/mode.js
+    786B node_modules/isexe/package.json
+   1.4kB node_modules/isexe/README.md
+    890B node_modules/isexe/windows.js
+   1.1kB node_modules/jose/LICENSE.md
+   3.1kB node_modules/jose/package.json
+   9.2kB node_modules/jose/README.md
+    415B node_modules/path-key/index.js
+   1.1kB node_modules/path-key/license
+    650B node_modules/path-key/package.json
+   1.3kB node_modules/path-key/readme.md
+   1.0kB node_modules/pkce-challenge/LICENSE
+   1.7kB node_modules/pkce-challenge/package.json
+   1.0kB node_modules/pkce-challenge/README.md
+    387B node_modules/shebang-command/index.js
+   1.1kB node_modules/shebang-command/license
+    558B node_modules/shebang-command/package.json
+    495B node_modules/shebang-command/readme.md
+     42B node_modules/shebang-regex/index.js
+   1.1kB node_modules/shebang-regex/license
+    582B node_modules/shebang-regex/package.json
+    649B node_modules/shebang-regex/readme.md
+   1.1kB node_modules/three/LICENSE
+   3.7kB node_modules/three/package.json
+   2.9kB node_modules/three/README.md
+   2.6kB node_modules/which/CHANGELOG.md
+    765B node_modules/which/LICENSE
+   1.0kB node_modules/which/package.json
+   1.3kB node_modules/which/README.md
+   3.1kB node_modules/which/which.js
+   4.7kB node_modules/zod/compile.cjs
+     11B node_modules/zod/compile.d.cts
+   2.9kB node_modules/zod/compile.js
+   2.1kB node_modules/zod/index.cjs
+    119B node_modules/zod/index.d.cts
+    422B node_modules/zod/index.js
+   1.0kB node_modules/zod/LICENSE
+   4.0kB node_modules/zod/package.json
+   7.1kB node_modules/zod/README.md
+   1.4kB package.json
+  15.8kB README.md
+  21.9kB src/engines/algorithms.js
+  10.1kB src/engines/motion.js
+   2.6kB src/engines/rig.js
+   3.7kB src/http.js
+    717B src/kv-store.js
+  46.7kB src/learn.js
+  63.5kB src/lesson/check.js
+  25.8kB src/lesson/everyday.js
+  17.3kB src/lesson/plain.js
+  24.7kB src/lesson/schema.js
+   8.2kB src/lesson/time.js
+  23.4kB src/media/commons.js
+   6.7kB src/page.js
+  32.0kB src/page/algoview.js
+   3.9kB src/page/alone.js
+  22.9kB src/page/answers.js
+  12.0kB src/page/asks.js
+  44.6kB src/page/codeview.js
+  41.0kB src/page/doodle.js
+  18.7kB src/page/footage.js
+    827B src/page/holds.js
+ 116.1kB src/page/lesson.html
+ 264.9kB src/page/lesson.js
+   1.8kB src/page/palette.js
+  11.0kB src/page/python.js
+  15.3kB src/page/rignames.js
+  20.3kB src/page/rigview.js
+  39.5kB src/page/scene.js
+   2.9kB src/page/tracker.js
+   1.3kB src/page/typed.js
+  16.8kB src/research/brief.js
+  13.7kB src/scene/author.js
+  27.5kB src/scene/check.js
+  43.0kB src/scene/draw.js
+   2.1kB src/scene/look.js
+  31.6kB src/scene/model.js
+  25.6kB src/scene/names.js
+  16.7kB src/scene/near.js
+   3.5kB src/scene/open.js
+   2.2kB src/scene/paper.js
+   5.6kB src/scene/raster.js
+   6.3kB src/scene/shape.js
+  23.3kB src/scene/solid.js
+   3.5kB src/scene/view.js
+  22.4kB src/scene/words.js
+   1.6kB src/server.js
+   5.2kB src/store.js
+   3.6kB src/web.js
+   2.8MB node_modules/@modelcontextprotocol/client/ [and 57 more files]
+1011.5kB node_modules/@modelcontextprotocol/core/ [and 23 more files]
+   1.4MB node_modules/@modelcontextprotocol/ext-apps/ [and 10 more files]
+   2.7MB node_modules/@modelcontextprotocol/server/ [and 67 more files]
+ 228.8kB node_modules/@opentelemetry/api/ [and 198 more files]
+  16.2kB node_modules/@standard-schema/spec/ [and 6 more files]
+  12.6kB node_modules/cross-spawn/lib/ [and 5 more files]
+  25.9kB node_modules/eventsource-parser/dist/ [and 6 more files]
+  23.8kB node_modules/eventsource-parser/src/ [and 5 more files]
+  38.8kB node_modules/eventsource/dist/ [and 3 more files]
+  26.4kB node_modules/eventsource/src/ [and 4 more files]
+   4.9kB node_modules/isexe/test/basic.js
+ 121.5kB node_modules/jose/dist/ [and 46 more files]
+   9.4kB node_modules/pkce-challenge/dist/ [and 4 more files]
+   6.6MB node_modules/three/build/ [and 6 more files]
+    985B node_modules/which/bin/node-which
+   1.6kB node_modules/zod/locales/ [and 4 more files]
+   2.4kB node_modules/zod/mini/ [and 4 more files]
+   2.9MB node_modules/zod/src/ [and 332 more files]
+ 383.3kB node_modules/zod/v3/ [and 40 more files]
+   2.4kB node_modules/zod/v4-mini/ [and 4 more files]
+   2.2MB node_modules/zod/v4/ [and 323 more files]
+   1.2kB src/page/sketch/random.js
+
+Archive Details
+name: visualize-mcp
+version: 0.5.0
+filename: visualize-mcp-0.5.0.mcpb
+package size: 5.3MB
+unpacked size: 21.7MB
+shasum: 3fc1f43fd08127b44d7fedb1031045a94cbec492
+total files: 1258
+ignored (.mcpbignore) files: 709
+
+Output: /tmp/claude-0/s/187930985799/scratchpad/whole/release/tree-new/visualize-mcp.mcpb
+
+real	0m6.151s
+user	0m3.640s
+sys	0m0.706s

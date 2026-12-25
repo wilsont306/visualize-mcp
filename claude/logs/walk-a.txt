@@ -1,0 +1,370 @@
+JS [
+ "Goal, seen | GoalSeenExplain how a zipper's slider closes and opens the teeth, and why a zipper can split open behind it.",
+ "Step 1: Pull on a closed zipper | 1Pull on a closed zipperYou are hereGuess first: what will the teeth do?",
+ "Step 2: How two teeth hold on, not started | 2How two teeth hold onA close look at closed teeth",
+ "Step 3: The slider goes up, then down, not started | 3The slider goes up, then downPlay it slowly and turn it round",
+ "Step 4: What the slider does to a tooth, not started | 4What the slider does to a toothGo up and down, one moment at a time",
+ "Step 5: Check what holds what, not started | 5Check what holds whatOne question on teeth and slider",
+ "Step 6: A slider that has spread, not started | 6A slider that has spreadLook at the gap between its two plates",
+ "Step 7: A tent door that will not stay shut, not started | 7A tent door that will not stay shutFind the cause from what you see",
+ "Recap, not started | RecapSay it back in your own words."
+]
+
+##### 3D step
+BUTTONS ["Previous pose","Next pose","Next 4 What the slider does to a tooth","Play"]
+PIC a3/06-pose2.png
+PIC a3/06-pose3.png
+PIC a3/06-pose4.png
+PIC a3/06-pose5.png
+PIC a3/06-pose7.png
+BUTTONS ["Previous pose","Next pose","Play again","Continue"]
+BUTTONS ["Play the move","Look at the open part. The two rows stand apart, and every t","Pull the slider up. Its two walls lean in, like a funnel, an","Watch one tooth inside the slider. It turns level and lands ","Look below the slider. The teeth lie flat and hold each othe","Pull the slider down. The wedge at its top goes in between t","1","2","Next"]
+PIC a3/06-after-poses.png
+
+##### steps with moments
+--- reads:
+4
+What the slider does to a tooth
+bottom stop
+slider
+left wall
+right wall
+wedge
+left tooth
+left bump
+right tooth
+right bump
+tooth of the right row
+Play the move
+Speed
+1×
+½×
+¼×
+Look at the open part. The two rows stand apart, and every tooth leans up.
+Pull the slider up. Its two walls lean in, like a funnel, and push the rows together.
+Watch one tooth inside the slider. It turns level and lands on the bump of the tooth below.
+Look below the slider. The teeth lie flat and hold each other, with nothing pressing on them.
+Pull the slider down. The wedge at its top goes in between the rows and tips each tooth off the bump.
+
+Sources 1, 2
+
+1 of 5
+Next
+PIC a3/07-step-1.png
+BUTTONS ["Play the move","Look at the open part. The two rows stand apart, and every t","Pull the slider up. Its two walls lean in, like a funnel, an","Watch one tooth inside the slider. It turns level and lands ","Look below the slider. The teeth lie flat and hold each othe","Pull the slider down. The wedge at its top goes in between t","1","2","Next"]
+--- reads:
+4
+What the slider does to a tooth
+bottom stop
+slider
+left wall
+right wall
+wedge
+left tooth
+left bump
+right tooth
+right bump
+tooth of the right row
+Play this step
+Speed
+1×
+½×
+¼×
+Look at the open part. The two rows stand apart, and every tooth leans up.
+Pull the slider up. Its two walls lean in, like a funnel, and push the rows together.
+
+Why: Books call this a Y-shaped channel: two rows go in at the arms, and one row comes out at the foot.
+
+Watch one tooth inside the slider. It turns level and lands on the bump of the tooth below.
+Look below the slider. The teeth lie flat and hold each other, with nothing pressing on them.
+Pull the slider down. The wedge at its top goes in between the rows and tips each tooth off the bump.
+
+Sources 1, 2
+
+Previous
+2 of 5
+Next
+PIC a3/07-step-2.png
+--- reads:
+4
+What the slider does to a tooth
+bottom stop
+slider
+left wall
+right wall
+wedge
+left tooth
+left bump
+right tooth
+right bump
+tooth of the right row
+Play this step
+Speed
+1×
+½×
+¼×
+Look at the open part. The two rows stand apart, and every tooth leans up.
+Pull the slider up. Its two walls lean in, like a funnel, and push the rows together.
+Watch one tooth inside the slider. It turns level and lands on the bump of the tooth below.
+
+Common mistake: The rows do not close all at once. They close one tooth at a time, left, right, left.
+
+Look below the slider. The teeth lie flat and hold each other, with nothing pressing on them.
+Pull the slider down. The wedge at its top goes in between the rows and tips each tooth off the bump.
+
+Sources 1, 2
+
+Previous
+3 of 5
+Next
+PIC a3/07-step-3.png
+--- reads:
+4
+What the slider does to a tooth
+bottom stop
+slider
+left wall
+right wall
+wedge
+left tooth
+left bump
+right tooth
+right bump
+tooth of the right row
+Play this step
+Speed
+1×
+½×
+¼×
+Look at the open part. The two rows stand apart, and every tooth leans up.
+Pull the slider up. Its two walls lean in, like a funnel, and push the rows together.
+Watch one tooth inside the slider. It turns level and lands on the bump of the tooth below.
+Look below the slider. The teeth lie flat and hold each other, with nothing pressing on them.
+Pull the slider down. The wedge at its top goes in between the rows and tips each tooth off the bump.
+
+Sources 1, 2
+
+Previous
+4 of 5
+Next
+PIC a3/07-step-4.png
+--- reads:
+4
+What the slider does to a tooth
+bottom stop
+slider
+left wall
+right wall
+wedge
+left tooth
+left bump
+right tooth
+right bump
+tooth of the right row
+Play this step
+Speed
+1×
+½×
+¼×
+Look at the open part. The two rows stand apart, and every tooth leans up.
+Pull the slider up. Its two walls lean in, like a funnel, and push the rows together.
+Watch one tooth inside the slider. It turns level and lands on the bump of the tooth below.
+Look below the slider. The teeth lie flat and hold each other, with nothing pressing on them.
+Pull the slider down. The wedge at its top goes in between the rows and tips each tooth off the bump.
+
+Why: A wedge pushes to its two sides as it moves on, as the front of a boat does with water.
+
+Sources 1, 2
+
+Previous
+5 of 5
+Continue
+PIC a3/07-step-5.png
+BUTTONS ["Play this step","Look at the open part. The two rows stand apart, and every t","Pull the slider up. Its two walls lean in, like a funnel, an","Watch one tooth inside the slider. It turns level and lands ","Look below the slider. The teeth lie flat and hold each othe","Pull the slider down. The wedge at its top goes in between t","1","2","Previous","Continue"]
+
+##### check
+--- reads:
+5
+Check what holds what
+cloth
+tooth of the left row
+tooth of the right row
+?
+?
+
+The slider of a closed zipper is at the very top. What keeps the teeth at the bottom of the zipper together?
+
+A
+The slider, which pulls the whole row tight
+B
+The cloth, which presses the two rows flat
+C
+The bumps, which sit in the hollows
+Skip
+Pick an answer first
+Check
+PIC a3/08-check.png
+--- reads:
+5
+Check what holds what
+cloth
+tooth of the left row
+tooth of the right row
+?
+?
+
+The slider of a closed zipper is at the very top. What keeps the teeth at the bottom of the zipper together?
+
+The slider, which pulls the whole row tight
+, not quite
+B
+The cloth, which presses the two rows flat
+C
+The bumps, which sit in the hollows
+
+Not quite
+
+The slider touches only the few teeth inside it. These are far away from it. It comes back at the end.
+
+Need a hint?
+Try again
+PIC a3/08-check-wrong.png
+BUTTONS ["Need a hint?","Try again"]
+--- reads:
+5
+Check what holds what
+cloth
+tooth of the left row
+tooth of the right row
+bump
+hollow
+
+The slider of a closed zipper is at the very top. What keeps the teeth at the bottom of the zipper together?
+
+A
+The slider, which pulls the whole row tight
+B
+The cloth, which presses the two rows flat
+The bumps, which sit in the hollows
+, correct
+
+Correct
+
+Why: Once the slider has passed, each bump sits in a hollow, and the teeth hold each other.
+
+Why each wrong answer is wrong
+
+Sources 1, 2, 5
+
+Next
+6 A slider that has spread
+Continue
+PIC a3/08-check-right.png
+
+##### worn
+--- reads:
+6
+A slider that has spread
+front plate
+good: it presses
+teeth
+spread: it lets go
+teeth
+Here you look into the slider from below. Its two plates press on the teeth from the front and the back. With years of use the plates spread, like a clothes peg gone weak. The slider still runs up. But it no longer presses every tooth onto its bump, so the row opens again behind it.
+
+Sources 3, 4
+
+Next
+7 A tent door that will not stay shut
+Continue
+PIC a3/09-worn.png
+
+##### goal
+--- reads:
+7
+A tent door that will not stay shut
+
+The zipper of a tent door closes, but opens again a hand behind the slider. You check: every tooth is straight and none is missing. What do you do first?
+
+A
+Squeeze the two plates of the slider closer
+B
+Bend the teeth so that they lean up more
+C
+Rub soap on the teeth so that they run better
+Skip
+Pick an answer first
+Check
+PIC a3/10-goal.png
+--- reads:
+7
+A tent door that will not stay shut
+
+The zipper of a tent door closes, but opens again a hand behind the slider. You check: every tooth is straight and none is missing. What do you do first?
+
+A
+Squeeze the two plates of the slider closer
+Bend the teeth so that they lean up more
+, not quite
+C
+Rub soap on the teeth so that they run better
+
+Not quite
+
+You checked the teeth: they are as they should be. It comes back at the end.
+
+Need a hint?
+Change your answer first
+Check
+FAILED next (6005 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+7
+A tent door that will not stay shut
+
+The zipper of a tent door closes, but opens again a hand behind the slider. You check: every tooth is straight and none is missing. What do you do first?
+
+Squeeze the two plates of the slider closer
+, correct
+Bend the teeth so that they lean up more
+, not quite
+C
+Rub soap on the teeth so that they run better
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+The teeth are straight and all there, so they can still hold each other.
+They open behind the slider, so the slider did not press them all the way together.
+Its plates have spread. Squeeze them closer again with pliers, a little at a time.
+That often lasts for a while only. A new slider is the lasting cure.
+
+Sources 3, 4
+
+More problems like these
+Opens in Claude, in a new tab.
+Continue
+PIC a3/10-goal-right.png
+BUTTONS ["3","4","More problems like these","Continue"]
+--- reads:
+Review 1 of 2
+
+5
+Check what holds what
+
+You said “The slider, which pulls the whole row tight”. Try it on a new case.
+
+You cut the slider off a closed zipper with pliers and leave the teeth alone. What do the closed teeth do?
+
+A
+They spring open, all of them at once
+B
+They fall open slowly, from the top down
+C
+They stay closed, held by each other
+Skip
+Pick an answer first
+Check
+PIC a3/11-after.png
+errors []
+exit 0

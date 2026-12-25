@@ -1,0 +1,18 @@
+{
+ "args": {
+  "search": [
+   "zipper teeth macro",
+   "zipper slider close-up",
+   "open zipper metal"
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Wikimedia Commons could not be reached (it answered cirrussearch-too-busy-error). Try once more, or go on without photos."
+   }
+  ],
+  "isError": true
+ }
+}

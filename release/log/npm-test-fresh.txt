@@ -1,0 +1,2774 @@
+TAP version 13
+# Subtest: no practice kind has the same answer every time, for any algorithm
+ok 1 - no practice kind has the same answer every time, for any algorithm
+  ---
+  duration_ms: 235.134139
+  type: 'test'
+  ...
+# Subtest: a round to trace by hand always changes the list, so copying the question is never the answer
+ok 2 - a round to trace by hand always changes the list, so copying the question is never the answer
+  ---
+  duration_ms: 301.748462
+  type: 'test'
+  ...
+# Subtest: practice starts with one round traced by hand, and New problem gets the other kinds
+ok 3 - practice starts with one round traced by hand, and New problem gets the other kinds
+  ---
+  duration_ms: 0.639366
+  type: 'test'
+  ...
+# Subtest: a practice answer comes from the run, with a hint, a worked solution and a reason
+ok 4 - a practice answer comes from the run, with a hint, a worked solution and a reason
+  ---
+  duration_ms: 1.238203
+  type: 'test'
+  ...
+# Subtest: the shape of an answer is checked before it is marked
+ok 5 - the shape of an answer is checked before it is marked
+  ---
+  duration_ms: 0.225899
+  type: 'test'
+  ...
+# Subtest: quicksort words each move plainly, keeps the pivot tagged for its whole partition and names i
+ok 6 - quicksort words each move plainly, keeps the pivot tagged for its whole partition and names i
+  ---
+  duration_ms: 4.661218
+  type: 'test'
+  ...
+# Subtest: every algorithm words its moves without array notation
+ok 7 - every algorithm words its moves without array notation
+  ---
+  duration_ms: 11.089345
+  type: 'test'
+  ...
+# Subtest: with Predict on, each round after the first asks one question about its result, answered by the run
+ok 8 - with Predict on, each round after the first asks one question about its result, answered by the run
+  ---
+  duration_ms: 72.444498
+  type: 'test'
+  ...
+# Subtest: the reasons agree in number: one number shifts, two numbers shift
+ok 9 - the reasons agree in number: one number shifts, two numbers shift
+  ---
+  duration_ms: 0.441502
+  type: 'test'
+  ...
+# Subtest: the quicksort example asks where each pivot lands, from the second partition on
+ok 10 - the quicksort example asks where each pivot lands, from the second partition on
+  ---
+  duration_ms: 0.470881
+  type: 'test'
+  ...
+# Subtest: at every move of a merge each number is in the list or in the new one, and the new one goes back as it was built
+ok 11 - at every move of a merge each number is in the list or in the new one, and the new one goes back as it was built
+  ---
+  duration_ms: 17.399218
+  type: 'test'
+  ...
+# Subtest: a time, a space, a hyphen, an article or a backtick typed another way is the same answer
+ok 12 - a time, a space, a hyphen, an article or a backtick typed another way is the same answer
+  ---
+  duration_ms: 32.677838
+  type: 'test'
+  ...
+# Subtest: an answer that is all signs may have its spaces and a mark after it, and is no other sign
+ok 13 - an answer that is all signs may have its spaces and a mark after it, and is no other sign
+  ---
+  duration_ms: 35.577325
+  type: 'test'
+  ...
+# Subtest: a time is read as the lesson means it, and only where the lesson gives one
+ok 14 - a time is read as the lesson means it, and only where the lesson gives one
+  ---
+  duration_ms: 0.693434
+  type: 'test'
+  ...
+# Subtest: a number stands by its letters with or without a space, but not where code reads it another way
+ok 15 - a number stands by its letters with or without a space, but not where code reads it another way
+  ---
+  duration_ms: 24.656587
+  type: 'test'
+  ...
+# Subtest: in plain words a hyphen is a space
+ok 16 - in plain words a hyphen is a space
+  ---
+  duration_ms: 1.120343
+  type: 'test'
+  ...
+# Subtest: a "the", "a", "an" or "at" in front may be left out, but not an "a" that is a name or a word of another language
+ok 17 - a "the", "a", "an" or "at" in front may be left out, but not an "a" that is a name or a word of another language
+  ---
+  duration_ms: 12.700934
+  type: 'test'
+  ...
+# Subtest: the marks round an answer do not count, but its own do
+ok 18 - the marks round an answer do not count, but its own do
+  ---
+  duration_ms: 7.670835
+  type: 'test'
+  ...
+# Subtest: a unit of a height or an angle may have a space beside it, and the last may be left out
+ok 19 - a unit of a height or an angle may have a space beside it, and the last may be left out
+  ---
+  duration_ms: 5.899849
+  type: 'test'
+  ...
+# Subtest: an operator may have a space on both sides or none, but no space inside it
+ok 20 - an operator may have a space on both sides or none, but no space inside it
+  ---
+  duration_ms: 12.283064
+  type: 'test'
+  ...
+# Subtest: a minus may have a space before the number or the letter it belongs to, but not the dash of an option
+ok 21 - a minus may have a space before the number or the letter it belongs to, but not the dash of an option
+  ---
+  duration_ms: 18.029684
+  type: 'test'
+  ...
+# Subtest: in code a space counts, but for the places where one changes nothing
+ok 22 - in code a space counts, but for the places where one changes nothing
+  ---
+  duration_ms: 29.180079
+  type: 'test'
+  ...
+# Subtest: in a shell's command a space counts, but round | && and > and beside a ;
+ok 23 - in a shell's command a space counts, but round | && and > and beside a ;
+  ---
+  duration_ms: 15.844515
+  type: 'test'
+  ...
+# Subtest: in a regular expression every space counts, and so in a web address
+ok 24 - in a regular expression every space counts, and so in a web address
+  ---
+  duration_ms: 4.000648
+  type: 'test'
+  ...
+# Subtest: a long paste is compared at once
+ok 25 - a long paste is compared at once
+  ---
+  duration_ms: 308.564896
+  type: 'test'
+  ...
+# Subtest: no text is slow to compare, typed or accepted
+ok 26 - no text is slow to compare, typed or accepted
+  ---
+  duration_ms: 59.93117
+  type: 'test'
+  ...
+# Subtest: the options of six lessons: words and numbers in reading type, Python values in code type
+ok 27 - the options of six lessons: words and numbers in reading type, Python values in code type
+  ---
+  duration_ms: 31.338482
+  type: 'test'
+  ...
+# Subtest: an apostrophe is not code, nor is a number, alone or in words; a value, a string or a sum is
+ok 28 - an apostrophe is not code, nor is a number, alone or in words; a value, a string or a sum is
+  ---
+  duration_ms: 0.258353
+  type: 'test'
+  ...
+# Subtest: every kind of block may have "ask": up to 2 questions of at most 120 characters
+ok 29 - every kind of block may have "ask": up to 2 questions of at most 120 characters
+  ---
+  duration_ms: 50.261803
+  type: 'test'
+  ...
+# Subtest: a lesson with no "ask" anywhere is still taken
+ok 30 - a lesson with no "ask" anywhere is still taken
+  ---
+  duration_ms: 4.296325
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "ask" with a wrong type
+ok 31 - lesson refused: an "ask" with a wrong type
+  ---
+  duration_ms: 0.608945
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "ask" with too many
+ok 32 - lesson refused: an "ask" with too many
+  ---
+  duration_ms: 0.321242
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "ask" with an over-long one
+ok 33 - lesson refused: an "ask" with an over-long one
+  ---
+  duration_ms: 0.30677
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "ask" with one that is not text
+ok 34 - lesson refused: an "ask" with one that is not text
+  ---
+  duration_ms: 0.209292
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "ask" with an empty one
+ok 35 - lesson refused: an "ask" with an empty one
+  ---
+  duration_ms: 0.335826
+  type: 'test'
+  ...
+# Subtest: the page drops an "ask" it cannot read and shows the block without it; the lesson given is not changed
+ok 36 - the page drops an "ask" it cannot read and shows the block without it; the lesson given is not changed
+  ---
+  duration_ms: 6.684637
+  type: 'test'
+  ...
+# Subtest: an "ask" reads as it is
+ok 37 - an "ask" reads as it is
+  ---
+  duration_ms: 1.220568
+  type: 'test'
+  ...
+# Subtest: teach asks for them: its description in a sentence, and its input schema on every kind of block
+ok 38 - teach asks for them: its description in a sentence, and its input schema on every kind of block
+  ---
+  duration_ms: 146.000596
+  type: 'test'
+  ...
+# Subtest: the worked examples give questions on some steps, not all, within the limits
+ok 39 - the worked examples give questions on some steps, not all, within the limits
+  ---
+  duration_ms: 2.898616
+  type: 'test'
+  ...
+# Subtest: the tutor instructions: a question about the topic gets a full answer, and the lesson’s own checks a hint first
+ok 40 - the tutor instructions: a question about the topic gets a full answer, and the lesson’s own checks a hint first
+  ---
+  duration_ms: 0.323992
+  type: 'test'
+  ...
+# Subtest: a step that teaches offers “Explain it like I’m 5”, and the message asks for just that, with a new comparison
+ok 41 - a step that teaches offers “Explain it like I’m 5”, and the message asks for just that, with a new comparison
+  ---
+  duration_ms: 0.465677
+  type: 'test'
+  ...
+# Subtest: every list the page makes is one to four whole questions, each said once
+ok 42 - every list the page makes is one to four whole questions, each said once
+  ---
+  duration_ms: 0.760745
+  type: 'test'
+  ...
+# Subtest: the list under Ask: the step’s first question, then the lesson’s own, then the step’s others, four at most
+ok 43 - the list under Ask: the step’s first question, then the lesson’s own, then the step’s others, four at most
+  ---
+  duration_ms: 0.155462
+  type: 'test'
+  ...
+# Subtest: a question with an answer to give: a hint first, and the lesson’s own wait, until the answer is on the card
+ok 44 - a question with an answer to give: a hint first, and the lesson’s own wait, until the answer is on the card
+  ---
+  duration_ms: 0.327623
+  type: 'test'
+  ...
+# Subtest: a message’s parts: cut to length, code as a block of its own, sentences joined, and tidied as Claude takes it
+ok 45 - a message’s parts: cut to length, code as a block of its own, sentences joined, and tidied as Claude takes it
+  ---
+  duration_ms: 2.881319
+  type: 'test'
+  ...
+# Subtest: an order question's because: the server takes one, and the page reads it as it is
+ok 46 - an order question's because: the server takes one, and the page reads it as it is
+  ---
+  duration_ms: 7.762208
+  type: 'test'
+  ...
+# Subtest: an order question's because: a number is refused by the server, and dropped by the page, which keeps the question
+ok 47 - an order question's because: a number is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 2.022259
+  type: 'test'
+  ...
+# Subtest: an order question's because: empty is refused by the server, and dropped by the page, which keeps the question
+ok 48 - an order question's because: empty is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 1.312936
+  type: 'test'
+  ...
+# Subtest: an order question's because: too long is refused by the server, and dropped by the page, which keeps the question
+ok 49 - an order question's because: too long is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 1.885214
+  type: 'test'
+  ...
+# Subtest: a label question's because: the server takes one, and the page reads it as it is
+ok 50 - a label question's because: the server takes one, and the page reads it as it is
+  ---
+  duration_ms: 0.955307
+  type: 'test'
+  ...
+# Subtest: a label question's because: a number is refused by the server, and dropped by the page, which keeps the question
+ok 51 - a label question's because: a number is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 1.623363
+  type: 'test'
+  ...
+# Subtest: a label question's because: empty is refused by the server, and dropped by the page, which keeps the question
+ok 52 - a label question's because: empty is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 1.286432
+  type: 'test'
+  ...
+# Subtest: a label question's because: too long is refused by the server, and dropped by the page, which keeps the question
+ok 53 - a label question's because: too long is refused by the server, and dropped by the page, which keeps the question
+  ---
+  duration_ms: 1.504843
+  type: 'test'
+  ...
+# Subtest: a diagram's text: the server takes one, and the page reads it as it is
+ok 54 - a diagram's text: the server takes one, and the page reads it as it is
+  ---
+  duration_ms: 29.75564
+  type: 'test'
+  ...
+# Subtest: a diagram's text: a number is refused by the server, and dropped by the page, which keeps the diagram
+ok 55 - a diagram's text: a number is refused by the server, and dropped by the page, which keeps the diagram
+  ---
+  duration_ms: 12.407351
+  type: 'test'
+  ...
+# Subtest: a diagram's text: empty is refused by the server, and dropped by the page, which keeps the diagram
+ok 56 - a diagram's text: empty is refused by the server, and dropped by the page, which keeps the diagram
+  ---
+  duration_ms: 5.247899
+  type: 'test'
+  ...
+# Subtest: a diagram's text: too long is refused by the server, and dropped by the page, which keeps the diagram
+ok 57 - a diagram's text: too long is refused by the server, and dropped by the page, which keeps the diagram
+  ---
+  duration_ms: 7.37361
+  type: 'test'
+  ...
+# Subtest: a question or a diagram with a problem of its own is still left out, whatever its new field says
+ok 58 - a question or a diagram with a problem of its own is still left out, whatever its new field says
+  ---
+  duration_ms: 15.077861
+  type: 'test'
+  ...
+# Subtest: a text is for diagrams: another kind of block that takes none is still told so
+ok 59 - a text is for diagrams: another kind of block that takes none is still told so
+  ---
+  duration_ms: 0.410362
+  type: 'test'
+  ...
+# Subtest: teach asks for a "because" on choice and predict questions only: no note for an order or label question, or a diagram, without one
+ok 60 - teach asks for a "because" on choice and predict questions only: no note for an order or label question, or a diagram, without one
+  ---
+  duration_ms: 1.308207
+  type: 'test'
+  ...
+# Subtest: the examples use them: a reason on the balisong order and label questions, and a text on each Python diagram
+ok 61 - the examples use them: a reason on the balisong order and label questions, and a text on each Python diagram
+  ---
+  duration_ms: 0.148897
+  type: 'test'
+  ...
+# Subtest: a file with something to close passes, and ends, when no test in it has the name asked for
+ok 62 - a file with something to close passes, and ends, when no test in it has the name asked for
+  ---
+  duration_ms: 1927.428947
+  type: 'test'
+  ...
+# Subtest: the errors beginners meet most are explained in plain words, with their line
+ok 63 - the errors beginners meet most are explained in plain words, with their line
+  ---
+  duration_ms: 2.039381
+  type: 'test'
+  ...
+# Subtest: the line is the last one in the student code, and an unknown error has no words but keeps its line
+ok 64 - the line is the last one in the student code, and an unknown error has no words but keeps its line
+  ---
+  duration_ms: 0.412552
+  type: 'test'
+  ...
+# Subtest: one missing 90 marks one word, not everything after it
+ok 65 - one missing 90 marks one word, not everything after it
+  ---
+  duration_ms: 2.360806
+  type: 'test'
+  ...
+# Subtest: a changed word is marked on both sides, an added one on its side only
+ok 66 - a changed word is marked on both sides, an added one on its side only
+  ---
+  duration_ms: 0.182416
+  type: 'test'
+  ...
+# Subtest: lines count as words apart, and spacing alone is not a difference
+ok 67 - lines count as words apart, and spacing alone is not a difference
+  ---
+  duration_ms: 0.277568
+  type: 'test'
+  ...
+# Subtest: a line too many is marked as that line, however alike the lines are
+ok 68 - a line too many is marked as that line, however alike the lines are
+  ---
+  duration_ms: 0.358715
+  type: 'test'
+  ...
+# Subtest: long output stays quick: only the part between what is the same is compared
+ok 69 - long output stays quick: only the part between what is the same is compared
+  ---
+  duration_ms: 66.879485
+  type: 'test'
+  ...
+# Subtest: bubble sorts 300 random arrays, and its trace replays to the output
+ok 70 - bubble sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 25.048224
+  type: 'test'
+  ...
+# Subtest: insertion sorts 300 random arrays, and its trace replays to the output
+ok 71 - insertion sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 22.219761
+  type: 'test'
+  ...
+# Subtest: selection sorts 300 random arrays, and its trace replays to the output
+ok 72 - selection sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 13.821947
+  type: 'test'
+  ...
+# Subtest: merge sorts 300 random arrays, and its trace replays to the output
+ok 73 - merge sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 48.478888
+  type: 'test'
+  ...
+# Subtest: quick sorts 300 random arrays, and its trace replays to the output
+ok 74 - quick sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 21.734817
+  type: 'test'
+  ...
+# Subtest: heap sorts 300 random arrays, and its trace replays to the output
+ok 75 - heap sorts 300 random arrays, and its trace replays to the output
+  ---
+  duration_ms: 24.062965
+  type: 'test'
+  ...
+# Subtest: Lomuto quicksort on a sorted array makes n(n−1)/2 comparisons
+ok 76 - Lomuto quicksort on a sorted array makes n(n−1)/2 comparisons
+  ---
+  duration_ms: 0.236173
+  type: 'test'
+  ...
+# Subtest: bubble sort stops after one pass on a sorted array
+ok 77 - bubble sort stops after one pass on a sorted array
+  ---
+  duration_ms: 0.099928
+  type: 'test'
+  ...
+# Subtest: practice problems come from fresh arrays, and their answers are checked by running the algorithm
+ok 78 - practice problems come from fresh arrays, and their answers are checked by running the algorithm
+  ---
+  duration_ms: 46.739345
+  type: 'test'
+  ...
+# Subtest: a rig eases between keyframes and carries joints forward
+ok 79 - a rig eases between keyframes and carries joints forward
+  ---
+  duration_ms: 0.933628
+  type: 'test'
+  ...
+# Subtest: at a keyframe a rig shows that keyframe: its caption and number, as Next pose lands there
+ok 80 - at a keyframe a rig shows that keyframe: its caption and number, as Next pose lands there
+  ---
+  duration_ms: 0.357705
+  type: 'test'
+  ...
+# Subtest: an attempt compared with itself matches fully
+ok 81 - an attempt compared with itself matches fully
+  ---
+  duration_ms: 6.844892
+  type: 'test'
+  ...
+# Subtest: a slower attempt with straighter fingers mid-move is reported as both
+ok 82 - a slower attempt with straighter fingers mid-move is reported as both
+  ---
+  duration_ms: 23.586127
+  type: 'test'
+  ...
+# Subtest: too little tracked footage is refused with advice, not compared
+ok 83 - too little tracked footage is refused with advice, not compared
+  ---
+  duration_ms: 0.354117
+  type: 'test'
+  ...
+# Subtest: time warping pairs the same move at different speeds diagonally
+ok 84 - time warping pairs the same move at different speeds diagonally
+  ---
+  duration_ms: 0.194588
+  type: 'test'
+  ...
+# Subtest: find_photos is listed: it only reads, reaches outside, has no page of its own, and asks for nothing about the student
+ok 85 - find_photos is listed: it only reads, reaches outside, has no page of its own, and asks for nothing about the student
+  ---
+  duration_ms: 134.941933
+  type: 'test'
+  ...
+# Subtest: a search gives up to six photos, best match first, each with its exact name, what Commons says, its size and credit, and a small picture
+ok 86 - a search gives up to six photos, best match first, each with its exact name, what Commons says, its size and credit, and a small picture
+  ---
+  duration_ms: 87.485132
+  type: 'test'
+  ...
+# Subtest: up to three searches take turns, so each has its best match in; a photo two of them find shows once
+ok 87 - up to three searches take turns, so each has its best match in; a photo two of them find shows once
+  ---
+  duration_ms: 28.902876
+  type: 'test'
+  ...
+# Subtest: files gives the ones named, in that order, and says which are not there or are not pictures
+ok 88 - files gives the ones named, in that order, and says which are not there or are not pictures
+  ---
+  duration_ms: 13.340465
+  type: 'test'
+  ...
+# Subtest: files takes a name as long as a lesson does, with or without "File:" in front, and says how long a longer one is
+ok 89 - files takes a name as long as a lesson does, with or without "File:" in front, and says how long a longer one is
+  ---
+  duration_ms: 23.05856
+  type: 'test'
+  ...
+# Subtest: it takes search or files, one of the two
+ok 90 - it takes search or files, one of the two
+  ---
+  duration_ms: 34.003461
+  type: 'test'
+  ...
+# Subtest: a photo whose picture fails, comes late, is too big, is not a picture or is on another host is listed without one
+ok 91 - a photo whose picture fails, comes late, is too big, is not a picture or is on another host is listed without one
+  ---
+  duration_ms: 106.145649
+  type: 'test'
+  ...
+# Subtest: all the pictures together stay within what a chat takes: the biggest are left out, and named
+ok 92 - all the pictures together stay within what a chat takes: the biggest are left out, and named
+  ---
+  duration_ms: 60.289575
+  type: 'test'
+  ...
+# Subtest: a search that finds nothing says so, one that fails says why, and neither hides what the others found
+ok 93 - a search that finds nothing says so, one that fails says why, and neither hides what the others found
+  ---
+  duration_ms: 16.120517
+  type: 'test'
+  ...
+# Subtest: when Commons cannot be reached, or answers 200 with an error, find_photos says so with the code
+ok 94 - when Commons cannot be reached, or answers 200 with an error, find_photos says so with the code
+  ---
+  duration_ms: 41.329972
+  type: 'test'
+  ...
+# Subtest: what no one sees in a description, or in an author, does not reach the model or the credit
+ok 95 - what no one sees in a description, or in an author, does not reach the model or the credit
+  ---
+  duration_ms: 87.62818
+  type: 'test'
+  ...
+# Subtest: the HTML of a description is read as a reader sees it
+ok 96 - the HTML of a description is read as a reader sees it
+  ---
+  duration_ms: 41.079168
+  type: 'test'
+  ...
+# Subtest: odd text from Commons refuses no lesson and leaves no half of a character
+ok 97 - odd text from Commons refuses no lesson and leaves no half of a character
+  ---
+  duration_ms: 13.337901
+  type: 'test'
+  ...
+# Subtest: text made to be slow to read holds nothing up, in one photo or in a lesson full of them
+ok 98 - text made to be slow to read holds nothing up, in one photo or in a lesson full of them
+  ---
+  duration_ms: 72.778748
+  type: 'test'
+  ...
+# Subtest: an API error in a 200 answer refuses no lesson: a named photo is shown unchecked, and a search says it failed
+ok 99 - an API error in a 200 answer refuses no lesson: a named photo is shown unchecked, and a search says it failed
+  ---
+  duration_ms: 46.372206
+  type: 'test'
+  ...
+# Subtest: a name Commons says is not there is still refused, in the same words
+ok 100 - a name Commons says is not there is still refused, in the same words
+  ---
+  duration_ms: 5.184128
+  type: 'test'
+  ...
+# Subtest: a photo that was renamed is found by its old name, in the lesson and in find_photos
+ok 101 - a photo that was renamed is found by its old name, in the lesson and in find_photos
+  ---
+  duration_ms: 19.509538
+  type: 'test'
+  ...
+# Subtest: where Commons assumed the author, the credit is the name alone; other credits are as they were
+ok 102 - where Commons assumed the author, the credit is the name alone; other credits are as they were
+  ---
+  duration_ms: 165.274701
+  type: 'test'
+  ...
+# Subtest: teach says what Commons says each photo shows, beside where it is used, after the lines it had; the page gets what it got
+ok 103 - teach says what Commons says each photo shows, beside where it is used, after the lines it had; the page gets what it got
+  ---
+  duration_ms: 63.176161
+  type: 'test'
+  ...
+# Subtest: teach says the page opens on the goal and its photo only when the page has one
+ok 104 - teach says the page opens on the goal and its photo only when the page has one
+  ---
+  duration_ms: 116.450446
+  type: 'test'
+  ...
+# Subtest: the plan, teach and the photo’s own fields say to use a photo that was seen, and what it has to show
+ok 105 - the plan, teach and the photo’s own fields say to use a photo that was seen, and what it has to show
+  ---
+  duration_ms: 23.397238
+  type: 'test'
+  ...
+# Subtest: a photo find_photos has just shown goes into the lesson without a second question, in the size and with the credit of a lesson
+ok 106 - a photo find_photos has just shown goes into the lesson without a second question, in the size and with the credit of a lesson
+  ---
+  duration_ms: 82.535205
+  type: 'test'
+  ...
+# Subtest: content-1, chat-4: right but not sure, with the reason still to write, Ask offers a hint toward it, not the reason
+ok 107 - content-1, chat-4: right but not sure, with the reason still to write, Ask offers a hint toward it, not the reason
+  ---
+  duration_ms: 1.063613
+  type: 'test'
+  ...
+# Subtest: chat-8: a check far from Ask can be named in its questions, so they read as being about it
+ok 108 - chat-8: a check far from Ask can be named in its questions, so they read as being about it
+  ---
+  duration_ms: 0.899402
+  type: 'test'
+  ...
+# Subtest: content-3: code changed once its exercise is over is code to play with: what it does, or why it prints that once it was run; under the worked solution, whether it is right comes first
+ok 109 - content-3: code changed once its exercise is over is code to play with: what it does, or why it prints that once it was run; under the worked solution, whether it is right comes first
+  ---
+  duration_ms: 0.284822
+  type: 'test'
+  ...
+# Subtest: content-8: the question about a part that could not be shown names it in quotes its title cannot close
+ok 110 - content-8: the question about a part that could not be shown names it in quotes its title cannot close
+  ---
+  duration_ms: 0.203775
+  type: 'test'
+  ...
+# Subtest: content-6, content-14: teach asks for short summaries and questions, and says what shows before an answer
+ok 111 - content-6, content-14: teach asks for short summaries and questions, and says what shows before an answer
+  ---
+  duration_ms: 87.116639
+  type: 'test'
+  ...
+# Subtest: content-6, content-14: the lesson format says the same
+ok 112 - content-6, content-14: the lesson format says the same
+  ---
+  duration_ms: 11.063437
+  type: 'test'
+  ...
+# Subtest: content-14: the examples’ summaries are about 40 characters and their questions fit two lines of a button
+ok 113 - content-14: the examples’ summaries are about 40 characters and their questions fit two lines of a button
+  ---
+  duration_ms: 64.893764
+  type: 'test'
+  ...
+# Subtest: content-6: nothing the quicksort lesson shows before its predict answers it
+ok 114 - content-6: nothing the quicksort lesson shows before its predict answers it
+  ---
+  duration_ms: 4.64226
+  type: 'test'
+  ...
+# Subtest: LIMITS stay as they were, so no lesson that worked before is refused
+ok 115 - LIMITS stay as they were, so no lesson that worked before is refused
+  ---
+  duration_ms: 0.331127
+  type: 'test'
+  ...
+# Subtest: a number reads a comma as the decimal point only where it cannot group thousands
+ok 116 - a number reads a comma as the decimal point only where it cannot group thousands
+  ---
+  duration_ms: 1.010504
+  type: 'test'
+  ...
+# Subtest: curly quotes count as straight ones where the answer has straight ones, or none
+ok 117 - curly quotes count as straight ones where the answer has straight ones, or none
+  ---
+  duration_ms: 10.926616
+  type: 'test'
+  ...
+# Subtest: a prediction counts curly quotes as straight, and still minds capitals
+ok 118 - a prediction counts curly quotes as straight, and still minds capitals
+  ---
+  duration_ms: 0.356902
+  type: 'test'
+  ...
+# Subtest: code that stops on a curly quote, or another character Python cannot read, says so in plain words
+ok 119 - code that stops on a curly quote, or another character Python cannot read, says so in plain words
+  ---
+  duration_ms: 1.015923
+  type: 'test'
+  ...
+# Subtest: cleaning keeps emoji, flags, and right-to-left, Indic and other scripts whole
+ok 120 - cleaning keeps emoji, flags, and right-to-left, Indic and other scripts whole
+  ---
+  duration_ms: 10.015406
+  type: 'test'
+  ...
+# Subtest: cleaning takes out tag text after a word
+ok 121 - cleaning takes out tag text after a word
+  ---
+  duration_ms: 0.250797
+  type: 'test'
+  ...
+# Subtest: cleaning takes out tag text after a flag
+ok 122 - cleaning takes out tag text after a flag
+  ---
+  duration_ms: 0.091902
+  type: 'test'
+  ...
+# Subtest: cleaning takes out tag letters that make no flag
+ok 123 - cleaning takes out tag letters that make no flag
+  ---
+  duration_ms: 0.06592
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a flag with words in its tag letters
+ok 124 - cleaning takes out a flag with words in its tag letters
+  ---
+  duration_ms: 0.068814
+  type: 'test'
+  ...
+# Subtest: cleaning takes out NUL, escape, delete and a C1 control
+ok 125 - cleaning takes out NUL, escape, delete and a C1 control
+  ---
+  duration_ms: 0.076258
+  type: 'test'
+  ...
+# Subtest: cleaning takes out bidi overrides and isolates
+ok 126 - cleaning takes out bidi overrides and isolates
+  ---
+  duration_ms: 0.056764
+  type: 'test'
+  ...
+# Subtest: cleaning takes out direction marks
+ok 127 - cleaning takes out direction marks
+  ---
+  duration_ms: 0.052769
+  type: 'test'
+  ...
+# Subtest: cleaning takes out zero-width space, word joiner, byte order mark, soft hyphen
+ok 128 - cleaning takes out zero-width space, word joiner, byte order mark, soft hyphen
+  ---
+  duration_ms: 0.157546
+  type: 'test'
+  ...
+# Subtest: cleaning takes out invisible times and function application
+ok 129 - cleaning takes out invisible times and function application
+  ---
+  duration_ms: 0.313177
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a joiner between English letters
+ok 130 - cleaning takes out a joiner between English letters
+  ---
+  duration_ms: 1.229732
+  type: 'test'
+  ...
+# Subtest: cleaning takes out all but one of a run of joiners between emoji
+ok 131 - cleaning takes out all but one of a run of joiners between emoji
+  ---
+  duration_ms: 0.065352
+  type: 'test'
+  ...
+# Subtest: cleaning takes out all but one of a run of joiners after an Arabic letter
+ok 132 - cleaning takes out all but one of a run of joiners after an Arabic letter
+  ---
+  duration_ms: 0.039756
+  type: 'test'
+  ...
+# Subtest: cleaning takes out all but one of a run of joiners before an Arabic letter
+ok 133 - cleaning takes out all but one of a run of joiners before an Arabic letter
+  ---
+  duration_ms: 0.03693
+  type: 'test'
+  ...
+# Subtest: cleaning takes out all but one of a run of joiners between Arabic letters
+ok 134 - cleaning takes out all but one of a run of joiners between Arabic letters
+  ---
+  duration_ms: 0.0314
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a joiner before a selector that goes too
+ok 135 - cleaning takes out a joiner before a selector that goes too
+  ---
+  duration_ms: 0.158666
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a non-joiner between emoji
+ok 136 - cleaning takes out a non-joiner between emoji
+  ---
+  duration_ms: 0.039369
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a joiner after an emoji with no emoji after it
+ok 137 - cleaning takes out a joiner after an emoji with no emoji after it
+  ---
+  duration_ms: 0.064845
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a selector after a letter
+ok 138 - cleaning takes out a selector after a letter
+  ---
+  duration_ms: 0.033397
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a run of selectors after an emoji
+ok 139 - cleaning takes out a run of selectors after an emoji
+  ---
+  duration_ms: 0.032378
+  type: 'test'
+  ...
+# Subtest: cleaning takes out bytes hidden in selectors after an emoji
+ok 140 - cleaning takes out bytes hidden in selectors after an emoji
+  ---
+  duration_ms: 0.029026
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a Hangul filler
+ok 141 - cleaning takes out a Hangul filler
+  ---
+  duration_ms: 0.029883
+  type: 'test'
+  ...
+# Subtest: cleaning takes out an interlinear annotation
+ok 142 - cleaning takes out an interlinear annotation
+  ---
+  duration_ms: 0.02943
+  type: 'test'
+  ...
+# Subtest: cleaning takes out a lone half of a surrogate pair
+ok 143 - cleaning takes out a lone half of a surrogate pair
+  ---
+  duration_ms: 0.026529
+  type: 'test'
+  ...
+# Subtest: cleaning makes every line break a \\n, and cleaning twice changes nothing more
+ok 144 - cleaning makes every line break a \\n, and cleaning twice changes nothing more
+  ---
+  duration_ms: 0.566697
+  type: 'test'
+  ...
+# Subtest: the page reads lesson text cleaned: nothing hidden, and one-line fields on one line
+ok 145 - the page reads lesson text cleaned: nothing hidden, and one-line fields on one line
+  ---
+  duration_ms: 5.217872
+  type: 'test'
+  ...
+# Subtest: a note keeps its paragraphs, and code its lines and tabs
+ok 146 - a note keeps its paragraphs, and code its lines and tabs
+  ---
+  duration_ms: 23.105044
+  type: 'test'
+  ...
+# Subtest: the examples read the same, cleaned
+ok 147 - the examples read the same, cleaned
+  ---
+  duration_ms: 6.204484
+  type: 'test'
+  ...
+# Subtest: teach cleans the lesson too: the page, its context and teach’s own reply get the cleaned text
+ok 148 - teach cleans the lesson too: the page, its context and teach’s own reply get the cleaned text
+  ---
+  duration_ms: 101.825518
+  type: 'test'
+  ...
+# Subtest: the server still takes every example, says nothing about cleaning them, and sends them unchanged
+ok 149 - the server still takes every example, says nothing about cleaning them, and sends them unchanged
+  ---
+  duration_ms: 164.850313
+  type: 'test'
+  ...
+# Subtest: real writing comes through the server and the page as it is, with nothing said about cleaning it
+ok 150 - real writing comes through the server and the page as it is, with nothing said about cleaning it
+  ---
+  duration_ms: 39.649553
+  type: 'test'
+  ...
+# Subtest: an exercise copied from a source is caught with hidden characters in it too
+ok 151 - an exercise copied from a source is caught with hidden characters in it too
+  ---
+  duration_ms: 24.517491
+  type: 'test'
+  ...
+# Subtest: tidy keeps a message as Claude takes one
+ok 152 - tidy keeps a message as Claude takes one
+  ---
+  duration_ms: 9.542787
+  type: 'test'
+  ...
+# Subtest: lesson text in the page’s quotes cannot close them, and stays on one line
+ok 153 - lesson text in the page’s quotes cannot close them, and stays on one line
+  ---
+  duration_ms: 0.268479
+  type: 'test'
+  ...
+# Subtest: code in a message cannot close its fence, and a cut says so
+ok 154 - code in a message cannot close its fence, and a cut says so
+  ---
+  duration_ms: 0.346041
+  type: 'test'
+  ...
+# Subtest: code in a line of a message cannot close its backticks either
+ok 155 - code in a line of a message cannot close its backticks either
+  ---
+  duration_ms: 0.229112
+  type: 'test'
+  ...
+# Subtest: the practice page asks only for what it uses: no camera, nothing to fetch, and the host’s font
+ok 156 - the practice page asks only for what it uses: no camera, nothing to fetch, and the host’s font
+  ---
+  duration_ms: 62.380415
+  type: 'test'
+  ...
+# Subtest: the server takes blocks named goal, recap, map, head, lesson or like a review card, as it did
+ok 157 - the server takes blocks named goal, recap, map, head, lesson or like a review card, as it did
+  ---
+  duration_ms: 26.993363
+  type: 'test'
+  ...
+# Subtest: the lesson’s photo and a note called "lesson" each keep their own
+ok 158 - the lesson’s photo and a note called "lesson" each keep their own
+  ---
+  duration_ms: 5.196569
+  type: 'test'
+  ...
+# Subtest: the instructions say each rule once: a question about the topic in full, what the lesson asks a hint first
+ok 159 - the instructions say each rule once: a question about the topic in full, what the lesson asks a hint first
+  ---
+  duration_ms: 0.442509
+  type: 'test'
+  ...
+# Subtest: teach’s result: the same rules word for word, how the page’s summary reaches Claude, and counts that read right
+ok 160 - teach’s result: the same rules word for word, how the page’s summary reaches Claude, and counts that read right
+  ---
+  duration_ms: 43.694597
+  type: 'test'
+  ...
+# Subtest: a block with no title is asked one for the outline of steps, as the title’s own description says
+ok 161 - a block with no title is asked one for the outline of steps, as the title’s own description says
+  ---
+  duration_ms: 0.512841
+  type: 'test'
+  ...
+# Subtest: the practice tool’s result reads as practice: no photo advice it cannot act on, nothing about a goal’s photo
+ok 162 - the practice tool’s result reads as practice: no photo advice it cannot act on, nothing about a goal’s photo
+  ---
+  duration_ms: 18.482542
+  type: 'test'
+  ...
+# Subtest: a set of practice problems opens with questions about the problems, each a whole question
+ok 163 - a set of practice problems opens with questions about the problems, each a whole question
+  ---
+  duration_ms: 0.237763
+  type: 'test'
+  ...
+# Subtest: over HTTP the server offers the same five tools, the learn prompt and the lesson page with its CSP
+ok 164 - over HTTP the server offers the same five tools, the learn prompt and the lesson page with its CSP
+  ---
+  duration_ms: 405.341455
+  type: 'test'
+  ...
+# Subtest: research saved in one connection can be taught from in another, and the result carries no file path
+ok 165 - research saved in one connection can be taught from in another, and the result carries no file path
+  ---
+  duration_ms: 180.54133
+  type: 'test'
+  ...
+# Subtest: teach refuses research it does not have, and a made-up or malformed id finds nothing
+ok 166 - teach refuses research it does not have, and a made-up or malformed id finds nothing
+  ---
+  duration_ms: 37.590593
+  type: 'test'
+  ...
+# Subtest: with a data directory, saved research survives a restart
+ok 167 - with a data directory, saved research survives a restart
+  ---
+  duration_ms: 157.773694
+  type: 'test'
+  ...
+# Subtest: the hosted store forgets research after the days it keeps it, and the oldest past its cap
+ok 168 - the hosted store forgets research after the days it keeps it, and the oldest past its cap
+  ---
+  duration_ms: 0.404214
+  type: 'test'
+  ...
+# Subtest: the plain routes: a health check, a page that says how to connect, and 404 elsewhere
+ok 169 - the plain routes: a health check, a page that says how to connect, and 404 elsewhere
+  ---
+  duration_ms: 5.381382
+  type: 'test'
+  ...
+# Subtest: a call that is too large hears how large one may be and what to do, before all of it is in
+ok 170 - a call that is too large hears how large one may be and what to do, before all of it is in
+  ---
+  duration_ms: 108.039607
+  type: 'test'
+  ...
+# Subtest: the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks
+ok 171 - the Workers KV store keeps each brief under its id with an expiry, and returns null for one it lacks
+  ---
+  duration_ms: 0.478935
+  type: 'test'
+  ...
+# Subtest: a label above a shape inside another shape is lifted clear of the outer one, with a leader line
+ok 172 - a label above a shape inside another shape is lifted clear of the outer one, with a leader line
+  ---
+  duration_ms: 53.699304
+  type: 'test'
+  ...
+# Subtest: in every column the labels of the example lessons keep their size, and are clear of the drawing and of each other
+ok 173 - in every column the labels of the example lessons keep their size, and are clear of the drawing and of each other
+  ---
+  duration_ms: 498.614477
+  type: 'test'
+  ...
+# Subtest: in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big
+ok 174 - in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big
+  ---
+  duration_ms: 7478.8219
+  type: 'test'
+  ...
+# Subtest: in the joins drawing no pointer line runs through another box, in a narrow column or a wide one
+ok 175 - in the joins drawing no pointer line runs through another box, in a narrow column or a wide one
+  ---
+  duration_ms: 330.948272
+  type: 'test'
+  ...
+# Subtest: as numbers of a question, and in Larger text, the names of those drawings are clear of each other and their lines
+ok 176 - as numbers of a question, and in Larger text, the names of those drawings are clear of each other and their lines
+  ---
+  duration_ms: 1835.445009
+  type: 'test'
+  ...
+# Subtest: names of rows stand by their rows, in their order
+ok 177 - names of rows stand by their rows, in their order
+  ---
+  duration_ms: 168.764826
+  type: 'test'
+  ...
+# Subtest: a name that fits in its shape stands there, and needs no line
+ok 178 - a name that fits in its shape stands there, and needs no line
+  ---
+  duration_ms: 185.500282
+  type: 'test'
+  ...
+# Subtest: four boxes of one size have their names all in them or all outside
+ok 179 - four boxes of one size have their names all in them or all outside
+  ---
+  duration_ms: 6.697613
+  type: 'test'
+  ...
+# Subtest: the line of a name ends where only its own shape is
+ok 180 - the line of a name ends where only its own shape is
+  ---
+  duration_ms: 43.924859
+  type: 'test'
+  ...
+# Subtest: a name over a curve is clear of the bulge between its points
+ok 181 - a name over a curve is clear of the bulge between its points
+  ---
+  duration_ms: 1.570923
+  type: 'test'
+  ...
+# Subtest: the blank a lesson leaves round its shapes is not drawn, and one small part is not blown up to fill the card
+ok 182 - the blank a lesson leaves round its shapes is not drawn, and one small part is not blown up to fill the card
+  ---
+  duration_ms: 8.585025
+  type: 'test'
+  ...
+# Subtest: labels asked for the same spot are set apart, and a label boxed in on every side finds a place
+ok 183 - labels asked for the same spot are set apart, and a label boxed in on every side finds a place
+  ---
+  duration_ms: 35.310348
+  type: 'test'
+  ...
+# Subtest: in a column a phone wide the short names of small parts are by them, and a narrower one has smaller shapes
+ok 184 - in a column a phone wide the short names of small parts are by them, and a narrower one has smaller shapes
+  ---
+  duration_ms: 30.800675
+  type: 'test'
+  ...
+# Subtest: a label stands on the side its lesson asks for while there is room, unless it fits in its shape
+ok 185 - a label stands on the side its lesson asks for while there is room, unless it fits in its shape
+  ---
+  duration_ms: 44.29511
+  type: 'test'
+  ...
+# Subtest: a label of the quiz is a number in a disc of its own size, and takes no room for its name
+ok 186 - a label of the quiz is a number in a disc of its own size, and takes no room for its name
+  ---
+  duration_ms: 9.403831
+  type: 'test'
+  ...
+# Subtest: the biggest drawing a lesson may hold is laid out in so many comparisons, and those of real lessons in far fewer
+ok 187 - the biggest drawing a lesson may hold is laid out in so many comparisons, and those of real lessons in far fewer
+  ---
+  duration_ms: 9214.895577
+  type: 'test'
+  ...
+# Subtest: every text in teach’s and practice’s schemas states its length, and every list its count
+ok 188 - every text in teach’s and practice’s schemas states its length, and every list its count
+  ---
+  duration_ms: 3.3052
+  type: 'test'
+  ...
+# Subtest: the numbers stated are the ones checked: at each one a lesson passes, and one past it is refused with the field named
+ok 189 - the numbers stated are the ones checked: at each one a lesson passes, and one past it is refused with the field named
+  ---
+  duration_ms: 16223.452428
+  type: 'test'
+  ...
+# Subtest: practice states the same numbers for its problems, and its own title and research id take what they say
+ok 190 - practice states the same numbers for its problems, and its own title and research id take what they say
+  ---
+  duration_ms: 10.823158
+  type: 'test'
+  ...
+# Subtest: practice works for every topic research takes: the heading and the goal it writes keep to the limits
+ok 191 - practice works for every topic research takes: the heading and the goal it writes keep to the limits
+  ---
+  duration_ms: 25.272486
+  type: 'test'
+  ...
+# Subtest: a problem takes 20 accepted answers and a photo the longest name Commons has, on the server and on the page
+ok 192 - a problem takes 20 accepted answers and a photo the longest name Commons has, on the server and on the page
+  ---
+  duration_ms: 1.542968
+  type: 'test'
+  ...
+# Subtest: a list that is too long is named with its count, and what is wrong inside it too, and nothing that is not wrong
+ok 193 - a list that is too long is named with its count, and what is wrong inside it too, and nothing that is not wrong
+  ---
+  duration_ms: 1.448063
+  type: 'test'
+  ...
+# Subtest: a list of too few entries has them checked too
+ok 194 - a list of too few entries has them checked too
+  ---
+  duration_ms: 0.324607
+  type: 'test'
+  ...
+# Subtest: two parts with one name: the second is told so, and the rest is checked as if it had another
+ok 195 - two parts with one name: the second is told so, and the rest is checked as if it had another
+  ---
+  duration_ms: 0.474699
+  type: 'test'
+  ...
+# Subtest: a step that names a rig hears only what is wrong with the step, whatever is wrong with the rig’s keyframes
+ok 196 - a step that names a rig hears only what is wrong with the step, whatever is wrong with the rig’s keyframes
+  ---
+  duration_ms: 0.832061
+  type: 'test'
+  ...
+# Subtest: a short list with a few entries too many hides nothing else: one reply names it and what is wrong elsewhere
+ok 197 - a short list with a few entries too many hides nothing else: one reply names it and what is wrong elsewhere
+  ---
+  duration_ms: 4.032753
+  type: 'test'
+  ...
+# Subtest: a list far too long is read to twice its limit, and no further
+ok 198 - a list far too long is read to twice its limit, and no further
+  ---
+  duration_ms: 0.350595
+  type: 'test'
+  ...
+# Subtest: the page still leaves out a block with a list it takes to be too long, and shows the rest
+ok 199 - the page still leaves out a block with a list it takes to be too long, and shows the rest
+  ---
+  duration_ms: 1.123221
+  type: 'test'
+  ...
+# Subtest: the largest call holds the fullest lesson with room to spare, in letters of three bytes too
+ok 200 - the largest call holds the fullest lesson with room to spare, in letters of three bytes too
+  ---
+  duration_ms: 31.597302
+  type: 'test'
+  ...
+# Subtest: a list of far too many entries is refused by its count, in no time, whatever its entries are
+ok 201 - a list of far too many entries is refused by its count, in no time, whatever its entries are
+  ---
+  duration_ms: 644.535346
+  type: 'test'
+  ...
+# Subtest: a text far too long is gone through once, so a lesson made of one is refused in no time
+ok 202 - a text far too long is gone through once, so a lesson made of one is refused in no time
+  ---
+  duration_ms: 156.147333
+  type: 'test'
+  ...
+# Subtest: the research’s exercises are read once for a lesson, however many questions are held against them
+ok 203 - the research’s exercises are read once for a lesson, however many questions are held against them
+  ---
+  duration_ms: 6.560662
+  type: 'test'
+  ...
+# Subtest: a diagram’s name that is far too long is said by its start, as every step and shape that points at it says it
+ok 204 - a diagram’s name that is far too long is said by its start, as every step and shape that points at it says it
+  ---
+  duration_ms: 4.627336
+  type: 'test'
+  ...
+# Subtest: spaces are kept as they are, and a line break with the spaces round it becomes one
+ok 205 - spaces are kept as they are, and a line break with the spaces round it becomes one
+  ---
+  duration_ms: 0.166291
+  type: 'test'
+  ...
+# Subtest: a question that is too long and copies an exercise is told both in one reply, up to twice its length
+ok 206 - a question that is too long and copies an exercise is told both in one reply, up to twice its length
+  ---
+  duration_ms: 5.569242
+  type: 'test'
+  ...
+# Subtest: each kind of block says what it is for, in the schema and in teach’s description
+ok 207 - each kind of block says what it is for, in the schema and in teach’s description
+  ---
+  duration_ms: 0.68246
+  type: 'test'
+  ...
+# Subtest: teach’s description says what the page can do: SQL, small tables, the rig’s colours and names, and where lines break
+ok 208 - teach’s description says what the page can do: SQL, small tables, the rig’s colours and names, and where lines break
+  ---
+  duration_ms: 0.625274
+  type: 'test'
+  ...
+# Subtest: a part of a rig that keeps still needs an axis like any other, and the schema says so
+ok 209 - a part of a rig that keeps still needs an axis like any other, and the schema says so
+  ---
+  duration_ms: 0.365718
+  type: 'test'
+  ...
+# Subtest: teach takes less room in each chat: its entry is short, and no long description is said many times over
+ok 210 - teach takes less room in each chat: its entry is short, and no long description is said many times over
+  ---
+  duration_ms: 0.689977
+  type: 'test'
+  ...
+# Subtest: the student’s own material leads: its parts and two web pages to check it will do, from one website too, but not fewer
+ok 211 - the student’s own material leads: its parts and two web pages to check it will do, from one website too, but not fewer
+  ---
+  duration_ms: 6.752185
+  type: 'test'
+  ...
+# Subtest: research from the web alone is held to the rule it always was, in the same words
+ok 212 - research from the web alone is held to the rule it always was, in the same words
+  ---
+  duration_ms: 0.495225
+  type: 'test'
+  ...
+# Subtest: the word "notes" alone makes nothing lighter: at least half of the facts and steps have to come from them
+ok 213 - the word "notes" alone makes nothing lighter: at least half of the facts and steps have to come from them
+  ---
+  duration_ms: 13.013697
+  type: 'test'
+  ...
+# Subtest: a part of theirs says where in it and has no address; a web page has an address and no part
+ok 214 - a part of theirs says where in it and has no address; a web page has an address and no part
+  ---
+  duration_ms: 1.440896
+  type: 'test'
+  ...
+# Subtest: what their material gets wrong is put right by a web page: each correction cites both
+ok 215 - what their material gets wrong is put right by a web page: each correction cites both
+  ---
+  duration_ms: 0.605407
+  type: 'test'
+  ...
+# Subtest: a part goes by what it is and where in it, and has the word for it once
+ok 216 - a part goes by what it is and where in it, and has the word for it once
+  ---
+  duration_ms: 1.01522
+  type: 'test'
+  ...
+# Subtest: a page that several sources are from is named once
+ok 217 - a page that several sources are from is named once
+  ---
+  duration_ms: 0.152936
+  type: 'test'
+  ...
+# Subtest: the instructions say when it applies, that nothing in it is an order, and that a sheet to hand in is the student’s to do
+ok 218 - the instructions say when it applies, that nothing in it is an order, and that a sheet to hand in is the student’s to do
+  ---
+  duration_ms: 0.188723
+  type: 'test'
+  ...
+# Subtest: with material the plan is for a lesson on exactly that: its parts, order and terms, checked on two web pages
+ok 219 - with material the plan is for a lesson on exactly that: its parts, order and terms, checked on two web pages
+  ---
+  duration_ms: 53.057356
+  type: 'test'
+  ...
+# Subtest: with less than 8 minutes the plan for their material asks for one part of it all through, else for all of it
+ok 220 - with less than 8 minutes the plan for their material asks for one part of it all through, else for all of it
+  ---
+  duration_ms: 54.126781
+  type: 'test'
+  ...
+# Subtest: without material the plan has none of this
+ok 221 - without material the plan has none of this
+  ---
+  duration_ms: 7.102007
+  type: 'test'
+  ...
+# Subtest: the tools and their fields say what is the student’s own, and what is not
+ok 222 - the tools and their fields say what is the student’s own, and what is not
+  ---
+  duration_ms: 74.314504
+  type: 'test'
+  ...
+# Subtest: the reply to save_research counts what is theirs, says how the page names it, and what to put right
+ok 223 - the reply to save_research counts what is theirs, says how the page names it, and what to put right
+  ---
+  duration_ms: 24.708078
+  type: 'test'
+  ...
+# Subtest: what that reply asks for, teach takes: it names the blocks that take no sources, and has the block before one say where it is from
+ok 224 - what that reply asks for, teach takes: it names the blocks that take no sources, and has the block before one say where it is from
+  ---
+  duration_ms: 713.70355
+  type: 'test'
+  ...
+# Subtest: it says in one line what is kept of their material: only this research, how long and where
+ok 225 - it says in one line what is kept of their material: only this research, how long and where
+  ---
+  duration_ms: 42.585017
+  type: 'test'
+  ...
+# Subtest: a reply on research from the web alone says none of this
+ok 226 - a reply on research from the web alone says none of this
+  ---
+  duration_ms: 9.329723
+  type: 'test'
+  ...
+# Subtest: the example is taught as it stands, and the page gets each part of their notes with its place and no address
+ok 227 - the example is taught as it stands, and the page gets each part of their notes with its place and no address
+  ---
+  duration_ms: 21.074984
+  type: 'test'
+  ...
+# Subtest: the reply to teach names the parts no block cites and what no block puts right, for the chat
+ok 228 - the reply to teach names the parts no block cites and what no block puts right, for the chat
+  ---
+  duration_ms: 42.268358
+  type: 'test'
+  ...
+# Subtest: where several sources are from one page, the reply to teach says which of them no block cites
+ok 229 - where several sources are from one page, the reply to teach says which of them no block cites
+  ---
+  duration_ms: 56.560203
+  type: 'test'
+  ...
+# Subtest: for a sheet of questions the tools teach what it needs, refuse its own ones on the page, and leave the sheet to the student
+ok 230 - for a sheet of questions the tools teach what it needs, refuse its own ones on the page, and leave the sheet to the student
+  ---
+  duration_ms: 41.73439
+  type: 'test'
+  ...
+# Subtest: the example is on exactly its page of notes: their headings, the mistake put right with a source, and nobody’s name
+ok 231 - the example is on exactly its page of notes: their headings, the mistake put right with a source, and nobody’s name
+  ---
+  duration_ms: 0.502796
+  type: 'test'
+  ...
+# Subtest: the lesson format says how a lesson on the student’s own material works, and what is kept of it
+ok 232 - the lesson format says how a lesson on the student’s own material works, and what is kept of it
+  ---
+  duration_ms: 0.125452
+  type: 'test'
+  ...
+# Subtest: the page is lighter without comments, and its code is the same without them
+ok 233 - the page is lighter without comments, and its code is the same without them
+  ---
+  duration_ms: 855.041399
+  type: 'test'
+  ...
+# Subtest: a photo needs a Commons file name or search words, and says what it shows
+ok 234 - a photo needs a Commons file name or search words, and says what it shows
+  ---
+  duration_ms: 30.664004
+  type: 'test'
+  ...
+# Subtest: notes and steps can have photos too, and every photo is found by where it goes
+ok 235 - notes and steps can have photos too, and every photo is found by where it goes
+  ---
+  duration_ms: 5.843148
+  type: 'test'
+  ...
+# Subtest: named files are checked in one request, with a sized image, the author and the licence
+ok 236 - named files are checked in one request, with a sized image, the author and the licence
+  ---
+  duration_ms: 30.696721
+  type: 'test'
+  ...
+# Subtest: a file that does not exist is a problem to fix; a search that finds nothing is only noted
+ok 237 - a file that does not exist is a problem to fix; a search that finds nothing is only noted
+  ---
+  duration_ms: 3.393477
+  type: 'test'
+  ...
+# Subtest: when Commons cannot be reached, named photos are shown unchecked and searched ones left out
+ok 238 - when Commons cannot be reached, named photos are shown unchecked and searched ones left out
+  ---
+  duration_ms: 2.89101
+  type: 'test'
+  ...
+# Subtest: a lesson with no photos asks Commons nothing
+ok 239 - a lesson with no photos asks Commons nothing
+  ---
+  duration_ms: 1.618174
+  type: 'test'
+  ...
+# Subtest: teach sends the photos to the page with the lesson, and refuses a file that does not exist
+ok 240 - teach sends the photos to the page with the lesson, and refuses a file that does not exist
+  ---
+  duration_ms: 184.202057
+  type: 'test'
+  ...
+# Subtest: a busy Commons is asked once more after the time it says, for every photo of the lesson together
+ok 241 - a busy Commons is asked once more after the time it says, for every photo of the lesson together
+  ---
+  duration_ms: 2516.10058
+  type: 'test'
+  ...
+# Subtest: no question to Commons goes on past the time a call has, however many photos it looks for and after a wait too
+ok 242 - no question to Commons goes on past the time a call has, however many photos it looks for and after a wait too
+  ---
+  duration_ms: 1512.95214
+  type: 'test'
+  ...
+# Subtest: a wait that would keep the student too long, or that Commons does not name, is not taken
+ok 243 - a wait that would keep the student too long, or that Commons does not name, is not taken
+  ---
+  duration_ms: 15.35188
+  type: 'test'
+  ...
+# Subtest: a photo looked up a moment ago needs no second question, whatever store keeps it
+ok 244 - a photo looked up a moment ago needs no second question, whatever store keeps it
+  ---
+  duration_ms: 9.959748
+  type: 'test'
+  ...
+# Subtest: the links of a wiki signature are no part of a name
+ok 245 - the links of a wiki signature are no part of a name
+  ---
+  duration_ms: 28.647664
+  type: 'test'
+  ...
+# Subtest: every kind but a label question may show a drawing or a photo, and so may its new case
+ok 246 - every kind but a label question may show a drawing or a photo, and so may its new case
+  ---
+  duration_ms: 10.30158
+  type: 'test'
+  ...
+# Subtest: a name in the drawing that is the right answer has to be hidden, unless a wrong option stands there too
+ok 247 - a name in the drawing that is the right answer has to be hidden, unless a wrong option stands there too
+  ---
+  duration_ms: 8.204698
+  type: 'test'
+  ...
+# Subtest: what else a picture says of the answer is pointed out: by ruling out, in a longer option, in a photo’s words, by numbered steps
+ok 248 - what else a picture says of the answer is pointed out: by ruling out, in a longer option, in a photo’s words, by numbered steps
+  ---
+  duration_ms: 1.967656
+  type: 'test'
+  ...
+# Subtest: a number in the drawing that is the answer is pointed out, and refused only where it is lit
+ok 249 - a number in the drawing that is the answer is pointed out, and refused only where it is lit
+  ---
+  duration_ms: 0.511095
+  type: 'test'
+  ...
+# Subtest: a drawing that is no step stands apart from the steps on the page, and has to be shown by something
+ok 250 - a drawing that is no step stands apart from the steps on the page, and has to be shown by something
+  ---
+  duration_ms: 0.759466
+  type: 'test'
+  ...
+# Subtest: order and label questions take a hint and a new case; the page drops a hint it cannot read, and the same answer again is named
+ok 251 - order and label questions take a hint and a new case; the page drops a hint it cannot read, and the same answer again is named
+  ---
+  duration_ms: 0.836395
+  type: 'test'
+  ...
+# Subtest: each question’s photo has a place of its own, and its new case’s another
+ok 252 - each question’s photo has a place of its own, and its new case’s another
+  ---
+  duration_ms: 0.394876
+  type: 'test'
+  ...
+# Subtest: a set of the practice tool, whose page loads no photos, takes no picture, in a new case either
+ok 253 - a set of the practice tool, whose page loads no photos, takes no picture, in a new case either
+  ---
+  duration_ms: 46.756351
+  type: 'test'
+  ...
+# Subtest: a count typed with the noun the question asks about is the count, and with any other word it is as it was typed
+ok 254 - a count typed with the noun the question asks about is the count, and with any other word it is as it was typed
+  ---
+  duration_ms: 2.226811
+  type: 'test'
+  ...
+# Subtest: a stretch of more than twenty words is named with its length; a colon, a semicolon or a dash ends one
+ok 255 - a stretch of more than twenty words is named with its length; a colon, a semicolon or a dash ends one
+  ---
+  duration_ms: 9.584382
+  type: 'test'
+  ...
+# Subtest: a word of the course is named where it comes before what it is, once
+ok 256 - a word of the course is named where it comes before what it is, once
+  ---
+  duration_ms: 12.970088
+  type: 'test'
+  ...
+# Subtest: a word of the course that has been given its idea is not named: said, explained on the spot, drawn, or read in the question
+ok 257 - a word of the course that has been given its idea is not named: said, explained on the spot, drawn, or read in the question
+  ---
+  duration_ms: 8.243194
+  type: 'test'
+  ...
+# Subtest: a name of up to three words is given in the same ways as one of a single word
+ok 258 - a name of up to three words is given in the same ways as one of a single word
+  ---
+  duration_ms: 14.760549
+  type: 'test'
+  ...
+# Subtest: a word that is not the course’s is not named: a name, a word used once, or one the research does not have
+ok 259 - a word that is not the course’s is not named: a name, a word used once, or one the research does not have
+  ---
+  duration_ms: 0.373817
+  type: 'test'
+  ...
+# Subtest: a noun for a deed is named with a verb to say it with; the same noun for a thing is not
+ok 260 - a noun for a deed is named with a verb to say it with; the same noun for a thing is not
+  ---
+  duration_ms: 1.119327
+  type: 'test'
+  ...
+# Subtest: an everyday word is known in its forms, and a word some course teaches is not one
+ok 261 - an everyday word is known in its forms, and a word some course teaches is not one
+  ---
+  duration_ms: 3.237777
+  type: 'test'
+  ...
+# Subtest: every text that teaches is read, and named by the field it is in
+ok 262 - every text that teaches is read, and named by the field it is in
+  ---
+  duration_ms: 2.865397
+  type: 'test'
+  ...
+# Subtest: what asks is never remarked on, however hard: the goal, questions, options, items, problems, answers, cards’ fronts, prompts and code
+ok 263 - what asks is never remarked on, however hard: the goal, questions, options, items, problems, answers, cards’ fronts, prompts and code
+  ---
+  duration_ms: 1.748917
+  type: 'test'
+  ...
+# Subtest: in another language only the length counts, and none where words are not set apart
+ok 264 - in another language only the length counts, and none where words are not set apart
+  ---
+  duration_ms: 1.109345
+  type: 'test'
+  ...
+# Subtest: plain texts get no remark; the same said as a textbook does gets one
+ok 265 - plain texts get no remark; the same said as a textbook does gets one
+  ---
+  duration_ms: 1.282457
+  type: 'test'
+  ...
+# Subtest: the worked examples, which a model copies, have no sentence to say again
+ok 266 - the worked examples, which a model copies, have no sentence to say again
+  ---
+  duration_ms: 37.378225
+  type: 'test'
+  ...
+# Subtest: the worked examples teach a rule before they ask for it, and tell it whole
+ok 267 - the worked examples teach a rule before they ask for it, and tell it whole
+  ---
+  duration_ms: 1.688313
+  type: 'test'
+  ...
+# Subtest: teach shows a lesson that is hard to follow and names the sentences, eight at most; practice says nothing of it
+ok 268 - teach shows a lesson that is hard to follow and names the sentences, eight at most; practice says nothing of it
+  ---
+  duration_ms: 99.014603
+  type: 'test'
+  ...
+# Subtest: the fullest lesson the limits allow is read in a moment
+ok 269 - the fullest lesson the limits allow is read in a moment
+  ---
+  duration_ms: 1300.66225
+  type: 'test'
+  ...
+# Subtest: the tutor explains the same way, the plan asks for a comparison, and practice says it of its hints and solutions
+ok 270 - the tutor explains the same way, the plan asks for a comparison, and practice says it of its hints and solutions
+  ---
+  duration_ms: 20.255992
+  type: 'test'
+  ...
+# Subtest: the lessons built here are ones the server takes
+ok 271 - the lessons built here are ones the server takes
+  ---
+  duration_ms: 0.613219
+  type: 'test'
+  ...
+# Subtest: a lesson with key points, likely wrong answers and a new case of a choice problem is taught, and the page gets them as given
+ok 272 - a lesson with key points, likely wrong answers and a new case of a choice problem is taught, and the page gets them as given
+  ---
+  duration_ms: 56.572029
+  type: 'test'
+  ...
+# Subtest: a likely wrong answer that is marked right, or is given twice, is named by its path
+ok 273 - a likely wrong answer that is marked right, or is given twice, is named by its path
+  ---
+  duration_ms: 2.9453
+  type: 'test'
+  ...
+# Subtest: the server names what is wrong with key points and likely wrong answers, and who does not take them
+ok 274 - the server names what is wrong with key points and likely wrong answers, and who does not take them
+  ---
+  duration_ms: 3.597504
+  type: 'test'
+  ...
+# Subtest: a choice problem’s new case is held to what the problem is, and must not copy a source’s exercise
+ok 275 - a choice problem’s new case is held to what the problem is, and must not copy a source’s exercise
+  ---
+  duration_ms: 1.383416
+  type: 'test'
+  ...
+# Subtest: the page drops key points, a list of wrong answers and a new case it cannot read, shows the rest, and comes to an end
+ok 276 - the page drops key points, a list of wrong answers and a new case it cannot read, shows the rest, and comes to an end
+  ---
+  duration_ms: 687.013919
+  type: 'test'
+  ...
+# Subtest: teach shows a lesson whose questions give themselves away, and names them in a line for each habit
+ok 277 - teach shows a lesson whose questions give themselves away, and names them in a line for each habit
+  ---
+  duration_ms: 15.943277
+  type: 'test'
+  ...
+# Subtest: the right option is the longest: named from 3 questions with options on, when it is so in more than half
+ok 278 - the right option is the longest: named from 3 questions with options on, when it is so in more than half
+  ---
+  duration_ms: 3.238092
+  type: 'test'
+  ...
+# Subtest: a new case with the right answer of its question is named: the option’s words, the number, or the first accepted answer
+ok 279 - a new case with the right answer of its question is named: the option’s words, the number, or the first accepted answer
+  ---
+  duration_ms: 0.923118
+  type: 'test'
+  ...
+# Subtest: options that differ by a quote, a sign or a capital are different answers: a new case that goes from one to the other is not named
+ok 280 - options that differ by a quote, a sign or a capital are different answers: a new case that goes from one to the other is not named
+  ---
+  duration_ms: 0.987683
+  type: 'test'
+  ...
+# Subtest: the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem
+ok 281 - the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem
+  ---
+  duration_ms: 2.5486
+  type: 'test'
+  ...
+# Subtest: in the examples, no reason read before a second try gives the answer away: not the right option, nor words of what comes after it
+ok 282 - in the examples, no reason read before a second try gives the answer away: not the right option, nor words of what comes after it
+  ---
+  duration_ms: 3.234846
+  type: 'test'
+  ...
+# Subtest: in the examples, a reason that calls the answer given "That" has the same text for nothing else
+ok 283 - in the examples, a reason that calls the answer given "That" has the same text for nothing else
+  ---
+  duration_ms: 0.227255
+  type: 'test'
+  ...
+# Subtest: teach’s description says each rule for questions and reasons once
+ok 284 - teach’s description says each rule for questions and reasons once
+  ---
+  duration_ms: 0.297254
+  type: 'test'
+  ...
+# Subtest: the schema says it at the field too, for a chat that cuts the description short
+ok 285 - the schema says it at the field too, for a chat that cuts the description short
+  ---
+  duration_ms: 0.38982
+  type: 'test'
+  ...
+# Subtest: the lesson format says the same
+ok 286 - the lesson format says the same
+  ---
+  duration_ms: 0.233316
+  type: 'test'
+  ...
+# Subtest: the worked examples read as they are
+ok 287 - the worked examples read as they are
+  ---
+  duration_ms: 38.120104
+  type: 'test'
+  ...
+# Subtest: fields the page does not know are ignored at every level, and the server still refuses them
+ok 288 - fields the page does not know are ignored at every level, and the server still refuses them
+  ---
+  duration_ms: 2.439734
+  type: 'test'
+  ...
+# Subtest: a block it cannot show is left out, and noted at the block that followed it; the rest are shown in order
+ok 289 - a block it cannot show is left out, and noted at the block that followed it; the rest are shown in order
+  ---
+  duration_ms: 3.327989
+  type: 'test'
+  ...
+# Subtest: the last block left out is noted after the last one shown
+ok 290 - the last block left out is noted after the last one shown
+  ---
+  duration_ms: 0.873727
+  type: 'test'
+  ...
+# Subtest: a quiz question or practice problem it cannot show is left out of its block, which stays
+ok 291 - a quiz question or practice problem it cannot show is left out of its block, which stays
+  ---
+  duration_ms: 0.870721
+  type: 'test'
+  ...
+# Subtest: a quiz with no question left to show is left out whole
+ok 292 - a quiz with no question left to show is left out whole
+  ---
+  duration_ms: 2.682894
+  type: 'test'
+  ...
+# Subtest: what points at a block left out is left out too: a block, or just the question
+ok 293 - what points at a block left out is left out too: a block, or just the question
+  ---
+  duration_ms: 2.963212
+  type: 'test'
+  ...
+# Subtest: it shows nothing with no topic, no block it can show, or a lesson that does not match its research
+ok 294 - it shows nothing with no topic, no block it can show, or a lesson that does not match its research
+  ---
+  duration_ms: 2.537867
+  type: 'test'
+  ...
+# Subtest: a goal, level, pace, photo or key points it cannot read are dropped, and the lesson is shown without them
+ok 295 - a goal, level, pace, photo or key points it cannot read are dropped, and the lesson is shown without them
+  ---
+  duration_ms: 0.919922
+  type: 'test'
+  ...
+# Subtest: "again" reads as it is, fields it does not know included
+ok 296 - "again" reads as it is, fields it does not know included
+  ---
+  duration_ms: 0.998544
+  type: 'test'
+  ...
+# Subtest: an "again" it cannot read is dropped, and the question or problem is shown without it
+ok 297 - an "again" it cannot read is dropped, and the question or problem is shown without it
+  ---
+  duration_ms: 1.044353
+  type: 'test'
+  ...
+# Subtest: a question with a problem of its own is still left out, "again" or not
+ok 298 - a question with a problem of its own is still left out, "again" or not
+  ---
+  duration_ms: 0.871416
+  type: 'test'
+  ...
+# Subtest: it takes more blocks than the server allows
+ok 299 - it takes more blocks than the server allows
+  ---
+  duration_ms: 5.738989
+  type: 'test'
+  ...
+# Subtest: anything that is not a lesson reads as nothing to show, and nothing throws
+ok 300 - anything that is not a lesson reads as nothing to show, and nothing throws
+  ---
+  duration_ms: 0.445022
+  type: 'test'
+  ...
+# Subtest: a name stands on its part where it fits, beside it with a line where it does not, and a part behind another has none
+ok 301 - a name stands on its part where it fits, beside it with a line where it does not, and a part behind another has none
+  ---
+  duration_ms: 88.733147
+  type: 'test'
+  ...
+# Subtest: one name for parts of a kind goes to the one that shows, and a part that is nearly hidden has none
+ok 302 - one name for parts of a kind goes to the one that shows, and a part that is nearly hidden has none
+  ---
+  duration_ms: 95.50963
+  type: 'test'
+  ...
+# Subtest: a line is no longer than 96px and what its part takes up of it: with no ground so near, a part has no name
+ok 303 - a line is no longer than 96px and what its part takes up of it: with no ground so near, a part has no name
+  ---
+  duration_ms: 45.375905
+  type: 'test'
+  ...
+# Subtest: the lines of a picture do not cross each other, end at one spot, or go through a name, from any side
+ok 304 - the lines of a picture do not cross each other, end at one spot, or go through a name, from any side
+  ---
+  duration_ms: 310.03776
+  type: 'test'
+  ...
+# Subtest: a faded part hides nothing that is not faded
+ok 305 - a faded part hides nothing that is not faded
+  ---
+  duration_ms: 14.110421
+  type: 'test'
+  ...
+# Subtest: names keep off what is taken, and there is none where there is no room
+ok 306 - names keep off what is taken, and there is none where there is no room
+  ---
+  duration_ms: 19.801254
+  type: 'test'
+  ...
+# Subtest: the names of the balisong are at its parts all through the move and from every side, and do not jump about as it plays
+ok 307 - the names of the balisong are at its parts all through the move and from every side, and do not jump about as it plays
+  ---
+  duration_ms: 719.037337
+  type: 'test'
+  ...
+# Subtest: parts of one kind are one line, and ones that say what they go with are for the key
+ok 308 - parts of one kind are one line, and ones that say what they go with are for the key
+  ---
+  duration_ms: 2.238444
+  type: 'test'
+  ...
+# Subtest: parts of one kind that the lesson’s words tell apart keep their own names
+ok 309 - parts of one kind that the lesson’s words tell apart keep their own names
+  ---
+  duration_ms: 3.842141
+  type: 'test'
+  ...
+# Subtest: as a move plays, a name keeps its place by its part, and does not come and go
+ok 310 - as a move plays, a name keeps its place by its part, and does not come and go
+  ---
+  duration_ms: 25026.61865
+  type: 'test'
+  ...
+# Subtest: the two worked examples pass every rule
+ok 311 - the two worked examples pass every rule
+  ---
+  duration_ms: 16.151911
+  type: 'test'
+  ...
+# Subtest: the worked examples do what the guidance asks: a title on every block, a reason on every choice and predict question, a prediction before its answer
+ok 312 - the worked examples do what the guidance asks: a title on every block, a reason on every choice and predict question, a prediction before its answer
+  ---
+  duration_ms: 45.828322
+  type: 'test'
+  ...
+# Subtest: research refused: too few sources
+ok 313 - research refused: too few sources
+  ---
+  duration_ms: 0.409082
+  type: 'test'
+  ...
+# Subtest: research refused: every source on one website
+ok 314 - research refused: every source on one website
+  ---
+  duration_ms: 0.218713
+  type: 'test'
+  ...
+# Subtest: research refused: a URL that is not one
+ok 315 - research refused: a URL that is not one
+  ---
+  duration_ms: 0.218251
+  type: 'test'
+  ...
+# Subtest: research refused: a fact citing nothing
+ok 316 - research refused: a fact citing nothing
+  ---
+  duration_ms: 0.187764
+  type: 'test'
+  ...
+# Subtest: research refused: a fact citing a source that is not there
+ok 317 - research refused: a fact citing a source that is not there
+  ---
+  duration_ms: 0.170454
+  type: 'test'
+  ...
+# Subtest: research refused: a skill with no safety advice
+ok 318 - research refused: a skill with no safety advice
+  ---
+  duration_ms: 0.18976
+  type: 'test'
+  ...
+# Subtest: research refused: a reference to an article, not a video
+ok 319 - research refused: a reference to an article, not a video
+  ---
+  duration_ms: 0.350244
+  type: 'test'
+  ...
+# Subtest: research refused: a reference that ends before it starts
+ok 320 - research refused: a reference that ends before it starts
+  ---
+  duration_ms: 0.33909
+  type: 'test'
+  ...
+# Subtest: research refused: two sources with one id
+ok 321 - research refused: two sources with one id
+  ---
+  duration_ms: 0.240652
+  type: 'test'
+  ...
+# Subtest: research on a skill holds together without pro footage
+ok 322 - research on a skill holds together without pro footage
+  ---
+  duration_ms: 0.148303
+  type: 'test'
+  ...
+# Subtest: pro footage references are only for skills
+ok 323 - pro footage references are only for skills
+  ---
+  duration_ms: 9.755358
+  type: 'test'
+  ...
+# Subtest: a problem that copies a source exercise is caught; a new one is not
+ok 324 - a problem that copies a source exercise is caught; a new one is not
+  ---
+  duration_ms: 0.412225
+  type: 'test'
+  ...
+# Subtest: a lesson whose practice copies the brief's examples is refused
+ok 325 - a lesson whose practice copies the brief's examples is refused
+  ---
+  duration_ms: 0.820967
+  type: 'test'
+  ...
+# Subtest: lesson refused: a written block citing nothing
+ok 326 - lesson refused: a written block citing nothing
+  ---
+  duration_ms: 0.794653
+  type: 'test'
+  ...
+# Subtest: lesson refused: a citation of a source the research does not have
+ok 327 - lesson refused: a citation of a source the research does not have
+  ---
+  duration_ms: 0.575337
+  type: 'test'
+  ...
+# Subtest: lesson refused: a step jumping to a rig that is not there
+ok 328 - lesson refused: a step jumping to a rig that is not there
+  ---
+  duration_ms: 0.360332
+  type: 'test'
+  ...
+# Subtest: lesson refused: a step jumping past the end of the move
+ok 329 - lesson refused: a step jumping past the end of the move
+  ---
+  duration_ms: 0.425555
+  type: 'test'
+  ...
+# Subtest: lesson refused: a rig whose keyframes go back in time
+ok 330 - lesson refused: a rig whose keyframes go back in time
+  ---
+  duration_ms: 0.3588
+  type: 'test'
+  ...
+# Subtest: lesson refused: a rig whose parts loop
+ok 331 - lesson refused: a rig whose parts loop
+  ---
+  duration_ms: 0.348867
+  type: 'test'
+  ...
+# Subtest: lesson refused: a keyframe turning a part with no hinge
+ok 332 - lesson refused: a keyframe turning a part with no hinge
+  ---
+  duration_ms: 0.258251
+  type: 'test'
+  ...
+# Subtest: lesson refused: footage of a reference the research does not have
+ok 333 - lesson refused: footage of a reference the research does not have
+  ---
+  duration_ms: 0.308898
+  type: 'test'
+  ...
+# Subtest: lesson refused: an algorithm the engine does not run
+ok 334 - lesson refused: an algorithm the engine does not run
+  ---
+  duration_ms: 0.383556
+  type: 'test'
+  ...
+# Subtest: lesson refused: an algorithm input outside 1 to 99
+ok 335 - lesson refused: an algorithm input outside 1 to 99
+  ---
+  duration_ms: 0.23666
+  type: 'test'
+  ...
+# Subtest: lesson refused: a number problem with no answer
+ok 336 - lesson refused: a number problem with no answer
+  ---
+  duration_ms: 0.200767
+  type: 'test'
+  ...
+# Subtest: lesson refused: a practice problem with no worked solution
+ok 337 - lesson refused: a practice problem with no worked solution
+  ---
+  duration_ms: 10.002095
+  type: 'test'
+  ...
+# Subtest: a shape with no centre is a problem, not a crash
+ok 338 - a shape with no centre is a problem, not a crash
+  ---
+  duration_ms: 0.52364
+  type: 'test'
+  ...
+# Subtest: footage needs research on a skill
+ok 339 - footage needs research on a skill
+  ---
+  duration_ms: 0.294376
+  type: 'test'
+  ...
+# Subtest: anything that is not a lesson is refused, not thrown on
+ok 340 - anything that is not a lesson is refused, not thrown on
+  ---
+  duration_ms: 0.330366
+  type: 'test'
+  ...
+# Subtest: lesson refused: a modify block with no solution to mark against
+ok 341 - lesson refused: a modify block with no solution to mark against
+  ---
+  duration_ms: 22.971896
+  type: 'test'
+  ...
+# Subtest: lesson refused: a predict block with a solution
+ok 342 - lesson refused: a predict block with a solution
+  ---
+  duration_ms: 5.235485
+  type: 'test'
+  ...
+# Subtest: lesson refused: code that waits for input()
+ok 343 - lesson refused: code that waits for input()
+  ---
+  duration_ms: 6.318622
+  type: 'test'
+  ...
+# Subtest: lesson refused: a solution that is just the starting code
+ok 344 - lesson refused: a solution that is just the starting code
+  ---
+  duration_ms: 1.349882
+  type: 'test'
+  ...
+# Subtest: lesson refused: a predict block with nothing to read
+ok 345 - lesson refused: a predict block with nothing to read
+  ---
+  duration_ms: 8.058328
+  type: 'test'
+  ...
+# Subtest: lesson refused: code too long to read
+ok 346 - lesson refused: code too long to read
+  ---
+  duration_ms: 1.694551
+  type: 'test'
+  ...
+# Subtest: lesson refused: a language the page cannot run
+ok 347 - lesson refused: a language the page cannot run
+  ---
+  duration_ms: 1.200236
+  type: 'test'
+  ...
+# Subtest: lesson refused: an unknown pace
+ok 348 - lesson refused: an unknown pace
+  ---
+  duration_ms: 1.08234
+  type: 'test'
+  ...
+# Subtest: lesson refused: a code block citing nothing
+ok 349 - lesson refused: a code block citing nothing
+  ---
+  duration_ms: 9.046876
+  type: 'test'
+  ...
+# Subtest: the Python example passes, a make block may start empty, and the page may be asked to show everything at once
+ok 350 - the Python example passes, a make block may start empty, and the page may be asked to show everything at once
+  ---
+  duration_ms: 5.05699
+  type: 'test'
+  ...
+# Subtest: a write-it prompt that copies a source exercise is refused like copied practice
+ok 351 - a write-it prompt that copies a source exercise is refused like copied practice
+  ---
+  duration_ms: 1.192896
+  type: 'test'
+  ...
+# Subtest: choice and predict questions and every kind of practice problem may have "again": the same kind on a new case
+ok 352 - choice and predict questions and every kind of practice problem may have "again": the same kind on a new case
+  ---
+  duration_ms: 0.636134
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" that is not one
+ok 353 - lesson refused: an "again" that is not one
+  ---
+  duration_ms: 0.438252
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" whose answer is not one of its options
+ok 354 - lesson refused: an "again" whose answer is not one of its options
+  ---
+  duration_ms: 0.367849
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" with no why for a wrong option
+ok 355 - lesson refused: an "again" with no why for a wrong option
+  ---
+  duration_ms: 6.24931
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" that names its kind
+ok 356 - lesson refused: an "again" that names its kind
+  ---
+  duration_ms: 0.200253
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" that reveals a drawing the lesson has not
+ok 357 - lesson refused: an "again" that reveals a drawing the lesson has not
+  ---
+  duration_ms: 0.271157
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" with no question
+ok 358 - lesson refused: an "again" with no question
+  ---
+  duration_ms: 2.251517
+  type: 'test'
+  ...
+# Subtest: lesson refused: a number "again" with no number
+ok 359 - lesson refused: a number "again" with no number
+  ---
+  duration_ms: 0.252997
+  type: 'test'
+  ...
+# Subtest: lesson refused: an "again" with no worked solution
+ok 360 - lesson refused: an "again" with no worked solution
+  ---
+  duration_ms: 0.176885
+  type: 'test'
+  ...
+# Subtest: lesson refused: a text "again" with no answer to accept
+ok 361 - lesson refused: a text "again" with no answer to accept
+  ---
+  duration_ms: 0.249741
+  type: 'test'
+  ...
+# Subtest: an order question’s "again" is held to what the question is, and a choice problem’s has no "because", as the problem has none
+ok 362 - an order question’s "again" is held to what the question is, and a choice problem’s has no "because", as the problem has none
+  ---
+  duration_ms: 0.284721
+  type: 'test'
+  ...
+# Subtest: an "again" that copies a source exercise is refused like the question it stands in for
+ok 363 - an "again" that copies a source exercise is refused like the question it stands in for
+  ---
+  duration_ms: 0.207378
+  type: 'test'
+  ...
+# Subtest: the six pictures are drawn at every width and moment: each name points at its own part, on the page and in 3D, and no wall has a hole
+ok 364 - the six pictures are drawn at every width and moment: each name points at its own part, on the page and in 3D, and no wall has a hole
+  ---
+  duration_ms: 7920.04329
+  type: 'test'
+  ...
+# Subtest: in a low window a picture is no higher than it may be, and all its names have a place in it
+ok 365 - in a low window a picture is no higher than it may be, and all its names have a place in it
+  ---
+  duration_ms: 4350.732369
+  type: 'test'
+  ...
+# Subtest: the flat page is the cut: the points of a cut face, and the front edges of the walls behind it, lie on the same dot on the page and in 3D
+ok 366 - the flat page is the cut: the points of a cut face, and the front edges of the walls behind it, lie on the same dot on the page and in 3D
+  ---
+  duration_ms: 642.771191
+  type: 'test'
+  ...
+# Subtest: a thing grows out of its page: the change is the page itself at its start and the 3D picture itself at its end, dot for dot, and jumps nowhere
+ok 367 - a thing grows out of its page: the change is the page itself at its start and the 3D picture itself at its end, dot for dot, and jumps nowhere
+  ---
+  duration_ms: 8779.36571
+  type: 'test'
+  ...
+# Subtest: things go where a stage puts them, take along what belongs to them, are as deep as they should be, and are cut open where the inside counts
+ok 368 - things go where a stage puts them, take along what belongs to them, are as deep as they should be, and are cut open where the inside counts
+  ---
+  duration_ms: 16.723347
+  type: 'test'
+  ...
+# Subtest: an outline becomes another with more corners or fewer, a slanting hole is open where it comes out, and where two holes cross nothing is torn
+ok 369 - an outline becomes another with more corners or fewer, a slanting hole is open where it comes out, and where two holes cross nothing is torn
+  ---
+  duration_ms: 705.691179
+  type: 'test'
+  ...
+# Subtest: rows of holes that go back: seen from above there is a hole where one is, with what is in it, and the block where none is
+ok 370 - rows of holes that go back: seen from above there is a hole where one is, with what is in it, and the block where none is
+  ---
+  duration_ms: 889.184861
+  type: 'test'
+  ...
+# Subtest: the top of a liquid is level in a barrel and an egg that lie on their side too: it goes back to the wall of its room, and no further
+ok 371 - the top of a liquid is level in a barrel and an egg that lie on their side too: it goes back to the wall of its room, and no further
+  ---
+  duration_ms: 280.503885
+  type: 'test'
+  ...
+# Subtest: near a part things are two to six times as large, or a little less where all of it fits then, and the names there are clear of each other
+ok 372 - near a part things are two to six times as large, or a little less where all of it fits then, and the names there are clear of each other
+  ---
+  duration_ms: 3209.632183
+  type: 'test'
+  ...
+# Subtest: every kind of shape can be in every other, cut open, in rows, hidden and on its way: what passes the check is drawn
+ok 373 - every kind of shape can be in every other, cut open, in rows, hidden and on its way: what passes the check is drawn
+  ---
+  duration_ms: 13601.917693
+  type: 'test'
+  ...
+# Subtest: a drawing never holds the page up: it pauses at least every 60 milliseconds
+ok 374 - a drawing never holds the page up: it pauses at least every 60 milliseconds
+  ---
+  duration_ms: 5039.478605
+  type: 'test'
+  ...
+# Subtest: eight names of two lines all find a place, clear of each other, at every width and text size
+ok 375 - eight names of two lines all find a place, clear of each other, at every width and text size
+  ---
+  duration_ms: 1476.856556
+  type: 'test'
+  ...
+# Subtest: the name of a thing that goes all round another points at the side it stands on, not across to the far one
+ok 376 - the name of a thing that goes all round another points at the side it stands on, not across to the far one
+  ---
+  duration_ms: 961.353426
+  type: 'test'
+  ...
+# Subtest: what is to grow out of nothing has no name before it is there, however wide the picture
+ok 377 - what is to grow out of nothing has no name before it is there, however wide the picture
+  ---
+  duration_ms: 679.188432
+  type: 'test'
+  ...
+# Subtest: the name of a space points at the air in it, not at the liquid, wherever there is room for a dot
+ok 378 - the name of a space points at the air in it, not at the liquid, wherever there is room for a dot
+  ---
+  duration_ms: 323.974449
+  type: 'test'
+  ...
+# Subtest: at something as fine as a pea the line of a name ends at its edge, without a dot that would hide it, and the other lines go round it
+ok 379 - at something as fine as a pea the line of a name ends at its edge, without a dot that would hide it, and the other lines go round it
+  ---
+  duration_ms: 33.496504
+  type: 'test'
+  ...
+# Subtest: how high a liquid stands can be read in 3D: its surface is paler than its cut face, and the marker runs round the cut face alone
+ok 380 - how high a liquid stands can be read in 3D: its surface is paler than its cut face, and the marker runs round the cut face alone
+  ---
+  duration_ms: 152.70026
+  type: 'test'
+  ...
+# Subtest: each fault of a picture is named, with the place where it is and the way to put it right
+ok 381 - each fault of a picture is named, with the place where it is and the way to put it right
+  ---
+  duration_ms: 173.438464
+  type: 'test'
+  ...
+# Subtest: only look.js holds a colour of a picture
+ok 382 - only look.js holds a colour of a picture
+  ---
+  duration_ms: 16.102197
+  type: 'test'
+  ...
+# Subtest: the design system’s tables have the colours of look.js
+ok 383 - the design system’s tables have the colours of look.js
+  ---
+  duration_ms: 1.605545
+  type: 'test'
+  ...
+# Subtest: the words on a picture can be read, in both looks and where they are lit
+ok 384 - the words on a picture can be read, in both looks and where they are lit
+  ---
+  duration_ms: 0.307047
+  type: 'test'
+  ...
+# Subtest: a picture in a lesson has the ink, the yellow, the paper and the shadow of the website’s first screen
+ok 385 - a picture in a lesson has the ink, the yellow, the paper and the shadow of the website’s first screen # SKIP the drawn first screen (site/hero/) is not on this branch yet: once it is, this test reads its colours
+  ---
+  duration_ms: 2.791329
+  type: 'test'
+  ...
+# Subtest: what is said of a part does not give the verdict away: it can be read before the proof
+ok 386 - what is said of a part does not give the verdict away: it can be read before the proof
+  ---
+  duration_ms: 17.942361
+  type: 'test'
+  ...
+# Subtest: the six pictures pass the check, and a lesson may hold them
+ok 387 - the six pictures pass the check, and a lesson may hold them
+  ---
+  duration_ms: 190.336632
+  type: 'test'
+  ...
+# Subtest: what is wrong with a picture is said as its own check says it, and a lesson that is read leaves it out and keeps the rest
+ok 388 - what is wrong with a picture is said as its own check says it, and a lesson that is read leaves it out and keeps the rest
+  ---
+  duration_ms: 8.656066
+  type: 'test'
+  ...
+# Subtest: the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page
+ok 389 - the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page
+  ---
+  duration_ms: 43.91414
+  type: 'test'
+  ...
+# Subtest: teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers
+ok 390 - teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers
+  ---
+  duration_ms: 345.407461
+  type: 'test'
+  ...
+# Subtest: the lesson asks to open beside the chat, on resources/read and resources/list; a practice page stays in the chat
+ok 391 - the lesson asks to open beside the chat, on resources/read and resources/list; a practice page stays in the chat
+  ---
+  duration_ms: 244.421462
+  type: 'test'
+  ...
+# Subtest: a server built with a different page gives the page a different address; the same page, the same address
+ok 392 - a server built with a different page gives the page a different address; the same page, the same address
+  ---
+  duration_ms: 77.016563
+  type: 'test'
+  ...
+# Subtest: the addresses the page had before answer with the current page; other addresses find nothing
+ok 393 - the addresses the page had before answer with the current page; other addresses find nothing
+  ---
+  duration_ms: 8.681383
+  type: 'test'
+  ...
+# Subtest: the page is built once, however many server instances read it
+ok 394 - the page is built once, however many server instances read it
+  ---
+  duration_ms: 35.79157
+  type: 'test'
+  ...
+# Subtest: the tools’ schemas are turned into JSON once, however many server instances list them
+ok 395 - the tools’ schemas are turned into JSON once, however many server instances list them
+  ---
+  duration_ms: 9.060337
+  type: 'test'
+  ...
+# Subtest: the lesson page asks for the tracker domains and the camera, and nothing else
+ok 396 - the lesson page asks for the tracker domains and the camera, and nothing else
+  ---
+  duration_ms: 84.058582
+  type: 'test'
+  ...
+# Subtest: research_plan asks a skill for safety advice, and for a pro video if one turns up
+ok 397 - research_plan asks a skill for safety advice, and for a pro video if one turns up
+  ---
+  duration_ms: 12.962282
+  type: 'test'
+  ...
+# Subtest: teach refuses a lesson without saved research
+ok 398 - teach refuses a lesson without saved research
+  ---
+  duration_ms: 15.470715
+  type: 'test'
+  ...
+# Subtest: a call that is too large is answered with how large one may be and what to do, and the next one is taken
+ok 399 - a call that is too large is answered with how large one may be and what to do, and the next one is taken
+  ---
+  duration_ms: 474.924525
+  type: 'test'
+  ...
+# Subtest: research is refused with every problem listed
+ok 400 - research is refused with every problem listed
+  ---
+  duration_ms: 4.62298
+  type: 'test'
+  ...
+# Subtest: balisong: research, then a lesson built from it, written to a private file
+ok 401 - balisong: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 151.770022
+  type: 'test'
+  ...
+# Subtest: quicksort: research, then a lesson built from it, written to a private file
+ok 402 - quicksort: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 61.261171
+  type: 'test'
+  ...
+# Subtest: python: research, then a lesson built from it, written to a private file
+ok 403 - python: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 123.493933
+  type: 'test'
+  ...
+# Subtest: teach names the questions with no "because" and the blocks with no title, one line each
+ok 404 - teach names the questions with no "because" and the blocks with no title, one line each
+  ---
+  duration_ms: 47.075357
+  type: 'test'
+  ...
+# Subtest: the teach tool asks for lessons that teach
+ok 405 - the teach tool asks for lessons that teach
+  ---
+  duration_ms: 19.493376
+  type: 'test'
+  ...
+# Subtest: every kind of question and problem takes an "again", and is told what goes in it
+ok 406 - every kind of question and problem takes an "again", and is told what goes in it
+  ---
+  duration_ms: 9.323456
+  type: 'test'
+  ...
+# Subtest: practice sets new problems from saved research, and refuses copies of its examples
+ok 407 - practice sets new problems from saved research, and refuses copies of its examples
+  ---
+  duration_ms: 51.025608
+  type: 'test'
+  ...
+# Subtest: a lesson breaking the rules is refused with every problem listed
+ok 408 - a lesson breaking the rules is refused with every problem listed
+  ---
+  duration_ms: 8.48922
+  type: 'test'
+  ...
+# Subtest: the instructions ask for a word to the student before the search, right after the order of the tools
+ok 409 - the instructions ask for a word to the student before the search, right after the order of the tools
+  ---
+  duration_ms: 1.090802
+  type: 'test'
+  ...
+# Subtest: the learn prompt has it as a step between the plan and the search
+ok 410 - the learn prompt has it as a step between the plan and the search
+  ---
+  duration_ms: 3.356032
+  type: 'test'
+  ...
+# Subtest: the plan for a skill: a word to the student first, what is needed, what is extra, and when to stop
+ok 411 - the plan for a skill: a word to the student first, what is needed, what is extra, and when to stop
+  ---
+  duration_ms: 4.121887
+  type: 'test'
+  ...
+# Subtest: the plan for an algorithm: a word to the student first, what is needed, what is extra, and when to stop
+ok 412 - the plan for an algorithm: a word to the student first, what is needed, what is extra, and when to stop
+  ---
+  duration_ms: 0.983433
+  type: 'test'
+  ...
+# Subtest: the plan for a concept: a word to the student first, what is needed, what is extra, and when to stop
+ok 413 - the plan for a concept: a word to the student first, what is needed, what is extra, and when to stop
+  ---
+  duration_ms: 0.670682
+  type: 'test'
+  ...
+# Subtest: a skill’s plan asks what a beginner needs to know it came out right, and for a video’s times only as they are given
+ok 414 - a skill’s plan asks what a beginner needs to know it came out right, and for a video’s times only as they are given
+  ---
+  duration_ms: 0.726512
+  type: 'test'
+  ...
+# Subtest: an algorithm’s plan asks for its pseudocode, what it costs, and where it is used
+ok 415 - an algorithm’s plan asks for its pseudocode, what it costs, and where it is used
+  ---
+  duration_ms: 0.846348
+  type: 'test'
+  ...
+# Subtest: a concept’s plan asks what it is and how its parts relate, and for small programs when the topic is code
+ok 416 - a concept’s plan asks what it is and how its parts relate, and for small programs when the topic is code
+  ---
+  duration_ms: 0.811239
+  type: 'test'
+  ...
+# Subtest: research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many
+ok 417 - research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many
+  ---
+  duration_ms: 8.917755
+  type: 'test'
+  ...
+# Subtest: research on a skill with no video is saved; with no safety advice it is still refused
+ok 418 - research on a skill with no video is saved; with no safety advice it is still refused
+  ---
+  duration_ms: 84.017304
+  type: 'test'
+  ...
+# Subtest: a reference a skill does give still needs a video and its times
+ok 419 - a reference a skill does give still needs a video and its times
+  ---
+  duration_ms: 1.170879
+  type: 'test'
+  ...
+# Subtest: the tools say a video is optional and safety advice is not, in the words of the plan
+ok 420 - the tools say a video is optional and safety advice is not, in the words of the plan
+  ---
+  duration_ms: 67.650378
+  type: 'test'
+  ...
+# Subtest: save_research states every length and count it checks, and checks what it states: research from the web
+ok 421 - save_research states every length and count it checks, and checks what it states: research from the web
+  ---
+  duration_ms: 19.513144
+  type: 'test'
+  ...
+# Subtest: save_research states every length and count it checks, and checks what it states: research from their notes
+ok 422 - save_research states every length and count it checks, and checks what it states: research from their notes
+  ---
+  duration_ms: 18.489753
+  type: 'test'
+  ...
+# Subtest: the reply to save_research names each saved mistake on a line of its own, to be dealt with once
+ok 423 - the reply to save_research names each saved mistake on a line of its own, to be dealt with once
+  ---
+  duration_ms: 1.374386
+  type: 'test'
+  ...
+# Subtest: the reply says what to say first, and that the safety lines are on the first card already
+ok 424 - the reply says what to say first, and that the safety lines are on the first card already
+  ---
+  duration_ms: 4.423722
+  type: 'test'
+  ...
+# Subtest: for a skill the reply puts steps with tries first, a rig only for stiff parts, and footage only with a video to compare
+ok 425 - for a skill the reply puts steps with tries first, a rig only for stiff parts, and footage only with a video to compare
+  ---
+  duration_ms: 3.535572
+  type: 'test'
+  ...
+# Subtest: a rig is what the reply says: a key turns in its lock, and a bolt can’t slide
+ok 426 - a rig is what the reply says: a key turns in its lock, and a bolt can’t slide
+  ---
+  duration_ms: 4.883355
+  type: 'test'
+  ...
+# Subtest: the page gets the sources the lesson cites, with their ids and in their order, and those of a skill’s references and safety lines
+ok 427 - the page gets the sources the lesson cites, with their ids and in their order, and those of a skill’s references and safety lines
+  ---
+  duration_ms: 45.300578
+  type: 'test'
+  ...
+# Subtest: a lesson with nothing to cite lists what it was made from: all the sources
+ok 428 - a lesson with nothing to cite lists what it was made from: all the sources
+  ---
+  duration_ms: 13.354102
+  type: 'test'
+  ...
+# Subtest: a second local server teaches and sets practice from research the first one saved
+ok 429 - a second local server teaches and sets practice from research the first one saved
+  ---
+  duration_ms: 1006.674081
+  type: 'test'
+  ...
+# Subtest: with no LEARN_DATA_DIR it is kept in the user’s own data folder
+ok 430 - with no LEARN_DATA_DIR it is kept in the user’s own data folder
+  ---
+  duration_ms: 465.386206
+  type: 'test'
+  ...
+# Subtest: the user’s own data folder on each system, and none where it can’t be told
+ok 431 - the user’s own data folder on each system, and none where it can’t be told
+  ---
+  duration_ms: 0.547245
+  type: 'test'
+  ...
+# Subtest: on start, briefs older than 30 days go; newer ones, and files of any other name, stay
+ok 432 - on start, briefs older than 30 days go; newer ones, and files of any other name, stay
+  ---
+  duration_ms: 965.59432
+  type: 'test'
+  ...
+# Subtest: a hosted server with a folder does the same, by the days it keeps research
+ok 433 - a hosted server with a folder does the same, by the days it keeps research
+  ---
+  duration_ms: 60.084395
+  type: 'test'
+  ...
+# Subtest: a data folder that can’t be made or written: research goes to the private temporary one, and the server works
+ok 434 - a data folder that can’t be made or written: research goes to the private temporary one, and the server works
+  ---
+  duration_ms: 1751.556365
+  type: 'test'
+  ...
+# Subtest: every kind of block takes a summary: the server passes it, and the page reads it as it is
+ok 435 - every kind of block takes a summary: the server passes it, and the page reads it as it is
+  ---
+  duration_ms: 86.482958
+  type: 'test'
+  ...
+# Subtest: a lesson with no summaries is taken as before, with nothing said about them
+ok 436 - a lesson with no summaries is taken as before, with nothing said about them
+  ---
+  duration_ms: 11.032114
+  type: 'test'
+  ...
+# Subtest: a summary that is a number is refused by the server, and dropped by the page, which keeps the block
+ok 437 - a summary that is a number is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 11.978949
+  type: 'test'
+  ...
+# Subtest: a summary that is a list is refused by the server, and dropped by the page, which keeps the block
+ok 438 - a summary that is a list is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 18.935819
+  type: 'test'
+  ...
+# Subtest: a summary that is empty is refused by the server, and dropped by the page, which keeps the block
+ok 439 - a summary that is empty is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 7.121659
+  type: 'test'
+  ...
+# Subtest: a summary that is too long is refused by the server, and dropped by the page, which keeps the block
+ok 440 - a summary that is too long is refused by the server, and dropped by the page, which keeps the block
+  ---
+  duration_ms: 18.605755
+  type: 'test'
+  ...
+# Subtest: the schema takes text only
+ok 441 - the schema takes text only
+  ---
+  duration_ms: 1.665657
+  type: 'test'
+  ...
+# Subtest: a block with a problem of its own is still left out, whatever its summary says
+ok 442 - a block with a problem of its own is still left out, whatever its summary says
+  ---
+  duration_ms: 8.280745
+  type: 'test'
+  ...
+# Subtest: the examples give every block a summary: one line, about 80 characters at most, that is not its title again
+ok 443 - the examples give every block a summary: one line, about 80 characters at most, that is not its title again
+  ---
+  duration_ms: 0.549985
+  type: 'test'
+  ...
+# Subtest: teach asks for a summary on every block, and its schema has one on every kind
+ok 444 - teach asks for a summary on every block, and its schema has one on every kind
+  ---
+  duration_ms: 41.216374
+  type: 'test'
+  ...
+# Subtest: teach takes a lesson with summaries and refuses one whose summary is too long, naming it
+ok 445 - teach takes a lesson with summaries and refuses one whose summary is too long, naming it
+  ---
+  duration_ms: 122.166103
+  type: 'test'
+  ...
+# Subtest: the reckoning is near a slow walk through the lesson
+ok 446 - the reckoning is near a slow walk through the lesson
+  ---
+  duration_ms: 3.579791
+  type: 'test'
+  ...
+# Subtest: words count, wherever the student reads them, and a new case for the review counts in part
+ok 447 - words count, wherever the student reads them, and a new case for the review counts in part
+  ---
+  duration_ms: 1.143973
+  type: 'test'
+  ...
+# Subtest: a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it
+ok 448 - a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it
+  ---
+  duration_ms: 4.07016
+  type: 'test'
+  ...
+# Subtest: the time is said in steps that grow, never more than a tenth too short
+ok 449 - the time is said in steps that grow, never more than a tenth too short
+  ---
+  duration_ms: 0.65775
+  type: 'test'
+  ...
+# Subtest: teach says when a lesson takes longer than about ten minutes, or than the student has, and where the time goes
+ok 450 - teach says when a lesson takes longer than about ten minutes, or than the student has, and where the time goes
+  ---
+  duration_ms: 137.310623
+  type: 'test'
+  ...
+# Subtest: research_plan passes the few minutes a student has on to save_research, which takes a whole number of them
+ok 451 - research_plan passes the few minutes a student has on to save_research, which takes a whole number of them
+  ---
+  duration_ms: 4.122644
+  type: 'test'
+  ...
+# Subtest: a steps block may ask for tries: how many times, how many should work, and what counts
+ok 452 - a steps block may ask for tries: how many times, how many should work, and what counts
+  ---
+  duration_ms: 8.855298
+  type: 'test'
+  ...
+# Subtest: tries: not an object is refused by the server, and dropped by the page with the steps kept
+ok 453 - tries: not an object is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 2.171799
+  type: 'test'
+  ...
+# Subtest: tries: no count is refused by the server, and dropped by the page with the steps kept
+ok 454 - tries: no count is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 1.237039
+  type: 'test'
+  ...
+# Subtest: tries: one try is refused by the server, and dropped by the page with the steps kept
+ok 455 - tries: one try is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 2.753773
+  type: 'test'
+  ...
+# Subtest: tries: a fraction is refused by the server, and dropped by the page with the steps kept
+ok 456 - tries: a fraction is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 1.879528
+  type: 'test'
+  ...
+# Subtest: tries: more to land than to do is refused by the server, and dropped by the page with the steps kept
+ok 457 - tries: more to land than to do is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 1.261408
+  type: 'test'
+  ...
+# Subtest: tries: an empty what is refused by the server, and dropped by the page with the steps kept
+ok 458 - tries: an empty what is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 1.039788
+  type: 'test'
+  ...
+# Subtest: tries: a field it does not take is refused by the server, and dropped by the page with the steps kept
+ok 459 - tries: a field it does not take is refused by the server, and dropped by the page with the steps kept
+  ---
+  duration_ms: 1.442871
+  type: 'test'
+  ...
+# Subtest: a steps block with a problem of its own is still left out, tries or not
+ok 460 - a steps block with a problem of its own is still left out, tries or not
+  ---
+  duration_ms: 1.587717
+  type: 'test'
+  ...
+1..460
+# tests 460
+# suites 0
+# pass 459
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 70720.86583
+
+real	1m10.762s
+user	1m59.571s
+sys	0m4.278s

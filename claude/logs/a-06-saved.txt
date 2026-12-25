@@ -1,0 +1,13 @@
+{"n":6,"at":"2026-12-25T16:02:54.693Z","ms":9,"method":"tools/call","name":"save_research","tag":"a","wrote":3833,"read":1339,"structured":41,"meta":0,"isError":false,"thrown":false}
+Research saved as r-57e7843a1508cc790f125fee: "How a zipper works" (concept), 5 sources, 8 facts, 3 misconceptions, 1 source exercises.
+Next: call teach with research "r-57e7843a1508cc790f125fee" and a lesson built from it. Suggested blocks for a concept:
+- a diagram or a cycle, compare, flashcards
+- a quiz on the misconceptions and practice problems that are not the sources' exercises
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- The slider holds the zipper closed. In fact the teeth hold each other once the slider has passed; the slider only locks and unlocks them.
+- When a zipper splits open behind the slider, the teeth are worn. More often the slider has spread and no longer presses the teeth together.
+- The teeth of the two rows stand opposite each other. In fact the rows are offset by half a step, or they could not mesh.
+structuredContent keys: research letters 41

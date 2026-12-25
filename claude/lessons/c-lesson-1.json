@@ -1,0 +1,323 @@
+{
+ "research": "r-ef2ce2bfd906b3eb6ab37e90",
+ "lesson": {
+  "topic": "What a p-value is",
+  "level": "beginner",
+  "goal": "Say in your own words what a p-value tells you, and what it does not.",
+  "keyPoints": [
+   "A p-value says how often chance alone would give a result at least this far out.",
+   "It is worked out as if nothing special were going on. So it does not say how likely that is.",
+   "A small p-value does not mean a big effect."
+  ],
+  "blocks": [
+   {
+    "type": "quiz",
+    "id": "guess",
+    "title": "Nine heads in ten flips",
+    "summary": "Guess first: how rare is that?",
+    "sources": [
+     2,
+     3
+    ],
+    "questions": [
+     {
+      "kind": "predict",
+      "q": "A friend flips a coin 10 times and gets 9 heads. How often does a fair coin give 9 or more heads in 10 flips?",
+      "options": [
+       "About 1 time in 10",
+       "About 1 time in 100",
+       "About 1 time in 1,000"
+      ],
+      "answer": 1,
+      "why": [
+       "Even 8 or more heads come less often than that.",
+       null,
+       "That is about how often all 10 are heads."
+      ],
+      "because": "Ten flips can fall in 1,024 ways. Only 11 of them have 9 or 10 heads, and that is about 1 in 100.",
+      "hint": "All ten heads come once in 1,024 tries. Nine heads can come about in ten ways: the one tail can be any of the flips."
+     }
+    ]
+   },
+   {
+    "type": "diagram",
+    "id": "runs",
+    "title": "What a fair coin does by chance",
+    "summary": "See where nine heads would lie",
+    "view": [
+     200,
+     118
+    ],
+    "sources": [
+     1,
+     3
+    ],
+    "text": "Say the coin is fair. Flip it 10 times, count the heads, and start again, many times over. Most runs end near 5 heads. The dark bars are the runs at least as far out as 9 heads: about 1 in 100, or 0.01. Books call this share the p-value. It starts from a fair coin. So it can not tell you how likely it is that the coin is fair.",
+    "shapes": [
+     {
+      "kind": "rect",
+      "id": "heads-0",
+      "at": [
+       8,
+       95
+      ],
+      "size": [
+       14,
+       1
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-1",
+      "at": [
+       25,
+       92.8
+      ],
+      "size": [
+       14,
+       3.2
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-2",
+      "at": [
+       42,
+       81.7
+      ],
+      "size": [
+       14,
+       14.3
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-3",
+      "at": [
+       59,
+       57.9
+      ],
+      "size": [
+       14,
+       38.1
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-4",
+      "at": [
+       76,
+       29.3
+      ],
+      "size": [
+       14,
+       66.7
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-5",
+      "at": [
+       93,
+       16
+      ],
+      "size": [
+       14,
+       80
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-6",
+      "at": [
+       110,
+       29.3
+      ],
+      "size": [
+       14,
+       66.7
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-7",
+      "at": [
+       127,
+       57.9
+      ],
+      "size": [
+       14,
+       38.1
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-8",
+      "at": [
+       144,
+       81.7
+      ],
+      "size": [
+       14,
+       14.3
+      ],
+      "style": "shaded"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-9",
+      "at": [
+       161,
+       92.8
+      ],
+      "size": [
+       14,
+       3.2
+      ],
+      "style": "filled"
+     },
+     {
+      "kind": "rect",
+      "id": "heads-10",
+      "at": [
+       178,
+       95
+      ],
+      "size": [
+       14,
+       1
+      ],
+      "style": "filled"
+     },
+     {
+      "kind": "path",
+      "id": "floor",
+      "points": [
+       [
+        4,
+        96
+       ],
+       [
+        196,
+        96
+       ]
+      ]
+     }
+    ],
+    "labels": [
+     {
+      "on": "heads-0",
+      "text": "0",
+      "side": "below"
+     },
+     {
+      "on": "heads-1",
+      "text": "1",
+      "side": "below"
+     },
+     {
+      "on": "heads-2",
+      "text": "2",
+      "side": "below"
+     },
+     {
+      "on": "heads-3",
+      "text": "3",
+      "side": "below"
+     },
+     {
+      "on": "heads-4",
+      "text": "4",
+      "side": "below"
+     },
+     {
+      "on": "heads-5",
+      "text": "5",
+      "side": "below"
+     },
+     {
+      "on": "heads-6",
+      "text": "6",
+      "side": "below"
+     },
+     {
+      "on": "heads-7",
+      "text": "7",
+      "side": "below"
+     },
+     {
+      "on": "heads-8",
+      "text": "8",
+      "side": "below"
+     },
+     {
+      "on": "heads-9",
+      "text": "9",
+      "side": "below"
+     },
+     {
+      "on": "heads-10",
+      "text": "10",
+      "side": "below"
+     }
+    ],
+    "ask": [
+     "Why do some people also count the runs with 0 or 1 heads?",
+     "Where does the line at 0.05 come from?"
+    ]
+   },
+   {
+    "type": "quiz",
+    "id": "new-case",
+    "title": "A plant food with p = 0.03",
+    "summary": "Say what the number means",
+    "sources": [
+     1,
+     2
+    ],
+    "questions": [
+     {
+      "kind": "choice",
+      "q": "Plants with a new food grew taller than plants without it, with p = 0.03. Which sentence is right?",
+      "options": [
+       "The chance that the food does nothing is 3 in 100.",
+       "The food has a big effect, because 0.03 is a small number.",
+       "If the food did nothing, a gap this big would come up 3 times in 100."
+      ],
+      "answer": 2,
+      "why": [
+       "The number is worked out as if the food did nothing. Can it then say how likely that is?",
+       "A tiny gap can give a small p-value too, when there are very many plants.",
+       null
+      ],
+      "because": "A p-value starts from \"nothing special is going on\" and says how often chance alone gives a result at least this far out.",
+      "hint": "What was supposed about the coin before the share was counted?",
+      "again": {
+       "q": "Runners with a new shoe were faster than runners without it, with p = 0.40. Which sentence is right?",
+       "options": [
+        "If the shoe did nothing, a gap this big would come up 40 times in 100.",
+        "The chance that the shoe does nothing is 40 in 100.",
+        "The shoe does nothing, because 0.40 is a big number."
+       ],
+       "answer": 0,
+       "why": [
+        null,
+        "The number is worked out as if the shoe did nothing. Can it then say how likely that is?",
+        "Chance could have made this gap. That does not show that the shoe did not."
+       ],
+       "because": "A big p-value says that chance alone often gives a gap like this. It does not prove that nothing is there."
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

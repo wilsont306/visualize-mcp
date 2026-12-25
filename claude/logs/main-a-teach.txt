@@ -1,0 +1,9 @@
+{"n":7,"at":"2026-12-25T16:25:43.843Z","ms":247,"method":"tools/call","name":"teach","tag":"a","wrote":11223,"read":1261,"structured":13184,"meta":0,"isError":false,"thrown":false}
+Lesson: How a zipper works (from research r-9a9b8b7111e3439ffde9f2d3)
+File: /tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/main/learn-mcp-WQCB7B/lesson-8b43eb4b-f4a5-4ba3-9267-083101da400f.html
+Blocks: quiz "guess", diagram "teeth", rig "slider-3d", steps "up-down", quiz "check", diagram "worn", practice "goal"
+Photos from Wikimedia Commons: "Cursore zip con sicura.jpg".
+The page marks 2 quiz questions and 1 practice problems by itself. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture: when they ask for help, ask what they think or give one hint first, and give the full answer only after they have tried. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.
+structuredContent keys: brief, lesson, media letters 13184

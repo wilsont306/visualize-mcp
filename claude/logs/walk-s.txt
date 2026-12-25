@@ -1,0 +1,87 @@
+PIC scene/00-opening.png
+--- reads:
+3
+Look inside the slider
+
+You pull 
+Slider
+ down. What happens to the closed teeth below it?
+
+A half-closed zipper, seen from the front. The front of the slider is cut away.
+
+1
+They stay closed, because the teeth hold each other
+2
+Wedge
+ tips them apart, one after the other
+3
+They all come apart at the same moment
+Show me
+Pick an answer first
+Check in 3D
+PIC scene/01-flat.png
+BUTTONS ["Show me","Check in 3D"]
+--- reads:
+3
+Look inside the slider
+
+You pull Slider down. What happens to the closed teeth below it?
+
+Slider
+Left tooth
+Wedge
+Right tooth
+Textbook
+3D
+
+A half-closed zipper, seen from the front. The front of the slider is cut away. The cloth and the pull tab are left out. Real teeth are much smaller. Press a part to go nearer.
+
+1
+They stay closed, because the teeth hold each other
+Pull the slider down
+PIC scene/02-answered.png
+BUTTONS ["Slider","Left tooth","Wedge","Right tooth","Pull the slider down"]
+JS [
+ "DIV.scene ",
+ "DIV.scene-world ",
+ "svg.scene-ground ",
+ "path. ",
+ "rect. ",
+ "DIV.scene-drawn ",
+ "CANVAS. ",
+ "CANVAS. ",
+ "CANVAS. ",
+ "svg.scene-prints ",
+ "svg.scene-prints ",
+ "svg. ",
+ "CANVAS.scene-veil ",
+ "svg.scene-marks ",
+ "g.mark ",
+ "g. ",
+ "path.under ",
+ "path.lead ",
+ "circle.tip ",
+ "g.mark ",
+ "g. ",
+ "path.under ",
+ "path.lead ",
+ "circle.tip ",
+ "g.mark ",
+ "g. ",
+ "path.under ",
+ "path.lead ",
+ "circle.tip ",
+ "g.mark ",
+ "g. ",
+ "path.under ",
+ "path.lead ",
+ "circle.tip ",
+ "DIV.scene-names ",
+ "BUTTON.scene-name left Slider",
+ "BUTTON.scene-name left Left tooth",
+ "BUTTON.scene-name Wedge",
+ "BUTTON.scene-name Right tooth",
+ "DIV.seg-group scene-sides "
+]
+errors []
+exit 0

@@ -1,0 +1,1 @@
+[learn-mcp] serving http://127.0.0.1:3921/mcp

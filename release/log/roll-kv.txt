@@ -1,0 +1,8 @@
+0.5.0 keeps: ok Research saved as r-5b4ab5cdd45c267271f38e34: "Quicksort" (algorithm), 4 sources, 4 facts, 2 misconceptions. Next: call teach with research "r-5b4ab5cdd45c267271f38e34" a
+new: a lesson on 0.5.0's research: ok Lesson: Quicksort, with a last-item pivot (from research r-5b4ab5cdd45c267271f38e34) Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+new keeps photosynthesis-notes: ok Research saved as r-27f67612db0ea3bc286665e9: "Photosynthesis: the two stages" (concept), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercis
+new keeps balisong-y2k: ok Research saved as r-47dce44b8c190b819588f052: "Balisong: the Y2K rollover" (skill), 6 sources, 5 facts, 2 misconceptions, 2 pro footage references. Next: call teach with 
+0.5.0 put back: a lesson on its own research: ok Lesson: Quicksort, with a last-item pivot (from research r-5b4ab5cdd45c267271f38e34) Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+0.5.0 put back: its own lesson on the new one's research: ok Lesson: Balisong: the Y2K rollover (from research r-47dce44b8c190b819588f052) Blocks: note "intro", diagram "parts", rig "move", steps "how", footage "you-vs-pro", quiz "
+0.5.0 put back: practice on the student's notes kept by the new one: ok Lesson: Practice: Photosynthesis: the two stages (from research r-27f67612db0ea3bc286665e9) Blocks: practice "practice" No photos. A photo of the goal, and of the steps a
+0.5.0 put back: the new format's lesson: REFUSED Input validation error: Invalid arguments for tool teach: lesson.blocks.0: Unrecognized keys: "summary", "ask", lesson.blocks.1: Unrecognized key: "summary", lesson.block

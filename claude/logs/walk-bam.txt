@@ -1,0 +1,18 @@
+--- reads:
+LOOK
+· 2 of 3
+Ask
+Rainy days in four months
+Jan
+Apr
+Jul
+Oct
+Rainy days in one town. January has 19, April 14, July 1 and October 16.
+
+Source [1]
+
+Continue
+↵
+PIC late/bars-050.png
+errors []
+exit 0

@@ -1,0 +1,511 @@
+TAP version 13
+# Subtest: on a phone, dark: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+ok 1 - on a phone, dark: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+  ---
+  duration_ms: 3936.377005
+  type: 'test'
+  ...
+# Subtest: on a phone, light: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+ok 2 - on a phone, light: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+  ---
+  duration_ms: 3427.460138
+  type: 'test'
+  ...
+# Subtest: in the chat, dark: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+ok 3 - in the chat, dark: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+  ---
+  duration_ms: 2317.446992
+  type: 'test'
+  ...
+# Subtest: in the chat, light: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+ok 4 - in the chat, light: a likely wrong answer gets the reason written for it, in practice and when it comes back, and the recap has the lesson’s own key points
+  ---
+  duration_ms: 2387.11443
+  type: 'test'
+  ...
+# Subtest: on a phone, dark: a dashed line is drawn in dashes
+ok 5 - on a phone, dark: a dashed line is drawn in dashes
+  ---
+  duration_ms: 713.640019
+  type: 'test'
+  ...
+# Subtest: on a phone, light: a dashed line is drawn in dashes
+ok 6 - on a phone, light: a dashed line is drawn in dashes
+  ---
+  duration_ms: 800.114265
+  type: 'test'
+  ...
+# Subtest: in the chat, dark: a dashed line is drawn in dashes
+ok 7 - in the chat, dark: a dashed line is drawn in dashes
+  ---
+  duration_ms: 861.291115
+  type: 'test'
+  ...
+# Subtest: in the chat, light: a dashed line is drawn in dashes
+ok 8 - in the chat, light: a dashed line is drawn in dashes
+  ---
+  duration_ms: 892.637739
+  type: 'test'
+  ...
+# Subtest: on a phone, dark: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+ok 9 - on a phone, dark: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+  ---
+  duration_ms: 1069.809613
+  type: 'test'
+  ...
+# Subtest: on a phone, light: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+ok 10 - on a phone, light: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+  ---
+  duration_ms: 1073.902924
+  type: 'test'
+  ...
+# Subtest: in the chat, dark: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+ok 11 - in the chat, dark: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+  ---
+  duration_ms: 1152.549493
+  type: 'test'
+  ...
+# Subtest: in the chat, light: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+ok 12 - in the chat, light: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from its ground in the key
+  ---
+  duration_ms: 1051.972462
+  type: 'test'
+  ...
+# Subtest: at 390px, dark: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out
+ok 13 - at 390px, dark: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out
+  ---
+  duration_ms: 11568.937382
+  type: 'test'
+  ...
+# Subtest: at 717px, light: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out
+ok 14 - at 717px, light: code in backticks shows as code in every text of a lesson, and no backtick shows, or is read out
+  ---
+  duration_ms: 14844.567884
+  type: 'test'
+  ...
+# Subtest: at 390px, dark: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written
+ok 15 - at 390px, dark: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written
+  ---
+  duration_ms: 14738.263284
+  type: 'test'
+  ...
+# Subtest: at 717px, light: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written
+ok 16 - at 717px, light: a lesson in a right-to-left script reads from the right, each paragraph from its right end, each full stop where its sentence ends, and its code as it was written
+  ---
+  duration_ms: 13250.264013
+  type: 'test'
+  ...
+# Subtest: at 390px, in the chat, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and Contents
+ok 17 - at 390px, in the chat, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and Contents
+  ---
+  duration_ms: 3646.760963
+  type: 'test'
+  ...
+# Subtest: at 390px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and Contents
+ok 18 - at 390px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and Contents
+  ---
+  duration_ms: 2134.183311
+  type: 'test'
+  ...
+# Subtest: at 620px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+ok 19 - at 620px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+  ---
+  duration_ms: 2068.27491
+  type: 'test'
+  ...
+# Subtest: at 717px, in the chat, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+ok 20 - at 717px, in the chat, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+  ---
+  duration_ms: 2536.787645
+  type: 'test'
+  ...
+# Subtest: at 1280px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+ok 21 - at 1280px, in the panel or full screen, the head, the steps down the side and the card keep their places from the opening card to the recap, through Settings and the names of the steps
+  ---
+  duration_ms: 1971.008409
+  type: 'test'
+  ...
+# Subtest: with 5, 12 and 20 steps at 390px, in the chat, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+ok 22 - with 5, 12 and 20 steps at 390px, in the chat, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+  ---
+  duration_ms: 6947.107228
+  type: 'test'
+  ...
+# Subtest: with 5, 12 and 20 steps at 620px, in the panel or full screen, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+ok 23 - with 5, 12 and 20 steps at 620px, in the panel or full screen, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+  ---
+  duration_ms: 5207.570514
+  type: 'test'
+  ...
+# Subtest: with 5, 12 and 20 steps at 717px, in the chat, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+ok 24 - with 5, 12 and 20 steps at 717px, in the chat, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+  ---
+  duration_ms: 5738.947346
+  type: 'test'
+  ...
+# Subtest: with 5, 12 and 20 steps at 1280px, in the panel or full screen, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+ok 25 - with 5, 12 and 20 steps at 1280px, in the panel or full screen, nothing lies over the card but the names of the steps, while they are out, and nothing scrolls in a box: the steps with no room are counted
+  ---
+  duration_ms: 5920.578656
+  type: 'test'
+  ...
+# Subtest: a code box with a line too long for it gets no bar at its side as the frame passes 550px: in the chat, which makes it as tall as the card, and in a panel’s window made lower and taller again
+ok 26 - a code box with a line too long for it gets no bar at its side as the frame passes 550px: in the chat, which makes it as tall as the card, and in a panel’s window made lower and taller again
+  ---
+  duration_ms: 8571.065251
+  type: 'test'
+  ...
+# Subtest: in a frame of 620 by 900, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+ok 27 - in a frame of 620 by 900, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+  ---
+  duration_ms: 8541.052901
+  type: 'test'
+  ...
+# Subtest: in a frame of 420 by 700, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+ok 28 - in a frame of 420 by 700, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+  ---
+  duration_ms: 6552.369919
+  type: 'test'
+  ...
+# Subtest: in a frame of 1280 by 800, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+ok 29 - in a frame of 1280 by 800, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+  ---
+  duration_ms: 5984.597577
+  type: 'test'
+  ...
+# Subtest: in a frame of 620 by 700 with Claude's message box over its last 96px, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+ok 30 - in a frame of 620 by 700 with Claude's message box over its last 96px, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+  ---
+  duration_ms: 6744.158565
+  type: 'test'
+  ...
+# Subtest: in a frame of 390 by 844 with Claude's message box over its last 120px, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+ok 31 - in a frame of 390 by 844 with Claude's message box over its last 120px, the main button of every step is in view as the step opens, and so is Settings', and Contents' on a phone
+  ---
+  duration_ms: 5367.384708
+  type: 'test'
+  ...
+# Subtest: the foot stays at the end of the view while its card goes on, on a ground that hides what goes under it, and comes to rest at the card’s end; in the chat nothing stays
+ok 32 - the foot stays at the end of the view while its card goes on, on a ground that hides what goes under it, and comes to rest at the card’s end; in the chat nothing stays
+  ---
+  duration_ms: 1155.250581
+  type: 'test'
+  ...
+# Subtest: Ask is in reach on every card of the whole lesson: the head stays in view over them, and its list opens on the card they read
+ok 33 - Ask is in reach on every card of the whole lesson: the head stays in view over them, and its list opens on the card they read
+  ---
+  duration_ms: 3839.046944
+  type: 'test'
+  ...
+# Subtest: the head that stays is one plain ground in every style: the title and the tools have none of their own on it
+ok 34 - the head that stays is one plain ground in every style: the title and the tools have none of their own on it
+  ---
+  duration_ms: 3236.125044
+  type: 'test'
+  ...
+# Subtest: gone through by Tab and back by Shift+Tab, the whole lesson at 620 by 700 shows each thing to press whole, under the head that sticks there
+ok 35 - gone through by Tab and back by Shift+Tab, the whole lesson at 620 by 700 shows each thing to press whole, under the head that sticks there
+  ---
+  duration_ms: 9293.963583
+  type: 'test'
+  ...
+# Subtest: gone through by Tab and back by Shift+Tab, the whole lesson at 1280 by 800 shows each thing to press whole, under the head that sticks there
+ok 36 - gone through by Tab and back by Shift+Tab, the whole lesson at 1280 by 800 shows each thing to press whole, under the head that sticks there
+  ---
+  duration_ms: 9094.145487
+  type: 'test'
+  ...
+# Subtest: gone through by Tab and back by Shift+Tab, the whole lesson at 420 by 700, over Claude’s message box, shows each thing to press whole, under the head that sticks there
+ok 37 - gone through by Tab and back by Shift+Tab, the whole lesson at 420 by 700, over Claude’s message box, shows each thing to press whole, under the head that sticks there
+  ---
+  duration_ms: 8882.842372
+  type: 'test'
+  ...
+# Subtest: on a phone in full screen, over Claude’s message box, the run and the settings gone back through by Shift+Tab, and Contents by the arrows, show each thing to press whole, between the head and the foot
+ok 38 - on a phone in full screen, over Claude’s message box, the run and the settings gone back through by Shift+Tab, and Contents by the arrows, show each thing to press whole, between the head and the foot
+  ---
+  duration_ms: 3174.094658
+  type: 'test'
+  ...
+# Subtest: on a phone in full screen the Next line under the card, gone on to by Tab, shows over Claude’s message box
+ok 39 - on a phone in full screen the Next line under the card, gone on to by Tab, shows over Claude’s message box
+  ---
+  duration_ms: 852.384944
+  type: 'test'
+  ...
+# Subtest: a text box gone back to by Shift+Tab from under the head that sticks, or on to by Tab from behind the foot, shows whole between them
+ok 40 - a text box gone back to by Shift+Tab from under the head that sticks, or on to by Tab from behind the foot, shows whole between them
+  ---
+  duration_ms: 13408.641735
+  type: 'test'
+  ...
+# Subtest: code typed in a box that grows with it stays in view, over the foot and Claude’s message box, and so does the line gone back up to, under the head
+ok 41 - code typed in a box that grows with it stays in view, over the foot and Claude’s message box, and so does the line gone back up to, under the head
+  ---
+  duration_ms: 7698.259288
+  type: 'test'
+  ...
+# Subtest: on a phone in full screen, a text box tapped stays in view, with the main button, as the phone’s keyboard takes half the view, until the student scrolls; tapped again it is back
+ok 42 - on a phone in full screen, a text box tapped stays in view, with the main button, as the phone’s keyboard takes half the view, until the student scrolls; tapped again it is back
+  ---
+  duration_ms: 7606.372349
+  type: 'test'
+  ...
+# Subtest: on a phone in full screen, the box for the count is in view as Try it opens under the 3D model, and stays in view as the phone’s keyboard comes up and a count is typed; with less than 550px of the view clear the model gives it its room
+ok 43 - on a phone in full screen, the box for the count is in view as Try it opens under the 3D model, and stays in view as the phone’s keyboard comes up and a count is typed; with less than 550px of the view clear the model gives it its room
+  ---
+  duration_ms: 17964.366328
+  type: 'test'
+  ...
+# Subtest: a press of the mouse in a text box partly behind the foot leaves the caret where it was pressed, with nothing selected, and then the box is in view whole; in one taller than the view, the line pressed stays where it is
+ok 44 - a press of the mouse in a text box partly behind the foot leaves the caret where it was pressed, with nothing selected, and then the box is in view whole; in one taller than the view, the line pressed stays where it is
+  ---
+  duration_ms: 2735.108515
+  type: 'test'
+  ...
+# Subtest: Settings is a card with a row a setting, the choices on one edge; Enter is Done; Start over asks first, and keeps the answers unless told to clear them
+ok 45 - Settings is a card with a row a setting, the choices on one edge; Enter is Done; Start over asks first, and keeps the answers unless told to clear them
+  ---
+  duration_ms: 6535.906937
+  type: 'test'
+  ...
+# Subtest: each setting’s name stays on one line with Larger text, in every font and style, on phones and in a panel
+ok 46 - each setting’s name stays on one line with Larger text, in every font and style, on phones and in a panel
+  ---
+  duration_ms: 3793.734809
+  type: 'test'
+  ...
+# Subtest: a name in a right-to-left script starts at the right, and one too long for its line loses its end, not its beginning: on the opening card, beside the numbers, in Contents, the head and the Next line
+ok 47 - a name in a right-to-left script starts at the right, and one too long for its line loses its end, not its beginning: on the opening card, beside the numbers, in Contents, the head and the Next line
+  ---
+  duration_ms: 3277.141035
+  type: 'test'
+  ...
+# Subtest: under the pointer each button in the head and beside the card says what it does, a “+N” too, and the lesson’s title, which its line may cut, says it whole, on a phone’s bar too
+ok 48 - under the pointer each button in the head and beside the card says what it does, a “+N” too, and the lesson’s title, which its line may cut, says it whole, on a phone’s bar too
+  ---
+  duration_ms: 2890.57028
+  type: 'test'
+  ...
+# Subtest: the head, the rail, its names, Contents and the track have the system’s sizes, with a mouse and by touch
+ok 49 - the head, the rail, its names, Contents and the track have the system’s sizes, with a mouse and by touch
+  ---
+  duration_ms: 2546.246955
+  type: 'test'
+  ...
+# Subtest: keys-12: in greys and in forced colours the rail, its names, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on
+ok 50 - keys-12: in greys and in forced colours the rail, its names, Contents and the track tell right, missed, not sure, done and not tried apart, and the step they are on
+  ---
+  duration_ms: 13028.846253
+  type: 'test'
+  ...
+# \#seg-track > :not(.more) at 590px, greys, dark: 7% of a mark differs at least
+# \#seg-track > :not(.more) at 590px, forced colours, dark: 9% of a mark differs at least
+# \#seg-track > :not(.more) at 590px, greys, light: 8% of a mark differs at least
+# \#seg-track > :not(.more) at 590px, forced colours, light: 9% of a mark differs at least
+# \#chips .chip at 717px, greys, dark: 6% of a mark differs at least
+# \#chips .chip at 717px, forced colours, dark: 9% of a mark differs at least
+# \#chips .chip at 717px, greys, light: 7% of a mark differs at least
+# \#chips .chip at 717px, forced colours, light: 8% of a mark differs at least
+# \#chips .chip at 1280px, greys, dark: 6% of a mark differs at least
+# \#chips .chip at 1280px, forced colours, dark: 9% of a mark differs at least
+# \#chips .chip at 1280px, greys, light: 7% of a mark differs at least
+# \#chips .chip at 1280px, forced colours, light: 8% of a mark differs at least
+# \#map-list .map-row at 590px, greys, dark: 7% of a mark differs at least
+# \#map-list .map-row at 590px, forced colours, dark: 8% of a mark differs at least
+# \#map-list .map-row at 590px, greys, light: 7% of a mark differs at least
+# \#map-list .map-row at 590px, forced colours, light: 9% of a mark differs at least
+# Subtest: keys-11, wide-7: Ask’s word reads, and each tool’s icon, at rest, under the pointer and while what it opened is open, in every style and mode
+ok 51 - keys-11, wide-7: Ask’s word reads, and each tool’s icon, at rest, under the pointer and while what it opened is open, in every style and mode
+  ---
+  duration_ms: 16950.43574
+  type: 'test'
+  ...
+# Subtest: panel-4: in a panel 700px tall Start is in view on the opening card, with a tall photo and a wide one, from 320 to 700px
+ok 52 - panel-4: in a panel 700px tall Start is in view on the opening card, with a tall photo and a wide one, from 320 to 700px
+  ---
+  duration_ms: 7521.428692
+  type: 'test'
+  ...
+# Subtest: chat-5: on the opening card the list of steps starts under the line that says how many there are, beside a tall photo or a wide one
+ok 53 - chat-5: on the opening card the list of steps starts under the line that says how many there are, beside a tall photo or a wide one
+  ---
+  duration_ms: 3308.317905
+  type: 'test'
+  ...
+# Subtest: wide-2: starting the lesson, and bringing out the names of the steps, move neither the title, the card nor the button that does it, from 600 to 1920px
+ok 54 - wide-2: starting the lesson, and bringing out the names of the steps, move neither the title, the card nor the button that does it, from 600 to 1920px
+  ---
+  duration_ms: 4750.703849
+  type: 'test'
+  ...
+# Subtest: wide-4: a summary takes one line beside the numbers, however long, with the whole of it in the tooltip: ten rows or more show at 1280 by 800
+ok 55 - wide-4: a summary takes one line beside the numbers, however long, with the whole of it in the tooltip: ten rows or more show at 1280 by 800
+  ---
+  duration_ms: 699.759932
+  type: 'test'
+  ...
+# Subtest: keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, and in the opening card’s list, a name has the row to itself, and no word of it is broken, with Larger text at 310px too
+ok 56 - keys-5, phone-10: in a phone’s Contents and in a narrow panel’s, and in the opening card’s list, a name has the row to itself, and no word of it is broken, with Larger text at 310px too
+  ---
+  duration_ms: 5594.216243
+  type: 'test'
+  ...
+# Subtest: phone-7: on a phone everything to press in the head, Contents, Settings and the foot is 44px or more each way, from 320 to 430px
+ok 57 - phone-7: on a phone everything to press in the head, Contents, Settings and the foot is 44px or more each way, from 320 to 430px
+  ---
+  duration_ms: 2275.582579
+  type: 'test'
+  ...
+# Subtest: phone-9: a lesson of 26 steps keeps the track’s marks at their size on a phone, and counts the ones with no room
+ok 58 - phone-9: a lesson of 26 steps keeps the track’s marks at their size on a phone, and counts the ones with no room
+  ---
+  duration_ms: 1513.615333
+  type: 'test'
+  ...
+# Subtest: hidden text in the topic, the goal and a block’s own question reaches no message, copy box or model context
+ok 59 - hidden text in the topic, the goal and a block’s own question reaches no message, copy box or model context
+  ---
+  duration_ms: 2699.002435
+  type: 'test'
+  ...
+# Subtest: Arabic letters shown alone in their joined forms keep their joiners, on the page and in a message
+ok 60 - Arabic letters shown alone in their joined forms keep their joiners, on the page and in a message
+  ---
+  duration_ms: 772.89187
+  type: 'test'
+  ...
+# Subtest: lesson text stays inside the quotes and code fences a message puts round it
+ok 61 - lesson text stays inside the quotes and code fences a message puts round it
+  ---
+  duration_ms: 2386.783606
+  type: 'test'
+  ...
+# Subtest: the recap’s box stops at what it holds and says so, and the message stays one Claude takes
+ok 62 - the recap’s box stops at what it holds and says so, and the message stays one Claude takes
+  ---
+  duration_ms: 897.401791
+  type: 'test'
+  ...
+# Subtest: with Python not loaded, the guess and the code go to Claude whole, in a message Claude takes
+ok 63 - with Python not loaded, the guess and the code go to Claude whole, in a message Claude takes
+  ---
+  duration_ms: 1653.106982
+  type: 'test'
+  ...
+# Subtest: About this view shows a sensible length of what the host sends, so a huge value cannot hold up the page
+ok 64 - About this view shows a sensible length of what the host sends, so a huge value cannot hold up the page
+  ---
+  duration_ms: 965.274553
+  type: 'test'
+  ...
+# Subtest: the practice page works with only what it asks for: nothing fetched, no camera
+ok 65 - the practice page works with only what it asks for: nothing fetched, no camera
+  ---
+  duration_ms: 888.571653
+  type: 'test'
+  ...
+# Subtest: a block named like a part of the page (goal, recap, map, head, lesson, or a review card) shows and is named as any other
+ok 66 - a block named like a part of the page (goal, recap, map, head, lesson, or a review card) shows and is named as any other
+  ---
+  duration_ms: 5977.003451
+  type: 'test'
+  ...
+# Subtest: a lesson taught before keeps its notes’ photos; a note called lesson never shows the goal’s
+ok 67 - a lesson taught before keeps its notes’ photos; a note called lesson never shows the goal’s
+  ---
+  duration_ms: 951.572508
+  type: 'test'
+  ...
+# Subtest: the practice page reads as a set of problems: its subject and how many, no goal, no list of one step, one way in, and Ask fits it
+ok 68 - the practice page reads as a set of problems: its subject and how many, no goal, no list of one step, one way in, and Ask fits it
+  ---
+  duration_ms: 1476.451291
+  type: 'test'
+  ...
+# Subtest: a lesson that starts with a quiz still offers “Test me first”, which skips the steps that teach
+ok 69 - a lesson that starts with a quiz still offers “Test me first”, which skips the steps that teach
+  ---
+  duration_ms: 1201.992801
+  type: 'test'
+  ...
+# Subtest: when Python can't load, a code step says so in one plain line, can try again, and its main button has Claude check the guess
+ok 70 - when Python can't load, a code step says so in one plain line, can try again, and its main button has Claude check the guess
+  ---
+  duration_ms: 2763.56402
+  type: 'test'
+  ...
+# Subtest: code wider than its box shows a fade at the right edge and a note to scroll, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level
+ok 71 - code wider than its box shows a fade at the right edge and a note to scroll, at any width; in a narrow frame code is 15px, as everywhere with a mouse, its line numbers level
+  ---
+  duration_ms: 2042.709802
+  type: 'test'
+  ...
+# Text sizes, Normal → Larger (px): option 17 → 21.25; how sure 14 → 17.5; code 15 → 18.75; code in another language 15 → 18.75; line number 15 → 18.75; guess 15 → 18.75; answer 17 → 21.25; table cell 17 → 21.25; table heading 14 → 17.5; card front 22 → 27.5; card back 17 → 21.25; cycle card 17 → 21.25; chip 14 → 17.5; language tab 14 → 17.5; rows 24,24 → 30,30
+# Subtest: the Larger text setting scales the options, how sure, code with its line numbers, fields, tables and cards, which are the system’s sizes at Normal
+ok 72 - the Larger text setting scales the options, how sure, code with its line numbers, fields, tables and cards, which are the system’s sizes at Normal
+  ---
+  duration_ms: 4063.42688
+  type: 'test'
+  ...
+# Subtest: on a phone a long link or name wraps inside its card, and a compare table still scrolls with its words whole
+ok 73 - on a phone a long link or name wraps inside its card, and a compare table still scrolls with its words whole
+  ---
+  duration_ms: 2503.870999
+  type: 'test'
+  ...
+# Subtest: on a phone diagram labels show at the size of the page’s small text, 14px, with every part in view; in the label quiz the numbers stay the question
+ok 74 - on a phone diagram labels show at the size of the page’s small text, 14px, with every part in view; in the label quiz the numbers stay the question
+  ---
+  duration_ms: 3987.029205
+  type: 'test'
+  ...
+# Subtest: a diagram fits again when the frame changes width, and keeps what it lights up
+ok 75 - a diagram fits again when the frame changes width, and keeps what it lights up
+  ---
+  duration_ms: 1632.323973
+  type: 'test'
+  ...
+# Subtest: page-tests/worker-commons.js
+ok 5 - page-tests/worker-commons.js
+  ---
+  duration_ms: 313.977976
+  type: 'test'
+  ...
+# Subtest: in the Workers runtime the server offers the five tools and the lesson page built ahead of time
+ok 77 - in the Workers runtime the server offers the five tools and the lesson page built ahead of time
+  ---
+  duration_ms: 4454.274096
+  type: 'test'
+  ...
+# Subtest: research saved to KV in one connection is taught from in another; unknown ids are refused
+ok 78 - research saved to KV in one connection is taught from in another; unknown ids are refused
+  ---
+  duration_ms: 336.595664
+  type: 'test'
+  ...
+# Subtest: in the Workers runtime find_photos gives each photo with its picture, or without one that did not come
+ok 79 - in the Workers runtime find_photos gives each photo with its picture, or without one that did not come
+  ---
+  duration_ms: 146.9714
+  type: 'test'
+  ...
+# Subtest: the plain routes work in the Worker too
+ok 80 - the plain routes work in the Worker too
+  ---
+  duration_ms: 49.310593
+  type: 'test'
+  ...
+1..80
+# tests 80
+# suites 0
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 255798.611705
+
+real	7m47.866s
+user	1m46.177s
+sys	0m22.865s

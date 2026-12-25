@@ -1,0 +1,14 @@
+{
+ "args": {
+  "topic": "How a zipper works",
+  "kind": "concept"
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research plan for \"How a zipper works\" (concept). Do this with web search before writing any lesson:\n1. Search the web before writing anything. Use at least 3 sources from at least 2 different websites; prefer primary and expert ones (official docs, textbooks, well-known teachers or practitioners) over content farms.\n2. Note each source with its exact URL and what it contributed. Every fact you keep must cite the sources it came from; drop what you cannot source.\n3. Collect the misconceptions and common mistakes that sources (or forums where learners ask questions) mention.\n4. Collect the exercises or worked examples the sources use, word for word in short. Practice problems are checked against these and must not copy them.\n5. Find the prerequisites: what a learner should already know.\n6. Find photos on Wikimedia Commons (commons.wikimedia.org) that show the goal (what the result looks like done right) and the steps or parts a photo shows best. Note each exact file name, the part after \"File:\". The lesson uses them by name.\n7. Find a clear definition from an authoritative source, and how it is usually explained to beginners (analogies, diagrams).\n8. Find how the parts relate: causes and effects, stages, or a structure that a labelled diagram could show.\n9. Find a few facts that surprise learners, with sources.\n\nThen call save_research with what you found. It needs: 3+ sources (from 2+ websites), 3+ facts and 1+ misconceptions, each citing source ids. Put the sources' own exercises in examples: practice problems will be checked against them.\nDo not invent sources or URLs: cite only pages you actually read in this conversation."
+   }
+  ]
+ }
+}

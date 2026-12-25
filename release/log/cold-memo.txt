@@ -1,0 +1,4 @@
+new quicksort: teach as the first request of a fresh Worker least 89.6, middle 109.6 ms; the second least 13.7, middle 18.4 ms
+new python-basics: teach as the first request of a fresh Worker least 119.9, middle 143.1 ms; the second least 15.6, middle 18.9 ms
+memo quicksort: teach as the first request of a fresh Worker least 92.9, middle 99.3 ms; the second least 9.1, middle 10.6 ms
+memo python-basics: teach as the first request of a fresh Worker least 118.0, middle 141.6 ms; the second least 14.5, middle 18.8 ms

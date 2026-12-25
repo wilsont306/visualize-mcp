@@ -1,0 +1,72 @@
+== new-page_new-balisong-y2k: opens
+   step-goal: Goal Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles. 6 steps · about 20 min · … (595)
+   step-intro: 1 What the Y2K rollover is A wheel turns round an axle that stays still. Here the axle is your thumb, and the wheel is a knife handle. It rolls round … (435)
+   step-parts: 2 The parts of a balisong safe handle (on the back of the blade) bite handle (on the edge side) blade pivots latch Next 3 The rollover, slowly (an ill… (175)
+   step-move: 3 The rollover, slowly (an illustrative model) This step needs more room. Expand bite handle Pose 1 of 5 Drag to turn Closed. You hold the safe handle… (275)
+   step-how: 4 Roll the handle around your thumb safe handle Play the move Speed 1× ½× ¼× On a trainer, start from a basic opening. Tip: Go slowly: a clean, slow r… (399)
+   step-you-vs-pro: 5 Your try beside a pro's This step needs more room. Expand What to look for Thumb: Stays still as the handle goes round it. Fingertips: Stay clear of… (830)
+   step-check: 6 Fingers, order and parts Question 1 of 3 1 You keep getting your fingertip pinched on the catch. What is the likeliest cause? A Your fingertips are … (269)
+   step-recap: Recap Explain it in your own words How would you land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers cle… (343)
+   errors: none | requests: none | sizes 657
+== new-page_new-python-basics: opens
+   step-goal: Goal Predict what short Python with lists prints, and write a loop that adds up a list. 12 steps · about 20 min · beginner 1 Three rules that trip up … (482)
+   step-intro: 1 Three rules that trip up beginners Give a cat a second name, and it is still one cat. Python’s names, called variables, work like that: a second nam… (438)
+   step-indexes: 2 A list and its indexes [0] fig [1] kiwi [2] lime [3] pear [4] or [-1] plum Many lifts start at floor 0, and so does a list. The third item, 'lime' (… (298)
+   step-predict-list: 3 Grow a list, then read its end What does this print? Type the output exactly as you think Python shows it. Python JavaScript Java 1 2 3 Your predict… (292)
+   step-alias: 4 Two names, one list a b = a one list [1, 2] b = a gives the list a second name, like a cat with two names. There is still only one list, so a change… (237)
+   step-predict-copy: 5 Does the copy change? backup is made with a slice. What does the last line print? 1 2 3 4 Your prediction Python didn't load. Claude can check your … (242)
+   step-strlist: 6 Strings can't change, lists can String List Holds characters any values, even other lists Index and slice yes, from 0 yes, from 0 Can change in plac… (377)
+   step-loop: 7 How a for loop runs 1 Take the next item for n in range(2, 5): Python takes the next number and names it n. 2 Run the body The indented lines run on… (350)
+   step-squares: 8 Make range reach 5 Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25. 1 2 Python didn't load. Claude can check your… (224)
+   step-check: 9 Ranges, copies, sort() and / Question 1 of 4 · Predict 1 What does print(len(list(range(4, 9)))) show? A 4 B 5 C 6 D 9 Skip Make a prediction first … (155)
+   step-practice: 10 Indexes, slices and loops by hand Problem 1 of 4 1 total = 0, then for n in range(2, 7): total = total + n. What is total after the loop? Your answ… (184)
+   step-total: 11 Add up a list with a loop Add up the prices with a for loop and print the total. 1 2 3 Python didn't load. Claude can check your answer in the chat… (209)
+   step-cards: 12 Each rule in one line Front What does 9 / 3 give? 8 to go · 0 learnt Sources 1, 2, 3 Skip the cards Show the back
+   step-recap: Recap Explain it in your own words How would you predict what short Python with lists prints, and write a loop that adds up a list? Send to Claude Cla… (370)
+   errors: none | requests: https://cdn.jsdelivr.net/npm/pyodide@314.0.8/pyodide.mjs | sizes 771
+== new-page_old-balisong-y2k: opens
+   step-goal: Goal Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles. 6 steps · about 15 min · … (595)
+   step-intro: 1 What the Y2K rollover is A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade. The Y2K rollover (also called … (397)
+   step-parts: 2 The parts of a balisong safe handle (on the back of the blade) bite handle (on the edge side) blade pivots latch Next 3 The rollover, slowly (an ill… (175)
+   step-move: 3 The rollover, slowly (an illustrative model) This step needs more room. Expand bite handle Pose 1 of 5 Drag to turn Closed, held by the safe handle;… (270)
+   step-how: 4 Roll the handle around your thumb safe handle Play the move Speed 1× ½× ¼× On a trainer, start from a basic opening. Tip: Go slowly: a clean, slow r… (399)
+   step-you-vs-pro: 5 Your try beside a pro's This step needs more room. Expand What to look for Thumb: Stays still as the handle goes round it. Fingertips: Stay clear of… (830)
+   step-check: 6 Fingers, order and parts Question 1 of 3 1 You keep getting your fingertip pinched on the catch. What is the likeliest cause? A Your fingertips are … (269)
+   step-recap: Recap Explain it in your own words How would you land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers cle… (343)
+   errors: none | requests: none | sizes 657
+== new-page_old-python-basics: opens
+   step-goal: Goal Predict what short Python with lists prints, and write a loop that adds up a list. 12 steps · about 20 min · beginner 1 Three rules that trip up … (482)
+   step-intro: 1 Three rules that trip up beginners Python works on values: numbers like 7 and 2.5, strings like 'kiwi', and lists like ['fig', 'kiwi', 'lime'] that … (426)
+   step-indexes: 2 A list and its indexes [0] fig [1] kiwi [2] lime [3] pear [4] or [-1] plum Counting starts at 0, so the third item, 'lime' (shaded), is at index 2. … (278)
+   step-predict-list: 3 Grow a list, then read its end What does this print? Type the output exactly as you think Python shows it. Python JavaScript Java 1 2 3 Your predict… (292)
+   step-alias: 4 Two names, one list a b = a one list [1, 2] b = a does not copy the list: both names point at the one list, so a change made through b shows through… (208)
+   step-predict-copy: 5 Does the copy change? backup is made with a slice. What does the last line print? 1 2 3 4 Your prediction Python didn't load. Claude can check your … (242)
+   step-strlist: 6 Strings can't change, lists can String List Holds characters any values, even other lists Index and slice yes, from 0 yes, from 0 Can change in plac… (371)
+   step-loop: 7 How a for loop runs 1 Take the next item for n in range(2, 5): Python takes the next value from the sequence and names it n. 2 Run the body The inde… (374)
+   step-squares: 8 Make range reach 5 Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25. 1 2 Python didn't load. Claude can check your… (224)
+   step-check: 9 Ranges, copies, sort() and / Question 1 of 4 · Predict 1 What does print(len(list(range(4, 9)))) show? A 4 B 5 C 6 D 9 Skip Make a prediction first … (155)
+   step-practice: 10 Indexes, slices and loops by hand Problem 1 of 4 1 total = 0, then for n in range(2, 7): total = total + n. What is total after the loop? Your answ… (184)
+   step-total: 11 Add up a list with a loop Add up the prices with a for loop and print the total. 1 2 3 Python didn't load. Claude can check your answer in the chat… (209)
+   step-cards: 12 Each rule in one line Front What does 9 / 3 give? 8 to go · 0 learnt Sources 1, 2, 3 Skip the cards Show the back
+   step-recap: Recap Explain it in your own words How would you predict what short Python with lists prints, and write a loop that adds up a list? Send to Claude Cla… (370)
+   errors: none | requests: https://cdn.jsdelivr.net/npm/pyodide@314.0.8/pyodide.mjs | sizes 771
+== new-page_new-practice-python-basics_practice: opens
+   step-goal: Practice Python first steps: numbers, strings, lists and for loops 4 problems · about 8 min Start
+   step-practice: 1 Practice Problem 1 of 4 1 total = 0, then for n in range(2, 7): total = total + n. What is total after the loop? Your answer Skip Type an answer fir… (158)
+   step-recap: Recap Explain it in your own words How would you solve a problem like these? Send to Claude Claude checks it against the sources and answers in the ch… (224)
+   errors: none | requests: none | sizes 631
+== new-page_old-practice-quicksort_practice: opens
+   step-goal: Practice Quicksort 2 problems · about 5 min Start
+   step-practice: 1 Practice Problem 1 of 2 1 Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a p… (212)
+   step-recap: Recap Explain it in your own words How would you solve a problem like these? Send to Claude Claude checks it against the sources and answers in the ch… (224)
+   errors: none | requests: none | sizes 631
+== new-page_old-practice-quicksort: opens
+   step-goal: Practice Quicksort 2 problems · about 5 min Start
+   step-practice: 1 Practice Problem 1 of 2 1 Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a p… (212)
+   step-recap: Recap Explain it in your own words How would you solve a problem like these? Send to Claude Claude checks it against the sources and answers in the ch… (224)
+   errors: none | requests: none | sizes 631
+== old-page_new-practice-python-basics_practice: opens
+   step-goal: GOAL Ask More practice on Python first steps: numbers, strings, lists and for loops, new problems each time. 1 steps · about 4 min See the 1 steps I c… (186)
+   step-practice: WORK IT OUT · 1 of 1 · problem 1 of 4 Ask Practice total = 0, then for n in range(2, 7): total = total + n. What is total after the loop? Your answer … (205)
+   step-recap: LOOK BACK Ask Recap Your goal: More practice on Python first steps: numbers, strings, lists and for loops, new problems each time. Can you do it now? … (312)
+   errors: none | requests: none | sizes 593

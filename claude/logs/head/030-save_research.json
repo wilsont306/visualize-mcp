@@ -1,0 +1,169 @@
+{
+ "args": {
+  "topic": "Balisong: the Y2K rollover",
+  "kind": "skill",
+  "summary": "The Y2K rollover (also called the thumb or zen rollover) is a beginner balisong trick where a handle rolls around the thumb during the opening and is caught back in a standard grip. Teachers put it after the basic openings, and every source starts learners on a trainer with no edge.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "How to Butterfly Knife or Balisong (first-time owner guide)",
+    "url": "https://www.squidindustries.co/blogs/squid-industries-blog/first-time-balisong-owner",
+    "type": "article",
+    "note": "Progression: basic openings, then the thumb rollover (also known as the Y2K or zen rollover), then the Chaplin."
+   },
+   {
+    "id": 2,
+    "title": "Butterfly knife flipping tricks: beginner tutorial",
+    "url": "https://artisancutlery.net/blogs/ai/butterfly-knife-flipping-tricks-beginner-tutorial-for-basic-opens-to-advanced-aerials",
+    "type": "article",
+    "note": "Describes the rollover as the knife rolling over the hand during the opening, and suggests landing a move 8 times out of 10 before moving on."
+   },
+   {
+    "id": 3,
+    "title": "Butterfly knife flipping safety: avoiding cuts while learning",
+    "url": "https://artisancutlery.net/blogs/ai/butterfly-knife-flipping-safety-avoiding-cuts-while-learning",
+    "type": "article",
+    "note": "Pinch points between the swinging handles; keep fingertips out of their path; practise over a soft surface."
+   },
+   {
+    "id": 4,
+    "title": "How to use a butterfly knife trainer",
+    "url": "https://www.bladehq.com/blog/how-to-use-a-butterfly-knife-trainer",
+    "type": "article",
+    "note": "A trainer has no sharp edge and often a blunted tip; learn each move slowly on it first."
+   },
+   {
+    "id": 5,
+    "title": "Balisong Tutorial: Y2K Rollover (Beginner)",
+    "url": "https://www.youtube.com/watch?v=UlLIbjI_lzc",
+    "type": "video",
+    "note": "A beginner video tutorial of the Y2K rollover."
+   },
+   {
+    "id": 6,
+    "title": "Y2K Rollover Tutorial",
+    "url": "https://www.youtube.com/watch?v=aeI5ZilVCW4",
+    "type": "video",
+    "note": "A short walkthrough of the Y2K rollover."
+   }
+  ],
+  "facts": [
+   {
+    "text": "The Y2K rollover is also called the thumb rollover or the zen rollover.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "It is usually learnt after the basic openings and before the Chaplin.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "During the opening, a handle rolls around the thumb and over the hand before it is caught.",
+    "sources": [
+     1,
+     2
+    ]
+   },
+   {
+    "text": "A common benchmark is to land a move cleanly 8 times out of 10 before moving on.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "A balisong, or butterfly knife, is a folding knife whose two handles swing around the blade on pivots.",
+    "sources": [
+     1
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "Speed makes it work: teachers say to learn each move slowly first; speed comes after the motion is clean.",
+    "sources": [
+     4
+    ]
+   },
+   {
+    "text": "Gripping the handles tightly gives more control: the handles need room to swing, and fingertips in their path get pinched.",
+    "sources": [
+     3
+    ]
+   }
+  ],
+  "steps": [
+   {
+    "text": "Start from a solid basic opening on a trainer.",
+    "sources": [
+     1,
+     4
+    ]
+   },
+   {
+    "text": "Open so the free handle rolls around the thumb and over the back of the hand.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "Catch the handle back in a standard grip with the knife open.",
+    "sources": [
+     2
+    ]
+   }
+  ],
+  "references": [
+   {
+    "id": "pro-demo",
+    "source": 5,
+    "start": 0,
+    "end": 20,
+    "what": "The rollover shown at full speed: watch the thumb stay still as the handle goes round it. The times are a guess: find the move in the video."
+   },
+   {
+    "id": "pro-slow",
+    "source": 6,
+    "start": 0,
+    "end": 30,
+    "what": "The walkthrough: watch where the fingers are as the handle comes back to the palm. The times are a guess: find the move in the video."
+   }
+  ],
+  "safety": [
+   {
+    "text": "Learn on a trainer: it has no sharp edge and often a blunted tip.",
+    "sources": [
+     4
+    ]
+   },
+   {
+    "text": "Keep fingertips out of the path of the closing handles: they are pinch points.",
+    "sources": [
+     3
+    ]
+   },
+   {
+    "text": "Practise over a soft surface, away from people and fragile things.",
+    "sources": [
+     3
+    ]
+   }
+  ],
+  "prerequisites": [
+   "A basic balisong opening and closing"
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-d4f777d3b179f0cb46db6d76: \"Balisong: the Y2K rollover\" (skill), 6 sources, 5 facts, 2 misconceptions, 2 pro footage references.\nNext: call teach with research \"r-d4f777d3b179f0cb46db6d76\" and a lesson built from it. Suggested blocks for a skill:\n- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target\n- a diagram of the parts and grip\n- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body\n- footage, when the student wants to film themselves: they compare their attempt with the pro references\n- a quiz on the misconceptions\nKeep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- Speed makes it work: teachers say to learn each move slowly first; speed comes after the motion is clean.\n- Gripping the handles tightly gives more control: the handles need room to swing, and fingertips in their path get pinched.\nSay in the first block what they need first: A basic balisong opening and closing\nThe safety lines show on the first card as written, so the lesson need not close by repeating them."
+   }
+  ],
+  "structuredContent": {
+   "research": "r-d4f777d3b179f0cb46db6d76"
+  }
+ }
+}

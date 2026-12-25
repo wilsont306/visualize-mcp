@@ -1,0 +1,9 @@
+// A student is at work in the first page when Claude sends the lesson again: what does the second page know of it?
+import { chromium } from './lib.mjs';
+const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, reducedMotion: 'reduce' }); ctx.setDefaultTimeout(6000);
+const marks = (p) => p.evaluate(() => ({ step: document.querySelector('.step[data-state=now]')?.id, button: document.querySelector('.step[data-state=now] [data-primary]')?.innerText.trim(), marks: [...document.querySelectorAll('.chip')].filter((e) => e.getClientRects().length).map((e) => (e.getAttribute('aria-label') || e.title || e.innerText).replace(/\s+/g, ' ').trim().slice(0, 70)), stored: Object.keys(localStorage) }));
+const one = await ctx.newPage(); await one.goto('file:///tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-b1df85ff-98de-46fc-8ba0-3d89e3af2e9e.html'); await one.waitForTimeout(400); await one.locator('.btn-go:visible').first().click();
+const now = one.locator('.step[data-state="now"]'); await now.locator('label:visible').filter({ hasText: 'About 1 time in 100' }).first().click(); await now.locator('[data-primary]:visible').first().click(); await one.waitForTimeout(300); await now.locator('[data-primary]:visible').first().click(); await one.waitForTimeout(300);
+console.log('the first page, two steps in:', JSON.stringify(await marks(one)));
+const two = await ctx.newPage(); await two.goto('file:///tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-0f3d8e94-86ab-4019-b46a-ba949b8e9f1f.html'); await two.waitForTimeout(400); console.log('the lesson sent again:', JSON.stringify(await marks(two))); await two.screenshot({ path: 'shots/late/again.png' });
+await browser.close();

@@ -1,0 +1,10 @@
+{
+ "resources": [
+  {
+   "name": "Lesson",
+   "uri": "ui://learn/lesson-4889a9a08c6c.html",
+   "description": "Interactive lesson: diagrams, 3D moves, algorithms, quizzes, practice and footage comparison",
+   "mimeType": "text/html;profile=mcp-app"
+  }
+ ]
+}

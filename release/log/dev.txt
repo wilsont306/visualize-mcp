@@ -1,0 +1,47 @@
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+[custom build] Running: node scripts/build-worker.js
+[custom build] [build-worker] wrote worker/lesson-page.js (3.15 MB)
+[custom build] 
+Your Worker has access to the following bindings:
+Binding                                                     Resource                  Mode
+env.LEARN_KV (9d95af8c11fb40438f06806a0981ab4f)             KV Namespace              local
+env.LEARN_KEEP_DAYS ("30")                                  Environment Variable      local
+
+[wrangler:warn] Unable to fetch the `Request.cf` object! Falling back to a default placeholder...
+Error: Request was cancelled.
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at makeAppropriateNetworkError (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/response.js:487:38)
+    at httpNetworkFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:2032:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async httpNetworkOrCacheFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:1663:29)
+    at async httpFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:1196:33)
+    at async mainFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:629:20)
+⎔ Starting local server...
+Wrangler detected this dev session is running in an AI agent.
+The Local Explorer API is available at http://127.0.0.1:8955/cdn-cgi/local/explorer/api
+Useful routes:
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/local/workers - local Workers and bindings
+  POST http://127.0.0.1:8955/cdn-cgi/local/explorer/api/local/scheduled?worker=<name> - invoke a Worker's scheduled handler; cron is required (see the OpenAPI schema for the full request)
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/storage/kv/namespaces - KV namespaces
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/d1/database - D1 databases
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/r2/buckets - R2 buckets
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/workers/durable_objects/namespaces - Durable Object namespaces
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api/workflows - Workflows
+  POST http://127.0.0.1:8955/cdn-cgi/local/explorer/api/local/observability/query - run a read-only SQL query (SELECT/WITH only) over captured request traces and console logs. Tables: spans, logs (read attributes via json(attributes)). Example:
+    curl -X POST http://127.0.0.1:8955/cdn-cgi/local/explorer/api/local/observability/query -H 'Content-Type: application/json' -d '{"sql":"SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL LIMIT 20"}'
+  POST http://127.0.0.1:8955/cdn-cgi/local/explorer/api/local/observability/clear - clear all captured traces and logs
+If the routes above don't cover what you need, fetch the full OpenAPI schema (large - use only as a last resort):
+  GET http://127.0.0.1:8955/cdn-cgi/local/explorer/api - OpenAPI schema
+[wrangler:warn] Unable to fetch the `Request.cf` object! Falling back to a default placeholder...
+Error: Request was cancelled.
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at makeAppropriateNetworkError (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/response.js:487:38)
+    at httpNetworkFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:2032:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async httpNetworkOrCacheFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:1663:29)
+    at async httpFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:1196:33)
+    at async mainFetch (/home/user/visualize-mcp/node_modules/undici/lib/web/fetch/index.js:629:20)
+[wrangler:info] Ready on http://127.0.0.1:8955
+[wrangler:info] GET /health 200 OK (36ms)

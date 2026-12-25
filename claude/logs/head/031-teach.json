@@ -1,0 +1,954 @@
+{
+ "args": {
+  "research": "r-d4f777d3b179f0cb46db6d76",
+  "lesson": {
+   "topic": "Balisong: the Y2K rollover",
+   "level": "beginner",
+   "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
+   "keyPoints": [
+    "The bite handle rolls around your thumb like a wheel around its axle. Keep the thumb still, and catch the handle in your normal grip.",
+    "Keep your fingertips out of the handles' path: closing handles pinch like a door, even on a trainer.",
+    "Learn it slowly, on a trainer. Speed comes once the motion is clean.",
+    "Once 8 tries out of 10 are clean, you are ready for the next move."
+   ],
+   "blocks": [
+    {
+     "type": "note",
+     "id": "intro",
+     "title": "What the Y2K rollover is",
+     "summary": "A handle rolls round your thumb.",
+     "text": "A wheel turns round an axle that stays still. Here the axle is your thumb, and the wheel is a knife handle. It rolls round your thumb and over your hand, and you catch it. This is the Y2K, thumb or zen rollover. The knife is a balisong, or butterfly knife: two handles swing around its blade. The rollover builds on the basic opening, so learn that first.",
+     "sources": [
+      1,
+      2
+     ],
+     "ask": [
+      "What is the basic opening?",
+      "Why learn this on a trainer first?"
+     ]
+    },
+    {
+     "type": "diagram",
+     "id": "parts",
+     "title": "The parts of a balisong",
+     "summary": "Tell the safe handle from the bite handle.",
+     "view": [
+      120,
+      30
+     ],
+     "shapes": [
+      {
+       "id": "safe",
+       "kind": "rect",
+       "at": [
+        10,
+        14
+       ],
+       "size": [
+        50,
+        8
+       ],
+       "corner": 2
+      },
+      {
+       "id": "bite",
+       "kind": "rect",
+       "at": [
+        60,
+        14
+       ],
+       "size": [
+        50,
+        8
+       ],
+       "corner": 2,
+       "style": "shaded"
+      },
+      {
+       "id": "blade",
+       "kind": "path",
+       "points": [
+        [
+         58,
+         10
+        ],
+        [
+         30,
+         6
+        ],
+        [
+         14,
+         4
+        ],
+        [
+         22,
+         10
+        ],
+        [
+         58,
+         12
+        ]
+       ],
+       "closed": true
+      },
+      {
+       "id": "pivot",
+       "kind": "circle",
+       "at": [
+        60,
+        18
+       ],
+       "r": 2,
+       "style": "filled"
+      },
+      {
+       "id": "latch",
+       "kind": "rect",
+       "at": [
+        104,
+        22
+       ],
+       "size": [
+        5,
+        5
+       ]
+      }
+     ],
+     "labels": [
+      {
+       "on": "safe",
+       "text": "safe handle (on the back of the blade)",
+       "side": "left"
+      },
+      {
+       "on": "bite",
+       "text": "bite handle (on the edge side)",
+       "side": "right"
+      },
+      {
+       "on": "blade",
+       "text": "blade",
+       "side": "above"
+      },
+      {
+       "on": "pivot",
+       "text": "pivots",
+       "side": "below"
+      },
+      {
+       "on": "latch",
+       "text": "latch",
+       "side": "right"
+      }
+     ],
+     "ask": [
+      "Why does it matter which handle I hold?"
+     ]
+    },
+    {
+     "type": "rig",
+     "id": "move",
+     "title": "The rollover, slowly (an illustrative model)",
+     "summary": "Watch the move in 3D before you try it.",
+     "parts": [
+      {
+       "id": "safe",
+       "shape": "box",
+       "size": [
+        0.22,
+        2.4,
+        0.1
+       ],
+       "offset": [
+        0,
+        -1.2,
+        -0.08
+       ],
+       "tone": "wood"
+      },
+      {
+       "id": "blade",
+       "parent": "safe",
+       "shape": "box",
+       "size": [
+        0.16,
+        2.2,
+        0.03
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "offset": [
+        0,
+        -1.1,
+        0
+       ],
+       "axis": "z",
+       "tone": "metal"
+      },
+      {
+       "id": "bite",
+       "parent": "safe",
+       "shape": "box",
+       "size": [
+        0.22,
+        2.4,
+        0.1
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "offset": [
+        0,
+        -1.2,
+        0.08
+       ],
+       "axis": "z",
+       "tone": "accent"
+      }
+     ],
+     "keyframes": [
+      {
+       "t": 0,
+       "caption": "Closed. You hold the safe handle, and the blade hides between the two handles."
+      },
+      {
+       "t": 0.8,
+       "caption": "Open: the bite handle swings out like a door, and the blade starts to show.",
+       "joints": {
+        "bite": -90,
+        "blade": 45
+       },
+       "turn": [
+        0,
+        0,
+        20
+       ]
+      },
+      {
+       "t": 1.6,
+       "caption": "The bite handle rolls around your thumb, its axle.",
+       "joints": {
+        "bite": -200,
+        "blade": 120
+       },
+       "turn": [
+        0,
+        90,
+        40
+       ]
+      },
+      {
+       "t": 2.4,
+       "caption": "On over the back of your hand.",
+       "joints": {
+        "bite": -300,
+        "blade": 165
+       },
+       "turn": [
+        0,
+        180,
+        20
+       ]
+      },
+      {
+       "t": 3.2,
+       "caption": "Caught: both handles together, the blade open.",
+       "joints": {
+        "bite": -360,
+        "blade": 180
+       },
+       "turn": [
+        0,
+        180,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "steps",
+     "id": "how",
+     "title": "Roll the handle around your thumb",
+     "summary": "Four steps, then 10 tries on a trainer.",
+     "diagram": "parts",
+     "items": [
+      {
+       "text": "On a trainer, start from a basic opening.",
+       "highlight": [
+        "safe"
+       ],
+       "rig": "move",
+       "t": 0,
+       "tip": "Go slowly: a clean, slow rollover beats a fast messy one."
+      },
+      {
+       "text": "As you open, let the bite handle swing out from the pivot.",
+       "highlight": [
+        "bite",
+        "pivot"
+       ],
+       "rig": "move",
+       "t": 0.8
+      },
+      {
+       "text": "Let the handle roll around your thumb. Keep the thumb still: it is the axle.",
+       "highlight": [
+        "bite"
+       ],
+       "rig": "move",
+       "t": 1.6,
+       "mistake": "Gripping with the fingertips. They end up in the handle's path and get pinched."
+      },
+      {
+       "text": "Catch it in your normal grip, with the knife open.",
+       "highlight": [
+        "safe",
+        "bite"
+       ],
+       "rig": "move",
+       "t": 3.2,
+       "why": "From your normal grip you can go straight on to the next move."
+      }
+     ],
+     "tries": {
+      "count": 10,
+      "target": 8,
+      "what": "the handle lands back in your normal grip, with no finger pinched."
+     },
+     "sources": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "ask": [
+      "Why should my thumb stay still?",
+      "What do I do if I keep dropping it?"
+     ]
+    },
+    {
+     "type": "footage",
+     "id": "you-vs-pro",
+     "title": "Your try beside a pro's",
+     "summary": "Film it and compare, slowed down.",
+     "track": "hands",
+     "references": [
+      "pro-demo",
+      "pro-slow"
+     ],
+     "checkpoints": [
+      {
+       "name": "Thumb",
+       "what": "Stays still as the handle goes round it."
+      },
+      {
+       "name": "Fingertips",
+       "what": "Stay clear of the handles' path."
+      },
+      {
+       "name": "Catch",
+       "what": "Lands in the same grip each time."
+      }
+     ]
+    },
+    {
+     "type": "quiz",
+     "id": "check",
+     "title": "Fingers, order and parts",
+     "summary": "Three questions to check you have it.",
+     "questions": [
+      {
+       "kind": "choice",
+       "q": "You keep getting your fingertip pinched on the catch. What is the likeliest cause?",
+       "options": [
+        "Your fingertips are in the path of the closing handles",
+        "You are going too slowly",
+        "The trainer has no edge"
+       ],
+       "answer": 0,
+       "why": [
+        null,
+        "Slow is right: teachers say to learn it slowly.",
+        "An edge would cut you, not pinch you."
+       ],
+       "because": "The handles close like a door, and a fingertip in their path gets pinched. So keep your fingertips clear of it.",
+       "again": {
+        "q": "A friend grips the trainer hard so it can't slip, and keeps getting pinched. What should they change?",
+        "options": [
+         "Hold it looser, so the handles have room to swing",
+         "Grip harder still",
+         "Go faster, so the handle clears their fingers"
+        ],
+        "answer": 0,
+        "why": [
+         null,
+         "They grip it hard already, and still get pinched.",
+         "Speed doesn't clear the path: teachers say to learn it slowly first."
+        ],
+        "because": "Like a door, the handles need room to swing. A tight grip puts fingertips in their path, where they get pinched."
+       }
+      },
+      {
+       "kind": "order",
+       "q": "Put the rollover in order.",
+       "items": [
+        "Start a basic opening",
+        "Let the bite handle swing out",
+        "Let the handle roll around your thumb",
+        "Catch the knife in your normal grip"
+       ],
+       "because": "The knife has to open before the bite handle can swing out. On its way the handle rolls around your thumb. The catch ends the move."
+      },
+      {
+       "kind": "label",
+       "q": "Name the parts.",
+       "diagram": "parts",
+       "targets": [
+        "safe",
+        "bite",
+        "pivot"
+       ],
+       "hint": "Which edge of the blade would cut on a real knife? Each handle is named for its side.",
+       "because": "The bite handle sits on the edge side, where a real blade can bite you. The safe handle sits on the blunt back. Both swing on the pivots, their hinges."
+      }
+     ],
+     "sources": [
+      1,
+      3,
+      4
+     ],
+     "ask": [
+      "How do I keep my fingertips out of the handles’ path?"
+     ]
+    }
+   ]
+  }
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Lesson: Balisong: the Y2K rollover (from research r-d4f777d3b179f0cb46db6d76)\nFile: /tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-6dca7945-0963-4318-93ba-313af3194a04.html\nBlocks: note \"intro\", diagram \"parts\", rig \"move\", steps \"how\", footage \"you-vs-pro\", quiz \"check\"\nNo photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see \"image\" in the lesson format.\nIt takes about 20 min, more than the ten or so a lesson should take. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. Most of the time goes to \"you-vs-pro\" (about 5 min), \"how\" (about 4 min), \"check\" (about 4 min).\nThe page marks 3 quiz questions by itself. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.\nThe page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.\nTutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a \"why\", or \"explain it like I'm 5\". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id."
+   }
+  ],
+  "structuredContent": {
+   "brief": {
+    "topic": "Balisong: the Y2K rollover",
+    "kind": "skill",
+    "sources": [
+     {
+      "id": 1,
+      "title": "How to Butterfly Knife or Balisong (first-time owner guide)",
+      "url": "https://www.squidindustries.co/blogs/squid-industries-blog/first-time-balisong-owner",
+      "type": "article",
+      "note": "Progression: basic openings, then the thumb rollover (also known as the Y2K or zen rollover), then the Chaplin."
+     },
+     {
+      "id": 2,
+      "title": "Butterfly knife flipping tricks: beginner tutorial",
+      "url": "https://artisancutlery.net/blogs/ai/butterfly-knife-flipping-tricks-beginner-tutorial-for-basic-opens-to-advanced-aerials",
+      "type": "article",
+      "note": "Describes the rollover as the knife rolling over the hand during the opening, and suggests landing a move 8 times out of 10 before moving on."
+     },
+     {
+      "id": 3,
+      "title": "Butterfly knife flipping safety: avoiding cuts while learning",
+      "url": "https://artisancutlery.net/blogs/ai/butterfly-knife-flipping-safety-avoiding-cuts-while-learning",
+      "type": "article",
+      "note": "Pinch points between the swinging handles; keep fingertips out of their path; practise over a soft surface."
+     },
+     {
+      "id": 4,
+      "title": "How to use a butterfly knife trainer",
+      "url": "https://www.bladehq.com/blog/how-to-use-a-butterfly-knife-trainer",
+      "type": "article",
+      "note": "A trainer has no sharp edge and often a blunted tip; learn each move slowly on it first."
+     },
+     {
+      "id": 5,
+      "title": "Balisong Tutorial: Y2K Rollover (Beginner)",
+      "url": "https://www.youtube.com/watch?v=UlLIbjI_lzc",
+      "type": "video",
+      "note": "A beginner video tutorial of the Y2K rollover."
+     },
+     {
+      "id": 6,
+      "title": "Y2K Rollover Tutorial",
+      "url": "https://www.youtube.com/watch?v=aeI5ZilVCW4",
+      "type": "video",
+      "note": "A short walkthrough of the Y2K rollover."
+     }
+    ],
+    "references": [
+     {
+      "id": "pro-demo",
+      "source": 5,
+      "start": 0,
+      "end": 20,
+      "what": "The rollover shown at full speed: watch the thumb stay still as the handle goes round it. The times are a guess: find the move in the video."
+     },
+     {
+      "id": "pro-slow",
+      "source": 6,
+      "start": 0,
+      "end": 30,
+      "what": "The walkthrough: watch where the fingers are as the handle comes back to the palm. The times are a guess: find the move in the video."
+     }
+    ],
+    "safety": [
+     {
+      "text": "Learn on a trainer: it has no sharp edge and often a blunted tip.",
+      "sources": [
+       4
+      ]
+     },
+     {
+      "text": "Keep fingertips out of the path of the closing handles: they are pinch points.",
+      "sources": [
+       3
+      ]
+     },
+     {
+      "text": "Practise over a soft surface, away from people and fragile things.",
+      "sources": [
+       3
+      ]
+     }
+    ]
+   },
+   "lesson": {
+    "topic": "Balisong: the Y2K rollover",
+    "level": "beginner",
+    "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
+    "keyPoints": [
+     "The bite handle rolls around your thumb like a wheel around its axle. Keep the thumb still, and catch the handle in your normal grip.",
+     "Keep your fingertips out of the handles' path: closing handles pinch like a door, even on a trainer.",
+     "Learn it slowly, on a trainer. Speed comes once the motion is clean.",
+     "Once 8 tries out of 10 are clean, you are ready for the next move."
+    ],
+    "blocks": [
+     {
+      "type": "note",
+      "id": "intro",
+      "title": "What the Y2K rollover is",
+      "summary": "A handle rolls round your thumb.",
+      "ask": [
+       "What is the basic opening?",
+       "Why learn this on a trainer first?"
+      ],
+      "text": "A wheel turns round an axle that stays still. Here the axle is your thumb, and the wheel is a knife handle. It rolls round your thumb and over your hand, and you catch it. This is the Y2K, thumb or zen rollover. The knife is a balisong, or butterfly knife: two handles swing around its blade. The rollover builds on the basic opening, so learn that first.",
+      "sources": [
+       1,
+       2
+      ]
+     },
+     {
+      "type": "diagram",
+      "id": "parts",
+      "title": "The parts of a balisong",
+      "summary": "Tell the safe handle from the bite handle.",
+      "ask": [
+       "Why does it matter which handle I hold?"
+      ],
+      "view": [
+       120,
+       30
+      ],
+      "shapes": [
+       {
+        "kind": "rect",
+        "id": "safe",
+        "at": [
+         10,
+         14
+        ],
+        "size": [
+         50,
+         8
+        ],
+        "corner": 2
+       },
+       {
+        "kind": "rect",
+        "id": "bite",
+        "style": "shaded",
+        "at": [
+         60,
+         14
+        ],
+        "size": [
+         50,
+         8
+        ],
+        "corner": 2
+       },
+       {
+        "kind": "path",
+        "id": "blade",
+        "points": [
+         [
+          58,
+          10
+         ],
+         [
+          30,
+          6
+         ],
+         [
+          14,
+          4
+         ],
+         [
+          22,
+          10
+         ],
+         [
+          58,
+          12
+         ]
+        ],
+        "closed": true
+       },
+       {
+        "kind": "circle",
+        "id": "pivot",
+        "style": "filled",
+        "at": [
+         60,
+         18
+        ],
+        "r": 2
+       },
+       {
+        "kind": "rect",
+        "id": "latch",
+        "at": [
+         104,
+         22
+        ],
+        "size": [
+         5,
+         5
+        ]
+       }
+      ],
+      "labels": [
+       {
+        "on": "safe",
+        "text": "safe handle (on the back of the blade)",
+        "side": "left"
+       },
+       {
+        "on": "bite",
+        "text": "bite handle (on the edge side)",
+        "side": "right"
+       },
+       {
+        "on": "blade",
+        "text": "blade",
+        "side": "above"
+       },
+       {
+        "on": "pivot",
+        "text": "pivots",
+        "side": "below"
+       },
+       {
+        "on": "latch",
+        "text": "latch",
+        "side": "right"
+       }
+      ]
+     },
+     {
+      "type": "rig",
+      "id": "move",
+      "title": "The rollover, slowly (an illustrative model)",
+      "summary": "Watch the move in 3D before you try it.",
+      "parts": [
+       {
+        "id": "safe",
+        "shape": "box",
+        "size": [
+         0.22,
+         2.4,
+         0.1
+        ],
+        "offset": [
+         0,
+         -1.2,
+         -0.08
+        ],
+        "tone": "wood"
+       },
+       {
+        "id": "blade",
+        "parent": "safe",
+        "shape": "box",
+        "size": [
+         0.16,
+         2.2,
+         0.03
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "offset": [
+         0,
+         -1.1,
+         0
+        ],
+        "axis": "z",
+        "tone": "metal"
+       },
+       {
+        "id": "bite",
+        "parent": "safe",
+        "shape": "box",
+        "size": [
+         0.22,
+         2.4,
+         0.1
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "offset": [
+         0,
+         -1.2,
+         0.08
+        ],
+        "axis": "z",
+        "tone": "accent"
+       }
+      ],
+      "keyframes": [
+       {
+        "t": 0,
+        "caption": "Closed. You hold the safe handle, and the blade hides between the two handles."
+       },
+       {
+        "t": 0.8,
+        "caption": "Open: the bite handle swings out like a door, and the blade starts to show.",
+        "joints": {
+         "bite": -90,
+         "blade": 45
+        },
+        "turn": [
+         0,
+         0,
+         20
+        ]
+       },
+       {
+        "t": 1.6,
+        "caption": "The bite handle rolls around your thumb, its axle.",
+        "joints": {
+         "bite": -200,
+         "blade": 120
+        },
+        "turn": [
+         0,
+         90,
+         40
+        ]
+       },
+       {
+        "t": 2.4,
+        "caption": "On over the back of your hand.",
+        "joints": {
+         "bite": -300,
+         "blade": 165
+        },
+        "turn": [
+         0,
+         180,
+         20
+        ]
+       },
+       {
+        "t": 3.2,
+        "caption": "Caught: both handles together, the blade open.",
+        "joints": {
+         "bite": -360,
+         "blade": 180
+        },
+        "turn": [
+         0,
+         180,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "type": "steps",
+      "id": "how",
+      "title": "Roll the handle around your thumb",
+      "summary": "Four steps, then 10 tries on a trainer.",
+      "ask": [
+       "Why should my thumb stay still?",
+       "What do I do if I keep dropping it?"
+      ],
+      "diagram": "parts",
+      "items": [
+       {
+        "text": "On a trainer, start from a basic opening.",
+        "highlight": [
+         "safe"
+        ],
+        "tip": "Go slowly: a clean, slow rollover beats a fast messy one.",
+        "rig": "move",
+        "t": 0
+       },
+       {
+        "text": "As you open, let the bite handle swing out from the pivot.",
+        "highlight": [
+         "bite",
+         "pivot"
+        ],
+        "rig": "move",
+        "t": 0.8
+       },
+       {
+        "text": "Let the handle roll around your thumb. Keep the thumb still: it is the axle.",
+        "highlight": [
+         "bite"
+        ],
+        "mistake": "Gripping with the fingertips. They end up in the handle's path and get pinched.",
+        "rig": "move",
+        "t": 1.6
+       },
+       {
+        "text": "Catch it in your normal grip, with the knife open.",
+        "highlight": [
+         "safe",
+         "bite"
+        ],
+        "why": "From your normal grip you can go straight on to the next move.",
+        "rig": "move",
+        "t": 3.2
+       }
+      ],
+      "tries": {
+       "count": 10,
+       "target": 8,
+       "what": "the handle lands back in your normal grip, with no finger pinched."
+      },
+      "sources": [
+       1,
+       2,
+       3,
+       4
+      ]
+     },
+     {
+      "type": "footage",
+      "id": "you-vs-pro",
+      "title": "Your try beside a pro's",
+      "summary": "Film it and compare, slowed down.",
+      "track": "hands",
+      "references": [
+       "pro-demo",
+       "pro-slow"
+      ],
+      "checkpoints": [
+       {
+        "name": "Thumb",
+        "what": "Stays still as the handle goes round it."
+       },
+       {
+        "name": "Fingertips",
+        "what": "Stay clear of the handles' path."
+       },
+       {
+        "name": "Catch",
+        "what": "Lands in the same grip each time."
+       }
+      ]
+     },
+     {
+      "type": "quiz",
+      "id": "check",
+      "title": "Fingers, order and parts",
+      "summary": "Three questions to check you have it.",
+      "ask": [
+       "How do I keep my fingertips out of the handles’ path?"
+      ],
+      "questions": [
+       {
+        "kind": "choice",
+        "q": "You keep getting your fingertip pinched on the catch. What is the likeliest cause?",
+        "options": [
+         "Your fingertips are in the path of the closing handles",
+         "You are going too slowly",
+         "The trainer has no edge"
+        ],
+        "answer": 0,
+        "why": [
+         null,
+         "Slow is right: teachers say to learn it slowly.",
+         "An edge would cut you, not pinch you."
+        ],
+        "because": "The handles close like a door, and a fingertip in their path gets pinched. So keep your fingertips clear of it.",
+        "again": {
+         "q": "A friend grips the trainer hard so it can't slip, and keeps getting pinched. What should they change?",
+         "options": [
+          "Hold it looser, so the handles have room to swing",
+          "Grip harder still",
+          "Go faster, so the handle clears their fingers"
+         ],
+         "answer": 0,
+         "why": [
+          null,
+          "They grip it hard already, and still get pinched.",
+          "Speed doesn't clear the path: teachers say to learn it slowly first."
+         ],
+         "because": "Like a door, the handles need room to swing. A tight grip puts fingertips in their path, where they get pinched."
+        }
+       },
+       {
+        "kind": "order",
+        "q": "Put the rollover in order.",
+        "items": [
+         "Start a basic opening",
+         "Let the bite handle swing out",
+         "Let the handle roll around your thumb",
+         "Catch the knife in your normal grip"
+        ],
+        "because": "The knife has to open before the bite handle can swing out. On its way the handle rolls around your thumb. The catch ends the move."
+       },
+       {
+        "kind": "label",
+        "q": "Name the parts.",
+        "diagram": "parts",
+        "targets": [
+         "safe",
+         "bite",
+         "pivot"
+        ],
+        "because": "The bite handle sits on the edge side, where a real blade can bite you. The safe handle sits on the blunt back. Both swing on the pivots, their hinges.",
+        "hint": "Which edge of the blade would cut on a real knife? Each handle is named for its side."
+       }
+      ],
+      "sources": [
+       1,
+       3,
+       4
+      ]
+     }
+    ]
+   },
+   "media": {}
+  }
+ }
+}

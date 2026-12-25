@@ -1,0 +1,19 @@
+{"n":12,"at":"2026-12-25T16:07:02.135Z","ms":4,"method":"tools/call","name":"save_research","tag":"b","wrote":3825,"read":2342,"structured":41,"meta":0,"isError":false,"thrown":false}
+Research saved as r-b70c4c22066b0d8712334aff: "Osmosis: which way water moves, and what it does to cells" (concept), 4 parts of their notes, 2 web pages, 9 facts, 4 misconceptions, 1 source exercises.
+Next: call teach with research "r-b70c4c22066b0d8712334aff" and a lesson built from it. Suggested blocks for a concept:
+- a diagram or a cycle, compare, flashcards
+- a quiz on the misconceptions and practice problems that are not the sources' exercises
+Keep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.
+Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.
+Cite the brief's source ids in each written block (sources: [1, 3]).
+The page shows a part of their notes as "Your notes, lines 1 to 3": cite it in each block that teaches from it or gets them ready for its questions, a diagram too. A block of type algorithm, rig or footage takes no "sources": the block before it says which part it shows, and cites that part.
+Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.
+Say each of these once, kindly, in the block that teaches it ("Your notes say …, but …"), citing both the part and the web page:
+- The notes say that water goes from where there is more dissolved stuff to where there is less. It is the other way round: water goes to the side with more…
+Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:
+- Water goes from where more is dissolved to where less is dissolved. It is the other way round.
+- In an isotonic solution water stands still. It goes both ways, equally fast.
+- Every cell in pure water bursts. A plant cell has a wall and only gets stiff.
+- The salt or sugar moves to even things out. The membrane holds it back; the water moves.
+Of their notes only this research is kept, for 30 days, on the student's own computer.
+structuredContent keys: research letters 41

@@ -1,0 +1,15 @@
+mcpb ready after 448 ms; {"name":"learn-mcp","version":"0.5.0"} protocol 2025-06-18 capabilities {"tools":{"listChanged":true},"resources":{"listChanged":true},"prompts":{"listChanged":true}}
+tools: research_plan, save_research, find_photos, teach -> ui://learn/lesson-08c7430e5a85.html, practice -> ui://learn/practice-3afee1d1a29c.html (59880 characters)
+save_research: ok r-4335f03a5d577e854f76db46 
+teach: ok 
+Lesson: Quicksort, with a last-item pivot (from research r-4335f03a5d577e854f76db46)
+File: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/mcpb/tmp/learn-mcp-6V08Yr/lesson-1418295c-d906-40a7-abb8-dfbc706d53cb.html
+Blocks: note "idea", algorithm "run", quiz "check", compare "vs", practice "practice"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 1 quiz question and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparis
+The page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.
+Tutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen
+page: ui://learn/lesson-08c7430e5a85.html text/html;profile=mcp-app 3395470 characters {"ui":{"csp":{"connectDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com"],"resourceDomains":["https://cdn.jsdelivr.net","https://storage.googleapis.com","https://commons.wikimedia.org","https://upload.wikimedia.org","https:/
+file: /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/mcpb/tmp/learn-mcp-6V08Yr/lesson-1418295c-d906-40a7-abb8-dfbc706d53cb.html
+stderr: ""
+ended {"code":0,"sig":null}

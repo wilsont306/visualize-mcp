@@ -1,0 +1,14 @@
+{
+ "args": {
+  "topic": "How a zipper works",
+  "kind": "concept"
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research plan for \"How a zipper works\" (concept).\nBefore you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes. Don't give away what the lesson will ask them to guess.\n\n1. Search the web for 3 or more sources from 2 or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, if its note says so.\n2. Keep the facts the lesson needs (3 or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.\n3. Collect the mistakes and wrong ideas learners have.\n4. For each idea, note an everyday thing it is like, and where the likeness stops.\n5. Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (what the result looks like done right) and of a step a photo shows better than words. It shows you the photos, each with the exact name the lesson uses. An abstract topic needs none.\n6. Find a clear definition from an authoritative source, and how it is usually explained to beginners (analogies, diagrams).\n7. Find how the parts relate: causes and effects, stages, or a structure that a labelled diagram could show.\n8. When the topic is code (a language, SQL, a library), get small programs that run as they are, what each prints, and the errors beginners meet.\nOnly if it turns up on the way: the sources' own exercises, what to know or have first, a fact that surprises.\nStop with 3 sources, the facts and the mistakes in hand: the student is waiting. About 6 to 10 searches are enough; send several at once when one doesn't need another's answer.\n\nThen call save_research, with source ids on every fact and mistake.\nDo not invent sources or URLs: cite only pages you found in this conversation."
+   }
+  ]
+ }
+}

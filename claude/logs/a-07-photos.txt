@@ -1,0 +1,14 @@
+{"n":7,"at":"2026-12-25T16:05:01.539Z","ms":309,"method":"tools/call","name":"find_photos","tag":"a","wrote":96,"read":969,"structured":0,"meta":0,"isError":false,"thrown":false}
+"Cursore zip con sicura.jpg"
+Commons says it shows: “Zipper with slider equipped with a safety catch, characterized by an elastic hinge drawer that is stationary engaging the teeth of the chain metal spiral.”
+1910 × 638 px. Licence: CC BY-SA 3.0. Author: A7N8X.
+[image]
+"Zipper catched the lining.jpg"
+Commons says it shows: “The zipper caught the lining of a slit pocket in a Gaastra coat.”
+4080 × 3072 px. Licence: CC BY 4.0. Author: Bertux.
+[image]
+"MasterSeal zipper.png"
+Commons says it shows: “waterproof, airtight and pressure-resistant zippers for technically demanding applications in the fields of medicine, technology, military, outdoor”
+658 × 654 px. Licence: CC BY-SA 4.0. Author: MGILLI71.
+No picture here: it is too big to send with the others; give its name in "files" to see it on its own.
+Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.

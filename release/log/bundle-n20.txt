@@ -1,0 +1,17 @@
+node:internal/errors:496
+    ErrorCaptureStackTrace(err);
+    ^
+
+TypeError [ERR_INVALID_ARG_TYPE]: The "paths[0]" argument must be of type string. Received undefined
+    at new NodeError (node:internal/errors:405:5)
+    at validateString (node:internal/validators:162:11)
+    at resolve (node:path:1101:7)
+    at file:///tmp/claude-0/s/187930985799/scratchpad/whole/release/tree-new/scripts/bundle.js:8:14
+    at ModuleJob.run (node:internal/modules/esm/module_job:217:25)
+    at async ModuleLoader.import (node:internal/modules/esm/loader:308:24)
+    at async loadESM (node:internal/process/esm_loader:42:7)
+    at async handleMainPromise (node:internal/modules/run_main:66:12) {
+  code: 'ERR_INVALID_ARG_TYPE'
+}
+
+Node.js v20.6.0

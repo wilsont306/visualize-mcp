@@ -1,0 +1,4 @@
+{"file":"/tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-b3efd993-c6ce-4057-a00d-01d1019becf1.html","dir":"b","acts":["shot:00-opening","text:body","start","text","opt:It goes out","next","text","shot:01-wrong","next","opt:It goes into","next","text","shot:02-right","buttons",
+"#:diagram","go:2","text","shot:03-membrane","buttons","#:table","go:3","text","shot:04-table","#:check","go:4","text","shot:05-check","opt:Both take in water, and both","next","text","next","opt:Both take in water, but","next","text","shot:06-check-right",
+"#:percent","go:5","text","shot:07-percent","#:practice","go:6","text","shot:08-practice","fill:.step[data-state=now] input=>-8.7","next","text","shot:09-practice-wrong","buttons","next","fill:.step[data-state=now] input=>-8 %","next","text","shot:10-practice-right","buttons",
+"#:cards","go:7","text","shot:11-cards","buttons","next","text","shot:12-card-turned","buttons"]}

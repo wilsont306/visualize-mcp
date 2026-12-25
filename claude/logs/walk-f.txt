@@ -1,0 +1,68 @@
+--- reads:
+1
+Practice
+
+Problem 1 of 3
+1
+
+A bag holds 1 red and 2 blue marbles. You take one without looking. What is the probability that it is red?
+
+Your answer
+not quite
+
+Not quite
+
+The worked solution is there when you want it. It comes back at the end.
+
+Show solution
+Change your answer first
+Check
+PIC late/f1-third.png
+
+##### slope, upside down
+--- reads:
+1
+Practice
+
+Problem 2 of 3
+
+A path climbs 4 m for every 2 m forward. What is its slope?
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Source 1
+
+Look back at problem 1
+Next problem
+PIC late/f2-two-quarters.png
+
+##### minus with a space
+--- reads:
+1
+Practice
+
+Problem 3 of 3
+3
+
+It is -3 degrees and gets 5 degrees colder. What does the thermometer show?
+
+Your answer
+not quite
+degrees
+
+Not quite
+
+The worked solution is there when you want it. It comes back at the end.
+
+Look back at problems 1 and 2
+Show solution
+Change your answer first
+Check
+PIC late/f3-minus-space.png
+errors []
+exit 0

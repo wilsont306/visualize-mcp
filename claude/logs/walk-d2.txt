@@ -1,0 +1,458 @@
+PIC d2/00-opening.png
+
+##### problem 1, a likely wrong answer
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+1
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+not quite
+
+Not quite
+
+That is the share with 5 heads and no more. Results further out belong to it too. It comes back at the end.
+
+Need a hint?
+Change your answer first
+Check
+PIC d2/01-wrong.png
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+1
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+not quite
+
+Not quite
+
+That is the share with 5 heads and no more. Results further out belong to it too. It comes back at the end.
+
+Hint
+
+Count the ways that are at least as far out as 5 heads.
+
+Show solution
+Change your answer first
+Check
+PIC d2/02-hint.png
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+1
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+not quite
+
+Not quite
+
+The worked solution is there when you want it.
+
+Hint
+
+Count the ways that are at least as far out as 5 heads.
+
+Show solution
+Change your answer first
+Check
+PIC d2/03-fraction.png
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Sources 1, 2, 3
+
+Hint
+
+Count the ways that are at least as far out as 5 heads.
+
+Next problem
+FAILED in:Compare with the worked (6002 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+1
+Practice
+
+Problem 1 of 4
+
+You flip a coin 6 times and get 5 heads. Six flips can fall in 64 ways: one way gives 6 heads, and six ways give 5 heads. What is the p-value for 5 or more heads? (2 decimals)
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Sources 1, 2, 3
+
+Hint
+
+Count the ways that are at least as far out as 5 heads.
+
+Next problem
+PIC d2/04-solution.png
+BUTTONS ["1","2","3","Next problem"]
+
+##### problem 2
+--- reads:
+1
+Practice
+
+Problem 2 of 4
+2
+
+A town tries a new traffic light. The cars wait less than before, with p = 0.02. What does the 0.02 say?
+
+A
+The cars now wait 2 % less than they did before
+B
+A light that changes nothing would give such a drop 2 times in 100
+C
+The chance that the new light changes nothing is 2 in 100
+Look back at problem 1
+Skip
+Pick an answer first
+Check
+--- reads:
+1
+Practice
+
+Problem 2 of 4
+2
+
+A town tries a new traffic light. The cars wait less than before, with p = 0.02. What does the 0.02 say?
+
+The cars now wait 2 % less than they did before
+, not quite
+B
+A light that changes nothing would give such a drop 2 times in 100
+C
+The chance that the new light changes nothing is 2 in 100
+
+Not quite
+
+A p-value is not the size of the drop. It is about how often something comes up. It comes back at the end.
+
+Look back at problem 1
+Need a hint?
+Change your answer first
+Check
+PIC d2/05-choice-wrong.png
+FAILED next (6001 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+1
+Practice
+
+Problem 2 of 4
+
+A town tries a new traffic light. The cars wait less than before, with p = 0.02. What does the 0.02 say?
+
+The cars now wait 2 % less than they did before
+, not quite
+A light that changes nothing would give such a drop 2 times in 100
+, correct
+C
+The chance that the new light changes nothing is 2 in 100
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+Suppose that the new light changes nothing.
+The waiting times still go up and down by chance.
+Chance alone gives a drop this big, or a bigger one, 2 times in 100.
+
+Sources 1, 2, 3
+
+Look back at problem 1
+Next problem
+PIC d2/06-choice-right.png
+
+##### problem 3, right at once
+--- reads:
+1
+Practice
+
+Problem 3 of 4
+3
+
+Pill A shortens a cold by 10 minutes, p = 0.001. Pill B shortens it by 2 days, p = 0.04. Which pill has the bigger effect?
+
+A
+Pill A, because its p-value is smaller
+B
+Both the same, because both are below 0.05
+C
+Pill B, because its colds end 2 days sooner
+Look back at problems 1 and 2
+Skip
+Pick an answer first
+Check
+PIC d2/07-sure.png
+--- reads:
+1
+Practice
+
+Problem 3 of 4
+
+Pill A shortens a cold by 10 minutes, p = 0.001. Pill B shortens it by 2 days, p = 0.04. Which pill has the bigger effect?
+
+A
+Pill A, because its p-value is smaller
+B
+Both the same, because both are below 0.05
+Pill B, because its colds end 2 days sooner
+, correct
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+The effect is how much shorter the cold is: 10 minutes or 2 days.
+Pill B wins by far.
+The p-value of A is tiny, perhaps because very many people took it. Then even 10 minutes stand out from chance.
+
+Sources 1, 2, 3
+
+Look back at problems 1 and 2
+Next problem
+
+##### problem 4, rounded too much
+--- reads:
+1
+Practice
+
+Problem 4 of 4
+4
+
+A die shows a six on both of 2 rolls. With a fair die, what is the p-value for two sixes in 2 rolls? (3 decimals)
+
+Your answer
+Look back at problems 1 to 3
+Skip
+Type an answer first
+Check
+--- reads:
+1
+Practice
+
+Problem 4 of 4
+4
+
+A die shows a six on both of 2 rolls. With a fair die, what is the p-value for two sixes in 2 rolls? (3 decimals)
+
+Your answer
+not quite
+
+Not quite
+
+It comes back at the end.
+
+Look back at problems 1 to 3
+Need a hint?
+Change your answer first
+Check
+PIC d2/08-rounded.png
+--- reads:
+1
+Practice
+
+Problem 4 of 4
+
+A die shows a six on both of 2 rolls. With a fair die, what is the p-value for two sixes in 2 rolls? (3 decimals)
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Sources 1, 2, 3
+
+Look back at problems 1 to 3
+More problems like these
+Opens in Claude, in a new tab.
+Continue
+BUTTONS ["1","2","3","More problems like these","Continue"]
+
+##### review
+--- reads:
+Review 1 of 3
+
+1
+Practice
+
+You said “0.09”. Try it on a new case.
+
+You flip a coin 5 times and get 5 heads. Five flips can fall in 32 ways. What is the p-value for 5 heads? (2 decimals)
+
+Your answer
+Skip
+Type an answer first
+Check
+PIC d2/09-review-1.png
+BUTTONS ["Skip","Check"]
+--- reads:
+Review 1 of 3
+
+1
+Practice
+
+You said “0.09”. Try it on a new case.
+
+You flip a coin 5 times and get 5 heads. Five flips can fall in 32 ways. What is the p-value for 5 heads? (2 decimals)
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Sources 1, 2, 3
+
+Next
+Practice (problem 2)
+Continue
+
+##### then
+--- reads:
+Review 2 of 3
+
+1
+Practice
+
+You said “The cars now wait 2 % less than they did before”. Try it again.
+
+A town tries a new traffic light. The cars wait less than before, with p = 0.02. What does the 0.02 say?
+
+A
+A light that changes nothing would give such a drop 2 times in 100
+B
+The cars now wait 2 % less than they did before
+C
+The chance that the new light changes nothing is 2 in 100
+Look back at problem 1
+Skip
+Pick an answer first
+Check
+PIC d2/10-then.png
+BUTTONS ["Skip","Check"]
+--- reads:
+Review 2 of 3
+
+1
+Practice
+
+You said “The cars now wait 2 % less than they did before”. Try it again.
+
+A town tries a new traffic light. The cars wait less than before, with p = 0.02. What does the 0.02 say?
+
+A light that changes nothing would give such a drop 2 times in 100
+, correct
+B
+The cars now wait 2 % less than they did before
+C
+The chance that the new light changes nothing is 2 in 100
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+Suppose that the new light changes nothing.
+The waiting times still go up and down by chance.
+Chance alone gives a drop this big, or a bigger one, 2 times in 100.
+
+Sources 1, 2, 3
+
+Look back at problem 1
+Next
+Practice (problem 4)
+Continue
+--- reads:
+Review 3 of 3
+
+1
+Practice
+
+You said “0.03”. Try it again.
+
+A die shows a six on both of 2 rolls. With a fair die, what is the p-value for two sixes in 2 rolls? (3 decimals)
+
+Your answer
+Look back at problems 1 to 3
+Skip
+Type an answer first
+Check
+PIC d2/11-then.png
+BUTTONS ["Skip","Check"]
+--- reads:
+Review 3 of 3
+
+1
+Practice
+
+You said “0.03”. Try it again.
+
+A die shows a six on both of 2 rolls. With a fair die, what is the p-value for two sixes in 2 rolls? (3 decimals)
+
+Your answer
+correct
+
+Correct
+
+Compare with the worked solution
+
+Sources 1, 2, 3
+
+Look back at problems 1 to 3
+Next
+Recap
+Continue
+--- reads:
+Recap
+Explain it in your own words
+
+How would you solve a problem like these?
+
+Open in Claude
+
+It opens in a new tab, where Claude checks it against the sources.
+
+1
+correct
+3
+put right in the review
+
+Sources (3)
+Opens in Claude, in a new tab.
+Practise more
+PIC d2/12-recap.png
+PIC full 13-recap
+errors []
+exit 0

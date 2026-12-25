@@ -1,0 +1,16 @@
+                                        0.5.0     new      more
+research_plan description                  203     394     +191    94%
+research_plan input schema                 415     787     +372    90%
+save_research description                  362     462     +100    28%
+save_research input schema                3750    5610    +1860    50%
+teach description                         5978   10139    +4161    70%
+teach input schema                       31236   36503    +5267    17%
+practice description                       257     368     +111    43%
+practice input schema                     3304    3717     +413    13%
+find_photos description                      0     445     +445    new
+find_photos input schema                     0     571     +571    new
+ALL TOOLS (name, description, schema)    45544   59046   +13502    30%
+tools/list as sent (JSON)                46194   59874   +13680    30%
+server instructions                       1025    2028    +1003    98%
+TOOLS + INSTRUCTIONS                     46569   61074   +14505    31%
+prompts/list                               259     259       +0     0%

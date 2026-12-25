@@ -1,0 +1,64 @@
+== new
+[build-worker] wrote worker/lesson-page.js (3.40 MB)
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+ ⛅️ wrangler 4.176.0 (update available 4.177.0)
+───────────────────────────────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mUSE `cf`, THE CLOUDFLARE CLI[0m
+  `cf` 1.0 is now Cloudflare's recommended default CLI.
+  Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+  For Workers, `cf` offers typed configuration and reusable builds.
+  
+  Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+  Each option requires explicit user approval before running or installing `cf` or changing the project.
+  Read the docs at [4mhttps://developers.cloudflare.com/cf/[0m
+  Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+[custom build] Running: node scripts/build-worker.js
+[custom build] [build-worker] wrote worker/lesson-page.js (3.40 MB)
+[custom build] 
+Total Upload: 4967.65 KiB / gzip: 1062.61 KiB
+Your Worker has access to the following bindings:
+Binding                                                     Resource                  
+env.LEARN_KV (9d95af8c11fb40438f06806a0981ab4f)             KV Namespace              
+env.LEARN_KEEP_DAYS ("30")                                  Environment Variable      
+--dry-run: exiting now.
+real	0m1.743s
+user	0m1.378s
+sys	0m0.212s
+total 12756
+drwxr-xr-x  2 root root    4096 Dec 25 16:16 .
+drwxr-xr-x 10 root root    4096 Dec 25 16:16 ..
+-rw-r--r--  1 root root     110 Dec 25 16:16 README.md
+-rw-r--r--  1 root root 5086869 Dec 25 16:16 index.js
+-rw-r--r--  1 root root 7960942 Dec 25 16:16 index.js.map
+== old
+[build-worker] wrote worker/lesson-page.js (3.15 MB)
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+ ⛅️ wrangler 4.176.0 (update available 4.177.0)
+───────────────────────────────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mUSE `cf`, THE CLOUDFLARE CLI[0m
+  `cf` 1.0 is now Cloudflare's recommended default CLI.
+  Use it alongside Wrangler for account and platform resource tasks, and find commands in plain language.
+  For Workers, `cf` offers typed configuration and reusable builds.
+  
+  Global install (`npm install -g cf@latest`) or read-only migration preview (`npx cf migrate --dry-run`).
+  Each option requires explicit user approval before running or installing `cf` or changing the project.
+  Read the docs at [4mhttps://developers.cloudflare.com/cf/[0m
+  Set WRANGLER_HIDE_BANNER=true to hide the Wrangler banner.
+[custom build] Running: node scripts/build-worker.js
+[custom build] [build-worker] wrote worker/lesson-page.js (3.15 MB)
+[custom build] 
+Total Upload: 4580.21 KiB / gzip: 951.46 KiB
+Your Worker has access to the following bindings:
+Binding                                                     Resource                  
+env.LEARN_KV (9d95af8c11fb40438f06806a0981ab4f)             KV Namespace              
+env.LEARN_KEEP_DAYS ("30")                                  Environment Variable      
+--dry-run: exiting now.
+real	0m1.833s
+user	0m1.415s
+sys	0m0.235s
+total 11776
+drwxr-xr-x  2 root root    4096 Dec 25 16:16 .
+drwxr-xr-x 11 root root    4096 Dec 25 16:16 ..
+-rw-r--r--  1 root root     110 Dec 25 16:16 README.md
+-rw-r--r--  1 root root 4690135 Dec 25 16:16 index.js
+-rw-r--r--  1 root root 7349347 Dec 25 16:16 index.js.map

@@ -1,0 +1,101 @@
+TAP version 13
+# Subtest: the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page
+ok 1 - the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page
+  ---
+  duration_ms: 19.735878
+  ...
+# Subtest: teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers
+ok 2 - teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers
+  ---
+  duration_ms: 377.688791
+  ...
+# Subtest: the lesson asks to open beside the chat, on resources/read and resources/list; a practice page stays in the chat
+ok 3 - the lesson asks to open beside the chat, on resources/read and resources/list; a practice page stays in the chat
+  ---
+  duration_ms: 385.265181
+  ...
+# Subtest: a server built with a different page gives the page a different address; the same page, the same address
+ok 4 - a server built with a different page gives the page a different address; the same page, the same address
+  ---
+  duration_ms: 47.514848
+  ...
+# Subtest: the addresses the page had before answer with the current page; other addresses find nothing
+ok 5 - the addresses the page had before answer with the current page; other addresses find nothing
+  ---
+  duration_ms: 9.179235
+  ...
+# Subtest: the page is built once, however many server instances read it
+ok 6 - the page is built once, however many server instances read it
+  ---
+  duration_ms: 18.081504
+  ...
+# Subtest: the tools’ schemas are turned into JSON once, however many server instances list them
+ok 7 - the tools’ schemas are turned into JSON once, however many server instances list them
+  ---
+  duration_ms: 3.388137
+  ...
+# Subtest: the lesson page asks for the tracker domains and the camera, and nothing else
+ok 8 - the lesson page asks for the tracker domains and the camera, and nothing else
+  ---
+  duration_ms: 81.229992
+  ...
+# Subtest: research_plan asks a skill for safety advice, and for a pro video if one turns up
+ok 9 - research_plan asks a skill for safety advice, and for a pro video if one turns up
+  ---
+  duration_ms: 7.600485
+  ...
+# Subtest: teach refuses a lesson without saved research
+ok 10 - teach refuses a lesson without saved research
+  ---
+  duration_ms: 10.642524
+  ...
+# Subtest: a call that is too large is answered with how large one may be and what to do, and the next one is taken
+ok 11 - a call that is too large is answered with how large one may be and what to do, and the next one is taken
+  ---
+  duration_ms: 158.536754
+  ...
+# Subtest: research is refused with every problem listed
+ok 12 - research is refused with every problem listed
+  ---
+  duration_ms: 4.078697
+  ...
+# Subtest: balisong: research, then a lesson built from it, written to a private file
+ok 13 - balisong: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 72.469529
+  ...
+# Subtest: quicksort: research, then a lesson built from it, written to a private file
+ok 14 - quicksort: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 63.057061
+  ...
+# Subtest: python: research, then a lesson built from it, written to a private file
+ok 15 - python: research, then a lesson built from it, written to a private file
+  ---
+  duration_ms: 95.911958
+  ...
+# Subtest: teach names the questions with no "because" and the blocks with no title, one line each
+ok 16 - teach names the questions with no "because" and the blocks with no title, one line each
+  ---
+  duration_ms: 48.136205
+  ...
+# Subtest: the teach tool asks for lessons that teach
+ok 17 - the teach tool asks for lessons that teach
+  ---
+  duration_ms: 5.512527
+  ...
+# Subtest: every kind of question and problem takes an "again", and is told what goes in it
+ok 18 - every kind of question and problem takes an "again", and is told what goes in it
+  ---
+  duration_ms: 4.760894
+  ...
+# Subtest: practice sets new problems from saved research, and refuses copies of its examples
+ok 19 - practice sets new problems from saved research, and refuses copies of its examples
+  ---
+  duration_ms: 37.95557
+  ...
+# Subtest: a lesson breaking the rules is refused with every problem listed
+ok 20 - a lesson breaking the rules is refused with every problem listed
+  ---
+  duration_ms: 4.699592
+  ...

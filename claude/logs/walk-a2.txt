@@ -1,0 +1,176 @@
+--- reads:
+7
+A tent door that will not stay shut
+
+The zipper of a tent door closes, but opens again a hand behind the slider. You check: every tooth is straight and none is missing. What do you do first?
+
+Squeeze the two plates of the slider closer
+, correct
+Bend the teeth so that they lean up more
+, not quite
+C
+Rub soap on the teeth so that they run better
+
+Correct
+
+Why each wrong answer is wrong
+Compare with the worked solution
+The teeth are straight and all there, so they can still hold each other.
+They open behind the slider, so the slider did not press them all the way together.
+Its plates have spread. Squeeze them closer again with pliers, a little at a time.
+That often lasts for a while only. A new slider is the lasting cure.
+
+Sources 3, 4
+
+More problems like these
+Opens in Claude, in a new tab.
+Continue
+PIC a3/10-goal-right.png
+BUTTONS ["3","4","More problems like these","Continue"]
+--- reads:
+Review 1 of 3 · Predict
+
+1
+Pull on a closed zipper
+
+You said “The teeth pop open where you pull”. Try it again.
+
+A jacket is zipped up to the top. You hold its two sides at chest height, far below the slider, and pull them apart hard. What happens?
+
+A
+The teeth stay locked all the way
+B
+The slider runs down and opens them
+C
+The teeth pop open where you pull
+Skip
+Make a prediction first
+Check
+PIC a3/12-review-1.png
+BUTTONS ["Skip","Check"]
+JS "step-guess-0-review"
+FAILED opt:They spring open (6002 ms): locator.click: Timeout 6000ms exceeded.
+FAILED next (6001 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+Review 1 of 3 · Predict
+
+1
+Pull on a closed zipper
+
+You said “The teeth pop open where you pull”. Try it again.
+
+A jacket is zipped up to the top. You hold its two sides at chest height, far below the slider, and pull them apart hard. What happens?
+
+A
+The teeth stay locked all the way
+B
+The slider runs down and opens them
+C
+The teeth pop open where you pull
+Skip
+Make a prediction first
+Check
+PIC a3/13-review-wrong.png
+BUTTONS ["Skip","Check"]
+FAILED next (6002 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+Review 1 of 3 · Predict
+
+1
+Pull on a closed zipper
+
+You said “The teeth pop open where you pull”. Try it again.
+
+A jacket is zipped up to the top. You hold its two sides at chest height, far below the slider, and pull them apart hard. What happens?
+
+A
+The teeth stay locked all the way
+B
+The slider runs down and opens them
+C
+The teeth pop open where you pull
+Skip
+Make a prediction first
+Check
+BUTTONS ["Skip","Check"]
+PIC a3/14-review-2.png
+FAILED next (6000 ms): locator.click: Timeout 6000ms exceeded.
+--- reads:
+Review 1 of 3 · Predict
+
+1
+Pull on a closed zipper
+
+You said “The teeth pop open where you pull”. Try it again.
+
+A jacket is zipped up to the top. You hold its two sides at chest height, far below the slider, and pull them apart hard. What happens?
+
+A
+The teeth stay locked all the way
+B
+The slider runs down and opens them
+C
+The teeth pop open where you pull
+Skip
+Make a prediction first
+Check
+PIC a3/15-review-3.png
+BUTTONS ["Skip","Check"]
+--- reads:
+Goal
+
+Explain how a zipper's slider closes and opens the teeth, and why a zipper can split open behind it.
+The metal slider on a pair of jeans, seen twice
+Photo: A7N8X, CC BY-SA 3.0, Wikimedia Commons
+
+7 steps · about 12 min · beginner
+
+1
+Pull on a closed zipper
+2
+How two teeth hold on
+3
+The slider goes up, then down
+4
+What the slider does to a tooth
+5
+Check what holds what
+6
+A slider that has spread
+7
+A tent door that will not stay shut
+Test me first
+Go to step 1
+PIC a3/16-recap.png
+FAILED fill:#explain-text=>The bumps of the teeth sit in the hollows. The slider pushes them in and out. (6002 ms): locator.fill: Timeout 6000ms exceeded.
+JS []
+JS undefined
+--- reads:
+Goal
+
+Explain how a zipper's slider closes and opens the teeth, and why a zipper can split open behind it.
+The metal slider on a pair of jeans, seen twice
+Photo: A7N8X, CC BY-SA 3.0, Wikimedia Commons
+
+7 steps · about 12 min · beginner
+
+1
+Pull on a closed zipper
+2
+How two teeth hold on
+3
+The slider goes up, then down
+4
+What the slider does to a tooth
+5
+Check what holds what
+6
+A slider that has spread
+7
+A tent door that will not stay shut
+Test me first
+Go to step 1
+PIC full 17-recap-open
+PIC a3/18-contents.png
+errors []
+exit 0

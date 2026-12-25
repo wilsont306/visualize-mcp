@@ -1,0 +1,209 @@
+{
+ "args": {
+  "topic": "Python first steps: numbers, strings, lists and for loops",
+  "kind": "concept",
+  "summary": "Python's basic values are numbers and strings, and the most versatile container is the list. Strings and lists are indexed from 0 and sliced with the start included and the end excluded. Lists can change; strings cannot. Assigning a list to a second name does not copy it. A for loop runs its body once for each item of a sequence, and range() makes the sequence of numbers to loop over, never including its end point.",
+  "sources": [
+   {
+    "id": 1,
+    "title": "The Python Tutorial, 3. An Informal Introduction to Python",
+    "url": "https://docs.python.org/3/tutorial/introduction.html",
+    "type": "docs",
+    "note": "Numbers and division, strings (indexing, slicing, immutability), lists (mutability, append, assignment never copies, slices copy)."
+   },
+   {
+    "id": 2,
+    "title": "The Python Tutorial, 4. More Control Flow Tools",
+    "url": "https://docs.python.org/3/tutorial/controlflow.html",
+    "type": "docs",
+    "note": "The for statement, looping over a copy when changing a collection, range() and its end point, start and step."
+   },
+   {
+    "id": 3,
+    "title": "Think Python, 3rd edition, Chapter 9: Lists (Allen Downey)",
+    "url": "https://github.com/AllenDowney/ThinkPython/blob/v3/chapters/chap09.ipynb",
+    "type": "book",
+    "note": "Lists are mutable, list methods (append, extend, pop, remove), equivalent vs identical, aliasing, list methods returning None."
+   }
+  ],
+  "facts": [
+   {
+    "text": "Division with / always returns a float; // does floor division and % gives the remainder.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "Strings and lists are indexed from 0, and negative indices count from the right: -1 is the last item.",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "A slice includes its start and excludes its end, so s[:i] + s[i:] is always s.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "An index that is too large is an IndexError, but out-of-range slice indexes are handled gracefully.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "Strings are immutable: assigning to an indexed position in a string is a TypeError.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "Lists are mutable: you can replace an item by index, and append adds an item at the end.",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "Simple assignment never copies data: after b = a, both names refer to the same list, so a change through one is seen through the other.",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "All slice operations return a new list, so lst[:] is a (shallow) copy.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "A for statement iterates over the items of any sequence, such as a list or a string, in the order they appear.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "range(n) gives n values starting at 0; the end point is never included. range can also take a start and a step, which may be negative.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "range() does not build a list; it is an iterable that hands out its numbers when looped over, so list(range(...)) is needed to see them as a list.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "Most list methods change the list and return None, the opposite of string methods, which return a new string.",
+    "sources": [
+     3
+    ]
+   },
+   {
+    "text": "Two lists with the same elements are equivalent but not identical; the is operator checks whether two names refer to the same object.",
+    "sources": [
+     3
+    ]
+   }
+  ],
+  "misconceptions": [
+   {
+    "text": "b = a makes a copy of the list. It does not: both names refer to one list.",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "range(1, 10) includes 10. The end point is never part of the sequence.",
+    "sources": [
+     2
+    ]
+   },
+   {
+    "text": "t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.",
+    "sources": [
+     3
+    ]
+   },
+   {
+    "text": "The first item is at index 1. Indexing starts at 0.",
+    "sources": [
+     1,
+     3
+    ]
+   },
+   {
+    "text": "Dividing two whole numbers with / gives a whole number. / always gives a float; use // for floor division.",
+    "sources": [
+     1
+    ]
+   },
+   {
+    "text": "It is fine to add or delete items in a collection while looping over it. It is tricky to get right; loop over a copy or build a new collection.",
+    "sources": [
+     2
+    ]
+   }
+  ],
+  "examples": [
+   {
+    "text": "squares = [1, 4, 9, 16, 25]; squares[-3:] gives [9, 16, 25]",
+    "source": 1
+   },
+   {
+    "text": "word = 'Python'; word[0:2] is 'Py' and word[2:5] is 'tho'",
+    "source": 1
+   },
+   {
+    "text": "rgb = ['Red', 'Green', 'Blue']; rgba = rgb; rgba.append('Alph'); rgb is now ['Red', 'Green', 'Blue', 'Alph']",
+    "source": 1
+   },
+   {
+    "text": "cubes = [1, 8, 27, 65, 125]; cubes[3] = 64 fixes the wrong cube",
+    "source": 1
+   },
+   {
+    "text": "17 / 3 is 5.666666666666667, 17 // 3 is 5 and 17 % 3 is 2",
+    "source": 1
+   },
+   {
+    "text": "words = ['cat', 'window', 'defenestrate']; for w in words: print(w, len(w))",
+    "source": 2
+   },
+   {
+    "text": "list(range(5, 10)) is [5, 6, 7, 8, 9] and list(range(0, 10, 3)) is [0, 3, 6, 9]",
+    "source": 2
+   },
+   {
+    "text": "sum(range(4)) is 6, that is 0 + 1 + 2 + 3",
+    "source": 2
+   },
+   {
+    "text": "Write a function called is_anagram that takes two strings and returns True if they are anagrams.",
+    "source": 3
+   },
+   {
+    "text": "Write a function called is_palindrome that takes a string argument and returns True if it is a palindrome and False otherwise.",
+    "source": 3
+   }
+  ],
+  "prerequisites": [
+   "A way to run Python: the python command in a terminal, or an online Python editor"
+  ]
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Research saved as r-303d2cf35cfff5057f14cbe7: \"Python first steps: numbers, strings, lists and for loops\" (concept), 3 sources, 13 facts, 6 misconceptions, 10 source exercises.\nNext: call teach with research \"r-303d2cf35cfff5057f14cbe7\" and a lesson built from it. Suggested blocks for a concept:\n- a diagram or a cycle, compare, flashcards\n- a quiz on the misconceptions and practice problems that are not the sources' exercises\nKeep it to about ten minutes. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one. So about four questions or problems, and three or four steps that teach.\nWrite what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.\nCite the brief's source ids in each written block (sources: [1, 3]).\nDeal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:\n- b = a makes a copy of the list. It does not: both names refer to one list.\n- range(1, 10) includes 10. The end point is never part of the sequence.\n- t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.\n- The first item is at index 1. Indexing starts at 0.\n- Dividing two whole numbers with / gives a whole number. / always gives a float; use // for floor division.\n- It is fine to add or delete items in a collection while looping over it. It is tricky to get right; loop over a copy or build a new collection.\nSay in the first block what they need first: A way to run Python: the python command in a terminal, or an online Python editor"
+   }
+  ],
+  "structuredContent": {
+   "research": "r-303d2cf35cfff5057f14cbe7"
+  }
+ }
+}

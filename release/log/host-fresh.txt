@@ -1,0 +1,248 @@
+TAP version 13
+# Subtest: on a phone, dark: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+ok 1 - on a phone, dark: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+  ---
+  duration_ms: 2616.087778
+  type: 'test'
+  ...
+# Subtest: on a phone, light: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+ok 2 - on a phone, light: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+  ---
+  duration_ms: 1869.05428
+  type: 'test'
+  ...
+# Subtest: in the chat, dark: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+ok 3 - in the chat, dark: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+  ---
+  duration_ms: 2272.803843
+  type: 'test'
+  ...
+# Subtest: in the chat, light: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+ok 4 - in the chat, light: each step says which part of their notes it is from, and only a web page is a link; the recap lists them the same way
+  ---
+  duration_ms: 1834.853649
+  type: 'test'
+  ...
+# Subtest: several things of theirs go by their own names, each page once, together or with no web page beside them
+ok 5 - several things of theirs go by their own names, each page once, together or with no web page beside them
+  ---
+  duration_ms: 1520.246444
+  type: 'test'
+  ...
+# Subtest: practice from the same research says it too
+ok 6 - practice from the same research says it too
+  ---
+  duration_ms: 1224.06915
+  type: 'test'
+  ...
+# Subtest: beside the chat at 1200px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 7 - beside the chat at 1200px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 29264.668443
+  type: 'test'
+  ...
+# Subtest: beside the chat at 760px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 8 - beside the chat at 760px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 27392.642488
+  type: 'test'
+  ...
+# Subtest: beside the chat at 620px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 9 - beside the chat at 620px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 24571.702622
+  type: 'test'
+  ...
+# Subtest: beside the chat at 480px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 10 - beside the chat at 480px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 25556.455655
+  type: 'test'
+  ...
+# Subtest: beside the chat at 390px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 11 - beside the chat at 390px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 25832.681199
+  type: 'test'
+  ...
+# Subtest: beside the chat at 320px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+ok 12 - beside the chat at 320px, every step of each example lesson shows whole in every style: nothing past the frame, cut off or overlapping
+  ---
+  duration_ms: 28069.685704
+  type: 'test'
+  ...
+# Subtest: a long word with no place to break still fits its card, in a narrow panel and a wide one: it breaks inside lists, cards and notes too
+ok 13 - a long word with no place to break still fits its card, in a narrow panel and a wide one: it breaks inside lists, cards and notes too
+  ---
+  duration_ms: 62380.460643
+  type: 'test'
+  ...
+# Subtest: at the Larger text size every step still shows whole in the narrowest panel: a label or a count that is too long for one line wraps
+ok 14 - at the Larger text size every step still shows whole in the narrowest panel: a label or a count that is too long for one line wraps
+  ---
+  duration_ms: 31189.661708
+  type: 'test'
+  ...
+# Subtest: the page keeps clear of a safe area on the side next to the chat: at 320px every step still shows whole, inside it
+ok 15 - the page keeps clear of a safe area on the side next to the chat: at 320px every step still shows whole, inside it
+  ---
+  duration_ms: 26056.789399
+  type: 'test'
+  ...
+# Subtest: in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest
+ok 16 - in the chat every step still shows whole in Claude's look, at a chat's width and at the narrowest
+  ---
+  duration_ms: 54465.743944
+  type: 'test'
+  ...
+# Subtest: at 1200px the page keeps its full screen layout: a column as tall as the frame with cards 880px wide, the run beside its pseudocode, the 3D move beside its steps
+ok 17 - at 1200px the page keeps its full screen layout: a column as tall as the frame with cards 880px wide, the run beside its pseudocode, the 3D move beside its steps
+  ---
+  duration_ms: 1744.69101
+  type: 'test'
+  ...
+# Subtest: a lesson that opens in the chat and is then shown beside it keeps its place and its answers; in the chat it wears Claude's look in a frame as tall as the step, and only there says a step needs more room
+ok 18 - a lesson that opens in the chat and is then shown beside it keeps its place and its answers; in the chat it wears Claude's look in a frame as tall as the step, and only there says a step needs more room
+  ---
+  duration_ms: 1376.354093
+  type: 'test'
+  ...
+# Subtest: the lesson page tells the host it shows inline and in fullscreen; the practice page inline only, so it stays in the chat and offers no full screen
+ok 19 - the lesson page tells the host it shows inline and in fullscreen; the practice page inline only, so it stays in the chat and offers no full screen
+  ---
+  duration_ms: 1034.932709
+  type: 'test'
+  ...
+# Subtest: the 3D move stays in its picture in a narrow panel, and the picture is drawn again when only its height changes
+ok 20 - the 3D move stays in its picture in a narrow panel, and the picture is drawn again when only its height changes
+  ---
+  duration_ms: 3067.53219
+  type: 'test'
+  ...
+# Subtest: About this view, at the foot of the settings, lists what the host told the page and follows it as it changes; Copy gives it as text; nothing of the student is in it
+ok 21 - About this view, at the foot of the settings, lists what the host told the page and follows it as it changes; Copy gives it as text; nothing of the student is in it
+  ---
+  duration_ms: 1849.966749
+  type: 'test'
+  ...
+# Subtest: beside a light chat the lesson takes Claude's light colours, and the settings with About this view read on them
+ok 22 - beside a light chat the lesson takes Claude's light colours, and the settings with About this view read on them
+  ---
+  duration_ms: 879.483156
+  type: 'test'
+  ...
+# Subtest: Ask’s first question is one full request, for every kind of step, with no JSON; where the student is still goes to the model context
+ok 23 - Ask’s first question is one full request, for every kind of step, with no JSON; where the student is still goes to the model context
+  ---
+  duration_ms: 11396.791555
+  type: 'test'
+  ...
+# Subtest: after a send the page says to check the chat; a message turned down or not answered is offered to copy, words only; the buttons stay usable
+ok 24 - after a send the page says to check the chat; a message turned down or not answered is offered to copy, words only; the buttons stay usable
+  ---
+  duration_ms: 2058.950241
+  type: 'test'
+  ...
+# Subtest: a button lower in a card says what happened right below it: Ask Claude to check it, Ask about this line
+ok 25 - a button lower in a card says what happened right below it: Ask Claude to check it, Ask about this line
+  ---
+  duration_ms: 2939.314091
+  type: 'test'
+  ...
+# Subtest: in a host that takes no messages, Ask’s first question is shown to copy, and nothing else opens
+ok 26 - in a host that takes no messages, Ask’s first question is shown to copy, and nothing else opens
+  ---
+  duration_ms: 825.832478
+  type: 'test'
+  ...
+# Subtest: a lesson that can’t be shown offers a one-press retry; a failed call does not; a result with nothing in it shows no details
+ok 27 - a lesson that can’t be shown offers a one-press retry; a failed call does not; a result with nothing in it shows no details
+  ---
+  duration_ms: 1107.162308
+  type: 'test'
+  ...
+# Subtest: while the lesson is written the page says so, then shows its topic, its goal and its steps while photos and sources are fetched
+ok 28 - while the lesson is written the page says so, then shows its topic, its goal and its steps while photos and sources are fetched
+  ---
+  duration_ms: 1202.401612
+  type: 'test'
+  ...
+# Subtest: letters A to H pick answers from the open card or the page, not from the step bar or settings; the answers are named by their question
+ok 29 - letters A to H pick answers from the open card or the page, not from the step bar or settings; the answers are named by their question
+  ---
+  duration_ms: 1262.454701
+  type: 'test'
+  ...
+# Subtest: the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host
+ok 30 - the quicksort lesson arrives through the bridge, grows one step at a time, and talks back to the host
+  ---
+  duration_ms: 2645.832081
+  type: 'test'
+  ...
+# Subtest: the balisong lesson renders its 3D rig and footage block in the frame under the declared CSP
+ok 31 - the balisong lesson renders its 3D rig and footage block in the frame under the declared CSP
+  ---
+  duration_ms: 2096.498745
+  type: 'test'
+  ...
+# Subtest: in a host that takes no messages the tutor box offers the text to copy instead
+ok 32 - in a host that takes no messages the tutor box offers the text to copy instead
+  ---
+  duration_ms: 705.569397
+  type: 'test'
+  ...
+# Subtest: a missed question and skipped problems come back one per cell, then the recap sends an explanation to the tutor
+ok 33 - a missed question and skipped problems come back one per cell, then the recap sends an explanation to the tutor
+  ---
+  duration_ms: 2582.184721
+  type: 'test'
+  ...
+# Subtest: move freely: the step bar goes anywhere, any question can be skipped, and the settings change the view and the look
+ok 34 - move freely: the step bar goes anywhere, any question can be skipped, and the settings change the view and the look
+  ---
+  duration_ms: 1790.71484
+  type: 'test'
+  ...
+# Subtest: in the chat: the page shows the chat through, takes the chat's colours and font, and offers fullscreen
+ok 35 - in the chat: the page shows the chat through, takes the chat's colours and font, and offers fullscreen
+  ---
+  duration_ms: 1234.572848
+  type: 'test'
+  ...
+# Subtest: how sure: a confident mistake is a surprise the tutor hears of, and a lucky guess comes back in the review
+ok 36 - how sure: a confident mistake is a surprise the tutor hears of, and a lucky guess comes back in the review
+  ---
+  duration_ms: 2403.57075
+  type: 'test'
+  ...
+# Subtest: a lesson written for a newer page opens: fields the page does not know are ignored on the lesson, its blocks and its questions
+ok 37 - a lesson written for a newer page opens: fields the page does not know are ignored on the lesson, its blocks and its questions
+  ---
+  duration_ms: 688.520144
+  type: 'test'
+  ...
+# Subtest: a block or a question the page cannot show is left out with a short note where it was, and the rest is shown
+ok 38 - a block or a question the page cannot show is left out with a short note where it was, and the rest is shown
+  ---
+  duration_ms: 976.018727
+  type: 'test'
+  ...
+# Subtest: a lesson the page cannot show at all gets a plain screen that says what to do; what the page found goes to the model, folded away on the page
+ok 39 - a lesson the page cannot show at all gets a plain screen that says what to do; what the page found goes to the model, folded away on the page
+  ---
+  duration_ms: 398.907733
+  type: 'test'
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 359553.578715
+
+real	6m40.811s
+user	1m22.478s
+sys	0m17.450s

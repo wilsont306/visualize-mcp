@@ -1,0 +1,419 @@
+{
+ "args": {
+  "research": "r-01178ccb57c0f39ee5759f64",
+  "lesson": {
+   "topic": "Quicksort, with a last-item pivot",
+   "level": "intermediate",
+   "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
+   "keyPoints": [
+    "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place. Each side is sorted the same way.",
+    "On a list already in order the last item is always the largest. So each split compares every item left and takes out only the pivot.",
+    "That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible."
+   ],
+   "blocks": [
+    {
+     "type": "note",
+     "id": "idea",
+     "title": "Partition around a pivot",
+     "summary": "Smaller ones go left of the last item.",
+     "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to the right, and that child is in place for good. Then do the same with each side. Quicksort does this with a list: the child you pick is the pivot, and the split is a partition. Taking the last item, as here, is Lomuto's way.",
+     "sources": [
+      1,
+      4
+     ],
+     "ask": [
+      "Why does the pivot end up in its final place?",
+      "What happens to items equal to the pivot?"
+     ]
+    },
+    {
+     "type": "algorithm",
+     "id": "run",
+     "title": "Watch each pivot land in place",
+     "summary": "See 8 numbers sorted, move by move.",
+     "algorithm": "quick",
+     "input": [
+      38,
+      81,
+      22,
+      48,
+      13,
+      69,
+      93,
+      14
+     ],
+     "ask": [
+      "What does `i` keep track of during a partition?"
+     ]
+    },
+    {
+     "type": "quiz",
+     "id": "check",
+     "title": "Sorted input: how many comparisons?",
+     "summary": "Guess first, then see why.",
+     "questions": [
+      {
+       "kind": "predict",
+       "q": "Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93): how many comparisons does Lomuto quicksort make?",
+       "options": [
+        "8",
+        "17",
+        "28",
+        "64"
+       ],
+       "answer": 2,
+       "why": [
+        "The first partition alone makes 7 comparisons, one with each of the other items. And more partitions follow.",
+        "17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.",
+        null,
+        "That is 8 × 8, as if all 8 items were compared each time. But after each partition fewer are left."
+       ],
+       "because": "In order, the last one in the row is always the largest. So each partition compares all the others with it, and only the pivot leaves the row: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+       "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
+       "again": {
+        "q": "Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?",
+        "options": [
+         "10",
+         "45",
+         "55",
+         "100"
+        ],
+        "answer": 1,
+        "why": [
+         "The first partition alone makes 9 comparisons, one with each of the other items. And more partitions follow.",
+         null,
+         "That counts the pivot too, but a pivot is not compared with itself.",
+         "That is 10 × 10, as if all 10 items were compared each time. But after each partition fewer are left."
+        ],
+        "because": "Each pivot is the largest item left. So each partition compares all the others with it, and only the pivot leaves the row: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
+        "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"
+       }
+      }
+     ],
+     "sources": [
+      2,
+      4
+     ],
+     "ask": [
+      "Why does a sorted list make every split lopsided?",
+      "How often does a real list arrive already sorted?"
+     ]
+    },
+    {
+     "type": "compare",
+     "id": "vs",
+     "title": "A random pivot avoids the slow case",
+     "summary": "Two ways to choose, side by side.",
+     "columns": [
+      "Quicksort (last-item pivot)",
+      "Quicksort (random pivot)"
+     ],
+     "rows": [
+      {
+       "aspect": "Average time",
+       "cells": [
+        "O(n log n): twice the items, just over twice the work",
+        "O(n log n): the same"
+       ]
+      },
+      {
+       "aspect": "Already sorted input",
+       "cells": [
+        "O(n²): lopsided splits, and twice the items make four times the work",
+        "O(n log n) expected: a bad pivot every time is very unlikely"
+       ]
+      }
+     ],
+     "sources": [
+      1,
+      2,
+      4
+     ],
+     "ask": [
+      "Can a random pivot still hit the slow case?",
+      "What does O(n log n) mean in plain words?"
+     ]
+    },
+    {
+     "type": "practice",
+     "id": "practice",
+     "title": "Count the cost of a sorted list",
+     "summary": "Two problems to work out by hand.",
+     "problems": [
+      {
+       "kind": "number",
+       "q": "Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a pivot does it make?",
+       "answer": 15,
+       "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
+       "solution": [
+        "Partition of 6 items: 5 comparisons. The pivot 12 stays at the end.",
+        "Then 5 items are left: 4 comparisons. Then 3, 2 and 1.",
+        "5 + 4 + 3 + 2 + 1 = 15."
+       ],
+       "again": {
+        "q": "Lomuto quicksort sorts [5, 10, 15, 20, 25, 30, 35], which is already in order. How many comparisons with a pivot does it make?",
+        "answer": 21,
+        "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
+        "solution": [
+         "Partition of 7 items: 6 comparisons. The pivot 35 stays at the end.",
+         "Then 6 items are left: 5 comparisons. Then 4, 3, 2 and 1.",
+         "6 + 5 + 4 + 3 + 2 + 1 = 21."
+        ]
+       }
+      },
+      {
+       "kind": "text",
+       "q": "Lomuto quicksort sorts 1,000 numbers that are already in order. At each split, how many numbers end up to the right of the pivot?",
+       "accept": [
+        "none",
+        "0",
+        "zero",
+        "no numbers",
+        "0 numbers",
+        "nothing",
+        "none of them"
+       ],
+       "hint": "In a range that is already in order, which number is the last one?",
+       "solution": [
+        "In a list already in order, the last number is the largest.",
+        "No number is bigger than the pivot, so none goes to its right.",
+        "Each split takes out only the pivot. That is why a sorted list is the slowest case."
+       ]
+      }
+     ],
+     "sources": [
+      2,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Lesson: Quicksort, with a last-item pivot (from research r-01178ccb57c0f39ee5759f64)\nFile: /tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-f1f1794d-0f2f-4127-895d-98a10f61cd6f.html\nBlocks: note \"idea\", algorithm \"run\", quiz \"check\", compare \"vs\", practice \"practice\"\nNo photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see \"image\" in the lesson format.\nThe page marks 1 quiz question and 2 practice problems by itself, and sets endless algorithm practice on fresh arrays. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.\nThe page opens on the goal and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.\nTutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a \"why\", or \"explain it like I'm 5\". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id."
+   }
+  ],
+  "structuredContent": {
+   "brief": {
+    "topic": "Quicksort",
+    "kind": "algorithm",
+    "sources": [
+     {
+      "id": 1,
+      "title": "Quicksort (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/Quicksort",
+      "type": "article",
+      "note": "Overview, the Lomuto and Hoare partition schemes, complexity."
+     },
+     {
+      "id": 2,
+      "title": "CIS 5511: Quicksort lecture notes (Temple University)",
+      "url": "https://cis.temple.edu/~wangp/5511-PT/Lecture/5511-05.htm",
+      "type": "course",
+      "note": "When the pivot always lands at an end, the running time is T(n) = T(n − 1) + Θ(n) = Θ(n²)."
+     },
+     {
+      "id": 4,
+      "title": "Lomuto partitioning (Emory CS171)",
+      "url": "https://math.oxford.emory.edu/site/cs171/partioningAlternateTechnique/",
+      "type": "course",
+      "note": "The basic version selects the last element of the sub-array as the pivot; random or median-of-three pivots prevent the worst case recurring."
+     }
+    ],
+    "references": [],
+    "safety": []
+   },
+   "lesson": {
+    "topic": "Quicksort, with a last-item pivot",
+    "level": "intermediate",
+    "goal": "Explain why quicksort is slowest on a list that is already in order, when it splits around the last item.",
+    "keyPoints": [
+     "Quicksort picks a pivot and moves the smaller items to its left. The pivot is then in its final place. Each side is sorted the same way.",
+     "On a list already in order the last item is always the largest. So each split compares every item left and takes out only the pivot.",
+     "That is the slowest case for a last-item pivot. A random pivot makes it unlikely, not impossible."
+    ],
+    "blocks": [
+     {
+      "type": "note",
+      "id": "idea",
+      "title": "Partition around a pivot",
+      "summary": "Smaller ones go left of the last item.",
+      "ask": [
+       "Why does the pivot end up in its final place?",
+       "What happens to items equal to the pivot?"
+      ],
+      "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to the right, and that child is in place for good. Then do the same with each side. Quicksort does this with a list: the child you pick is the pivot, and the split is a partition. Taking the last item, as here, is Lomuto's way.",
+      "sources": [
+       1,
+       4
+      ]
+     },
+     {
+      "type": "algorithm",
+      "id": "run",
+      "title": "Watch each pivot land in place",
+      "summary": "See 8 numbers sorted, move by move.",
+      "ask": [
+       "What does `i` keep track of during a partition?"
+      ],
+      "algorithm": "quick",
+      "input": [
+       38,
+       81,
+       22,
+       48,
+       13,
+       69,
+       93,
+       14
+      ]
+     },
+     {
+      "type": "quiz",
+      "id": "check",
+      "title": "Sorted input: how many comparisons?",
+      "summary": "Guess first, then see why.",
+      "ask": [
+       "Why does a sorted list make every split lopsided?",
+       "How often does a real list arrive already sorted?"
+      ],
+      "questions": [
+       {
+        "kind": "predict",
+        "q": "Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93): how many comparisons does Lomuto quicksort make?",
+        "options": [
+         "8",
+         "17",
+         "28",
+         "64"
+        ],
+        "answer": 2,
+        "why": [
+         "The first partition alone makes 7 comparisons, one with each of the other items. And more partitions follow.",
+         "17 is the shuffled list's count. In order, the first pivot is another number, so the splits are different.",
+         null,
+         "That is 8 × 8, as if all 8 items were compared each time. But after each partition fewer are left."
+        ],
+        "because": "In order, the last one in the row is always the largest. So each partition compares all the others with it, and only the pivot leaves the row: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+        "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
+        "again": {
+         "q": "Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?",
+         "options": [
+          "10",
+          "45",
+          "55",
+          "100"
+         ],
+         "answer": 1,
+         "why": [
+          "The first partition alone makes 9 comparisons, one with each of the other items. And more partitions follow.",
+          null,
+          "That counts the pivot too, but a pivot is not compared with itself.",
+          "That is 10 × 10, as if all 10 items were compared each time. But after each partition fewer are left."
+         ],
+         "because": "Each pivot is the largest item left. So each partition compares all the others with it, and only the pivot leaves the row: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
+         "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"
+        }
+       }
+      ],
+      "sources": [
+       2,
+       4
+      ]
+     },
+     {
+      "type": "compare",
+      "id": "vs",
+      "title": "A random pivot avoids the slow case",
+      "summary": "Two ways to choose, side by side.",
+      "ask": [
+       "Can a random pivot still hit the slow case?",
+       "What does O(n log n) mean in plain words?"
+      ],
+      "columns": [
+       "Quicksort (last-item pivot)",
+       "Quicksort (random pivot)"
+      ],
+      "rows": [
+       {
+        "aspect": "Average time",
+        "cells": [
+         "O(n log n): twice the items, just over twice the work",
+         "O(n log n): the same"
+        ]
+       },
+       {
+        "aspect": "Already sorted input",
+        "cells": [
+         "O(n²): lopsided splits, and twice the items make four times the work",
+         "O(n log n) expected: a bad pivot every time is very unlikely"
+        ]
+       }
+      ],
+      "sources": [
+       1,
+       2,
+       4
+      ]
+     },
+     {
+      "type": "practice",
+      "id": "practice",
+      "title": "Count the cost of a sorted list",
+      "summary": "Two problems to work out by hand.",
+      "problems": [
+       {
+        "kind": "number",
+        "q": "Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How many comparisons with a pivot does it make?",
+        "answer": 15,
+        "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
+        "solution": [
+         "Partition of 6 items: 5 comparisons. The pivot 12 stays at the end.",
+         "Then 5 items are left: 4 comparisons. Then 3, 2 and 1.",
+         "5 + 4 + 3 + 2 + 1 = 15."
+        ],
+        "again": {
+         "q": "Lomuto quicksort sorts [5, 10, 15, 20, 25, 30, 35], which is already in order. How many comparisons with a pivot does it make?",
+         "answer": 21,
+         "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
+         "solution": [
+          "Partition of 7 items: 6 comparisons. The pivot 35 stays at the end.",
+          "Then 6 items are left: 5 comparisons. Then 4, 3, 2 and 1.",
+          "6 + 5 + 4 + 3 + 2 + 1 = 21."
+         ]
+        }
+       },
+       {
+        "kind": "text",
+        "q": "Lomuto quicksort sorts 1,000 numbers that are already in order. At each split, how many numbers end up to the right of the pivot?",
+        "accept": [
+         "none",
+         "0",
+         "zero",
+         "no numbers",
+         "0 numbers",
+         "nothing",
+         "none of them"
+        ],
+        "hint": "In a range that is already in order, which number is the last one?",
+        "solution": [
+         "In a list already in order, the last number is the largest.",
+         "No number is bigger than the pivot, so none goes to its right.",
+         "Each split takes out only the pivot. That is why a sorted list is the slowest case."
+        ]
+       }
+      ],
+      "sources": [
+       2,
+       4
+      ]
+     }
+    ]
+   },
+   "media": {}
+  }
+ }
+}

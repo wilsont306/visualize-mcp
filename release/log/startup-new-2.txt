@@ -1,0 +1,23 @@
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+├ Building your Worker
+│ Worker Built! 🎉
+│
+├ Analysing
+│ Startup phase analysed
+│
+│ Bundle: 4720.60 KiB / gzip: 1010.12 KiB
+│
+│ Local startup profile:
+│   Profile window: 141.0 ms
+│   Sampled time: 133.8 ms
+│   Active: 131.8 ms (including 13.2 ms garbage collection)
+│   Idle: 2.0 ms
+│   Samples: 119
+│
+│ CPU Profile has been written to /tmp/claude-0/s/187930985799/scratchpad/whole/release/out/startup-new-2.cpuprofile. Load it into the Chrome DevTools profiler (or directly in VSCode) to view a flamegraph.
+│
+│ Note that the CPU Profile was measured on your Worker running locally on your machine, which has a different CPU than when your Worker runs on Cloudflare.
+│
+│ As such, CPU Profile can be used to understand where time is spent at startup, but the overall startup time in the profile should not be expected to exactly match what your Worker's startup time will be when deploying to Cloudflare.

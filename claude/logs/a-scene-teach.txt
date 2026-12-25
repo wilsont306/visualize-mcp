@@ -1,0 +1,2 @@
+{"n":22,"at":"2026-12-25T16:24:19.955Z","ms":4,"method":"tools/call","name":"teach","tag":"a-scene","wrote":13711,"read":248,"structured":0,"meta":0,"isError":true,"thrown":false}
+Input validation error: Invalid arguments for tool teach: lesson.blocks.2.type: Invalid discriminator value. Expected 'note' | 'diagram' | 'steps' | 'cycle' | 'compare' | 'flashcards' | 'quiz' | 'practice' | 'algorithm' | 'rig' | 'footage' | 'code'

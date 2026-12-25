@@ -1,0 +1,7 @@
+{"file":"/tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-fb191c34-0bcb-4f3c-82ec-9240dbeab11f.html","dir":"d2","acts":["shot:00-opening","start",
+"#:problem 1, a likely wrong answer","fill:.step[data-state=now] input=>0.09","next","text","shot:01-wrong","in:Need a hint","wait:200","text","shot:02-hint","fill:.step[data-state=now] input=>7/64","next","text","shot:03-fraction","fill:.step[data-state=now] input=>0.11","next","text","in:Compare with the worked","wait:200","text","shot:04-solution","buttons","next",
+"#:problem 2","text","opt:The cars now wait 2","next","text","shot:05-choice-wrong","next","opt:A light that changes","next","text","shot:06-choice-right","next",
+"#:problem 3, right at once","text","opt:Pill B","shot:07-sure","next","text","next",
+"#:problem 4, rounded too much","text","fill:.step[data-state=now] input=>0.03","next","text","shot:08-rounded","fill:.step[data-state=now] input=>0.028","next","text","buttons","next",
+"#:review","text","shot:09-review-1","buttons","fill:.step[data-state=now] input=>0.03","next","text","next",
+"#:then","text","shot:10-then","buttons","opt:A light that changes","next","text","next","text","shot:11-then","buttons","fill:.step[data-state=now] input=>0.028","next","text","next","text","shot:12-recap","full:13-recap"]}

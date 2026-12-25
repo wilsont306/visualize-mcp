@@ -1,0 +1,1035 @@
+{
+ "args": {
+  "research": "r-10754b942846e5c9ee5dc3e4",
+  "lesson": {
+   "topic": "Osmosis: which way water moves",
+   "level": "beginner",
+   "goal": "Say which way water moves between a cell and what is around it, and work out a percentage change in mass.",
+   "image": {
+    "file": "Plasmolysis of red onion (Allium cepa) cells.jpg",
+    "alt": "Red onion cells under a microscope: purple insides in pale walls, some shrunk away from the wall",
+    "caption": "Red onion under a microscope, after a bath in salt water"
+   },
+   "keyPoints": [
+    "Water goes to the side with more dissolved in it. The dissolved stuff stays where it is.",
+    "Hypotonic outside: water goes in. Hypertonic outside: water goes out. Isotonic: as much in as out.",
+    "A plant cell has a wall. It gets stiff (turgid) where an animal cell would burst.",
+    "Percentage change = (after - before) / before x 100. A minus means that water went out."
+   ],
+   "blocks": [
+    {
+     "type": "quiz",
+     "id": "guess",
+     "title": "A cell in pure water",
+     "summary": "Guess first: which way does water go?",
+     "sources": [
+      1,
+      5
+     ],
+     "questions": [
+      {
+       "kind": "predict",
+       "q": "A cell with salt and sugar inside lies in pure water. Its membrane lets water through, but not the salt and the sugar. What does most of the water do?",
+       "options": [
+        "It goes out of the cell",
+        "It goes into the cell",
+        "It stays where it is"
+       ],
+       "answer": 1,
+       "why": [
+        "Compare the two sides: where is more dissolved, and where is less?",
+        null,
+        "Water can pass this membrane, so it does not have to stay."
+       ],
+       "because": "Water moves to the side with more dissolved in it, and here that is the inside of the cell.",
+       "hint": "Think of a dry raisin in a glass of water."
+      }
+     ]
+    },
+    {
+     "type": "diagram",
+     "id": "membrane",
+     "title": "Water moves, sugar stays",
+     "summary": "Which way, and why that way",
+     "view": [
+      200,
+      126
+     ],
+     "sources": [
+      1,
+      5
+     ],
+     "text": "A membrane is like a kitchen sieve: water gets through, big things stay behind. Books call it partially permeable. Your notes say that water goes to the side with less dissolved, but it is the other way round. On the sugar side less of the water is free, so less of it finds the way back. This move of the water is osmosis.",
+     "shapes": [
+      {
+       "kind": "rect",
+       "id": "less-side",
+       "at": [
+        10,
+        22
+       ],
+       "size": [
+        90,
+        80
+       ],
+       "style": "thin"
+      },
+      {
+       "kind": "rect",
+       "id": "more-side",
+       "at": [
+        100,
+        22
+       ],
+       "size": [
+        90,
+        80
+       ],
+       "style": "thin"
+      },
+      {
+       "kind": "path",
+       "id": "membrane-line",
+       "points": [
+        [
+         100,
+         22
+        ],
+        [
+         100,
+         102
+        ]
+       ],
+       "style": "dashed"
+      },
+      {
+       "kind": "circle",
+       "id": "s1",
+       "at": [
+        30,
+        38
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "s2",
+       "at": [
+        24,
+        88
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m1",
+       "at": [
+        118,
+        34
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m2",
+       "at": [
+        142,
+        30
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m3",
+       "at": [
+        168,
+        36
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m4",
+       "at": [
+        180,
+        56
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m5",
+       "at": [
+        160,
+        54
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m6",
+       "at": [
+        178,
+        80
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m7",
+       "at": [
+        150,
+        92
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "circle",
+       "id": "m8",
+       "at": [
+        172,
+        94
+       ],
+       "r": 3,
+       "style": "filled"
+      },
+      {
+       "kind": "arrow",
+       "id": "much-water",
+       "points": [
+        [
+         60,
+         52
+        ],
+        [
+         142,
+         52
+        ]
+       ]
+      },
+      {
+       "kind": "arrow",
+       "id": "little-water",
+       "points": [
+        [
+         128,
+         76
+        ],
+        [
+         78,
+         76
+        ]
+       ],
+       "style": "thin"
+      }
+     ],
+     "labels": [
+      {
+       "on": "membrane-line",
+       "text": "membrane",
+       "side": "above"
+      },
+      {
+       "on": "less-side",
+       "text": "less dissolved",
+       "side": "below"
+      },
+      {
+       "on": "more-side",
+       "text": "more dissolved",
+       "side": "below"
+      },
+      {
+       "on": "much-water",
+       "text": "much water",
+       "side": "above"
+      },
+      {
+       "on": "little-water",
+       "text": "a little water",
+       "side": "below"
+      },
+      {
+       "on": "s1",
+       "text": "sugar",
+       "side": "right"
+      }
+     ],
+     "ask": [
+      "Why does sugar on one side pull water over?"
+     ]
+    },
+    {
+     "type": "compare",
+     "id": "three",
+     "title": "Three kinds of water around a cell",
+     "summary": "What each does to a cell",
+     "sources": [
+      2,
+      3,
+      5
+     ],
+     "columns": [
+      "Hypotonic",
+      "Isotonic",
+      "Hypertonic"
+     ],
+     "rows": [
+      {
+       "aspect": "Dissolved outside",
+       "cells": [
+        "less than in the cell",
+        "as much as in the cell",
+        "more than in the cell"
+       ]
+      },
+      {
+       "aspect": "Where the water goes",
+       "cells": [
+        "in",
+        "both ways, as much in as out: no net movement",
+        "out"
+       ]
+      },
+      {
+       "aspect": "Animal cell",
+       "cells": [
+        "It swells, like a balloon. It can burst: lysis.",
+        "It stays as it is.",
+        "It shrivels, like a raisin."
+       ]
+      },
+      {
+       "aspect": "Plant cell",
+       "cells": [
+        "It presses on its wall and gets stiff: turgid. The wall keeps it from bursting.",
+        "It is a little soft: flaccid.",
+        "It goes soft. Then its membrane comes off the wall: plasmolysis."
+       ]
+      }
+     ],
+     "ask": [
+      "Why does lettuce get crisp again in cold water?"
+     ]
+    },
+    {
+     "type": "quiz",
+     "id": "check",
+     "title": "Cells in two glasses",
+     "summary": "One question on the table",
+     "sources": [
+      2,
+      3,
+      5
+     ],
+     "questions": [
+      {
+       "kind": "choice",
+       "q": "A red blood cell and a cell of a lettuce leaf are both put in pure water. What happens?",
+       "options": [
+        "Both take in water, and both burst",
+        "Only the blood cell takes in water, and it bursts",
+        "Both take in water, but only the blood cell can burst"
+       ],
+       "answer": 2,
+       "why": [
+        "One of the two has something around its membrane that holds against the water.",
+        "Pure water has less dissolved in it than either of the two cells.",
+        null
+       ],
+       "because": "Pure water is hypotonic to both, so water goes into both. The wall of the plant cell holds against it.",
+       "hint": "What does a plant cell have that an animal cell has not?",
+       "again": {
+        "q": "A red blood cell and a cell of a lettuce leaf are both put in strong salt water. What happens?",
+        "options": [
+         "Both lose water: one shrivels, in the other the membrane comes off the wall",
+         "Only the blood cell loses water, for the wall keeps the water in the plant cell",
+         "Both take in water, for salt pulls water into cells"
+        ],
+        "answer": 0,
+        "why": [
+         null,
+         "The wall lets water through. It holds a shape, not the water.",
+         "Where is more dissolved here: inside the cells or outside?"
+        ],
+        "because": "Strong salt water is hypertonic to both, so water goes out of both."
+       }
+      }
+     ]
+    },
+    {
+     "type": "note",
+     "id": "percent",
+     "title": "How much did the potato change?",
+     "summary": "From two weights to a percentage",
+     "sources": [
+      4,
+      6
+     ],
+     "text": "Lukas and Mia weighed potato sticks, as Ms Okafor asked. Weigh a potato stick before and after its bath. The change is after minus before. A big stick changes more than a small one. So share the change by the weight before, and take it times 100.\n\nPercentage change = (after - before) / before x 100. A plus"
+    },
+    {
+     "type": "practice",
+     "id": "work",
+     "title": "Read the scales",
+     "summary": "Work it out, then say what it means",
+     "sources": [
+      4,
+      6,
+      2
+     ],
+     "problems": [
+      {
+       "kind": "number",
+       "q": "A slice of carrot weighs 5.0 g. After an hour in salt water it weighs 4.6 g. What is the percentage change in mass?",
+       "answer": -8,
+       "tolerance": 0.1,
+       "unit": "%",
+       "wrong": [
+        {
+         "answer": 8,
+         "why": "The size is right. Look at which way the weight went."
+        },
+        {
+         "answer": -8.7,
+         "why": "You divided by the weight at the end. The change is measured against the start."
+        },
+        {
+         "answer": -0.4,
+         "why": "That is the change in grams. It still has to become a percentage."
+        }
+       ],
+       "hint": "Take after minus before first, and keep the sign.",
+       "solution": [
+        "Change: 4.6 g - 5.0 g = -0.4 g.",
+        "Shared by the weight before: -0.4 / 5.0 = -0.08.",
+        "Times 100: -8 %. The minus says that water went out."
+       ],
+       "again": {
+        "q": "A slice of apple weighs 4.0 g. After an hour in pure water it weighs 4.5 g. What is the percentage change in mass?",
+        "answer": 12.5,
+        "tolerance": 0.1,
+        "unit": "%",
+        "solution": [
+         "Change: 4.5 g - 4.0 g = 0.5 g.",
+         "Shared by the weight before: 0.5 / 4.0 = 0.125.",
+         "Times 100: 12.5 %. The plus says that water went in."
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "type": "flashcards",
+     "id": "words",
+     "title": "The words for your test",
+     "summary": "Nine words to know by heart",
+     "sources": [
+      1,
+      2,
+      3
+     ],
+     "cards": [
+      {
+       "front": "partially permeable",
+       "back": "Lets water through, but holds big things such as sugar back."
+      },
+      {
+       "front": "osmosis",
+       "back": "Water moving through a partially permeable membrane, to the side with more dissolved in it."
+      },
+      {
+       "front": "hypotonic",
+       "back": "Less dissolved outside than in the cell. Water goes in."
+      },
+      {
+       "front": "hypertonic",
+       "back": "More dissolved outside than in the cell. Water goes out."
+      },
+      {
+       "front": "isotonic",
+       "back": "As much dissolved outside as inside. No net movement."
+      },
+      {
+       "front": "lysis",
+       "back": "An animal cell takes in so much water that it bursts."
+      },
+      {
+       "front": "turgid",
+       "back": "A plant cell full of water: stiff."
+      },
+      {
+       "front": "flaccid",
+       "back": "A plant cell that has lost water: soft."
+      },
+      {
+       "front": "plasmolysis",
+       "back": "The membrane of a plant cell comes off the wall, because so much water has gone out."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Lesson: Osmosis: which way water moves (from research r-10754b942846e5c9ee5dc3e4)\nFile: /tmp/claude-0/s/187930985799/scratchpad/whole/claude/data/head/learn-mcp-w7v8ln/lesson-008e49c5-b08d-468f-8470-43c5ab8605e1.html\nBlocks: quiz \"guess\", diagram \"membrane\", compare \"three\", quiz \"check\", note \"percent\", practice \"work\", flashcards \"words\"\nPhotos from Wikimedia Commons: \"Plasmolysis of red onion (Allium cepa) cells.jpg\".\nWhat Commons says each photo shows. Check it against where it is used:\n- The lesson's photo, \"Plasmolysis of red onion (Allium cepa) cells.jpg\": “Plasmolysis of red onion ( Allium cepa ) cells observed under a microscope at 400x magnification. The image shows stomata, shrinking purple vacuoles and cell nucleus.”\nThe page marks 2 quiz questions and 1 practice problem by itself. The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are, their answers and footage comparisons, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.\nThe page opens on the goal, its photo and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.\nTutor, don't lecture. A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a \"why\", or \"explain it like I'm 5\". Answer it in the chat: the lesson may be open beside the chat, and a new lesson would take its place. Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again. When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.\nWhen they want to go through their own questions, do it in the chat, one at a time: they try first, then you say what is right and where it goes wrong, and show the way on one like it. Never write out finished answers to a sheet they hand in, even when they ask."
+   }
+  ],
+  "structuredContent": {
+   "brief": {
+    "topic": "Osmosis: which way water moves, and what it does to cells",
+    "kind": "concept",
+    "sources": [
+     {
+      "id": 1,
+      "title": "Ms Okafor: what osmosis is",
+      "part": "lines 1 to 3",
+      "type": "notes",
+      "note": "The membrane, the definition, and the direction of the water, which is the wrong way round there."
+     },
+     {
+      "id": 2,
+      "title": "Hypotonic, hypertonic, isotonic",
+      "part": "lines 4 to 6",
+      "type": "notes",
+      "note": "What each kind of solution does to a cell."
+     },
+     {
+      "id": 3,
+      "title": "Plant cells",
+      "part": "line 7",
+      "type": "notes",
+      "note": "Turgid, flaccid, plasmolysis, and why the wall matters."
+     },
+     {
+      "id": 4,
+      "title": "The potato experiment of Lukas Brandt and Mia",
+      "part": "the experiment",
+      "type": "notes",
+      "note": "Potato sticks in pure water and salt water, weighed before and after, and the formula for percentage change."
+     },
+     {
+      "id": 5,
+      "title": "Biology for AP Courses, 5.2 Passive Transport",
+      "url": "https://openstax.org/books/biology-ap-courses/pages/5-2-passive-transport",
+      "type": "book",
+      "note": "Water moves from the side with less solute to the side with more solute, through a semipermeable membrane. Read as a search extract."
+     },
+     {
+      "id": 6,
+      "title": "Required Practical: Osmosis",
+      "url": "https://www.savemyexams.com/gcse/biology/aqa/18/revision-notes/1-cell-biology/1-3-transport-in-cells/1-3-5-required-practical-osmosis",
+      "type": "course",
+      "note": "Percentage change = change in mass divided by the first mass, times 100; plus means water went in, minus means it went out. Read as a search extract."
+     }
+    ],
+    "references": [],
+    "safety": []
+   },
+   "lesson": {
+    "topic": "Osmosis: which way water moves",
+    "level": "beginner",
+    "goal": "Say which way water moves between a cell and what is around it, and work out a percentage change in mass.",
+    "image": {
+     "file": "Plasmolysis of red onion (Allium cepa) cells.jpg",
+     "alt": "Red onion cells under a microscope: purple insides in pale walls, some shrunk away from the wall",
+     "caption": "Red onion under a microscope, after a bath in salt water"
+    },
+    "keyPoints": [
+     "Water goes to the side with more dissolved in it. The dissolved stuff stays where it is.",
+     "Hypotonic outside: water goes in. Hypertonic outside: water goes out. Isotonic: as much in as out.",
+     "A plant cell has a wall. It gets stiff (turgid) where an animal cell would burst.",
+     "Percentage change = (after - before) / before x 100. A minus means that water went out."
+    ],
+    "blocks": [
+     {
+      "type": "quiz",
+      "id": "guess",
+      "title": "A cell in pure water",
+      "summary": "Guess first: which way does water go?",
+      "questions": [
+       {
+        "kind": "predict",
+        "q": "A cell with salt and sugar inside lies in pure water. Its membrane lets water through, but not the salt and the sugar. What does most of the water do?",
+        "options": [
+         "It goes out of the cell",
+         "It goes into the cell",
+         "It stays where it is"
+        ],
+        "answer": 1,
+        "why": [
+         "Compare the two sides: where is more dissolved, and where is less?",
+         null,
+         "Water can pass this membrane, so it does not have to stay."
+        ],
+        "because": "Water moves to the side with more dissolved in it, and here that is the inside of the cell.",
+        "hint": "Think of a dry raisin in a glass of water."
+       }
+      ],
+      "sources": [
+       1,
+       5
+      ]
+     },
+     {
+      "type": "diagram",
+      "id": "membrane",
+      "title": "Water moves, sugar stays",
+      "summary": "Which way, and why that way",
+      "ask": [
+       "Why does sugar on one side pull water over?"
+      ],
+      "view": [
+       200,
+       126
+      ],
+      "shapes": [
+       {
+        "kind": "rect",
+        "id": "less-side",
+        "style": "thin",
+        "at": [
+         10,
+         22
+        ],
+        "size": [
+         90,
+         80
+        ]
+       },
+       {
+        "kind": "rect",
+        "id": "more-side",
+        "style": "thin",
+        "at": [
+         100,
+         22
+        ],
+        "size": [
+         90,
+         80
+        ]
+       },
+       {
+        "kind": "path",
+        "id": "membrane-line",
+        "style": "dashed",
+        "points": [
+         [
+          100,
+          22
+         ],
+         [
+          100,
+          102
+         ]
+        ]
+       },
+       {
+        "kind": "circle",
+        "id": "s1",
+        "style": "filled",
+        "at": [
+         30,
+         38
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "s2",
+        "style": "filled",
+        "at": [
+         24,
+         88
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m1",
+        "style": "filled",
+        "at": [
+         118,
+         34
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m2",
+        "style": "filled",
+        "at": [
+         142,
+         30
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m3",
+        "style": "filled",
+        "at": [
+         168,
+         36
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m4",
+        "style": "filled",
+        "at": [
+         180,
+         56
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m5",
+        "style": "filled",
+        "at": [
+         160,
+         54
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m6",
+        "style": "filled",
+        "at": [
+         178,
+         80
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m7",
+        "style": "filled",
+        "at": [
+         150,
+         92
+        ],
+        "r": 3
+       },
+       {
+        "kind": "circle",
+        "id": "m8",
+        "style": "filled",
+        "at": [
+         172,
+         94
+        ],
+        "r": 3
+       },
+       {
+        "kind": "arrow",
+        "id": "much-water",
+        "points": [
+         [
+          60,
+          52
+         ],
+         [
+          142,
+          52
+         ]
+        ]
+       },
+       {
+        "kind": "arrow",
+        "id": "little-water",
+        "style": "thin",
+        "points": [
+         [
+          128,
+          76
+         ],
+         [
+          78,
+          76
+         ]
+        ]
+       }
+      ],
+      "labels": [
+       {
+        "on": "membrane-line",
+        "text": "membrane",
+        "side": "above"
+       },
+       {
+        "on": "less-side",
+        "text": "less dissolved",
+        "side": "below"
+       },
+       {
+        "on": "more-side",
+        "text": "more dissolved",
+        "side": "below"
+       },
+       {
+        "on": "much-water",
+        "text": "much water",
+        "side": "above"
+       },
+       {
+        "on": "little-water",
+        "text": "a little water",
+        "side": "below"
+       },
+       {
+        "on": "s1",
+        "text": "sugar",
+        "side": "right"
+       }
+      ],
+      "text": "A membrane is like a kitchen sieve: water gets through, big things stay behind. Books call it partially permeable. Your notes say that water goes to the side with less dissolved, but it is the other way round. On the sugar side less of the water is free, so less of it finds the way back. This move of the water is osmosis.",
+      "sources": [
+       1,
+       5
+      ]
+     },
+     {
+      "type": "compare",
+      "id": "three",
+      "title": "Three kinds of water around a cell",
+      "summary": "What each does to a cell",
+      "ask": [
+       "Why does lettuce get crisp again in cold water?"
+      ],
+      "columns": [
+       "Hypotonic",
+       "Isotonic",
+       "Hypertonic"
+      ],
+      "rows": [
+       {
+        "aspect": "Dissolved outside",
+        "cells": [
+         "less than in the cell",
+         "as much as in the cell",
+         "more than in the cell"
+        ]
+       },
+       {
+        "aspect": "Where the water goes",
+        "cells": [
+         "in",
+         "both ways, as much in as out: no net movement",
+         "out"
+        ]
+       },
+       {
+        "aspect": "Animal cell",
+        "cells": [
+         "It swells, like a balloon. It can burst: lysis.",
+         "It stays as it is.",
+         "It shrivels, like a raisin."
+        ]
+       },
+       {
+        "aspect": "Plant cell",
+        "cells": [
+         "It presses on its wall and gets stiff: turgid. The wall keeps it from bursting.",
+         "It is a little soft: flaccid.",
+         "It goes soft. Then its membrane comes off the wall: plasmolysis."
+        ]
+       }
+      ],
+      "sources": [
+       2,
+       3,
+       5
+      ]
+     },
+     {
+      "type": "quiz",
+      "id": "check",
+      "title": "Cells in two glasses",
+      "summary": "One question on the table",
+      "questions": [
+       {
+        "kind": "choice",
+        "q": "A red blood cell and a cell of a lettuce leaf are both put in pure water. What happens?",
+        "options": [
+         "Both take in water, and both burst",
+         "Only the blood cell takes in water, and it bursts",
+         "Both take in water, but only the blood cell can burst"
+        ],
+        "answer": 2,
+        "why": [
+         "One of the two has something around its membrane that holds against the water.",
+         "Pure water has less dissolved in it than either of the two cells.",
+         null
+        ],
+        "because": "Pure water is hypotonic to both, so water goes into both. The wall of the plant cell holds against it.",
+        "hint": "What does a plant cell have that an animal cell has not?",
+        "again": {
+         "q": "A red blood cell and a cell of a lettuce leaf are both put in strong salt water. What happens?",
+         "options": [
+          "Both lose water: one shrivels, in the other the membrane comes off the wall",
+          "Only the blood cell loses water, for the wall keeps the water in the plant cell",
+          "Both take in water, for salt pulls water into cells"
+         ],
+         "answer": 0,
+         "why": [
+          null,
+          "The wall lets water through. It holds a shape, not the water.",
+          "Where is more dissolved here: inside the cells or outside?"
+         ],
+         "because": "Strong salt water is hypertonic to both, so water goes out of both."
+        }
+       }
+      ],
+      "sources": [
+       2,
+       3,
+       5
+      ]
+     },
+     {
+      "type": "note",
+      "id": "percent",
+      "title": "How much did the potato change?",
+      "summary": "From two weights to a percentage",
+      "text": "Lukas and Mia weighed potato sticks, as Ms Okafor asked. Weigh a potato stick before and after its bath. The change is after minus before. A big stick changes more than a small one. So share the change by the weight before, and take it times 100.\n\nPercentage change = (after - before) / before x 100. A plus",
+      "sources": [
+       4,
+       6
+      ]
+     },
+     {
+      "type": "practice",
+      "id": "work",
+      "title": "Read the scales",
+      "summary": "Work it out, then say what it means",
+      "problems": [
+       {
+        "kind": "number",
+        "q": "A slice of carrot weighs 5.0 g. After an hour in salt water it weighs 4.6 g. What is the percentage change in mass?",
+        "answer": -8,
+        "tolerance": 0.1,
+        "unit": "%",
+        "wrong": [
+         {
+          "answer": 8,
+          "why": "The size is right. Look at which way the weight went."
+         },
+         {
+          "answer": -8.7,
+          "why": "You divided by the weight at the end. The change is measured against the start."
+         },
+         {
+          "answer": -0.4,
+          "why": "That is the change in grams. It still has to become a percentage."
+         }
+        ],
+        "hint": "Take after minus before first, and keep the sign.",
+        "solution": [
+         "Change: 4.6 g - 5.0 g = -0.4 g.",
+         "Shared by the weight before: -0.4 / 5.0 = -0.08.",
+         "Times 100: -8 %. The minus says that water went out."
+        ],
+        "again": {
+         "q": "A slice of apple weighs 4.0 g. After an hour in pure water it weighs 4.5 g. What is the percentage change in mass?",
+         "answer": 12.5,
+         "tolerance": 0.1,
+         "unit": "%",
+         "solution": [
+          "Change: 4.5 g - 4.0 g = 0.5 g.",
+          "Shared by the weight before: 0.5 / 4.0 = 0.125.",
+          "Times 100: 12.5 %. The plus says that water went in."
+         ]
+        }
+       }
+      ],
+      "sources": [
+       4,
+       6,
+       2
+      ]
+     },
+     {
+      "type": "flashcards",
+      "id": "words",
+      "title": "The words for your test",
+      "summary": "Nine words to know by heart",
+      "cards": [
+       {
+        "front": "partially permeable",
+        "back": "Lets water through, but holds big things such as sugar back."
+       },
+       {
+        "front": "osmosis",
+        "back": "Water moving through a partially permeable membrane, to the side with more dissolved in it."
+       },
+       {
+        "front": "hypotonic",
+        "back": "Less dissolved outside than in the cell. Water goes in."
+       },
+       {
+        "front": "hypertonic",
+        "back": "More dissolved outside than in the cell. Water goes out."
+       },
+       {
+        "front": "isotonic",
+        "back": "As much dissolved outside as inside. No net movement."
+       },
+       {
+        "front": "lysis",
+        "back": "An animal cell takes in so much water that it bursts."
+       },
+       {
+        "front": "turgid",
+        "back": "A plant cell full of water: stiff."
+       },
+       {
+        "front": "flaccid",
+        "back": "A plant cell that has lost water: soft."
+       },
+       {
+        "front": "plasmolysis",
+        "back": "The membrane of a plant cell comes off the wall, because so much water has gone out."
+       }
+      ],
+      "sources": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   },
+   "media": {
+    "lesson": {
+     "file": "Plasmolysis of red onion (Allium cepa) cells.jpg",
+     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Plasmolysis_of_red_onion_%28Allium_cepa%29_cells.jpg/960px-Plasmolysis_of_red_onion_%28Allium_cepa%29_cells.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+     "width": 960,
+     "height": 962,
+     "page": "https://commons.wikimedia.org/wiki/File:Plasmolysis_of_red_onion_(Allium_cepa)_cells.jpg",
+     "author": "Trương Minh Khải",
+     "license": "CC BY 4.0",
+     "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+     "alt": "Red onion cells under a microscope: purple insides in pale walls, some shrunk away from the wall",
+     "caption": "Red onion under a microscope, after a bath in salt water"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,55 @@
+== old-page_x-old-taught-notes: opens
+   step-goal: GOAL Ask Explain where each stage of photosynthesis happens, what goes in, what comes out and what stops it. 7 steps · about 6 min · beginner See the … (197)
+   step-big: READ · 1 of 7 Ask A leaf makes its own food A plant cooks its own food. Water comes up from the roots. From the air it takes a gas called carbon dioxi… (419)
+   step-mark: CHECK YOURSELF · 2 of 7 Ask Where does the oxygen come from? PREDICT Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked … (430)
+   step-rooms: LOOK · 3 of 7 Ask Two places in one green bag light oxygen stroma chloroplast thylakoids Calvin cycle water ATP, NADPH ADP, NADP⁺ CO₂ sugar The little… (359)
+   step-loop: FOLLOW ALONG · 4 of 7 Ask Each stage keeps the other going 1. Light splits water Light hits the green in the sacs and knocks tiny bits loose, the elec… (954)
+   step-dark: READ · 5 of 7 Ask Why the Calvin cycle stops in the dark Your notes ask why the Calvin cycle stops soon after the light goes off. It uses no light its… (390)
+   step-table: COMPARE · 6 of 7 Ask The two stages side by side Light reactions Calvin cycle Where In the thylakoids, the little sacs In the stroma, the liquid aroun… (308)
+   step-exam: CHECK YOURSELF · 7 of 7 · question 1 of 3 Ask Questions like the exam’s LABEL THE DIAGRAM Put the names back: what goes in here, and what comes out? l… (461)
+   left out: ["This part couldn’t be shown on this page. Ask the tutor about it."]
+   errors: console: TypeError: Failed to construct 'URL': Invalid URL
+    at https://sandbox.test/lesson.html:88190:154
+    at Array.map (<anonymous>)
+    at step.build (https://sandbox.test/lesson.html:88190:28)
+    at build (https://sandbox.test/lesson.html:88397:12)
+    at go (https://sandbox.test/lesson.html:88431:5)
+    at jump (https://sandbox.test/lesson.html:88606:14)
+    at HTMLDocument.<anonymous> (https://sandbox.test/lesson.html:88776:7)
+           pageerror: TypeError: steps.find(...)?.refresh is not a function
+    at progress (https://sandbox.test/lesson.html:88385:55)
+    at Object.setOutcome (https://sandbox.test/lesson.html:86845:9)
+    at cannotShow (https://sandbox.test/lesson.html:88415:7)
+    at build (https://sandbox.test/lesson.html:88399:7)
+    at go (https://sandbox.test/lesson.html:88431:5)
+    at jump (https://sandbox.test/lesson.html:88606:14)
+    at HTMLDocument.<anonymous> (https://sandbox.test/lesson.html:88776:7) | requests: none | sizes 892
+== old-page_x-oldserver-newresearch-practice-photosynthesis-notes: opens
+   step-goal: GOAL Ask More practice on Photosynthesis: the two stages, new problems each time. 1 steps · about 2 min See the 1 steps I can already: test me Show me… (159)
+   step-practice: WORK IT OUT · 1 of 1 Ask Practice What is 2 + 3? Your answer Source [1] Skip Type an answer first Check ↵
+   left out: ["This part couldn’t be shown on this page. Ask the tutor about it."]
+   errors: console: TypeError: Failed to construct 'URL': Invalid URL
+    at https://sandbox.test/lesson.html:88190:154
+    at Array.map (<anonymous>)
+    at step.build (https://sandbox.test/lesson.html:88190:28)
+    at build (https://sandbox.test/lesson.html:88397:12)
+    at go (https://sandbox.test/lesson.html:88431:5)
+    at jump (https://sandbox.test/lesson.html:88606:14)
+    at HTMLDocument.<anonymous> (https://sandbox.test/lesson.html:88776:7)
+           pageerror: TypeError: steps.find(...)?.refresh is not a function
+    at progress (https://sandbox.test/lesson.html:88385:55)
+    at Object.setOutcome (https://sandbox.test/lesson.html:86845:9)
+    at cannotShow (https://sandbox.test/lesson.html:88415:7)
+    at build (https://sandbox.test/lesson.html:88399:7)
+    at go (https://sandbox.test/lesson.html:88431:5)
+    at jump (https://sandbox.test/lesson.html:88606:14)
+    at HTMLDocument.<anonymous> (https://sandbox.test/lesson.html:88776:7) | requests: none | sizes 461
+== new-page_x-newserver-oldresearch-quicksort: opens
+   step-goal: Goal Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. 5 steps · about 12 min · intermediate 1… (334)
+   step-idea: 1 Partition around a pivot Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, an… (383)
+   step-run: 2 Watch each pivot land in place This step needs more room. Expand 38 0 81 1 22 2 48 3 13 4 69 5 93 6 14 7 Press Next move to see the first move, or P… (424)
+   step-check: 3 Sorted input: faster or slower? Predict You run Lomuto quicksort on a list that is already in order. Compared with a shuffled list of the same size,… (255)
+   step-vs: 4 A random pivot avoids the slow case Quicksort (last-item pivot) Quicksort (random pivot) Average time O(n log n) O(n log n) Already sorted input O(n… (265)
+   step-practice: 5 Count the cost of a sorted list Problem 1 of 2 1 Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How ma… (235)
+   step-recap: Recap Explain it in your own words How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last i… (403)
+   errors: none | requests: none | sizes 743

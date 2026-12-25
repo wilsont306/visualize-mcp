@@ -1,0 +1,2 @@
+{"n":2,"at":"2026-12-25T16:02:22.672Z","ms":738,"method":"tools/call","name":"find_photos","tag":"a","wrote":78,"read":121,"structured":0,"meta":0,"isError":true,"thrown":false}
+Wikimedia Commons could not be reached (it answered cirrussearch-too-busy-error). Try once more, or go on without photos.

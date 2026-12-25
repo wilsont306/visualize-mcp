@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { Session } from 'node:inspector/promises';
+const T = '/tmp/claude-0/s/187930985799/scratchpad/whole/release/tree-new/src';
+const ex = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const { plainNotes } = await import(`${T}/lesson/plain.js`);
+for (let i = 0; i < 60; i++) plainNotes(ex.lesson, ex.research);
+const s = new Session(); s.connect(); await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 200 }); await s.post('Profiler.start');
+const t = performance.now(); for (let i = 0; i < 200; i++) plainNotes(ex.lesson, ex.research); console.log('each', ((performance.now() - t) / 200).toFixed(2), 'ms');
+const { profile } = await s.post('Profiler.stop');
+const by = new Map(), nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+profile.samples.forEach((id, i) => { const f = nodes.get(id).callFrame; const k = `${f.functionName || '(anonymous)'}:${f.lineNumber + 1}`; by.set(k, (by.get(k) ?? 0) + (profile.timeDeltas[i] ?? 0)); });
+const all = [...by.values()].reduce((a, b) => a + b, 0);
+console.log([...by].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${((100 * v) / all).toFixed(0)}% ${k.slice(0, 120)}`).join('\n'));

@@ -1,0 +1,16 @@
+{
+ "args": {
+  "topic": "What a p-value is",
+  "kind": "concept",
+  "minutes": 5
+ },
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "Input validation error: Invalid arguments for tool research_plan: Unrecognized key: \"minutes\""
+   }
+  ],
+  "isError": true
+ }
+}

@@ -1,0 +1,8 @@
+{"n":3,"at":"2026-12-25T16:02:26.616Z","ms":753,"method":"tools/call","name":"find_photos","tag":"a","wrote":78,"read":641,"structured":0,"meta":0,"isError":false,"thrown":false}
+"Cursore zip con sicura.jpg" (found for "zipper slider close-up")
+Commons says it shows: “Zipper with slider equipped with a safety catch, characterized by an elastic hinge drawer that is stationary engaging the teeth of the chain metal spiral.”
+1910 × 638 px. Licence: CC BY-SA 3.0. Author: A7N8X.
+[image]
+Wikimedia Commons has no picture for "zipper teeth macro".
+The search for "open zipper metal" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).
+Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.

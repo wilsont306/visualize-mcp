@@ -1,0 +1,6 @@
+0.5.0 teaches it:
+Lesson: Photosynthesis: the two stages (from research r-38c14106cf19553ab367632f)
+Blocks: note "big", quiz "mark", diagram "rooms", cycle "loop", note "dark", compare "table", quiz "exam"
+No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.
+The page marks 4 quiz questions and 0 practice problems by itself. The student's questions come to you in the chat as plain sentences. Where they are, their answers and footage comparisons reach you separately, as a JSON snapshot that updates as they work.
+The page opens on the goal and its photo, with a button to the first step and one that goes straight to the questi

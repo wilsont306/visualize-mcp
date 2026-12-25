@@ -1,0 +1,36 @@
+== new-page_new-quicksort: opens
+   step-goal: Goal Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. 5 steps · about 12 min · intermediate 1… (338)
+   step-idea: 1 Partition around a pivot Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to … (434)
+   step-run: 2 Watch each pivot land in place This step needs more room. Expand 38 0 81 1 22 2 48 3 13 4 69 5 93 6 14 7 Press Next move to see the first move, or P… (424)
+   step-check: 3 Sorted input: how many comparisons? Predict Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69,… (262)
+   step-vs: 4 A random pivot avoids the slow case Quicksort (last-item pivot) Quicksort (random pivot) Average time O(n log n): twice the items, just over twice t… (393)
+   step-practice: 5 Count the cost of a sorted list Problem 1 of 2 1 Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How ma… (235)
+   step-recap: Recap Explain it in your own words How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last i… (407)
+   errors: none | requests: none | sizes 743
+== new-page_old-quicksort: opens
+   step-goal: Goal Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. 5 steps · about 12 min · intermediate 1… (334)
+   step-idea: 1 Partition around a pivot Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot to its left, an… (383)
+   step-run: 2 Watch each pivot land in place This step needs more room. Expand 38 0 81 1 22 2 48 3 13 4 69 5 93 6 14 7 Press Next move to see the first move, or P… (424)
+   step-check: 3 Sorted input: faster or slower? Predict You run Lomuto quicksort on a list that is already in order. Compared with a shuffled list of the same size,… (255)
+   step-vs: 4 A random pivot avoids the slow case Quicksort (last-item pivot) Quicksort (random pivot) Average time O(n log n) O(n log n) Already sorted input O(n… (265)
+   step-practice: 5 Count the cost of a sorted list Problem 1 of 2 1 Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is already in order. How ma… (235)
+   step-recap: Recap Explain it in your own words How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last i… (403)
+   errors: none | requests: none | sizes 743
+== old-page_old-quicksort: opens
+   step-goal: GOAL Ask Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. 5 steps · about 6 min · intermediat… (207)
+   step-idea: READ · 1 of 5 Ask Partition around a pivot Quicksort sorts by partitioning: pick a pivot (here, the last item), move every item smaller than the pivot… (367)
+   step-run: WATCH IT RUN · 2 of 5 Ask Watch each pivot land in place 38 0 81 1 22 2 48 3 13 4 69 5 93 6 14 7 pivot checked against the pivot swapped in place not … (605)
+   step-check: CHECK YOURSELF · 3 of 5 Ask Sorted input: faster or slower? PREDICT You run Lomuto quicksort on a list that is already in order. Compared with a shuff… (292)
+   step-vs: COMPARE · 4 of 5 Ask A random pivot avoids the slow case Quicksort (last-item pivot) Quicksort (random pivot) Average time O(n log n) O(n log n) Alrea… (253)
+   step-practice: WORK IT OUT · 5 of 5 · problem 1 of 2 Ask Count the cost of a sorted list Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is a… (277)
+   step-recap: LOOK BACK Ask Recap Your goal: Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. Can you do it… (485)
+   errors: none | requests: none | sizes 679
+== old-page_new-quicksort: opens
+   step-goal: GOAL Ask Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. 5 steps · about 6 min · intermediat… (207)
+   step-idea: READ · 1 of 5 Ask Partition around a pivot Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, eve… (418)
+   step-run: WATCH IT RUN · 2 of 5 Ask Watch each pivot land in place 38 0 81 1 22 2 48 3 13 4 69 5 93 6 14 7 pivot checked against the pivot swapped in place not … (605)
+   step-check: CHECK YOURSELF · 3 of 5 Ask Sorted input: how many comparisons? PREDICT Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in orde… (299)
+   step-vs: COMPARE · 4 of 5 Ask A random pivot avoids the slow case Quicksort (last-item pivot) Quicksort (random pivot) Average time O(n log n): twice the items… (381)
+   step-practice: WORK IT OUT · 5 of 5 · problem 1 of 2 Ask Count the cost of a sorted list Lomuto quicksort (last item as pivot) sorts [2, 4, 6, 8, 10, 12], which is a… (277)
+   step-recap: LOOK BACK Ask Recap Your goal: Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. Can you do it… (489)
+   errors: none | requests: none | sizes 687

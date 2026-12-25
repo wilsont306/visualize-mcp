@@ -1,0 +1,5 @@
+{"n":4,"at":"2026-12-25T16:02:33.466Z","ms":608,"method":"tools/call","name":"find_photos","tag":"a","wrote":57,"read":313,"structured":0,"meta":0,"isError":false,"thrown":false}
+The search for "zipper" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).
+Wikimedia Commons has no picture for "zip fastener teeth".
+The search for "metal zipper" on Wikimedia Commons failed (it answered cirrussearch-too-busy-error).
+Try other words (fewer find more), or leave the photo out.

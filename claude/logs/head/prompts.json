@@ -1,0 +1,16 @@
+{
+ "prompts": [
+  {
+   "name": "learn",
+   "title": "Teach me anything",
+   "description": "The whole flow: research the topic on the web, save the research, then build an interactive lesson from it.",
+   "arguments": [
+    {
+     "name": "topic",
+     "description": "What to learn",
+     "required": true
+    }
+   ]
+  }
+ ]
+}

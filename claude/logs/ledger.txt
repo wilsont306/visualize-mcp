@@ -1,0 +1,18 @@
+a calls 10, refused 1, rounds of teach 3, letters written 45159, letters read 15790, pictures read 6
+   research_plan, find_photos(refused), find_photos, find_photos, find_photos, save_research, find_photos, teach, teach, teach
+b calls 5, refused 0, rounds of teach 2, letters written 21556, letters read 13521, pictures read 5
+   research_plan, save_research, find_photos, teach, teach
+c calls 4, refused 0, rounds of teach 2, letters written 11471, letters read 8002, pictures read 0
+   research_plan, save_research, teach, teach
+d calls 1, refused 0, rounds of teach 0, letters written 3307, letters read 1640, pictures read 0
+   practice
+prompt calls 1, refused 0, rounds of teach 0, letters written 30, letters read 0, pictures read 0
+   learn
+a-scene calls 1, refused 1, rounds of teach 1, letters written 13711, letters read 248, pictures read 0
+   teach(refused)
+careless calls 2, refused 0, rounds of teach 1, letters written 12009, letters read 4957, pictures read 0
+   save_research, teach
+extra calls 5, refused 0, rounds of teach 0, letters written 251, letters read 7975, pictures read 2
+   find_photos, find_photos, research_plan, research_plan, research_plan
+example calls 8, refused 0, rounds of teach 4, letters written 49653, letters read 16118, pictures read 0
+   save_research, teach, save_research, teach, save_research, teach, save_research, teach

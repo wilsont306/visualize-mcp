@@ -1,0 +1,97 @@
+{
+ "verdict": "FAIL",
+ "mustFix": [
+  {
+   "title": "A right answer to a number problem is marked wrong when it is typed as a fraction, with a space in it, or as a power of ten.",
+   "where": "src/page/answers.js:316-321 (readNumber), used at src/page/lesson.js:1491",
+   "how": "The page takes the first number it finds. Asked \"What is the chance that it lands on heads?\" (answer 0.5), a student who types 1/2 gets \"Not quite\", and the problem comes back at the end. The same goes for 3/4, 1 1/2, 1 000, 12 500, 10^3, 3 x 10^5 and 50%. The other way round, 3/4 is read as 3, so it counts as right where the answer is 3. 0.5.0 does the same. docs/lesson-format.md says a typed answer is right however it was typed.",
+   "proof": "Seen in the page: /tmp/claude-0/s/187930985799/scratchpad/whole/release/shots/fraction-1_2.png (script extra.mjs, output log/extra.txt). All the ways of typing, for both versions: numbers.mjs, log/numbers.txt in the same folder.",
+   "wayOut": "Let readNumber read a/b, \"1 1/2\", digits grouped by spaces and powers of ten. Where something is left over that it can't read, ask for a decimal and count no miss."
+  },
+  {
+   "title": "On the hosted server, teach needs about three times the processor time it did in 0.5.0, near or over the free plan's 10 ms, while README says \"under 1 ms\".",
+   "where": "src/learn.js:338 calling src/lesson/plain.js (stem, line 46); README.md:93",
+   "how": "I ran the bundled Workers here with the example lessons. Once warm, one teach takes 4.9 to 13.1 ms of processor time (0.5.0: 1.7 to 4.0). As the first request of a fresh Worker it takes 78 to 157 ms (0.5.0: 43 to 54). In Cloudflare's own runtime with a profiler on, the first teach took 63 to 86 ms and the next 26 to 32. More than half of the warm time is the new check for plain words. README tells people who host it that checking a lesson takes under 1 ms once warm. I could not see whether Cloudflare really ends such a request.",
+   "proof": "warm.mjs, cold.mjs, cpu.mjs, parts.mjs and prof.mjs in /tmp/claude-0/s/187930985799/scratchpad/whole/release, outputs log/warm.txt, log/warm-memo.txt, log/cold.txt, log/cold-memo.txt, log/cpu-new.txt, log/parts.txt",
+   "wayOut": "Before switching the live server, look at the processor time on Cloudflare itself (wrangler tail shows it). Keeping the key of each word in stem saves about a fifth of a warm teach and gives the same notes (tried in a copy). That alone is not enough: make the rest of the check cheaper or leave it out on the Worker, and give true numbers in README."
+  },
+  {
+   "title": "README, the first page on npm and GitHub, has a dozen sentences that are not true for this version.",
+   "where": "README.md:89, 93, 121, 123, 127, 129, 131, 133, 151, 161",
+   "how": "127: \"sixteen styles in full screen\" (there are three: Claude, Paper, Bold); \"Ask sends a whole question to Claude in one press\" (Ask opens a list, and nothing is sent until one is tapped); \"By default the page sits in the chat\" (a lesson now asks to open beside the chat, which README says nowhere). 121: \"The step bar, a Steps list\" (numbers run down the side and their names come out over the lesson). 123: a confident mistake \"is shown as a surprise\" (the page says \"Not quite, and you were sure\"). 129: Python, about 13 MB, comes \"the first time a student runs code\" (it is fetched while nothing has been run: a lesson with code is enough). 131: the page allows \"those two domains and the camera, nothing else\" (also three Wikimedia domains and assets.claude.ai). 89: replace REPLACE_WITH_YOUR_KV_NAMESPACE_ID in wrangler.toml (that text is not there; the file holds this project's own id). 133: leaves out the example on a student's own notes. 151: \"the font\" is built in (no font is any more); the list below it leaves out src/scene and src/lesson/plain.js, everyday.js and time.js. 161: npm test takes \"about 10 seconds\" (61 to 94 here). 93 is the point above. The opening says nothing of learning from your own notes, the biggest new thing. Lines 89, 129 and 131 were already untrue in 0.5.0.",
+   "proof": "Walks of the page: log/walk-2.txt and log/walk-3.txt (Python asked for with nothing run), log/extra.txt, shots/new-ask.png, new-names.png, kept-settings.png; the allowed domains in log/try-installed.txt; test times in log/npm-test-again.txt; all in /tmp/claude-0/s/187930985799/scratchpad/whole/release",
+   "wayOut": "Rewrite lines 121 to 133 from the page as it is, add a line on learning from your own notes near the top, and correct 89, 93, 151 and 161."
+  },
+  {
+   "title": "FEATURES.md and the handoffs describe the old page, and FEATURES.md names two checks that no longer exist.",
+   "where": "FEATURES.md:38, 54, 56, 57, 77, 105, 109, 134; docs/HANDOFF.md:3, 24, 33, 38, 90-114; docs/handoff-t3-code.md:11, 32-40, 97-101, 134, 146; docs/business/plan.md:3, 38",
+   "how": "FEATURES.md says to run a driver by its name. For \"the recap names the goal\" and \"Try these again gives a fresh try\" there is no such test (they have other names now): Node runs nothing and reports 1 pass, so whoever checks is told it works. The file also names \"I can already: test me\" (now \"Test me first\"), one-press Ask, a step bar and a picture of the Glass style, which is gone, and it leaves out own notes, pictures with questions and the page beside the chat. HANDOFF is dated 20 December, tells the next person of sixteen styles with Playful as the default and of Guess / Think so / Sure, and never names docs/design/system.md, which the page is built to. The T3 handoff gives 159, 97 and 3 tests (now 460, 630 and 4). The plan says v0.2.0, and that learn differs from NotebookLM because it finds its own sources.",
+   "proof": "/tmp/claude-0/s/187930985799/scratchpad/whole/release/log/drivers.txt: 0 tests of those names in the files, and \"pass 1\" for each",
+   "wayOut": "Name the tests as they are now, and add a test that every driver FEATURES.md names exists. Replace HANDOFF's \"Lesson page design\" with a few lines that point to docs/design/system.md, and add a section on this version."
+  }
+ ],
+ "nice": [
+  {
+   "title": "People who install from npm get other versions of the libraries than the tests ran on.",
+   "where": "package.json, dependencies (the ^ ranges)",
+   "how": "The tests, the bundle and the Worker use the lock file: ext-apps 2.0.4 and server 2.5.0. A fresh npm or npx install gets 2.2.0 and 2.6.0, and so another page (3.15 instead of 3.40 million characters). It works today. A later release of theirs would reach every npx user with no test and no change here.",
+   "proof": "log/npm-test-fresh.txt (459 pass), log/host-fresh.txt and log/host-fresh2.txt (119 page tests pass) with the versions a new install gets; log/try-installed.txt against log/try-mcpb.txt for the page's size; all in /tmp/claude-0/s/187930985799/scratchpad/whole/release",
+   "wayOut": "Give exact versions in package.json, or publish an npm-shrinkwrap.json."
+  },
+  {
+   "title": "If the hosted server is put back to 0.5.0, lessons on a student's own notes lose their recap, and practice pages given out before are not found.",
+   "where": "0.5.0's page and server, with research the new version kept",
+   "how": "0.5.0 accepts that research and teaches from it, but its page stumbles over a source with no web address. On Done the last step stays on screen and no recap comes; practice on such research does the same. An address like ui://learn/practice-<hash>.html answers \"Resource not found\". A lesson in the new format is refused, with the new fields named. All other research works on both sides.",
+   "proof": "shots/rollback-notes-recap.png, log/walk-roll.txt, log/addr.txt, log/roll2.txt, log/roll-kv.txt (one Workers KV under both versions in turn) in /tmp/claude-0/s/187930985799/scratchpad/whole/release",
+   "wayOut": "Keep a small 0.5.1 ready to go back to, which takes sources with no address and answers practice addresses. Or know this and fix forward."
+  },
+  {
+   "title": "The version number stands in five places of the code, and no test holds them together.",
+   "where": "package.json:3; package-lock.json:3 and :9; src/learn.js:424; src/page/lesson.js:154",
+   "how": "Forget one and the server or the page's \"About this view\" tells a wrong version, with every test passing. Words that also change at a release: docs/HANDOFF.md:58-61 and 124; docs/handoff-t3-code.md:12, 32-36 and 40, its test counts at 97-101 and the v0.6.0 example; a new docs/releases/<version>.md. The bundle takes its number from package.json.",
+   "proof": "I changed all five to 0.6.0 in a copy: the server says 0.6.0, the page gets a new address, the pack is visualize-mcp-0.6.0.tgz, 82 tests pass. A search of test/ and page-tests/ finds none that compares them.",
+   "wayOut": "One test that reads all five and wants them equal."
+  },
+  {
+   "title": "A package packed on Windows leaves all the comments in the page.",
+   "where": "src/page.js:65 (withoutComments)",
+   "how": "It looks for a line feed right after a comment. In a Windows clone there is a carriage return first, so nothing is taken out and the page is 3.62 instead of 3.40 million characters. 0.5.0 on npm was packed that way: its files have Windows line ends. The page works the same.",
+   "proof": "log/try-crlf.txt; log/walk-crlf.txt (three lessons walked, no errors); log/npm-test-crlf.txt (459 pass) in /tmp/claude-0/s/187930985799/scratchpad/whole/release",
+   "wayOut": "Allow \\r? before \\n there, or add a .gitattributes with \"* text=auto eol=lf\"."
+  },
+  {
+   "title": "On Node 20.6, the least that is promised, the server runs well, but npm test never ends and npm run bundle fails.",
+   "where": "test/http.test.js, test/server.test.js, test/summary.test.js; scripts/bundle.js:8",
+   "how": "Only for those who work on it. The three files pass their tests and then never exit; one test on closing fails there. scripts/bundle.js uses import.meta.dirname, which 20.6 does not have.",
+   "proof": "log/npm-test-n20.txt, log/n20-http.txt, log/n20-server.txt, log/n20-summary.txt, log/bundle-n20.txt; the server on 20.6: log/node20.txt, log/http-n20.txt; all in /tmp/claude-0/s/187930985799/scratchpad/whole/release",
+   "wayOut": "Say in README that working on it needs a newer Node, and use fileURLToPath in the script."
+  },
+  {
+   "title": "Three files that nothing loads ship in the package.",
+   "where": "src/scene/author.js, src/scene/open.js, src/scene/check.js",
+   "how": "46 kB of source. author.js is imported by nothing, open.js only by author.js, check.js only by a test. They seem meant for a tool that is still to come. Also a small untrue comment at src/page.js:3: the page needs no network but for the tracker (it also fetches Python and photos).",
+   "proof": "graph.mjs and dead.mjs in /tmp/claude-0/s/187930985799/scratchpad/whole/release, output log/dead.txt. Nothing else unused turned up in the code or the style sheet.",
+   "wayOut": "Keep them out of the package until something uses them, or leave them if that tool comes soon."
+  },
+  {
+   "title": "The pictures in docs/screenshots grow every clone from 8 to 65 MB.",
+   "where": "docs/screenshots",
+   "how": "168 files instead of 38, of which 130 are named in no document. walk-skill-glass.png shows a style that is gone. They are not in the npm package.",
+   "proof": "git ls-tree -r -l on both versions: 7.9 MB on main, 65.4 MB here",
+   "wayOut": "Keep the ones the documents name, before the merge puts the rest in the history for good."
+  }
+ ],
+ "sound": "The release itself works.\n- npm package: 54 files, 406,767 bytes (0.5.0: 180,262), 1.2 MB unpacked. Only licence, README, icons, package.json and src: no tests, big pictures or private paths. Installed into an empty folder (19 packages, 57 MB) it is ready in 0.28 s (0.5.0: 0.20) and lists its five tools (59,880 characters, 0.5.0: 46,199). It teaches quicksort, and the lesson file opens with no error and no network request. npx works, and people on an older version get the new one at the next start (npm 9.8 and 10.9). The server also runs on Node 20.6.0, over stdio and HTTP.\n- Bundle: 5,540,143 bytes (0.5.0: 5,404,298). Unpacked into an empty folder it starts as its manifest says and teaches quicksort.\n- Worker: 1,063 KiB compressed of the 3 MB (0.5.0: 951). Start about 0.13 s in wrangler's profile (0.5.0: 0.10). test:worker 4 of 4. The settings are the same as on main. The Dockerfile's steps done by hand work.\n- From 0.5.0: its research is taught from, in a folder and in Workers KV; its page addresses answer with the new page; its lessons open on the new page, and new lessons on its cached page (a lesson on own notes loses its recap there, but hosts get a new address). Kept settings carry over; a style that is gone becomes Claude's. Neither version keeps answers, so none are lost.\n- npm test: 459 pass, 1 skipped, with the lock's versions, a new install's and Windows line ends. npm audit finds nothing. It merges into main with no conflict.\n- The limits in docs/lesson-format.md that I compared match the code. I found nothing untrue in the tool descriptions or package.json. Every file, link and script the documents name exists, apart from files a build or a user makes.\n- Every dependency is needed (core is a required partner of ext-apps). The font package is only for one page test.\nThe draft of the release notes is at /tmp/claude-0/s/187930985799/scratchpad/whole/release/notes-draft.md.",
+ "notChecked": [
+  "Claude itself (web, desktop, phone): whether a lesson really opens beside the chat, and how long Claude keeps an old tool list or page. All I saw was in a stand-in chat.",
+  "Cloudflare itself: whether it ends requests over 10 ms, and the real start time. My times are from this shared 2.1 GHz machine.",
+  "The Docker image was not built; I did its steps by hand.",
+  "The bundle was not opened in Claude Desktop, only unpacked and started.",
+  "Real Python and real hand tracking in the page (their server is closed from here), and real photos from Wikimedia Commons.",
+  "A real Windows or Mac; only Windows line ends on Linux.",
+  "The whole page suite with the library versions a new install gets: 119 of its tests ran.",
+  "Why the tests never end on Node 20.6, and whether a later Node 20 ends them.",
+  "The prices and outside facts in docs/business/plan.md. site/ was left out as asked.",
+  "A slip of mine: early on I ran one page-test file inside the look-page folder and without slot.sh. git status there is clean."
+ ]
+}

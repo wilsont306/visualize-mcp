@@ -1,0 +1,14 @@
+run 1 first request (initialize): 58.8 ms of processor, 94 ms in all; most: (program) 20.1, encodeInto 12.0, digest 12.0, (anonymous) 2.4, encode 2.1
+run 1 tools/list: 29.9 ms of processor, 34 ms in all; most: _onclose 23.7, close 2.1, getReader 2.0, (anonymous) 0.9, writeSSEEvent 0.4
+run 1 save_research: 31.1 ms of processor, 38 ms in all; most: Headers 13.6, SdkError 8.1, saveResearch 2.2, (anonymous) 1.6, inst._zod.parse 0.9
+run 1 teach: 63.2 ms of processor, 79 ms in all; most: (anonymous) 30.4, same 6.1, (garbage collector) 4.9, (program) 3.2, RegExp: ([a-z]{3})(?:ed|ing)$ 1.8
+run 1 teach again: 31.9 ms of processor, 48 ms in all; most: (anonymous) 16.6, inst._zod.parse 3.7, get 2.6, cleanAll 2.2, hardSentences 1.8
+run 1 resources/read: 17.6 ms of processor, 66 ms in all; most: writeSSEEvent 10.2, encodeInto 4.0, (anonymous) 1.2, encode 0.7, (program) 0.4
+run 1 resources/read again: 72.4 ms of processor, 79 ms in all; most: _transport.onclose 55.7, writeSSEEvent 10.2, encodeInto 3.0, encode 2.5, (garbage collector) 0.4
+run 2 first request (initialize): 74.8 ms of processor, 120 ms in all; most: stampErrorBrands 28.7, encodeInto 7.3, (anonymous) 5.7, digest 5.2, clone 4.3
+run 2 tools/list: 15.2 ms of processor, 25 ms in all; most: send 8.3, (anonymous) 2.6, __name 0.9, writeSSEEvent 0.4, readRequestBody 0.4
+run 2 save_research: 38.1 ms of processor, 50 ms in all; most: (anonymous) 19.8, cleanAll 9.5, writeSSEEvent 1.6, inst._zod.parse 1.2, set tracing 0.7
+run 2 teach: 86.1 ms of processor, 109 ms in all; most: (anonymous) 42.1, same 8.6, (garbage collector) 4.2, (program) 4.0, everyday 3.3
+run 2 teach again: 25.5 ms of processor, 47 ms in all; most: (anonymous) 12.7, inst._zod.parse 7.0, classifyEntryRequest 0.8, hardSentences 0.7, (garbage collector) 0.5
+run 2 resources/read: 28.4 ms of processor, 100 ms in all; most: writeSSEEvent 16.7, encodeInto 4.8, encode 3.0, (anonymous) 1.2, inst._zod.parse 0.4
+run 2 resources/read again: 18.7 ms of processor, 66 ms in all; most: writeSSEEvent 9.7, validateToolName 2.8, encode 1.8, encodeInto 1.8, inst._zod.parse 1.2
