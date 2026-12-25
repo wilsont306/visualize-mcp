@@ -3,8 +3,10 @@
 // name, each with what Commons says it shows and a small copy of it. A lesson names a photo by its exact Commons file
 // name, or by words to search Commons with. When the lesson is taught, findPhotos looks each one up: it checks the file
 // exists, gets a sized image address, and the author and licence for the credit line. A file that does not exist is a
-// problem the model fixes, like any other. If Commons cannot be reached, named files are still shown (unchecked, credited
-// to Commons with a link) and searched ones are left out.
+// problem the model fixes, like any other. Commons turns callers away while it is busy and says for how long: a call waits
+// that out once. What was looked up is kept for a day (the store), so a photo find_photos showed is not asked for again.
+// If Commons cannot be reached, named files are still shown (unchecked, with a link to where their author and licence are)
+// and searched ones are left out.
 
 import { cleanText, fileName, IMAGE_FILE } from '../lesson/check.js';
 import { clip, quoted } from '../page/asks.js';
@@ -15,6 +17,11 @@ export const COMMONS = {
   domains: ['https://commons.wikimedia.org', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org'],
   width: 960,
   timeout: 8000,
+  // The most a call spends on questions to Commons, a wait included, in ms. Claude gives a tool 240 seconds; other chats
+  // give 60, the MCP SDK's own limit. The small copies find_photos shows are fetched after it, together, in timeout at
+  // most.
+  within: 45_000,
+  days: 1, // how long what it said about a photo is kept
 };
 // What find_photos shows: up to 6 photos, each with a copy 250 px wide (one of Wikimedia's standard widths) of a type
 // Claude reads. All the copies together are at most 120,000 characters of base64, since claude.ai and Claude Desktop put
@@ -106,39 +113,79 @@ const saysOf = (page) => clip(plain(page.imageinfo[0].extmetadata?.ImageDescript
 // Who made it and its licence, for the credit. When a file names no author, Commons says who it takes it to be, in a
 // sentence that reads like an error; the credit is the name in it.
 const ASSUMED = /^No machine-readable author provided\. (.+) assumed \(based on copyright claims\)\.$/;
+// The links a wiki signature ends in: "Jane ( talk · contribs )". plain has made every space a single one, and each may
+// match in one place only: where it may in two, the time doubles with every "talk" in a name made for it.
+const TALK = / ?\((?: ?(?:talk|contribs|contributions|uploads|discussion|diskussion|discuter|discusión)(?: ?[·•|,/])?)+ ?\)/gi;
 // The first 120 characters, without half of one at the end.
 const start = (text) => text.slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') || null;
 function creditOf(page) {
   const meta = page.imageinfo[0].extmetadata ?? {};
   return {
-    author: start(plain(meta.Artist?.value).replace(ASSUMED, '$1')),
+    author: start(plain(meta.Artist?.value).replace(ASSUMED, '$1').replace(TALK, '').trim()),
     license: start(plain(meta.LicenseShortName?.value)),
     licenseUrl: meta.LicenseUrl?.value || null,
   };
 }
-function fromPage(page, image) {
+// What the lesson page shows of a photo, and what Commons says it shows (says): kept as it is in the store.
+function factsOf(page) {
   const info = page.imageinfo[0];
   return {
     file: nameOf(page),
-    src: info.thumburl ?? info.url,
+    ...sized(page),
     page: info.descriptionurl ?? filePage(nameOf(page)),
-    width: info.thumbwidth ?? info.width ?? null,
-    height: info.thumbheight ?? info.height ?? null,
     ...creditOf(page),
-    alt: image.alt,
-    caption: image.caption ?? null,
+    says: saysOf(page),
   };
 }
+// The address and size of the copy a lesson shows, also for a file looked up with a smaller one (find_photos): the
+// address of a copy has its width in it. A drawing has a copy of any width; a photo none wider than itself.
+function sized(page) {
+  const info = page.imageinfo[0];
+  if (info.thumbwidth === undefined || info.thumbwidth >= COMMONS.width || (info.thumbwidth >= info.width && info.mime !== 'image/svg+xml'))
+    return { src: info.thumburl ?? info.url, width: info.thumbwidth ?? info.width ?? null, height: info.thumbheight ?? info.height ?? null };
+  const width = info.mime === 'image/svg+xml' ? COMMONS.width : Math.min(COMMONS.width, info.width);
+  const at = info.thumburl.indexOf(`${info.thumbwidth}px-`, info.thumburl.lastIndexOf('/')); // the file's own name may hold a width too
+  const wider = at < 0 ? filePath(nameOf(page)) : `${info.thumburl.slice(0, at)}${width}${info.thumburl.slice(at + String(info.thumbwidth).length)}`;
+  return {
+    src: width === info.width ? info.url : wider,
+    width,
+    height: Math.round((info.height * width) / info.width),
+  };
+}
+const shownWith = ({ says, ...facts }, image) => ({ ...facts, alt: image.alt, caption: image.caption ?? null });
 const isPicture = (page) => Boolean(page?.imageinfo?.[0]) && /^image\//.test(page.imageinfo[0].mime ?? '');
 // A picture a lesson can name: Commons also counts a scanned book (.djvu) as one.
 const isPhoto = (page) => isPicture(page) && IMAGE_FILE.test(nameOf(page));
 
 // ---- Asking Commons ------------------------------------------------------------------------------------------------
 
-async function ask(params, fetchImpl) {
+// How one call of a tool asks: fetch, until when, and the one wait it has for a busy Commons, which still leaves time
+// for an answer. No question goes on past until, whatever the ones before it took.
+const asker = (fetch) => ({ fetch, until: Date.now() + COMMONS.within, waited: false });
+// For how long a busy Commons asks to be left alone, in ms: "retry-after" in whole seconds (so half of one is added
+// below), or as a date.
+function pause(res) {
+  const after = res.headers.get('retry-after');
+  const ms = /^\d+$/.test(after ?? '') ? after * 1000 : Date.parse(after ?? '') - Date.now();
+  return res.status === 429 || res.status === 503 ? Math.max(ms, 0) : NaN;
+}
+async function ask(params, by) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
-  const res = await fetchImpl(url, { headers: HEADERS, signal: AbortSignal.timeout(COMMONS.timeout) });
+  const { fetch } = by; // on its own: Cloudflare's takes no other this
+  const get = () => {
+    const left = by.until - Date.now();
+    if (left <= 0) throw new Error('no time was left to ask');
+    return fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(Math.min(left, COMMONS.timeout)) });
+  };
+  let res = await get();
+  const wait = pause(res);
+  if (!by.waited && Date.now() + wait + 500 + COMMONS.timeout <= by.until) {
+    by.waited = true;
+    await res.body?.cancel();
+    await new Promise((done) => setTimeout(done, wait + 500));
+    res = await get();
+  }
   if (!res.ok) throw Object.assign(new Error(`it answered ${res.status}`), { status: res.status });
   const answer = await res.json();
   // Commons also answers 200 with an error in the body, for example when its search is too busy.
@@ -150,11 +197,11 @@ const about = (width) => ({ prop: 'imageinfo', iiprop: 'url|size|mime|extmetadat
 
 // Files by name, up to 50 in one request: a map from each name given to its page, or to null when there is no such file.
 // Commons may normalise a name, or follow a redirect, so each name is followed to the page it leads to.
-async function pagesNamed(names, width, fetchImpl) {
+async function pagesNamed(names, width, by) {
   const found = new Map();
   for (let i = 0; i < names.length; i += 50) {
     const batch = names.slice(i, i + 50);
-    const { query } = await ask({ ...about(width), redirects: 1, titles: batch.map((n) => `File:${n}`).join('|') }, fetchImpl);
+    const { query } = await ask({ ...about(width), redirects: 1, titles: batch.map((n) => `File:${n}`).join('|') }, by);
     const leads = new Map([...(query?.normalized ?? []), ...(query?.redirects ?? [])].map(({ from, to }) => [from, to]));
     const pages = new Map((query?.pages ?? []).map((page) => [page.title, page]));
     for (const name of batch) {
@@ -167,10 +214,32 @@ async function pagesNamed(names, width, fetchImpl) {
   return found;
 }
 
+// Keeps what was looked up, as [name, facts], in a store that takes it (savePhoto). One that can't keeps nothing: the
+// lesson then asks Commons again.
+const keep = (store, photos) => Promise.all(photos.map(([name, facts]) => store.savePhoto?.(name, facts)?.catch(() => {})));
+
 // The pictures among the first files a search finds, best match first.
-async function picturesFor(words, { width, first }, fetchImpl) {
-  const { query } = await ask({ ...about(width), generator: 'search', gsrnamespace: 6, gsrlimit: first, gsrsearch: words }, fetchImpl);
+async function picturesFor(words, { width, first }, by) {
+  const { query } = await ask({ ...about(width), generator: 'search', gsrnamespace: 6, gsrlimit: first, gsrsearch: words }, by);
   return (query?.pages ?? []).filter(isPicture).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+}
+
+// What Wikimedia Commons said about photos, by file name, for such a store: in memory, for the days COMMONS says, so the
+// lesson asks for a photo the model has just seen only once. On Cloudflare too, where each copy of the server has a
+// memory of its own: in KV each photo would be a write, and its free plan has 1,000 a day, which the research needs.
+export function photoMemory({ max = 2000, now = Date.now } = {}) {
+  const photos = new Map(); // name -> { facts, at }, oldest first
+  return {
+    async savePhoto(name, facts) {
+      photos.delete(name);
+      photos.set(name, { facts, at: now() });
+      while (photos.size > max) photos.delete(photos.keys().next().value);
+    },
+    async loadPhoto(name) {
+      const kept = photos.get(name);
+      return kept && now() - kept.at < COMMONS.days * 24 * 60 * 60 * 1000 ? kept.facts : null;
+    },
+  };
 }
 
 // ---- Before the lesson: photos to choose from ------------------------------------------------------------------------
@@ -213,12 +282,14 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
 // photo is { file, says, width, height, moves, author, license, searched, picture, without }, where moves is true for a
 // GIF, searched is the words that found it, picture is its small copy, and without says why there is none; notes say
 // which names and which searches gave nothing. Throws when Commons could not be reached at all.
-export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch } = {}) {
+// store: where what was looked up is kept (keep, below).
+export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
+  const by = asker(fetchImpl);
   const notes = [];
   const lists = []; // { pages, words }: the files named, or what each search found
   if (files.length) {
     const names = [...new Set(files.map(fileName))];
-    const found = await pagesNamed(names, LOOK.width, fetchImpl);
+    const found = await pagesNamed(names, LOOK.width, by);
     for (const name of names) {
       if (!found.get(name)) notes.push(`There is no file "${name}" on Wikimedia Commons.`);
       else if (!isPhoto(found.get(name))) notes.push(`"${name}" on Wikimedia Commons is not a picture a lesson can show.`);
@@ -229,7 +300,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
   for (const words of search) {
     try {
       if (failed?.status === 429) throw failed; // "too many requests" asks for a pause, so the others are not sent
-      const pages = (await picturesFor(words, { width: LOOK.width, first: 20 }, fetchImpl)).filter(isPhoto);
+      const pages = (await picturesFor(words, { width: LOOK.width, first: 20 }, by)).filter(isPhoto);
       if (!pages.length) notes.push(`Wikimedia Commons has no picture for "${words}".`);
       lists.push({ pages, words });
     } catch (err) {
@@ -248,6 +319,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
       if (page && !chosen.has(page.title) && chosen.size < LOOK.photos) chosen.set(page.title, { page, words });
     }
   }
+  await keep(store, [...chosen.values()].map(({ page }) => [nameOf(page), factsOf(page)]));
   const photos = await Promise.all(
     [...chosen.values()].map(async ({ page, words }) => {
       const { width, height, mime } = page.imageinfo[0];
@@ -276,43 +348,52 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
 // Looks up every photo the lesson asks for. Returns { media: { key: photo }, says: [...], problems: [...], notes: [...] }:
 // says is what Commons says each photo shows, beside where the lesson uses it; problems refuse the lesson (a file that
 // does not exist); notes are told to the model (Commons could not be reached, a search found nothing).
-export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch } = {}) {
+export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
+  const by = asker(fetchImpl);
   const refs = photoRefs(lesson);
   const media = {};
   const says = [];
   const problems = [];
   const notes = [];
-  const use = (key, place, page, image) => {
-    media[key] = fromPage(page, image);
-    const words = saysOf(page);
+  const use = (key, place, facts, image) => {
+    media[key] = shownWith(facts, image);
+    const words = facts.says;
     says.push(`${place}, "${media[key].file}": ${words ? quoted(words) : 'Commons says nothing about it'}`);
   };
 
-  let found; // file name as given -> page, or null when it does not exist; undefined when Commons was not reached
+  // Each file named, as given -> its facts, or what is wrong with it; none where Commons was not reached. Those not kept
+  // from before are asked for together.
+  const names = [...new Set(refs.filter(([, r]) => r.file).map(([, r]) => fileName(r.file)))];
+  const found = new Map(await Promise.all(names.map(async (name) => [name, await store.loadPhoto?.(name)?.catch(() => null)])));
+  const unknown = names.filter((name) => !found.get(name));
+  let reached = true;
   try {
-    found = await pagesNamed([...new Set(refs.filter(([, r]) => r.file).map(([, r]) => fileName(r.file)))], COMMONS.width, fetchImpl);
+    const pages = await pagesNamed(unknown, COMMONS.width, by);
+    for (const [name, page] of pages) found.set(name, !page ? { missing: true } : !isPicture(page) ? { other: true } : factsOf(page));
+    await keep(store, [...pages.keys()].map((name) => [name, found.get(name)]).filter(([, facts]) => facts.file));
   } catch (err) {
-    notes.push(`Wikimedia Commons could not be reached (${err.message}), so the named photos are shown unchecked, credited to Commons with a link, and photos asked for by search are left out.`);
+    reached = false;
+    notes.push(`Wikimedia Commons could not be reached (${err.message}), so ${unknown.length === names.length ? 'the named photos' : unknown.map((n) => `"${n}"`).join(', ')} are shown unchecked, with a link to where their author and licence are, and photos asked for by search are left out.`);
   }
 
   for (const [key, image, place] of refs) {
     if (image.file) {
       const name = fileName(image.file);
-      if (!found) {
+      const facts = found.get(name);
+      if (!facts) {
         media[key] = { file: name, src: filePath(name), page: filePage(name), width: null, height: null, author: null, license: null, licenseUrl: null, alt: image.alt, caption: image.caption ?? null, unchecked: true };
         continue;
       }
-      const page = found.get(name);
-      if (!page) problems.push(`${place}: there is no file "${name}" on Wikimedia Commons. Give the exact name of a file you found on commons.wikimedia.org (the part after "File:"), or give "search" with a few words instead.`);
-      else if (!isPicture(page)) problems.push(`${place}: "${name}" on Wikimedia Commons is not a picture.`);
-      else use(key, place, page, image);
+      if (facts.missing) problems.push(`${place}: there is no file "${name}" on Wikimedia Commons. Give the exact name of a file you found on commons.wikimedia.org (the part after "File:"), or give "search" with a few words instead.`);
+      else if (facts.other) problems.push(`${place}: "${name}" on Wikimedia Commons is not a picture.`);
+      else use(key, place, facts, image);
       continue;
     }
-    if (!found) continue;
+    if (!reached) continue;
     try {
-      const [best] = await picturesFor(image.search, { width: COMMONS.width, first: 8 }, fetchImpl);
+      const [best] = await picturesFor(image.search, { width: COMMONS.width, first: 8 }, by);
       if (best) {
-        use(key, place, best, image);
+        use(key, place, factsOf(best), image);
         media[key].searched = image.search;
       } else notes.push(`${place}: Wikimedia Commons has no picture for "${image.search}", so it is left out. Try other words, or an exact file name.`);
     } catch (err) {

@@ -89,10 +89,11 @@ export function checkBrief(brief) {
     return true;
   };
 
-  if (!fields('brief', brief, ['topic', 'kind', 'summary', 'sources', 'facts', 'misconceptions', 'examples', 'steps', 'references', 'safety', 'prerequisites'])) return problems;
+  if (!fields('brief', brief, ['topic', 'kind', 'summary', 'sources', 'facts', 'misconceptions', 'examples', 'steps', 'references', 'safety', 'prerequisites', 'minutes'])) return problems;
   text('topic', brief.topic, L.short);
   if (!KINDS.includes(brief.kind)) bad('kind', `must be one of ${KINDS.join(', ')}`);
   text('summary', brief.summary);
+  if (brief.minutes !== undefined && !(Number.isInteger(brief.minutes) && brief.minutes >= 1)) bad('minutes', 'must be a whole number from 1');
 
   const ids = new Set();
   if (list('sources', brief.sources, L.sources)) {

@@ -54,6 +54,22 @@ const flaky = { down: false };
 // A host that allows no workers: Python runs on the page itself.
 const STRICT = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; worker-src 'none'";
 
+// A tab whose presses reach a stand-in for Claude, which closes again.
+async function newTab(options) {
+  const tab = await browser.newPage(options);
+  await tab.context().route('https://claude.ai/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Claude' }));
+  tab.on('popup', (claude) => claude.close());
+  return tab;
+}
+
+// What a press sends. The page is one of its own, with no chat: it opens in Claude in a new tab, with what Claude has to
+// know of the lesson after it (host-small.js), which is left out here.
+async function sentFrom(tab) {
+  const [message, known] = (await tab.locator('#copy-text').inputValue()).split('\n\n(You can’t see the lesson. ');
+  assert.ok(known, 'and what the lesson is about');
+  return message;
+}
+
 before(async () => {
   const ex = JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8'));
   const b = ex.research;
@@ -80,7 +96,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
-  page = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  page = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
   await page.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
@@ -202,7 +218,7 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   const questions = () => now().locator('.ask-list button > span:first-child').allTextContents();
   const pick = async (words) => {
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
-    return page.locator('#copy-text').inputValue();
+    return sentFrom(page);
   };
   const plain = (q) => q.replace(/`/g, '');
 
@@ -365,7 +381,7 @@ test('in the review and at the recap, Ask says which step a card came from, what
   const pick = async (words) => {
     await page.locator('#ask-btn').click();
     await now().locator('.ask-list').getByRole('button', { name: words, exact: true }).click();
-    return page.locator('#copy-text').inputValue();
+    return sentFrom(page);
   };
   // The wrong prediction's review card, once the student has written why: the lesson's notes are out, so why in full.
   await jump(`${copied.id}-0-review`);
@@ -384,7 +400,7 @@ test('after the guess, another language’s note on a line opens; once the code 
   const predict = lesson.blocks.find((b) => b.id === 'predict-list');
   const differs = predict.also.find((a) => a.language === 'JavaScript').differs.find((d) => d.line === 3).text.replace(/`/g, '');
   const where = `I’m on step ${lesson.blocks.indexOf(predict) + 1} of ${lesson.blocks.length}, “${predict.title}”, in the lesson “${lesson.topic}”.`;
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}lesson.html`);
@@ -413,7 +429,7 @@ test('after the guess, another language’s note on a line opens; once the code 
     const list = now(tab).locator('.ask-list');
     const asked = async (words) => {
       await list.getByRole('button', { name: words, exact: true }).click();
-      return tab.locator('#copy-text').inputValue();
+      return sentFrom(tab);
     };
     const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
     await tab.locator('#ask-btn').click();
@@ -435,7 +451,7 @@ test('after the guess, another language’s note on a line opens; once the code 
 // Ask once an exercise is over, on a tab of its own (html: another lesson's page): the questions it shows on the open
 // step, and the message one sends, shown to copy.
 async function alone(html = null) {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
   if (html) await tab.route('**/lesson.html', (route) => route.fulfill({ contentType: 'text/html', body: html }));
   await tab.goto(`${base}lesson.html`);
@@ -446,7 +462,7 @@ async function asked(tab) {
   await tab.locator('#ask-btn').click();
   const questions = await now(tab).locator('.ask-list button > span:first-child').allTextContents();
   await now(tab).locator('.ask-list button').first().click();
-  return { questions, message: await tab.locator('#copy-text').inputValue() };
+  return { questions, message: await sentFrom(tab) };
 }
 const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
 const research = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
@@ -676,7 +692,7 @@ test('the card about an error asks about the line that stopped, also once the st
     assert.match(await card.textContent(), /^What went wrong on line 2/);
     const about = async () => {
       await card.getByRole('button', { name: 'Ask about this line' }).click();
-      return (await tab.locator('#copy-text').inputValue()).slice(exercise(lesson, b).indexOf(' The code exercise'));
+      return (await sentFrom(tab)).slice(exercise(lesson, b).indexOf(' The code exercise'));
     };
     const stopped = ' My code stopped with an error on line 2, `print(nums[5])`: IndexError: list index out of range. Can you help me see why? A hint first, please.';
     assert.equal(await about(), stopped);
@@ -688,7 +704,7 @@ test('the card about an error asks about the line that stopped, also once the st
 });
 
 test('when Python fails to load in the worker, the next run tries the worker again, not the page', { timeout: 120000 }, async () => {
-  const tab = await browser.newPage();
+  const tab = await newTab();
   try {
     await tab.goto(`${base}blank.html`);
     flaky.down = true;
@@ -737,7 +753,7 @@ test('in a frame with an origin of its own, as in a sandbox, no module worker st
 });
 
 test("when Python doesn't load, Try again loads it once it can, and the guess is checked", { timeout: 120000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     flaky.down = true;
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(`${base}flaky/`)};`);
@@ -765,7 +781,7 @@ test("when Python doesn't load, Try again loads it once it can, and the guess is
 });
 
 test('when Python breaks under the code, Check marks nothing, says so, and the next Check runs in a fresh Python', { timeout: 180000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}lesson.html`);
@@ -796,7 +812,7 @@ test('when Python breaks under the code, Check marks nothing, says so, and the n
 });
 
 test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
-  const tab = await browser.newPage({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}strict/lesson.html`);

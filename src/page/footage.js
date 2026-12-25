@@ -54,7 +54,7 @@ export function atTime(url, seconds) {
 
 // c: the cell; table: puts a table in a box that scrolls where the card is narrower; reveal: brings a part of the card
 // into view with its foot.
-export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, handheld = false }) {
+export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, leaves = '', handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
@@ -301,7 +301,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     // In the student's words: what the page found, then the question. The figures for each part go to the model's
     // context (tell, below).
     send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
-    const note = el('p', { className: 'tutor-note' });
+    const note = el('p', { className: 'tutor-note' }, leaves);
     report.replaceChildren(
       el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),
       el('p', {}, result.summary),

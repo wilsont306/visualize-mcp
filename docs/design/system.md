@@ -482,6 +482,13 @@ Five kinds. One state set for all of them.
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
+- **On a page of its own** (the website's lessons, the file on the student's disk) there is no chat. There a question
+  opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
+  says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
+  its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
+  with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
+  tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
+  offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
 - After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
   example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).
@@ -511,7 +518,9 @@ Five kinds. One state set for all of them.
   first" (secondary) and "Start" (main).
 - Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`; 296 at 1050px+), 24 apart, where the names keep at least 240
   (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
-  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. On a phone the photo comes first, full
+  shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence;
+  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia
+  Commons"). On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it. At 1050px+ the steps stay beside the photo however many there are: up to nine in one column, more in two.
 - A photo taller than it is wide is held to 240px in height (`--ds-photo-tall`), at its column's start, on a phone too, so
@@ -523,8 +532,10 @@ Five kinds. One state set for all of them.
 - Where the chat caps the view lower than the page, the list folds to its count line; if that is not enough, as on a phone
   or beside a tall photo, the photo goes under the buttons, with its words beside it from 600px. The goal and the buttons
   stay in view, also when the chat's font or the photo's size comes in later. A list the student opened stays open.
+- The time is reckoned from what a careful student does (`src/lesson/time.js`) and never said closer than it is known:
+  2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30 minutes. Too long is better than too short.
 - A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
-  2 min", and "Start" alone.
+  5 min", and "Start" alone.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
 
 ### Settings
@@ -533,7 +544,7 @@ Five kinds. One state set for all of them.
   96px column) and a segment group: Show (One step · Whole lesson, or Whole set on a practice set's page), Mode (Match the
   chat · Light · Dark), Text (Normal · Large · Larger), Font (Plain · Wide · Book), Checks (Ask how sure · Just check), and
   in the panel and full screen Style (Claude · Paper · Bold). Rows 12 apart. A fold, "About this view". "Start over"
-  (secondary; it asks first). Foot: "Done ↵".
+  (secondary; it asks first). Foot: "Done ↵". A page of its own has no chat to match: Mode says "Match the device".
 - On a phone the labels' column is 64px, and segments too wide for the rest of the line go under their label. At any width
   the column grows with a label too wide for it (larger text): a label stays on one line.
 - "Start over" asks in its place: "Clear your answers and start again?", "Clear and start again" and "Keep my answers", where
@@ -609,6 +620,10 @@ Five kinds. One state set for all of them.
 - The word for the number a move is about ("pivot", "smallest") is a tag on its bar: `--ds-cap`/600 on `--ds-surface`, with a
   1px `--ds-text` edge. It stays inside the run. Where it would hide the number of the bar beside it, it goes above that
   bar too, on a 1px line down to its own.
+- All bars of a run are on one scale, that of its largest number. A merge has "The new list" under them, a box for each
+  position it goes back to, which fills as it is built and stays while it is copied back: no number goes out of sight. The
+  numbers left once a half runs out come last, and the caption says so. Before the first merge and after the last the row
+  is not seen, but keeps its place.
 - A bar outside the part being worked on is hollow, its number in `--ds-text-2`. One in its final place keeps its colour to
   the end.
 - Nothing moves from move to move: the box of the caption, of the count and of the one line of pseudocode is each as tall
@@ -627,8 +642,9 @@ Five kinds. One state set for all of them.
   the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
   with Next move in view.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
-- Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. Below 1050px only
-  that line shows, and on a phone none, with a fold "All 6 lines" on the heading's row. A line too long for its column
+- Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. A fold
+  "All 6 lines" stands on the heading's row: folded, only that line shows, and on a phone none. From 1050px it starts open,
+  beside the bars, except in a lesson for beginners, and folded it gives the bars its room. A line too long for its column
   breaks between clauses and hangs from its own indent.
 - What a run needs less often is folded under it: "More controls" (the speed, the same numbers in order and reversed, a new
   array) and how fast it is, which a phone shows once "More controls" is open. "Try one yourself", a compact button at that
@@ -640,7 +656,8 @@ Five kinds. One state set for all of them.
 ### Diagrams
 
 - Drawn a pixel for a pixel: lines at `--ds-stroke` in `--ds-text`, thin ones 1px, the parts in play 3px in the figures'
-  orange. A part that is not in play steps back; its label keeps its contrast, in `--ds-text-2`.
+  orange. A part that is not in play steps back: it is paler, never see-through, so what it covers stays covered;
+  its label keeps its contrast, in `--ds-text-2`.
 - Labels are `--ds-cap` at every width and every Text size, and the shapes take the room they leave: the blank a lesson
   puts round its shapes is not drawn. The shapes are at most `--ds-picture` tall, and rows of labels over and under them
   may add about a quarter.
@@ -848,7 +865,7 @@ versions of every screen).
 - **The steps' numbers and marks stand beside the card from 600px, and their names come out over it.** On a phone Contents
   opens in the card's place.
 - Quiet text buttons become outlined ones; the opening page lists its steps open; the code block follows the look; the
-  pseudocode folds below 1050px.
+  pseudocode starts folded below 1050px, and for beginners at every width.
 
 ---
 

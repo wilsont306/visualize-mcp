@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson } from '../src/lesson/check.js';
-import { findPhotos, photoRefs, filePath } from '../src/media/commons.js';
+import { COMMONS, findPhotos, lookForPhotos, photoRefs, filePath } from '../src/media/commons.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
+import { kvStore } from '../src/kv-store.js';
 
 const example = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 
@@ -146,4 +147,111 @@ test('teach sends the photos to the page with the lesson, and refuses a file tha
   const domains = ui.contents[0]._meta.ui.csp.resourceDomains;
   for (const host of ['https://upload.wikimedia.org', 'https://thumb.wikimedia.org', 'https://commons.wikimedia.org']) assert.ok(domains.includes(host), `the page may load images from ${host}`);
   await client.close();
+});
+
+// ---- When Commons is busy --------------------------------------------------------------------------------------------
+
+// A stand-in that turns the first callers away, as Commons does when it is busy, and says for how many seconds.
+function busy(times, after, options) {
+  const stub = commons(options);
+  let turned = 0;
+  return { ...stub, turned: () => turned, fetch: async (url, init) => (turned < times ? (turned++, new Response('Too many requests', { status: 429, headers: after === null ? {} : { 'retry-after': String(after) } })) : stub.fetch(url, init)) };
+}
+
+test('a busy Commons is asked once more after the time it says, for every photo of the lesson together', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const known = { files: { 'Balisong closed.jpg': {} }, searches: { 'balisong basic opening': [{ name: 'Balisong opening.jpg' }] } };
+  const stub = busy(1, 1, known);
+  const began = Date.now();
+  const { media, notes } = await findPhotos(withPhotos(lesson), { fetch: stub.fetch });
+  assert.ok(Date.now() - began >= 990, 'it waited the second it was told');
+  assert.deepEqual(notes, []);
+  assert.deepEqual([media.lesson.author, media.lesson.license, media.lesson.unchecked], ['Jane & Co', 'CC BY-SA 4.0', undefined]);
+  assert.equal(Object.keys(media).length, 2, 'the searched one is there too');
+
+  const twice = busy(2, 0, known);
+  const still = await findPhotos(withPhotos(lesson), { fetch: twice.fetch });
+  assert.equal(twice.turned(), 2, 'one wait, not a second');
+  assert.equal(still.media.lesson.unchecked, true);
+
+  // Busy again for the search, after the wait for the names.
+  const [first, later] = [busy(1, 0, known), busy(9, 0)];
+  const { media: found } = await findPhotos(withPhotos(lesson), { fetch: (url, init) => (new URL(url).searchParams.get('generator') ? later : first).fetch(url, init) });
+  assert.deepEqual([Object.keys(found), later.turned()], [['lesson'], 1], 'one wait in a call, whatever it asks');
+});
+
+test('no question to Commons goes on past the time a call has, however many photos it looks for and after a wait too', async (t) => {
+  const { within, timeout } = COMMONS;
+  t.after(() => Object.assign(COMMONS, { within, timeout }));
+  Object.assign(COMMONS, { within: 1500, timeout: 400 });
+  const { lesson } = await example('balisong-y2k');
+  const steps = Array.from({ length: 8 }, (_, i) => ({ text: 'Open it.', image: { search: `move ${i}`, alt: 'x' } }));
+  const long = { ...lesson, image: { file: 'A.jpg', alt: 'x' }, blocks: [{ type: 'steps', id: 'how', items: steps }] };
+  const stub = busy(1, 0, { files: { 'A.jpg': {} }, searches: Object.fromEntries(steps.map((s, i) => [`move ${i}`, [{ name: `Move ${i}.jpg` }]])) });
+  // Each answer takes most of the time one question may.
+  const slow = (url, init) => new Promise((done, fail) => {
+    init.signal.addEventListener('abort', () => fail(init.signal.reason));
+    setTimeout(done, 300);
+  }).then(() => stub.fetch(url, init));
+  const began = Date.now();
+  const { media, problems, notes } = await findPhotos(long, { fetch: slow });
+  const took = Date.now() - began;
+  assert.ok(took < 1500 + 150, `${took} ms`);
+  assert.deepEqual(problems, []);
+  assert.equal(media.lesson.author, 'Jane & Co');
+  const left = notes.filter((n) => /the search on Wikimedia Commons failed \(.*\), so it is left out/.test(n));
+  assert.ok(left.length > 3 && Object.keys(media).length + left.length === 9, 'and each photo it had no time for is noted');
+  assert.match(left.at(-1), /no time was left to ask/);
+});
+
+test('a wait that would keep the student too long, or that Commons does not name, is not taken', async () => {
+  const { lesson } = await example('balisong-y2k');
+  for (const after of [60, null, 'soon']) {
+    const stub = busy(9, after);
+    const began = Date.now();
+    const { media, notes } = await findPhotos(withPhotos(lesson), { fetch: stub.fetch });
+    assert.ok(Date.now() - began < 900, `retry-after ${after}`);
+    assert.equal(stub.turned(), 1);
+    assert.equal(media.lesson.unchecked, true);
+    assert.match(notes.join(), /shown unchecked, with a link to where their author and licence are/);
+  }
+});
+
+test('a photo looked up a moment ago needs no second question, whatever store keeps it', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const one = { ...lesson, image: { file: 'Balisong closed.jpg', alt: 'A closed trainer', caption: 'Closed' } };
+  const kv = new Map();
+  const KV = { put: async (k, v) => void kv.set(k, v), get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null) };
+  const onKV = kvStore(KV);
+  for (const store of [hostedStore(), onKV]) {
+    const stub = commons({ files: { 'Balisong closed.jpg': {} } });
+    const first = await findPhotos(one, { fetch: stub.fetch, store });
+    const again = await findPhotos(one, { fetch: async () => { throw new Error('asked again'); }, store });
+    assert.deepEqual(again, first);
+    assert.equal(stub.seen.length, 1);
+  }
+  await lookForPhotos({ files: ['Balisong closed.jpg'] }, { fetch: commons({ files: { 'Balisong closed.jpg': {} } }).fetch, store: onKV });
+  assert.equal(kv.size, 0, 'KV has few writes a day, and they are for the research');
+  let time = 0;
+  const store = hostedStore({ now: () => time });
+  await store.savePhoto('a.jpg', { file: 'a.jpg' });
+  assert.deepEqual(await store.loadPhoto('a.jpg'), { file: 'a.jpg' });
+  time = 25 * 60 * 60 * 1000;
+  assert.equal(await store.loadPhoto('a.jpg'), null, 'for a day');
+});
+
+test('the links of a wiki signature are no part of a name', async () => {
+  const { lesson } = await example('balisong-y2k');
+  const named = async (artist) => (await findPhotos({ ...lesson, image: { file: 'A.jpg', alt: 'x' } }, { fetch: commons({ files: { 'A.jpg': { artist } } }).fetch })).media.lesson.author;
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a> · <a href="#">contribs</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> (<a href="#">talk</a>) (<a href="#">Uploads</a>)'), 'Jane Doe');
+  assert.equal(await named('<a href="#">Jane Doe</a> ( talk | contribs, uploads )'), 'Jane Doe');
+  assert.equal(await named('Jane Doe (talk show host)'), 'Jane Doe (talk show host)');
+  // Anyone can write a name, and nobody else is answered while one is read.
+  for (const made of [`Jane (${'talk '.repeat(1900)}page)`, `Jane ${'(talk '.repeat(1600)}`, `Jane (${'talk'.repeat(2400)}`, `Jane (${'talk · '.repeat(1400)}`]) {
+    const began = performance.now();
+    assert.match(await named(made), /^Jane \(talk/);
+    assert.ok(performance.now() - began < 200, `${made.slice(0, 20)}: ${Math.round(performance.now() - began)} ms`);
+  }
 });

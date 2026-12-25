@@ -570,6 +570,10 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
 .ask-list .btn-row > .ic { color: var(--ds-text-2); }
 @media (forced-colors: active) { .ask-list .btn-row > .ic { color: inherit; } } /* a drawing keeps a colour of its own there */
+/* On a page of its own each question has Copy beside it (lesson.js). */
+.ask-row { display: flex; align-items: center; margin-inline: calc(-1 * var(--ds-s3)); border-bottom: var(--ds-line) solid var(--ds-hair); }
+.ask-list .eyebrow + .ask-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ask-list .ask-row > .btn-row { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 
@@ -651,13 +655,14 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ruler span { display: inline-block; height: var(--ds-picture); white-space: nowrap; }
 .ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
 .doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }
-.doodle .line { fill: none; stroke: var(--ds-text); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.doodle { --ink: var(--ds-text); --soft: var(--graphite); }
+.doodle .line { fill: none; stroke: var(--ink); stroke-width: var(--ds-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .doodle .line.again { stroke-width: var(--ds-line); opacity: .45; }
-.doodle .thin .line { stroke: var(--graphite); stroke-width: var(--ds-line); }
+.doodle .thin .line { stroke: var(--soft); stroke-width: var(--ds-line); }
 .doodle .dashed .line { stroke-dasharray: var(--ds-s2) var(--ds-s1); }
-.doodle .fill.solid { fill: var(--ds-text); }
+.doodle .fill.solid { fill: var(--ink); }
 .doodle .hatch-line { stroke: var(--graphite); stroke-width: var(--ds-line); opacity: .7; }
-.doodle :is(.shape, .label) { transition: opacity var(--ds-dur-1) var(--ds-ease); }
+.doodle :is(.line, .fill) { transition: opacity var(--ds-dur-1) var(--ds-ease), stroke var(--ds-dur-1) var(--ds-ease), fill var(--ds-dur-1) var(--ds-ease); }
 .doodle .lit .line { stroke: var(--lit); stroke-width: var(--ds-rule); }
 .doodle .lit .line.again { stroke-width: var(--ds-line); }
 .doodle .lit .fill.solid { fill: var(--lit); }
@@ -668,7 +673,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .doodle .label.lit .leader { stroke: var(--lit-text); }
 .doodle .badge { fill: var(--ds-surface); stroke: var(--ds-control); stroke-width: var(--ds-line); }
 .doodle .numbered text { font-weight: var(--ds-strong); }
-.drawing.dim .shape:not(.lit) { opacity: .55; }
+/* A shape that steps back is paler, not see-through: what a filled one covers stays covered. */
+.drawing.dim .shape:not(.lit) { --ink: color-mix(in srgb, var(--ds-text) 55%, var(--ds-surface)); --soft: color-mix(in srgb, var(--graphite) 55%, var(--ds-surface)); }
+.drawing.dim .shape:not(.lit) .fill:not(.solid) { opacity: .55; }
 .drawing.dim .label:not(.lit) text { fill: var(--ds-text-2); }
 /* What to notice in a drawing or a note's photo, under it, read as the lesson's own text. */
 .figure figcaption { margin-top: var(--ds-s3); max-width: var(--ds-measure); font: var(--ds-regular) var(--ds-body) var(--font-ui); color: var(--ds-text); }
@@ -838,10 +845,10 @@ tbody th { font-weight: var(--ds-strong); }
 
 /* ---- The run of an algorithm ---------------------------------------------------------------------------------------- */
 /* A figure: the bars, what this move does as their caption, and a key to their colours; then how far the run is, with a
- * way back. The pseudocode is under them, or beside them in the widest frames. Practice comes last, right above the band
+ * way back. The pseudocode is under them, or beside them in the widest frames while it is open. Practice comes last, right above the band
  * and the card's foot, as any question does. The pivot wears a tag over its bar, and i sits under the bars. */
 .algo { display: grid; gap: var(--ds-s4) var(--ds-s5); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1050px) { .algo { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+@media (min-width: 1050px) { .algo:has(.algo-lines[open]) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
 .bars { isolation: isolate; margin-top: var(--ds-s5); display: flex; align-items: flex-end; gap: var(--ds-s1); height: var(--ds-bars); border-bottom: var(--ds-line) solid var(--ds-text-2); scroll-margin-top: calc(var(--safe-top, 0px) + var(--ds-s5)); }
 @media not all and (min-width: 600px) { .bars { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s5)); } }
 .bars .slot { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; position: relative; }
@@ -870,6 +877,15 @@ tbody th { font-weight: var(--ds-strong); }
  * unseen), so nothing under them moves from move to move. */
 .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s3)); }
 .has-ptr .algo-caption { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s2) + var(--ds-code-row)); }
+/* The new list of a merge, a box under each bar it goes back to, in a row that keeps its place all through the run. */
+.merged { margin-top: calc(var(--ds-s1) + var(--ds-cap-row) + var(--ds-s1)); }
+/* No bar of a merge has a tag over it, so its bars need no room for one. */
+.bars:has(+ .merged) { margin-top: var(--ds-s2); }
+.merged > div { display: flex; gap: var(--ds-s1); font: var(--ds-strong) var(--ds-cap) var(--font-ui); text-align: center; }
+.merged span { flex: 1; min-width: 0; min-height: calc(var(--ds-cap-row) + 2 * var(--ds-line)); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-sm); }
+.merged .off { border-color: transparent; }
+.merged.idle { visibility: hidden; } /* before the first merge and after the last */
+.merged + .algo-caption { margin-top: var(--ds-s2); }
 .algo-caption, .algo-tally, .rig-caption { display: grid; }
 :is(.algo-caption, .algo-tally, .rig-caption) > * { grid-area: 1 / 1; margin: 0; }
 .sizer { visibility: hidden; }
@@ -902,13 +918,10 @@ tbody th { font-weight: var(--ds-strong); }
 .pseudo li.on { border-left-color: var(--ds-text); color: var(--ds-text); }
 .pseudo code { flex: 1; min-width: 0; padding: 0; background: none; line-height: inherit; white-space: pre-wrap; padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
 .pseudo li.on code { font-weight: var(--ds-strong); }
-/* Under 1050px, folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
-@media (min-width: 1050px) { .algo-lines { display: none; } }
-@media not all and (min-width: 1050px) {
-  .algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
-  .algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
-}
+/* Folded, only the line in play shows (the first until there is one), in a box as tall as the tallest. */
+.algo-code:has(.algo-lines:not([open])) .pseudo { display: grid; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li { grid-area: 1 / 1; }
+.algo-code:has(.algo-lines:not([open])) .pseudo li:not(.on, .pseudo:not(:has(.on)) > :first-child) { visibility: hidden; }
 /* What the run needs less often, folded, and the way to the practice and back. */
 .algo-folds { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s5); }
 .algo-folds details { min-width: 0; }
@@ -920,6 +933,7 @@ tbody th { font-weight: var(--ds-strong); }
  * heading until it is opened, and how fast the algorithm is comes after More controls, once that is open. */
 @media not all and (min-width: 600px) {
   .algo-main { display: flex; flex-direction: column; }
+  .bars:has(+ .merged) { height: calc(var(--ds-bars) - var(--ds-s5)); }
   .algo-key { order: -1; margin-top: 0; }
   .algo-code:has(.algo-lines:not([open])) .pseudo { display: none; }
   .algo-folds { column-gap: var(--ds-s4); }

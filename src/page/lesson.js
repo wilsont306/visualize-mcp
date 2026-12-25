@@ -7,6 +7,7 @@
 // questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
 // the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
+import { secondsOf, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
@@ -14,7 +15,8 @@ import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
-import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
+import { LEAVES, claudeAddress, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { typedRow } from './typed.js';
 import { rng, hashSeed } from './sketch/random.js';
@@ -62,6 +64,7 @@ const ICONS = {
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
   play: '<path d="M5 3.25v9.5L12.75 8z"/>',
   pause: '<path d="M5.5 3.5v9M10.5 3.5v9"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v5a1.5 1.5 0 0 0 1.5 1.5h1.5"/>',
   expand: '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>',
   shrink: '<path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>',
   settings: '<path d="M2.5 5h5.25M12.75 5h.75M2.5 11h.75M8.25 11h5.25"/><circle cx="10.25" cy="5" r="1.75"/><circle cx="5.75" cy="11" r="1.75"/>',
@@ -152,6 +155,19 @@ export function start() {
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
+  // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
+  // page in a chat gets its lesson from the host.
+  const ALONE = Boolean(window.__PARAMS__);
+  // Beside a button that does so, on a page of its own.
+  const leaves = () => (ALONE ? el('span', { className: 'small-note' }, LEAVES) : null);
+  // The page's own text is written for a chat (lesson.html).
+  if (ALONE) {
+    document.querySelector('[name="look"][value="auto"]').nextSibling.data = 'Match the device';
+    document.querySelector('#about .small-note').textContent = 'What this page knows of where it is open. Nothing about you or your answers is in it.';
+    $('copy-text').ariaLabel = 'Your message, to copy into a new chat';
+    $('style-pick').removeAttribute('aria-describedby');
+    $('style-note').remove(); // on the look lessons keep in the chat
+  }
   let brief = null;
   let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
   let notShown = []; // why: the problems the page found, for the model
@@ -426,6 +442,12 @@ export function start() {
 
   const draw = (diagramId, opts = {}) => drawDiagram(diagrams.get(diagramId), { seed, ...opts });
 
+  // What a photo's credit says before the link to its page on Commons: who made it and the licence, and which of them has
+  // to be read there, where the server could not ask Commons or it does not say.
+  function whoseIs({ author, license }) {
+    const there = [!author && 'author', !license && 'licence'].filter(Boolean).join(' and ');
+    return [[author, license, there && `${there} on`].filter(Boolean).join(', '), there ? ' ' : ', '];
+  }
   // A photo from Wikimedia Commons, with its credit (author, licence, a link to the file). It hides itself if it does not
   // load, so a missing photo costs nothing. Its size keeps its place until it has loaded; where that did not come with it
   // (Commons did not answer the server), the photo tells it once it is there. CSS holds it to a height by its shape
@@ -442,7 +464,7 @@ export function start() {
     if (m.width > 0 && m.height > 0) sized(m.width, m.height);
     else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));
     img.addEventListener('error', () => (fig.hidden = true));
-    const credit = el('span', { className: 'credit' }, 'Photo: ', [m.author, m.license].filter(Boolean).join(', '), m.author || m.license ? ', ' : '', linkOut(m.page, 'Wikimedia Commons'));
+    const credit = el('span', { className: 'credit' }, 'Photo: ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
     return fig;
   }
@@ -522,6 +544,10 @@ export function start() {
         else go.removeAttribute('aria-busy');
         if (on) go.append(turning);
         else turning.remove();
+      },
+      // A quiet line beside the primary, until the next change to it: where the primary takes the student.
+      aside(text) {
+        if (!off) why.textContent = text;
       },
       press: () => go.click(),
       // What stands beside the primary. A button that goes away as it is pressed (a hint opened, Not yet) leaves the
@@ -603,7 +629,7 @@ export function start() {
       if (onGo === NEXT) advance(step);
       else onGo?.();
     });
-    asks.addEventListener('keydown', (e) => askKeys(e, asks, [...asks.querySelectorAll('button')])); // the list's own keys
+    asks.addEventListener('keydown', (e) => askKeys(e, asks, [...asks.querySelectorAll('.btn-row')])); // the list's own keys
     return c;
   }
 
@@ -1213,7 +1239,9 @@ export function start() {
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(o), ': ', rich(y))))) : null;
+        // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
+        const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
+        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(named(o)), ': ', rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1503,7 +1531,7 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('hint', 'Worked solution', workedSteps(), `The answer is ${last.truth}.`, ...settled());
+      c.tell('hint', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => finish('skipped'));
@@ -1524,10 +1552,10 @@ export function start() {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = btn('Ask Claude to check it');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
+        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
         c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
-        c.secondary(ask);
+        c.secondary(ask, leaves());
       }, off());
       skipWhy.addEventListener('click', () => {
         c.tell('unsure', head, because({ back: true }), ...settled());
@@ -1584,7 +1612,7 @@ export function start() {
       return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' ? btn('More problems like these') : null;
-    more?.addEventListener('click', () => post([{ type: 'text', text: `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
+    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${brief.topic}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${brief.topic}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
       const q = list[j];
@@ -1612,7 +1640,7 @@ export function start() {
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
           if (state === 'skipped' && !last) return show(j + 1);
-          c.secondary(last ? more : null);
+          c.secondary(...(last && more ? [more, leaves()] : []));
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
           if (state === 'skipped') c.next();
         },
@@ -1623,7 +1651,7 @@ export function start() {
         const { r, shown } = state();
         const noun = kind === 'quiz' ? 'question' : 'problem';
         const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
-        return { ...a, sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
+        return { ...a, seen: offered(q, diagrams.get(q.diagram)), sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
       if (j === 0) return;
       // The next one opens as a step does, from the page's top, where the last one's comment had the page further down. In
@@ -1634,12 +1662,13 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ leaves: ALONE ? LEAVES : '', say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
       ...algorithmBlock(b, {
         ...ctx(),
+        level: lesson.level,
         c,
         disc,
         next: NEXT,
@@ -1811,17 +1840,13 @@ export function start() {
   // step by name (each a button to it), and how to stay safe in a skill; then two ways in: from the first step, or
   // straight to the questions, for someone who may know it already. A lesson that is only practice says how many problems
   // it has, and Ask offers questions about them, not about a goal.
-  const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
-  const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   // How many problems a lesson that is only practice has, else none; and a lesson's size: its steps, or its problems,
   // about how long it takes, and its level.
   const onlyProblems = ({ blocks }) => (blocks.every((b) => b.type === 'practice') ? blocks.reduce((n, b) => n + b.problems.length, 0) : 0);
-  const sizeOf = (l) => {
-    const mins = Math.max(2, Math.round(l.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-    return [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${mins} min`, l.level].filter(Boolean).join(' · ');
-  };
+  const sizeOf = (l) =>
+    [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references).all)} min`, l.level].filter(Boolean).join(' · ');
   function introStep() {
     const goal = isSet() ? subject() : lesson.goal ?? lesson.topic; // a goal the page could not read was left out
     const step = makeStep({ kind: 'intro', id: 'goal', title: isSet() ? 'Start' : 'Goal', heading: goal });
@@ -1931,7 +1956,7 @@ export function start() {
   function wasLine(o, variant) {
     const now = variant ? 'Try it on a new case.' : null;
     if (o?.right && o.sure === 'guess') return `You guessed this one right. ${now ?? 'Now show you know it.'}`;
-    if (o?.said) return `You said ${inQuotes(o.said)}. ${now ?? 'Try it again.'}`;
+    if (o?.said) return `You said ${closed(inQuotes(o.said))} ${now ?? 'Try it again.'}`;
     return `You skipped this. ${now ?? 'Try it now.'}`;
   }
 
@@ -1987,7 +2012,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown);
+        return { ...checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2009,7 +2034,7 @@ export function start() {
     const box = el('textarea', { className: 'reason', id, rows: 2, dir: 'auto', placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
-      el('p', { className: 'was' }, `You predicted ${inQuotes(o.said)}. Python printed ${inQuotes(o.truth)}.`),
+      el('p', { className: 'was' }, `You predicted ${closed(inQuotes(o.said))} Python printed ${closed(inQuotes(o.truth))}`),
       el('p', { className: 'q' }, 'Why did it print that?'),
       codeShown(b.code),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
@@ -2042,7 +2067,7 @@ export function start() {
         if (!reasons) {
           c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
-          return c.secondary(check);
+          return c.secondary(check, leaves());
         }
         // Their reason stays in its box just above, to compare.
         c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
@@ -2057,7 +2082,7 @@ export function start() {
     );
     notYet.addEventListener('click', () => {
       rate(false, 'not yet', 'miss', false);
-      c.secondary(check);
+      c.secondary(check, leaves());
     });
     skip.addEventListener('click', () => {
       step.skipped = true;
@@ -2111,8 +2136,8 @@ export function start() {
       const words = el('textarea', { id: 'explain-text', rows: 3, dir: 'auto', placeholder: 'Two or three sentences' });
       words.setAttribute('aria-labelledby', 'explain-title explain-goal');
       const wordsFull = holds(words, HOLDS.explanation);
-      const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), 'Send to Claude');
-      const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, 'Claude checks it against the sources and answers in the chat.');
+      const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), ALONE ? 'Open in Claude' : 'Send to Claude');
+      const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, ALONE ? 'It opens in a new tab, where Claude checks it against the sources.' : 'Claude checks it against the sources and answers in the chat.');
       const points = keyPoints();
       const keys = points.length ? el('details', { className: 'key-points' }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
       const sendIt = async () => {
@@ -2127,7 +2152,7 @@ export function start() {
           : lesson.goal
             ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
             : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.` }], sent);
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${s.url})`).join('; ')}.` : ''}` }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
@@ -2186,10 +2211,10 @@ export function start() {
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
         const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
-        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${said}.`];
-        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${said}.`];
+        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
+        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${closed(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
-        return [`where my code printed ${printed}`, `Your code printed ${printed}.`];
+        return [`where my code printed ${printed}`, `Your code printed ${closed(printed)}`];
       };
       const NOUN = { quiz: 'Question', practice: 'Problem' };
       // What is still to put right, each with what the student did there, for practice aimed at it.
@@ -2199,7 +2224,7 @@ export function start() {
           const { b, i, kind } = item;
           const which = itemKeys(b).length > 1 ? `, ${NOUN[kind].toLowerCase()} ${i + 1}` : '';
           const s = blockSteps().find((x) => x.block === b);
-          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}, ${didWith(item)[0]}`;
+          return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}${ALONE && item.q ? ` (${quoted(clip(item.q.q, 160))})` : ''}, ${didWith(item)[0]}`;
         });
         return [...each, owing.length > 4 ? `and ${owing.length - 4} more` : ''].filter(Boolean).join('; ');
       };
@@ -2225,7 +2250,7 @@ export function start() {
       // Aimed at what is still to put right only when something is.
       const practise = () => {
         const aim = toWorkOn();
-        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()} (use the practice tool)${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
+        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()}${ALONE ? '' : ' (use the practice tool)'}${aim ? `, aimed at what I still need to work on: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
       };
 
       // What a step's row says under its name: what the student did with the one still to put right, the first time and in
@@ -2314,6 +2339,7 @@ export function start() {
         else if (left) c.primary(`Answer the ${left} you left`, answerLeft);
         else if (ahead) c.primary(`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead)));
         else c.primary('Practise more', practise);
+        if (ALONE && !(waiting || left || ahead)) c.aside(LEAVES);
         if (held) c.refocus();
       };
       step.refresh();
@@ -3848,8 +3874,10 @@ export function start() {
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
-    // The request, then the first thing the page or the tool found, for Claude to go on.
-    retryText = [`Can you make the ${THING} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
+    // The request, then the first thing the page or the tool found, for Claude to go on. In a chat Claude has the lesson; a
+    // page of its own names it.
+    const topic = window.__PARAMS__?.lesson?.topic;
+    retryText = [`Can you make the ${THING}${typeof topic === 'string' ? ` ${quoted(clip(topic, 160))}` : ''} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
     $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
@@ -3908,13 +3936,18 @@ export function start() {
   // by the button that sent it (from), where the student is looking: just below the part of the card that holds the
   // button (its actions row, a line's card), or where Ask's list was, over the actions. A part, not the row inside it: a
   // part stays in place while what is inside it is drawn again.
-  function askTutor(text, step = steps[at], from = null) {
+  function askTutor(text, step = steps[at], from = null, seen = null) {
     if (sending) return;
-    post([{ type: 'text', text: sentences(whereAt(step), text) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
+    post([{ type: 'text', text: messageFrom(step, text, seen) }], tutorNote(from?.closest('.cell > *, .cell > .body > *') ?? step.cell.querySelector(':scope > .foot')));
   }
   // post for a block that sends messages of its own (a footage comparison, code Python couldn't run): they start with
   // where the student is too.
-  const postFrom = (step) => (content, note) => post([{ type: 'text', text: sentences(whereAt(step), content.map((c) => c.text).join('\n\n')) }], note);
+  const postFrom = (step) => (content, note) => post([{ type: 'text', text: messageFrom(step, content.map((c) => c.text).join('\n\n')) }], note);
+  // Where the student is, then what they ask; on a page of its own, also what Claude has to know of the lesson.
+  function messageFrom(step, text, seen = null) {
+    const message = sentences(whereAt(step), text);
+    return ALONE ? `${message}\n\n${background(lesson, message, { block: step.block ?? step.of, seen })}` : message;
+  }
 
   // Ask, in the head, opens a few questions at the end of the open card's section, over its actions, each a button to tap:
   // what the student asks about stays where it was, and the list comes into view. They sit in the card's own flow, not over
@@ -3934,7 +3967,7 @@ export function start() {
     const k = step.kind === 'recap' ? lesson.blocks.length : step.kind === 'block' ? lesson.blocks.indexOf(step.block) : -1;
     const gone = leftOut.filter((x) => x.at === k && x.part === 'block');
     const unshown = gone.length ? [unshownAsk(gone, step.kind === 'recap' ? 'after the last step' : 'just before this step')] : [];
-    return { about: own.about ?? '', questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
+    return { about: own.about ?? '', seen: own.seen, questions: askList(list, [...unshown, ...(own.sealed ? [] : step.ask ?? [])]) };
   }
   function openAsk(step, button, list) {
     if (sending) return;
@@ -3946,13 +3979,21 @@ export function start() {
       // Each question reads in its own direction, as the lesson wrote it.
       ...asksFor(step).questions.map(([words, more, alone]) => {
         const q = el('button', { type: 'button', className: 'btn-row', dir: 'auto' }, el('span', {}, rich(words)), icon('arrow'));
+        const { about, seen } = asksFor(step);
+        const text = sentences(alone ? '' : about, words, more);
         q.addEventListener('click', () => {
           closeAsk({ refocus: true });
-          askTutor(sentences(alone ? '' : asksFor(step).about, words, more), step);
+          askTutor(text, step, null, seen);
         });
-        return q;
+        if (!ALONE) return q;
+        const copy = tool('Copy this question', 'copy');
+        copy.addEventListener('click', () => {
+          closeAsk({ refocus: true });
+          copyOut(tidy(messageFrom(step, text, seen)), tutorNote(step.cell.querySelector(':scope > .foot')));
+        });
+        return el('div', { className: 'ask-row' }, q, copy);
       }),
-      el('p', { className: 'small-note', id: `${list.id}-note` }, 'The answer comes in the chat. Ask anything else there.'),
+      el('p', { className: 'small-note', id: `${list.id}-note` }, ALONE ? 'A question opens in Claude in a new tab, typed in and ready to send.' : 'The answer comes in the chat. Ask anything else there.'),
     );
     list.hidden = false;
     askFace(button, true);
@@ -4123,6 +4164,7 @@ export function start() {
   let sending = false;
   async function post(content, note) {
     const text = tidy(content.map((c) => c.text).join('\n\n'));
+    if (ALONE) return openInClaude(text, note);
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
     if (sending) return null;
     sending = true;
@@ -4152,20 +4194,38 @@ export function start() {
       sending = false;
     }
   }
+  // A page of its own: the message opens in Claude in a new tab, and Copy stands under the note, for a browser that opens
+  // none or a student who uses another assistant. One too long for an address is offered to copy whole. True once it is
+  // on its way.
+  function openInClaude(text, note) {
+    const address = claudeAddress(text);
+    if (!address) return offerCopy(text, note, 'This is too long to open in Claude by itself. Copy it, then paste it into a new chat.');
+    window.open(address, '_blank', 'noopener');
+    offerCopy(text, note, 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.', { box: false });
+    return true;
+  }
+  // The same text, to the clipboard at once.
+  function copyOut(text, note) {
+    offerCopy(text, note, '', { box: false });
+    $('copy-btn').click();
+  }
   // The message's text in a box under note, selected, ready to copy into the chat. If the student left the card it was
   // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
   // card they are on (the message says which step it was).
-  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.') {
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true } = {}) {
     const box = $('tutor');
     if (!box.contains(note)) boxUnder(note);
     else if (box.parentElement === $('nb') || box.previousElementSibling?.hidden) (steps[at]?.cell.querySelector(':scope > .foot') ?? $('retry-row')).after(box);
     box.hidden = false;
     $('copy-text').value = text;
     $('copy').hidden = false;
+    $('copy-text').hidden = !shows;
     noteOn(note, why);
-    $('copy-text').focus({ preventScroll: true });
-    $('copy-text').select();
-    $('copy-text').scrollTop = 0;
+    if (shows) {
+      $('copy-text').focus({ preventScroll: true });
+      $('copy-text').select();
+      $('copy-text').scrollTop = 0;
+    }
     showNote(box);
     copyNote = note;
     return false;
@@ -4177,6 +4237,7 @@ export function start() {
     const box = $('copy-text');
     const wrote = mayCopy() && (await navigator.clipboard.writeText(box.value).then(() => true, () => false));
     const byHand = () => {
+      box.hidden = false;
       box.focus();
       box.select();
       box.scrollTop = 0;
@@ -4184,7 +4245,7 @@ export function start() {
     };
     const copied = wrote || byHand();
     if (copied) $('copy-btn').focus({ preventScroll: true });
-    noteOn(copyNote, copied ? 'Copied. Paste it into the chat.' : 'Copy it from the box below.');
+    noteOn(copyNote, copied ? ALONE ? 'Copied. Paste it into a new chat.' : 'Copied. Paste it into the chat.' : 'Copy it from the box below.');
   });
 
   $('retry').addEventListener('click', () => !sending && post([{ type: 'text', text: retryText }], tutorNote($('retry-row'))));

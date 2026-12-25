@@ -18,6 +18,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 | `references` | skills only, optional, at most 10: `{ id, source (a video), start, end (s), what }`, the moments to study in a professional or expert video. The times come from the video's page or the player's chapters; a video without them is left out, not given a guess |
 | `safety` | 1 to 10 for a skill, optional for the others: cited advice. It shows on the lesson's first card as written |
 | `prerequisites` | optional, at most 10: what to know or have first, for the first block to say |
+| `minutes` | optional: how long the student has, when they said so. `teach` says when the lesson takes longer |
 
 A text is at most 500 characters, and the topic, a title or a prerequisite at most 160. The input schema states these numbers, and a brief past them is refused with every problem listed. A saved brief is kept for 30 days, so `practice` can set new problems from it another day. The page lists the sources the lesson uses: those its blocks and the safety advice cite, and the videos of the references. A lesson that cites nothing, such as an algorithm on its own, lists them all.
 
@@ -31,7 +32,7 @@ A lesson that breaks a rule is refused with every problem listed, each with the 
 
 Write for someone who wants to learn this now:
 
-- One goal, small enough for about ten minutes in 4 to 8 blocks. For a bigger topic, teach the first part and offer the next in the chat.
+- One goal, small enough for about ten minutes in 4 to 8 blocks. For a bigger topic, teach the first part and offer the next in the chat. The page says how long the lesson takes, reckoned from its words, questions, runs and code (`src/lesson/time.js`): the opening and the recap take about three minutes, a question or problem one to one and a half, a run three or four, a drawing or a note under one. When it comes out longer than about ten, or than the student has, `teach` says so and names the longest steps, for you to cut.
 - The goal in words a newcomer knows, and each term explained in plain words the first time it appears.
 - `level` (`beginner`, `intermediate` or `advanced`) is where the lesson really starts; if it builds on a skill, the first block says so.
 - A `title` on every block that names its idea: "Partition around a pivot", not "Quiz".
@@ -51,7 +52,7 @@ Write for someone who wants to learn this now:
 
 `title`, `summary`, `because`, `again`, `wrong` and `keyPoints` are optional, so a lesson without them is shown. When `teach` shows a lesson, its result says in a line for each what the next one should do better: the choice and predict questions with no `because`, the blocks with no `title`, the questions whose right option is the longest (when that is more than half of three or more with options, each `again` counted), each `again` with the same right answer as its question, and a lesson with no `keyPoints`. A block with no `summary` gets a short line made from what it has, such as "2 problems to work out". An `again` is checked like the question or problem it stands in for; the page drops one it cannot read and shows the question or problem without it. It does the same with a problem's `wrong`, an order or label question's `because`, a block's `summary`, a diagram's `text` and the lesson's `keyPoints`.
 
-**Photos.** The lesson, a `note`, and each item of a `steps` block can have an `image`: `{ file, alt, caption? }` or `{ search, alt, caption? }`. Give the lesson a photo of the goal, and steps a photo where it shows the move or the state better than words. Photos come from Wikimedia Commons. `file` is the exact name of a file there (the part after "File:", at most 240 characters, the longest Commons takes). `search` is a few words, and the server picks the best match: use it when the exact picture doesn't matter.
+**Photos.** The lesson, a `note`, and each item of a `steps` block can have an `image`: `{ file, alt, caption? }` or `{ search, alt, caption? }`. Give the lesson a photo of the goal, and steps a photo where it shows the move or the state better than words. Photos come from Wikimedia Commons. `file` is the exact name of a file there (the part after "File:", at most 240 characters, the longest Commons takes). `search` is a few words, and the server picks the best match: use it when the exact picture doesn't matter. The page credits the author and the licence. When Commons is too busy to say who they are, `teach` waits as long as it asks, once and for at most about half a minute, and then shows the photo with a link to where they are read.
 
 Use a photo you have seen. The `find_photos` tool takes `search`, 1 to 3 sets of a few words for what the photo should show (nothing about the student), or `files`, 1 to 6 exact names. It gives up to 6 photos, best match first: each one's exact name, what Commons says it shows, its size, licence and author, and a small picture, 250 px wide. A picture that doesn't come, or is too big for a chat, is left out, and the photo's text says so. When you choose:
 

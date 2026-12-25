@@ -568,3 +568,28 @@ test('the plan, teach and the photo’s own fields say to use a photo that was s
     await client.close();
   }
 });
+
+test('a photo find_photos has just shown goes into the lesson without a second question, in the size and with the credit of a lesson', async () => {
+  const files = { 'Balisong 250px-wide.jpg': { says: 'A closed trainer' }, 'Small.png': { mime: 'image/png', size: [200, 100], src: 'https://upload.wikimedia.org/wikipedia/commons/0/00/Small.png' }, 'Drawn.svg': { mime: 'image/svg+xml', size: [100, 50] } };
+  const client = await connect(wikimedia({ files }));
+  const stub = wikimedia({ files });
+  const seeing = await connect(stub);
+  try {
+    for (const file of Object.keys(files)) {
+      const lesson = { ...structuredClone(BALI.lesson), image: { alt: 'A closed trainer', file } };
+      const taught = async (c) => {
+        const saved = await c.callTool({ name: 'save_research', arguments: BALI.research });
+        return (await c.callTool({ name: 'teach', arguments: { research: saved.structuredContent.research, lesson } })).structuredContent.media.lesson;
+      };
+      await seeing.callTool({ name: 'find_photos', arguments: { files: [file] } });
+      const before = stub.asked().length;
+      const [seen, fresh] = [await taught(seeing), await taught(client)];
+      assert.equal(stub.asked().length, before, `${file}: nothing asked by teach`);
+      if (file === 'Small.png') assert.equal(seen.src, fresh.src);
+      else assert.deepEqual(seen, fresh);
+    }
+  } finally {
+    await seeing.close();
+    await client.close();
+  }
+});

@@ -14,6 +14,7 @@ import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontex
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text } from './lesson/schema.js';
+import { isFew, timeNote } from './lesson/time.js';
 import { checkBrief, KINDS, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -135,6 +136,7 @@ While the student works through a lesson, tutor them; don't lecture:
  * page and its address, once for all of them.
  * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
  * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
+ * store.savePhoto(name, facts) and store.loadPhoto(name), when present, keep what Wikimedia Commons said about a photo.
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
  * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
@@ -156,13 +158,14 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
-  // minutes: how long the student has, when they say so. From 8 to 14, a lesson fits as teach describes it.
+  // minutes: how long the student has, when they say so. From 8 (isFew) to 14, a lesson fits as teach describes it.
   function researchPlan({ topic, kind, minutes }) {
-    const few = minutes < 8;
+    const few = isFew(minutes);
     const lines = [
       `Research plan for "${topic}" (${kind}).`,
       FIRST_WORDS,
       ...(few ? [`They have ${plural(minutes, 'minute')}: research and teach one small part of it, in 3 or 4 blocks whatever teach's text says, and offer the rest in the chat.`] : []),
+      ...(few ? [`Give save_research "minutes": ${minutes}.`] : []),
       ...(minutes >= 15 ? [`They have ${minutes} minutes: make a lesson of about ten minutes, then the next part.`] : []),
       '',
       ...[...PLAN.common, ...PLAN[kind]].map((s, i) => `${i + 1}. ${s}`),
@@ -182,7 +185,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
   async function seePhotos(asked) {
     let looked;
     try {
-      looked = await lookForPhotos(asked, { fetch: fetchImpl });
+      looked = await lookForPhotos(asked, { fetch: fetchImpl, store });
     } catch (err) {
       return failure(`Wikimedia Commons could not be reached (${err.message}). Try once more, or go on without photos.`);
     }
@@ -213,6 +216,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       return failure(`Could not save the research: ${err.message}`);
     }
     const { misconceptions, prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
+    const few = isFew(brief.minutes);
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${brief.sources.length} sources, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
@@ -227,6 +231,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
+      `Keep it to ${few ? plural(brief.minutes, 'minute') : 'about ten minutes'}. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one.${few ? '' : ' So about four questions or problems, and three or four steps that teach.'}`,
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
@@ -249,7 +254,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const problems = checkLesson(lesson, { brief });
     if (problems.length > 0) return refused(problems);
     // Photos: each one looked up on Wikimedia Commons. A file that does not exist is fixed like any other problem.
-    const photos = await findPhotos(lesson, { fetch: fetchImpl });
+    const photos = await findPhotos(lesson, { fetch: fetchImpl, store });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
     // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
@@ -286,7 +291,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : lessonNotes(lesson)),
+      ...(practice ? [] : [timeNote(lesson, brief), ...lessonNotes(lesson)].filter(Boolean)),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,

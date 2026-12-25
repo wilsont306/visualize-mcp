@@ -84,7 +84,7 @@ export function checkAsks(what, r, shown, noun = null) {
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${quoted(clip(r.truth, 200))}.`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
@@ -117,6 +117,8 @@ export function clip(text, max) {
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
 // so nothing in it can close them and speak in the student's voice.
 export const quoted = (text) => `“${String(text).replace(/\s*\n\s*/g, ' ').replace(/[“”„‟]/g, '"').trim()}”`;
+// Words in quotes at the end of a sentence: a full stop after them, unless they end in a mark of their own.
+export const closed = (words) => (/[.!?…]”$/.test(words) ? words : `${words}.`);
 // Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in
 // it can close them (with a space inside when it starts or ends with a backtick).
 export function coded(text) {

@@ -284,7 +284,7 @@ test('where the chat caps the view the steps fold to their count, and where that
         const lesson = await show(host, { example: 'balisong-y2k', photo: shape });
         await fitted(tab, frame, seen, cap);
         const count = now(frame).locator('.plan-more > summary');
-        assert.equal(await count.textContent(), '6 steps · about 10 min · beginner', where);
+        assert.equal(await count.textContent(), '6 steps · about 20 min · beginner', where);
         const folded = await measure(frame);
         assert.equal(folded.rows.length, 0, `${where}: the list is folded`);
         for (const part of ['goal', 'line', 'second', 'main']) assert.ok(folded.card.top + folded[part].bottom <= cap, `${where}: ${part} is in view: ${JSON.stringify(folded)}`);
@@ -1108,7 +1108,7 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await bridge.sendToolResult(result);
         await opened(frame);
 
-        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 2 min']);
+        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 5 min']);
         assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Start']);
         assert.equal(await card.locator('.plan').count(), 0, 'no steps to list');
         await inWords('the opening page');

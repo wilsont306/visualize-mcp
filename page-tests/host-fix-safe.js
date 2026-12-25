@@ -552,7 +552,7 @@ test('the practice page reads as a set of problems: its subject and how many, no
     const card = now(frame);
     assert.deepEqual([await card.locator('.cell-h .eyebrow').textContent(), await card.locator('#goal-title').textContent()], ['Practice', 'Quicksort']);
     assert.doesNotMatch(await frame.locator('#nb').innerText(), /goal|lesson/i, 'it has neither');
-    assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 2 min');
+    assert.equal(await card.locator('.plan-h').textContent(), '2 problems · about 5 min');
     assert.equal(await card.locator('.plan').count(), 0, 'no list of the one step');
     assert.equal(await card.getByRole('button', { name: 'Test me first' }).count(), 0, 'no second button to the same step');
     assert.equal(await label(frame), 'Start');

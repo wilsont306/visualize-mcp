@@ -1,0 +1,118 @@
+// How long a lesson takes, for its opening page (page/lesson.js) and for the model that wrote it (learn.js): one reckoning
+// for both. It goes through the lesson as a careful student does, with a time for each thing they do:
+// - They read each text once, at a learner's pace. What opens only after a miss (why an option is wrong, a hint, a worked
+//   solution, the question's new case in the review) counts for one answer in four. What is folded away (line notes,
+//   sources, the program in other languages) does not count.
+// - They think before they answer, work a problem out line by line, follow a run move by move, do each step with their
+//   hands and the whole move as often as it asks, and explain the goal in their own words at the end.
+// It was held against slow walks with a stopwatch through seven lessons in the page: test/time.test.js has two of them.
+import { ALGORITHMS, trace } from '../engines/algorithms.js';
+
+const PACE = 180 / 60; // words read a second
+const MISSED = 1 / 4; // of the answers, the first time
+// In seconds.
+const PRESS = 2.5; // to find a button and press it
+const THINK = 15; // about a question
+const AGAIN = 10; // about it once more, after a miss
+const LOOK = 5; // at a drawing or a photo
+const LETTER = 0.3; // typed
+const EXPLAIN = 105; // two or three sentences in their own words, for the recap
+const DEFAULT_CLIP = 10; // a pro's moment, where the page has yet to hear its length
+
+// Words as a reader counts them. Chinese and Japanese put no spaces between theirs: one is about a character and a half.
+const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu;
+const wordsIn = (text) => (text.match(UNSPACED)?.length ?? 0) * 0.7 + (text.replace(UNSPACED, ' ').match(/[\p{L}\p{N}]\S*/gu)?.length ?? 0);
+// The time to read some texts, any of which may be left out. A list counts as its texts.
+const read = (...texts) => texts.flat(Infinity).reduce((t, x) => t + (x === undefined || x === null ? 0 : wordsIn(String(x))), 0) / PACE;
+const sum = (list, of) => list.reduce((t, x) => t + of(x), 0);
+const mean = (list, of) => (list.length ? sum(list, of) / list.length : 0);
+const linesOf = (code) => (code ?? '').split('\n').filter((l) => l.trim());
+const look = (image) => (image ? LOOK + read(image.caption) : 0);
+
+// One question or problem, answered right the first time: read, thought about, answered, how sure, checked, and why.
+function answered(q) {
+  const work = q.solution ? 10 + 15 * q.solution.length : THINK;
+  const give =
+    q.kind === 'order' ? 5 * q.items.length
+    : q.kind === 'label' ? LOOK + 7 * q.targets.length
+    : q.options ? 1.5
+    : 1 + String(q.answer ?? q.accept[0]).length * LETTER;
+  return read(q.q, q.options, q.items, q.because) + work + give + 2 * PRESS + 14 / PACE; // the page's own words: How sure, Check, Correct
+}
+// What a miss adds: why it is wrong, the hint, another go, the solution; and the question or its new case in the review.
+function missed(q) {
+  const whys = (q.why ?? q.wrong?.map((w) => w.why) ?? []).filter(Boolean);
+  return mean(whys, (w) => read(w)) + read(q.hint, q.solution) + AGAIN + 2 * PRESS + answered({ kind: q.kind, ...(q.again ?? q) });
+}
+const asked = (q) => answered(q) + MISSED * missed(q);
+
+const SECONDS = {
+  note: (b) => read(b.text) + look(b.image),
+  diagram: (b) => read(b.text, b.labels?.map((l) => l.text)) + LOOK,
+  steps: (b) =>
+    sum(b.items, (s) => read(s.text, s.tip, s.mistake, s.why) + look(s.image) + 8 + PRESS) +
+    (b.tries ? read(b.tries.what) + b.tries.count * Math.max(8, 4 * b.items.length) + 2 * PRESS : 0),
+  cycle: (b) => read(b.stages.map((s) => [s.name, s.text])) + 2 * b.stages.length,
+  compare: (b) => read(b.columns, b.rows.map((r) => [r.aspect, r.cells])) + 3,
+  flashcards: (b) => (1 + MISSED) * sum(b.cards, (c) => read(c.front, c.back) + 4 + PRESS),
+  quiz: (b) => sum(b.questions, asked),
+  practice: (b) => sum(b.problems, asked),
+  // The first dozen moves are read, the others go by; then a round by hand on new numbers.
+  algorithm: (b) => {
+    const { steps } = trace(b.algorithm, b.input ?? [38, 81, 22, 48, 13, 69, 93, 14]);
+    const followed = steps.slice(0, 12);
+    return read(followed.map((s) => s.note), ALGORITHMS[b.algorithm].pseudo) + 1.5 * followed.length + 0.3 * (steps.length - followed.length) + 120;
+  },
+  // Played twice at half speed, and turned round.
+  rig: (b) => read(b.keyframes.map((k) => k.caption)) + 4 * b.keyframes.at(-1).t + LOOK,
+  // Each moment watched twice, then two minutes to film a try and half a minute to compare.
+  footage: (b, clips) =>
+    read(b.checkpoints?.map((c) => [c.name, c.what])) +
+    sum(b.references, (id) => {
+      const clip = clips.find((r) => r.id === id);
+      return 2 * (clip ? clip.end - clip.start : DEFAULT_CLIP) + 10;
+    }) + 150,
+  code: (b) => {
+    const first = read(b.prompt) + 4 * linesOf(b.code).length + PRESS + 5;
+    if (b.task === 'run') return first + 20;
+    if (b.task === 'predict') return first + 2 * THINK + MISSED * 40;
+    const old = linesOf(b.code);
+    const written = linesOf(b.solution).filter((l) => !old.includes(l));
+    return first + 20 + sum(written, (l) => 10 + l.trim().length * LETTER) + MISSED * (read(b.hint) + 40);
+  },
+};
+const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
+
+// How long a lesson takes, in seconds: { all, steps }, with a time for each block. It is one the checks have passed.
+// clips: the research's references, for the length of the moments a footage block shows.
+export function secondsOf(lesson, clips = []) {
+  const steps = lesson.blocks.map((b) => step(b, clips));
+  const opening = read(lesson.goal, lesson.blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
+  const recap = read(lesson.goal, lesson.keyPoints) + EXPLAIN;
+  return { all: opening + sum(steps, (s) => s) + recap, steps };
+}
+
+// The time as it is said, in minutes: the first of these that is not more than a tenth too short. They are further apart
+// the longer it is, since the reckoning is a rough one and people read at very different paces.
+const SAID = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 120];
+export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1) ?? SAID.at(-1);
+
+// What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
+// the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
+const TEN = 10;
+// The least a lesson can be cut to: the opening, a note, a question and the recap take about four minutes.
+const LEAST = 4;
+// Whether the student has less time than a lesson takes as teach describes it.
+export const isFew = (minutes) => minutes < 8;
+export function timeNote(lesson, { minutes, references } = {}) {
+  const { all, steps } = secondsOf(lesson, references);
+  const said = minutesSaid(all);
+  const few = isFew(minutes);
+  if (all <= (few ? Math.max(minutes, LEAST) : TEN) * 60 * 1.25) return null; // about as long is near enough
+  const longest = lesson.blocks
+    .map((b, k) => [b.id, steps[k]])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
+  return `It takes about ${said} min, more than the ${few ? `${minutes} they have` : 'ten or so a lesson should take'}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+}

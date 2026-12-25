@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
+import { photoMemory } from './media/commons.js';
 
 // Where a local server keeps research unless it is told otherwise: a folder of its own in the user's data folder, which
 // each system has in its own place. Null when the user's home can't be told. (A fixed name in the shared temporary
@@ -52,6 +53,7 @@ export function localStore({ dir = null } = {}) {
   kept?.ready.catch(() => {}); // saveBrief meets the same error, and turns to the temporary directory
   const briefs = new Map(); // id -> brief, for those in the temporary directory
   return {
+    ...photoMemory(),
     async saveBrief(id, brief) {
       if (kept) {
         try {
@@ -95,6 +97,7 @@ export function hostedStore({ dir = null, max = 5000, days = 30, now = Date.now 
     while (briefs.size > max) briefs.delete(briefs.keys().next().value);
   }
   return {
+    ...photoMemory({ now }),
     ready,
     async saveBrief(id, brief) {
       const at = now();
