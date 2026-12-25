@@ -99,33 +99,30 @@ console.log('tubes long at 2,3,4,5', tubes.map((t) => `${t.id}:${t.long.map((v) 
 const P = [];
 const add = (o) => P.push(o);
 add({ ...was.behind, smooth: true, points: [[-4.7, 1], [-5.05, 3.2], [-4.85, 5.1], [-4.25, 6.4], [-3.3, 7.1], [-2.3, 7.15], [-1.3, 6.75], [-0.65, 6.46], [0, 6.34], [0.65, 6.43], [1.3, 6.7], [2.3, 7.05], [3.3, 7], [4.25, 6.3], [4.85, 5], [5.05, 3.2], [4.7, 1]] });
-add({ ...was.bone, about: 'Full of small gaps, like a sponge. It has a socket for each root.', points: [[-9.6, FLOOR], [-9.6, -1.9], [9.6, -1.9], [9.6, FLOOR]] });
+add({ ...was.bone, about: 'It holds each root in a socket.', points: [[-9.6, FLOOR], [-9.6, -1.9], [9.6, -1.9], [9.6, FLOOR]] });
 add(was.gum);
 for (let i = 0; i <= 36; i++) add(was[`gap${i}`]);
-add(was.lig);
-add({ ...was.enamel });
+add({ ...was.lig, about: 'A thin, tough layer. It holds the root in its socket.' });
+add({ ...was.enamel, about: 'The hardest stuff in the body. It covers the top of the tooth.' });
 add({ id: 'root', name: 'Root', about: 'It holds the tooth in the bone. Under a thin skin it is dentin too.', in: ['lig', 'bone', 'gum', 'enamel'], shape: 'path', smooth: true, points: root, round: 'all', tone: 'straw' });
-add({ id: 'dentin', name: 'Dentin', about: 'Softer than enamel. Its fine tubes lead to the pulp.', in: ['enamel', 'root'], shape: 'path', smooth: true, points: dentin, round: 'all', tone: 'straw' });
+add({ id: 'dentin', name: 'Dentin', about: 'A bit like bone, and softer than enamel. It lies round the pulp.', in: ['enamel', 'root'], shape: 'path', smooth: true, points: dentin, round: 'all', tone: 'straw' });
 add({ id: 'pocket', hide: true, empty: true, in: ['bone', 'lig'], shape: 'path', smooth: true, points: [[-3.3, -12.15], [-4.15, -12.6], [-4.4, -13.4], [-3.85, -14.3], [-2.8, -14.6], [-1.75, -14.3], [-1.2, -13.4], [-1.45, -12.6], [-2.2, -12.15]], round: 'all' });
 const wire = { shape: 'pipe', smooth: true };
 add({ id: 'nerveLow', in: ['bone', 'lig', 'root', 'pocket'], ...wire, points: [[-2.5, FLOOR], [-2.72, -14.5], [-2.81, -13]], wide: 0.36, tone: 'cream' });
 add({ id: 'arteryLow', in: ['bone', 'lig', 'root'], ...wire, points: [[3, FLOOR], [3.12, -14.5], [3.19, -13]], wide: 0.28, tone: 'red' });
 add({ id: 'veinLow', in: ['bone', 'lig', 'root', 'arteryLow'], ...wire, points: [[3.68, FLOOR], [3.66, -14.5], [3.61, -13]], wide: 0.28, tone: 'blue' });
-add({ ...was.pulp, about: 'The soft middle. While it lives, nerves and blood run in it.' });
-for (const t of tubes) add({ id: t.id, in: ['dentin', 'pulp'], shape: 'pipe', points: [t.start, t.end], wide: 0.09, tone: 'cream', ...(t.id === 'tube12' && { small: was.tube12.small, about: was.tube12.about }) });
-add({ id: 'nerve', name: 'Nerve', about: 'The alarm wire. It runs on through the jaw to the brain.', in: ['pulp', 'bone', 'lig', 'root', 'nerveLow'], ...wire, points: [[-2.82, -13.06], [-2.72, -10.5], [-2.55, -8.5], [-2.3, -6], [-2, -3.5], [-1.8, -1.4], [-1.8, -0.5]], wide: 0.36, tone: 'cream' });
+add({ ...was.pulp, about: 'The soft middle. Nerves and blood vessels run in it.' });
+add({ id: 'nerve', name: 'Nerve', about: 'It comes in through the root and ends in the pulp.', in: ['pulp', 'bone', 'lig', 'root', 'nerveLow'], ...wire, points: [[-2.82, -13.06], [-2.72, -10.5], [-2.55, -8.5], [-2.3, -6], [-2, -3.5], [-1.8, -1.4], [-1.8, -0.5]], wide: 0.36, tone: 'cream' });
 const twig = { shape: 'path', deep: 0.16, tone: 'cream' };
 add({ id: 'nerve1', in: ['nerve', 'pulp'], ...twig, points: tree([[[-1.8, -1], [-1.8, -0.4], [-1.84, 0.5], [-2, 1.5], [-2.14, 2.65]], 0.36, 0.08], [[[-1.78, -0.5], [-1.55, 0.05], [-1.32, 0.7], [-1.22, 1.45]], 0.24, 0.08], [[[-1.5, 0.15], [-1.1, 0.55], [-0.65, 0.85], [-0.25, 1.2]], 0.17, 0.08]) });
 add({ id: 'artery', small: 'Artery', about: 'A pipe for fresh blood, on its way from the heart.', in: ['pulp', 'bone', 'lig', 'root', 'arteryLow'], ...wire, points: [[3.2, -13.06], [3.14, -10.5], [2.98, -8.5], [2.7, -6], [2.35, -3.5], [2.02, -1.5], [1.75, -0.4], [1.6, 0.7], [1.6, 1.6], [1.7, 2.1], [1.87, 2.27], [2, 2.28]], wide: 0.28, tone: 'red' });
 add({ id: 'vein', small: 'Vein', about: 'A pipe for used blood, on its way back to the heart.', in: ['pulp', 'bone', 'lig', 'root', 'artery', 'veinLow'], ...wire, points: [[3.6, -13.06], [3.56, -10.5], [3.38, -8.5], [3.12, -6], [2.75, -3.5], [2.5, -1.5], [2.42, 0], [2.36, 1.5], [2.28, 2.05], [2.12, 2.27], [1.98, 2.28]], wide: 0.28, tone: 'blue' });
-add({ id: 'decay', name: 'Decay', about: 'Here acid has made the tooth soft.', hide: true, in: ['enamel', 'dentin', 'pulp'], shape: 'path', points: decay[1], round: 'all', smooth: true, tone: 'grey' });
+add({ id: 'decay', name: 'Decay', about: 'Here acid has damaged the tooth.', hide: true, in: ['enamel', 'dentin', 'pulp'], shape: 'path', points: decay[1], round: 'all', smooth: true, tone: 'grey' });
 const film = (() => { const xs = [-2.2, -1.65, -1.1, -0.55, 0, 0.55, 1.1, 1.65, 2.2]; const l = xs.map((x) => [x, top(x) - 0.02]), u = xs.map((x) => [x, top(x) + (Math.abs(x) > 2 ? 0.12 : 0.34)]).reverse(); return R([...l, ...u]); })();
 add({ id: 'plaque', small: 'Plaque', about: 'A sticky film of bacteria. They turn sugar into acid.', hide: true, in: ['enamel', 'decay'], shape: 'path', points: film, deep: 1.1, smooth: true, tone: 'green' });
 add({ id: 'hole', hide: true, empty: true, in: ['decay', 'enamel', 'dentin', 'plaque'], shape: 'path', points: hole[1], round: 'all', smooth: true });
 const germs = { 2: [[-1, 3.98], [1, 3.98], [0, 3.76]], 3: [[-1.45, 3.9], [1.4, 3.88], [0.05, 3.1]], 4: [[-1.75, 4], [1.6, 3.85], [0.05, 2.65]], 5: [[-1.8, 3], [1.65, 2.85], [0.05, 1.72]] };
 germs[2].forEach((at, i) => add({ id: `germ${i}`, in: ['hole', 'decay'], hide: true, shape: 'oval', at, size: [0.5, 0.32], tone: 'green', ...(i === 2 && { small: 'Bacteria', about: 'They live on sugar and make acid. Real ones are far smaller.' }) }));
-add({ id: 'cold', shape: 'box', at: [-7.6, 8.3], size: [3.4, 1.7], corner: 0.3, deep: 0.4, tone: 'sky', print: 'Cold', hide: 'left' });
-add({ id: 'sip', shape: 'arrow', smooth: true, points: [[-6.1, 8.7], [-4.4, 9.2], [-1.8, 8.9], [-0.3, 7.3], [0, 4.4]], hide: true });
 const canalAt = (y) => { const xs = []; const l = soft(pulp, 24); l.forEach((p, i) => { const q = l[(i + 1) % l.length]; if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) { const x = p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0]); if (x > 0) xs.push(x); } }); return [Math.min(...xs), Math.max(...xs)]; };
 // The canals of the roots, as wide as the pulp was there, filled.
 const canal = (s) => { // from its lower end up the outside, over, and down the inside
@@ -139,27 +136,25 @@ const filling = (() => {
   const m = [[-1.7, top(1.7)], [-0.85, top(0.85)], [0, top(0)], [0.85, top(0.85)], [1.7, top(1.7)]];
   return R([...m, ...right, [0, -1.52], ...[...right].reverse().map(([x, y]) => [-x, y])]);
 })();
-add({ id: 'filling', small: 'Filling', about: 'It shuts the hole and the empty root canals. Nothing gets in.', hide: true, cut: true, in: ['enamel', 'dentin', 'root'], shape: 'path', print: 'Filling', points: filling, smooth: true, round: 'all', tone: 'sky' });
+add({ id: 'filling', small: 'Filling', about: 'It shuts the hole and the empty root canals.', hide: true, cut: true, in: ['enamel', 'dentin', 'root'], shape: 'path', print: 'Filling', points: filling, smooth: true, round: 'all', tone: 'sky' });
 add({ ...was.seal, points: canal(-1), smooth: true, small: undefined, about: undefined, cut: true, in: ['filling', 'dentin', 'root', 'lig', 'bone'], tone: 'sky' });
 add({ ...was.seal2, points: canal(1), smooth: true, cut: true, in: ['filling', 'dentin', 'root', 'lig', 'bone'], tone: 'sky' });
-add({ id: 'pus', small: 'Abscess', about: 'A pocket of pus. The bone has given way to it.', hide: true, in: ['pocket', 'bone', 'lig', 'root', 'pulp', 'nerveLow', 'nerve'], shape: 'path', smooth: true, points: P.find((p) => p.id === 'pocket').points, round: 'all', tone: 'green', print: 'Pus' });
+add({ id: 'pus', small: 'Abscess', about: 'A pocket of pus, where the infection has come out of the root.', hide: true, in: ['pocket', 'bone', 'lig', 'root', 'pulp', 'nerveLow', 'nerve'], shape: 'path', smooth: true, points: P.find((p) => p.id === 'pocket').points, round: 'all', tone: 'green', print: 'Pus' });
 
-const dead = ['nerve', 'nerve1', 'artery', 'vein'];
-const S = old.stages.map((s) => structuredClone(s));
-Object.assign(S[0], { then: 'Acid makes a tiny pit in the enamel. Nothing hurts', say: 'Bacteria in the sticky film eat the sugar and make acid. Over months, the acid takes the hard stuff out of the enamel, bit by bit. Enamel has no nerves, so you feel nothing.', show: ['plaque', 'decay', 'hole'], first: ['plaque'], lit: ['decay'] });
-Object.assign(S[1], { hide: gone(2), change: { decay: { points: decay[2] }, hole: { points: hole[2] }, ...move(2) } });
-Object.assign(S[2], { hide: gone(3), lit: ['nerve', 'nerve1', 'nerveLow'], change: { decay: { points: decay[3] }, hole: { points: hole[3] }, ...Object.fromEntries(germs[3].map((at, i) => [`germ${i}`, { at }])), ...move(3) } });
-const short4 = tubes.filter((t) => t.long[1] > 0.3 && !same(t.at4, t.at3)).map((t) => t.id);
-Object.assign(S[3], { do: 'Let it get close to the pulp', then: 'The pulp gets sore and throbs', say: 'A hurt finger has room to swell. The pulp has none: hard walls stand all round it. So it presses on its own nerve. Now the tooth hurts all by itself.', hide: ['cold', 'sip', ...short4], lit: ['nerve', 'nerve1', 'nerveLow'], change: { decay: { points: decay[4] }, hole: { points: hole[4] }, ...Object.fromEntries(germs[4].map((at, i) => [`germ${i}`, { at }])), pulp: { tone: 'violet' } } });
-const cut5 = tubes.filter((t) => !short4.includes(t.id) && t.long[3] < t.long[1] - 0.02).map((t) => t.id);
-Object.assign(S[4], { do: 'Wait even longer', then: 'Decay breaks in, the pulp dies, pus gathers at the root', show: ['pocket', 'pus'], hide: cut5, lit: ['pus'], change: {
+const all = old.stages.map((s) => structuredClone(s));
+const S = [0, 1, 3, 4, 5].map((k) => all[k]);
+Object.assign(S[0], { then: 'Acid makes a tiny pit in the enamel', say: 'Bacteria in the sticky film eat the sugar and make acid. Bit by bit, the acid takes the minerals out of the enamel.', show: ['plaque', 'decay', 'hole'], first: ['plaque'], lit: ['decay'] });
+Object.assign(S[1], { change: { decay: { points: decay[2] }, hole: { points: hole[2] } } });
+delete S[1].hide;
+S[2] = { do: 'Wait longer', then: 'The cave grows, down towards the pulp', say: 'From outside, the hole still looks small. An X-ray shows how far the decay has gone.', lit: ['decay'], first: ['decay', 'hole'], change: { decay: { points: decay[3] }, hole: { points: hole[3] }, ...Object.fromEntries(germs[3].map((at, i) => [`germ${i}`, { at }])) } };
+Object.assign(S[3], { do: 'Wait even longer', then: 'The decay breaks into the pulp, and pus gathers at the root', say: 'Now the pulp is infected too. The infection goes on down the root and out of it. The pocket of pus there is called an abscess, and it can hurt.', show: ['pocket', 'pus'], lit: ['pus'], change: {
   decay: { points: decay[5] }, hole: { points: hole[5] }, ...Object.fromEntries(germs[5].map((at, i) => [`germ${i}`, { at }])),
-  pulp: { tone: 'green' }, ...Object.fromEntries(dead.map((id) => [id, { tone: 'grey' }])),
-  nerve1: { tone: 'grey', points: tree([[[-1.8, -1], [-1.8, -0.55], [-1.86, 0.1], [-1.98, 0.8], [-2.1, 1.5]], 0.36, 0.1], [[[-1.78, -0.7], [-1.6, -0.25], [-1.45, 0.3], [-1.38, 0.85]], 0.24, 0.1], [[[-1.56, -0.15], [-1.2, 0.1], [-0.85, 0.28], [-0.5, 0.5]], 0.17, 0.1]) },
-  artery: { tone: 'grey', points: [[3.2, -13.06], [3.14, -10.5], [2.98, -8.5], [2.7, -6], [2.35, -3.5], [2.02, -1.5], [1.8, -0.7], [1.64, 0], [1.68, 0.6], [1.82, 0.92], [1.95, 0.98], [2.02, 0.98]] }, vein: { tone: 'grey', points: [[3.6, -13.06], [3.56, -10.5], [3.38, -8.5], [3.12, -6], [2.75, -3.5], [2.5, -1.5], [2.43, -0.4], [2.36, 0.5], [2.22, 0.9], [2.08, 0.98], [2, 0.98]] },
-  nerveLow: { points: [[-2.5, FLOOR], [-2.62, -15.4], [-2.72, -14.4]] }, arteryLow: { points: [[3, FLOOR], [3.02, -13.9], [3.08, -13.54], [3.22, -13.26], [3.36, -13.22]] }, veinLow: { points: [[3.68, FLOOR], [3.66, -13.9], [3.6, -13.54], [3.46, -13.26], [3.32, -13.22]] } } });
-Object.assign(S[5], { say: 'The tooth can chew again, often under a crown, but feels no cold any more. The bone can grow back over the next months. Caught early, one small filling would have been enough.', show: ['seal', 'seal2', 'filling'], hide: ['pulp', 'decay', 'hole', 'pus', 'germ0', 'germ1', 'germ2', 'plaque'], first: ['pulp', 'decay', 'hole', 'pus', 'germ0', 'germ1', 'germ2', 'plaque'], lit: ['filling', 'seal', 'seal2'] });
+  pulp: { tone: 'green' },
+  nerve1: { points: tree([[[-1.8, -1], [-1.8, -0.55], [-1.86, 0.1], [-1.98, 0.8], [-2.1, 1.5]], 0.36, 0.1], [[[-1.78, -0.7], [-1.6, -0.25], [-1.45, 0.3], [-1.38, 0.85]], 0.24, 0.1], [[[-1.56, -0.15], [-1.2, 0.1], [-0.85, 0.28], [-0.5, 0.5]], 0.17, 0.1]) },
+  artery: { points: [[3.2, -13.06], [3.14, -10.5], [2.98, -8.5], [2.7, -6], [2.35, -3.5], [2.02, -1.5], [1.8, -0.7], [1.64, 0], [1.68, 0.6], [1.82, 0.92], [1.95, 0.98], [2.02, 0.98]] }, vein: { points: [[3.6, -13.06], [3.56, -10.5], [3.38, -8.5], [3.12, -6], [2.75, -3.5], [2.5, -1.5], [2.43, -0.4], [2.36, 0.5], [2.22, 0.9], [2.08, 0.98], [2, 0.98]] },
+  nerveLow: { points: [[-2.5, FLOOR], [-2.62, -15.4], [-2.72, -14.4]] } } });
+Object.assign(S[4], { change: { arteryLow: { points: [[3, FLOOR], [3.02, -13.9], [3.08, -13.54], [3.22, -13.26], [3.36, -13.22]] }, veinLow: { points: [[3.68, FLOOR], [3.66, -13.9], [3.6, -13.54], [3.46, -13.26], [3.32, -13.22]] } }, say: 'A root canal treatment takes out the infected pulp, so that the infection stops there. Found early, one small filling would have been enough.', show: ['seal', 'seal2', 'filling'], hide: ['pulp', 'decay', 'hole', 'pus', 'germ0', 'germ1', 'germ2', 'plaque'], first: ['pulp', 'decay', 'hole', 'pus', 'germ0', 'germ1', 'germ2', 'plaque'], lit: ['filling', 'seal', 'seal2'] });
 for (const s of S) if (s.hide && !s.hide.length) delete s.hide;
-const pic = { ...old, simplified: 'Too thick: nerve, vessels, tubes. Far too big: bacteria. No finest branches. In truth nerve and vessels run in every root, and root and crown have no seam.', parts: P, stages: S };
+const pic = { ...old, simplified: 'Too thick: nerve and vessels. Far too big: bacteria. No finest branches. In truth nerve and vessels run in every root, and root and crown have no seam.', parts: P, stages: S };
 writeFileSync(out, JSON.stringify(pic));
 console.log(P.length, 'parts', JSON.stringify(pic).length, 'letters; simplified', pic.simplified.length);

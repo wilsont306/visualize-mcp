@@ -187,7 +187,7 @@ const inBlood = (t) => onto(STREAM, t);
 const near = (x, y) => [C[0] + x, C[1] + y];
 // Oxygen and carbon dioxide: where they are before they change places, after it, and breathed out: from under the mouth of the tube, or they cut through its wall
 const GAS = {
-  ox1: [near(0.75, -0.35), near(0.75, -0.35), near(0.75, -0.35)], ox2: [near(1.7, 1.1), inBlood(0.81), inBlood(0.81)], ox3: [near(1.3, -1.7), inBlood(0.64), inBlood(0.64)], ox4: [near(0, -2.4), inBlood(0.48), inBlood(0.48)],
+  ox1: [near(0.75, -0.6), near(0.75, -0.6), near(0.75, -0.6)], ox2: [near(1.7, 1.1), inBlood(0.81), inBlood(0.81)], ox3: [near(1.3, -1.7), inBlood(0.64), inBlood(0.64)], ox4: [near(0, -2.4), inBlood(0.48), inBlood(0.48)],
   co1: [inBlood(0.11), near(-0.2, 0.6), near(0, 8.7)], co2: [inBlood(0.23), near(-2, -0.7), near(-0.4, 0.5)], co3: [inBlood(0.35), near(-0.75, -2.15), near(0, 5.8)],
 };
 const arrow = (id, ...points) => ({ id, shape: 'arrow', points, hide: true });
