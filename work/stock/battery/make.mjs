@@ -102,7 +102,7 @@ const stages = [
   // The new zinc ion pushes the one before it on, so that none runs through another. Two of zinc come, two of copper go, four electrons run.
   { do: 'Let it burn on', then: 'The blue fades, and in the end the lamp goes dark', say: 'The blue came from copper ions. Now hardly any are left to take electrons, so nothing pulls on them. The battery is flat. Books say: the cell is at equilibrium.',
     first: ['e', 'waterR', 'zinc', 'copper', 'zn4', 'zn5', 'zn6', 'cu', 'cu4', 'atom', 'way1', 'way2'], show: ['zn5', 'zn6'], hide: ['cu', 'cu4', 'ray', 'way1', 'way2'], lit: ['waterR', 'zinc', 'copper'],
-    change: { ...go(N + 6), zinc: { points: strip(-X, 0.5, 0.1) }, copper: { points: strip(X, 2.5, 0.09, 6.75) }, waterR: { tone: 'sky' }, zn4: { at: ZN[3] }, zn5: { at: ZN[2] }, zn6: { at: ZN[0] }, cu: { at: [6.3, 3.5] }, cu4: { at: [7.1, 5.25] }, atom: { at: [4.7, 4.6] }, ...dark } },
+    change: { ...go(N + 6), zinc: { points: strip(-X, 0.5, 0.1) }, copper: { points: strip(X, 2.5, 0.09, 6.75) }, waterR: { tone: 'sky' }, zn4: { at: ZN[3] }, zn5: { at: ZN[2] }, zn6: { at: ZN[0] }, cu: { at: [6.2, 2.9] }, cu4: { at: [7.1, 5.25] }, atom: { at: [4.7, 4.6] }, ...dark } },
 ];
 const picture = {
   v: 1, id: 'battery', caption: 'A simple battery, cut open: zinc on the left, copper on the right. Books call it a galvanic cell.',
