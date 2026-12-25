@@ -41,7 +41,7 @@ function layout(phone) {
     eye: L.eye, fit: phone ? { tall: 8.1, wide: 7, words: 0 } : { tall: 5.9, wide: 13, words: 130 }, rest: phone ? 0 : -2.27, near,
     names: [
       ...(phone ? [['missed', spot(on, 1.28, 1.1, .1), [-.75, -2.5]]] : [['curve', rim(1.3), [-3.45, -1.82]], ['missed', spot(on, 1.33, 1.12, .1), [-3.45, -1.24]], ['slice', spot(on, 1.2, .72, high), [-3.45, -.66]]]), ['over', spot(on, 2.65, 1.45, high + L.over), phone ? [1.85, -3.4] : [.68, -2.61]],
-      ['sum', spot(box, ...(phone ? [1.3, .84] : [2.47, .91]), tray), phone ? [-1.35, .85] : [5, -1.04]], ['exact', spot(box, EXACT, phone ? .97 : 1, tray + EDGE), phone ? [2.62, .85] : [5, -2.24]],
+      ['sum', spot(box, ...(phone ? [1.3, .84] : [2.47, .91]), tray), phone ? [-1.35, .85] : [5, -1.04]], ['exact', spot(box, EXACT, phone ? .65 : 1, tray + EDGE), phone ? [2.62, .85] : [5, -2.24]],   // on a phone the line of this one ends so far down the wall that the name need not step up over that place, into the numbers of the axis
     ],
   };
 }

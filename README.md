@@ -8,7 +8,7 @@ An MCP server that teaches anything: a skill like a balisong Y2K rollover, an al
 
 ### Add by URL, nothing to install
 
-A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web, on a phone or in Claude Desktop), open Settings → Connectors → Add custom connector and paste that address. In Claude Code:
+A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web or in Claude Desktop), open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste that address. Once added, it works in Claude on your phone too. In Claude Code:
 
 ```bash
 claude mcp add --transport http learn https://learn-mcp.wilstang306.workers.dev/mcp
@@ -63,7 +63,7 @@ node src/server.js
 
 ## Host it (add by URL, nothing to install)
 
-The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: Settings → Connectors → Add custom connector. That works in claude.ai on the web and on phones as well as in Claude Desktop, with no Node and no config file.
+The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector. That works in claude.ai on the web and in Claude Desktop, and once added on phones as well, with no Node and no config file.
 
 ```bash
 npm run start:http      # serves http://127.0.0.1:3000/mcp

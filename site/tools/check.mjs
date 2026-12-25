@@ -16,11 +16,11 @@ const ADDRESS = 'https://learn-mcp.pages.dev/';
 const FILE = 'https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb';
 const NODE = 'Needs Node 20.6 or newer.', TERMINAL = `${NODE} In a terminal, the lesson opens as a page in your browser, not in the chat.`;
 
-// Every way to install: its tab, the exact text its copy button gives (on Windows, where that differs), the address its button opens, and what it has to say. The commands were tried; change one here only with the page, and try it again.
+// Every way to install: its tab, the exact text its copy button gives (on Windows, where that differs), the address its button opens, what it has to say, and where a link in that leads. The commands were tried; change one here only with the page, and try it again.
 const WAYS = {
   agent: { tab: 'Your agent', copies: 'Add the "learn" MCP server for me. It runs with: npx -y visualize-mcp', says: NODE },
   desktop: { tab: 'Claude Desktop', opens: FILE, says: 'Double-click the file and confirm.' },
-  web: { tab: 'Claude web', copies: 'https://learn-mcp.wilstang306.workers.dev/mcp', says: 'Settings → Connectors → Add custom connector, then paste it. Works on phones too.' },
+  web: { tab: 'Claude web', copies: 'https://learn-mcp.wilstang306.workers.dev/mcp', says: 'In Claude, open Plugins → Add → Add custom connector, then paste this.', leads: 'https://claude.ai/customize/connectors' }, // the page that Claude's own help sends one to: https://claude.com/docs/connectors/custom/add-unlisted
   code: {
     tab: 'Claude Code',
     copies: 'claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp',
@@ -205,6 +205,41 @@ const firstScreen = () => {
     assert.ok(await box.locator('.book img').evaluate((img) => img.checkVisibility() && img.complete && img.naturalWidth > 0));
     assert.match(await box.locator('.book figcaption').innerText(), /^Figure \d/);
     assert.equal(await box.locator('button:visible, input:visible, canvas').count(), 0);
+  });
+
+  check('without the styles of the box the page of a textbook stands there too, and nothing grows', { three: true, loses: true }, async (page) => {
+    await page.route('**/hero/hero.css', (route) => route.abort());
+    await afresh(page);
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/hero/picture.js')));
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    const high = () => page.evaluate(() => document.documentElement.scrollHeight), before = await high();
+    await page.waitForTimeout(1500); // the 3D would have come, and the box and the drawing in it would have made each other larger ever since
+    assert.equal(await high(), before);
+    assert.equal(await page.locator('canvas').count(), 0);
+    assert.ok(await boxOf(page, SUBJECTS[0].subject).locator('.book img').evaluate((img) => img.checkVisibility() && img.naturalWidth > 0));
+  });
+
+  check('where the 3D of a subject does not come the page of the textbook stays, and its button tries again', { three: true, loses: true, viewport: SMALL }, async (page) => {
+    await drawn(page, SUBJECTS[0].subject); // or what is held back would be missing in this one
+    for (const [{ subject }, files] of [[SUBJECTS[1], '**/hero/scenes/*.js'], [SUBJECTS[2], '**/hero/scenes/*-parts.js']]) { // what the page asks for, and what only its worker does
+      const box = boxOf(page, subject), tab = page.locator(`.subjects [data-subject=${subject}]`);
+      await page.route(files, (route) => route.abort());
+      await Promise.all([Promise.race([page.waitForEvent('console', (message) => /dynamically imported/.test(message.text())), page.waitForEvent('pageerror')]), tab.click()]);
+      await box.locator('.hero-stage').waitFor({ state: 'detached' });
+      assert.ok(await box.locator('.book img').isVisible());
+      await page.unroute(files);
+      await tab.click();
+      await drawn(page, subject);
+      assert.ok(await box.locator('canvas').isVisible());
+    }
+  });
+
+  check('type that hangs does not hold up the 3D', { three: true, viewport: SMALL }, async (page) => {
+    await page.route('**/*.woff2', () => {}); // never answered
+    await page.goto('about:blank');
+    await page.goto(site.address, { waitUntil: 'commit' });
+    await drawn(page, SUBJECTS[0].subject);
+    assert.ok(await boxOf(page, SUBJECTS[0].subject).locator('canvas').isVisible());
   });
 
   // One subject after the other, as they stand in the row, with less motion asked for: so the line stands at its place at once. Without that, all of it comes last.
@@ -691,8 +726,11 @@ const ownTopic = () => {
     assert.equal(await page.locator('#asked *').count(), 0, 'what is written is only ever words');
     assert.equal(await page.locator('.plate [aria-pressed=true]').count(), 0);
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie, location.search, location.hash]), [0, 0, '', '', ''], 'and kept nowhere');
-    await field.fill('');
-    assert.equal(await last.textContent(), `Teach me ${await field.getAttribute('placeholder')}`, 'what stands on the empty line is what one copies');
+    const empty = await field.getAttribute('placeholder');
+    for (const [written, words] of [['Teach me chess', 'chess'], [' teach me  to juggle', 'to juggle'], ['teach mechanics', 'teach mechanics'], ['Teach me', empty], ['', empty]]) { // what stands on the empty line is what one copies
+      await field.fill(written);
+      assert.deepEqual([await last.textContent(), await copy(page, line)], Array(2).fill(`Teach me ${words}`), `for “${written}”`);
+    }
   });
 
   check('a copy button says so for a moment, also to those who can’t see it', {}, async (page) => {
@@ -717,13 +755,14 @@ const ownTopic = () => {
   for (const [system, options] of [['Mac or Linux', {}], ['Windows', { userAgent: WINDOWS }]]) {
     check(`every tab shows its way and copies its exact text, on ${system}`, options, async (page) => {
       assert.equal(await page.getByRole('tab').count(), Object.keys(WAYS).length);
-      for (const [way, { tab, copies, windows = copies, opens, says }] of Object.entries(WAYS)) {
+      for (const [way, { tab, copies, windows = copies, opens, says, leads }] of Object.entries(WAYS)) {
         const text = system === 'Windows' ? windows : copies, pill = page.locator('.pill'), panel = page.getByRole('tabpanel', { name: tab, exact: true });
         await page.getByRole('tab', { name: tab, exact: true }).click();
         assert.deepEqual(await ways(page), [way]);
         assert.deepEqual(await page.locator('[role=tab][aria-selected=true]').allInnerTexts(), [tab]);
         assert.equal(new URL(page.url()).hash, `#install-${way}`);
         assert.ok((await panel.innerText()).includes(says), `${tab} does not say: ${says}`);
+        assert.deepEqual(await panel.locator('p a:visible').evaluateAll((links) => links.map(({ href, target, rel }) => [href, target, rel])), leads ? [[leads, '_blank', 'noopener']] : []);
         if (opens) assert.equal(await panel.locator('.btn:visible').getAttribute('href'), opens);
         if (text) assert.equal(await copy(page, panel.locator('.copy:visible')), text);
 

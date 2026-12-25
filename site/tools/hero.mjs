@@ -10,7 +10,8 @@ import { print, set } from './book.mjs';
 import { chromium, serve, SITE } from './serve.mjs';
 
 const COMPUTER = { sizes: ['720x700', '1440x900', '1280x720', '1024x768', '820x1180'] }, PHONE = { sizes: ['390x844', '320x640', '360x740', '480x800'], isMobile: true, hasTouch: true };   // the first two of each also up close: once with little room across, once with little up and down
-const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003, 1060, 1061, 1280, 1920], DOWN = [600, 740, 800, 900, 1100];   // the windows that a page has to fit
+const NARROW = { ...PHONE, sizes: ['320x740', '344x740', '360x740', '375x740', '390x740'], deviceScaleFactor: 2 }, INK = 120;   // the phones on which all is closest together; and what is darker than this, of 255, is drawn in ink
+const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003, 1060, 1061, 1280, 1920], DOWN = [600, 720, 740, 800, 900, 1100];   // the windows that a page has to fit
 const HEAVY = 40e3;                     // so many bytes at most is a page on its way to the reader
 const PIECES = 64, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen: the most comes for a moment on the way back from a story, when what was in it is not yet gone and the whole picture is already there
 const SEEN = 5, TELLS = 5, SAME = .5;   // so many different pictures one sees at least between two steps of a story; so much of the picture, in hundredths, is another one at a step than at the one before, or its names are; and no more than so much when one comes back to it
@@ -159,6 +160,18 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   }
   // Nothing is drawn while nothing moves, no frame is even asked for, and never too much is drawn while something does move.
   await frames(page, 7); const count = () => page.evaluate(() => window.it), { drawings, asked, most: [pieces, triangles] } = await count(); await page.waitForTimeout(300); const later = await count(); assert.deepEqual([later.drawings, later.asked], [drawings, asked], 'it goes on while nothing moves'); assert.ok(pieces <= PIECES && triangles <= TRIANGLES, `${pieces} pieces and ${triangles} triangles are drawn at a time`);
+});
+
+// A name stands on white, and clashes() knows only of words: what is drawn under that white is gone without a trace. Once it was the lower half of a number at the axis. So the picture is taken without its names, and where they stand there is no ink. Where the line rests, the button of the story has to fit in beside it, too.
+for (const { subject, name } of pictures) check(`${name} on a narrow phone: no name hides what is drawn there, and its story can be told`, NARROW, async (page) => {
+  const stage = page.locator(`[data-of=${subject}] .hero-stage`), line = stage.locator('.seam-range'), found = []; await pick(page, subject); await ready(page, subject); const rest = await rests(line);
+  for (const size of NARROW.sizes) for (const at of [rest, 0]) {
+    await page.setViewportSize(box(size)); await move(line, at); await stage.evaluate((stage) => stage.scrollIntoView({ block: 'center', behavior: 'instant' })); await frames(page, 4);
+    const names = await stage.locator('.name:not([hidden])').evaluateAll((all) => all.map((one) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return [one.textContent, ...[left, top, right, bottom].map((v) => Math.round(v * devicePixelRatio))]; })), bare = (none) => stage.evaluate((stage, none) => { for (const one of stage.querySelectorAll('.names, .marks, .tell, .seam')) one.style.opacity = none ? 0 : ''; }, none);
+    assert.ok(names.length, `${size}: no name is there with the line at ${at}`); if (!await stage.locator('.tell button').isVisible()) found.push(`${size}, with the line at ${at}: the button of the story is not there`); await bare(true); const { data, info: { width } } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true }); await bare(false);
+    for (const [says, left, top, right, bottom] of names) { let dots = 0; for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) dots += data[y * width + x] < INK; if (dots) found.push(`${size}, with the line at ${at}: “${says}” hides ${dots} dots of ink`); }
+  }
+  assert.deepEqual(found, []);
 });
 
 // The line decides: what it has not passed is a page in a book, on which one can press nothing; what it has passed is in 3D, and one can go there. That is a movement for everybody, back as well, and the first one is no other than the next.

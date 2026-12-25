@@ -24,7 +24,7 @@
 @media (max-height: 760px) and (min-width: 701px) { .hero-words { padding-top: clamp(10px, 6svh - 26px, 20px); } .hero-words .lede { margin-top: 8px; font-size: 17px; } .hero-words .ways-in { margin-top: 13px; } .hero-words .fine { margin-top: 7px; } }
 @media (max-width: 700px) { .hero-first { min-height: 0; padding-bottom: 40px; } .hero-words { padding-inline: 14px; } .hero-card { flex: none; width: calc(100% - 28px); height: 420px; max-height: none; } .name { font-size: 14px; } }
 @media (max-width: 599px) { .hero-words h1 { font-size: min(64px, max(40px, 8.5svh), (100vw - 40px) / 7.2); } .hero-words .lede { font-size: 18px; } }
-@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; } }
+@media (max-width: 640px), (hover: none) and (pointer: coarse) { .subjects { margin-block: 4px -7px; } } @media (max-width: 470px) { .subjects { margin-inline: auto; } } @media (max-width: 340px) { .name { padding-inline: 3px; font-size: 13px; line-height: 18px; } }
 
 /* Up close: a slip that says what it is and what it does, the names of its smaller parts, and the way back, which stands alone while a story is told */
 .about:not(.told) div { visibility: hidden; }
@@ -70,11 +70,12 @@
 /* The caption stands at the top left, where the handle and the tags of the line never are: that of the graph beside its axis under the equation, and in a low box before all of it. */
 .book figcaption { position: absolute; left: 24px; top: 20px; width: 140px; font-size: 16px; line-height: 22px; } .book figcaption b, .book figcaption span span { display: block; text-wrap: balance; } .book figcaption b { font-weight: 640; } .book i { position: absolute; left: 24px; bottom: 14px; font-size: 14px; font-style: normal; line-height: 18px; } .strip i { visibility: hidden; }
 [data-of=maths] figcaption { left: calc(50cqw - 6.08 * var(--u) + 20px); top: calc((100cqh - var(--foot)) / 2 - 2.25 * var(--u) + 24px); width: 118px; }
-@container ((min-width: 960px) and (max-height: 330px)) or ((min-width: 1000px) and (max-height: 359px)) { [data-of=maths] figcaption { left: 24px; top: 20px; } }
+@container ((min-width: 960px) and (max-height: 343px)) or ((min-width: 980px) and (max-height: 352px)) or ((min-width: 1000px) and (max-height: 359px)) { [data-of=maths] figcaption { left: 24px; top: 20px; } }
 @container (max-width: 959px) { .book .narrow { display: inline; } .book :has(.narrow) > .wide { display: none; } .book figcaption { left: 14px; top: 12px; width: 100px; font-size: 14px; line-height: 18px; } .book i { display: none; } [data-of=maths] figcaption { left: calc(50cqw - 6.08 * var(--u) + 10px); top: calc((100cqh - var(--foot)) / 2 - 2.25 * var(--u) + 18px); } }
 @media (max-width: 700px) {
   .hero-frame { --tall: 6.9; --wide: 6.4; --words: 8px; } [data-of=cs] { --tall: 9.2; --wide: 8.3; --words: 4px; } [data-of=maths] { --tall: 8.1; --wide: 7; --words: 0px; }
   .book :is(.wide, .narrow) { display: none; } .book .phone { display: inline; } .book figcaption, [data-of=maths] figcaption { left: 10px; top: 8px; width: auto; font-size: 13px; line-height: 17px; } [data-of=maths] figcaption { top: 5px; } [data-of=maths] figcaption span span { display: inline; }
   /* On narrow phones the caption is a little smaller, and that of the graph takes one line more, or the line would come to rest on its end. */
+  @container (max-width: 320px) { .tell button { padding-inline: 7px; } .tell svg { display: none; } }   /* or the button of a story would not fit in beside the line, and not be there */
   @container (max-width: 346px) { .book figcaption { left: 8px; font-size: 12.5px; } } @container (max-width: 336px) { [data-of=maths] figcaption span span { display: block; } }
 }

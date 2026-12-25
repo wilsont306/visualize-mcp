@@ -198,7 +198,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   const still = (yes) => { for (const e of [layer, tell]) if (e) e.inert = yes; }; size(); show(); still(true);
   // Until now one sees the page in the book, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn, under the page.
   let worker = null; const ready = new Promise((done, fail) => {
-    if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = fail; worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); done(); await rehearse(); };
+    if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = ({ message }) => fail(new Error(message)); worker.onmessage = async ({ data }) => { if (data) { light.add(data); return; } worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); done(); await rehearse(); };
     worker.postMessage({ scene: scene.name, phone });
   });
   async function prepare() { built = false; told?.put(light); await light.prepare(); if (signal.aborted) return; if (tale) told.put(light, tale.t); built = true; draw(); }
