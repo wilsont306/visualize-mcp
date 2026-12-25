@@ -23,7 +23,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   const rock = hole().filter(([, h]) => h <= 0), hatch = []; for (let n = REACH[1] - 60; n < REACH[0]; n += 6 / u / METRE) hatch.push(...within([n, 5], [n + 60, -55], rock)); strokes(hatch.map((l) => l.map(put)), .8, GREY[4]);
   // the pyramid: smooth white casing outside, and within it the courses of rough stone, step by step
   shape([[HALF, 0], [0, TOP], [-HALF, 0]], { fill: GREY[0], wide: 1.8 });
-  const steps = ROWS.slice(1).flatMap((h, i) => { const n = wide(h) - CASING; return n > 0 ? [[n, ROWS[i]], [n, h]] : []; }); p.dotted([...steps, ...steps.map(([n, h]) => [-n, h]).reverse()].map(put), 1, { wide: .9 });
+  const steps = ROWS.slice(1).flatMap((h, i) => { const n = wide(h) - CASING; return n > 0 ? [[n, ROWS[i]], [n, h]] : []; }); p.dotted([...steps, ...steps.map(([n, h]) => [-n, h]).reverse()].map(put), 2, { wide: .9 });
   line([[REACH[0], 0], [REACH[1], 0]], { wide: 1.8 }); p.raw('<g stroke-linejoin="round">');
   // the narrow shafts: where one ends deep in the stone it goes on under the wall of a room, or of the gallery
   const shafts = SHAFTS.map(({ line: l }) => { const end = (a, b) => (deep(b) > 40 ? further(a, b, 3) : b); return [end(l[1], l[0]), ...l.slice(1, -1), end(l.at(-2), l.at(-1))]; }); for (const l of shafts) line(l, { wide: 2.4 }); for (const l of shafts) line(l, { wide: .9, ink: GREY[0] });
@@ -35,14 +35,16 @@ export default function page({ spot, u, W, H, phone, letters }) {
   for (const l of ROOFS) shape(l, { fill: GREY[0], wide: 1.1 }); shape(COFFIN, { fill: GREY[4], wide: .7 }); p.raw('</g>');
   // a space that nobody has reached: its place is known, not its shape
   strokes(UNSEEN.flatMap((q, i) => (i % 2 ? [] : [[q, UNSEEN[i + 1]].map(put)])), 1);
-  // how long 50 m are, and where north is
+  // how long 50 m are, and where north is, at the places where they lie on the ground in 3D; `by(a, b, foot)`: b metres up, upright over the place at `foot`
   if (!phone) {
-    const [x, y] = put([-130, 5]), m = (put([-180, 5])[0] - x) / 50, size = Math.round(2.8 * u) / 10, ruled = (...l) => l.map(([a, b]) => [x + a * m, y - b * m]);
-    strokes([ruled([0, 3], [0, 0], [50, 0], [50, 3]), ...[10, 20, 30, 40].map((a) => ruled([a, 0], [a, 1.5])), ruled([28, 17.4], [8, 17.4]), ruled([11, 19], [8, 17.4], [11, 15.8])], 1.2); p.text(x + 25 * m, y - 4 * m, ['50 m'], { size, from: 'middle' }); p.text(x, y - 15 * m, ['N'], { size });
+    const size = Math.round(2.8 * u) / 10, by = (a, b, foot = b) => [put([-130 - a, 5 + foot])[0], put([-130 - a, 5 + b])[1]], tip = by(8, 19.6);
+    strokes([[by(0, 3, 0), by(0, 0), by(50, 0), by(50, 3, 0)], ...[10, 20, 30, 40].map((a) => [by(a, 0), by(a, 1.6, 0)]), [by(28, 19.6), tip], [by(11, 21, 19.6), tip, by(11, 18.2, 19.6)]], 1.2);
+    p.text(...by(25, 4), ['50 m'], { size, from: 'middle' }); p.text(...by(0, 17), ['N'], { size });
   }
   // On a phone the letters stand over the figure, so their lines come from below them; and that of the King's Chamber stands further to the side, so that its line passes the roof.
   letters.forEach((l, i) => { const one = []; one[i] = { ...l, end: ENDS[l.part] ? put(ENDS[l.part]) : l.end, x: phone && l.part === 'king' ? W / 2 + 2.05 * u : l.x }; p.letters(one, { row: phone && l.y < l.end[1] ? l.y : undefined }); });
-  const last = 'ABCDEFGHIJ'[letters.length - 1], big = W >= 960;
-  if (phone) p.text(10, H - 86, ['Figure 2.4', 'The Great Pyramid,', 'cut north to south.', `Name A to ${last}.`], { size: 13 }); else p.text(big ? 24 : 14, big ? 36 : 26, ['Figure 2.4', 'The Great Pyramid,', 'cut from north to south.', `Name the parts A to ${last}.`], { size: big ? 16 : 14 });
+  // The caption stands beside the figure; on a phone under the rock, if there is room for it.
+  const last = 'ABCDEFGHIJ'[letters.length - 1], big = W >= 960, below = phone && Math.max(...rock.map((q) => put(q)[1])) < H - 100;
+  p.text(big ? 24 : phone ? 10 : 14, below ? H - 86 : big ? 36 : 26, ['Figure 2.4', 'The Great Pyramid,', phone ? 'cut north to south.' : 'cut from north to south.', `Name ${phone ? '' : 'the parts '}A to ${last}.`], { size: big ? 16 : phone ? 13 : 14 });
   if (big) p.text(24, H - 18, ['27'], { size: 14 }); return p.page;
 }
