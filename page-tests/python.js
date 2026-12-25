@@ -3,10 +3,10 @@
 // Runs the Python example's code exercises in Chromium with real Python (Pyodide) in a worker: a prediction marked
 // against what the code really prints, a change-it exercise marked against what its solution prints, a loop that never
 // ends stopped after 5 seconds with the page still answering, a readable error after that, and each run showing all it
-// printed and nothing from the run before. Where no worker can be made, Python runs on the page, and the same 5 seconds
-// stop a loop there, even one that catches the stop. Pyodide is
-// fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a page opened as
-// a file, or a worker's requests answered by Playwright, cannot load it). Needs Playwright with its Chromium.
+// printed and nothing from the run before. In a sandbox, where a module worker can't start, a classic one runs it. Where
+// no worker can be made, Python runs on the page, and the same 5 seconds stop a loop there, even one that catches the
+// stop. Pyodide is fetched once from npm into node_modules/.cache, and served with the lesson from a local web server (a
+// page opened as a file cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -703,6 +703,35 @@ test('when Python fails to load in the worker, the next run tries the worker aga
     assert.equal(res.out, 'DedicatedWorkerGlobalScope\n', 'back in the worker, where a loop can be stopped');
   } finally {
     flaky.down = false;
+    await tab.close();
+  }
+});
+
+test('in a frame with an origin of its own, as in a sandbox, no module worker starts, and Python runs in a classic one: two cards wait for the same Python, and a loop is stopped that the page could not stop itself', { timeout: 120000 }, async () => {
+  const tab = await browser.newPage();
+  try {
+    await tab.goto(`${base}blank.html`);
+    const box = await tab.evaluateHandle((src) => document.body.appendChild(Object.assign(document.createElement('iframe'), { sandbox: 'allow-scripts', src })), `${base}blank.html`);
+    const frame = await box.asElement().contentFrame();
+    await frame.waitForLoadState();
+    const did = await frame.evaluate(async (from) => {
+      const kinds = [];
+      const Real = window.Worker;
+      window.Worker = class extends Real {
+        constructor(url, options) {
+          kinds.push(options.type);
+          super(url, options);
+        }
+      };
+      const { createRunner } = await import(`${from}python.js`);
+      const run = createRunner({ base: from });
+      const first = await Promise.all([run('import js\nprint(js.globalThis.constructor.name)'), run('print(6 * 7)')]);
+      const loop = await run('import itertools\nsum(itertools.count())');
+      const after = await run('print(1)');
+      return { origin: String(self.origin), kinds, first: first.map((r) => r.out), stopped: loop.timedOut, after: after.out };
+    }, base);
+    assert.deepEqual(did, { origin: 'null', kinds: ['module', 'classic', 'classic'], first: ['DedicatedWorkerGlobalScope\n', '42\n'], stopped: true, after: '1\n' });
+  } finally {
     await tab.close();
   }
 });

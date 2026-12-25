@@ -7,14 +7,8 @@
 // them and as WebKit does (Safari, Claude's iPhone app).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, steady, SHOTS, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, label, press, opened, shoot, at, steady, SHOTS, checkAs, servePython } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
-import { PYTHON } from '../src/page/python.js';
 
 useHost();
 
@@ -66,30 +60,6 @@ async function taught(name) {
 }
 const quick = () => structuredClone(results.quicksort.result.structuredContent.lesson);
 const withLesson = (lesson, name = 'quicksort') => ({ ...results[name].result, structuredContent: { ...results[name].result.structuredContent, lesson } });
-
-// Gives the frame Python from a local copy in place of the CDN: Pyodide's files, as page-tests/python.js gets them (from
-// npm the first time). No module worker starts in this frame, so Python starts on the page itself, and a press waits for
-// it: on a busy machine, longer than this file waits for anything else.
-async function servePython(tab) {
-  tab.setDefaultTimeout(60000);
-  const dir = join(fileURLToPath(new URL('../', import.meta.url)), 'node_modules', '.cache', `pyodide-${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`);
-  const pkg = join(dir, 'package');
-  if (!existsSync(join(pkg, 'pyodide.mjs'))) {
-    mkdirSync(dir, { recursive: true });
-    execFileSync('npm', ['pack', `pyodide@${PYTHON.base.match(/pyodide@([^/]+)\//)[1]}`, '--silent'], { cwd: dir, shell: process.platform === 'win32' });
-    execFileSync('tar', ['-xzf', readdirSync(dir).find((f) => f.endsWith('.tgz'))], { cwd: dir });
-  }
-  const TYPES = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
-  await tab.context().route(/cdn\.jsdelivr\.net\/npm\/pyodide@[^/]+\//, async (route) => {
-    const file = new URL(route.request().url()).pathname.split('/').pop();
-    const headers = { 'access-control-allow-origin': '*' };
-    try {
-      await route.fulfill({ body: await readFile(join(pkg, file)), contentType: TYPES[file.split('.').pop()] ?? 'application/octet-stream', headers });
-    } catch {
-      await route.fulfill({ status: 404, headers });
-    }
-  });
-}
 
 // A picture of the page (shoot) once the chat has sized the frame to all the page shows, as host-ask.js waits for it:
 // one taken sooner is cut short. What the page shows ends at the bottom of its last part, plus the column's padding.

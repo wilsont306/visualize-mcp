@@ -406,16 +406,18 @@ function measure({ width, touch, stands }) {
   }
 
   // The card's heading and its foot are where a question's are: the foot at the card's end, once that is in view, since
-  // where it sticks it stands at the view's end till then. One main button, the only thing in its green, and one more
-  // beside it at most.
+  // where it sticks it stands at the view's end till then. On a phone in the chat a how-to with pictures has its buttons
+  // in the list, at the end of the step in play. One main button, the only thing in its green, and one more beside it at
+  // most.
   if (Math.abs(card.querySelector('.card-title').getBoundingClientRect().top - box.top - pad) > 1) say(card.querySelector('.card-title'), `is ${px(card.querySelector('.card-title').getBoundingClientRect().top - box.top)}px from the top of the card, not ${pad}`);
   const [main, ...others] = all('.acts .btn-go, .acts .sec .btn').sort((a, b) => b.matches('.btn-go') - a.matches('.btn-go'));
   for (const e of all('*')) if (e !== main && ground(e) === go) say(e, 'is as green as the main button');
   const y0 = scrollY;
   scrollTo(0, document.documentElement.scrollHeight);
-  const [at, end] = [main, card].map((e) => e.getBoundingClientRect());
+  const inPlay = width < 600 && main.closest('.step-list > li:has(> [aria-current="step"])');
+  const [at, end, foot] = [main, card, inPlay || card].map((e) => e.getBoundingClientRect());
   scrollTo(0, y0);
-  if (!main.matches('.btn-go') || [end.right - at.right, end.bottom - at.bottom].some((v) => Math.abs(v - pad) > 1) || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)} and ${px(end.bottom - at.bottom)}px from the corner of the card`);
+  if (!main.matches('.btn-go') || Math.abs(end.right - at.right - pad) > 1 || Math.abs(foot.bottom - at.bottom - (inPlay ? 0 : pad)) > 1 || at.height !== (touch ? 48 : 44)) say(main, `is ${px(at.height)}px tall, ${px(end.right - at.right)}px from the card's side and ${px(foot.bottom - at.bottom)}px from the end of the ${inPlay ? 'step in play' : 'card'}`);
   if (others.length > 1) say(others[1], 'is a third button at the foot');
   return { off: [...off], stood };
 }

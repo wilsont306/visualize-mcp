@@ -62,6 +62,9 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
   height of its line.
+- The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
+  its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
+  the left. The numbers, the marks and the margin rule stay at the left.
 - Two weights: `--ds-regular` 400 and `--ds-strong` 600. Buttons and headings are 600; everything else 400 unless it is the
   current row or a result's word.
 - Font: `--font-ui` is Claude's `--font-sans` (Anthropic Sans), else the system UI font. Only the Font setting and a
@@ -252,8 +255,8 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - Anatomy: the lesson's title; then Ask (icon and word), Full screen (or Back to the chat in full screen), Settings.
 - Sizes: title `--ds-cap`/600 `--ds-text-2`, one line, ellipsis. Tools 36 × 36 (44 on touch), icon 20, 4 apart. Ask is a
   compact secondary button (below).
-- A title in a right-to-left script starts at the right, and one cut short ends in "…" at the left. So does a step's name
-  in Contents, in the outline, on the opening page and in the Next line.
+- A title in a right-to-left script that is cut short ends in "…" at the left. So does a step's name in Contents, in the
+  outline and in the Next line.
 - States: tool hover and open (`aria-expanded`): `--ds-fill` ground, `--ds-text` icon. Focus: the ring.
 - Ask is for the step the student is on; over the whole lesson, for the card they are reading. Its list opens in that card,
   and Tab goes from Ask into it and back.
@@ -672,6 +675,8 @@ Five kinds. One state set for all of them.
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
   fit. A step pressed in the list stays where it is. One gone over again after Try it has its picture in view beside it.
+- On a phone in the chat, where no foot sticks, the buttons of a list with pictures go with the step in play: under all it
+  says and shows, on its words' edge, with no hairline over them. A list with none, and Try it, keep them at the foot.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
 - Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.

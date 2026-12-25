@@ -261,8 +261,8 @@ export function diffRows(typed, printed) {
   return diffWords(typed, printed).map((parts) => el('span', {}, ...parts.map((p) => (p.mark ? el('mark', {}, p.text) : p.text))));
 }
 
-// ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, icon, btn and tool (a
-// button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
+// ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, own, icon, btn and tool
+// (a button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
 // promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
 // error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
 // for the first try, skip({ sent }) when the student skips it, or without Python has Claude check it (sent: whether the
@@ -270,7 +270,7 @@ export function diffRows(typed, printed) {
 // algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
 // is a whole question, not an opening for them to finish; what happened to it shows by the button).
 export function codeBlock(b, ctx) {
-  const { c, rich, btn, tool } = ctx;
+  const { c, rich, own, btn, tool } = ctx;
   const predicting = b.task === 'predict';
   c.body.append(el('p', { className: 'q' }, rich(b.prompt)));
   // How to leave the box and run it by the keyboard, while the box has it (CSS). It has no place on the card before.
@@ -595,7 +595,7 @@ export function codeBlock(b, ctx) {
   }
 
   // Why the code prints what it does: the notes on its lines, one "Why" line each, in line order.
-  const whyLines = () => [...notes].sort(([x], [y]) => x - y).map(([k, text]) => el('p', {}, el('b', {}, `Why, line ${k}: `), rich(text)));
+  const whyLines = () => [...notes].sort(([x], [y]) => x - y).map(([k, text]) => el('p', {}, el('b', {}, `Why, line ${k}: `), own(text)));
 
   async function predict() {
     const typed = guess.value;

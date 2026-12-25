@@ -157,6 +157,10 @@ a { color: inherit; text-underline-offset: var(--ds-s1); }
 /* Code in a line of text leaves the line's height alone (its own is less). In small text and in headings it takes the
  * text's size too. */
 code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
+/* What the lesson says starts, and reads, in its own direction, a paragraph at a time: in a right-to-left script from the
+ * right. An answer in code reads from the left. */
+:is(h1, h2, h3, p, li, th, td, figcaption, .words, .item), :is(figcaption, .btn-row, .opt) > span, .btn-row > span > :is(b, .name, .text, .caption) { unicode-bidi: plaintext; }
+.mono > span { unicode-bidi: isolate; }
 /* A caption: what a part says about itself, its counts, its credits and its sources. */
 .caption, .small-note, .meta, .count, .status, .cites, .srcs, .credit, .tutor-note, .mode-note, .why-off, .off-why, .alt-note, .code-keys, .unit, .was,
 .photo figcaption, .algo-key, .algo-tally, .algo-runs, .rig-key, .range-row, .about-list { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
@@ -710,6 +714,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   .steps-walk .steps-rig { margin-top: var(--ds-s2); }
   .steps-walk .rig-acts { margin-block: var(--ds-s2) var(--ds-s3); }
   .steps-walk:has(.steps-rig) * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
+  /* The card's buttons go with the step in play there too, under what it says and shows, on its words' edge. */
+  .step-list .acts { margin: var(--ds-s2) 0 var(--ds-s5) calc(var(--ds-num) + var(--ds-s3)); padding: 0; border: 0; }
 }
 @media (min-width: 600px) {
   .steps-body { column-gap: var(--ds-s5); }
