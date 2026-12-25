@@ -40,7 +40,7 @@ SHOTS=docs/screenshots npm run test:host   # the same, saving each feature's scr
 npm run test:python      # the code exercises run with real Python (downloads Pyodide once)
 npm run test:worker      # 3: the Worker in Cloudflare's runtime (wrangler dev)
 node site/tools/check.mjs   # the website: the first screen in every window, the lessons, every way to install, layout from 320 to 1920
-node site/tools/hero.mjs    # its pictures: the textbook page, the 3D beside it, the way to a part and back, the steps of each story (or only some: cell sort salt area)
+node site/tools/hero.mjs    # its pictures: the textbook page, the 3D beside it, the way to a part and back, the steps of each story (or only some: cell sort sn2 area)
 ```
 
 The website has no build step, but some of its files are made from others by `site/tools/`. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or to its page in the textbook (`site/hero/book/<name>.js`), run `book.mjs <name>`: it prints that page again, which lies at the left of the line and is all one sees until the 3D is there, or where there is none. That makes two drawings beside it, for a computer and a phone, and puts its letters and its caption into `index.html`. Then `share.mjs` if it was the cell, for the picture that goes along with a shared link, and `vendor.mjs`, for three.js cut down to the names that are used. `lessons.mjs` takes in new lessons, and runs `vendor.mjs` itself. Run again without a change, they change nothing.

@@ -13,7 +13,7 @@ import { chromium, serve, SITE } from './serve.mjs';
 const LESSONS = [
   { subject: 'biology', name: 'cell', ask: 'Teach me how a cell sends out a protein' },
   { subject: 'cs', name: 'sort', ask: 'Teach me how a computer sorts a list' },
-  { subject: 'chemistry', name: 'salt', ask: 'Teach me why salt dissolves in water' },
+  { subject: 'chemistry', name: 'sn2', ask: 'Teach me how an SN2 reaction works' },
   { subject: 'maths', name: 'area', ask: 'Teach me how to find the area under a curve' },
 ];
 const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
