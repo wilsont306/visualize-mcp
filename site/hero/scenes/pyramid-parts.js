@@ -156,7 +156,7 @@ export function* parts(phone) {
         if (Math.min(from[1], to[1]) > .3 && Math.max(from[0], to[0]) < wide(to[1]) - 1 && ways.every((o) => o === k || Math.min(apart(from, HOLLOWS[o]), apart(to, HOLLOWS[o])) > 1.7)) whose(middle([from, to])).pen(p.line([from, to], (h) => lined(h) + .001), [P.whiteInk, .5, .4]);
       }
     }
-    for (const [low, high] of [[41.25, 43], [46.8, 48.4]]) a.pen(a.line([[-3.4, low], [-3.4, high]], LINED + .001), [P.whiteInk, .5, .4]);   // … and with a joint where the antechamber's begins
+    for (const [low, high] of [[41.25, 43], [46.8, 48.4]]) a.pen(a.line([[-3.4, low], [-3.4, high]], LINED + .001), [P.whiteInk, .5, 0]);   // … and in the light with a joint where the antechamber's begins
     yield thing('mouth', e); yield thing('ante', a);
     yield thing('way', p);
     // Where they are cut into the rock, and in the rough shaft, nothing lines them: they are red from side to side, and darker along the one from which the light comes. The shaft opens into the way down, so no line runs between those two.
