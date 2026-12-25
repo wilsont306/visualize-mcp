@@ -23,8 +23,9 @@ async function copy(text) {
   }
 }
 
+// Its word changes to “Copied” for a moment, or to what it has to say itself (.says-then).
 for (const button of all('.copy')) {
-  const label = one('span', button), word = label?.textContent;
+  const then = one('.says-then', button), label = then ? null : one('span', button), word = label?.textContent;
   let timer;
   button.addEventListener('click', async () => {
     const text = one(button.dataset.copy).textContent;
@@ -34,18 +35,18 @@ for (const button of all('.copy')) {
     button.classList.add('copied');
     if (label) label.textContent = 'Copied';
     heard.textContent = '';
-    requestAnimationFrame(() => { heard.textContent = 'Copied'; });
+    requestAnimationFrame(() => { heard.textContent = then?.textContent ?? 'Copied'; });
     clearTimeout(timer);
     timer = setTimeout(() => {
       button.classList.remove('copied');
       if (label) label.textContent = word;
-    }, 1800);
+    }, then ? 3200 : 1800);
   });
 }
 
-// ---------- Install: the tabs, the system switch, and the picker beside the main button ----------
+// ---------- Install: the tabs, the system switch, and the buttons for another app beside the main button ----------
 
-const tabs = all('[role=tab]'), tool = one('#tool'), pill = one('.pill');
+const tabs = all('[role=tab]'), tool = one('#tool'), another = one('.another');
 const wayOf = (tab) => tab.getAttribute('aria-controls').slice('install-'.length);
 const onPhone = matchMedia('(max-width: 640px), (hover: none) and (pointer: coarse)').matches; // as in style.css
 let way = onPhone ? 'web' : tool.value;
@@ -62,17 +63,19 @@ function show() {
   for (const each of all('[data-system]')) each.classList.toggle('open', each.dataset.system === system);
   for (const button of all('[data-pick-system]')) button.setAttribute('aria-pressed', button.dataset.pickSystem === system);
 
-  // The picker shows the same way: its command, or its button where there is nothing to copy.
-  const code = one(':scope .open code[id]', panel) ?? one('code[id]', panel), button = one('.btn', panel), link = one('.pill-link');
+  // The buttons at the top do the same for the app: they copy what is to be pasted, or add it, or lead to the steps it takes. Claude Desktop has the main button.
+  const option = [...tool.options].find(({ value }) => value === way);
+  if (!option) return;
   tool.value = way;
-  for (const each of all('code, .copy', pill)) each.hidden = !code;
-  link.hidden = Boolean(code);
-  if (code) one('code', pill).textContent = code.textContent;
-  else {
-    link.href = button.href;
-    one('use', link).setAttribute('href', one('use', button).getAttribute('href'));
-    one('span', link).textContent = button.textContent;
-  }
+  const adds = one('.btn', panel), code = one(':scope .open code[id]', panel) ?? one('code[id]', panel), copies = one('.copy', another), link = one('a', another);
+  link.hidden = !(adds || way === 'web');
+  copies.hidden = !link.hidden;
+  link.href = adds?.href ?? `#install-${way}`;
+  one('span', link).textContent = `Add to ${option.text}`;
+  copies.dataset.copy = `#${code?.id}`;
+  copies.classList.remove('copied');
+  one('.says-now', copies).textContent = way === 'agent' ? 'Copy message for your agent' : `Copy command for ${option.text}`;
+  one('.says-then', copies).textContent = way === 'agent' ? 'Copied. Paste it to your agent' : 'Copied. Paste it in a terminal';
 }
 
 function pick(tab) {

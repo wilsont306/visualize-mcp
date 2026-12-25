@@ -2,8 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ATOMS, CHARGES, RADIUS, bond, height, moments, plan } from '../site/hero/plans/sn2.js';
+import { ACROSS, DOWN } from '../site/hero/leaf.js';
+import { ATOMS, BADGE, CHARGES, FLAT, RADIUS, TILT, block, bond, charge, height, moments, plan, seen, under } from '../site/hero/plans/sn2.js';
 import scene from '../site/hero/scenes/sn2.js';
+import { parts } from '../site/hero/scenes/sn2-parts.js';
+import { FAR, reader } from '../site/hero/sheets.js';
 
 const PM = 125; // so many picometres is one unit of the picture
 const THREE = ['H', 'Me', 'Et']; // the hydrogen, CH3 and C2H5: they stay with the carbon
@@ -28,6 +31,27 @@ function hand(bonds) {
   assert.ok(Math.abs(turn) > 0.1 && Math.sign(flat[1].clone().cross(flat[2]).dot(eye)) === Math.sign(turn), 'the three go around the fourth');
   return turn > 0 ? 'S' : 'R';
 }
+
+// What the reader meets first where a line ends, on the way there from his eye: a ball of one of the molecules in `all`, or nothing. A ball is flatter than it is wide, and leans towards him: here all is measured as if it were round, and one unit from its middle to its edge.
+function met(eye, at, all) {
+  const hits = Object.entries(all).flatMap(([which, m]) =>
+    ATOMS.map((what) => {
+      const r = RADIUS[what];
+      const round = ({ x, y, z }) => at.clone().set(x / r, y / (r * FLAT), (z - TILT * y) / r);
+      const from = round(eye.clone().sub(m[what]));
+      const way = round(at.clone().sub(eye));
+      const nearest = -from.dot(way) / way.lengthSq();
+      const beside = from.addScaledVector(way, nearest).length();
+      return { name: `${which} ${what}`, far: beside < 1 ? nearest - Math.sqrt(1 - beside ** 2) / way.length() : Infinity };
+    }),
+  );
+  const [first] = hits.sort((a, b) => a.far - b.far);
+  return first.far < Infinity ? first.name : 'nothing';
+}
+
+// What each name and each number means: the hydroxide, the carbon from behind, no atom but the brackets, the carbon that has turned over, the bromide, and the carbon before and after.
+const MEANT = { nucleophile: 'before O', backside: 'before C', halfway: 'nothing', inversion: 'after C', leaving: 'after Br', s: 'before C', r: 'after C' };
+const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
 
 for (const phone of [false, true]) {
   const where = phone ? 'on a phone' : 'on a computer';
@@ -82,6 +106,86 @@ for (const phone of [false, true]) {
     near(long(after, 'C', 'O'), 143, 0.5, 'C-O');
     assert.ok(long(halfway, 'C', 'O') > 1.4 * 143 && long(halfway, 'C', 'Br') > 1.1 * 197);
     assert.ok(long(before, 'C', 'O') > long(halfway, 'C', 'O') && long(after, 'C', 'Br') > long(halfway, 'C', 'Br'));
+  });
+
+  test(`${where} the line of each name and of each number ends on what it means`, () => {
+    const eye = before.C.clone().set(...reader(L.eye));
+    const all = { before, halfway, after };
+    const { names } = scene.layout(phone);
+    for (const [part, at] of names) assert.equal(met(eye, before.C.clone().set(...at), all), MEANT[part], part);
+
+    // In print there are letters: the nearest is the one that is meant. A place there is [right, down], in units from the middle.
+    const rise = (L.eye.rise * Math.PI) / 180;
+    const printed = (v) => {
+      const { x, y, z } = v.clone().sub(eye);
+      const near = -FAR / (y * Math.sin(rise) + z * Math.cos(rise));
+      return [x * near, (z * Math.sin(rise) - y * Math.cos(rise)) * near];
+    };
+    const letters = Object.entries(all).flatMap(([which, m]) => ATOMS.map((what) => ({ name: `${which} ${what}`, at: printed(m[what]) })));
+    const [, page] = html.match(new RegExp(`data-of="chemistry"[^]*?<g class="${phone ? 'phone' : 'wide'}">(.*)`));
+    const ends = [...page.matchAll(/data-part="(\w+)"><line x1="[^"]*" y1="[^"]*" x2="([\d.]+)%" y2="([\d.]+)%"/g)];
+    assert.deepEqual(ends.map(([, part]) => part).sort(), names.map(([part]) => part).sort());
+    for (const [, part, x, y] of ends) {
+      const far = ({ at }) => Math.hypot((x / 100 - 0.5) * ACROSS - at[0], (y / 100 - 0.5) * DOWN - at[1]);
+      const nearest = letters.reduce((a, b) => (far(b) < far(a) ? b : a));
+      assert.equal(far(nearest) < 0.6 ? nearest.name : 'nothing', MEANT[part], `the number of ${part}`);
+    }
+  });
+
+  test(`${where} what is there for close by comes wherever one goes nearer, and never in the whole picture`, () => {
+    const { fit, near: close } = scene.layout(phone);
+    const { steps, view } = scene.story(phone);
+    const limits = [...parts(phone)].flatMap(({ from, upto }) => [from, upto]).filter(Boolean);
+    const wrong = new Set();
+    assert.ok(limits.length && view(steps.at(-1).still).whole === 1, 'at the last step one sees the whole picture');
+    for (const [W, H] of phone ? [[290, 418], [360, 418], [670, 418]] : [[659, 329], [1038, 288], [1038, 445], [1278, 578]]) {
+      const k = Math.min((H - (H < 360 ? 32 : 0)) / fit.tall, (W - fit.words) / fit.wide); // so many pixels has a unit of the whole picture in a box so wide and so high
+      const off = ({ r, wide = 0, words = 0 }, high) => FAR * k * Math.max(r / Math.min(high, W * (phone ? 0.42 : 0.27)), wide / (W - words)); // and so far off the kit puts the reader who goes nearer
+      const nearer = [
+        ...Object.keys(scene.parts).flatMap((part) => [before.Br, after.Br].map((at) => [`close to ${part}`, off(close(part, at.toArray()), H * (phone ? 0.36 : 0.43))])),
+        ...steps.slice(0, -1).map(({ still }, i) => [`at step ${i + 1}`, off(view(still), phone ? H * 0.36 : (H - 60) * 0.46)]),
+      ];
+      for (const limit of limits) {
+        const comes = (far) => (limit.length ? (far - limit[0]) / (limit[1] - limit[0]) : k * FAR >= limit * far); // over 0 it begins to come, at 1 it is there; or it is there at once from so many pixels to a unit
+        if (comes(FAR) > 0) wrong.add(`there in the whole picture in ${W} x ${H}`);
+        for (const [name, far] of nearer) if (comes(far) < 1) wrong.add(`missing ${name} in ${W} x ${H}`);
+      }
+    }
+    assert.deepEqual([...wrong], []);
+  });
+
+  test(`${where} what throws a shade stands clear of the edge of the light, or its shade would run on beyond it in streaks`, () => {
+    const [x0, z0, x1, z1] = L.bounds;
+    const { left, right, top, foot, dagger: [x, y] } = L.bracket;
+    const eye = before.C.clone().set(...reader(L.eye));
+    const [a, b, c, d] = block(L);
+    const thrown = [
+      ...[[left, top], [right, top], [left, foot], [right, foot], [x, y - 0.16], [x + 0.09, y]].map(([p, q]) => ['a bracket or the double dagger', seen(L, p, q, 0.08), 0.03]),
+      ...[before, halfway, after].flatMap((m) => ATOMS.map((what) => [`the disc under ${what}`, under(L, eye, m[what], RADIUS[what]), RADIUS[what]])),
+      ['the hill', { x: a, z: b }, 0], ['the hill', { x: c, z: d }, 0],
+    ];
+    for (const [what, at, r] of thrown) {
+      const room = Math.min(at.x - x0, at.z - z0, x1 - at.x, z1 - at.z) - r;
+      assert.ok(room > 0.35, `${what}: ${room.toFixed(2)}`); // so far from a thing the paper gets darker in the kit
+    }
+  });
+
+  test(`${where} the charge of the bromine hides nothing of the brackets and of the double dagger, from far or from near`, () => {
+    const { right, top, foot, dagger: [x, y] } = L.bracket;
+    const lines = [[right, foot, right, top], [right, top, right - 0.24, top], [x, y - 0.16, x, y + 0.2], [x - 0.09, y, x + 0.09, y]];
+    const drawn = lines.flatMap(([a, b, c, d]) => Array.from({ length: 21 }, (_, i) => seen(L, a + ((c - a) * i) / 20, b + ((d - b) * i) / 20, 0.08)));
+    const sign = charge(L, CHARGES[2]);
+    const hides = (eye) => drawn.some((at) => {
+      const over = eye.clone().lerp(at, (eye.y - sign.y) / (eye.y - at.y)); // where one looks through the height of the charge on the way there
+      return Math.hypot(over.x - sign.x, over.z - sign.z) < 1.18 * BADGE;
+    });
+    const place = (at) => before.C.clone().set(...at);
+    assert.ok(!hides(place(reader(L.eye))), 'from far');
+    for (const part of ['halfway', 'broken', 'plane']) { // close to the bond that is made the bromine is out of the box
+      const { at, r, rise, turn } = scene.layout(phone).near(part);
+      const a = (rise * Math.PI) / 180;
+      for (const off of phone ? [0.26, 0.29] : [0.34, 0.4]) assert.ok(!hides(place(at).add(place([Math.sin(turn) * Math.cos(a), Math.sin(a), Math.cos(turn) * Math.cos(a)]).multiplyScalar(FAR * r * off))), `close to ${part}`); // so far off is the reader, for each unit that he sees, in the boxes that are lowest and highest for their width
+    }
   });
 }
 
@@ -193,6 +297,42 @@ for (const phone of [false, true]) {
     const [first, second] = [0, 1].map((i) => put(rests[2]).arrows.slice(i * 41, i * 41 + 41).map((it) => it?.p));
     assert.ok(first.every(Boolean) && second.every(Boolean), 'both arrows are there before anything moves');
     assert.ok(put(rests[3]).arrows.every((it) => !it));
+  });
+
+  test(`${where} it never rests on a bond in pieces, but halfway`, () => {
+    const pieces = (t) => [4, 7].map((i) => put(t).bonds.slice(i, i + 3).filter(Boolean).length); // of the one that is made, and of the one that breaks
+    assert.deepEqual(rests.map(pieces), [[0, 1], [0, 1], [0, 1], [3, 3], [1, 0], [1, 0], [0, 0]]); // at the end all three moments are there again, and none of what moves
+    for (const t of every) {
+      const [came, , , left] = put(t).charges.map((it) => it?.size > 0.99);
+      if (came) assert.deepEqual(pieces(t), [0, 1], `the hydroxide has its whole minus at ${t}`);
+      if (left) assert.deepEqual(pieces(t), [1, 0], `the bromide has its whole minus at ${t}`);
+    }
+  });
+
+  test(`${where} the line of each name ends on what it means, and who presses it reads about just that`, () => {
+    const [before, halfway, after] = moments(L);
+    const place = (at) => before.C.clone().set(...at);
+    const meets = rests.map((t) => {
+      const { at, rise, whole } = told.view(t);
+      const a = (rise * Math.PI) / 180;
+      const eye = whole ? place(reader(L.eye)) : place(at).add(place([0, Math.sin(a), Math.cos(a)]).multiplyScalar(8));
+      return Object.fromEntries(told.names(t).map((name) => [name.part, met(eye, place(name.at), whole ? { before, halfway, after } : { now: atoms(t) })]));
+    });
+    assert.deepEqual(meets, [{ nucleophile: 'now O', backside: 'now C' }, { pair: 'nothing' }, { leaving: 'now Br' }, { halfway: 'nothing' }, { inversion: 'nothing' }, { leaving: 'now Br' }, { s: 'before C', r: 'after C' }]);
+    const [{ at: two }] = told.names(rests[1]);
+    assert.ok(put(rests[1]).electrons.some((it) => it?.p.distanceTo(place(two)) < 0.05), 'the pair is where the two electrons are');
+    const [{ at: rim }] = told.names(rests[4]);
+    const [hoop] = put(rests[4]).hoop;
+    near(hoop.p.distanceTo(place(rim)), 0.6 * hoop.size, 0.05, 'it ends on the hoop around the carbon');
+
+    const layout = scene.layout(phone);
+    for (const { part, says, at } of rests.flatMap((t) => told.names(t))) {
+      const [called, is] = scene.parts[part];
+      assert.ok(!says || says === called, `“${says}” opens “${called}”`);
+      assert.ok(is && layout.near(part, at), `one cannot go up to “${called}”`);
+    }
+    const [[s, left], [r, right]] = ['s', 'r'].map((part) => scene.parts[part]);
+    assert.ok(/S$/.test(s) && /left/.test(left) && /R$/.test(r) && /right/.test(right) && /left hand \(S\).*right hand \(R\)/.test(told.steps.at(-1).says[0]), 'S is the left hand, and R the right one');
   });
 
   test(`${where} it begins with the S one and ends with the R one, where the picture has them`, () => {

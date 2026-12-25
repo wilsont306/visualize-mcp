@@ -260,7 +260,7 @@ for (const phone of [false, true]) {
 
   test(`${where} where a step waits and names the push, its arrow stands clear, and the line of its name ends at its tail`, () => {
     const named = steps.map(({ still }) => ({ still, name: told(still).find(({ part }) => part === 'push') })).filter(({ name }) => name);
-    assert.deepEqual(named.map(({ still }) => turnedBy(still) > 0), [false, true], 'before it turns, and while it does');
+    assert.deepEqual(named.map(({ still }) => turnedBy(still) > 0), phone ? [true] : [false, true], 'while it turns; and before that, where there is room beside the long arrow');
     for (const { still, name } of named) {
       const by = turnedBy(still);
       const now = (p) => seen(L, new T.Vector3(...place(L, p, UP.push)).applyMatrix4(shown(still).rotor[ROTOR.push].m).toArray());

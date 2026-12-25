@@ -22,12 +22,14 @@ export function slider(stage, { calm, page, corner, rest, grip, moved, through }
     if (u === 1) way = null; set(from + (to - from) * ease(u)); return !!way;
   }
   const take = (to) => { way = home = null; own = true; set(to); };
+  // A press on the name of a side: that side has the whole box. One more, and the line is back at its place.
+  const all = (side) => { const end = side === seam.firstChild ? 1 : 0; home = null; own = at !== end; go(own ? end : rest(), ASIDE); };
 
   /* ---- By hand, one at a time. A press on the handle takes the line; one beside it that does not move it is meant for what lies under it, and the line then goes on ---- */
   const where = (e) => { const { left, width } = stage.getBoundingClientRect(); return (e.clientX - left) / width; };
-  seam.addEventListener('pointerdown', (e) => { if (e.button || (held && held.id !== e.pointerId)) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i') }; seam.setPointerCapture(e.pointerId); seam.classList.add('by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
+  seam.addEventListener('pointerdown', (e) => { if (e.button || (held && held.id !== e.pointerId)) return; held = { id: e.pointerId, off: at - where(e), from: e.clientX, still: !e.target.closest('i'), side: e.target.closest('b') }; seam.setPointerCapture(e.pointerId); seam.classList.add('by-hand'); range.focus({ preventScroll: true }); e.preventDefault(); });
   seam.addEventListener('pointermove', (e) => { if (held?.id !== e.pointerId || (held.still && Math.abs(e.clientX - held.from) < NEAR)) return; held.still = false; take(where(e) + held.off); });
-  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still } = held; held = null; if (end === 'pointerup') { if (still) through(e); else take(at); } if (way) moved(at); });
+  for (const end of ['pointerup', 'pointercancel']) seam.addEventListener(end, (e) => { if (held?.id !== e.pointerId) return; const { still, side } = held; held = null; if (end === 'pointerup') { if (!still) take(at); else if (side) all(side); else through(e); } if (way) moved(at); });
   range.addEventListener('keydown', () => seam.classList.remove('by-hand')); range.addEventListener('input', () => take(range.value / 100));
 
   return {

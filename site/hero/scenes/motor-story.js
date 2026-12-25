@@ -22,7 +22,7 @@ const STEPS = [
 // Where one looks from in each: which place of the plan is in the middle, how much one sees around it, and how steeply and from which side one looks. The last one is the whole picture.
 const SIGHTS = {
   wide: [{ to: [.5, -.8], r: 1.34, rise: 56, turn: -.1 }, { to: [.55, .15], r: 2.02, rise: 47 }, { to: [.55, 0], r: 2.14 }, { to: [.55, 0], r: 2.14 }, { to: [-.4, 0], r: 1.68 }, { to: [-.4, 0], r: 1.68 }, { to: [0, 0], r: 2, whole: 1 }],
-  phone: [{ to: [.3, -.85], r: 1.36, rise: 56, turn: -.1 }, { to: [0, .2], r: 2.55, rise: 47 }, { to: [0, 0], r: 2.55 }, { to: [0, 0], r: 2.55 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 1.84 }, { to: [0, 0], r: 2, whole: 1 }],
+  phone: [{ to: [.3, -.85], r: 1.36, rise: 56, turn: -.1 }, { to: [0, .2], r: 2.55, rise: 47 }, { to: [0, 0], r: 2.55 }, { to: [0, 0], r: 2.55 }, { to: [0, -.1], r: 1.84 }, { to: [0, -.4], r: 1.84 }, { to: [0, 0], r: 2, whole: 1 }],
 };
 // When the current comes to each piece of its way, before anything turns: from the plus to the upper brush, through the ring and the coil, and back to the minus. LIT: how yellow it is where the current has come to
 const LIT = .8, WAY = { wire: [.35, 1.65], spring: [1.6, 1.8], brush: [1.75, 1.95], half: [1.9, 2.1], link: [2.5, 2.9], turns: [2.8, 4.2], 'link back': [4.1, 4.45], 'half back': [4.4, 4.6], 'brush back': [4.55, 4.7], 'spring back': [4.65, 4.8], 'wire back': [4.7, 5.15] };
@@ -79,14 +79,14 @@ export function story(phone) {
       const i = step(t), a = sights[Math.max(0, i - 1)], b = sights[i], [from] = STEPS[i], s = i ? soft(t, from, from + (b.whole ? 2 : 1.1)) : 1, { at, ...rest } = b;
       return { at: at.map((v, k) => mix(a.at[k], v, s)), ...Object.fromEntries(Object.keys(rest).map((k) => [k, mix(a[k], b[k], s)])) };
     },
-    // The names in a step: the place on the plan where the line of each ends, how high, and where it stands, from the middle of what one sees. On a phone they stand in a row, with their lines going down.
+    // The names in a step: the place on the plan where the line of each ends, how high, and where it stands, from the middle of what one sees: over what has no lines, or beside the motor; on a phone some stand under it, and the push has its name only when its arrow is short enough for that.
     names(t) {
-      const i = step(t), by = turnedBy(t), arrow = pushes[0](by, by ? 1 : soft(t, 5.9, 6.6))?.tail, side = phone ? [1.95, 1.25] : [2.8, 1.5]; if (t < STEPS[i][0] + .5) return [];
+      const i = step(t), by = turnedBy(t), arrow = pushes[0](by, by ? 1 : soft(t, 5.9, 6.6))?.tail, side = phone ? [1.7, 2.6] : [2.8, 1.5]; if (t < STEPS[i][0] + .5) return [];
       const all = [
-        [['brush', [-.08, -.96], UP.brush, phone ? [-1.05, -.63] : [-1.3, -.3]]], phone ? [] : [['back', [-.7, 1.62], -.3, [-3.7, 1.75]]], [['field', [-1.84, 1], UP.coil + .09, phone ? [-2.2, .5] : [-3.7, 1.25]], ['push', arrow, UP.push, side]],
-        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [.5, -.72] : [.9, -.72]]], [['commutator', turned([-.06, .55], by), UP.ring, phone ? [-.55, -1.42] : [-.15, -1.42]]], [],
+        [['brush', [-.08, -.96], UP.brush, phone ? [-.6, 0] : [-.75, .05]]], phone ? [] : [['back', [-.7, 1.62], -.3, [-3.7, 1.75]]], [['field', [-1.84, 1], UP.coil + .09, phone ? [-1.6, 2.6] : [-3.7, 1.25]], ...(phone ? [] : [['push', arrow, UP.push, side]])],
+        [['push', arrow, UP.push, side]], [['gap', [0, -.54], .5, phone ? [.3, -.65] : [.55, -.8]]], [['commutator', turned([-.06, .55], by), UP.ring, phone ? [-.39, -1.51] : [-2.7, -.4]]], [],
       ][i];
-      return all.filter(([, p]) => p).map(([part, p, h, to]) => ({ part, at: place(L, p, h), to }));
+      return all.filter(([, p]) => p).map(([part, p, h, to]) => ({ part, at: place(L, p, h), to, free: true }));
     },
   };
 }

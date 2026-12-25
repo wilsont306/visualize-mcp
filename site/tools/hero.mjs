@@ -15,6 +15,7 @@ const ACROSS = [320, 340, 360, 390, 430, 480, 600, 700, 701, 768, 860, 940, 1003
 const HEAVY = 40e3;                     // so many bytes at most is a page on its way to the reader
 const PIECES = 64, TRIANGLES = 520e3;   // nor may more than this be drawn for one picture on the screen: the most comes for a moment on the way back from a story, when what was in it is not yet gone and the whole picture is already there
 const SEEN = 5, TELLS = 5, SAME = .5;   // so many different pictures one sees at least between two steps of a story; so much of the picture, in hundredths, is another one at a step than at the one before, or its names are; and no more than so much when one comes back to it
+const HIDES = 12;                       // and so many dots of ink at most a name hides of what a step shows
 const PICTURES = 7, LEAP = .3;          // so many pictures one sees at least on the way to a part, however slow the computer is, and none of them leaves out more of it than this
 
 const read = (file) => readFile(join(SITE, file), 'utf8'), drawn = await readdir(join(SITE, 'hero/book')), html = await read('index.html'), [, list] = (await read('hero/hero.js')).match(/const SCENES = \{(.+?)\}/);
@@ -152,10 +153,10 @@ for (const { subject, name } of pictures) for (const [where, use] of [['on a com
   for (const [i, one] of all.entries()) for (const [what, ends, x, y] of [['name', stage.locator('.marks g:not(.off) circle').nth(i), 'cx', 'cy'], ['letter', page.locator(`[data-of=${subject}] .letters > ${phone ? '.phone' : '.wide'} [data-part=${parts[i]}] line`), 'x2', 'y2']]) for (const end of await ends.all()) {
     const at = await end.evaluate((end, all) => { const { left, top } = end.ownerSVGElement.getBoundingClientRect(); return [left, top].map((v, i) => v + end[all[i]].baseVal.value); }, [x, y]); await page.mouse.move(at[0] + 3, at[1] + 3); await frames(page, 6); const lit = await stage.locator('.name.on').allTextContents(); if (what === 'name' || lit.length) assert.deepEqual(lit, [one], `at the end of the line of its ${what}`);
   }
-  await page.mouse.move(2, 2); await move(line, rest); await frames(page, 3); await page.evaluate(() => { window.it.most = [0, 0]; }); const some = await names();   // from here on it is counted how much is drawn at a time
+  await page.mouse.move(2, 2); await move(line, rest); await frames(page, 3); await page.evaluate(() => { window.it.most = [0, 0]; });   // from here on it is counted how much is drawn at a time
   // And all through its story, from the button back to the page with the line where it stood.
   for (const size of use.sizes.slice(0, 2)) {
-    await page.setViewportSize(box(size)); await frames(page, 4);
+    await page.setViewportSize(box(size)); await frames(page, 4); const some = await names();
     const { said, found } = await stage.evaluate(tells); assert.deepEqual(said.map((words, i) => [scene.story(phone).steps[i]?.says].flat().includes(words)), scene.story(phone).steps.map(() => true), `the story says ${said.join(' | ')}`); assert.deepEqual(found, [], size); await there(page); await clear(page, `${size}, after the story`); assert.deepEqual([await names(), Number(await line.inputValue())], [some, rest]);
   }
   // Nothing is drawn while nothing moves, no frame is even asked for, and never too much is drawn while something does move.
@@ -221,6 +222,21 @@ for (const { subject, name } of pictures) check(`${name}: its story goes on and 
   for (const [what, i] of [[['.prev'], 0], [['.next', '.next', '.next'], 3], [['.prev', '.prev'], 1], [['.next', 90, '.prev'], 1], [['.prev', 60, '.next', 60, '.next'], 2], [['.next', 30, '.next', 30, '.prev'], 3]]) { const { says: words, looks } = await press(what), when = `after ${what.join(' ')}`; says(i, words, when); assert.ok(looks[i] < SAME, `${when} it does not come to rest at step ${i + 1}: ${looks[i]}% of it is another`); }
   // After the last one all is as it was.
   await press(Array(last - 2).fill('.next')); assert.deepEqual([await stage.evaluate((stage) => ['near', 'telling', 'flies'].filter((it) => stage.classList.contains(it))), await names.allTextContents(), Number(await stage.locator('.seam-range').inputValue()), await stage.locator('.tell button').isVisible()], [[], all, at[0], true]);
+});
+
+// A name stands on white, and clashes() knows only of words: what lies under them is gone without a trace. So each step is seen without its words, too, in the boxes that are narrowest or lowest for it: nothing that is lit lies under a name or the way back, and no name hides more than a few dots of ink, the edge of a sheet. Under the way back there is always something in the cell, which fills its box.
+for (const { subject, name } of pictures) for (const [where, use] of [['on a computer', { sizes: ['701x800', '775x800', '820x1180', '1366x650'] }], ['on a phone', { ...PHONE, sizes: ['390x844'] }], ['on a small phone', { ...PHONE, sizes: ['320x740'] }]]) check(`${name} ${where}: the words of its story hide nothing that it shows`, use, async (page) => {
+  const { steps } = (await import(`../hero/scenes/${name}.js`)).default.story(use.isMobile), stage = page.locator(`[data-of=${subject}] .hero-stage`), found = []; await pick(page, subject); await ready(page, subject); await rests(stage.locator('.seam-range'));
+  for (const i of steps.keys()) {
+    await stage.evaluate(presses, [[i ? '.next' : '.tell button']]);
+    for (const size of use.sizes) {
+      await page.setViewportSize(box(size)); await stage.evaluate((stage) => stage.scrollIntoView({ block: 'center', behavior: 'instant' })); await frames(page, 4);
+      const words = await stage.locator('.name:not([hidden]), .about button').evaluateAll((all) => all.map((one) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return [one.textContent, one.matches('.name'), ...[left, top, right, bottom].map(Math.round)]; })), bare = (none) => stage.evaluate((stage, none) => { for (const one of stage.querySelectorAll('.names, .marks, .about, .steps')) one.style.display = none ? 'none' : ''; }, none);
+      await bare(true); const { data, info: { width } } = await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true }); await bare(false);
+      for (const [says, named, left, top, right, bottom] of words) { let ink = 0, lit = 0; for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) { const [r, g, b] = data.subarray((y * width + x) * 3); ink += named && .3 * r + .59 * g + .11 * b < 120; lit += (named || name !== 'cell') && r > 200 && g > 165 && b < 150; } if (ink > HIDES || lit) found.push(`${size}, step ${i + 1}: “${says}” hides ${ink} dots of ink and ${lit} that are lit`); }
+    }
+  }
+  assert.deepEqual(found, []);
 });
 
 check('a story goes on where it was when the window gets small or large, and another subject begins with its whole picture', { sizes: ['760x700'] }, async (page) => {

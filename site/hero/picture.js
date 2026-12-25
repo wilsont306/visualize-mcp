@@ -30,8 +30,8 @@ const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object
 //     put(light, t): puts everything that moves where it is at `t`, and without a time where it is when nothing is told
 //     face(light, turn, shows): turns signs that one shall read from wherever one stands, as the reader has gone round them (`turn` as in near()), and puts there what one sees only up at some parts: `shows` is 1 at those whose near() says so, 0 at all others, and in between on the way; a story without either has none
 //     view(t): where one looks from: { at, r, rise, turn } as in near(), and `whole`, from 0 to 1, how much of the way back to the whole picture; or nothing: at the whole picture. With { farther, aside } that is seen from so many
-//       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing
-//     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring }]: what is not said of one is as it is from far
+//       times as far off, and moved aside, across and down, in parts of the box, so that the way back and what is said lie over nothing. With { wide, words } one never stands nearer than the box is wide enough for: so many units, and beside them so many pixels for the names, as in `fit`
+//     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring, free }]: what is not said of one is as it is from far, and one that is `free` stands beside its part, not in the row over the picture
 // A name is [part, at, to, ring]: the place its line goes to; where it stands, counted from the middle of what one looks at, in units from far and in parts of what one sees up close; and for a small thing, how large the ring
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
 // `at`: the step at which the story goes on, if it was being told when another picture had to take the place of this one.
@@ -95,7 +95,7 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   // Where its part is in the box, and where it would like to stand. `right`: on which side of its part that is
   const stand = (n) => {
     const v = n.at.clone().project(camera), s = n.inner ? room() : scale(), x = W * (.5 + view.aside[0]) + n.to[0] * s; n.wide ||= n.b.offsetWidth; n.px = (v.x + 1) / 2 * W; n.py = (1 - v.y) / 2 * H; n.r = n.ring && Math.max(6, n.ring * scale());
-    n.left = close && !phone ? about.wide + 34 : 8; n.row = over && !n.inner; n.right = x > n.px; n.x = n.row ? x - n.wide / 2 : n.right ? x : x - n.wide; n.y = H * (.5 + view.aside[1]) + n.to[1] * s;
+    n.left = close && !phone ? about.wide + 34 : 8; n.row = over && !n.inner && !n.free; n.right = x > n.px; n.x = n.row ? x - n.wide / 2 : n.right ? x : x - n.wide; n.y = H * (.5 + view.aside[1]) + n.to[1] * s;
   };
   // Puts a name there, and draws its line: from its side to its part, or straight from its border, if the part lies over or under it, or another name stands at that side.
   const tie = (n, there) => {
@@ -119,13 +119,13 @@ export function picture(frame, scene, { calm, phone, at: later }) {
 
   /* ---- What happens in it, told in steps (`story` of the scene). Its button stands low at the right as long as the page does not lie over its place; then what is said stands low in the middle, between a button back and one on. Each step plays up to the moment that shows it best, and waits there for the reader. Where one looks from goes along ---- */
   let tale = null, after = null, times = 0;   // `tale`: { t: the moment, step: the one that is said, goes: whether it plays, pace: how many seconds of it go by in one, and on the way back less than none }; `after`: { t, fast }: what is still on its way home when all is over; `times`: how often it was told
-  const watch = (t) => { const to = told.view?.(t) ?? {}; return to.at ? (to.whole ? toward(beside(to), withdrawn(to), to.whole) : beside(to)) : withdrawn(to); }, withdrawn = ({ farther = 1, aside: [x, y] = [0, 0] }) => ({ ...whole, far: whole.far * (phone ? farther : Math.max(farther, H / (H - FOOT))), aside: [x, phone ? whole.aside[1] + y : Math.min(whole.aside[1] + y, -FOOT / 2 / H)] });
+  const watch = (t) => { const to = told.view?.(t) ?? {}, { wide = 0, words = 0 } = to, near = to.at && beside({ ...to, r: Math.max(to.r, room() * wide / (W - words)) }); return near ? (to.whole ? toward(near, withdrawn(to), to.whole) : near) : withdrawn(to); }, withdrawn = ({ farther = 1, aside: [x, y] = [0, 0] }) => ({ ...whole, far: whole.far * (phone ? farther : Math.max(farther, H / (H - FOOT))), aside: [x, phone ? whole.aside[1] + y : Math.min(whole.aside[1] + y, -FOOT / 2 / H)] });
   // The names of a story. A name whose text changes keeps the width of the longest it has had, and its place.
   function call(t) {
     const list = told.names?.(t) ?? []; for (const n of named) if (n.told) seen(n, list.some(({ part }) => part === n.part));
     for (const { part, says = parts[part][0], lit = false, ...it } of list) {
       const [, at, to, ring] = names.find(([p]) => p === part) ?? []; let n = named.find((n) => n.told && n.part === part); if (!n) named.push(n = name([part, it.at ?? at, it.to ?? to, it.ring ?? ring], false, true));
-      if (it.at) n.at.set(...it.at); if (it.to) n.to = it.to; if (it.ring !== undefined) n.ring = it.ring; if (n.lit !== lit) n.b.classList.toggle('on', n.lit = lit); if (n.b.textContent !== says || !n.wide) { n.b.textContent = says; n.b.style.minWidth = `${n.wide = Math.max(n.wide ?? 0, n.b.offsetWidth)}px`; }
+      if (it.at) n.at.set(...it.at); if (it.to) n.to = it.to; n.free = it.free; if (it.ring !== undefined) n.ring = it.ring; if (n.lit !== lit) n.b.classList.toggle('on', n.lit = lit); if (n.b.textContent !== says || !n.wide) { n.b.textContent = says; n.b.style.minWidth = `${n.wide = Math.max(n.wide ?? 0, n.b.offsetWidth)}px`; }
     }
   }
   const says = html('p', ''), act = html('button', ''), [prev, next] = [['prev', 'Back'], ['next', 'Next']].map(([name, what]) => { const b = html('button', name); b.type = 'button'; b.setAttribute('aria-label', what); return b; }), final = () => told.steps.length - 1;

@@ -21,8 +21,8 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hero/hero.css">
 <script src="main.js" defer></script>
@@ -62,26 +62,23 @@
       <div class="ways-in">
         <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
         <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
-        <div class="pill" role="group" aria-label="Or add it to the tool you use">
-          <div class="pill-tool">
-            <select id="tool" aria-label="Your tool">
-              <option value="agent">Your agent</option>
-              <option value="desktop">Claude Desktop</option>
-              <option value="web">Claude web</option>
+        <div class="another" role="group" aria-label="Or add it to another app">
+          <button class="btn quiet copy" type="button" data-copy="#for-code"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span class="says-now">Copy command for Claude Code</span><span class="says-then">Copied. Paste it in a terminal</span></button>
+          <a class="btn quiet" href="#install" hidden><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span></span></a>
+          <label class="btn quiet">Other apps<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            <select id="tool" aria-label="Other apps">
               <option value="code" selected>Claude Code</option>
               <option value="codex">Codex</option>
               <option value="gemini">Gemini CLI</option>
               <option value="cursor">Cursor</option>
               <option value="vscode">VS Code</option>
+              <option value="web">Claude web</option>
+              <option value="agent">Your agent</option>
             </select>
-            <svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-          </div>
-          <code id="pill-code">claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp</code>
-          <button class="copy" type="button" data-copy="#pill-code" aria-label="Copy it"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg></button>
-          <a class="pill-link" href="#install" hidden><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg><span>Eight ways to add it</span></a>
+          </label>
         </div>
+        <a class="btn quiet all-ways" href="#install">Other apps</a>
       </div>
-      <p class="fine">Free and open source. No API key.</p>
     </div>
     <p class="question" id="question" aria-live="polite">How does a cell work?</p>
     <div class="hero-card" role="group" aria-labelledby="question">
@@ -109,7 +106,7 @@
         <figure class="book"><div>
         <picture><source media="(max-width: 700px)" srcset="hero/book/sn2-phone.svg"><img src="hero/book/sn2.svg" alt="An SN2 reaction, drawn as in a textbook: hydroxide comes to the carbon from behind, bromide leaves in front" loading="lazy"></picture>
         <svg class="letters" aria-hidden="true">
-          <g class="wide"><g data-part="nucleophile"><line x1="26.15%" y1="43.95%" x2="27.44%" y2="53.43%"/><text x="26.15%" y="43.95%" dy="5.5">1</text></g><g data-part="backside"><line x1="31.58%" y1="56.58%" x2="34.33%" y2="57.2%"/><text x="31.58%" y="56.58%" dy="5.5">2</text></g><g data-part="halfway"><line x1="64.58%" y1="31.45%" x2="61.33%" y2="33.8%"/><text x="64.58%" y="31.45%" dy="5.5">3</text></g><g data-part="inversion"><line x1="66.78%" y1="44.47%" x2="66.07%" y2="49.34%"/><text x="66.78%" y="44.47%" dy="5.5">4</text></g><g data-part="leaving"><line x1="72.48%" y1="43.95%" x2="73.71%" y2="54.39%"/><text x="72.48%" y="43.95%" dy="5.5">5</text></g></g>
+          <g class="wide"><g data-part="nucleophile"><line x1="26.15%" y1="43.95%" x2="27.44%" y2="53.43%"/><text x="26.15%" y="43.95%" dy="5.5">1</text></g><g data-part="backside"><line x1="31.58%" y1="56.58%" x2="34.33%" y2="57.2%"/><text x="31.58%" y="56.58%" dy="5.5">2</text></g><g data-part="halfway"><line x1="64.36%" y1="31.45%" x2="61.33%" y2="33.8%"/><text x="64.36%" y="31.45%" dy="5.5">3</text></g><g data-part="inversion"><line x1="65.73%" y1="62.24%" x2="63.5%" y2="59.5%"/><text x="65.73%" y="62.24%" dy="5.5">4</text></g><g data-part="leaving"><line x1="72.48%" y1="43.95%" x2="73.71%" y2="54.39%"/><text x="72.48%" y="43.95%" dy="5.5">5</text></g></g>
           <g class="phone"><g data-part="nucleophile"><line x1="37.05%" y1="37.5%" x2="36.76%" y2="46.66%"/><text x="37.05%" y="37.5%" dy="5.5">1</text></g><g data-part="halfway"><line x1="65.1%" y1="20.54%" x2="61.96%" y2="23%"/><text x="65.1%" y="20.54%" dy="5.5">2</text></g><g data-part="leaving"><line x1="64.14%" y1="56.07%" x2="63.01%" y2="64.48%"/><text x="64.14%" y="56.07%" dy="5.5">3</text></g></g>
         </svg>
         <figcaption><b>Figure 11.2</b> <span class="wide"><span>An S<sub>N</sub>2 reaction.</span> <span>Name 1 to 5.</span></span><span class="narrow"><span>Name 1 to 5.</span></span><span class="phone"><span>Name 1 to 3.</span></span></figcaption><i aria-hidden="true">342</i>
@@ -217,7 +214,6 @@
     <div class="head">
       <h2 id="install-t">Get learn</h2>
       <p>Eight ways to add it. Pick where you chat.</p>
-      <p class="works">Works with Claude, Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor and VS Code.</p>
     </div>
     <div class="kit">
       <div class="tabs" hidden>
@@ -343,7 +339,7 @@
     <div class="ways">
       <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
       <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
-      <a class="btn quiet" href="#install">Another way to add it</a>
+      <a class="btn quiet" href="#install">Other apps</a>
     </div>
   </section>
   </div>
@@ -359,7 +355,7 @@
     <a href="https://www.npmjs.com/package/visualize-mcp">npm</a>
     <a href="https://github.com/wilsont306/visualize-mcp/blob/main/LICENSE">MIT licence</a>
   </nav>
-  <p>On npm it is visualize-mcp. Type: <a href="fonts/newsreader-LICENSE.txt">Newsreader</a>, <a href="fonts/geist-LICENSE.txt">Geist</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>. Photos in the lessons: <a href="lessons/photos.txt">who took them</a>.</p>
+  <p>On npm it is visualize-mcp. Type: <a href="fonts/figtree-LICENSE.txt">Figtree</a>, <a href="fonts/newsreader-LICENSE.txt">Newsreader</a> and <a href="fonts/geist-mono-LICENSE.txt">Geist Mono</a>. Icons: <a href="lucide-LICENSE.txt">Lucide</a>. Photos in the lessons: <a href="lessons/photos.txt">who took them</a>.</p>
 </footer>
 <p class="sr" role="status" id="heard"></p>
 
@@ -372,7 +368,6 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
   <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
 </svg>
 </body>
 </html>
