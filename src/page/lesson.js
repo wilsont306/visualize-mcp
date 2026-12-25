@@ -7,6 +7,7 @@
 // questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
 // the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
+import { secondsOf, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
@@ -1797,17 +1798,13 @@ export function start() {
   // step by name (each a button to it), and how to stay safe in a skill; then two ways in: from the first step, or
   // straight to the questions, for someone who may know it already. A lesson that is only practice says how many problems
   // it has, and Ask offers questions about them, not about a goal.
-  const MINUTES = { note: 0.5, diagram: 0.5, steps: 2, cycle: 1, compare: 1, flashcards: 2, algorithm: 2, rig: 1, footage: 4, code: 2 };
   const TESTS = new Set(['quiz', 'practice', 'code', 'algorithm']); // the checks; an algorithm's is its practice
-  const minutesOf = (b) => (b.type === 'quiz' ? b.questions.length * 0.5 : b.type === 'practice' ? b.problems.length : MINUTES[b.type] ?? 1);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   // How many problems a lesson that is only practice has, else none; and a lesson's size: its steps, or its problems,
   // about how long it takes, and its level.
   const onlyProblems = ({ blocks }) => (blocks.every((b) => b.type === 'practice') ? blocks.reduce((n, b) => n + b.problems.length, 0) : 0);
-  const sizeOf = (l) => {
-    const mins = Math.max(2, Math.round(l.blocks.reduce((t, b) => t + minutesOf(b), 0)));
-    return [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${mins} min`, l.level].filter(Boolean).join(' · ');
-  };
+  const sizeOf = (l) =>
+    [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references).all)} min`, l.level].filter(Boolean).join(' · ');
   function introStep() {
     const goal = isSet() ? subject() : lesson.goal ?? lesson.topic; // a goal the page could not read was left out
     const step = makeStep({ kind: 'intro', id: 'goal', title: isSet() ? 'Start' : 'Goal', heading: goal });

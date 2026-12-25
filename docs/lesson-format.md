@@ -18,6 +18,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 | `references` | skills only, optional, at most 10: `{ id, source (a video), start, end (s), what }`, the moments to study in a professional or expert video. The times come from the video's page or the player's chapters; a video without them is left out, not given a guess |
 | `safety` | 1 to 10 for a skill, optional for the others: cited advice. It shows on the lesson's first card as written |
 | `prerequisites` | optional, at most 10: what to know or have first, for the first block to say |
+| `minutes` | optional: how long the student has, when they said so. `teach` says when the lesson takes longer |
 
 A text is at most 500 characters, and the topic, a title or a prerequisite at most 160. The input schema states these numbers, and a brief past them is refused with every problem listed. A saved brief is kept for 30 days, so `practice` can set new problems from it another day. The page lists the sources the lesson uses: those its blocks and the safety advice cite, and the videos of the references. A lesson that cites nothing, such as an algorithm on its own, lists them all.
 
@@ -31,7 +32,7 @@ A lesson that breaks a rule is refused with every problem listed, each with the 
 
 Write for someone who wants to learn this now:
 
-- One goal, small enough for about ten minutes in 4 to 8 blocks. For a bigger topic, teach the first part and offer the next in the chat.
+- One goal, small enough for about ten minutes in 4 to 8 blocks. For a bigger topic, teach the first part and offer the next in the chat. The page says how long the lesson takes, reckoned from its words, questions, runs and code (`src/lesson/time.js`): the opening and the recap take about three minutes, a question or problem one to one and a half, a run three or four, a drawing or a note under one. When it comes out longer than about ten, or than the student has, `teach` says so and names the longest steps, for you to cut.
 - The goal in words a newcomer knows, and each term explained in plain words the first time it appears.
 - `level` (`beginner`, `intermediate` or `advanced`) is where the lesson really starts; if it builds on a skill, the first block says so.
 - A `title` on every block that names its idea: "Partition around a pivot", not "Quiz".

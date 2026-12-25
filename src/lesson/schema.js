@@ -60,6 +60,7 @@ export const briefSchema = z.strictObject({
     .describe('Skills, optional: moments in a professional or expert video to compare the student with. Leave it out when no video turned up, or its times are not given'),
   safety: some(cited, 0, BRIEF_LIMITS.safety[1]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
   prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
+  minutes: whole(1).optional().describe('How long the student has, when they said so'),
 });
 
 // ---- The lesson -------------------------------------------------------------------------------------------------
