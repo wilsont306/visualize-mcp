@@ -384,7 +384,8 @@ test('practice: a count with its noun is the count, a picked answer says why, an
   await until(() => back.locator('.doodle .label').count(), (n) => n === 4, 'its drawing, where its numbers may stand');
   if (SHOTS) await shoot(tab, frame, 'practice-look-back-open');
   await card.locator('.answer').fill('4 loads');
-  assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', '“4 loads” is a number the question gives, so the box asks again');
+  await press(frame);
+  assert.match((await comments(card))[0], /^Not quite/, '“4 loads” is a number the question gives');
   await card.locator('.answer').fill('4 turns');
   await press(frame);
   assert.match((await comments(card))[0], /^Correct/);

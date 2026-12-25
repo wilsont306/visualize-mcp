@@ -310,64 +310,105 @@ export function looksLikeCode(options) {
   return texts.every((t) => CODE_SIGNS.test(t)) && texts.some((t) => CODE.some((code) => code.test(t)));
 }
 
-// A number as it is typed: "2.5", "-3", "1,000", "1 000". One comma and no point is a decimal point ("2,5"), as many phones
-// type it, unless exactly three digits follow it ("1,000", but not "0,125"): then, as wherever there is more than one, commas
-// group thousands.
-const NUMBER = /[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?![\d,])(?:\.\d*)?|[1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d*)?|[.,]\d+/.source;
-const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc} ?)?(${NUMBER})(e[-+]?\\d+)?(?![\\d.,]*\\d)(.*)$`, 'iu');
-// The one number that was typed. What stands with it may only be its own unit, or the thing the question counts. NaN for
-// anything else ("20 metres" where the lesson asks for cubic metres, "3 or 4", "1/2"): then the box asks again, since to take
-// the first number there would mark an answer nobody gave.
+// A number as it is typed: "2.5", "-3", "1,000", "1 000", "3 × 10^5". One comma and no point is a decimal point ("2,5"), as
+// many phones type it, unless exactly three digits follow it ("1,000", but not "0,125"): then, as wherever there is more than
+// one, commas group thousands.
+const NUMBER = /[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?![\d,])(?:\.\d*)?|[1-9]\d{0,2}(?:[ \u00a0\u202f’']\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d*)?|[.,]\d+/.source;
+const ONE = new RegExp(`^(?:(?:\\p{L} ?)?[=≈~] ?)?(\\p{Sc} ?)?([-+] ?)?(\\p{Sc} ?)?(${NUMBER})(?:(e[-+]?\\d+)| ?[×x*·] ?10\\^([-+]?\\d+))?(?![\\d.,]*\\d)(.*)$`, 'iu');
+// The one number that was typed. NaN where there is more than that, or none ("3 or 4", "1/2"), or where it comes with another
+// unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
+// to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing.
 export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = String(text).trim().replace(/−/g, '-').replace(/[\s.,;:!?]+$/, '');
-  const [, before, sign, money, digits, power = '', after] = typed.match(ONE) ?? [];
+  const typed = raised(String(text).trim().replace(/[−–]/g, '-')).replace(/[\s.,;:!?]+$/, '');
+  const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
   const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
-  const plainly = digits.replace(/[ \u00a0\u202f]/g, '').replace(/,/g, grouped ? '' : '.');
-  const thing = after.trim();
-  const coin = (before ?? money ?? '').trim();
-  if (coin && (thing || !priced(coin, `${unit} ${question}`))) return NaN;
-  const said = `${digits.replace(/\D/g, '')} ${thing}`;
-  const counted = () => countOnly(said, question) !== said || (/^[%°\p{Sc}]$/u.test(unitOf(thing)) && priced(unitOf(thing), question));
-  const own = !thing || (unit ? sameUnit(thing, unit) : counted());
-  return own ? Number(`${sign?.trim() ?? ''}${plainly}${power}`) : NaN;
+  const plainly = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
+  const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
+  const due = unit ? unitOf(unit) : askedIn(question);
+  for (const thing of things) {
+    const own = unitOf(thing);
+    if (own === null ? /\d/.test(thing) : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
+  }
+  return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
 }
-// Whether a text speaks of the thing a sign stands for.
-const SIGNS = { $: 'dollar', '€': 'euro', '£': 'pound', '%': 'percent', '°': 'degree' };
-const priced = (sign, words) => words.includes(sign) || (SIGNS[sign] !== undefined && words.toLowerCase().replace('per cent', 'percent').includes(SIGNS[sign]));
-// Whether two units are one, however they are written: "cubic metres", "m^3" and "m³", "km per hour" and "km/h".
-const UNITS = { metre: 'm', meter: 'm', gram: 'g', gramme: 'g', litre: 'L', liter: 'L', l: 'L', second: 's', sec: 's', minute: 'min', hour: 'h', hr: 'h', newton: 'N', joule: 'J', watt: 'W', volt: 'V', amp: 'A', ampere: 'A', ohm: 'Ω', hertz: 'Hz', pascal: 'Pa', mole: 'mol', degree: '°', percent: '%', dollar: '$', euro: '€', pound: '£' };
-const SIZES = { kilo: 'k', centi: 'c', milli: 'm', micro: 'μ', nano: 'n', mega: 'M' };
-const RAISED = { '²': '2', '³': '3', '⁻': '-', '¹': '1' };
+// The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
+export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
+
+// The units the page knows, by name and by sign, each by the one sign it is compared by: "cubic metres", "m^3" and "m³" are
+// one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)
+const [NAMED, SIGNED] = [new Map(), new Map()];
+{
+  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt' };
+  const sizes = { '': '', k: 'kilo', c: 'centi', d: 'deci', m: 'milli', μ: 'micro', n: 'nano', p: 'pico', M: 'mega', G: 'giga', T: 'tera' };
+  for (const [sign, names] of Object.entries(sized)) {
+    for (const [size, prefix] of Object.entries(sizes)) {
+      if (sign === 'B' && !'kMGT'.includes(size)) continue; // no thousandth of a byte
+      SIGNED.set(size + sign, size + sign);
+      for (const name of names.split(' ')) NAMED.set(prefix + name, size + sign);
+    }
+  }
+  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', 'mi/h': 'mph', 'km/h': 'kmh kph' };
+  for (const [sign, names] of Object.entries(others)) {
+    SIGNED.set(sign, sign);
+    for (const name of names.split(' ')) NAMED.set(name, sign);
+  }
+  for (const sign of ['£', '¥']) SIGNED.set(sign, sign);
+}
+SIGNED.set('C', '°C').set('F', '°F');
+// Typed in other capitals a sign is still itself, "KG", "ml" or "hz", where it is not another's: mW is not MW.
+const LOOSE = new Map([...SIGNED].reverse().map(([sign, own]) => [sign.toLowerCase(), own]));
+const UP = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9, '⁻': '-', '⁺': '+' };
+const raised = (t) => t.replace(/[⁰¹²³⁴-⁹⁺⁻]+/gu, (all) => `^${[...all].map((c) => UP[c]).join('')}`);
+const wordSign = (w) => SIGNED.get(w) ?? NAMED.get(w.toLowerCase()) ?? (w.length > 2 && /s$/i.test(w) ? NAMED.get(w.slice(0, -1).toLowerCase()) ?? SIGNED.get(w.slice(0, -1)) ?? LOOSE.get(w.slice(0, -1).toLowerCase()) : undefined) ?? LOOSE.get(w.toLowerCase());
+// A unit in that one form, or null where the text is not all units the page knows.
 function unitOf(text) {
-  const word = (w) => {
-    const one = w.toLowerCase().replace(/(?<=\p{L}{2})s$/u, '');
-    if (one === 'kilo') return 'kg';
-    const [, size, rest = one] = one.match(/^(kilo|centi|milli|micro|nano|mega)(\p{L}+)$/u) ?? [];
-    if (Object.hasOwn(UNITS, rest)) return (size ? SIZES[size] : '') + UNITS[rest];
-    return w.length > 3 ? one : w; // a sign keeps its capitals: mW is not MW
-  };
-  return text
-    .replace(/[²³⁻¹]/g, (c) => RAISED[c])
-    .replace(/µ/g, 'μ')
-    .replace(/[`{}^\\]|\$(?=.*\$)|(?<=[^$]\$?.*)\$$/g, '')
+  const t = raised(text)
+    .replace(/\$([^$]*)\$/g, '$1')
+    .replace(/\\(?:text|mathrm|mathsf|operatorname)\b/g, '')
+    .replace(/\^?\{?\\circ\}?|º/g, '°')
+    .replace(/\\mu\b|µ/g, 'μ')
+    .replace(/\\Omega\b/g, 'Ω')
+    .replace(/\\cdot\b|[·⋅*]/g, ' ')
+    .replace(/[`{}\\^]/g, '')
     .replace(/per cent/gi, 'percent')
-    .replace(/\b(cubic|square) (\p{L}+)/giu, (_, how, w) => `${w}${how.toLowerCase() === 'cubic' ? 3 : 2}`)
-    .replace(/ (squared|cubed)\b/gi, (_, how) => (how.toLowerCase() === 'cubed' ? 3 : 2))
-    .replace(/ per /gi, '/')
-    .replace(/\p{L}+/gu, word)
-    .replace(/[\s·⋅*.]/g, '');
+    .replace(/\b(cubic|cu|square|sq)\.? (\p{L}+)/giu, (_, how, w) => `${w}${/^c/i.test(how) ? 3 : 2}`)
+    .replace(/ (squared|cubed)\b/gi, (_, how) => (/^c/i.test(how) ? 3 : 2))
+    .replace(/ (?:per|an?) | ?\/ ?/gi, '/')
+    .replace(/^m ?s(?=-\d$)/, 'm s') // "ms⁻¹" after a number is a speed
+    .replace(/ (\p{L}+)-(\d)$/u, (_, w, n) => `/${w}${n === '1' ? '' : n}`)
+    .trim();
+  if (!t) return null;
+  let known = true;
+  const signs = t.replace(/[\p{L}μΩ]+(?=\d?(?:[\s/.]|$))|[^\s/\d.]+/gu, (w) => wordSign(w.replace(/^°(?=\p{L})/u, '')) ?? ((known = false), w));
+  if (!known || !/^[^\s\d/]+\d?(?:[ /]+[^\s\d/]+\d?)*$/u.test(signs)) return null;
+  return signs.replace(/° ?°/g, '°').replace(/ +/g, '·');
 }
-const sameUnit = (a, b) => unitOf(a) === unitOf(b);
+// The unit a question asks for, by its words after "how many" or "in": the longest run of them that is one. Null for none.
+function askedIn(question) {
+  let found = null;
+  for (const { index, 0: lead } of question.matchAll(/\b(?:how many|in) /gi)) {
+    const words = question.slice(index + lead.length).split(/\s+/).slice(0, 4).map((w) => w.replace(/[?.,;:!)]+$/, ''));
+    if (/^(?:an?|the|in)$/i.test(words[0])) continue;
+    for (let n = words.length; n > 0; n--) {
+      const unit = unitOf(words.slice(0, n).join(' '));
+      if (unit === null) continue;
+      found = unit;
+      break;
+    }
+  }
+  return found;
+}
 // Asked "How many rounds does it take?", an answer of "20 rounds" is the 20 the lesson wants: the count without the word it
 // counts, where the question has that word, and not only as a number of them given in it ("How many hours are 120 minutes?").
 // Else what was typed, as it is.
 export function countOnly(typed, question) {
   const [, count, thing] = String(typed).trim().match(/^([\d.,]*\d) ?(\p{L}[\p{L} -]*?)[.!]?$/u) ?? [];
   if (!thing) return typed;
-  const words = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-  // Metres are not what "How many cubic metres?" counts, nor "How many metres per second?".
-  const counts = (noun) => words(question).split(words(noun)).some((before, k, all) => k < all.length - 1 && !/(?:\p{N}| cubic| square)$/u.test(before) && !/^(?:per|squared|cubed) /.test(all[k + 1]));
+  const words = (t) => ` ${raised(t).toLowerCase().replace(/ ?[/^] ?/g, ' per ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  // Metres are not what "How many cubic metres?" counts, nor "How many metres per second?". (Seats are, in seats per row.)
+  const part = unitOf(thing) !== null;
+  const counts = (noun) => words(question).split(words(noun)).some((before, k, all) => k < all.length - 1 && !/\p{N}$/u.test(before) && !(part && (/ (?:cubic|cu|square|sq)$/.test(before) || /^(?:per|squared|cubed) /.test(all[k + 1]))));
   // One of a thing is written without its s: "1 box" for "How many boxes?".
   return [thing, ...(count === '1' ? [`${thing}s`, `${thing}es`] : [])].some(counts) ? count : typed;
 }

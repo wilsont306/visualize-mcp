@@ -686,7 +686,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .doodle .dashed .line { stroke-dasharray: var(--ds-s2) var(--ds-s1); }
 .doodle .fill.solid { fill: var(--ink); }
 /* The paper under a shape that stands on solid ink, 3px round it (doodle.js). */
-.doodle .patch { fill: var(--ds-surface); stroke: var(--ds-surface); stroke-width: calc(var(--ds-stroke) * 1px + 6px); stroke-linecap: round; stroke-linejoin: round; }
+.doodle .patch { fill: var(--ds-surface); stroke: var(--ds-surface); stroke-width: var(--ds-s2); stroke-linecap: round; stroke-linejoin: round; }
 .doodle .patch.open { fill: none; }
 .doodle .hatch-line { stroke: var(--graphite); stroke-width: var(--ds-line); opacity: .7; }
 .doodle :is(.line, .fill) { transition: opacity var(--ds-dur-1) var(--ds-ease), stroke var(--ds-dur-1) var(--ds-ease), fill var(--ds-dur-1) var(--ds-ease); }
@@ -988,6 +988,7 @@ tbody th { font-weight: var(--ds-strong); }
 .rig-lines path:first-child { stroke: var(--ds-fill); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
 .rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text-2); stroke: var(--ds-fill); }
 .rig-name { position: absolute; top: 0; left: 0; white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
+.rig-name.shaded { border-radius: var(--ds-r-sm); background: var(--shade); outline: var(--ds-s1) solid var(--shade); }
 .rig-name.dim { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }

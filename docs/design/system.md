@@ -434,8 +434,9 @@ Five kinds. One state set for all of them.
   and looks chosen only while it is the one picked again, until it is checked.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
-  on a missed practice problem, "Change your answer first". A number box that holds anything but one number, with its own
-  unit or none, says "Type just one number": it takes no first number out of a text, and it is no try.
+  on a missed practice problem, "Change your answer first". A number box takes no first number out of a text: with more
+  than one in it, or none, it says "Type just one number", and with another unit than the one asked for "Type just the
+  number". That is no try.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
@@ -797,6 +798,7 @@ stands higher in the picture than the level it has.
   may add about a quarter.
 - A label stands in its own shape where its words fit, with no line, and hatching stops behind it: the number in a tree's
   circle, the name in a box. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
+- A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
   be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
   where the middle is not its alone: a house drawn round its rooms, circles that overlap.
@@ -843,7 +845,7 @@ stands higher in the picture than the level it has.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one.
 - A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
-  colour, else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
+  colour (on wood and blue the white has a faint dark shade behind it, for the faces the light falls on), else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
   that. The line has 1px of the ground's colour on both sides, so it can be followed over other parts, and ends in a 6px
   dot on its own part. It goes with the part as the model turns and plays, and keeps its place by it: it goes to another
   only where it has no room left, or one that is much better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another

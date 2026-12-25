@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, holdsOne, countOnly, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -26,21 +26,33 @@ test('a number reads a comma as the decimal point only where it cannot group tho
     '1e3': 1000,
   };
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed), value, typed);
-  for (const typed of ['none', '', '-', '3 or 4', '1/2', '2-3', '1,2,3', '1.2.3', '12 3', '20 metres', '$5']) assert.ok(Number.isNaN(readNumber(typed)), `${typed} is not one number`);
+  for (const typed of ['none', '', '-', '3 or 4', '1/2', '2-3', '5 × 4', '1,2,3', '1.2.3', '12 3']) assert.ok(Number.isNaN(readNumber(typed)), `${typed} is not one number`);
+  assert.deepEqual(['–5', '1’000', '3 × 10^5', '3×10⁻²'].map((typed) => readNumber(typed)), [-5, 1000, 3e5, 0.03]);
+  assert.deepEqual(['20 metres', 'about 20', '3 or 4', 'twenty'].map(holdsOne), [true, true, false, false]);
 });
 
-test('a number may have its own unit with it, however that is written, or the thing the question counts, and no other', () => {
-  const same = [
-    ['20 cubic metres', { unit: 'm³' }], ['20 m^3', { unit: 'm³' }], ['20m3', { unit: 'cubic metres' }], ['20 meters cubed', { unit: 'm³' }], ['20 kilometres per hour', { unit: 'km/h' }], ['20 m/s²', { unit: 'm/s^2' }],
-    ['20 comparisons', { unit: 'comparisons' }], ['20 kilos', { unit: 'kg' }], ['$20', { unit: 'dollars' }], ['20%', { unit: 'percent' }], ['20 percent', { question: 'What is it in %?' }],
-    ['20 rounds', { question: 'How many rounds does it take?' }], ['20 cubic metres', { question: 'How many cubic metres does it hold?' }],
-  ];
-  for (const [typed, of] of same) assert.equal(readNumber(typed, of), 20, `${typed}, ${JSON.stringify(of)}`);
-  const other = [
-    ['20 metres', { unit: 'm³' }], ['20 metres', { unit: 'cubic metres' }], ['20 square metres', { unit: 'm³' }], ['20 metres', { unit: 'm/s' }], ['20 MW', { unit: 'mW' }], ['20 g', { unit: 'kg' }],
-    ['20 metres', { question: 'How many cubic metres does it hold?' }], ['20 metres', { question: 'How many metres per second is that?' }], ['20 metres', { unit: 'cm', question: 'How many metres?' }],
-  ];
-  for (const [typed, of] of other) assert.ok(Number.isNaN(readNumber(typed, of)), `${typed}, ${JSON.stringify(of)}`);
+test('a number may have its unit with it, however that is written, or words that are no unit, but not another unit', () => {
+  const same = {
+    'm³': '20 cubic metres|20 m^3|20m3|20 meters cubed', 'cubic metres': '20 m³', 'km/h': '20 kph|20 kmh|20 km/hr|20 kilometres per hour|20 kilometres an hour', 'miles per hour': '20 mph', 'm/s²': '20 m/s^2|20 m s⁻²', 'm/s': '20 ms⁻¹|20 m s-1',
+    mL: '20 ml|20 millilitres', '°C': '20 C|20 degrees|20 degrees Celsius|20 ºC', kg: '20 KG|20 kgs|20 kilos', feet: '20 ft|20 foot', inches: '20 in', pounds: '20 lb|£20|20 pounds', MB: '20 mb|20 megabytes', Hz: '20 hz', 'cm²': '20 sq cm|20 square centimetres',
+    dollars: '$20|20$|20 dollars', '%': '20%|20 per cent', comparisons: '20 comparisons|20 comparison|20 of them', boxes: '20 box', '$\\text{m}^3$': '20 m³', '$^\\circ$C': '20 °C', '$\\mu$m': '20 μm',
+  };
+  for (const [unit, all] of Object.entries(same)) for (const typed of all.split('|')) assert.equal(readNumber(typed, { unit }), 20, `${typed} for ${unit}`);
+  const other = { 'm³': '20 metres|20 m|20 square metres|20 m²|20 cm³', 'cubic metres': '20 metres', 'm/s': '20 m|20 km/h', mW: '20 MW', kg: '20 g' };
+  for (const [unit, all] of Object.entries(other)) for (const typed of all.split('|')) assert.ok(Number.isNaN(readNumber(typed, { unit })), `${typed} for ${unit}`);
+  // With no unit of the lesson's own, the one the question asks for.
+  for (const [question, right, wrong] of [
+    ['How many cubic metres does it hold?', '20 m³', '20 metres'], ['How many centimetres long is it?', '20 cm', '20 m'], ['How fast is it, in m/s?', '20 m/s', '20 m'], ['What is the area in m^2?', '20 m²', '20 m'], ['How many hours are 120 minutes?', '20 h', '20 minutes'],
+    ['How many metres per second is that?', '20 m/s', '20 metres'], ['How many rounds does it take?', '20 rounds', null], ['How many seats per row?', '20 seats', null], ['What is 4 times 5?', '20 cm', null],
+  ]) {
+    assert.equal(readNumber(right, { question }), 20, `${right}: ${question}`);
+    if (wrong) assert.ok(Number.isNaN(readNumber(wrong, { question })), `${wrong}: ${question}`);
+  }
+});
+
+test('a count typed as words has the thing the question counts with it: seats in seats per row, but not metres in metres per second', () => {
+  for (const [typed, question] of [['8 seats', 'How many seats per row are there?'], ['8 beats', 'How many beats per minute?'], ['8 tiles', 'How many square tiles?']]) assert.equal(countOnly(typed, question), '8', question);
+  for (const [typed, question] of [['8 metres', 'How many cubic metres?'], ['8 metres', 'How many metres per second?'], ['8 m', 'How fast is it, in m/s?']]) assert.equal(countOnly(typed, question), typed, question);
 });
 
 test('curly quotes count as straight ones where the answer has straight ones, or none', () => {

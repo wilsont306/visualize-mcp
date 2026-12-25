@@ -4,7 +4,7 @@
 // there is no room for, by their colour. Where the device can't draw 3D (no WebGL), the poses' captions show as a numbered
 // list instead. THREE is the inlined three.js (a classic script before this one).
 import { poseAt, duration, filled, partOrder } from '../engines/rig.js';
-import { TONES, ON_TONES, EDGES, LIGHTS } from './palette.js';
+import { TONES, ON_TONES, SHADE, SHADED, EDGES, LIGHTS } from './palette.js';
 import { look, place, kinds } from './rignames.js';
 
 function el(tag, props = {}, ...children) {
@@ -177,6 +177,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     return { ...p, node: el('span', { className: 'rig-name' }, p.name), line, item: null, inKey: p.many };
   });
   const overlay = el('div', { className: 'rig-names', ariaHidden: 'true' }, layer, ...labels.map((l) => l.node));
+  overlay.style.setProperty('--shade', SHADE);
   stage.append(overlay);
   const solids = b.parts.map((p) => ({ shape: p.shape, size: p.size, mesh: looks.get(p.id).mesh, clear: false }));
   let taken = []; // the corners that say other things
@@ -247,7 +248,9 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
       const { box, line, on } = spot;
       l.node.style.visibility = '';
       l.node.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
-      l.node.style.color = line || solids[on].clear ? '' : ON_TONES[l.tone];
+      const ink = line || solids[on].clear ? '' : ON_TONES[l.tone];
+      l.node.style.color = ink;
+      l.node.classList.toggle('shaded', Boolean(ink) && SHADED.includes(l.tone));
       drawLine(l, line);
     });
   }

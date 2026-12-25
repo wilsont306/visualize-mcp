@@ -593,7 +593,11 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
     return { on, text, number, lines, side, box, leader };
   });
   // The shapes that stand whole in one of solid ink, and all that each stands in.
-  const inInk = new Map(plan.parts.filter((p) => [...p.outer].some((q) => q.solid)).map((p) => [p.id, [...p.outer].map((q) => q.id)]));
+  const inInk = new Map();
+  for (const p of plan.parts) {
+    const inks = [...p.outer].filter((q) => shapes.find((s) => s.id === q.id).style === 'filled').sort((a, b) => a.area - b.area);
+    if (inks.length) inInk.set(p.id, { ink: inks[0].id, all: [...p.outer].map((q) => q.id) }); // ink: the nearest round it
+  }
   return { S, share, inInk, compared: work.done, type, labels: set, forms, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
 }
 
@@ -626,6 +630,15 @@ export function fitDrawings() {
 export function shapeOf({ shapes }) {
   const [x0, y0, x1, y1] = extent(shapes.flatMap((s) => outline(s, 1).pts));
   return (x1 - x0) / Math.max(1, y1 - y0);
+}
+
+// The two short lines of an arrow's head, each from its back to the tip.
+function headOf(pts) {
+  const tip = pts.at(-1);
+  let k = pts.length - 2;
+  while (k > 0 && Math.hypot(tip[0] - pts[k][0], tip[1] - pts[k][1]) < 8) k--;
+  const a = Math.atan2(tip[1] - pts[k][1], tip[0] - pts[k][0]);
+  return [-0.45, 0.45].map((turn) => [[tip[0] - Math.cos(a + turn) * 11, tip[1] - Math.sin(a + turn) * 11], tip]);
 }
 
 // The last layout of each diagram, and what it was laid out for: every card of a deck may show the same one.
@@ -669,8 +682,6 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
       const o = forms.get(s.id);
       const g = svgEl('g', { class: `shape ${s.style ?? 'plain'} ${s.kind}`, 'data-shape': s.id });
       const fillable = o.closed && (s.style === 'filled' || s.style === 'shaded' || s.kind === 'region');
-      // On ink it stands on a patch of the paper, a little larger than itself, so that its own ink shows.
-      if (inInk.has(s.id)) g.append(svgEl('path', { d: o.closed ? closedD(o.pts) : d(o.pts), class: o.closed ? 'patch' : 'patch open' }));
       if (fillable) {
         // The hatching stops round the words that stand on it.
         const solid = s.style === 'filled';
@@ -688,22 +699,20 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
         }
       }
       if (s.kind === 'arrow') {
-        const pts = o.pts;
-        const tip = pts.at(-1);
-        let k = pts.length - 2;
-        while (k > 0 && Math.hypot(tip[0] - pts[k][0], tip[1] - pts[k][1]) < 8) k--;
-        const a = Math.atan2(tip[1] - pts[k][1], tip[0] - pts[k][0]);
-        for (const turn of [-0.45, 0.45]) {
-          const back = [tip[0] - Math.cos(a + turn) * 11, tip[1] - Math.sin(a + turn) * 11];
-          g.append(svgEl('path', { d: d(stroke([back, tip], false, rand, 0.4)), class: 'line' }));
-        }
+        for (const side of headOf(o.pts)) g.append(svgEl('path', { d: d(stroke(side, false, rand, 0.4)), class: 'line' }));
       }
       art.append(g);
+      // What stands on this ink has a patch of the paper under it, a little larger than itself, so that its own ink shows. All
+      // the patches come before any of that ink: none is on another shape's.
+      for (const p of block.shapes.filter((p) => inInk.get(p.id)?.ink === s.id)) {
+        const { closed, pts } = forms.get(p.id);
+        for (const line of [pts, ...(p.kind === 'arrow' ? headOf(pts) : [])]) art.append(svgEl('path', { d: closed ? closedD(line) : d(line), class: closed ? 'patch' : 'patch open' }));
+      }
       groups.set(s.id, g);
     };
     let waiting = [...block.shapes];
     while (waiting.length) {
-      const next = waiting.find((s) => !(inInk.get(s.id) ?? []).some((id) => waiting.some((o) => o.id === id)));
+      const next = waiting.find((s) => !(inInk.get(s.id)?.all ?? []).some((id) => waiting.some((o) => o.id === id)));
       drawShape(next);
       waiting = waiting.filter((s) => s !== next);
     }

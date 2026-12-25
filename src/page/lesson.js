@@ -23,7 +23,7 @@ import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, readNumber, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, readNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1489,7 +1489,8 @@ export function start() {
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
       // A number box that holds more or other than one number asks again: that is no try.
       get needs() {
-        return field.value.trim() ? 'Type just one number' : 'Type an answer first';
+        if (!field.value.trim()) return 'Type an answer first';
+        return holdsOne(field.value) ? 'Type just the number' : 'Type just one number';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       grade() {

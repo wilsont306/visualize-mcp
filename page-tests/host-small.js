@@ -414,10 +414,10 @@ test('a number box takes one number, with its own unit or none; anything else is
   const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
   try {
     const why = () => now(frame).locator('.acts').innerText();
-    for (const typed of ['20 metres', '20 or 21', '5 × 4', 'twenty']) {
+    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type just one number'], ['5 × 4', 'Type just one number'], ['twenty', 'Type just one number']]) {
       await now(frame).locator('.answer').fill(typed);
       assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
-      assert.match(await why(), /Type just one number/, typed);
+      assert.ok((await why()).includes(says), typed);
       await now(frame).locator('.answer').press('Enter');
       assert.equal(await now(frame).locator('.band-h').count(), 0, `${typed}: nothing is marked`);
     }
@@ -434,6 +434,7 @@ test('a shape drawn inside one of solid ink shows, in whatever order the lesson 
     type: 'diagram', id: 'cell', title: 'A cell', view: [200, 120],
     shapes: [
       { kind: 'circle', id: 'ring', at: [60, 60], r: 14 }, { kind: 'circle', id: 'seed', at: [150, 60], r: 12, style: 'filled' }, { kind: 'path', id: 'thread', points: [[90, 30], [120, 90]] },
+      { kind: 'path', id: 'string', points: [[40, 60], [80, 60]] }, { kind: 'arrow', id: 'way', points: [[60, 90], [95, 90]] },
       { kind: 'ellipse', id: 'body', at: [100, 60], r: [95, 55], style: 'filled' },
     ],
     labels: [{ on: 'ring', text: 'ring' }, { on: 'seed', text: 'seed' }, { on: 'thread', text: 'thread' }, { on: 'body', text: 'body' }],
@@ -448,7 +449,14 @@ test('a shape drawn inside one of solid ink shows, in whatever order the lesson 
         if (SHOTS) await tab.screenshot({ path: `${SHOTS}/in-ink-${theme}-${step === 'the drawing' ? 'drawing' : 'question'}.png` });
         // How much of the pixels in each shape's box are paper and how much ink, with the labels away.
         await drawing.evaluate((svg) => svg.querySelectorAll('.label').forEach((l) => (l.style.visibility = 'hidden')));
-        for (const id of ['ring', 'seed', 'thread']) {
+        // The line that runs through the ring is whole, though the ring comes with its patch, and so is the arrow's head: no
+        // patch lies on another shape's ink, and one is under each line of the head.
+        const under = await drawing.evaluate((svg) => {
+          const all = [...svg.querySelectorAll('.patch, [data-shape]')].map((e) => (e.matches('.patch') ? 'patch' : e.dataset.shape));
+          return all;
+        });
+        assert.deepEqual([under[0], under.filter((e) => e === 'patch').length, under.lastIndexOf('patch')], ['body', 7, 7], under.join(' '));
+        for (const id of ['ring', 'seed', 'thread', 'string']) {
           const [paper, ink] = await shares(tab, drawing.locator(`[data-shape="${id}"] .line`).first(), theme);
           assert.ok(paper > 0.08 && ink > 0.08, `${theme}, ${step}: ${id} is ${Math.round(paper * 100)}% paper and ${Math.round(ink * 100)}% ink`);
         }

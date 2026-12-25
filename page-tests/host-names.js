@@ -7,7 +7,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, results, openHost, until, now, press, at, goTo, toStep, setWidth, steady, claude, show, quicksortOf, blockOf } from './harness.js';
-import { TONES, ON_TONES } from '../src/page/palette.js';
 
 useHost(['quicksort', 'balisong-y2k']);
 
@@ -438,15 +437,40 @@ test('parts of one kind and colour are one line of the key, and where most parts
   }
 });
 
-test('a name on a part reads on it: 4.5 to 1 on every tone', async () => {
-  const light = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  for (const [tone, ground] of Object.entries(TONES)) {
-    const [a, b] = [light(ground), light(ON_TONES[tone])].sort((p, q) => q - p);
-    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${tone}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
-  }
+test('a white name on a brown or a blue part reads on it, 4.5 to 1 on the brightest face under it, from every side and from above', { timeout: 60000 }, async () => {
+  const parts = ['wood', 'blue', 'ink'].map((tone, k) => ({ id: tone, ...(k ? { parent: 'wood', axis: 'y', at: [0, 0, 0], offset: [0, 0, k === 1 ? 2.1 : -2.1] } : {}), shape: 'box', size: [2.6, 1.6, 2], tone }));
+  const seen = { wood: Infinity, blue: Infinity, ink: Infinity };
+  await lessonIn({ width: 1280, height: 800, lesson: rigLesson(parts) }, async ({ tab, frame }) => {
+    await goTo(frame, 'model');
+    await steady(frame);
+    await now(frame).locator('.rig-canvas').focus();
+    for (let turn = 0; turn < 24; turn++) {
+      const names = now(frame).locator('.rig-name');
+      for (const name of await names.all()) {
+        const [text, on] = await name.evaluate((e) => [e.textContent, e.style.visibility !== 'hidden' && e.style.color !== '']);
+        if (!on) continue; // beside its part, or not there
+        const clip = await name.boundingBox();
+        await name.evaluate((e) => (e.style.webkitTextFillColor = 'transparent'));
+        const shot = (await tab.screenshot({ clip })).toString('base64');
+        await name.evaluate((e) => (e.style.webkitTextFillColor = ''));
+        const brightest = await tab.evaluate(async (data) => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const ctx = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
+          ctx.drawImage(bitmap, 0, 0);
+          const { data: px } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+          const linear = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          const lights = [];
+          for (let i = 0; i < px.length; i += 4) lights.push(0.2126 * linear(px[i]) + 0.7152 * linear(px[i + 1]) + 0.0722 * linear(px[i + 2]));
+          return lights.sort((a, b) => a - b)[Math.floor(lights.length * 0.9)]; // of the faces: the line of an edge may touch a corner of its box
+        }, shot);
+        seen[text] = Math.min(seen[text], 1.05 / (brightest + 0.05));
+      }
+      await tab.keyboard.press(turn % 4 === 3 ? 'ArrowUp' : 'ArrowRight');
+      if (turn % 4 === 3) for (let k = 0; k < 2; k++) await tab.keyboard.press('ArrowRight');
+    }
+  });
+  if (process.env.SAY) console.log(JSON.stringify(seen));
+  for (const [tone, least] of Object.entries(seen)) assert.ok(least >= 4.5 && least < Infinity, `${tone}: ${least.toFixed(2)}`);
 });
 
 test('in a low window a press on “+N” turns a page: the next steps after those that showed, and with a press or two more the last', { timeout: 60000 }, async () => {
