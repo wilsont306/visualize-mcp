@@ -57,7 +57,7 @@ export function story(phone) {
       ['nucleophile', 1.3, 2.4, phone ? by('O', -.08, .32) : by('O', -.3, .02), [[-2.3, .05], [-2, -1.1]]], ['backside', 1.3, 2.4, by('C', -.36, 0), [[-.5, .15], [-.6, .3]], { lit: false }],
       ['pair', 2.4, 4.2, two(L, m.O.clone().addScaledVector(way, RADIUS.O + .4), 0)[+phone], [[-1.1, .22], [-1, -1.14]]], ['leaving', 4.2, 5.9, by('Br', .35, .1), [[2.9, -1], [1, -1.36]]],
       ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [-.5, -1.4]]],
-      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .3, -.2), [[3.2, .8], [2.4, -1.34]]], ['backside', 14.7, END, beside(L, before.H, 0, .2), [[-4.45, -1.3], [-3.6, -.5]], { says: 'Before: S' }], ['bond', 14.7, END, beside(L, after.Me, 0, .32), [[4.03, -.55], [3.6, -.4]], { says: 'After: R' }],
+      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .3, -.2), [[3.2, .8], [2.4, -1.34]]], ['backside', 14.7, END, beside(L, before.H, 0, .2), [[-4.45, -1.3], [-3.6, -1.15]], { says: 'Before: S' }], ['bond', 14.7, END, beside(L, after.Me, 0, .32), [[4.03, -.55], [3.6, -1.05]], { says: 'After: R' }],
     ].filter(([, a, b]) => t >= a && t < b).map(([part, , , at, to, more]) => ({ part, at: at.toArray(), to: to[+phone], lit: true, ...more }));
   };
   const NONE = Object.fromEntries(['balls', 'lines', 'letters', 'shadows', 'bonds', 'electrons', 'way', 'hoop', 'charges', 'arrows'].map((name) => [name, null]));
@@ -71,7 +71,7 @@ export function story(phone) {
       const lit = soft(t, 7.3, 8.3) * (1 - soft(t, 8.9, 9.5)); light.put('bracket', [left, right].map((x, i) => { const it = around(seen(L, x, (top + foot) / 2, .08), [1, 1, Math.max(away, lit, home)], { lit }); if (i && lit) it.p.x += ASIDE; return it; })); light.put('word', [around(word, Math.max(away, phone ? home : soft(t, 8.9, 9.5)))]);
     },
     // At the end one is back at the whole picture, on a phone a little farther off, so that what is said lies over nothing.
-    view: (t) => ({ ...look(t), whole: soft(t, 13.2, 14.7), ...(phone && { farther: 1.2, aside: [0, -.068] }) }),
+    view: (t) => ({ ...look(t), whole: soft(t, 13.2, 14.7), ...(phone && { farther: 1.13 }) }),
     names: words,
   };
 }

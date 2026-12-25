@@ -21,10 +21,10 @@ const WIDE = {
 };
 // On a phone the hill is steep, and the three stand over each other, each a little further to the right or to the left. In print the line of the hill goes between their letters.
 const PHONE = {
-  ...WIDE, eye: { at: [0, .9, 0], rise: 62 }, bounds: [-4.9, -5.7, 4.9, 4.9],
+  ...WIDE, eye: { at: [0, .9, .74], rise: 62 }, bounds: [-4.9, -5.7, 4.9, 4.9],
   moments: [[-1.17, 1.95, 1.29], [.34, 1.9, -2.07], [.76, 1.7, 2.97]], far: { O: 300, Br: 255 }, own: 145,
   hill: { from: -3.6, to: 3.6, foot: 4.36, start: 1.47, end: 3.42, top: -1.02, mid: .48, wide: 1 }, energy: { at: [-1.9, 3.1], size: .53, up: -3.06 },
-  bracket: { left: -2.11, right: 2.87, top: -3.42, foot: -.84, dagger: [3.11, -3.24] },
+  bracket: { left: -2.11, right: 2.87, top: -4.07, foot: -1.49, dagger: [3.11, -3.89] },
 };
 export const plan = (phone) => (phone ? PHONE : WIDE);
 
