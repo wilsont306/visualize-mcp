@@ -106,6 +106,8 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 
 `node site/tools/lessons.mjs <folder>` takes in new lessons and runs `vendor.mjs` itself. The folder holds `cell/lesson.html`, `sort/lesson.html`, `sn2/lesson.html`, `area/lesson.html` and `motor/lesson.html`: the files that `teach` writes on one's own computer, all five made with one version. The tool looks for words and parts of the lesson page, so a change to the page can stop it; it then says what it did not find. The five on the website are from an older page. Made again with this one, each says about 20 minutes where it says 6 to 8 now, because the page counts more; the headline there says "in a few minutes".
 
+The website isn't ready for lessons with this page. With all five made again, 11 of the 76 checks in `check.mjs` fail. Some look for parts the page no longer has, such as Ask on the step or "The whole lesson" in sight. Others may be real faults: in a low window **How sure?** stays below the edge. So first bring `site/lessons/show.js` and `check.mjs` to this page. Until then leave the lessons there as they are.
+
 ## Never tried
 
 - **Claude itself, with this version**: on the web, in Claude Desktop, on a phone. So nobody has seen yet whether a lesson opens beside the chat, whether Claude sees the photos that `find_photos` hands it, how Python and the camera do there, or how long Claude keeps an older list of tools or an older page.
