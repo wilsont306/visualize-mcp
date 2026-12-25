@@ -241,7 +241,7 @@ test('with no chat, what goes with a question names its options and never its an
   // What a question shows goes along, without a name the page still hides.
   const eye = { title: 'An eye', labels: [{ on: 'a', text: 'lens' }, { on: 'b', text: 'retina' }] };
   assert.equal(offered({ kind: 'text', highlight: ['b'], hide: ['b'] }, eye), 'It shows a drawing, “An eye”, with these parts: “lens”, one marked “?”. Lit up: one marked “?”.');
-  assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo: “White cubes” I can choose from: “Ice”, “Salt”.');
+  assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo: “White cubes”. I can choose from: “Ice”, “Salt”.');
 });
 
 test('a chat that takes no messages offers the text to copy, as before, and opens nothing', { timeout: 25000 }, async () => {

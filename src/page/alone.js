@@ -28,7 +28,7 @@ function gist(b) {
 }
 // The picture a question shows with its words, in short, or null. A name the page still hides is not told here either.
 function pictured(q, drawing) {
-  if (q.image) return `It shows a photo: ${quoted(clip(q.image.alt, 200))}`;
+  if (q.image) return `It shows a photo: ${quoted(clip(q.image.alt, 200))}.`;
   if (!drawing) return null;
   const names = (ids) => (drawing.labels ?? []).filter((l) => ids(l.on)).map((l) => (q.hide?.includes(l.on) ? 'one marked “?”' : quoted(l.text)));
   const [all, lit] = [names(() => true), names((id) => q.highlight?.includes(id))];
