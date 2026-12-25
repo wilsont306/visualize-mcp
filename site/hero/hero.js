@@ -5,6 +5,10 @@ const box = document.querySelector('.hero-card'), row = document.querySelector('
 /* ---- The question of the chosen subject, above the box ---- */
 const ask = (words) => { if (question.textContent === words) return; question.textContent = words; question.animate({ opacity: [0, 1] }, { duration: 320, easing: 'ease-out' }); };
 
+/* ---- What is drawn at the sides of the box (hero.css, “The margins”) goes with the chosen subject. Once there is time the others come too ---- */
+let drawn = false;
+const ahead = () => { if (drawn) return; drawn = true; for (const { dataset } of tabs) for (const part of matchMedia('(max-width: 1180px)').matches ? ['foot'] : ['left', 'right']) new Image().src = new URL(`margins/${dataset.subject}-${part}.svg`, import.meta.url); };
+
 /* ---- One frame for each subject, with its page, and in the open one the 3D at the right of the line. There is only ever one of those: it is made when its subject is asked for, and gone when another one is ---- */
 let chosen = 'biology', live = null, lost = false, seen = false, times = 0;   // `lost`: the 3D has not come; then the page of the book stays, and the button of its subject tries again
 const type = () => Promise.race([document.fonts.ready, new Promise((go) => setTimeout(go, 3000))]);   // the names are measured in the page's own type; but no longer than this does the 3D wait for it
@@ -18,7 +22,7 @@ async function show(subject, at) {
     live = picture(box.querySelector(`[data-of=${subject}]`), scene, { calm, phone: small.matches, at }); run(); await live.ready;
   } catch (error) { if (time === times) { live?.off(); live = null; lost = true; box.querySelector('.hero-stage')?.remove(); } console.error(error); }
   if (time !== times || lost) return;
-  page.dataset.ready = subject; for (const one of box.querySelectorAll('.book img')) one.loading = 'eager';   // now there is time for the other subjects' pages, so that each is there at once when one asks for it
+  page.dataset.ready = subject; for (const one of box.querySelectorAll('.book img')) one.loading = 'eager'; ahead();   // now there is time for the other subjects' pages and drawings, so that each is there at once when one asks for it
 }
 for (const tab of tabs) tab.addEventListener('click', () => { if (tab.dataset.subject === chosen && !lost) return; show(tab.dataset.subject); ask(tab.dataset.asks); });
 const fit = () => live?.resize(), sharpen = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); sharpen(); }, { once: true });   // `sharpen`: the browser's zoom, or another screen, gives a pixel more dots or fewer
