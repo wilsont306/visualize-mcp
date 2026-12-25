@@ -96,8 +96,8 @@ const OUT = 2.08;                       // how far above and below the shaft the
 export const cable = ({ battery, ends }, end) => {
   const w = end * OUT, to = battery ?? ends, down = end < 0 ? CELL.top - CELL.nub : CELL.foot, line = round([[[0, end * SPRING[1]], [0, w]], [[0, w], [to, w]], ...(battery ? [[[to, w], [to, down]]] : [])], .24, true); return end < 0 ? line.reverse() : line;
 };
-// Where the arrow head on it is, that says which way the current goes
-export const sign = ({ battery }, end) => { const u = battery ? battery * .62 : 1.5; return [[u - end * .17, end * OUT], [u + end * .17, end * OUT]]; };
+// The arrow head on it, that says which way the current goes: where its middle is, from where to where it goes (`line`), and how high it lies
+export const sign = (L, end) => { const at = [L.battery ? L.battery * .62 : 1.5, end * OUT], off = ({ p }) => Math.abs(p[0] - at[0]); return { at, line: [-end, end].map((s) => [at[0] + s * .17, at[1]]), h: outside(L, end).reduce((a, b) => (off(b) < off(a) ? b : a)).h + .03 }; };
 // How far the middle of a printed sign is above the line it is written on, in parts of its size
 export const rise = (sign) => ('+−'.includes(sign) ? .232 : .345);
 export const cell = (wide = CELL.r, from = CELL.top, to = CELL.foot) => ({ outer: round(box(-wide, from, wide, to), .08), holes: [] });
@@ -114,9 +114,9 @@ export const strand = (L, loop, by = 0) => turn(loop).map(({ p, h }) => { const 
 export const link = (side) => lead(side).map((p, i, l) => ({ p, h: mix(UP.lead, UP.coil + .02, i / (l.length - 1)) }));
 // The two edges of a turn, as the reader sees them: from where to where each piece of EDGES goes, first on one side, then on the other
 export const edges = (L, line) => { const at = line.map((p) => V(...p)), out = at.map((p, i) => at[Math.min(at.length - 1, i + 1)].clone().sub(at[Math.max(0, i - 1)]).cross(sight(L, p)).setLength(WIRE)); return [1, -1].flatMap((s) => EDGES.map((i) => [i, i + 1].map((k) => at[k].clone().addScaledVector(out[k], s)))); };
-// The way of the current outside: from the spring of the brush above (-1) or below (1) to the battery, in even steps: [u, v] and how high. Its points, the arrow on it, the spring and the brush are the things of the player `outside`, and `begins` says at which number those of either way begin.
+// The way of the current outside: from the spring of the brush above (-1) or below (1) to the battery, in even steps: [u, v] and how high. Its points, the spring and the brush are the things of the player `outside`, and `begins` says at which number those of either way begin. The arrow heads on both are the player `heads`, as they go when no current flows.
 const EVERY = .06; export const outside = (L, end) => { const line = cable(L, end), path = even(end < 0 ? line.toReversed() : line, EVERY, false), far = (path.length - 1) * EVERY; return path.map((p, i) => ({ p, h: mix(UP.cable, L.battery ? .24 : .34, Math.max(0, (i * EVERY - 1) / (far - 1))) })); };
-export const begins = (L, end) => (end < 0 ? 0 : outside(L, -1).length + 3);
+export const begins = (L, end) => (end < 0 ? 0 : outside(L, -1).length + 2);
 // Something cut at these `points` of the plan, so high up: where it is when they have gone `to` other ones. That is a matrix, the one that comes closest: seen from the reader's place what turns about the shaft goes a little askew in the scene.
 export function carried(L, points, h) {
   const at = (p) => { const [x, , z] = place(L, p, h); return [x, z]; }, middle = (l) => [0, 1].map((k) => l.reduce((s, p) => s + p[k], 0) / l.length), from = points.map(at), c = middle(from), off = from.map(([x, z]) => [x - c[0], z - c[1]]), sum = (f) => off.reduce((s, p, i) => s + f(p, i), 0), xx = sum(([x]) => x * x), xz = sum(([x, z]) => x * z), zz = sum(([, z]) => z * z), whole = xx * zz - xz * xz;

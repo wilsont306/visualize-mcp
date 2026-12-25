@@ -166,7 +166,7 @@ for (const phone of [false, true]) {
     let was = current(1);
     for (let t = begins + 0.4; t < last; t += 0.02) {
       const by = turnedBy(t);
-      const { rotor, signs } = shown(t);
+      const { rotor, signs, heads } = shown(t);
       const when = `at ${((by / DEGREE) % 360).toFixed(1)} degrees`;
       for (const side of [1, -1]) {
         const right = turned([side, 0], by)[0] > 0;
@@ -185,6 +185,7 @@ for (const phone of [false, true]) {
           near(way([from, to]).map((v) => v / whole), should.map((v) => (v / Math.hypot(...should)) * share), 0.03, `${when} the arrow of the push`);
         }
       }
+      assert.deepEqual(heads.map(Boolean), [flow(by) > 0.01, flow(by) > 0.01], `${when} the arrow heads on the wires to the battery`);
       if (current(1, by) === -was) [was, swaps] = [-was, swaps + 1];
     }
     assert.equal(swaps, 6, 'in three turns it swaps six times');

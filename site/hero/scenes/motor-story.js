@@ -1,6 +1,6 @@
 // What happens in the motor when it is switched on, step by step: how far the current has come, how the coil is pushed, how far it has turned, and where one looks from. Times are in seconds, angles go with the clock.
 import { TAU, V, between, clamp, mix, smooth } from '../sheets.js';
-import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, shaft, spin, strand, turned } from '../plans/motor.js';
+import { BEND, LEAD, LOOPS, POINTS, ROTOR, SHARE, UP, WIRES, around, arrow, carried, current, edges, flow, half, link, outside, place, plan, push, pushed, shaft, sign, spin, strand, turned } from '../plans/motor.js';
 
 const RAD = TAU / 360, SIDES = [1, -1], soft = (t, a, b) => smooth(a, b, t);
 
@@ -37,7 +37,7 @@ export function story(phone) {
   const halves = SIDES.map((side) => rigid(half(side).outer, UP.ring)), axle = rigid(shaft().outer, UP.shaft), arcs = SIDES.map((side) => { const [r, from, to] = spin(side); return rigid(around(r, from, to, .1, .3, .3).outer, UP.core); });
   // The end of a wire goes along, but does not turn. The sign on it, a dot or a cross, turns only with the reader when he goes round it: so a cross always looks like a cross to him, and never like a plus. `signs`: where each is, and how large, or null; `round`: how far he has gone
   const wires = WIRES.map(({ side, at }) => { const go = carried(L, square(at, .1), UP.coil); return { side, at, go: (to, k = 1, turn = 0) => (k > .01 ? { m: go(square(to, .1 * k, turn)) } : null) }; }), signs = []; let round = 0; const write = (light) => light.put('signs', signs.map((one, i) => one && wires[i % WIRES.length].go(one.to, one.k, -round)));
-  const links = SIDES.map((side) => link(side).map(({ p, h }) => rigid(square(p, .05), h)));
+  const links = SIDES.map((side) => link(side).map(({ p, h }) => rigid(square(p, .05), h))), heads = [-1, 1].map((end) => { const { at, h } = sign(L, end); return rigid(square(at, .17), h); });
   // The push on a side of the coil. Its arrow begins at the front end of the wires, and where the field ends it stays behind and lets them pass; it points where they are pushed, and is as long as that is strong. `middle`: the place half way along it
   const pushes = SIDES.map((side) => {
     const [from, to] = push(side), out = arrow([from, to], .17, .38, .42).outer, go = carried(L, out, UP.push), r = Math.hypot(...from), rest = Math.atan2(from[1], from[0]), [a, b] = to.map((v, i) => v - from[i]), way = Math.atan2(b, a);
@@ -63,12 +63,13 @@ export function story(phone) {
         things[ROTOR.ring + i] = { ...halves[i](by), lit: enters(side, 'half', .5) }; things[ROTOR.push + i] = pushes[i](by, shown(5.9, 6.6)); things[ROTOR.spin + i] = arcs[i](by, told ? shown(START, START) + (turns ? soft(t, START, START + .8) - 1 : 0) : 1);
         links[i].forEach((piece, k) => { things[ROTOR.lead + i * LEAD + k] = { ...piece(by), lit: enters(side, 'link', k / (LEAD - 1)) }; });
       }
-      wires.forEach(({ side, at, go }, i) => { const to = turned(at, by), way = current(side, by), sign = { to, k: on * (current(side) < 0 ? shown(2.9, 3.2) : shown(3.9, 4.2)) }; things[ROTOR.wire + i] = { ...go(to), lit: lit('turns', side > 0 ? 0 : 1) }; signs[i] = way > 0 ? sign : null; signs[WIRES.length + i] = way < 0 ? sign : null; });
+      wires.forEach(({ side, at, go }, i) => { const to = turned(at, by), way = current(side, by), one = { to, k: on * (current(side) < 0 ? shown(2.9, 3.2) : shown(3.9, 4.2)) }; things[ROTOR.wire + i] = { ...go(to), lit: lit('turns', side > 0 ? 0 : 1) }; signs[i] = way > 0 ? one : null; signs[WIRES.length + i] = way < 0 ? one : null; });
       light.put('rotor', things); write(light);
       const rims = loops.flatMap((row, i) => { const now = row.map(({ loop }) => strand(L, loop, by)); light.put(`turns ${i}`, row.flatMap(({ was }, k) => along(was, now[k], (s) => lit('turns', s)))); return now.map((line) => edges(L, line).map(([a, b]) => between(a, b))); });
       for (let i = 0; i < rims.length; i += SHARE) light.put(`edges ${i / SHARE}`, rims.slice(i, i + SHARE).flat());
-      // Outside, both ways are numbered from the brush: the points of the wire, the arrow on it, the spring and the brush.
-      const [a, b] = points.map((n, i) => Array.from({ length: n }, (_, k) => (i ? lit('wire back', k / (n - 1)) : lit('wire', 1 - k / (n - 1))))); light.put('outside', [...a, lit('wire', .4), lit('spring'), told ? comes(t, 'brush') * first : 0, ...b, lit('wire back', .6), lit('spring back'), lit('brush back')].map((lit) => ({ lit })));
+      // Outside, both ways are numbered from the brush: the points of the wire, the spring and the brush. The arrow head on each comes with the current, and goes with it.
+      const [a, b] = points.map((n, i) => Array.from({ length: n }, (_, k) => (i ? lit('wire back', k / (n - 1)) : lit('wire', 1 - k / (n - 1))))); light.put('outside', [...a, lit('spring'), told ? comes(t, 'brush') * first : 0, ...b, lit('spring back'), lit('brush back')].map((lit) => ({ lit })));
+      light.put('heads', [['wire', .4], ['wire back', .6]].map(([name, s], i) => { const head = heads[i](0, begins ? 1 - soft(t, 0, .3) + comes(t, name, s) / LIT : on); return head && { ...head, lit: lit(name, s) }; }));
       light.mark('field', { lit: begins ? .9 * soft(t, 5.3, 5.6) * (1 - soft(t, 6, 6.5)) : 0 });
     },
     face(light, turn) { if (turn !== round) { round = turn; write(light); } },

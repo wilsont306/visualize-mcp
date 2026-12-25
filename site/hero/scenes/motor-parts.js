@@ -69,8 +69,8 @@ export function* parts(phone) {
     const p = pile(), hold = pile(), h = UP.brush, middle = UP.brush - DEEP.brush / 2, [a, b] = SPRING, round = 26, n = 6 * round;
     for (const { end, out, first } of ways) {
       hold.sheet(on(holder(end), UP.holder), { y: UP.holder, t: DEEP.holder, top: P.cream[1], side: P.cream[0], print: 0xf6ecd0, pen: [P.creamInk, 1, 1.2] });
-      wire(p.one(first + out.length + 1), Array.from({ length: n + 1 }, (_, i) => { const w = i / round * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, pen: [P.goldInk, .5, .6] });
-      p.one(first + out.length + 2); for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * DEEP.brush / 3, t: DEEP.brush / 3 * .9, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
+      wire(p.one(first + out.length), Array.from({ length: n + 1 }, (_, i) => { const w = i / round * TAU; return spot([.115 * Math.sin(w), end * mix(a, b, i / n)], middle + .1 * Math.cos(w)); }), .02, { top: 0xe3a85c, print: 0xedbb74, pen: [P.goldInk, .5, .6] });
+      p.one(first + out.length + 1); for (let i = 0; i < 3; i++) p.sheet(on(brush(end), h), { y: h - i * DEEP.brush / 3, t: DEEP.brush / 3 * .9, top: i ? P.carbon[0] : 0x626d8c, side: i % 2 ? 0x5a6585 : P.carbon[1], print: 0x6f7a97, pen: i ? [INK, .4, 0] : [INK, 1.2, 1.5] });
     }
     yield thing('brush', p, lights); yield thing('holder', hold);
   }
@@ -96,10 +96,10 @@ export function* parts(phone) {
 
   /* The battery, or the two ends of the wires where one belongs */
   {
-    const wires = pile(), body = pile(), x = L.battery;
+    const wires = pile(), heads = pile(), body = pile(), x = L.battery;
     for (const { end, out, first } of ways) {
-      const tip = sign(L, end), middle = (tip[0][0] + tip[1][0]) / 2, off = ({ p: [u] }) => Math.abs(u - middle), y = out.reduce((a, b) => (off(b) < off(a) ? b : a)).h + .03; wires.strip(out.map(({ p, h }) => spot(p, h)), .12, { t: .05, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.05, 1.3], first });
-      wires.one(first + out.length).sheet(on(arrow(tip, 0, .34, .32), y), { y, t: .045, top: 0xf0be78, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.1, 1.4] });
+      const { line, h: y } = sign(L, end); wires.strip(out.map(({ p, h }) => spot(p, h)), .12, { t: .05, top: 0xecb566, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.05, 1.3], first });
+      heads.one(nth(-end)).sheet(on(arrow(line, 0, .34, .32), y), { y, t: .045, top: 0xf0be78, side: P.gold[0], print: P.gold[1], pen: [P.goldInk, 1.1, 1.4] });
     }
     if (x) {
       const n = 7, high = .5, body_ = steps(P.gold[0], P.gold[1], n), cap = steps(0x3f4a68, 0x7f8aa8, n);
@@ -107,6 +107,6 @@ export function* parts(phone) {
       for (let i = 0; i < 3; i++) { const y = .22 + i * .055; body.sheet(on(beside(cell(CELL.nub * [1, .92, .7][i], CELL.top - CELL.nub, CELL.top - .012), x), y), { y, t: .05, top: [0xb7c5e0, 0xcbd7ed, 0xe7edf8][i], print: 0xdbe4f4, pen: [INK, i ? .5 : 1.1, i ? 0 : 1.3] }); }
       print(body, '+', x, (CELL.top + CELL.cap) / 2, .56, high + .02, 0xffffff); print(body, '−', x, CELL.foot - .34, .56, high + .02);
     } else for (const end of [-1, 1]) { const l = cable(L, end), c = end < 0 ? l[0] : l.at(-1), y = .38; body.sheet(on(circle(.21, c, 30), y), { y, t: .34, top: 0xf0be78, side: P.gold[0], print: 0xedbb74, pen: [P.goldInk, 1.2, 1.4] }); print(body, end < 0 ? '+' : '−', ...c, .44, y + .014); }
-    yield thing('cable', wires, lights); yield thing('battery', body);
+    yield thing('cable', wires, lights); yield thing('cable', heads, { player: 'heads' }); yield thing('battery', body);
   }
 }

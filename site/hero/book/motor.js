@@ -22,7 +22,7 @@ export default function page({ spot, u, W, H, phone, letters }) {
   for (const side of [1, -1]) p.line(flat(lead(side)), { wide: 2.4 });
   for (const end of [-1, 1]) {
     const [from, to] = SPRING, n = 9; shape(holder(end), { wide: 1.1 }); p.line(flat([[0, from], ...Array.from({ length: n }, (_, i) => [(i % 2 ? 1 : -1) * .1, mix(from, to, (i + .8) / (n + .6))]), [0, to]].map(([x, y]) => [x, end * y])), { wide: 1.1 }); shape(brush(end), { tone: 4, wide: 1.4 });
-    p.line(flat(cable(L, end)), { wide: 2.4 }); black([arrow(sign(L, end), 0, .24, .2).outer]);
+    p.line(flat(cable(L, end)), { wide: 2.4 }); black([arrow(sign(L, end).line, 0, .24, .2).outer]);
   }
   shape(circle(SLEEVE), { wide: 1 }); for (const side of [1, -1]) shape(half(side), { tone: 3, wide: 1.5 }); shape(shaft(), { tone: 1, wide: 1.4 });
   if (L.battery) { const x = L.battery, { top, foot, cap, nub } = CELL; shape(beside(cell(nub, top - nub, top + .05), x), { tone: 3, wide: 1.3 }); shape(beside(cell(), x), { wide: 1.6 }); shape(beside(cell(CELL.r, top, cap), x), { tone: 1, wide: 1.3 }); write('+', x, (top + cap) / 2, .56); write('−', x, foot - .34, .56); }
