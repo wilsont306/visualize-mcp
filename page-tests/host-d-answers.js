@@ -1,6 +1,6 @@
 // A question and what it says back, measured against docs/design/system.md (section 4: Answer options, How sure, The
 // comment, Ask's list, The review card): every kind of question in every state a student meets, on a phone, in Claude's
-// side panel, in the owner's chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
+// side panel, in a chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
 // pictures show: SHOTS=<a folder> saves a sheet of the states in each look and in greys, the missed question and
 // Ask's list.
 import { test } from 'node:test';
@@ -283,7 +283,7 @@ async function everyState({ frame }, look) {
   await look('options', 'another try', letters({ [struck]: 'B, struck out' }), [HINT]);
   await option(frame, second).click();
   await press(frame); // Check
-  await look('options', 'missed twice', letters({ [answer]: '✓, right rule, Answer', [struck]: 'B, struck out', [second]: '✗, wrong rule' }), [WRONG, HINT, ANSWER]);
+  await look('options', 'missed twice', letters({ [answer]: '✓, right rule, Answer', [struck]: 'B, struck out', [second]: '✗, wrong rule' }), [WRONG, ANSWER]);
   await press(frame); // Next question
   await option(frame, answer).click();
   await checkAs(frame, 'Sure');
@@ -355,7 +355,7 @@ async function everyState({ frame }, look) {
   await beside(frame, 'Need a hint?').click();
   await look('names', 'a hint', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG, HINT]);
   await beside(frame, 'Show answer').click();
-  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Answer: ${part}`), [WRONG, HINT, ANSWER]);
+  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);
@@ -386,7 +386,7 @@ async function everyState({ frame }, look) {
     await look(kind, 'another try', ['field'], [WRONG, HINT]);
     await press(frame);
     await beside(frame, 'Show solution').click();
-    await look(kind, 'the solution', ['field ✗, wrong rule'], [WRONG, HINT, 'Worked solution (help)']);
+    await look(kind, 'the solution', ['field ✗, wrong rule'], [WRONG, 'Worked solution (help)']);
     await press(frame);
     await field.fill(String(problem.answer ?? problem.accept[0]));
     await press(frame);
@@ -532,7 +532,7 @@ test('a missed question like the drawing’s ends by 560px in Claude’s chat; i
   if (SHOTS) await saveSheet('d-answers-miss', shots, 717);
 });
 
-test('a hint, the answer and a worked solution come under what was said before, which stays as it was; the sources come with the answer, on the line of the fold', { timeout: 60000 }, async () => {
+test('a hint, the answer and a worked solution come under what was said of the try, which stays as it was, and the hint goes with the answer; the sources come with the answer, on the line of the fold', { timeout: 60000 }, async () => {
   await lessonIn({}, async ({ frame }) => {
     const card = now(frame);
     // What the comments say, and where each starts in the card.
@@ -544,7 +544,7 @@ test('a hint, the answer and a worked solution come under what was said before, 
         assert.equal(await card.locator('.cites').count(), 0, 'no sources before the answer');
         await beside(frame, name).click();
         const after = await said();
-        assert.deepEqual(after.slice(0, -1), before, `${name}: what was said stays`);
+        assert.deepEqual(after.slice(0, -1), name === 'Need a hint?' ? before : before.slice(0, 1), `${name}: what was said of the try stays, and the hint goes once the answer is there`);
         assert.ok(after.at(-1)[0].startsWith(head), after.at(-1)[0]);
         before = after;
       }
@@ -734,10 +734,10 @@ test('what a press brings up is in sight with the main button, wherever on the s
       await press(frame);
       await pressed('Ask Claude to check it', beside(frame, 'Ask Claude to check it'), ['.tutor', main]);
       await press(frame);
-      // Try again before the chat has fitted the frame to the comment: with the comment gone, there is nothing to bring into
-      // view, and no error (lessonIn).
+      // Try again as soon as it counts as a press of its own: with the comment gone, there is nothing to bring into view, and
+      // no error (lessonIn).
       await option(frame, 0).click();
-      await primary(frame).evaluate((go) => [go, go].forEach((b) => b.click()));
+      await primary(frame).evaluate((go) => { go.click(); return new Promise((done) => setTimeout(() => done(go.click()), 310)); });
       await see('Try again', main);
       await goTo(frame, 'practice');
       await card.locator('.answer').fill('1');

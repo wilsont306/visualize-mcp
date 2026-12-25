@@ -19,9 +19,18 @@ const LETTER = 0.3; // typed
 const EXPLAIN = 105; // two or three sentences in their own words, for the recap
 const DEFAULT_CLIP = 10; // a pro's moment, where the page has yet to hear its length
 
-// Words as a reader counts them. Chinese and Japanese put no spaces between theirs: one is about a character and a half.
-const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu;
-const wordsIn = (text) => (text.match(UNSPACED)?.length ?? 0) * 0.7 + (text.replace(UNSPACED, ' ').match(/[\p{L}\p{N}]\S*/gu)?.length ?? 0);
+// Words as a reader counts them. Some languages put no spaces between theirs: in Chinese and Japanese one is about a
+// character and a half, in Thai, Lao, Khmer and Burmese about four signs.
+const UNSPACED = [
+  [/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu, 0.7],
+  [/[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu, 0.25],
+];
+function wordsIn(text) {
+  if (!/[^\0-\x7f]/.test(text)) return text.match(/[a-zA-Z0-9]\S*/g)?.length ?? 0; // most texts, and much sooner counted
+  let words = 0;
+  for (const [signs, each] of UNSPACED) text = text.replace(signs, () => ((words += each), ' '));
+  return words + (text.match(/[\p{L}\p{N}]\S*/gu)?.length ?? 0);
+}
 // The time to read some texts, any of which may be left out. A list counts as its texts.
 const read = (...texts) => texts.flat(Infinity).reduce((t, x) => t + (x === undefined || x === null ? 0 : wordsIn(String(x))), 0) / PACE;
 const sum = (list, of) => list.reduce((t, x) => t + of(x), 0);
@@ -111,20 +120,26 @@ export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1
 // What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
 // the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
 const TEN = 10;
+// One on the student's own material covers all of it, in its order: two halves would teach it worse than five more minutes.
+export const OWN = 15;
+// One who says they have longer may have it, up to LONGEST: no one takes in more in one go.
+const LONGEST = 25;
 // The least a lesson can be cut to: the opening, a note, a question and the recap take about four minutes.
-const LEAST = 4;
+export const SHORTEST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
-export function timeNote(lesson, { minutes, references } = {}) {
+export function timeNote(lesson, { minutes, references, sources = [] } = {}) {
   const { all, steps } = secondsOf(lesson, references);
   const said = minutesSaid(all);
   const few = isFew(minutes);
-  if (all <= (few ? Math.max(minutes, LEAST) : TEN) * 60 * 1.25) return null; // about as long is near enough
+  const usual = sources.some((s) => !s.url) ? OWN : TEN; // what the student gave has no address
+  const most = few ? Math.max(minutes, SHORTEST) : Math.max(usual, Math.min(minutes ?? 0, LONGEST));
+  if (all <= most * 60 * 1.25) return null; // about as long is near enough
   const longest = lesson.blocks
     .filter(isStep)
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
-  return `It takes about ${said} min, more than the ${few ? `${minutes} they have` : 'ten or so a lesson should take'}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+  return `It takes about ${said} min, more than the ${most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
 }

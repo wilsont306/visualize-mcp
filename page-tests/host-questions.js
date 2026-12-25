@@ -236,15 +236,16 @@ test('a drawing’s parts: the hint names the first one missed, the right ones s
   assert.deepEqual(await card.locator('.label-picks > *').evaluateAll((all) => all.map((r) => r.className)), ['right', 'wrong', 'wrong', 'wrong']);
   await beside(card, 'Need a hint?').click();
   const rows = () => card.locator('.label-picks > *').evaluateAll((all) => all.map((r) => `${r.className} ${r.querySelector('select').value} ${r.querySelector('select').disabled}`));
-  assert.deepEqual(await rows(), ['right beam true', 'right fulcrum true', '  false', '  false']);
+  assert.deepEqual(await rows(), ['right beam true', 'given fulcrum true', '  false', '  false']);
   assert.deepEqual(await comments(card), ['Hint Number 2 is “fulcrum”. It is filled in now.']);
   if (SHOTS) await shoot(tab, frame, 'label-hint');
   await picks.nth(2).selectOption('push');
   await picks.nth(3).selectOption('push');
   await press(frame);
   assert.equal(await label(frame), 'Try again');
+  assert.match((await comments(card))[0], /^Not quite 2 of 3 right: the wrong one is marked\./, 'the one filled in is not the student’s');
   await press(frame);
-  assert.deepEqual(await rows(), ['right beam true', 'right fulcrum true', '  false', 'right push true']);
+  assert.deepEqual(await rows(), ['right beam true', 'given fulcrum true', '  false', 'right push true']);
   assert.deepEqual(await picks.nth(2).locator('option').allTextContents(), ['Choose…', 'load'], 'a name in place is in no other list');
   await picks.nth(2).selectOption('load');
   await press(frame);

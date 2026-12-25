@@ -296,7 +296,7 @@ async function measured(host, { theme, width, style = 'claude' }) {
 }
 
 // The four widths the page is seen at: a phone; Claude's side panel as it opens, and full screen, which wear the three
-// styles in turn; and the owner's chat. columns: the scenes on the sheet that SHOTS saves of each.
+// styles in turn; and a chat. columns: the scenes on the sheet that SHOTS saves of each.
 const PLACES = [
   { name: 'phone', width: 390, columns: [['the opening card', 'a wrong answer'], ['a note, with the Next line', 'practice, after a miss'], ['a hint', 'a flashcard, turned'], ['a question in the run'], ['how-to steps with the 3D model']] },
   { name: 'panel', width: 620, full: true, columns: [['a wrong answer', 'the recap', 'code, with a line opened']] },
@@ -522,7 +522,7 @@ const drawn = (part) =>
   });
 // Section 4: each kind at rest.
 const KINDS = {
-  main: { ground: 'go', words: 'on-go', edge: 'none' },
+  main: { ground: 'go', words: 'on-go', edge: '1px none' },
   secondary: { ground: 'none', words: 'text', edge: '1px control' },
   compact: { ground: 'none', words: 'text-2', edge: '1px control' },
   tool: { ground: 'none', words: 'text-2', edge: 'none' },
@@ -614,7 +614,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     for (const point of [() => tab.mouse.move(0, 0), () => main.hover()]) {
       await point();
       const { ground, words: ink, edge, opacity } = await drawn(main);
-      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: 'none', opacity: '1' }, words);
+      assert.deepEqual({ ground, ink, edge, opacity }, { ground: 'fill', ink: 'text-2', edge: '1px hair', opacity: '1' }, words);
     }
     const why = card.locator('.why-off');
     assert.deepEqual([await signs(main), await why.textContent()], [[], words]);

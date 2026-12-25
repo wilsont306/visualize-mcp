@@ -9,6 +9,7 @@
 // page opened as a file cannot load it). Needs Playwright with its Chromium.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -96,6 +97,7 @@ before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}/`;
   browser = await chromium.launch();
+  await pressApart(browser);
   page = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${m.type()}: ${m.text()}`));
@@ -201,7 +203,8 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
   await primary().click();
   await settled();
-  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution after two misses');
+  await now().getByRole('button', { name: 'Need a hint?' }).click();
+  assert.ok(await now().getByRole('button', { name: 'Show solution' }).isVisible(), 'the solution once the hint was read');
   await now().locator('.code-edit').fill('for n in range(1, 6):\n    print(n ** 2)');
   await primary().click();
   await settled();
@@ -533,7 +536,12 @@ test('the worked solution seen, then the code written again as the card says to:
       await settled(90000, tab);
       assert.match(await now(tab).locator('.band').textContent(), /^Not quite/);
     };
-    const showSolution = () => now(tab).getByRole('button', { name: 'Show solution' }).click();
+    // The solution, once the hint was read, where there is one.
+    const showSolution = async () => {
+      const hint = now(tab).getByRole('button', { name: 'Need a hint?' });
+      if (await hint.count()) await hint.click();
+      await now(tab).getByRole('button', { name: 'Show solution' }).click();
+    };
     await jump(total.id, tab);
     await miss('print(1)');
     await miss('print(2)');
@@ -811,41 +819,21 @@ test('when Python breaks under the code, Check marks nothing, says so, and the n
   }
 });
 
-test('where no worker can be made, Python runs on the page, and a loop that never ends still stops after 5 seconds, even one that catches the stop', { timeout: 180000 }, async () => {
+// On the page itself a lesson's Python could read the student's answers and send messages as theirs.
+test('where no worker can be made there is no Python: nothing of it runs on the page, and the step can be checked in the chat', { timeout: 60000 }, async () => {
   const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  const asked = [];
+  tab.on('request', (r) => /pyodide/.test(r.url()) && asked.push(r.url()));
   try {
     await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
     await tab.goto(`${base}strict/lesson.html`);
     await tab.waitForSelector('html[data-ready]');
-    await jump('squares', tab);
-    const code = now(tab).locator('.code-edit');
-    const runIt = async (src) => {
-      await code.fill(src);
-      await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
-      await settled(90000, tab);
-      return out(tab).textContent();
-    };
-    const stopped = 'Stopped after 5 seconds: the code may loop forever.';
-    assert.equal(await runIt('import js\nprint(js.globalThis.constructor.name)'), 'Window\n', 'on the page');
-    assert.equal(await runIt("for i in range(3):\n    print(i, end=' ')"), '0 1 2 \n', 'a line without its newline shows');
-    // Python's own sys.stdout comes back after the run, and the code's is not flushed: here, with no time limit, that
-    // would never end.
-    const quiet = 'import sys\nclass Quiet:\n    def write(self, s):\n        return len(s)\n    def flush(self):\n        while True:\n            pass\nsys.stdout = Quiet()\nprint(1)';
-    assert.equal(await runIt(quiet), '(it printed nothing)');
-    assert.equal(await runIt('while True:\n    pass'), stopped);
-    // A bare except catches the stop too; the stop comes again at the next line or jump.
-    assert.equal(await runIt('n = 0\nwhile True:\n    try:\n        n += 1\n        n -= 1\n        n += 1\n    except:\n        pass'), stopped);
-    // The usual retry loop, where input() fails every time here. Of all it printed, the first lines are kept, with the
-    // stop just below them.
-    const retry = "while True:\n    try:\n        n = int(input('Number: '))\n        break\n    except:\n        print('Try again')";
-    assert.equal(await runIt(retry), `${'Number: Try again\n'.repeat(20)}…\n\n${stopped}`);
-    // Recursion that calls itself again from its except piles up exceptions, each the context of the next. They are
-    // freed without ending Python.
-    assert.equal(await runIt('def f(n):\n    try:\n        return f(n + 1)\n    except:\n        return f(n + 1)\nf(0)'), stopped);
-    // A loop that never ends, printing all on one line: its first 400 characters show, and none of it is left for the
-    // next run.
-    assert.equal(await runIt('n = 1\nwhile n < 6:\n    print(n * n, end=" ")'), `${'1 '.repeat(200)}…\n\n${stopped}`);
-    assert.equal(await runIt('print(6 * 7)'), '42\n', 'only what this run printed, and the page still runs code');
+    await jump('predict-list', tab);
+    await now(tab).getByText(/can’t run in this app/).waitFor({ state: 'attached', timeout: 10000 }); // folded away, under Details
+    await now(tab).locator('.code-guess').fill('1');
+    await now(tab).getByRole('button', { name: 'Check without running', exact: true }).waitFor();
+    assert.deepEqual(asked, []);
+    assert.equal(await tab.evaluate(() => typeof globalThis.loadPyodide), 'undefined');
   } finally {
     await tab.close();
   }

@@ -99,17 +99,19 @@ export function codeShown(code) {
 
 // Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
 // and what it means, for the errors beginners meet most. text is null for one this does not know.
+const a = (type) => `${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${type}`; // an int, a list
+const A = (type) => a(type).replace('a', 'A');
 const PLAIN = [
   [/^NameError: name '(.+)' is not defined/, (m) => `Python doesn't know the name \`${m[1]}\`. It may be spelt differently above, or used before it is given a value.`],
   [/^UnboundLocalError: .*'(\w+)'/, (m) => `\`${m[1]}\` is changed inside the function, so Python treats it as new there, and it has no value yet at this line.`],
-  [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and a ${m[1]} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
-  [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on a ${m[2]} and a ${m[3]}, which don't go together.`],
-  [/^TypeError: '(\w+)' object is not callable/, (m) => `You used a ${m[1]} as if it were a function, with brackets after it.`],
-  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `A ${m[1]} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
+  [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and ${a(m[1])} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
+  [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on ${a(m[2])} and ${a(m[3])}, which don't go together.`],
+  [/^TypeError: '(\w+)' object is not callable/, (m) => `You used ${a(m[1])} as if it were a function, with brackets after it.`],
+  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `${A(m[1])} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
   [/^TypeError: (\w+)\(\) takes (\d+) positional arguments? but (\d+) (?:was|were) given/, (m) => `${m[1]}() takes ${m[2]} values in its brackets, but got ${m[3]}.`],
   [/^TypeError: (\w+)\(\) missing (\d+) required positional arguments?/, (m) => `${m[1]}() needs ${m[2]} more value${m[2] === '1' ? '' : 's'} in its brackets.`],
   [/^AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => `Something here is None, so it has no .${m[1]}. Often a method like .sort() or .append() changed a list in place and gave back None.`],
-  [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `A ${m[1]} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
+  [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `${A(m[1])} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
   [/^IndexError: (list|string|tuple) index out of range/, (m) => `You asked for a position past the end of the ${m[1]}. Positions start at 0, so the last one is len(...) - 1.`],
   [/^KeyError: (.+)/, (m) => `The dictionary has no key ${m[1]}. Check the spelling, or add the key first.`],
   [/^ZeroDivisionError/, () => 'You divided by zero.'],
@@ -264,7 +266,8 @@ export function diffRows(typed, printed) {
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, own, icon, btn and tool
 // (a button, and an icon as one), ready (a promise while Python loads, or null), reload(failed) (Python didn't load: a
 // promise for loading it again, given the one that failed), next (the primary that moves on), run (code -> { out,
-// error }; it rejects when Python can't load, or with crashed when Python breaks under the code), record(right, detail)
+// error }; it rejects when Python can't load, or with crashed when Python breaks under the code), live() (false once the
+// lesson was started over: what comes then is for nobody), record(right, detail)
 // for the first try, skip({ sent }) when the student skips it, or without Python has Claude check it (sent: whether the
 // chat took the message), post(content, note) (which says so), say, tell, inView(show) and showInTurn(...parts) (see
 // algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
@@ -521,10 +524,13 @@ export function codeBlock(b, ctx) {
       status.replaceChildren(ctx.icon('busy', 'busy'), loading ? 'Loading Python, then running…' : 'Running…');
     }
     try {
+      if (loading) await ready; // it ends with the load it waits on
       const res = await ctx.run(code);
+      if (!ctx.live()) return null; // the lesson was started over meanwhile
       status.replaceChildren();
       return res;
     } catch (err) {
+      if (!ctx.live()) return null;
       // Python stopped under the code (it was not the code's doing): say so, mark nothing, and let it run again.
       if (err.crashed) {
         status.replaceChildren(err.message); // the status line is read out as it changes
@@ -569,7 +575,7 @@ export function codeBlock(b, ctx) {
     if (failed && (over || goesOn())) return c.secondary();
     if (predicting) return c.secondary(revealed ? runBtn : skip);
     if (b.task === 'run') return c.secondary(over ? runBtn : null);
-    c.secondary(over ? null : solBtn && (hinted || misses >= 2) ? solBtn : misses && hintBtn && !hinted ? hintBtn : skip);
+    c.secondary(over ? null : misses && hintBtn && !hinted ? hintBtn : solBtn && (hinted || misses >= 2) ? solBtn : skip);
   };
   const finish = (label = 'Continue') => {
     over = true;
@@ -660,7 +666,7 @@ export function codeBlock(b, ctx) {
         'Not quite',
         mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
         mine.error ? null : el('div', { className: 'code-wrap' }, el('pre', { className: 'code-target' }, target.out || '(nothing)')),
-        misses === 1 ? c.reason(hintBtn ? 'Try once more, or take a hint.' : 'Try once more.', { back: ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
+        misses === 1 || (hintBtn && !hinted) ? c.reason(hintBtn && !hinted ? 'Try once more, or take a hint.' : 'Try once more.', { back: misses === 1 && ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
       );
       c.setOutcome(`not yet · ${misses} ${misses === 1 ? 'try' : 'tries'}`, 'miss');
       secondaries();
@@ -677,7 +683,7 @@ export function codeBlock(b, ctx) {
       ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nMy guess at what it prints:${fenced(guess.value, HOLDS.guess)}`
       : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
     const took = await ctx.post([{ type: 'text', text }], sent);
-    if (took === null) return; // another message is still on its way
+    if (took === null || !ctx.live()) return; // another message is still on its way
     asked = true;
     instead.textContent = '';
     ctx.skip?.({ sent: took });
@@ -686,6 +692,15 @@ export function codeBlock(b, ctx) {
     atFoot();
   }
 
+  // Python is there after all (another code step loaded it again).
+  c.pythonUp = () => {
+    if (!failed) return;
+    const held = down.contains(document.activeElement);
+    failed = false;
+    down.hidden = true;
+    atFoot();
+    if (held) c.refocus();
+  };
   tryAgain.addEventListener('click', () => {
     retried = true;
     failed = false;
@@ -708,7 +723,7 @@ export function codeBlock(b, ctx) {
     ctx.tell({ block: b.id, type: 'code', hint: true });
   });
   solBtn?.addEventListener('click', () => {
-    c.tell('hint', 'Worked solution', codeShown(b.solution), 'Read it, then write it yourself without looking.');
+    c.tell('solution', 'Worked solution', codeShown(b.solution), 'Read it, then write it yourself without looking.');
     once(false, { said: null, truth: null });
     if (!misses) c.setOutcome('solution seen', 'miss');
     settled = ran?.code === ed.value ? ran : { code: ed.value };

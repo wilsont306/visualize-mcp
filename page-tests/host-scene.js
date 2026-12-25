@@ -202,6 +202,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
+    await new Promise((done) => setTimeout(done, 450)); // a press of its own, not the second of two
     const next = await primary(frame).evaluate((go) => {
       go.click();
       return go.querySelector('.go-label').textContent;

@@ -37,7 +37,8 @@ export function startHttp({ port = number('PORT', 3000), host = process.env.HOST
       res.end();
     } catch (err) {
       if (res.headersSent) return res.destroy();
-      res.writeHead(err.status ?? 500, { 'content-type': 'text/plain; charset=utf-8' });
+      // A call that is too large is not read to its end, so this connection can take no other: the client is told.
+      res.writeHead(err.status ?? 500, { 'content-type': 'text/plain; charset=utf-8', ...(err.status === 413 ? { connection: 'close' } : {}) });
       res.end(err.status ? `${err.message}\n` : 'Internal error\n');
       if (!err.status) console.error(`[learn-mcp] ${err.stack ?? err}`);
     }

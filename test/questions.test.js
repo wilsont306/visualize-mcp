@@ -265,10 +265,9 @@ test('teach shows a lesson whose questions give themselves away, and names them 
   const { refused, text: reply } = await call('teach', { lesson: BOWLINE });
   assert.equal(refused, false, reply);
   const about = reply.split('\n').filter((l) => /Next time/.test(l));
-  assert.equal(about.length, 3, about.join('\n'));
-  assert.match(about[0], /^The right option is the longest on 4 of 4 questions with options: "fix" #1, "fix" #1 again, "fix" #3, "fix" #3 again\. Next time /);
-  assert.match(about[1], /^The "again" of "fix" #3 has the same right answer as its question\. Next time /);
-  assert.match(about[2], /^No "keyPoints"\. Next time /);
+  assert.equal(about.length, 2, about.join('\n')); // its right options are the longest by a few letters, which no one sees
+  assert.match(about[0], /^The "again" of "fix" #3 has the same right answer as its question\. Next time /);
+  assert.match(about[1], /^No "keyPoints"\. Next time /);
 });
 
 test('the right option is the longest: named from 3 questions with options on, when it is so in more than half', () => {

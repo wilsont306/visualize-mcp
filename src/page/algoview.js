@@ -272,7 +272,7 @@ export function algorithmBlock(b, ctx) {
     practice.hidden = true;
     c.free = true;
     c.secondary(play);
-    c.primary('Next move', nextMove);
+    c.primary('Next move', nextMove, '', { often: true });
     turnTo();
   }
   // What the button under the run turns the foot to. At the run's end there is no move to go back to. Before the first

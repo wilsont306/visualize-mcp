@@ -649,6 +649,7 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
       await code.fill(miss);
       await press(frame);
       await button(help).waitFor();
+      if (help === 'Need a hint?') await button(help).click();
     }
     await button('Show solution').click();
     const mine = 'total = 0\nfor p in [3, 8, 5]:\n    total = p\nprint(total)';

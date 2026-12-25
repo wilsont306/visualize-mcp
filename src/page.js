@@ -62,7 +62,7 @@ function keyOf(url) {
 
 // A module without its comments: the lines that are only that, and what stands behind a line of code. They are for who reads the
 // source: the page is a fifth of its own code lighter without them. test/page.test.js holds that no code and no text goes with them.
-export const withoutComments = (source) => source.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[^])*\*\/[ \t]*)\n/gm, '').replace(/(?<=[;{},([]) +\/\/ .*$/gm, '');
+export const withoutComments = (source) => source.replace(/^[ \t]*(?:\/\/.*|\/\*(?:(?!\*\/)[^])*\*\/[ \t]*)\r?\n/gm, '').replace(/(?<=[;{},([]) +\/\/ [^\r\n]*(?=\r?$)/gm, '');
 
 // One of our modules as a function that returns its exports. src/ uses only named imports from relative paths
 // and `export function|const|let|class`, so that is all this accepts: anything else fails the build, not the page.

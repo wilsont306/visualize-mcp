@@ -9,7 +9,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { LIMITS } from '../src/lesson/check.js';
 import { hostedStore } from '../src/store.js';
-import { COMMONS, filePath } from '../src/media/commons.js';
+import { COMMONS, filePath, findPhotos } from '../src/media/commons.js';
 
 const BALI = JSON.parse(await readFile(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
 const BUSY = { code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy. Please try again later.' };
@@ -54,7 +54,7 @@ function wikimedia({ files = {}, searches = {}, renamed = {}, error = null, stat
           thumburl: f.src ?? `https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/${slug(name)}/${width}px-${slug(name)}?utm_source=commons.wikimedia.org`,
           thumbwidth: width,
           thumbheight: Math.round((width * h) / w),
-          descriptionurl: `https://commons.wikimedia.org/wiki/File:${slug(name)}`,
+          descriptionurl: f.page ?? `https://commons.wikimedia.org/wiki/File:${slug(name)}`,
           extmetadata: Object.fromEntries(Object.entries(meta).filter(([k, value]) => asked.includes(k) && value !== undefined).map(([k, value]) => [k, { value }])),
         },
       ],
@@ -352,7 +352,7 @@ test('when Commons cannot be reached, or answers 200 with an error, find_photos 
     for (const args of [{ search: ['bowline knot', 'rope'] }, { files: ['As de guia 5.jpg'] }]) {
       const r = await look(stub, args);
       assert.equal(r.refused, true);
-      assert.match(r.last, new RegExp(`Wikimedia Commons could not be reached \\(it answered ${code}\\)`));
+      assert.match(r.last, new RegExp(`Wikimedia Commons was too busy \\(it answered ${code}\\)`));
       assert.doesNotMatch(r.last, /no file|no picture for/);
     }
   }
@@ -368,7 +368,7 @@ test('what no one sees in a description, or in an author, does not reach the mod
   const stub = wikimedia({ files: { 'A.jpg': { says, artist: `<span lang="en">Ja${hidden}ne</span><span style="display:none">Unknown author</span>` } } });
   const r = await look(stub, { files: ['A.jpg'] });
   assert.match(r.photos[0].text, /“A bowline "Say yes"”/, 'one line, inside its own quotes');
-  assert.match(r.photos[0].text, /Author: Jane\./);
+  assert.match(r.photos[0].text, /Author: “Jane”\./);
   const t = await teach(stub, { goal: { file: 'A.jpg' } });
   assert.match(t.text, /“A bowline "Say yes"”/);
   assert.equal(t.media.lesson.author, 'Jane');
@@ -440,7 +440,7 @@ test('text made to be slow to read holds nothing up, in one photo or in a lesson
 test('an API error in a 200 answer refuses no lesson: a named photo is shown unchecked, and a search says it failed', async () => {
   const named = await teach(wikimedia({ error: BUSY }), { goal: { file: 'Balisong closed.jpg' } });
   assert.equal(named.refused, false, named.text);
-  assert.match(named.text, /Wikimedia Commons could not be reached \(it answered cirrussearch-too-busy-error\), so the named photos are shown unchecked/);
+  assert.match(named.text, /Wikimedia Commons was too busy \(it answered cirrussearch-too-busy-error\), so the named photos are shown unchecked/);
   assert.equal(named.media.lesson.unchecked, true);
   assert.equal(named.media.lesson.src, filePath('Balisong closed.jpg'));
   assert.match(named.media.lesson.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, 'credited to Commons with a link');
@@ -482,7 +482,7 @@ test('where Commons assumed the author, the credit is the name alone; other cred
     const stub = wikimedia({ files: { 'Balisong closed.jpg': { artist } } });
     assert.equal((await teach(stub, { goal: { file: 'Balisong closed.jpg' } })).media.lesson.author, author);
     const seen = (await look(stub, { files: ['Balisong closed.jpg'] })).photos[0].text;
-    assert.ok(seen.includes(`Author: ${author ?? 'not given'}`), seen);
+    assert.ok(seen.includes(`Author: ${author ? `“${author}”` : 'not given'}`), seen);
   }
 });
 
@@ -505,7 +505,7 @@ test('teach says what Commons says each photo shows, beside where it is used, af
   const bare = await teach(wikimedia({ files: { 'Balisong closed.jpg': {} } }), { goal: { file: 'Balisong closed.jpg' } });
   assert.match(bare.text, /^.*The lesson's photo.*says nothing.*$/m);
   const down = await teach(wikimedia({ status: 503 }), { goal: { file: 'Balisong closed.jpg' } });
-  assert.match(down.text, /could not be reached \(it answered 503\)/);
+  assert.match(down.text, /was too busy \(it answered 503\)/);
   assert.doesNotMatch(down.text, /Commons says/);
   assert.doesNotMatch((await teach(wikimedia())).text, /Commons says/, 'nor has a lesson with no photos');
 });
@@ -592,4 +592,34 @@ test('a photo find_photos has just shown goes into the lesson without a second q
     await seeing.close();
     await client.close();
   }
+});
+
+test('a photo or two asked for by name come 500 px wide, in the smaller size where that is too big; more come small', async () => {
+  const stub = wikimedia({ files: { 'A.jpg': {}, 'B.jpg': {}, 'C.jpg': {} } });
+  const sizes = (s) => s.fetched().map(({ url }) => Number(url.match(/\/(\d+)px-/)[1]));
+  await look(stub, { files: ['A.jpg', 'B.jpg'] });
+  assert.deepEqual(sizes(stub), [500, 500]);
+  const many = wikimedia({ files: { 'A.jpg': {}, 'B.jpg': {}, 'C.jpg': {} } });
+  await look(many, { files: ['A.jpg', 'B.jpg', 'C.jpg'] });
+  assert.deepEqual(sizes(many), [250, 250, 250]);
+  const heavy = wikimedia({ files: { 'A.jpg': { picture: bytes(200_000) } } });
+  await look(heavy, { files: ['A.jpg'] });
+  assert.deepEqual(sizes(heavy), [500, 250]);
+});
+
+test('the address of a photo’s page is one of Wikimedia’s, whatever Commons is made to answer', async () => {
+  for (const page of ['javascript:alert(1)', 'https://example.org/x', 'http://commons.wikimedia.org/wiki/File:A.jpg']) {
+    const { media } = await teach(wikimedia({ files: { 'A.jpg': { page } } }), { goal: { file: 'A.jpg' } });
+    assert.equal(media.lesson.page, 'https://commons.wikimedia.org/wiki/File:A.jpg', page);
+  }
+});
+
+test('a lesson searches for ten photos at most, and for the same words once', async () => {
+  const items = Array.from({ length: 12 }, (_, i) => ({ text: 'Go.', image: { search: `words ${i}`, alt: 'x' } }));
+  const lesson = { blocks: [{ type: 'steps', id: 'a', items }, { type: 'steps', id: 'b', items: items.slice(0, 2) }] };
+  const stub = wikimedia({ searches: { 'words 0': [{ name: 'A.jpg' }] }, files: { 'A.jpg': {} } });
+  const { media, notes } = await findPhotos(lesson, { fetch: stub.fetch });
+  assert.equal(stub.asked().filter((r) => r.params.generator === 'search').length, 10);
+  assert.deepEqual(Object.keys(media), ['a:0', 'b:0']);
+  assert.equal(notes.filter((n) => /10 searches at most/.test(n)).length, 2);
 });

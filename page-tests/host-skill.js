@@ -340,7 +340,7 @@ test('Film my try records the student where the camera may be used, and says so 
     await film.click();
     await until(() => film.textContent(), (t) => t.trim() === 'Stop filming', 'filming to start');
     assert.equal(await card.locator('.try-note').textContent(), '');
-    assert.equal(await card.locator('.clip-slot .count').first().textContent(), 'Filming…');
+    assert.equal(await card.locator('.clip-slot .count').first().textContent(), 'Filming… It stops by itself after 3 minutes.');
     await new Promise((r) => setTimeout(r, 1200));
     await film.click();
     await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording: \d+\.\d s\.$/.test(t), 'the recording, with its length');

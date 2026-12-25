@@ -15,6 +15,7 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
+const LONGEST = 3; // minutes a filming lasts, unless it is stopped before
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Calls back with a clip's length once the video knows it. A clip recorded in the browser (MediaRecorder's webm) has no
@@ -58,6 +59,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
+  let comparing = null; // the comparison under way, which a new clip ends
 
   // One side: a slot that gets a player when the clip comes (a video, a canvas over it for the tracked skeleton, and,
   // once its length is known, the part of the clip to use) and loses it when the clip can't be played, and a hidden file
@@ -112,7 +114,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
         s.use.hidden = false;
         s.status.textContent = `${name}: ${length.toFixed(1)} s.`;
         updateCompare();
-        reveal(s.slot);
+        if (s.slot.getClientRects().length) reveal(s.slot); // not where the student has gone on
       });
       updateCompare();
     };
@@ -132,8 +134,11 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   let camera = mayFilm ? '' : `This chat can’t use your camera. ${ELSEWHERE}`; // why it can't be used
   you.note = el('p', { className: 'small-note try-note' }, camera);
   let recorder = null;
-  const load = () => you.file.click();
-  const stopFilming = () => recorder?.stop();
+  const load = () => {
+    wanted = false;
+    you.file.click();
+  };
+  const stopFilming = () => recorder?.state === 'recording' && recorder.stop();
   // The main button is what to do next: film the try, or load it where the camera can't be used, then stop filming, then
   // go on. What is not on it at the time stands in a row over the clip.
   const filmBtn = btn('Film my try', 'compact');
@@ -150,16 +155,24 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     if (held) c.refocus(); // the one pressed may be gone from the row
   }
   let asking = false; // the browser is asking the student for the camera
+  let wanted = false; // the student still wants to film: not once they have left the step while it asks
   async function film() {
+    wanted = true;
     if (asking || recorder) return;
     asking = true;
     let stream = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (!wanted || !you.slot.isConnected || document.hidden) return stream.getTracks().forEach((t) => t.stop());
       const chunks = [];
       recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (e) => chunks.push(e.data);
+      const enough = setTimeout(() => {
+        stopFilming();
+        say(`Filming stopped after ${LONGEST} minutes.`);
+      }, LONGEST * 60000);
       recorder.onstop = () => {
+        clearTimeout(enough);
         stream.getTracks().forEach((t) => t.stop());
         you.video.srcObject = null;
         recorder = null;
@@ -174,7 +187,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       you.video.srcObject = stream;
       you.video.play().catch(() => {}); // the preview only: the recording runs either way
       you.use.hidden = true;
-      you.status.textContent = 'Filming…';
+      you.status.textContent = `Filming… It stops by itself after ${LONGEST} minutes.`;
       forget();
       updateCompare();
       foot();
@@ -186,6 +199,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       camera = `The camera can’t be used here. ${ELSEWHERE}`;
       you.note.textContent = camera;
       foot();
+      if (!wanted) return;
       say(camera);
       if (!you.clip) reveal(you.note); // it names the main button, and has moved it down
     } finally {
@@ -207,6 +221,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   // A new clip makes a comparison made before it stale.
   const forget = () => {
     result = null;
+    comparing?.abort();
     playRow.hidden = true;
     report.replaceChildren();
   };
@@ -273,23 +288,33 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     playRow.hidden = true;
     updateCompare();
     inReport(`Loading the ${b.track === 'hands' ? 'hand' : 'body'} tracker…`);
+    const { signal } = (comparing = new AbortController());
+    let tracker = null;
     try {
-      const tracker = await loadTracker(b.track);
+      const coming = loadTracker(b.track);
+      await Promise.race([coming, new Promise((_, stopped) => signal.addEventListener('abort', () => stopped(signal.reason)))]).catch((err) => {
+        coming.then((late) => late.close?.(), () => {});
+        throw err;
+      });
+      tracker = await coming;
       const sides = [pro, you];
       for (let n = 0; n < 2; n++) {
         const s = sides[n];
         const [start, end] = s.range();
         inReport(`Tracking ${n ? 'your clip' : 'the pro clip'}…`);
-        s.frames = await trackVideo(tracker, s.video, { start, end, progress: (k) => (progress.value = (n + k) / 2) });
+        s.frames = await trackVideo(tracker, s.video, { start, end, signal, progress: (k) => (progress.value = (n + k) / 2) });
       }
-      tracker.close?.();
       const toFeatures = (s, flip) => s.frames.map((f) => ({ t: f.t, features: frameFeatures(b.track, f.landmarks, { mirror: flip }) }));
       result = compareAttempts(b.track, toFeatures(pro, false), toFeatures(you, mirror.checked));
       showReport();
     } catch (err) {
-      inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`);
+      if (signal.aborted) inReport('It stopped, as a clip was changed. Press Track and compare to start again.');
+      else inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`);
     } finally {
+      tracker?.close?.();
+      comparing = null;
       progress.hidden = true;
+      progress.value = 0;
       updateCompare();
     }
   });
@@ -372,7 +397,14 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((p) => el('li', {}, el('strong', {}, rich(p.name), ': '), rich(p.what)))) : null;
 
   c.free = true; // the step can be left without a clip
+  // The camera never goes on out of the student's sight: it stops as they leave the step or scroll it away, and with the page hidden or closed.
+  // What was filmed until then is kept.
+  for (const [of, gone] of [[document, 'visibilitychange'], [window, 'pagehide']]) of.addEventListener(gone, () => (document.hidden || gone === 'pagehide') && stopFilming());
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver(([{ isIntersecting }]) => isIntersecting || stopFilming()).observe(c.step.cell); // in the whole lesson, scrolled away
+  }
   c.leave = () => {
+    wanted = false;
     stopFilming();
     for (const s of [you, pro]) s.video?.pause();
   };

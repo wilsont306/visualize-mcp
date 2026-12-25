@@ -49,6 +49,17 @@ test('words count, wherever the student reads them, and a new case for the revie
   assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
 });
 
+test('the same said in a language that puts no spaces between its words takes about as long', () => {
+  const q = { kind: 'choice', q: 'Why?', options: ['a', 'b'], answer: 0, why: [null, 'c'], because: 'So.' };
+  const lesson = (text) => ({ goal: 'g', blocks: [{ type: 'note', id: 'n', text: Array(20).fill(text).join(' ') }, { type: 'quiz', id: 'q', questions: [q] }] });
+  const [english, ...others] = [
+    'Plants make their own food. They take water in through their roots. They take air in through their leaves. Light from the sun gives them the push. That is how sugar is made in a leaf.',
+    'พืชสร้างอาหารของตัวเองได้ รากดูดน้ำจากดินขึ้นมา ใบรับอากาศเข้าไป แสงแดดให้พลังงานแก่ใบ แล้วใบก็สร้างน้ำตาลขึ้นมา',
+    'រុក្ខជាតិបង្កើតអាហារដោយខ្លួនឯង។ ឫសស្រូបទឹកពីដី។ ស្លឹកយកខ្យល់ចូល។ ពន្លឺព្រះអាទិត្យផ្តល់ថាមពល។ ដូច្នេះស្លឹកបង្កើតស្ករ។',
+  ].map((text) => secondsOf(lesson(text)).steps[0]);
+  for (const other of others) assert.ok(other > english * 0.6 && other < english * 1.5, `${other} seconds, and ${english} in English`);
+});
+
 test('a picture in 3D is reckoned the same as the lesson gives it and as the page asks it, with every step of it', async () => {
   const picture = await load('scenes/lock');
   const of = (block) => secondsOf({ goal: 'Say how a lock works.', blocks: [{ id: 'l', title: 'Lock', ...block }] }).steps[0];
@@ -65,8 +76,8 @@ test('the time is said in steps that grow, never more than a tenth too short', (
 
 test('teach says when a lesson takes longer than about ten minutes, or than the student has, and where the time goes', async () => {
   const taught = async (ex, minutes) => {
-    const { data, text } = await call('save_research', { ...ex.research, ...(minutes ? { minutes } : {}) });
-    assert.match(text, minutes ? /Keep it to 5 minutes\./ : /Keep it to about ten minutes\./);
+    const { data, text } = await call('save_research', { ...ex.research, minutes });
+    assert.match(text, minutes < 8 ? /Keep it to 5 minutes\./ : /Keep it to about (ten minutes|fifteen minutes, since it covers what they gave you)\. In minutes: the opening/);
     const r = await call('teach', { research: data.research, lesson: ex.lesson });
     assert.equal(r.refused, false, r.text);
     return r.text.split('\n').filter((l) => /^It takes about/.test(l));
@@ -75,6 +86,12 @@ test('teach says when a lesson takes longer than about ten minutes, or than the 
   const [long, ...more] = await taught(PY);
   assert.deepEqual(more, []);
   assert.match(long, /^It takes about 20 min, more than the ten or so a lesson should take\. Unless they have begun, cut it and send it again: .* Most of the time goes to "practice" \(about 6 min\), "check" \(about 3 min\), "\w+" \(about 2 min\)\.$/);
+  // Both longer examples are for a student who has the time, and one on the student's own notes may take fifteen.
+  for (const ex of [PY, await load('balisong-y2k'), await load('photosynthesis-notes')]) assert.deepEqual(await taught(ex, ex.research.minutes), [], ex.lesson.topic);
+  const quarter = { ...PY.lesson, blocks: [...PY.lesson.blocks.slice(0, 9), PY.lesson.blocks.at(-1)] };
+  assert.ok(Math.abs(secondsOf(quarter).all / 60 - 14) < 1.5, `${secondsOf(quarter).all / 60}`);
+  assert.match(timeNote(quarter, { sources: [{ url: 'https://a.org' }] }), /more than the ten or so a lesson should take/);
+  assert.equal(timeNote(quarter, { sources: [{ type: 'notes', part: 'page 1' }] }), null);
   const [short] = await taught(QUICK, 5);
   assert.match(short, /^It takes about 12 min, more than the 5 they have\. /);
   assert.equal(timeNote({ goal: 'x', blocks: PY.lesson.blocks.slice(0, 2) }), null);

@@ -69,6 +69,20 @@ function assertOwn(L, where) {
     }
   }
 }
+// Nor is it read as the name of another labelled arrow: its line crosses none, and where it stands right by one, it is
+// right by its own as well, or nearer to it.
+function assertOffArrows(b, L, where) {
+  const drawn = outlines(L);
+  const arrows = L.labels.filter((l) => b.shapes.find((s) => s.id === l.on).kind === 'arrow');
+  for (const l of L.labels.filter((x) => x.leader)) {
+    const own = gap(l.box, drawn.get(l.on));
+    for (const { on } of arrows.filter((o) => o !== l)) {
+      assert.ok(!dense(l.leader).some((p) => gap([...p, ...p], drawn.get(on)) < 1), `${where}: the line of "${l.text}" runs over the arrow "${on}"`);
+      const near = gap(l.box, drawn.get(on));
+      assert.ok(near > 20 || own < 15 || own < near + 2, `${where}: "${l.text}" stands by the arrow "${on}", ${near}px off, and ${own}px from its own`);
+    }
+  }
+}
 const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
 const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
 const diagrams = async (name) => (await read(`../docs/examples/${name}.json`)).lesson.blocks.filter((x) => x.type === 'diagram');
@@ -105,7 +119,7 @@ test('a label above a shape inside another shape is lifted clear of the outer on
   assert.ok(by.params.box[3] <= body, 'above the body box');
   const [from, into] = by.params.leader;
   assert.ok(from[1] < body && into[1] > params, 'the line goes from the label into its shape');
-  assert.equal(by.args.side, 'in', '"args" fits in its box');
+  assert.equal(by.args.side, 'below', '"args" would fit in its box, but stands with "body", asked to the same side');
   for (const id of ['body', 'ret']) assert.equal(Math.round(gap(by[id].box, outlines(L).get(id))), 8, `"${id}" had room and stays by its shape`);
 });
 
@@ -141,6 +155,22 @@ test('in drawings of real lessons each name is by its own shape, no line runs th
       assert.ok(L.share > (SMALLEST[b.id] ?? 0.9) - 0.01, `${where}: the shapes are at ${L.share} of their size`);
       assert.ok(L.W <= width && L.H <= height * 1.25, `${where}: ${L.W} by ${L.H}`);
     }
+  }
+});
+
+// In the side panel and on a laptop the drawing stands beside the words, in a column between those of a phone and the chat.
+test('a name does not stand by another one’s arrow, nor does its line run over one', async () => {
+  const [rooms] = await diagrams('photosynthesis-notes');
+  for (const b of [rooms, ...drawings]) {
+    for (const width of [...COLUMNS, 408, 415, 425, 431, 435, 437, 486]) {
+      for (const height of [CHAT, HIGH]) assertOffArrows(b, fitLabels(b, { width, height }), `${b.id} at ${width} by ${height}`);
+    }
+  }
+  for (const width of [408, 415, 425, 431, 435, 437, 486]) {
+    const L = fitLabels(rooms, { width, height: HIGH });
+    assertClear(L, `rooms at ${width}px`);
+    const stroma = L.labels.find((l) => l.on === 'stroma');
+    assert.ok(gap(stroma.box, outlines(L).get('stroma')) < 15, `${width}px: "stroma" is by its dot`);
   }
 });
 
@@ -356,4 +386,21 @@ test('the biggest drawing a lesson may hold is laid out in so many comparisons, 
       assert.ok(compared < 100000, `${b.id} at ${width}px: ${compared} comparisons`);
     }
   }
+});
+
+test('the numbers under the bars of a chart are a row, also those that would fit in their bars', () => {
+  const heights = [2, 6, 18, 40, 52, 40, 18, 6, 2];
+  const chart = {
+    id: 'heads', view: [120, 70],
+    shapes: heights.map((h, i) => ({ id: `b${i}`, kind: 'rect', at: [6 + i * 12, 60 - h], size: [10, h], style: 'shaded' })),
+    labels: heights.map((h, i) => ({ on: `b${i}`, text: String(i), side: 'below' })),
+  };
+  for (const width of COLUMNS) {
+    const L = fitLabels(chart, { width, height: HIGH });
+    assert.deepEqual([...new Set(L.labels.map((l) => l.side))], ['below'], `${width}px`);
+    assert.equal(new Set(L.labels.map((l) => Math.round(l.box[1]))).size, 1, `${width}px: all level`);
+  }
+  // Bars tall enough for every number: still under them, for in a bar it would read as its value.
+  const tall = { ...chart, shapes: chart.shapes.map((s, i) => ({ ...s, at: [s.at[0], 40 - i * 3], size: [10, 20 + i * 3] })) };
+  assert.ok(fitLabels(tall, { width: 475, height: HIGH }).labels.every((l) => l.side === 'below'));
 });

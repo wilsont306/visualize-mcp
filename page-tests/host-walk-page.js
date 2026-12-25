@@ -295,6 +295,8 @@ test('under the cap, an answer taller than the view shows from its top', { timeo
       await now(frame).locator('.answer').fill(said);
       await now(frame).locator('.answer').press('Enter');
     }
+    const hint = now(frame).getByRole('button', { name: 'Need a hint?' });
+    if (await hint.count()) await hint.click();
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.match(await now(frame).locator('.comment').last().textContent(), /^Worked solution/);
     await settled(host);
@@ -408,22 +410,24 @@ test('a question missed again in the review comes back fresh from the recap, the
   }
 });
 
-test('a practice problem offers its worked solution after two misses, hint or not, and after one when it has no hint; the band says so only then', { timeout: 90000 }, async () => {
+test('a practice problem offers its worked solution once its hint was read, and after one miss when it has none; the band says so only then', { timeout: 90000 }, async () => {
   const solution = 'The worked solution is there when you want it.';
   const quick = await show('quicksort');
   try {
     const { frame, seen } = quick;
     await toQuestions(frame);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click(); // the quiz
-    // Problem 1 has a hint: the hint first, then, after a second miss, the solution, though the hint was not opened.
+    // Problem 1 has a hint: the hint first, after a second miss too, and the solution once it was read.
     await now(frame).locator('.answer').fill('14');
     await press(frame);
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?']);
     assert.ok(!(await now(frame).locator('.band').textContent()).includes(solution), 'no word of a solution that is not offered');
     await now(frame).locator('.answer').fill('16');
     await press(frame);
+    assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Need a hint?'], 'it stays until it was read');
+    assert.ok(!(await now(frame).locator('.band').textContent()).includes(solution));
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     assert.deepEqual(await now(frame).locator('.acts .sec button').allTextContents(), ['Show solution']);
-    assert.ok((await now(frame).locator('.band').textContent()).includes(solution));
     await now(frame).getByRole('button', { name: 'Show solution' }).click();
     assert.deepEqual(await now(frame).locator('.band .band-h').allTextContents(), ['Not quite', 'Worked solution'], 'under what was said of the answer');
     assert.deepEqual(errors(seen), []);

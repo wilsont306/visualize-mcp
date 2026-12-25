@@ -16,14 +16,14 @@ import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontex
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text, UNCITED } from './lesson/schema.js';
-import { isFew, timeNote } from './lesson/time.js';
+import { isFew, timeNote, SHORTEST } from './lesson/time.js';
 import { plainNotes } from './lesson/plain.js';
 import { checkBrief, isOwn, ownName, KINDS, OWN_TYPES, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
 import { clip, quoted } from './page/asks.js';
-import { COMMONS, LOOK, findPhotos, lookForPhotos } from './media/commons.js';
+import { COMMONS, LOOK, findPhotos, lookForPhotos, trouble } from './media/commons.js';
 
 // The largest call the server takes, in bytes, over HTTP (web.js) and over stdio (server.js), and what a larger one hears. The
 // fullest lesson the limits allow, with a block of every kind, is 0.4 MB, or 1 MB in letters of three bytes.
@@ -42,6 +42,7 @@ const cut = (text, max) => {
 // For a lesson on the student's own material, what is left for the chat: the parts of it no block cites, what it gets wrong
 // that no block puts right (one that cites both the part and the web page), and how to go through its own questions.
 function ownNotes(brief, lesson, { practice }) {
+  if (!brief.sources.some(isOwn)) return [];
   const { sources, corrections = [], examples = [] } = cleanBrief(brief);
   const own = new Set(sources.filter(isOwn).map((s) => s.id));
   const cites = (b, ids) => ids.some((id) => b.sources?.includes(id));
@@ -77,6 +78,9 @@ const EARLIER = { lesson: /^lesson(-[0-9a-f]{1,64})?\.html$/, practice: /^practi
 const MODES = { lesson: ['inline', 'fullscreen'], practice: ['inline'] };
 const PREFERRED = { lesson: 'fullscreen' };
 const withModes = (html, modes) => html.replace(`data-modes="${MODES.lesson.join(' ')}"`, () => `data-modes="${modes.join(' ')}"`);
+const practicePage = (html) => withModes(html, MODES.practice);
+// The addresses of the two pages. They take a while to work out, so a Worker gets them with its page, from when it was built.
+export const pageAddresses = async (html) => ({ lesson: await pageAddress('lesson', html), practice: await pageAddress('practice', practicePage(html)) });
 
 const ID = /^r-[0-9a-f]{8,32}$/;
 const researchId = text(34).describe('The id save_research returned');
@@ -87,6 +91,55 @@ const listed = (schema) => {
   const standard = schema['~standard'];
   const json = standard.jsonSchema.input({ target: 'draft-2020-12' });
   return { '~standard': { ...standard, jsonSchema: { ...standard.jsonSchema, input: () => json } } };
+};
+// A tool's input whose refusal names every problem at once, also those the schema can't see: each round is a whole lesson
+// written again while the student waits. find gives them, each as "blocks[0].id: what is wrong", in the value that is at
+// root. One the schema has named already, there or for all that holds it, is not said twice.
+const MOST = 10_000; // values in one call: the fullest lesson the limits allow has fewer, and one far past them is not gone through
+// A lesson is about ten levels deep. One nested far deeper is refused before anything goes down into it, which would run out
+// of room on the way.
+const DEEP = 40;
+const isDeep = (value) => {
+  let level = [value];
+  for (let n = 0; level.length; n++) {
+    if (n > DEEP) return true;
+    level = level.flatMap((v) => (v && typeof v === 'object' ? Object.values(v).filter((x) => x && typeof x === 'object') : []));
+  }
+  return false;
+};
+const fits = (value) => {
+  const open = [value];
+  for (let n = 0; open.length; n++) {
+    if (n + open.length > MOST) return false;
+    const v = open.pop();
+    if (v && typeof v === 'object') for (const k in v) if (open.push(v[k]) > MOST) return false;
+  }
+  return true;
+};
+const wholly = (input, root, find) => {
+  const standard = input['~standard'];
+  const validate = async (value) => {
+    if (isDeep(value)) return { issues: [{ path: root, message: `has more than ${DEEP} things one inside the other. An "again" holds no "again" of its own: write each question and problem once more, flat` }] };
+    const result = await standard.validate(value);
+    if (!result.issues || !fits(value)) return result;
+    const named = result.issues.map((i) => ({ at: (i.path ?? []).map((k) => k?.key ?? k).join('.'), message: i.message, odd: /^Unrecognized key/.test(i.message) }));
+    let found = [];
+    try {
+      found = await find(value);
+    } catch {} // too far from a lesson to be read as one
+    const more = found.map((line) => {
+      const [, where, message] = line.match(/^(.+?): ([^]*)$/);
+      if (root.length && where === root.at(-1)) return { path: root, message }; // of the whole lesson
+      return { path: [...root, ...where.replace(/\[(\d+)\]/g, '.$1').split('.')], message };
+    });
+    const isNew = ({ path }) => {
+      const at = path.join('.');
+      const inside = (n) => at.startsWith(`${n.at}.`) && (!n.odd || n.message.includes(`"${at.slice(n.at.length + 1).split('.')[0]}"`));
+      return !named.some((n) => n.at === at || n.at.startsWith(`${at}.`) || inside(n));
+    };
+    return { issues: [...result.issues, ...more.filter(isNew)] };
+  };
+  return { '~standard': { ...standard, validate } };
 };
 // A photo's name on Wikimedia Commons, of at most the length Commons takes, as in a lesson. "File:" in front does not count.
 const photoName = z
@@ -165,22 +218,40 @@ While the student works through a lesson, tutor them; don't lecture:
  * store.keeps, when present, says for how many days and where ({ days, where }), for the reply on a student's own notes.
  * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
  * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
- * ahead of time. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ * ahead of time, and addresses, what pageAddresses says of it. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ * log(message) takes what goes wrong here and is not the model's to mend.
  */
-export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.fetch } = {}) {
+export function createLearn(store, { page, addresses, bake, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   let built;
-  // The lesson page and the practice page, each with its address: { lesson: { html, uri }, practice: { html, uri } }.
-  const addressed = async (name, html) => ({ html, uri: await pageAddress(name, html) });
+  // The lesson page and the practice page, each with its address: { lesson: { html(), uri }, practice: { html(), uri } }.
   const pages = () =>
     (built ??= Promise.resolve(page())
-      .then(async (html) => ({ lesson: await addressed('lesson', html), practice: await addressed('practice', withModes(html, MODES.practice)) }))
+      .then(async (html) => {
+        const uri = addresses ?? (await pageAddresses(html));
+        return { lesson: { html: () => html, uri: uri.lesson }, practice: { html: () => practicePage(html), uri: uri.practice } };
+      })
       .catch((err) => {
         built = undefined;
         throw err;
       }));
   const findBrief = async (id) => (typeof id === 'string' && ID.test(id) ? (await store.loadBrief(id)) ?? null : null);
+  // What the model is told when the store fails: what to do, and not what went wrong inside, which is for the log.
+  const stuck = (what, err, next) => {
+    log(`${what}: ${err.stack ?? err}`);
+    return failure(`${what}. ${next}`);
+  };
+  // Runs use with a piece of research, or says why there is none.
+  async function withBrief(id, use) {
+    let brief;
+    try {
+      brief = await findBrief(id);
+    } catch (err) {
+      return stuck('The saved research could not be read', err, 'Try the same call once more. If it fails again, send the research again with save_research, and use the new id.');
+    }
+    return brief ? use(brief) : failure(MISSING(id));
+  }
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
@@ -219,13 +290,13 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     try {
       looked = await lookForPhotos(asked, { fetch: fetchImpl, store });
     } catch (err) {
-      return failure(`Wikimedia Commons could not be reached (${err.message}). Try once more, or go on without photos.`);
+      return failure(`Wikimedia Commons ${trouble(err)}. Try once more, or go on without photos.`);
     }
     const inWords = (p) =>
       [
         `"${p.file}"${asked.search?.length > 1 ? ` (found for "${p.searched}")` : ''}`,
         p.says ? `Commons says it shows: ${quoted(p.says)}` : 'Commons says nothing about what it shows.',
-        `${p.width} × ${p.height} px${p.moves ? ', may move (GIF)' : ''}. Licence: ${p.license ?? 'not given'}. Author: ${p.author ?? 'not given'}.`,
+        `${p.width} × ${p.height} px${p.moves ? ', may move (GIF)' : ''}. Licence: ${p.license ? quoted(p.license) : 'not given'}. Author: ${p.author ? quoted(p.author) : 'not given'}.`,
         ...(p.picture ? [] : [`No picture here: ${p.without}.`]),
       ].join('\n');
     const content = looked.photos.flatMap((p) => [{ type: 'text', text: inWords(p) }, ...(p.picture ? [{ type: 'image', data: p.picture.data, mimeType: p.picture.type }] : [])]);
@@ -245,7 +316,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     try {
       await store.saveBrief(id, brief);
     } catch (err) {
-      return failure(`Could not save the research: ${err.message}`);
+      return stuck('The research could not be saved', err, 'Nothing is wrong with it: try the same call once more. If it fails again, tell the student, and teach them in the chat.');
     }
     const { sources, misconceptions, corrections = [], prerequisites = [], safety = [] } = cleanBrief(brief); // each text on one line
     const own = sources.filter(isOwn);
@@ -254,7 +325,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
     const few = isFew(brief.minutes);
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${own.length ? `${plural(own.length, 'part')} of ${theirs}, ${sources.length - own.length} web pages` : `${brief.sources.length} sources`}, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
-      `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for a ${brief.kind}:`,
+      `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for ${brief.kind === 'algorithm' ? 'an' : 'a'} ${brief.kind}:`,
       ...{
         skill: [
           "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
@@ -266,7 +337,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
         algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
-      `Keep it to ${few ? plural(brief.minutes, 'minute') : 'about ten minutes'}. The opening and the recap take three; a question or a problem one to one and a half; a run of an algorithm three or four; a drawing or a note under one.${few ? '' : ' So about four questions or problems, and three or four steps that teach.'}`,
+      `Keep it to ${brief.minutes < SHORTEST ? `about ${SHORTEST} minutes, the shortest a lesson can be: one idea and one question` : few ? plural(brief.minutes, 'minute') : own.length ? 'about fifteen minutes, since it covers what they gave you' : 'about ten minutes'}. ${budget(brief, own.length > 0, few)}`,
       "Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.",
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       ...(own.length
@@ -280,18 +351,58 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
       ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
       ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
-      ...(own.length ? [`Of ${theirs} only this research is kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.`] : []),
+      ...(own.length ? [`Of ${theirs} ${store.keeps?.pages ? 'this research and the pages of the lessons made from it are' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.`] : []),
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { research: id } };
   }
 
   // ---- Step 3: teach -----------------------------------------------------------------------------------------------
 
+  // How long each thing that suits the research takes, as time.js reckons it, and how many questions that leaves room for.
+  function budget({ kind, references }, own, few) {
+    const run = kind === 'algorithm';
+    const takes = [
+      'the opening and the recap three',
+      'a question one to one and a half',
+      'a practice problem or a set of cards two',
+      run ? 'a run of the algorithm three or four' : 'how-to steps two to four',
+      ...(run ? [] : ['a 3D model one to two']),
+      'a piece of code one to two',
+      ...(references?.length ? ['footage about five'] : []),
+      'a drawing, a note, a cycle or a table under one',
+    ];
+    const left = own ? ['six', 'four'] : ['four', run ? 'two' : 'three'];
+    return `In minutes: ${takes.join('; ')}.${few ? '' : ` So about ${left[0]} questions beside notes and drawings, ${left[1]} with ${run ? 'a run' : 'how-to steps, a 3D model'} or code too${references?.length ? ', and one beside footage and how-to steps' : ''}.`}`;
+  }
+  // What a lesson without a photo is told: some topics need none.
+  const NO_PHOTOS = {
+    skill: 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
+    concept: 'No photos: right for an abstract topic. For a thing one can see, a photo of it helps.',
+    algorithm: null,
+  };
   const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
+
+  // Whether the rules on how to tutor were sent with this research a short while ago: they are long, and the model has them
+  // still. Only the last few are remembered.
+  const HOUR = 60 * 60 * 1000;
+  const sent = new Map(); // research id -> when
+  const tutored = (id) => {
+    const at = sent.get(id);
+    sent.delete(id);
+    sent.set(id, Date.now());
+    if (sent.size > 1000) sent.delete(sent.keys().next().value);
+    return at !== undefined && Date.now() - at < HOUR;
+  };
 
   // practice: the lesson is the practice tool's set of problems, not a lesson the model wrote.
   async function render(id, brief, given, { practice = false } = {}) {
-    const refused = (problems) => failure(['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)].join('\n'));
+    const refused = (problems) =>
+      failure(
+        (practice
+          ? ['Problems refused. Fix these, then send them all again:', ...problems.map((p) => `- ${ofSet(p)}`)]
+          : ['Lesson refused. Fix these, then send the whole lesson again:', ...problems.map((p) => `- ${p}`)]
+        ).join('\n'),
+      );
     // The lesson as the student will read it, checked so: what no one can see is taken out first (cleanLesson).
     const hidden = [];
     const lesson = cleanLesson(given, hidden);
@@ -312,13 +423,16 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       try {
         file = await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ brief: shown, lesson, media }));
       } catch (err) {
-        return failure(`Could not create the lesson file: ${err.message}`);
+        // The page in the chat needs no file.
+        log(`The lesson's file could not be written: ${err.stack ?? err}`);
       }
     }
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
     const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem']].filter(([n]) => n > 0).map(([n, word]) => plural(n, word));
     const does = [marked.length ? `marks ${marked.join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
     const problemCount = count('practice', 'problems');
+    const asks = lesson.blocks.map((b) => ['quiz', 'practice', 'code', 'algorithm'].includes(b.type));
+    const past = asks.includes(true) && !asks[0]; // there is something to go past, straight to a question
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
     const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
@@ -330,7 +444,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
         ? []
         : [
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
-            Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
+            ...[Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : NO_PHOTOS[brief.kind]].filter(Boolean),
             ...photos.notes,
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
@@ -339,31 +453,35 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
-      ...(practice ? [] : [`The page opens on the goal${media.lesson ? ', its photo' : ''} and the steps by title, with a button to the first step and one that goes straight to the questions; then it shows one step at a time, asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, then a recap where they explain it back.`]),
-      `Tutor, don't lecture. ${TOPIC_RULE} ${PLAIN_RULE} ${HINT_RULE} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
+      ...(practice ? [] : [`The page opens on the goal${media.lesson ? ', its photo' : ''} and the steps by title, with a button to the first step${past ? ' and one that goes straight to the questions' : ''}; then it shows one step at a time, ${asks.includes(true) ? 'asks how sure the student is when they check an answer, asks again what they missed, skipped or guessed, ' : ''}then a recap where they explain it back.`]),
+      `Tutor, don't lecture. ${tutored(id) ? 'Answer what they ask about the topic in full, in the chat and as to a bright five-year-old; on what the page asks them, hint before you tell.' : `${TOPIC_RULE} ${PLAIN_RULE} ${HINT_RULE}`} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
       ...ownNotes(brief, lesson, { practice }),
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { brief: shown, lesson, media } };
   }
 
-  async function teach({ research, lesson }) {
-    const brief = await findBrief(research);
-    if (!brief) return failure(MISSING(research));
-    return render(research, brief, lesson);
-  }
+  const teach = ({ research, lesson }) => withBrief(research, (brief) => render(research, brief, lesson));
 
-  async function practice({ research, title, problems, sources }) {
-    const brief = await findBrief(research);
-    if (!brief) return failure(MISSING(research));
+  // A set as a lesson of one block, and what is wrong with it in the names the model gave it by.
+  const setOf = ({ title, problems, sources }) => ({ topic: title, goal: 'More practice.', blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] });
+  const ofSet = (problem) => problem.replace(/blocks\[0\]\./g, '').replace(/^topic:/, 'title:');
+  const practice = ({ research, title, problems, sources }) => withBrief(research, (brief) => {
     // Research takes a longer topic than a heading or a goal holds with the words round it.
     const about = (before, after, max) => `${before}${cut(brief.topic, max - before.length - after.length)}${after}`;
     const lesson = {
-      topic: title ?? about('Practice: ', '', LIMITS.title),
+      ...setOf({ title: title ?? about('Practice: ', '', LIMITS.title), problems, sources }),
       goal: about('More practice on ', ', new problems each time.', LIMITS.goal),
-      blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }],
     };
     return render(research, brief, lesson, { practice: true });
-  }
+  });
+
+  const inputs = {
+    ...INPUTS,
+    save_research: wholly(INPUTS.save_research, [], checkBrief),
+    teach: wholly(INPUTS.teach, ['lesson'], async ({ research, lesson }) => checkLesson(cleanLesson(lesson), { brief: (await findBrief(research).catch(() => null)) ?? undefined })),
+    practice: wholly(INPUTS.practice, [], async ({ research, title = 'Practice', problems, sources }) =>
+      checkLesson(cleanLesson(setOf({ title, problems, sources })), { brief: (await findBrief(research).catch(() => null)) ?? undefined, pictures: false }).map(ofSet)),
+  };
 
   // ---- Tools -------------------------------------------------------------------------------------------------------
 
@@ -408,7 +526,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, 
 - rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong: a root handle, the blade hinged on its pivot, the other handle hinged on the same end), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream), blue, green. Each part is named in it by its id, or its label on the steps' diagram, so make ids words a student can read.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
-- code (Python): the page runs it in the browser. task predict: the student guesses what the code prints, then runs it to check (then may change it and run again); run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it. For modify and make give a solution: the page marks the attempt against what the solution prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages, in tabs and not run, with match (which lines do the same job) and differs (lines that look alike but behave differently, such as 7 / 2 or negative indexes).
+- code (Python): the page runs it in the browser. task: predict what it prints, run, modify or make. For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up: the student taps a line number to read one. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages, with match and differs.
 - cycle: stages in order, each with what happens in it; loop, when the last leads back to the first.
 - compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
 - flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.
@@ -439,7 +557,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Save the research',
         description: `Step 2: save what your web search found, as a brief the lesson is built from. It is refused unless it holds together: ${BRIEF_LIMITS.sources[0]}+ sources from ${BRIEF_LIMITS.domains}+ websites with their real URLs, facts and misconceptions each citing source ids, and for a skill, safety advice. A professional or expert video for a skill is optional. When the student's own material says what to teach, its parts are sources too, with ${BRIEF_LIMITS.checks}+ web pages to check it. Returns the research id for teach and practice.`,
-        inputSchema: INPUTS.save_research,
+        inputSchema: inputs.save_research,
       },
       saveResearch,
     );
@@ -461,7 +579,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Teach from research',
         description: TEACH_DESCRIPTION,
-        inputSchema: INPUTS.teach,
+        inputSchema: inputs.teach,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
       teach,
@@ -472,8 +590,8 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'practice',
       {
         title: 'More practice',
-        description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. The problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old. Same problem format as teach's practice block.",
-        inputSchema: INPUTS.practice,
+        description: "Set more practice problems from saved research, on a page that marks them and shows each worked solution. Make them different from the earlier ones and from the research's examples: new situations, new numbers. The problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old. Same problem format as teach's practice block, but without pictures (no diagram, no image).",
+        inputSchema: inputs.practice,
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },
       practice,
@@ -494,7 +612,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       availableDisplayModes: MODES[name],
       ...(PREFERRED[name] ? { preferredDisplayMode: PREFERRED[name] } : {}),
     });
-    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html, _meta: { ui: ui(name) } }] });
+    const read = (name) => (address) => ({ contents: [{ uri: address.href, mimeType: RESOURCE_MIME_TYPE, text: shown[name].html(), _meta: { ui: ui(name) } }] });
     registerAppResource(
       server,
       'Lesson',

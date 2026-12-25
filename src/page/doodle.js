@@ -245,6 +245,9 @@ function through(a, b, shape) {
 const splits = (a, b, c, d) => Math.sign(turn(a, b, c[0], c[1])) !== Math.sign(turn(a, b, d[0], d[1]));
 const cross = (a, b, c, d) => splits(a, b, c, d) && splits(c, d, a, b);
 
+// Does the line a-b run over an arrow, or another open line?
+const crosses = (a, b, { pts }) => pts.some((q, i) => i > 0 && cross(a, b, pts[i - 1], q));
+
 // ---- Where the labels go ------------------------------------------------------------------------------------------
 // A label stands in its shape, or as near it as it can. Each way to set them all out has a price, in px of leader line:
 // the length of its lines and, for whatever else makes a drawing harder to read, the length of line that is as bad. The
@@ -252,15 +255,15 @@ const cross = (a, b, c, d) => splits(a, b, c, d) && splits(c, d, a, b);
 const LAID = 10000; // a label on top of another
 const STRUCK = 4000; // a line through a label, and each px that they are too wide for the column
 const ASTRAY = 400; // a label in a shape that isn't its own
-const THROUGH = 240; // a line through another labelled shape, or along its edge
-const NEARER = 40; // a label right by another labelled shape, and farther from its own
+const THROUGH = 240; // a line through another labelled shape or arrow, or along the edge of one
+const NEARER = 44; // a label right by another labelled shape or arrow, and farther from its own: it would read as that one's
 const CROSSED = 40; // two lines that cross
 const ASKED = 40; // a label on another side than its lesson asked for
 const BROKEN = 24; // each line of a label past the fewest
 const UNLIKE = 12; // of two shapes of a size, one with its label in it and one with it outside
 const ASKEW = 0.4; // each px a line runs aslant, or a label stands aside of its line
 const HIGHER = 1; // each px the drawing is taller than a picture
-const SMALL = 900; // the shapes at half the size they would have with no labels
+const SMALL = 1100; // the shapes at half the size they would have with no labels
 // How much looking a drawing gets: past so many times that a label's place was held against another label or a shape, the
 // cheapest way so far is drawn. Up to a dozen labels are done long before that; 40 would take minutes on a phone.
 const MOST = 1000000;
@@ -427,9 +430,9 @@ function priced({ box: [x0, y0, x1, y1], leader, least }, { part, others }, { S,
   let cost = least;
   for (const p of others) {
     if (!boxesMeet(whole, p.box)) continue;
-    if (isIn(mid, p)) cost += ASTRAY;
+    if (p.closed && isIn(mid, p)) cost += ASTRAY;
     if (!p.named || part.over.has(p)) continue;
-    if (segmentHitsBox(from, to, p.box) && through(from, to, p)) cost += THROUGH;
+    if (segmentHitsBox(from, to, p.box) && (p.closed ? through : crosses)(from, to, p)) cost += THROUGH;
     if (apart(box, p.box) < own) cost += NEARER;
   }
   return cost;
@@ -538,7 +541,7 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
     const number = numbered.indexOf(l.on) + 1;
     const ways = number ? [{ lines: [String(number)], w: type.line + NEAR, h: type.line + NEAR }] : settings(l.text, type);
     const part = plan.parts.find((p) => p.id === l.on);
-    return { ...l, number, ways, part, others: plan.parts.filter((p) => p !== part && p.closed && !part.outer.has(p)) };
+    return { ...l, number, ways, part, others: plan.parts.filter((p) => p !== part && (p.closed || p.named) && !part.outer.has(p)) };
   });
   // A word that is wider than the column makes it wider, and the drawing is shown smaller.
   const room = Math.max(width, ...names.map((n) => n.ways.at(-1).w + 2 * EDGE));
@@ -567,8 +570,12 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
       if (small >= best.cost || (best.at && work.done > MOST)) return;
       if (!size.names) {
         Object.assign(size, { across: w * S, down: h * S, slack: room - w * S, tall: height, line: type.line, rows, solid });
-        size.names = names.map((n) => {
-          const own = placeIn(n, plan.inked, S);
+        const owns = names.map((n) => placeIn(n, plan.inked, S));
+        size.names = names.map((n, i) => {
+          // Those asked to one side are in their shapes only when all of them are, and their shapes are of one size: under
+          // the bars of a chart they are its axis, and in the bars that have room they would read as values.
+          const apart = n.side && !n.number && names.some((m, k) => m.side === n.side && (!owns[k] || (m !== n && !n.like.has(m.on))));
+          const own = apart ? null : owns[i];
           return { ...n, own, places: [...(own ? [own] : []), ...placesBy(n, plan.inked, size)] };
         });
         // Each in its best place, whatever the others do, would cost this much.

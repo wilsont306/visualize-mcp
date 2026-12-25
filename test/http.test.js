@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { Agent, request } from 'node:http';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -52,6 +53,22 @@ test('over HTTP the server offers the same five tools, the learn prompt and the 
   } finally {
     await client.close();
   }
+});
+
+test('a request holds five calls at most, and one with lists inside lists without end is refused in words', async () => {
+  const post = (body) => fetch(hosted.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body });
+  const list = (id) => ({ jsonrpc: '2.0', id, method: 'tools/list' });
+  assert.equal((await post(JSON.stringify([1, 2, 3, 4, 5].map(list)))).status, 200);
+  const many = await post(JSON.stringify([1, 2, 3, 4, 5, 6].map(list)));
+  assert.equal(many.status, 400);
+  assert.match(await many.text(), /5 calls at most, not 6/);
+  assert.equal((await post('{"a":')).status, 400, 'what is no JSON has MCP’s own answer');
+  const question = '{"kind":"choice","q":"Q?","options":["a","b"],"answer":0,"why":[null,"No."]';
+  const deep = `${question},"again":`.repeat(9000) + `${question}}` + '}'.repeat(9000);
+  const lesson = `{"topic":"T","goal":"G","blocks":[{"type":"quiz","id":"q","questions":[${deep}],"sources":[1]}]}`;
+  const answer = await (await post(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"teach","arguments":{"research":"r-${'a'.repeat(24)}","lesson":${lesson}}}}`)).text();
+  assert.match(answer, /more than 40 things one inside the other/);
+  assert.doesNotMatch(answer, /call stack/);
 });
 
 test('research saved in one connection can be taught from in another, and the result carries no file path', async () => {
@@ -165,6 +182,18 @@ test('a call that is too large hears how large one may be and what to do, before
         assert.match(await refused.text(), /too large: at most 2 MB\. .*send a shorter one/, what);
       }
     }
+    // The Node server reads such a call no further, and says that the connection ends: the next call goes over a new one.
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const over = (body) => new Promise((done, fail) => {
+      const req = request(hosted.url, { method: 'POST', headers: { ...headers, 'content-length': body.length }, agent }, (res) => res.resume().on('end', () => done(res)));
+      req.on('error', fail).end(body);
+    });
+    for (let i = 0; i < 3; i++) {
+      const refused = await over(call(MAX_CALL + 500_000));
+      assert.deepEqual([refused.statusCode, refused.headers.connection], [413, 'close']);
+      assert.equal((await over(call(100))).statusCode, 200, 'the next call is answered');
+    }
+    agent.destroy();
   } finally {
     await app.close();
   }

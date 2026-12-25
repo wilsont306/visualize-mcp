@@ -12,6 +12,7 @@ import { EVERYDAY } from '../src/lesson/everyday.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const QUICK = await load('quicksort');
+const BASICS = await load('python-basics');
 const copy = (x) => structuredClone(x);
 
 // A lesson of notes on a topic, and research that has the given words in it.
@@ -128,7 +129,7 @@ test('a noun for a deed is named with a verb to say it with; the same noun for a
 });
 
 test('an everyday word is known in its forms, and a word some course teaches is not one', () => {
-  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours']) assert.ok(everyday(w), w);
+  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve']) assert.ok(everyday(w), w);
   for (const w of ['atom', 'cell', 'molecule', 'electron', 'pivot', 'index', 'mutable', 'variable', 'function', 'vesicle', 'membrane', 'integral', 'photosynthesis', 'enzyme', 'recursion', 'commutator', 'velocity', 'catalyst', 'subjunctive', 'ion']) assert.ok(!everyday(w), w);
   for (const w of EVERYDAY) assert.match(w, /^[a-z]+$/, 'the list is words, in lower case');
 });
@@ -192,6 +193,45 @@ test('in another language only the length counts, and none where words are not s
   ]) assert.deepEqual(whys(lesson(text, text)), [], text);
 });
 
+test('a sentence ends where its own language ends it, with a space after it or none', () => {
+  for (const [name, text] of [
+    ['Hindi', 'पौधे अपना खाना खुद बनाते हैं। वे जड़ों से पानी लेते हैं। वे पत्तों से हवा लेते हैं। सूरज की रोशनी उन्हें ताकत देती है। ऐसे पत्तों में चीनी बनती है॥ यह हर दिन होता है।'],
+    ['Bengali', 'গাছ নিজের খাবার নিজে তৈরি করে। তারা শিকড় দিয়ে জল নেয়। তারা পাতা দিয়ে বাতাস নেয়। সূর্যের আলো তাদের শক্তি দেয়। এভাবে পাতায় চিনি তৈরি হয়।'],
+    ['Urdu', 'پودے اپنا کھانا خود بناتے ہیں۔ وہ جڑوں سے پانی لیتے ہیں۔ وہ پتوں سے ہوا لیتے ہیں۔ سورج کی روشنی انہیں طاقت دیتی ہے۔ اس طرح پتوں میں چینی بنتی ہے۔'],
+    ['Arabic', 'هل تصنع النباتات طعامها بنفسها؟ من أين تأخذ الماء كل يوم؟ من أين تأخذ الهواء كل يوم؟ من أين تأخذ القوة كل يوم؟ أين يتكون السكر في الأوراق الخضراء؟'],
+    ['Armenian', 'Բույսերն իրենց սնունդը պատրաստում են։ Նրանք ջուր են վերցնում արմատներից։ Նրանք օդ են վերցնում տերևներից։ Արևի լույսը նրանց ուժ է տալիս։ Այսպես տերևներում շաքար է առաջանում։'],
+    ['Chinese', Array(8).fill('植物，每一天，都自己，做食物。它们，用根，吸水！真的，吗？').join('')],
+    ['Chinese, in quotes', Array(12).fill('他说：“植物，自己，做食物。”她说：「是，吗？」').join('')],
+  ]) assert.deepEqual(whys(notes(text)), [], name);
+  assert.deepEqual(whys(notes(`${Array(LONG + 1).fill('पौधे').join(' ')}। वे पानी लेते हैं।`)), [`${LONG + 1} words in one go: make it two sentences`], 'one that is long is still named');
+});
+
+test('a word that comes too early, or a few hard sentences, are no reason to send the whole lesson again', () => {
+  const early = notes('Hydroxide comes from the left. Then hydroxide pushes the ball, and that is the end of it.');
+  const [head, line] = plainNotes(early, brief(CHEMISTRY));
+  assert.match(head, /don't send it again/);
+  assert.match(line, /"Hydroxide" comes before what it is/);
+  // One to three hard sentences are for the next lesson too: a new round is for many, and not once they have begun.
+  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief())[0];
+  for (const n of [1, 3]) assert.match(some(n), /don't send it again for this.*next time write so/);
+  assert.match(some(4), /Unless they have begun, .*call teach once more/);
+});
+
+test('reading a lesson for hard sentences costs little beside checking it', () => {
+  const time = (f) => {
+    const took = [];
+    for (let i = 0; i < 60; i++) {
+      const from = performance.now();
+      f();
+      took.push(performance.now() - from);
+    }
+    return took.slice(20).sort((a, b) => a - b)[10];
+  };
+  const { lesson, research } = BASICS;
+  const [plain, check] = [time(() => hardSentences(lesson, research)), time(() => checkLesson(lesson, { brief: research }))];
+  assert.ok(plain < 5 * check, `${plain.toFixed(2)} ms, and the checks ${check.toFixed(2)} ms`);
+});
+
 test('plain texts get no remark; the same said as a textbook does gets one', () => {
   assert.deepEqual(hardSentences(notes(...PLAIN), brief(`${SN2} ${CHEMISTRY} The halfway moment is the transition state. A magnet pushes a wire.`)), []);
   for (const [book, research] of [
@@ -232,6 +272,7 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     const { structuredContent } = await client.callTool({ name: 'save_research', arguments: QUICK.research });
     const lesson = copy(QUICK.lesson);
     lesson.blocks.find((b) => b.type === 'note').text = LONG_ONE;
+    lesson.blocks.find((b) => b.type === 'practice').problems[0].solution = [LONG_ONE, `So: ${LONG_ONE}`, `Then: ${LONG_ONE}`];
     const taught = await client.callTool({ name: 'teach', arguments: { research: structuredContent.research, lesson } });
     assert.notEqual(taught.isError, true, 'the lesson is shown');
     assert.deepEqual(taught.structuredContent.lesson, lesson);
@@ -245,7 +286,6 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     const said = plainNotes(hard, brief());
     assert.equal(said.length, 10);
     assert.equal(said.at(-1), '- and 4 more like these.');
-    assert.match(plainNotes(notes(LONG_ONE), brief())[0], /Say this again/);
 
     const problems = [{ kind: 'number', q: 'How many?', answer: 1, solution: [LONG_ONE], hint: LONG_ONE }];
     const practised = await client.callTool({ name: 'practice', arguments: { research: structuredContent.research, problems, sources: [1] } });
@@ -290,4 +330,14 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
 
 test('the lessons built here are ones the server takes', () => {
   assert.deepEqual(checkLesson(notes(...PLAIN)), []);
+});
+
+test('a word that names a part of the student’s own notes is theirs already', () => {
+  const lesson = notes('Osmosis starts here. Then osmosis pushes water in, and that is the end of it.');
+  const source = { id: 1, title: 'Osmosis in short', part: 'page 1', type: 'notes', note: 'x' };
+  assert.equal(whysOf(lesson, [{ ...source, url: 'https://example.org/a' }]).length, 1);
+  assert.deepEqual(whysOf(lesson, [source]), []);
+  function whysOf(l, sources) {
+    return hardSentences(l, { ...brief('Osmosis moves water.'), sources });
+  }
 });

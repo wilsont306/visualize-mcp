@@ -196,7 +196,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     // A second miss shows the answer, with why and a way to watch it on this array.
     await field.fill([...answer.slice(1), answer[0]].join(', '));
     await press(frame);
-    assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Not quite', 'Hint', 'The answer'], 'the answer is a comment of its own, as a question gives it');
+    assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Not quite', 'The answer'], 'the answer is a comment of its own, as a question gives it');
     const given = band.locator('.comment').last().locator(':scope > p');
     assert.deepEqual((await given.allTextContents()).slice(0, 2), ['The answer', answer.join(', ')]);
     assert.match(await given.nth(2).textContent(), /^Why: .*lands at position \d/);

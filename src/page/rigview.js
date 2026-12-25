@@ -45,7 +45,7 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
 // steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps move it with
 // go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
-// light the parts each is about with highlight(ids). names: what each part is called, by id; said: the lesson's words, which
+// light the parts each is about with highlight(ids), and stop() ends what plays. names: what each part is called, by id; said: the lesson's words, which
 // may tell parts of one kind apart. drawn is false where the device can't draw it: the card lists the poses instead, and a
 // steps card keeps its flat diagram.
 export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {}, said = '' } = {}) {
@@ -64,7 +64,6 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
   // The scene: one group per part, nested parent to child; a part's mesh sits at its offset from its hinge.
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(LIGHTS.sky, LIGHTS.floor, 2.2));
   const sun = new THREE.DirectionalLight(LIGHTS.sky, 1.6);
@@ -76,6 +75,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   // one, and follows the look as it changes.
   const line = new THREE.LineBasicMaterial();
   const faint = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.25, depthWrite: false });
+  // A ball or a rod has no edge all round it, and one in ink is lost on a dark look. So there each has a rim: its shape a
+  // little bigger, in line, of which only the far side is drawn, so that it shows past the part and nowhere else.
+  const rim = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+  const RIM = 0.012 * Math.max(...b.parts.flatMap((p) => p.size)); // how much bigger, on every side
+  const rims = [];
   const joints = new Map(); // part id -> its hinge group
   const looks = new Map(); // part id -> its mesh and outline, to light some parts and dim the rest
   let root = null;
@@ -95,6 +99,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     mesh.position.fromArray(p.offset ?? [0, 0, 0]);
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), line);
     mesh.add(edges);
+    if (p.shape !== 'box') {
+      const bigger = new THREE.Mesh(geo, rim);
+      bigger.scale.set(...[p.size[0], p.size[1], p.size[2]].map((v) => (v + 2 * RIM) / v));
+      mesh.add(bigger);
+      rims.push({ id: p.id, bigger });
+    }
     looks.set(p.id, { mesh, edges });
     g.add(mesh);
     g.userData = { part: p, base: g.position.clone() };
@@ -147,12 +157,14 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     camera.position.copy(from).multiplyScalar(dist);
     camera.lookAt(0, 0, 0);
   }
-  let sized = ''; // the picture's size when it was last drawn: a new width or height is a new shape to draw at
+  let sized = ''; // the picture's size when it was last drawn, and the screen's dots to a pixel (zoom changes them): new ones are a new shape to draw at
   function draw() {
     const w = canvas.clientWidth || 600;
     const h = canvas.clientHeight || 360;
-    if (sized !== `${w} ${h}`) {
-      sized = `${w} ${h}`;
+    const dots = Math.min(2, window.devicePixelRatio || 1);
+    if (sized !== `${w} ${h} ${dots}`) {
+      sized = `${w} ${h} ${dots}`;
+      renderer.setPixelRatio(dots);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -169,12 +181,23 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   // stays as it is. With more names there than in the picture, all of them are.
   const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   layer.setAttribute('class', 'rig-lines');
+  // Where the key has all the names, the few that the words of the moment speak of are in the picture too: those of the pose's
+  // caption, or of the step in play (highlight). "The brushes" are the top brush and the bottom brush.
+  const calledIn = (name) => {
+    const whole = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const last = whole.split(/\s+/).at(-1);
+    const said = new RegExp(`(?<![\\p{L}\\p{N}])(?:${whole}(?:e?s)?|${last}e?s)(?![\\p{L}\\p{N}])`, 'iu');
+    return (words) => said.test(words);
+  };
+  let allInKey = false;
+  let lit = new Set(); // the parts picked out (highlight)
+  const spoken = (l) => allInKey && !l.many && (lit.size ? l.parts.some((i) => lit.has(b.parts[i].id)) : l.called(caption.textContent));
   const labels = parts.map((p) => {
     // The line, over a wider one in the ground's colour, so that it can be followed over other parts; and a dot on its part.
     const line = document.createElementNS(layer.namespaceURI, 'g');
     line.append(...['path', 'path', 'circle'].map((tag) => document.createElementNS(layer.namespaceURI, tag)));
     layer.append(line);
-    return { ...p, node: el('span', { className: 'rig-name' }, p.name), line, item: null, inKey: p.many };
+    return { ...p, node: el('span', { className: 'rig-name' }, p.name), line, item: null, inKey: p.many, called: calledIn(p.name) };
   });
   const overlay = el('div', { className: 'rig-names', ariaHidden: 'true' }, layer, ...labels.map((l) => l.node));
   overlay.style.setProperty('--shade', SHADE);
@@ -182,6 +205,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   const solids = b.parts.map((p) => ({ shape: p.shape, size: p.size, mesh: looks.get(p.id).mesh, clear: false }));
   let taken = []; // the corners that say other things
   let was = [];
+  let placed = []; // the names in the picture
   function placeAll(which, before) {
     turntable.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
@@ -219,7 +243,8 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     aim();
     pose(here);
     one.forEach((l, k) => (l.inKey = !has[k] || lacks[k] > has[k] / 6));
-    if (one.filter((l) => l.inKey).length > one.length / 2) for (const l of one) l.inKey = true;
+    allInKey = one.filter((l) => l.inKey).length > one.length / 2;
+    if (allInKey) for (const l of one) l.inKey = true;
     was = [];
     for (const l of labels) {
       l.item.hidden = !l.inKey;
@@ -240,7 +265,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     dot.setAttribute('cy', line[0].y.toFixed(1));
   }
   function nameParts() {
-    const shownNow = labels.filter((l) => !l.inKey);
+    const shownNow = labels.filter((l) => !l.inKey || spoken(l));
+    if (shownNow.some((l, k) => l !== placed[k]) || shownNow.length !== placed.length) {
+      for (const l of placed) if (!shownNow.includes(l)) hideName(l);
+      was = [];
+      placed = shownNow;
+    }
     was = placeAll(shownNow, was);
     was.forEach((spot, k) => {
       const l = shownNow[k];
@@ -257,7 +287,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
 
   // The colour of the line, by the look.
   function inLine() {
-    for (const m of [line, faint]) m.color.set(EDGES[document.documentElement.dataset.theme]);
+    for (const m of [line, faint, rim]) m.color.set(EDGES[document.documentElement.dataset.theme]);
+    rimmed();
+  }
+  // A rim shows on a dark look, but round a part that is dimmed.
+  function rimmed() {
+    for (const { id, bigger } of rims) bigger.visible = document.documentElement.dataset.theme === 'dark' && !looks.get(id).mesh.material.transparent;
   }
   inLine();
   new MutationObserver(() => {
@@ -338,6 +373,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     l.item = el('li', {}, swatch, l.name);
     return l.item;
   }));
+  // A browser may take the drawing away (a phone's, while the app is out of sight), and gives it back empty. And a zoom changes
+  // how many dots there are to draw with.
+  canvas.addEventListener('webglcontextrestored', draw);
+  const zoomed = () => (canvas.isConnected ? canvas.clientWidth && !sized.endsWith(` ${Math.min(2, window.devicePixelRatio || 1)}`) && draw() : removeEventListener('resize', zoomed));
+  addEventListener('resize', zoomed);
   // The names are as large as the text: with another size of it, or the chat's font, they are placed anew.
   const resized = new ResizeObserver(() => {
     if (labels.some((l) => l.w !== l.node.offsetWidth)) sized = '';
@@ -347,7 +387,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   // Picks out the parts named, in the drawing, its names and the key: the rest fade, so a part behind them shows through. With
   // none of this rig's parts named, every part shows as it is.
   function highlight(ids = []) {
-    const lit = new Set(ids.filter((id) => looks.has(id)));
+    lit = new Set(ids.filter((id) => looks.has(id)));
     for (const [id, { mesh, edges }] of looks) {
       const dim = lit.size > 0 && !lit.has(id);
       const m = mesh.material;
@@ -355,6 +395,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
       Object.assign(m, { transparent: dim, opacity: dim ? 0.2 : 1, depthWrite: !dim });
       edges.material = dim ? faint : line;
     }
+    rimmed();
     b.parts.forEach((p, i) => (solids[i].clear = lit.size > 0 && !lit.has(p.id)));
     for (const { parts: of, node, item } of labels) {
       const on = of.some((i) => lit.has(b.parts[i].id));
@@ -380,7 +421,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
     };
     go(0, 0);
     highlight();
-    return { view: [stage, key], controls: el('div', { className: 'actions rig-acts' }, play, speed), drawn: true, go, highlight, duration: T };
+    return { view: [stage, key], controls: el('div', { className: 'actions rig-acts' }, play, speed), drawn: true, go, stop, highlight, duration: T };
   }
 
   const scrub = el('input', { type: 'range', min: 0, max: 1000, step: 1, ariaLabel: 'Time in the move' });

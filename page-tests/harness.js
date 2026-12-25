@@ -6,6 +6,7 @@
 // which are not dependencies of the package: it looks for them locally, then in the global npm folder.
 import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { pressApart } from './apart.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -76,6 +77,7 @@ export function useHost(examples = ['quicksort', 'balisong-y2k']) {
     // Scrollbars show and take room, as on Windows (Playwright hides them unless told not to): a frame shorter than
     // its page loses 15px of width to one.
     browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ignoreDefaultArgs: ['--hide-scrollbars'] });
+    await pressApart(browser);
   })()));
 
   after(async () => {
@@ -409,7 +411,7 @@ export const claude = (theme, { plain = false } = {}) => ({
 });
 // Whether the page is drawn in the colours the host gave: they are on the page's root, and only there.
 export const hostColours = (frame) => frame.evaluate(() => [...document.documentElement.style].some((name) => name.startsWith('--color-')));
-// The chat behind the frame: the dark one as measured in the owner's screenshot of Claude, the light one Claude's
+// The chat behind the frame: the dark one as measured in Claude, the light one Claude's
 // tertiary background. The page is not told the chat's colour, so what it puts straight on the chat has to read on any
 // of Claude's backgrounds for that mode (CHATS).
 export const CHAT = { dark: '#181818', light: '#FAF9F5' };
@@ -772,7 +774,7 @@ const WALKS = {
     await look('a label question, checked');
   },
 };
-// Walks the examples in a chat of this theme, whose host gives this context, in a frame this wide (717px, the owner's);
+// Walks the examples in a chat of this theme, whose host gives this context, in a frame this wide (717px);
 // under 600px it is a phone's, touched. full: in full screen, 900px tall. choose: what the student picks in the settings
 // before the walk, by its words there ('Light', 'Bold'). see(name, host) is called at each scene, once the page has the
 // height it asked for.

@@ -1,9 +1,9 @@
-// Runs Python in the page, for code blocks: Pyodide (CPython compiled to WebAssembly), fetched from a CDN the first
-// time a student runs code (about 13 MB, too big to inline). The server lists its domain in the page's content security
-// policy. Python loads and runs in a worker, so the lesson does not stand still for the seconds it takes to load, and a
-// loop that never ends can be stopped after a few more. Where no worker can be made, it runs on the page itself, and is
-// stopped at its next line or jump once the time is up, even if it catches the stop; a loop outside the student's own code,
-// such as sum(itertools.count()) in C, runs on.
+// Runs Python for code blocks: Pyodide (CPython compiled to WebAssembly), fetched from a CDN as soon as a lesson with code
+// opens (about 13 MB, too big to inline). The server lists its domain in the page's content security policy. Python loads
+// and runs in a worker, so the lesson does not stand still for the seconds it takes to load, and a loop that never ends can
+// be stopped after a few more. It also keeps the code away from the page: Python can reach all that JavaScript can where
+// it runs, and on the page that would be the student's answers and what is sent in their name. So where no worker can be
+// made there is no Python, and the lesson's own way without it is offered.
 
 const VERSION = '314.0.8';
 export const PYTHON = {
@@ -11,7 +11,7 @@ export const PYTHON = {
   domains: ['https://cdn.jsdelivr.net'],
 };
 
-// Shared by the worker and the page (the worker gets their source text): load Pyodide once, then run each piece of
+// For the worker, which gets their source text: load Pyodide once, then run each piece of
 // code in fresh globals, collecting what it prints. input() is refused with a message rather than left waiting for a
 // keyboard the page does not have. They use nothing outside themselves but their arguments.
 async function pyReady(state, base) {
@@ -31,50 +31,6 @@ function pyTidy(message) {
   const lines = String(message).trimEnd().split('\n');
   const from = lines.findIndex((l) => l.includes('File "<exec>"'));
   return (from >= 0 ? ['Traceback (most recent call last):', ...lines.slice(from)] : lines.slice(-1)).join('\n');
-}
-// Runs the code with a time limit, where there is no worker to stop: a sys.monitoring callback, called at each new line
-// and each jump in the student's code, stops it once limit seconds have passed. Unlike a trace function, which Python
-// drops the first time it raises, the callback stays: a loop that catches the stop (a bare except) is stopped again at
-// its next line or jump. Returns true if it was stopped. Its own code is in "<limit>", so a traceback still starts at
-// the student's code.
-function pyTimed(p, state) {
-  state.timed ??= p.runPython(
-    `import sys, time
-class Stopped(BaseException):
-    pass
-def timed(src, g, limit):
-    m = sys.monitoring
-    end = time.monotonic() + limit
-    def check(code, *where):
-        if code.co_filename != '<exec>':
-            return m.DISABLE  # not the student's code: not called here again
-        if time.monotonic() > end:
-            raise Stopped()
-    tool = m.PROFILER_ID
-    m.use_tool_id(tool, 'time limit')
-    try:
-        m.register_callback(tool, m.events.LINE, check)
-        m.register_callback(tool, m.events.JUMP, check)
-        m.set_events(tool, m.events.LINE | m.events.JUMP)
-        exec(compile(src, '<exec>', 'exec'), g)
-    except Stopped as stop:
-        # Code that kept catching the stop and raising again leaves a chain of exceptions, each the context of the
-        # next. Freed in one go, a long chain overflows the browser's stack and ends Pyodide: free it link by link.
-        while stop is not None:
-            older = stop.__context__
-            stop.__context__ = None
-            stop = older
-        return True
-    finally:
-        m.set_events(tool, 0)
-        m.register_callback(tool, m.events.LINE, None)
-        m.register_callback(tool, m.events.JUMP, None)
-        m.free_tool_id(tool)
-    return False
-timed`,
-    { globals: p.globals.get('dict')(), filename: '<limit>' },
-  );
-  return state.timed;
 }
 // Ends a run's output. Sends on what waits for a newline, in Python's buffers and in Pyodide's: without it, the last line
 // of print(n, end=' ') shows at the start of the next run instead of this one. Then puts back sys.stdout and sys.stderr
@@ -104,8 +60,7 @@ flush`,
     // Python itself has failed: the run already says so.
   }
 }
-// limit: seconds to stop the code after, on the page (in a worker, the worker is stopped instead).
-async function pyRun(state, base, code, limit = 0) {
+async function pyRun(state, base, code) {
   const p = await pyReady(state, base);
   let out = '';
   p.setStdout({ batched: (s) => (out += s + '\n') });
@@ -113,22 +68,13 @@ async function pyRun(state, base, code, limit = 0) {
   const globals = p.globals.get('dict')();
   let end = {};
   try {
-    if (!limit) await p.runPythonAsync(code, { globals });
-    else if (pyTimed(p, state)(code, globals, limit)) end = { error: `Stopped after ${limit} seconds: the code may loop forever.`, timedOut: true };
+    await p.runPythonAsync(code, { globals });
   } catch (err) {
     end = { error: pyTidy(err.message) };
   } finally {
     globals.destroy();
   }
   pyFlush(p, state);
-  if (end.timedOut) {
-    // It may have printed all that time, megabytes of it, maybe on one line: keep its first 20 lines, at most 400
-    // characters (not half an emoji), so the stop shows just below them.
-    let head = out.slice(0, 400);
-    if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
-    head = head.split('\n', 20).join('\n');
-    if (out.length > head.length + 1) out = `${head}${out[head.length] === '\n' ? '\n' : ''}…\n`;
-  }
   return { out, ...end };
 }
 
@@ -138,7 +84,6 @@ async function pyRun(state, base, code, limit = 0) {
 const WORKER = `self.importScripts = undefined;
 ${pyReady}
 ${pyTidy}
-${pyTimed}
 ${pyFlush}
 ${pyRun}
 const state = {};
@@ -162,7 +107,6 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
   let loading = null;
   let ids = 0;
   const waiting = new Map();
-  let onPage = null; // the fallback: run(code) on the page itself, once Python has loaded there
 
   function stop(reason) {
     worker?.terminate();
@@ -216,19 +160,6 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
     };
     return ask({ load: true }, loadTimeout);
   }
-  async function pageRunner() {
-    if (!onPage) {
-      onPage = (async () => {
-        const state = {};
-        await pyReady(state, base);
-        return (code) => pyRun(state, base, code, timeout / 1000);
-      })().catch((err) => {
-        onPage = null;
-        throw err;
-      });
-    }
-    return onPage;
-  }
 
   // The kinds of worker, each tried only where the one before it cannot start. In a frame with an origin of its own (a
   // sandbox without allow-same-origin) a module worker cannot, and a classic one can.
@@ -244,10 +175,10 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
         if (err.timedOut) throw new Error('Python took too long to load. Check the connection and try again.');
         if (!err.noWorker) throw err;
         kinds = kinds.slice(1);
-        if (!kinds.length) console.warn(`[python] no worker here, so Python runs on the page: ${err.message}`);
+        if (!kinds.length) console.warn(`[python] no worker here, so no Python: ${err.message}`);
       }
     }
-    if (!kinds.length) return (await pageRunner())(code);
+    if (!kinds.length) throw new Error('Python can’t run in this app.');
     try {
       return await ask({ code }, timeout);
     } catch (err) {

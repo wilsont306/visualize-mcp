@@ -127,7 +127,7 @@ test('Show answer says why the answer is right', { timeout: 60000 }, async () =>
     await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
     assert.equal(await focused(frame), 'Try again', 'the hint button went away: focus is on Try again');
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.deepEqual(await heads(frame), ['Not quite', 'Hint', 'The answer'], 'under what was said before');
+    assert.deepEqual(await heads(frame), ['Not quite', 'The answer'], 'under what was said of the try, and the hint is over');
     assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`]);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);

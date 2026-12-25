@@ -134,7 +134,7 @@ test('in the Workers runtime find_photos gives each photo with its picture, or w
     assert.match(big.text, /^"Big\.gif"[\s\S]*No picture here: it is too big/);
     const busy = await call(client, 'find_photos', { search: ['rope'] });
     assert.equal(busy.refused, true);
-    assert.match(busy.text, /Wikimedia Commons could not be reached \(it answered 429\)/);
+    assert.match(busy.text, /Wikimedia Commons was too busy \(it answered 429\)/);
   } finally {
     await client.close();
   }

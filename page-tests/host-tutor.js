@@ -193,7 +193,7 @@ test('after a send the page says to check the chat; a message turned down or not
     assert.equal(await at(frame), `step-${result.structuredContent.lesson.blocks[0].id}`);
     await frame.locator('#ask-btn').click();
     assert.ok(await now(frame).locator('.ask-list').isHidden(), 'Ask waits while a message is on its way: no list');
-    assert.equal(await now(frame).locator('#tutor').count(), 0, 'and no note yet');
+    assert.match(await note(frame), /^Your last message is still on its way to the chat\./, 'and it says so');
     decline(new Error('declined'));
     await until(() => copyShown(frame), Boolean, 'the copy box');
     assert.equal(await now(frame).locator('.foot + #tutor #copy-text').inputValue(), waited, 'on the open card, over its buttons, with the message that waited');

@@ -754,6 +754,7 @@ test('keys-9: a held Enter acts once: on Continue it goes one step, and on Check
     const blocks = lessonOf('quicksort').blocks;
     await start(host);
     await now(frame).locator('[data-primary]').focus();
+    await settle(frame, 450); // a press of its own, not the second of two
     await hold();
     assert.equal((await state(frame)).step, `step-${blocks[1].id}`, 'one step on, not two');
 
@@ -1069,7 +1070,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Not quite', 'a miss');
     await pressed(py, 'Need a hint?', /: button "Check/, { band: 'Not quite, Hint' });
-    await pressed(py, 'Show solution', /: button "Continue/, { band: 'Not quite, Hint, Worked solution' });
+    await pressed(py, 'Show solution', /: button "Continue/, { band: 'Not quite, Worked solution' });
     // The card on a line of code, for each language: closed with its ×, back on the line's number.
     const other = blocks.find((b) => b.also);
     await toStep(frame, blocks.indexOf(other) + 1);

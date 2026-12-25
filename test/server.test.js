@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { createLearn, MAX_CALL } from '../src/learn.js';
+import { createLearn, pageAddresses, MAX_CALL } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
@@ -349,4 +349,65 @@ test('a lesson breaking the rules is refused with every problem listed', async (
   assert.equal(r.refused, true);
   assert.match(r.text, /77 is not a source/);
   assert.match(r.text, /input/);
+});
+
+test('a Worker is given its pages’ addresses, and works none out at a request', async (t) => {
+  const html = '<html data-modes="inline fullscreen">';
+  const addresses = await pageAddresses(html);
+  assert.ok(names(addresses.lesson, html));
+  assert.ok(names(addresses.practice, html.replace('inline fullscreen', 'inline')));
+  const digest = t.mock.method(crypto.subtle, 'digest');
+  const own = await createLearn(hostedStore(), { page: () => html, addresses })();
+  assert.equal(digest.mock.callCount(), 0);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const reader = new Client({ name: 'address-test', version: '0' });
+  await Promise.all([own.connect(a), reader.connect(b)]);
+  for (const uri of Object.values(addresses)) assert.ok(names(uri, (await reader.readResource({ uri })).contents[0].text));
+  await reader.close();
+});
+
+test('one refusal names every problem, those the schema sees and those it does not, in the names the model gave', async () => {
+  const own = await createLearn(hostedStore(), { page: () => '<html data-modes="inline fullscreen">', fetch: async () => { throw new Error('no network'); } })();
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const model = new Client({ name: 'refusal-test', version: '0' });
+  await Promise.all([own.connect(a), model.connect(b)]);
+  const call = async (name, args) => {
+    const r = await model.callTool({ name, arguments: args });
+    return { refused: r.isError === true, text: r.content[0].text, data: r.structuredContent };
+  };
+  const { research: brief, lesson } = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
+  const { summary: _s, ...bad } = structuredClone(brief);
+  bad.facts[0].sources = [77];
+  const unsaved = (await call('save_research', bad)).text;
+  assert.match(unsaved, /summary: Invalid input/);
+  assert.match(unsaved, /facts\.0\.sources\.0: 77 is not a source id/);
+  const { research } = (await call('save_research', { ...brief, minutes: 1 })).data;
+
+  const { goal: _g, ...wrong } = structuredClone(lesson);
+  wrong.blocks[0].note = 'x';
+  wrong.foo = 'x';
+  wrong.blocks[2].sources = [99];
+  wrong.blocks[2].questions[0].answer = 9;
+  const said = (await call('teach', { research, lesson: wrong })).text;
+  for (const part of [/lesson\.goal: Invalid input/, /lesson\.blocks\.0: Unrecognized key: "note"/, /lesson\.blocks\.2\.sources\.0: 99 is not a source/, /lesson\.blocks\.2\.questions\.0\.answer: must be the index/]) assert.match(said, part);
+  assert.equal(said.match(/lesson\.goal/g).length, 1, 'and none twice');
+  assert.equal(said.match(/lesson\.blocks\.0:/g).length, 1);
+  assert.match(said, /lesson: Unrecognized key: "foo"/);
+  assert.doesNotMatch(said, /has fields it does not take/);
+
+  const problem = { kind: 'choice', q: 'Which?', options: ['a', 'b'], answer: 5, why: [null, 'No.'], solution: ['So.'] };
+  const set = (await call('practice', { research, title: 'T'.repeat(130), problems: [problem], sources: [9] })).text;
+  assert.match(set, /title: must be at most 120/);
+  assert.match(set, /problems.0.*answer: must be the index/s);
+  assert.doesNotMatch(set, /topic|blocks|lesson/i);
+  const drawn = (await call('practice', { research, problems: [{ ...problem, diagram: 'd' }], sources: [1] })).text;
+  assert.match(drawn, /problems\.0: Unrecognized key: "diagram", problems\.0\.answer: must be the index of the right option, 0 to 1$/);
+
+  // A lesson of one note has no question to go to, and none to be sure of.
+  const note = await call('teach', { research, lesson: { topic: 'Sorting', goal: 'Say what sorting is.', blocks: [{ type: 'note', id: 'n', title: 'In order', text: 'Small ones first.', sources: [1] }] } });
+  assert.equal(note.refused, false, note.text);
+  assert.doesNotMatch(note.text, /straight to the questions|how sure the student is/);
+  assert.match((await call('teach', { research, lesson })).text, /straight to the questions/);
+  assert.match((await call('save_research', { ...brief, minutes: 1 })).text, /about 4 minutes, the shortest a lesson can be/);
+  await model.close();
 });

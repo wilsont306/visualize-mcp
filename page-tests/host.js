@@ -238,7 +238,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     await press(frame);
     await now(frame).locator('.opt').nth(wrong).click();
     await press(frame);
-    assert.deepEqual(await heads(), ['Not quite', 'Hint', 'The answer']);
+    assert.deepEqual(await heads(), ['Not quite', 'The answer']);
     assert.match(await comments.last().textContent(), new RegExp(`^The answer\\s*${q.options[q.answer]}`));
     assert.equal(await now(frame).locator('.opt.right .disc.right').count(), 1, 'the answer is marked');
     assert.equal(await now(frame).locator('.opt.right .tag').textContent(), 'Answer', 'and its row says so');

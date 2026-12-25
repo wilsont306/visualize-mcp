@@ -218,7 +218,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-s2); min-width: var(--ds-tap); min-height: var(--ds-tap-main); padding: var(--ds-s1) var(--ds-s4);
   border: var(--ds-line) solid var(--ds-control); font: var(--ds-strong) var(--ds-body) var(--font-ui); color: var(--ds-text); text-align: center; }
 .compact { min-height: var(--ds-tap); padding-inline: var(--ds-s3); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
-.btn-go { border: 0; background: var(--ds-go); color: var(--ds-on-go); }
+.btn-go { border-color: transparent; background: var(--ds-go); color: var(--ds-on-go); }
 .btn-tool { flex: none; display: inline-grid; place-items: center; width: var(--ds-tap); height: var(--ds-tap); color: var(--ds-text-2); }
 .btn-tool .ic { width: var(--ds-icon-tool); height: var(--ds-icon-tool); }
 .btn-row { display: flex; align-items: center; gap: var(--ds-s3); width: calc(100% + 2 * var(--ds-s3)); min-height: var(--ds-tap); margin-inline: calc(-1 * var(--ds-s3)); padding: var(--ds-s2) var(--ds-s3); }
@@ -233,7 +233,7 @@ button, .seg, .opt { transition: background-color var(--ds-dur-1) var(--ds-ease)
 button:active, button:is([aria-expanded="true"], [aria-pressed="true"]) { background-color: var(--ds-fill); color: var(--ds-text); }
 .btn-go:active { background-color: color-mix(in srgb, var(--ds-go) 90%, var(--ds-text)); color: var(--ds-on-go); }
 /* One that is off stands back from those that work: a fainter label or icon, and a hairline for its edge. The main one
- * keeps its shape, in grey. */
+ * keeps its shape, in grey, with the hairline too: in Claude's dark chat that grey is the ground. */
 button:is(:disabled, [aria-disabled="true"]) { border-color: var(--ds-hair); background-color: transparent; color: var(--ds-off); cursor: default; }
 .btn-go[aria-disabled="true"] { background-color: var(--ds-fill); color: var(--ds-text-2); }
 /* A button that plays and pauses is as wide as the widest of what it says, a line each in its ::after, unseen. */
@@ -379,6 +379,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .chip > * { grid-row: 1 / span 2; }
 .chip .o { display: none; }
 .ol-box :is(.n, .due) { grid-column: 1; justify-self: center; }
+.ol-box .n { justify-self: end; min-width: calc(var(--n) - 2 * var(--ds-s1)); margin-inline-end: var(--ds-s1); text-align: center; } /* in the middle; one of two digits goes out to the left, off its mark */
 .ol-box :is(.disc, .due) { --size: var(--ds-mark-rail); grid-column: 2; }
 .ol-box :is(.t, .s) { display: none; }
 .chip[aria-current="step"] .n { font-weight: var(--ds-strong); color: var(--ds-text); }
@@ -504,9 +505,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* Where the host gives the page its height (the side panel and full screen), the foot of the open card stays in view, 16px
  * over the end of the window or of Claude's message box, and covers nothing of itself (--foot-h). While the card goes on
  * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
- * so its rule is the edge of what scrolls. */
+ * and the rule over it, from edge to edge of the card, is the edge of what scrolls. */
 :root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
-.acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); background: var(--ds-surface); }
+.acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); border-top: var(--ds-line) solid var(--ds-hair); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
 /* Why the main button is off, beside it; on a phone it has a line of its own over the buttons. */
 .why-off { flex: 1; text-align: right; }
@@ -653,6 +654,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .pick > .none { color: var(--ds-text-2); }
 .pick > .verdict { display: contents; }
 .pick .disc { margin-block: calc((var(--row) - var(--ds-mark)) / 2); }
+.pick .verdict > .ic { margin-block: calc((var(--row) - var(--ds-icon)) / 2); color: var(--ds-help); } /* filled in by the hint */
 .pick .tag { align-self: center; margin-block: var(--ds-s1); }
 
 /* An answer to type. Checked, its mark stands in the end of its box. A number's unit comes after the box while that leaves
@@ -746,6 +748,9 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
      count they type. */
   .low .steps-body:has(.try-it input:focus) > .steps-rig { position: static; }
+  /* In a view as low as this (400% zoom) the model and the buttons would leave no room for the steps' words. */
+  .lowest .steps-body > .steps-rig { position: static; }
+  .lowest .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s2)); }
   /* In the chat, which scrolls the frame, the model can't stick: it goes with the step in play, above it in the list or
      above Try it (lesson.js, seat), with Play this step under it. Under the chat's cap the page scrolls in its frame,
      and they come to rest under the head. */

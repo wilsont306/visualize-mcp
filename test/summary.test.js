@@ -119,7 +119,7 @@ test('teach asks for a summary on every block, and its schema has one on every k
   assert.equal(blocks.length, BLOCK_TYPES.length);
   for (const b of blocks) {
     assert.equal(b.properties.summary?.type, 'string', `${b.properties.type.const} takes a summary`);
-    assert.match(b.properties.summary.description, new RegExp(`${LIMITS.summary}`), 'which names its limit');
+    assert.equal(b.properties.summary.maxLength, LIMITS.summary, 'which names its limit');
     assert.ok(!b.required.includes('summary'), 'and does not need one');
   }
 });

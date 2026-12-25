@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
-import { sameText } from '../page/answers.js';
+import { sameText, isNear } from '../page/answers.js';
 import { checkWords } from '../scene/words.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
@@ -119,6 +119,7 @@ export function checkLesson(lesson, { brief, pictures = true } = {}) {
 // picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
 // is shown all the same; these lines ask the model to do it next time.
 export function lessonNotes(lesson) {
+  compareAfresh();
   const notes = [];
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const unreasoned = lesson.blocks.flatMap((b) =>
@@ -145,13 +146,16 @@ export function lessonNotes(lesson) {
   if (told) notes.push(`The photo's "alt" on ${told} says the right answer, and it is read out and stands in for a photo that does not load. Next time say what can be seen without naming it.`);
   // How long an option is for the student: the page shows code without its backticks.
   const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
-  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) < seen(q.options[q.answer]))).map(([name]) => name);
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) * 1.2 <= seen(q.options[q.answer]))).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
   // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
   // An order is the same answer when its items are, and names to put back when the parts are.
   const right = (q) => (q.options ? q.options[q.answer].replace(/\s+/g, ' ').trim() : q.accept ? q.accept[0] : q.items ? q.items.join('\n') : q.targets ? [q.diagram, ...q.targets.toSorted()].join('\n') : `${q.answer}`);
-  const repeats = (q) => (q.accept || (q.answer !== undefined && !q.options) ? sameText(right(q.again), right(q)) : right(q.again) === right(q));
+  const repeats = (q) => {
+    const [now, then] = [right(q), right(q.again)];
+    return now === then || (Boolean(q.accept) && same(then, now));
+  };
   const repeated = asked.filter(([, q]) => q.again && repeats(q)).map(([name]) => name);
   if (repeated.length) notes.push(`The "again" of ${repeated.join(', ')} has the same right answer as its question. Next time change the case so the answer changes too: by then the page has shown this one.`);
   if (lesson.keyPoints === undefined) notes.push(`No "keyPoints". Next time give the lesson 2 to ${LIMITS.keyPoints} things to remember: the rule, where it stops, any limit that keeps them safe. The recap shows them.`);
@@ -169,28 +173,53 @@ const labelsOf = (q, labels, hidden = false) => (Array.isArray(labels) ? labels 
 // those that end alike.)
 const letters = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const alike = (a, b) => (a.endsWith(b) || b.endsWith(a)) && a !== '' && b !== '';
-const reads = (l, answers) => answers.some((a) => typeof a === 'string' && alike(letters(l.text), letters(a)) && sameText(l.text, a));
+const reads = (l, answers) => answers.some((a) => typeof a === 'string' && same(l.text, a));
+// Whether two texts of a lesson read the same, for one no longer than an answer may be. A lesson can ask it of a hundred
+// thousand pairs, and has a server for itself meanwhile: so each pair is compared once, and only so many are compared in
+// full, which are more than any lesson has that was not made for it. After them, two texts are the same letter for letter.
+const COMPARED = 200;
+let compared = { left: 0, pairs: new Map() };
+const compareAfresh = () => (compared = { left: COMPARED, pairs: new Map() });
+function same(a, b) {
+  if (a === b) return a.trim() !== '';
+  if (Math.max(a.length, b.length) > LIMITS.short) return false;
+  let known = compared.pairs.get(a);
+  if (known === undefined) compared.pairs.set(a, (known = new Map()));
+  let answer = known.get(b);
+  if (answer === undefined) known.set(b, (answer = mayBeSame(a, b) && compared.left-- > 0 && sameText(a, b)));
+  return answer;
+}
+// They end alike, or are all signs, or have a number each and may be a time: "18:00", "6 pm".
+function mayBeSame(a, b) {
+  const [x, y] = [letters(a), letters(b)];
+  return alike(x, y) || (x === '' && y === '') || (/\d/.test(x) && /\d/.test(y) && /[ap]m$|:/i.test(a + b));
+}
 // Whether a text has all the words of another in a row, but for a leading article.
 const spaced = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
+const holds = (text, words) => typeof text === 'string' && typeof words === 'string' && Math.max(text.length, words.length) <= LIMITS.line && letters(words) !== '' && spaced(text).includes(spaced(words).replace(/^ (?:the|an?) (?=.)/, ' '));
 // Whether a text beside a question says its right answer, and none of its wrong options.
 const says = (text, q) => {
   const [right, wrong] = answersOf(q);
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
 
+// What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
+// one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
+const isNumber = (l) => /^[^\p{L}]*\d/u.test(l.text);
+const isMark = (l) => /^\s*[a-zα-ω][\d'′]*\s*$/iu.test(l.text);
 // The names in a question's drawing that say its right answer, as { on, text, sure }: those it does not hide, but for
-// one that stands among the names of wrong options, where the student still has to choose. sure: a word, or on a part
-// that is lit up; not a number on another part, which may be one of several, and not a lit part's name inside a longer
-// answer ("The retina at the back"). labels: the drawing's.
+// one that stands among the names of wrong options, where the student still has to choose. sure: a name no other in the
+// drawing could stand in for, since it is the only one lit up, or, where the answer is typed, the only one there is; not
+// a number or a letter, and not a lit part's name inside a longer answer ("The retina at the back"). labels: the drawing's.
 function givenAway(q, labels) {
   const seen = labelsOf(q, labels);
   const lit = (l) => Boolean(q.highlight?.includes?.(l.on));
   const [right, wrong] = answersOf(q);
   const inside = (l) => lit(l) && (q.options ?? q.accept) && right.some((a) => holds(a, l.text)) && !seen.some((other) => lit(other) && wrong.some((a) => holds(a, other.text)));
+  const alone = (l) => !seen.some((other) => !isNumber(other) && !reads(other, right) && (lit(other) || !lit(l)));
   return seen.flatMap((l) => {
     const said = reads(l, right) && !seen.some((other) => reads(other, wrong) && (lit(other) || !lit(l)));
-    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && (lit(l) || !/\d/.test(l.text)) }] : [];
+    return said || inside(l) ? [{ on: l.on, text: l.text, sure: said && !isNumber(l) && !isMark(l) && (Boolean(q.options) || alone(l)) }] : [];
   });
 }
 // The labels of a question's drawing that name its wrong options and can be read.
@@ -284,6 +313,7 @@ export function cleanText(text) {
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
+    if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
     return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
@@ -418,6 +448,7 @@ const say = (p) => `${p.where}: ${p.what}`;
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, lenient = false, pictures = true, out = new Set() } = {}) {
+  compareAfresh();
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
   const bad = (where, what) => {
@@ -710,13 +741,12 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
       // As the page marks a number (typedView, in page/lesson.js).
-      const same = (a, b) => Math.abs(a - b) <= (q.tolerance ?? 0) + 1e-9 * Math.max(1, Math.abs(b));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) }));
     }
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);
       const right = list(`${where}.accept`, q.accept, 1, LIMITS.accept).filter((a, n) => answer(`${where}.accept[${n}]`, a));
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: sameText }));
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same }));
     }
     if (kind === 'choice') options(where, q);
     picture(where, q);

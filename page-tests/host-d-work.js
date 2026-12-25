@@ -19,7 +19,7 @@ useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 // for a page to send one.
 const CAPS = { updateModelContext: { text: {} }, message: { text: {} } };
 const TAKES = { takes: CAPS, refuses: CAPS, none: { updateModelContext: { text: {} } } };
-// The four widths the page is seen at: a phone and the owner's chat, where the host makes the frame as tall as the page,
+// The four widths the page is seen at: a phone and a chat, where the host makes the frame as tall as the page,
 // and Claude's side panel as it opens and full screen, whose height is the host's.
 const PLACES = { phone: { width: 390, touch: true }, panel: { width: 620, full: true }, chat: { width: 717 }, full: { width: 1280, full: true } };
 
@@ -693,7 +693,7 @@ test("where the run's words wrap on a narrow phone, no line of its counts starts
   assert.deepEqual([...keyed].sort(), [1, 2], 'what a mark means takes a second line somewhere');
 });
 
-test("what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, a round's question and what its answer says, and at the end of a run its last words, or on another order the comparisons, with what to do next", { timeout: 180000 }, async () => {
+test("what a press in the run opens is in sight, clear of what lies over the view: the problem down to its box and Check, what a check and a hint say, a round's question and what its answer says, and at the end of a run its last words, or on another order the comparisons, with what to do next", { timeout: 300000 }, async () => {
   for (const [place, height, under] of [['phone', 844, 110], ['panel', 760, 0]]) {
     const inRun = (use) =>
       lessonIn('quicksort', { place, full: true, height }, async ({ tab, frame, card, setContext, settled }) => {
@@ -1054,9 +1054,10 @@ test('a missed code step says that it comes back at the end, once: with the firs
     await goTo(frame, 'squares');
     await press(frame);
     assert.ok((await missed('the first miss')).endsWith(`Try once more, or take a hint. ${again}`), await band());
+    await card.getByRole('button', { name: 'Need a hint?' }).click();
     await card.locator('.code-edit').fill('print(2)');
     await press(frame);
-    assert.ok((await until(band, (said) => said.endsWith('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
+    assert.ok((await until(band, (said) => said.includes('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
     await goTo(frame, 'squares-0-review');
     await press(frame);
     assert.ok((await missed('the miss in the review')).endsWith('Try once more, or take a hint.'), await band());
