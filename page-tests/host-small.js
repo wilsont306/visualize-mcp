@@ -8,7 +8,7 @@ import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
 import { readLesson } from '../src/lesson/check.js';
 
-useHost(['quicksort', 'balisong-y2k']);
+useHost(['quicksort', 'balisong-y2k', 'photosynthesis-notes']);
 
 test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 25000 }, async () => {
   const cases = [
@@ -121,6 +121,22 @@ test('with no chat, the recap’s explanation opens in Claude with the sources t
   }
 });
 
+test('with no chat, a part of the student’s own notes among the sources goes by its page', { timeout: 25000 }, async () => {
+  const { ctx, page, typed, brief } = await alone({}, 'photosynthesis-notes');
+  try {
+    await page.locator('.step[data-state="now"]').waitFor();
+    await page.locator('#map-list [data-step="recap"], #chips [data-step="recap"]').first().click();
+    await page.locator('#explain-text').fill('Light makes the fuel, and the fuel makes the sugar.');
+    await now(page).getByRole('button', { name: 'Open in Claude' }).click();
+    const text = await typed();
+    const [own, web] = [brief.sources.find((s) => !s.url), brief.sources.find((s) => s.url)];
+    assert.ok(text.includes(`(my notes, ${own.part})`) && text.includes(`(${web.url})`), text);
+    assert.doesNotMatch(text, /undefined/);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('with no chat, the line that says a press opens Claude stands by the button that does it, and more problems go with those done', { timeout: 60000 }, async () => {
   const { ctx, page, typed, lesson } = await alone();
   try {
@@ -222,6 +238,10 @@ test('with no chat, what goes with a question names its options and never its an
   assert.ok(!text.includes(quiz.because) && !quiz.why.filter(Boolean).some((w) => text.includes(w)));
   assert.equal(offered({ kind: 'order', items: ['b first', 'a then', 'c last'] }), 'I can put these in order: “a then”, “b first”, “c last”.');
   assert.equal(offered({ kind: 'number', answer: 4 }), null);
+  // What a question shows goes along, without a name the page still hides.
+  const eye = { title: 'An eye', labels: [{ on: 'a', text: 'lens' }, { on: 'b', text: 'retina' }] };
+  assert.equal(offered({ kind: 'text', highlight: ['b'], hide: ['b'] }, eye), 'It shows a drawing, “An eye”, with these parts: “lens”, one marked “?”. Lit up: one marked “?”.');
+  assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo: “White cubes” I can choose from: “Ice”, “Salt”.');
 });
 
 test('a chat that takes no messages offers the text to copy, as before, and opens nothing', { timeout: 25000 }, async () => {

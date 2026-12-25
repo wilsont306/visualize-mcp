@@ -7,6 +7,7 @@
 // questions go to the chat from a short list under Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE
 // the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
+import { ownName } from '../research/brief.js';
 import { secondsOf, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
@@ -1886,10 +1887,20 @@ export function start() {
   }
   const sourceLink = (s, text = rich(s.title)) => linkOut(s.url, text);
   const sourceOf = (id) => brief.sources.find((s) => s.id === id);
+  // What the student gave has no address, as the page can't open it: it goes by what it is and where in it.
+  const isYours = (s) => Boolean(s) && !s.url;
+  const yours = (type, parts) => `Your ${ownName(type, parts)}`;
   // Sources: a short line in the cell's foot, under the band, so feedback follows the block straight on: "Sources 1, 4",
-  // each number a link with the source's title as its tooltip.
+  // each number a link with the source's title as its tooltip. What the student gave comes first, in words and with no
+  // link, each page once: "Your notes, page 3 · Source 4".
   const cited = (id) => (sourceOf(id) ? Object.assign(sourceLink(sourceOf(id), String(id)), { title: plain(sourceOf(id).title) }) : String(id));
-  const cites = (ids) => el('p', { className: 'cites' }, ids.length > 1 ? 'Sources ' : 'Source ', ...ids.flatMap((id, k) => [k ? ', ' : '', cited(id)]));
+  function cites(ids) {
+    const own = ids.map(sourceOf).filter(isYours);
+    const web = [...new Set(ids)].filter((id) => !isYours(sourceOf(id)));
+    const parts = [...new Set(own.map((s) => s.type))].map((type) => [yours(type, own.filter((s) => s.type === type).map((s) => s.part))]);
+    if (web.length) parts.push([web.length > 1 ? 'Sources ' : 'Source ', ...web.flatMap((id, k) => [k ? ', ' : '', cited(id)])]);
+    return el('p', { className: 'cites' }, ...parts.flatMap((part, k) => (k ? [' · ', ...part] : part)));
+  }
 
   // A step's text without its code marks (plain), and the same text with its code and the inside of its brackets
   // blanked out (prose). A name is only cut in the prose, so "range(0, 10)" or "[3, 1, 2]" stays whole.
@@ -2259,7 +2270,7 @@ export function start() {
           : lesson.goal
             ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
             : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${s.url})`).join('; ')}.` : ''}` }], sent);
+        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${isYours(s) ? `my ${ownName(s.type, [s.part])}` : s.url})`).join('; ')}.` : ''}` }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
@@ -2287,7 +2298,13 @@ export function start() {
         el(
           'ol',
           { id: 'sources' },
-          ...brief.sources.map((s) => el('li', { id: `source-${s.id}`, value: s.id }, sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`), s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, rich(s.note)) : null)),
+          ...brief.sources.map((s) => {
+            // A part may be called what it is about ("Strong and weak"): then its name has said it.
+            const named = isYours(s)
+              ? [yours(s.type, [s.part]), ...(s.title.toLowerCase() === s.part.toLowerCase() ? [] : [' · ', rich(s.title)])]
+              : [sourceLink(s), el('span', { className: 'host' }, ` · ${s.type} · ${new URL(s.url).hostname.replace(/^www\./, '')}`)];
+            return el('li', { id: `source-${s.id}`, value: s.id }, ...named, s.note ? el('br') : null, s.note ? el('span', { className: 'note' }, rich(s.note)) : null);
+          }),
         ),
       );
       c.body.append(...[gap, explain, tally, look, el('div', { className: 'folds' }, keys, sources)].filter(Boolean));

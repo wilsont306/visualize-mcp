@@ -26,15 +26,24 @@ function gist(b) {
   const says = TEACHES[b?.type]?.(b).filter(Boolean).join(' ');
   return says ? `This step says: ${quoted(clip(says, 700))}` : null;
 }
-// What the student can choose from in a question, in an order that says nothing (null for one they type). drawing: the
-// one a question about its parts is on.
+// The picture a question shows with its words, in short, or null. A name the page still hides is not told here either.
+function pictured(q, drawing) {
+  if (q.image) return `It shows a photo: ${quoted(clip(q.image.alt, 200))}`;
+  if (!drawing) return null;
+  const names = (ids) => (drawing.labels ?? []).filter((l) => ids(l.on)).map((l) => (q.hide?.includes(l.on) ? 'one marked “?”' : quoted(l.text)));
+  const [all, lit] = [names(() => true), names((id) => q.highlight?.includes(id))];
+  return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))}` : ''}${all.length ? `${drawing.title ? ',' : ''} with these parts: ${all.join(', ')}` : ''}.${lit.length ? ` Lit up: ${lit.join(', ')}.` : ''}`;
+}
+// What the student can choose from in a question, in an order that says nothing, and its picture; null for one they type
+// that has none. drawing: the one the question shows, or whose parts it is about.
 export function offered(q, drawing = null) {
   if (q.kind === 'label') {
     const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();
     return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))},` : ''} with ${names.length} numbered parts to name. The names to choose from: ${names.map(quoted).join(', ')}.`;
   }
   const given = q.options ?? (q.items && [...q.items].sort());
-  return given ? `I can ${q.items ? 'put these in order' : 'choose from'}: ${given.map((o) => quoted(clip(o, 200))).join(', ')}.` : null;
+  const says = [pictured(q, drawing), given && `I can ${q.items ? 'put these in order' : 'choose from'}: ${given.map((o) => quoted(clip(o, 200))).join(', ')}.`].filter(Boolean);
+  return says.length ? says.join(' ') : null;
 }
 
 // What Claude has to know of the lesson to answer message, put after it. block: the step's, on a step. seen: what else is

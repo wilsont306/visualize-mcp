@@ -10,7 +10,7 @@ import { hostedStore } from '../src/store.js';
 import { CODE_ASKS, changedAsks, checkAsks, unshownAsk } from '../src/page/asks.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
-const EXAMPLES = [await load('balisong-y2k'), await load('quicksort'), await load('python-basics')];
+const EXAMPLES = [await load('balisong-y2k'), await load('quicksort'), await load('python-basics'), await load('photosynthesis-notes')];
 const QUICK = EXAMPLES[1];
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 const HINT_FIRST = 'A hint first, please.';

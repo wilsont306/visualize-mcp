@@ -4,6 +4,8 @@ import { homedir, tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { photoMemory } from './media/commons.js';
 
+const DAYS = 30; // how long research is kept
+
 // Where a local server keeps research unless it is told otherwise: a folder of its own in the user's data folder, which
 // each system has in its own place. Null when the user's home can't be told. (A fixed name in the shared temporary
 // directory would not do: another user could make it first.)
@@ -54,6 +56,7 @@ export function localStore({ dir = null } = {}) {
   const briefs = new Map(); // id -> brief, for those in the temporary directory
   return {
     ...photoMemory(),
+    keeps: { days: DAYS, where: "on the student's own computer" },
     async saveBrief(id, brief) {
       if (kept) {
         try {
@@ -74,7 +77,7 @@ export function localStore({ dir = null } = {}) {
 // With dir, they are also written there, so a restart (or a deploy) does not lose them; without it they live in memory
 // only. ready settles once dir is made, or can't be; the briefs in it that are past their days are then deleted in the
 // background. No lesson files: a hosted page is shown only in the chat.
-export function hostedStore({ dir = null, max = 5000, days = 30, now = Date.now } = {}) {
+export function hostedStore({ dir = null, max = 5000, days = DAYS, now = Date.now } = {}) {
   const ttl = days * 24 * 60 * 60 * 1000;
   const briefs = new Map(); // id -> { brief, at }, oldest first
   const fresh = (at) => now() - at < ttl;
@@ -99,6 +102,7 @@ export function hostedStore({ dir = null, max = 5000, days = 30, now = Date.now 
   return {
     ...photoMemory({ now }),
     ready,
+    keeps: { days, where: 'on the server, under an id nobody can guess' },
     async saveBrief(id, brief) {
       const at = now();
       if (dir) {

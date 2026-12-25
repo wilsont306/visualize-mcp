@@ -13,7 +13,7 @@ import { hostedStore } from '../src/store.js';
 
 const copy = (x) => structuredClone(x);
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
-const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
+const EXAMPLES = await Promise.all(['balisong-y2k', 'quicksort', 'python-basics', 'photosynthesis-notes'].map(async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'))));
 
 // ---- A lesson with all three ----------------------------------------------------------------------------------------
 
@@ -315,7 +315,7 @@ test('options that differ by a quote, a sign or a capital are different answers:
   }
 });
 
-test('the three examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
+test('the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
   for (const { lesson } of EXAMPLES) {
     assert.deepEqual(lessonNotes(lesson), [], lesson.topic);
     assert.ok(lesson.keyPoints?.length >= 2, lesson.topic);

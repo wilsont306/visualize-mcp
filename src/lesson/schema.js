@@ -5,7 +5,7 @@
 // Server only: the page does not load zod.
 import { z } from 'zod';
 import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
-import { KINDS, SOURCE_TYPES, BRIEF_LIMITS } from '../research/brief.js';
+import { KINDS, SOURCE_TYPES, OWN_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
 // ---- Lengths and counts ------------------------------------------------------------------------------------------
@@ -32,9 +32,10 @@ const said = text(BRIEF_LIMITS.text);
 const cited = z.strictObject({ text: said, sources });
 const briefSource = z.strictObject({
   id: z.number().int().describe('1, 2, 3...'),
-  title: text(BRIEF_LIMITS.short),
-  url: z.string().describe('Its full address'),
-  type: z.enum(SOURCE_TYPES),
+  title: text(BRIEF_LIMITS.short).describe("The page's title; for the student's own material what that part is about, with no name of a person"),
+  url: z.string().optional().describe("A web page's full address"),
+  part: text(BRIEF_LIMITS.part).optional().describe('In place of url, for the student\'s own material: where in it, e.g. "page 3", "slides 4 to 6" or "question 2" (of several files, "Lecture 5, page 3")'),
+  type: z.enum([...SOURCE_TYPES, ...OWN_TYPES]).describe(`${OWN_TYPES.slice(0, -1).join(', ')} and ${OWN_TYPES.at(-1)} are only for what the student gave you (a photo of the board is notes): the page shows it to them as "Your notes, page 3"`),
   note: said.describe('What this source contributed. If you read only a search extract of it, say so'),
 });
 const briefExample = z.strictObject({ text: said, source: z.number().int() });
@@ -50,9 +51,10 @@ export const briefSchema = z.strictObject({
   topic: text(BRIEF_LIMITS.short).describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
   kind: z.enum(KINDS).describe('skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand'),
   summary: said.describe('What the research found, in two or three sentences'),
-  sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation`),
+  sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation. When the student's own material says what to teach: its parts, and at least ${BRIEF_LIMITS.checks} web pages`),
   facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true'),
   misconceptions: some(cited, ...BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
+  corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, leaves unclear, or leaves out though one needs it, and what is right. Each cites its part and the web page that shows it"),
   steps: some(cited, ...BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
   examples: some(briefExample, ...BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
   references: some(briefReference, ...BRIEF_LIMITS.references)
@@ -289,6 +291,8 @@ const block = z.discriminatedUnion('type', [
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
 ]);
 if (block.options.length !== BLOCK_TYPES.length) throw new Error('schema.js and check.js disagree on the block types');
+// The types that take no "sources", for the reply that says where to name a part of the student's own material.
+export const UNCITED = block.options.filter((o) => !('sources' in o.shape)).map((o) => o.shape.type.value);
 
 export const lessonSchema = z.strictObject({
   topic: text(LIMITS.title).describe('What the lesson teaches, as a title'),
