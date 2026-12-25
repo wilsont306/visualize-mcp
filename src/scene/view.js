@@ -31,6 +31,15 @@ function corners(g) {
   }
   return box(g.b, depth(g));
 }
+/** What a view has to know of every piece, found out in short stretches: it is kept, so that the first view is there at once. */
+export function* measured(m) {
+  for (let n = 0; n <= m.count; n++)
+    for (const g of m.at(n)) {
+      if (g.hidden || g.empty || inked(g)) continue;
+      corners(g);
+      yield;
+    }
+}
 /** m: the model. room: what is kept free at each side for names, in pixels. One view serves every stage, so nothing jumps. */
 export function view(m, W, H, room) {
   const all = Array.from({ length: m.count + 1 }, (_, n) => m.at(n)).flat().filter((g) => !g.hidden && !g.empty);

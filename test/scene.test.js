@@ -12,7 +12,7 @@ import { CELL, frame, layout, lead, placing, prints } from '../src/scene/names.j
 import { nearby, stand, survey } from '../src/scene/near.js';
 import { inside, mix } from '../src/scene/shape.js';
 import { solids } from '../src/scene/solid.js';
-import { close, scaled } from '../src/scene/view.js';
+import { close, measured, scaled } from '../src/scene/view.js';
 import { STOCK } from '../src/scene/words.js';
 
 const SIX = ['cone', 'geyser', 'lock', 'plant-cell', 'roman-bath', 'speaker'];
@@ -813,6 +813,34 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
       const most = middle(work);
       assert.ok(most < 60, `${name}, ${what}: ${Math.round(most)} ms without a pause`);
     }
+  }
+});
+
+test('what the first view of a picture needs is found out part by part, and then there is nothing left to find out', async () => {
+  const heart = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8'));
+  const Plain = globalThis.Float64Array;
+  let made = 0; // how deep a round part is, is worked out in lists of this kind
+  globalThis.Float64Array = class extends Plain {
+    constructor(...all) {
+      super(...all);
+      made++;
+    }
+  };
+  const listsOf = (work) => {
+    made = 0;
+    work();
+    return made;
+  };
+  try {
+    const all = listsOf(() => frame(model(heart), 358, measure));
+    const m = model(heart);
+    const work = measured(m);
+    let most = 0;
+    for (let over = false; !over; ) most = Math.max(most, listsOf(() => (over = work.next().done)));
+    assert.ok(all > 100 && most < all / 5, `${most} lists at a stroke, of ${all}`);
+    assert.equal(listsOf(() => frame(m, 358, measure)), 0);
+  } finally {
+    globalThis.Float64Array = Plain;
   }
 });
 

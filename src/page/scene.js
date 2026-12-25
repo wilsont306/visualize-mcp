@@ -9,7 +9,7 @@ import { CELL, frame, lead as leading, placing } from '../scene/names.js';
 import { itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
 import { mix } from '../scene/shape.js';
-import { scaled } from '../scene/view.js';
+import { measured, scaled } from '../scene/view.js';
 
 const PIECE = 8; // the page can answer a press after this many milliseconds of drawing
 const GROW = 1100; // from the page to 3D, with the answer
@@ -162,27 +162,49 @@ function* laying(m, f) {
 }
 
 let ahead = null; // the pictures of the lesson that is open
-/** Builds the models of a lesson's pictures one after another while nothing else is drawn, and finds the places of their names, so that no
- *  card has to wait for its own. style(): as for scenePicture. card(): the card that shows: the pictures will be as wide as it lets them. */
+const SETTLED = 300; // the window has its new size once it has kept it for so many milliseconds
+/** Builds the models of a lesson's pictures one after another while nothing else is drawn, and then finds the places of their names, so that
+ *  no card has to wait for its own. style(): as for scenePicture. card(): the card that shows: the pictures will be as wide as it lets them. */
 export async function buildAhead(pictures, { style, card }) {
   ahead = pictures;
   await painted();
   const wanted = () => ahead === pictures;
   const first = () => queue.then(() => still); // what is drawn goes before
+  const built = [];
   for (const given of pictures) {
     const it = building(given);
     const { value } = await inPieces(() => it.work, () => wanted() && !it.m, first).catch(() => ({})); // a fault is told by its card
     if (value) it.m = value;
     else if (!it.m) models.delete(given); // the work on it is over: whoever needs it begins again
-    if (!it.m || !wanted()) continue;
+    if (it.m) built.push(it.m);
+  }
+  let size = null; // the one the names are placed for
+  const place = async () => {
     await document.fonts.ready;
-    const probe = card()?.appendChild(el('div', 'scene'));
-    if (!probe) continue;
+    const probe = wanted() && card()?.appendChild(el('div', 'scene'));
+    if (!probe) return;
     const [W, high] = [probe.clientWidth, tallest(probe)];
     probe.remove();
     const look = style();
-    if (W) await inPieces(() => laying(it.m, frame(it.m, W, measuring(look), look.text, high)), wanted, first).catch(() => {});
-  }
+    const mine = [W, high, look.text, look.family].join();
+    if (!W || mine === size) return;
+    size = mine;
+    for (const m of built) {
+      const names = function* () {
+        yield* measured(m);
+        return yield* laying(m, frame(m, W, measuring(look), look.text, high));
+      };
+      await inPieces(names, () => wanted() && size === mine, first).catch(() => {});
+    }
+  };
+  let waits = 0;
+  const resized = () => {
+    clearTimeout(waits);
+    if (wanted()) waits = setTimeout(place, SETTLED);
+    else removeEventListener('resize', resized);
+  };
+  if (built.length) addEventListener('resize', resized);
+  await place();
 }
 
 /** A movement of so many milliseconds. each(t), from 0 to 1, draws it; false ends it. */

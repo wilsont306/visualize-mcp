@@ -1412,40 +1412,48 @@ test('the page of a textbook is there before its letters are: they take longer',
   });
 });
 
-test('the letters have their places before the student comes to the picture', { timeout: 90000 }, async () => {
-  await lessonIn({ blocks: [note('before'), { id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ frame }) => {
-    // Long work goes on in pieces, with a pause after each: once there are no more, all is done that is done ahead.
-    await frame.evaluate(() => {
-      const Channel = MessageChannel;
-      window.pauses = 0;
-      window.last = performance.now();
-      window.MessageChannel = function () {
-        window.pauses++;
+for (const width of [null, 420]) {
+  test(`the letters have their places before the student comes to the picture${width ? ', at a new width too' : ''}`, { timeout: 90000 }, async () => {
+    await lessonIn({ blocks: [note('before'), { id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ tab, frame }) => {
+      // Long work goes on in pieces, with a pause after each: once there are no more, all is done that is done ahead.
+      await frame.evaluate(() => {
+        const Channel = MessageChannel;
+        window.pauses = 0;
         window.last = performance.now();
-        return new Channel();
-      };
+        window.MessageChannel = function () {
+          window.pauses++;
+          window.last = performance.now();
+          return new Channel();
+        };
+      });
+      await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
+      if (width) {
+        await setWidth(tab, frame, width);
+        const before = await frame.evaluate(() => window.pauses);
+        await until(() => frame.evaluate(() => window.pauses), (n) => n > before + 5, 'the work for the new width', 20000);
+        await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
+      }
+      const between = frame.evaluate(
+        () =>
+          new Promise((over) => {
+            const put = CanvasRenderingContext2D.prototype.putImageData;
+            let from = null;
+            CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+              const scene = this.canvas.closest('.scene');
+              if (scene && from === null) {
+                from = window.pauses;
+                new MutationObserver(() => scene.dataset.moving === undefined && over(window.pauses - from)).observe(scene, { attributes: true });
+              }
+              return put.apply(this, all);
+            };
+          }),
+      );
+      await primary(frame).click();
+      const pieces = await between;
+      assert.ok(pieces <= 5, `after the drawing the letters took ${pieces} pieces of work more`);
     });
-    await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
-    const between = frame.evaluate(
-      () =>
-        new Promise((over) => {
-          const put = CanvasRenderingContext2D.prototype.putImageData;
-          let from = null;
-          CanvasRenderingContext2D.prototype.putImageData = function (...all) {
-            const scene = this.canvas.closest('.scene');
-            if (scene && from === null) {
-              from = window.pauses;
-              new MutationObserver(() => scene.dataset.moving === undefined && over(window.pauses - from)).observe(scene, { attributes: true });
-            }
-            return put.apply(this, all);
-          };
-        }),
-    );
-    await primary(frame).click();
-    const pieces = await between;
-    assert.ok(pieces <= 5, `after the drawing the letters took ${pieces} pieces of work more`);
   });
-});
+}
 
 test('back on the page before the letters are there, the student gets the page first', { timeout: 90000 }, async () => {
   await lessonIn({ blocks: [{ id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ tab, frame }) => {
