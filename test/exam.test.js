@@ -1,0 +1,336 @@
+// A test (the exam tool): what is taken, what a bad question costs, what the model is told, the plan for one, and the room it
+// takes in a chat.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { createLearn, INSTRUCTIONS } from '../src/learn.js';
+import { BLOCK_TYPES, checkLesson, LIMITS, readExam, readLesson } from '../src/lesson/check.js';
+import { secondsOf } from '../src/lesson/time.js';
+import { hostedStore, localStore } from '../src/store.js';
+import { numbersIn } from '../src/page/answers.js';
+
+const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
+const LEAF = (await load('photosynthesis-notes')).research;
+const QUICK = await load('quicksort');
+const TEST = await load('photosynthesis-test');
+
+// The tools of a hosted server, whose store counts what is written. It stands before any test is there, for after().
+const PAGE = '<!doctype html><title>Lesson</title>';
+async function serve(store, more = {}) {
+  const [ours, theirs] = InMemoryTransport.createLinkedPair();
+  await (await createLearn(store, { page: () => PAGE, ...more })()).connect(ours);
+  const client = new Client({ name: 'learn-exam-test', version: '0.0.0' });
+  await client.connect(theirs);
+  return client;
+}
+const store = hostedStore();
+const written = [];
+for (const name of Object.keys(store).filter((k) => /^save/.test(k))) {
+  const save = store[name].bind(store);
+  store[name] = (...args) => (written.push(name), save(...args));
+}
+const client = await serve(store);
+const tmp = await mkdtemp(join(tmpdir(), 'learn-exam-'));
+after(async () => {
+  await client.close();
+  await rm(tmp, { recursive: true, force: true });
+});
+const { tools } = await client.listTools();
+const listed = (name) => tools.find((t) => t.name === name);
+
+async function call(name, args, on = client) {
+  try {
+    const r = await on.callTool({ name, arguments: args });
+    return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
+  } catch (err) {
+    return { refused: true, text: String(err.message) };
+  }
+}
+const research = (await call('save_research', LEAF)).data.research;
+// The example test, changed, and sent.
+const changed = (change) => {
+  const given = structuredClone(TEST);
+  change(given);
+  return given;
+};
+const send = (change = () => {}) => call('exam', { research, ...changed(change) });
+const asked = (r) => r.data.lesson.blocks[0].questions;
+
+test('a test with all four kinds is taken as it is, on a student’s own notes too, with its research and only the sources it names', async () => {
+  written.length = 0;
+  const r = await send((t) => { for (const topic of t.topics) topic.sources = topic.sources.filter((s) => s !== 1); });
+  assert.equal(r.refused, false, r.text);
+  assert.equal(r.data.research, research);
+  assert.equal(r.data.lesson.topic, 'Photosynthesis');
+  const [block, ...others] = r.data.lesson.blocks;
+  assert.deepEqual(others, []);
+  assert.equal(block.type, 'exam');
+  assert.equal(block.level, TEST.level);
+  assert.deepEqual(new Set(block.questions.map((q) => q.kind)), new Set(['choice', 'order', 'number', 'text']));
+  assert.deepEqual(block.questions, TEST.questions);
+  assert.deepEqual(r.data.brief.sources.map((s) => s.id), [2, 3, 5, 6, 7]);
+  assert.equal(r.data.brief.facts, undefined);
+  assert.doesNotMatch(r.text, /Left out|^File:/m);
+  assert.deepEqual(written, [], 'a hosted server keeps nothing of it');
+  // The page reads it as a lesson of one block.
+  assert.deepEqual(readLesson(r.data.lesson, { brief: r.data.brief }).problems, []);
+});
+
+test('on the student’s own computer a test has its file, as a lesson does', async () => {
+  const own = await serve(localStore({ dir: join(tmp, 'research'), temps: tmp }), { bake: (shown) => JSON.stringify(shown) });
+  try {
+    const id = (await call('save_research', LEAF, own)).data.research;
+    const r = await call('exam', { research: id, ...TEST }, own);
+    assert.equal(r.refused, false, r.text);
+    const file = r.text.match(/^File: (.+)$/m)[1];
+    assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { brief: r.data.brief, lesson: r.data.lesson, media: {} });
+    const annotations = async (c) => (await c.listTools()).tools.find((t) => t.name === 'exam').annotations;
+    assert.deepEqual([await annotations(own), await annotations(client)], [{ readOnlyHint: false, destructiveHint: false }, { readOnlyHint: true, destructiveHint: false }]);
+  } finally {
+    await own.close();
+  }
+});
+
+// ---- One bad question ---------------------------------------------------------------------------------------------
+// Each: the question (by its place), what is done to it, what the model is told of it, and the nearest good case.
+const CASES = [
+  ['a choice question with no reason', 0, (q) => delete q.because, /because: must say why the right answer is right/, (q) => (q.because = 'The light charges it.')],
+  ['a reason that is too long', 0, (q) => (q.because = 'x'.repeat(LIMITS.line + 1)), /because: must be at most/, (q) => (q.because = 'x'.repeat(LIMITS.line))],
+  ['an order question with no reason', 4, (q) => delete q.because, /because: must say why/, (q) => (q.because = 'Light first.')],
+  ['a number with no solution', 1, (q) => delete q.solution, /solution: must be a list/, (q) => (q.solution = ['18'])],
+  ['a word with no solution', 3, (q) => delete q.solution, /solution: must be a list/, (q) => (q.solution = ['It is the stroma.'])],
+  ['a number that is not whole, with no tolerance', 6, (q) => delete q.tolerance, /tolerance: must say how far off/, (q) => (q.tolerance = 0.1)],
+  ['a number its own solution never comes to', 1, (q) => (q.answer = 21), /solution: never comes to the answer, 21/, (q) => ((q.answer = 21), (q.solution = ['3 × 7 = 21']))],
+  ['a number that is only a part of one in the solution', 1, (q) => (q.answer = 8), /never comes to the answer, 8/, (q) => ((q.answer = 8), (q.solution = ['That is 16/2.']))],
+  ['a power of ten in the unit', 1, (q) => (q.unit = '× 10⁵ molecules'), /unit: must be the unit alone/, (q) => (q.unit = 'molecules')],
+  ['a word that stands in another question', 3, (q, t) => (t.questions[7].q += ' It lives in the stroma.'), /accept: "stroma" can be read in questions\[7\]/, (q, t) => (t.questions[7].q += ' Look at the stromata.')],
+  ['a word that stands in an option', 3, (q, t) => (t.questions[7].options[0] = 'The Stroma gives off more gas in strong light'), /accept: "stroma" can be read in questions\[7\]/, () => {}],
+  ['a word that stands in the title', 3, (q, t) => (t.title = 'The stroma and the sacs'), /accept: "stroma" can be read in the title/, (q, t) => (t.title = 'The liquid and the sacs')],
+  ['a topic the test does not have', 0, (q) => (q.topic = 'Light'), /topic: must be one of the test's topics, word for word: What goes/, () => {}],
+  ['a kind a test does not ask', 0, (q) => (q.kind = 'label'), /kind: must be one of choice, order, number, text/, () => {}],
+  ['a copy of the student’s own exercise', 0, (q) => (q.q = 'A plant is moved from bright light into a dark cupboard. Explain what happens to the Calvin cycle.'), /copies an exercise from source 4/, () => {}],
+  ['two right options in one', 0, (q) => (q.options[0] = 'ATP'), /options: must all be different/, () => {}],
+  ['something that is no question', 0, (q, t) => (t.questions[0] = 'Why?'), /: must be an object/, () => {}],
+];
+for (const [name, k, spoil, told, good] of CASES) {
+  test(`one bad question costs that question, not the test: ${name}`, async () => {
+    const r = await send((t) => spoil(t.questions[k], t));
+    assert.equal(r.refused, false, r.text);
+    assert.equal(asked(r).length, TEST.questions.length - 1);
+    if (typeof TEST.questions[k].q === 'string') assert.ok(!asked(r).some((q) => q.q === TEST.questions[k].q && q.kind === TEST.questions[k].kind), 'that one');
+    // In the test's own names, with its place in what was sent.
+    const line = r.text.split('\n').find((l) => l.startsWith(`- questions[${k}]`));
+    assert.match(line, told);
+    assert.doesNotMatch(r.text, /blocks\[/);
+    assert.match(r.text, /^Left out, by their place in what you sent: .*don't send it again\.$/m);
+    const fine = await send((t) => good(t.questions[k], t));
+    assert.equal(asked(fine).length, TEST.questions.length, fine.text);
+  });
+}
+
+test('right options that can be picked by their length: at most half of them, and the plainest go', async () => {
+  // Five questions with options. The right one is made the longest on so many, by more and more.
+  const longest = (n) => (t) =>
+    t.questions.filter((q) => q.options).slice(0, n).forEach((q, k) => {
+      const others = Math.max(...q.options.filter((_, i) => i !== q.answer).map((o) => o.length));
+      q.options[q.answer] = q.options[q.answer].padEnd(Math.ceil(others * (1.2 + k / 10)) + 1, 'x');
+    });
+  const two = await send(longest(2));
+  assert.equal(asked(two).length, 10, two.text);
+  const four = await send(longest(4));
+  assert.equal(asked(four).length, 7, 'three go: then one of two is so');
+  assert.match(four.text, /questions\[7\]\.options: the right one is by far the longest, as on 4 of 5 questions with options/);
+  assert.match(asked(four)[0].options[1], /^ATPx+$/, 'the least plain one stays');
+});
+
+test('a likely wrong answer that is right goes by itself, and fields a test has no use for are passed over', async () => {
+  const r = await send((t) => {
+    t.questions[1].wrong = [{ answer: 18, why: 'No.' }];
+    t.questions[0].hint = 'Think of a battery.';
+    t.questions[0].again = { q: 'And now?' };
+    t.minutes = 5;
+  });
+  assert.equal(asked(r).length, 10, r.text);
+  assert.equal(asked(r)[1].wrong, undefined);
+  assert.equal('hint' in asked(r)[0] || 'again' in asked(r)[0], false);
+  assert.match(r.text, /^- questions\[1\]\.wrong\[0\]\.answer: must be a wrong answer: the page marks 18 right$/m);
+  assert.equal(r.text.match(/^- /gm).length, 1, 'nothing is said of the others');
+});
+
+test('a topic goes only with its last question, and the page reads a test with one topic left', async () => {
+  const two = await send((t) => { delete t.questions[1].solution; });
+  assert.equal(two.data.lesson.blocks[0].topics.length, 4);
+  const three = await send((t) => { delete t.questions[1].solution; delete t.questions[6].solution; });
+  assert.deepEqual(three.data.lesson.blocks[0].topics.map((t) => t.name), TEST.topics.slice(0, 3).map((t) => t.name));
+  const one = await send((t) => {
+    t.topics = t.topics.slice(0, 2);
+    t.questions = [0, 3, 4, 2].map((k) => t.questions[k]).concat({ ...t.questions[0], q: 'And what else does so?' });
+    delete t.questions[3].because;
+  });
+  assert.equal(one.data.lesson.blocks[0].topics.length, 1, one.text);
+  assert.equal(readLesson(one.data.lesson, { brief: one.data.brief }).lesson.blocks.length, 1);
+});
+
+test('a test is refused whole, in its own words, when too little is left of it or it is not from the research', async () => {
+  const cases = [
+    [(t) => (t.questions = t.questions.slice(0, 3)), /questions: must have 4 to 20 entries, not 3/],
+    [(t) => t.questions.slice(0, 6).forEach((q) => (q.topic = 'Nothing')), /questions\[5\]\.topic: must be one of/],
+    [(t) => { t.questions = t.questions.slice(0, 4); delete t.questions[0].because; }, /questions\[0\]\.because/],
+    [(t) => (t.topics[0].sources = [99]), /topics\[0\]\.sources\[0\]: 99 is not a source in the research brief/],
+    [(t) => (t.topics = t.topics.slice(0, 1)), /topics: must have 2 to 5 entries, not 1/],
+    [(t) => (t.topics[1].name = t.topics[0].name), /topics\[1\]\.name: is there twice/],
+    [(t) => (t.title = ' '), /title: must be some text/],
+    [(t) => (t.level = 'x'.repeat(LIMITS.short + 1)), /level: must be at most 80 characters/],
+  ];
+  for (const [change, told] of cases) {
+    const r = await send(change);
+    assert.equal(r.refused, true, `${told}`);
+    assert.match(r.text, /^Test refused\. Fix these, then send the whole test again:\n- /);
+    assert.match(r.text, told);
+    assert.doesNotMatch(r.text, /blocks\[|topic: must be some/);
+  }
+  // Half of them is enough.
+  assert.equal(asked(await send((t) => t.questions.slice(0, 5).forEach((q) => (q.topic = 'Nothing')))).length, 5);
+  // What the schema can see comes with what it can't, in one refusal.
+  const both = await send((t) => { delete t.title; t.topics[0].sources = []; });
+  assert.equal(both.refused, true);
+  assert.match(both.text, /title/);
+  assert.match(both.text, /topics.*sources/);
+  const unknown = await call('exam', { research: 'r-0123456789abcdef01234567', ...TEST });
+  assert.match(unknown.text, /There is no saved research/);
+});
+
+test('a test is a tool of its own: teach and practice don’t take one, nor does a lesson beside other blocks', async () => {
+  const { title: topic, ...rest } = TEST;
+  const { lesson } = readExam({ topic, goal: 'G', blocks: [{ type: 'exam', id: 'exam', ...rest }] }, {});
+  assert.ok(lesson, 'as a lesson of one block');
+  assert.equal(BLOCK_TYPES.includes('exam'), false);
+  const id = (await call('save_research', QUICK.research)).data.research;
+  const r = await call('teach', { research: id, lesson: { topic: 'T', goal: 'G', blocks: lesson.blocks } });
+  assert.equal(r.refused, true);
+  assert.equal((await call('practice', { research, problems: TEST.questions, sources: [1] })).refused, true);
+  const beside = { ...lesson, blocks: [...lesson.blocks, QUICK.lesson.blocks[0]] };
+  assert.match(checkLesson(beside).join('\n'), /^blocks\[0\]: is a test, which stands by itself$/m);
+});
+
+test('hidden characters are taken out, and hard sentences are only remarked on', async () => {
+  const r = await send((t) => {
+    t.questions[0].q += '\u200b';
+    t.questions[2].because = 'When light of the right colour falls on the leaf and is taken in by the green in the little sacs, the water that has come up from the roots is split into parts, and the oxygen that was in it goes off as a gas while the rest stays behind in the leaf for later use.';
+  });
+  assert.equal(r.refused, false, r.text);
+  assert.equal(asked(r)[0].q, TEST.questions[0].q);
+  assert.match(r.text, /can’t see were taken out of: questions\[0\]\.q\.$/m);
+  assert.match(r.text, /^The test is fine as it is: don't send it again for this\..*\n- questions\[2\]\.because: “When light/m);
+  assert.doesNotMatch(r.text, /The lesson is fine|call teach once more|the idea first/);
+  assert.doesNotMatch((await send()).text, /hard to follow/, 'the example has none');
+});
+
+test('the reply says who takes it, what stays out of the chat, and what Teach me asks for', async () => {
+  const { text } = await send();
+  assert.match(text, /^Test: Photosynthesis \(from research r-[0-9a-f]{24}\): 10 questions on "What goes into/);
+  assert.match(text, /Until it is handed in, keep its questions, its answers and its topics out of the chat\./);
+  assert.match(text, /If they can't see the page, ask them the questions here, one at a time/);
+  assert.match(text, /call teach with the same research and a lesson of 3 or 4 blocks on that one topic/);
+});
+
+// ---- Before the test ----------------------------------------------------------------------------------------------
+
+test('the plan for a test asks for less than one for a lesson, and says so by kind, time and material', async () => {
+  const plan = async (more) => (await call('research_plan', { topic: 'SN2', kind: 'concept', exam: true, ...more })).text;
+  for (const kind of ['skill', 'algorithm', 'concept']) {
+    const text = await plan({ kind });
+    assert.match(text, new RegExp(`^Research plan for a test on "SN2" \\(${kind}\\)\\.`));
+    assert.match(text, /If you saved research on it in this chat, don't search again: call exam with it\./);
+    assert.match(text, /write down meanwhile, without looking, all they remember/);
+    assert.match(text, /they make the wrong options/);
+    assert.match(text, /the kinds of question, not the questions themselves/);
+    assert.match(text, /About 4 searches/);
+    assert.match(text, /save_research, .*and then exam\./);
+    assert.doesNotMatch(text, /find_photos|everyday thing|video|call teach|undefined/);
+    assert.equal(/safety advice/.test(text), kind === 'skill');
+  }
+  assert.match(await plan({ minutes: 2 }), /They have 2 minutes: make it 4 questions\./);
+  assert.match(await plan({ minutes: 7 }), /make it 7 questions/);
+  assert.match(await plan({ minutes: 60 }), /make it 10 questions/);
+  const own = await plan({ material: 'slides' });
+  assert.match(own, /from the student's own slides\./);
+  assert.match(own, /1\. Read all of it first/);
+  assert.match(own, /About 1 to 3 searches/);
+  assert.doesNotMatch(own, /Search the web for|more than one lesson/);
+  // Without it, or with false, the plan is for a lesson, as before.
+  const lesson = await call('research_plan', { topic: 'SN2', kind: 'concept' });
+  assert.equal((await plan({ exam: false })), lesson.text);
+  assert.doesNotMatch(lesson.text, /exam with it|a test on/);
+});
+
+test('save_research names the test beside the lesson, and on their own notes when they asked to be quizzed', async () => {
+  const { text } = await call('save_research', LEAF);
+  assert.match(text, /^Next: call teach with research "r-[0-9a-f]{24}" and a lesson built from it \(for a test, call exam with it: what follows is for a lesson\)\./m);
+  assert.match(text, /If they asked to be quizzed or tested on it, call exam\./);
+});
+
+test('every result names its research, for the page to name in turn', async () => {
+  const id = (await call('save_research', QUICK.research)).data.research;
+  const taught = await call('teach', { research: id, lesson: QUICK.lesson });
+  assert.equal(taught.data.research, id);
+  const problems = [{ kind: 'number', q: 'How many are 2 pivots and 3 more?', answer: 5, solution: ['2 + 3 = 5'] }];
+  assert.equal((await call('practice', { research: id, problems, sources: [1] })).data.research, id);
+});
+
+// ---- As a chat reads it --------------------------------------------------------------------------------------------
+
+test('the tool is “Test me”, on the lesson’s page; the reason or the working stands before the options and the answer', () => {
+  const exam = listed('exam');
+  assert.equal(exam.title, 'Test me');
+  assert.equal(exam._meta.ui.resourceUri, listed('teach')._meta.ui.resourceUri);
+  const { questions, topics } = exam.inputSchema.properties;
+  assert.deepEqual([topics.minItems, topics.maxItems, questions.minItems, questions.maxItems], [2, 5, 4, 20]);
+  for (const { properties } of questions.items.oneOf) {
+    const fields = Object.keys(properties);
+    const first = properties.solution ? 'solution' : 'because';
+    for (const later of ['options', 'items', 'answer', 'accept']) if (properties[later]) assert.ok(fields.indexOf(first) < fields.indexOf(later), `${first} before ${later}`);
+    if (properties.kind.const !== 'order') assert.match(properties[first].description, /^First/);
+    assert.equal('hint' in properties || 'again' in properties, false);
+  }
+  assert.match(topics.items.properties.name.description, /shows with the results, not before/);
+  assert.match(exam.inputSchema.properties.title.description, /gives no answer away/);
+});
+
+test('the room it takes in a chat', () => {
+  const size = (name) => JSON.stringify(listed(name)).length;
+  assert.ok(size('exam') <= 7000, `exam: ${size('exam')} letters`);
+  assert.ok(size('teach') < 47_000, `teach: ${size('teach')} letters`);
+  assert.ok(INSTRUCTIONS.length < 2048, `${INSTRUCTIONS.length}`);
+  assert.match(INSTRUCTIONS, /practise, be tested or be taught something/);
+});
+
+test('a test takes the time to read and answer its questions, without the reasons', async () => {
+  const { lesson } = (await send()).data;
+  const { all } = secondsOf(lesson);
+  assert.ok(all > 240 && all < 720, `${all} s for ten questions`);
+  const longer = structuredClone(lesson);
+  longer.blocks[0].questions[0].because += ' And so on.'.repeat(20);
+  assert.equal(secondsOf(longer).all, all);
+  longer.blocks[0].questions[0].q += ' And so on.'.repeat(20);
+  assert.ok(secondsOf(longer).all > all + 10);
+});
+
+test('the numbers a worked solution names', () => {
+  const cases = [
+    ['3 × 6 = 18', [3, 6, 18]],
+    ['It is 1,000 or 2.5.', [1000, 2.5]],
+    ['10 000 km, or 0,333', [10000, 0.333]],
+    ['4 × 10⁻⁵ M', [4e-5]],
+    ['4x10^-5', [4e-5]],
+    ['7e3', [7000]],
+    ['It is –3', [3]],
+    ['nothing here', []],
+  ];
+  for (const [text, numbers] of cases) assert.deepEqual(numbersIn(text), numbers, text);
+  for (const [text, n] of [['8/3', 8 / 3], ['3 1/2 h', 3.5], ['½', 0.5], ['40 %', 0.4], ['40 %', 40], ['that is 10⁵', 1e5]]) assert.ok(numbersIn(text).includes(n), `${text}: ${n}`);
+  assert.ok(!numbersIn('that is 18').includes(8));
+});

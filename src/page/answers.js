@@ -389,15 +389,31 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   const typed = divided(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
-  const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
-  const plainly = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
   const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
     const own = unitOf(thing);
     if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
   }
-  return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
+  return Number(`${sign.trim()}${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);
+}
+// The digits of a number as a computer writes them: no spaces or commas between thousands, and a point for a decimal comma.
+const ungrouped = (digits) => digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits) ? '' : '.');
+// Every number a text names, whatever its sign: with its power of ten, a fraction as what it comes to, and a percentage also as
+// that part of one. Whether a worked solution comes to its answer goes by them.
+const EACH = new RegExp(`(?<![\\d.,])(?:(\\d+) )?(\\d+) ?/ ?([1-9]\\d*)(?![\\d.,]*\\d)|(${NUMBER})(?:(e[-+]?\\d+)| ?[×x*·] ?10\\^([-+]?\\d+))?( ?%)?`, 'gi');
+export function numbersIn(text) {
+  const t = raised(spelled(counted(String(text)))).replace(/[−–]/g, '-').replace(/\^[{(]([-+]?\d+)[)}]/g, '^$1');
+  const found = [];
+  for (const [all, whole = 0, top, bottom, digits, e = '', ten] of t.matchAll(EACH)) {
+    if (top) found.push(+whole + top / bottom, +top, +bottom);
+    else if (digits) {
+      const n = Number(`${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);
+      found.push(n, ...(all.endsWith('%') ? [n / 100] : []));
+    }
+  }
+  for (const [, n] of t.matchAll(/(?<![\d.,]|[×x*·] ?)10\^([-+]?\d{1,3})/gi)) found.push(Number(`1e${n}`));
+  return found;
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
 export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));

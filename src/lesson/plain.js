@@ -341,14 +341,18 @@ export function hardSentences(lesson, brief = {}) {
 // The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
 // what they have done, so it is asked for only when MANY sentences are hard; a word that comes too early is no reason for
 // one either: the model can say what it is in the chat.
+// test: it is a test, whose reasons and solutions are read once it is over, in no order. It is never asked for again.
 const MANY = 4;
-export function plainNotes(lesson, brief) {
-  const hard = hardSentences(lesson, brief);
+export function plainNotes(lesson, brief, { test = false } = {}) {
+  const all = hardSentences(lesson, brief);
+  const hard = test ? all.map((h) => ({ ...h, why: h.why.filter((w) => !w.endsWith(FIRST_IDEA)) })).filter(({ why }) => why.length) : all;
   if (!hard.length) return [];
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
   return [
-    heavy >= MANY
+    test
+      ? `The test is fine as it is: don't send it again for this. Of what they read once it is handed in, ${one ? 'a sentence is' : 'some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask, and next time write so from the start:`
+      : heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
       ? `The lesson is fine as it is: don't send it again for this. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`

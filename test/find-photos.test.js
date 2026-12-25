@@ -161,7 +161,7 @@ test('find_photos is listed: it only reads, reaches outside, has no page of its 
   const client = await connect(wikimedia());
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
     const tool = tools.find((t) => t.name === 'find_photos');
     assert.deepEqual(tool.annotations, { readOnlyHint: true, openWorldHint: true });
     assert.equal(tool._meta?.ui, undefined);

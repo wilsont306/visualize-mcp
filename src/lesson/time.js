@@ -98,6 +98,10 @@ const SECONDS = {
     return first + 20 + sum(written, (l) => 10 + l.trim().length * LETTER) + MISSED * (read(b.hint) + 40);
   },
 };
+// How long a test takes, until it is handed in: each question read, thought about or worked out, and answered, with one
+// press. No reason is read, nothing is checked, and nothing is explained at the end.
+export const examSeconds = (questions) => sum(questions, (q) => answered({ ...q, because: undefined }) - PRESS - 14 / PACE) + 2 * PRESS;
+
 const isStep = (b) => b.step !== false;
 const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
 
@@ -105,6 +109,7 @@ const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
 // a question shows has none, and the page has taken those out before). It is one the checks have passed.
 // clips: the research's references, for the length of the moments a footage block shows.
 export function secondsOf(lesson, clips = []) {
+  if (lesson.blocks[0]?.type === 'exam') return { all: examSeconds(lesson.blocks[0].questions), steps: [] };
   const blocks = lesson.blocks.filter(isStep);
   const steps = blocks.map((b) => step(b, clips));
   const opening = read(lesson.goal, blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;

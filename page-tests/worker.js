@@ -71,11 +71,11 @@ const call = async (client, name, args) => {
   return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
 };
 
-test('in the Workers runtime the server offers the five tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
+test('in the Workers runtime the server offers the six tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
     // The page's address carries a hash of the page built ahead of time.
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
@@ -117,6 +117,22 @@ test('research saved to KV in one connection is taught from in another; unknown 
     assert.match(missing.text, /Research comes first/);
   } finally {
     await b.close();
+  }
+});
+
+test('a test is set from research in KV, and leaves nothing there', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    const saved = await call(client, 'save_research', (await load('photosynthesis-notes')).research);
+    const set = await call(client, 'exam', { research: saved.data.research, ...(await load('photosynthesis-test')) });
+    assert.equal(set.refused, false, set.text);
+    assert.equal(set.data.research, saved.data.research);
+    assert.equal(set.data.lesson.blocks[0].questions.length, 10);
+    assert.doesNotMatch(set.text, /^File:|Left out/m);
+    // A tool that writes nothing may say so, and a chat need not ask before it.
+    assert.equal((await client.listTools()).tools.find((t) => t.name === 'exam').annotations.readOnlyHint, true);
+  } finally {
+    await client.close();
   }
 });
 

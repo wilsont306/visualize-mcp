@@ -41,10 +41,10 @@ async function call(name, args) {
   }
 }
 
-test('the tools are research_plan, find_photos, save_research, teach and practice; teach shows the lesson page and practice the practice page', async () => {
+test('the tools are research_plan, find_photos, save_research, teach, practice and exam; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+  assert.deepEqual(Object.keys(byName).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
@@ -58,7 +58,7 @@ test('the tools are research_plan, find_photos, save_research, teach and practic
 test('teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers', async () => {
   const { tools } = await client.listTools();
   const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui).map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(showing).sort(), ['practice', 'teach']);
+  assert.deepEqual(Object.keys(showing).sort(), ['exam', 'practice', 'teach']);
   // The address and the older key some hosts read say the same, on each tool.
   for (const t of Object.values(showing)) assert.equal(t._meta['ui/resourceUri'], t._meta.ui.resourceUri, `one address on ${t.name}`);
   const uri = showing.teach._meta.ui.resourceUri;
@@ -201,7 +201,7 @@ test('the tools’ schemas are turned into JSON once, however many server instan
     return result.tools.map((t) => t.inputSchema.properties);
   };
   const [first, second] = [await list(), await list()];
-  assert.equal(first.length, 5);
+  assert.equal(first.length, 6);
   first.forEach((properties, i) => assert.ok(properties && properties === second[i]));
 });
 
@@ -264,7 +264,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     const { sources, references = [], safety = [] } = ex.research;
     const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
     assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
-    assert.deepEqual(r.data, baked, 'the result carries what the page shows, for hosts that render it inline');
+    assert.deepEqual(r.data, { research: id, ...baked }, 'the result carries what the page shows, for hosts that render it inline');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });
