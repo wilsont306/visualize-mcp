@@ -754,7 +754,7 @@ test('keys-9: a held Enter acts once: on Continue it goes one step, and on Check
     const blocks = lessonOf('quicksort').blocks;
     await start(host);
     await now(frame).locator('[data-primary]').focus();
-    await settle(frame, 350); // a press of its own, not the second of two
+    await settle(frame, 450); // a press of its own, not the second of two
     await hold();
     assert.equal((await state(frame)).step, `step-${blocks[1].id}`, 'one step on, not two');
 

@@ -29,7 +29,7 @@ test('a double press on the main button goes one step on, and a third is a new p
   };
   await twice();
   assert.equal(await at(frame), 'step-n1', 'Start, pressed twice');
-  await new Promise((done) => setTimeout(done, 400));
+  await new Promise((done) => setTimeout(done, 450));
   await twice();
   assert.equal(await at(frame), 'step-n2');
   await press(frame);

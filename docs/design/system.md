@@ -325,7 +325,8 @@ Five kinds. One state set for all of them.
 - No button is narrower than `--ds-tap`: an answer of one digit is as easy to press as a word. Buttons that share a row
   in equal parts are in columns of `minmax(min-content, 1fr)`: with `1fr` alone one could be narrower than its words.
 - At most two buttons at the foot: one secondary on the left, the main on the right. One main button per view; Enter
-  presses it when focus is in the card and not in a field.
+  presses it when focus is in the card and not in a field. The second of two presses within 400ms in one place does not
+  count, but on "Next move", which is there to be pressed fast.
 - The main button keeps its place while a step waits for the student: an open question shows Check, disabled, not an empty
   corner. What is missing is a caption beside it (above it on a phone). A press goes to the first field with nothing in it,
   or to the first answer.
@@ -353,7 +354,7 @@ Five kinds. One state set for all of them.
   page is scrolled under it), at a press of the Contents tool, at a press of "+N", and while the keyboard is on a step.
 - They go 400ms after the mouse has left them, and at once at a press on a step (which opens it), a press beside them, Esc,
   the Contents tool, and as the keyboard goes on to something else or types. Put away under the mouse,
-  they stay away until it has been elsewhere.
+  they stay away until it has been elsewhere. Opened by a press, the first press beside them only puts them away.
 - By touch the Contents tool brings them out, and a press on a number opens its step at once.
 - States: current: a 3px `--ds-text` bar at the left, 20px tall, number in `--ds-text`/600. Right ✓ / missed ✗ / unsure ?:
   the number stays and its disc sits beside it, filled in the result's colour, the glyph in `--ds-on-mark`. Done with
@@ -731,7 +732,7 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   or on its way to the proof, and how the answer went is not said before that. Going on to another step before the proof does
   settle the answer, as it was given; the picture is at its proof when the student is back.
 - **A hand or the keyboard on a part or its name** lights the name (`--scene-now`) and makes the other parts paler. A press
-  that moved 5px is none: it was for the page. Nor is the second of two within 300ms in one place: what it meets has only
+  that moved 5px is none: it was for the page. Nor is the second of two within 400ms in one place: what it meets has only
   just come up under the hand. A finger's press counts where the finger was, even if the browser gives it to a button beside
   that, and on the dot at the end of a name's line it means that name. No part is pressed while the picture changes, or while
   a step waits or moves.
@@ -858,7 +859,7 @@ stands higher in the picture than the level it has.
   lesson's words tell them apart ("turn wheel 2"), each has its own name.
 - The key is for what the picture does not say: parts whose names have no room for most of the move, lines that are many
   things ("bond to hydrogen, methyl"), and parts a step names that the model does not have. Where more than half the names
-  have no room, the key has them all and the picture none. Which are where is settled as the move opens, for each size of
+  have no room, the key has them all, and the picture only those the caption, or the step in play, speaks of. Which are where is settled as the move opens, for each size of
   the picture and the text, so neither changes as it plays. With nothing to say there is no key.
 - Must not: put the pose's words or the controls over the model; count the poses twice; say a name in the picture and in
   the key.
@@ -876,6 +877,7 @@ stands higher in the picture than the level it has.
 - Why the camera cannot be used is one caption line, under the buttons, that says what to do in its place. It comes into
   view with the button it names, and goes once a clip comes after it.
 - What a comparison is at, or why there is none, is one line under its button in `--ds-text`. Red is for an answer.
+- The camera films only in the student's sight: it stops as the step, its card or the page is left, and after 3 minutes.
 - Must not: show an empty player, or a main button that is off.
 
 ### The review card
