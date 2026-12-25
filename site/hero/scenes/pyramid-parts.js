@@ -54,7 +54,7 @@ const tidy = (l, least = .36) => { const i = l.findIndex((a, i) => { const b = l
 const GLASS = .8;   // Over all that stands: from there a line of the page is seen whole, as if nothing stood before it
 // The white stone around the ways, as thick as this. That of the way up ends where the way down passes it.
 const thick = (k) => (k === 'gallery' ? 1.9 : 1.6), lining = (k, more = 0) => { const l = wider(HOLLOWS[k], thick(k) + more); return k === 'up' ? less([l], [box(76.55, 200, -99, 99)])[0] : l; };
-const NEAR = 140;   // from how many pixels to a unit the stones are drawn in their real size
+const NEAR = 90;    // from how many pixels to a unit the stones are drawn in their real size. The whole picture never has more than 76, a near view and the story never less than 95 (at the story's end, on the smallest phone), so they only change on the way from one to the other.
 // how large an outline is, and less than nothing for a hole
 const size = (l) => sides(l).reduce((s, [a, b]) => s + a[0] * b[1] - b[0] * a[1], 0) / 2;
 // an outline moved outwards
