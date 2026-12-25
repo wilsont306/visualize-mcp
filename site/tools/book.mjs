@@ -9,7 +9,7 @@ import { letters as outlines } from '../hero/letters.js';
 import { FAR, reader } from '../hero/sheets.js';
 
 const SITE = dirname(dirname(fileURLToPath(import.meta.url))), PAGE = join(SITE, 'index.html');
-export const NAMES = ['cell', 'sort', 'salt', 'area'];
+export const NAMES = ['cell', 'sort', 'salt', 'area', 'motor'];
 const NARROW = 30;                      // so many pixels to a unit make a paper on which a page says its shorter caption
 const KINDS = [{ kind: 'wide', end: '', phone: false, u: 76 }, { kind: 'phone', end: '-phone', phone: true, u: 56 }];   // `u`: pixels to a unit where the pens and the dots are just as they are meant
 

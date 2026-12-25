@@ -1,5 +1,5 @@
 // Puts the chosen subject in the box, and what one could ask about it above it. The words, the buttons and each subject's page of the textbook are there before this arrives, and without it.
-const SCENES = { biology: 'cell', cs: 'sort', chemistry: 'salt', maths: 'area' };   // hero/scenes/<name>.js, and its page hero/book/<name>.svg and hero/book/<name>-phone.svg
+const SCENES = { biology: 'cell', cs: 'sort', chemistry: 'salt', maths: 'area', physics: 'motor' };   // hero/scenes/<name>.js, and its page hero/book/<name>.svg and hero/book/<name>-phone.svg
 const box = document.querySelector('.hero-card'), row = document.querySelector('.subjects'), tabs = [...row.children], question = document.querySelector('.question'), calm = matchMedia('(prefers-reduced-motion: reduce)'), small = matchMedia('(max-width: 700px)');
 
 /* ---- The question of the chosen subject, above the box ---- */
