@@ -1513,6 +1513,7 @@ export function start() {
       // A number box that holds more or other than one number asks again: that is no try.
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';
+        if (/^\s*-?\d+ ?\/ ?\d+\s*$/.test(field.value) && !Number.isInteger(field.value.split('/').reduce((a, b) => a / b))) return 'Type it as a decimal';
         return holdsOne(field.value) ? 'Type just the number' : 'Type just one number';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
@@ -2934,7 +2935,7 @@ export function start() {
     line.title = $('next-text').textContent; // whole, where the line has to cut it
   }
   $('next').append(icon('arrow'));
-  $('next').addEventListener('click', onward);
+  $('next').addEventListener('click', (e) => counts(e) && onward()); // it can come up under the second of two presses on the main button
 
   // ---- The steps: every one, to go anywhere ------------------------------------------------------------------------
   // From 600px they are down the side of the card, a button a step: the rail, each number with its mark, whose names come

@@ -392,12 +392,15 @@ test('one refusal names every problem, those the schema sees and those it does n
 
   const { goal: _g, ...wrong } = structuredClone(lesson);
   wrong.blocks[0].note = 'x';
+  wrong.foo = 'x';
   wrong.blocks[2].sources = [99];
   wrong.blocks[2].questions[0].answer = 9;
   const said = (await call('teach', { research, lesson: wrong })).text;
   for (const part of [/lesson\.goal: Invalid input/, /lesson\.blocks\.0: Unrecognized key: "note"/, /lesson\.blocks\.2\.sources\.0: 99 is not a source/, /lesson\.blocks\.2\.questions\.0\.answer: must be the index/]) assert.match(said, part);
   assert.equal(said.match(/lesson\.goal/g).length, 1, 'and none twice');
   assert.equal(said.match(/lesson\.blocks\.0:/g).length, 1);
+  assert.match(said, /lesson: Unrecognized key: "foo"/);
+  assert.doesNotMatch(said, /has fields it does not take/);
 
   const problem = { kind: 'choice', q: 'Which?', options: ['a', 'b'], answer: 5, why: [null, 'No.'], solution: ['So.'] };
   const set = (await call('practice', { research, title: 'T'.repeat(130), problems: [problem], sources: [9] })).text;

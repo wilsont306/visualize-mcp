@@ -130,6 +130,7 @@ const wholly = (input, root, find) => {
     } catch {} // too far from a lesson to be read as one
     const more = found.map((line) => {
       const [, where, message] = line.match(/^(.+?): ([^]*)$/);
+      if (root.length && where === root.at(-1)) return { path: root, message }; // of the whole lesson
       return { path: [...root, ...where.replace(/\[(\d+)\]/g, '.$1').split('.')], message };
     });
     const isNew = ({ path }) => {
