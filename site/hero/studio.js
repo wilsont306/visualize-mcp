@@ -65,9 +65,9 @@ void main() {
   onPage = vec4(${BLACK ? 'mix(PAPER, INK, rule * .10)' : 'shown(c)'}, 1.); inLight = vec4(shown(mix(lit(c, vec3(0., 1., 0.)), c, ${PRINT.toFixed(2)})), 1.);
 }`;
 // A piece of a line, from a to b, as thick as the pen: ink on the page, in the colour of its part where that stands in the light. Where it goes on, to the points `before` and `after` it, both end along the middle of the corner, so that
-// nothing is missing there and nothing drawn twice; only a very sharp corner stays open. A line that goes on behind the reader ends a little before him. `nearer`: a hair towards him, so that the edge it runs along does not hide half of it. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
+// nothing is missing there and nothing drawn twice; only a very sharp corner stays open. A line that goes on behind the reader ends where he begins to see, .2 before him: closer by, `nearer` would turn it round. `nearer`: a hair towards him, so that the edge it runs along does not hide half of it. `thick`: how many pixels it is on the page and in the light, and how far off its middle one is.
 const LINE = `attribute vec3 a, b, before, after; attribute vec4 ink; attribute vec2 weight; uniform vec2 size; uniform float dots; varying vec3 tone, thick; varying float mark; ${COLOUR} ${THING}
-vec4 nearer(vec3 v) { return projectionMatrix * vec4(v * (1. - .010 / max(-v.z, .5)), 1.); } vec3 seen(vec3 p) { return (modelViewMatrix * vec4(p, 1.)).xyz; } vec3 ahead(vec3 p, vec3 q) { return p.z > -.5 && q.z < -.5 ? mix(p, q, (p.z + .5) / (p.z - q.z)) : p; }
+vec4 nearer(vec3 v) { return projectionMatrix * vec4(v * (1. - .010 / max(-v.z, .5)), 1.); } vec3 seen(vec3 p) { return (modelViewMatrix * vec4(p, 1.)).xyz; } vec3 ahead(vec3 p, vec3 q) { return p.z > -.2 && q.z < -.2 ? mix(p, q, (p.z + .2) / (p.z - q.z)) : p; }
 vec2 across(vec4 p, vec4 q, vec2 none) { vec2 d = (q.xy / q.w - p.xy / p.w) * size; float l = length(d); return l > .0001 ? vec2(-d.y, d.x) / l : none; }
 void main() {
   bool first = position.x < .5; vec3 from = a, to = b, next = first ? before : after; mark = 0.; if (by > 0) { mat4 m = thing(ink.a); mat3 t = mat3(m); from = t * a + m[3].xyz; to = t * b + m[3].xyz; next = t * next + m[3].xyz; mark = m[3].w; }
