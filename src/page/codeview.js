@@ -616,8 +616,10 @@ export function codeBlock(b, ctx) {
       c.tell('wrong', 'Not quite', el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You'), you, el('span', { className: 'lab' }, 'Python'), python), ...why, c.reason('', { back: ctx.comesBack }));
     }
     revealed = true;
-    // A line card open since before the guess now shows the line's note, in any language.
-    shownLine?.(true);
+    // A line card open since before the guess now shows the line's note, in any language. After a wrong guess the notes of
+    // the Python's lines are all in the comment, so its card goes rather than say one of them again.
+    if (!right && why.length && !panels[0].hidden) closeCard();
+    else shownLine?.(true);
     guess.readOnly = true;
     ed.readOnly = false;
     wrap.classList.add('edit');

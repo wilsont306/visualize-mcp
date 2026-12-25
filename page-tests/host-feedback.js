@@ -271,6 +271,9 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
 
     // A wrong guess: the diff marks only the extra 90, and the line note says why, under it.
     await reach('predict-copy');
+    const [note] = block('predict-copy').notes;
+    await line(note.line).click();
+    assert.match(await card().textContent(), /Its note opens after your guess/);
     await step().locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
     await step().locator('[data-primary]').click();
     await out().waitFor({ timeout: 60000 });
@@ -278,8 +281,10 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     const rows = out().locator('.diff > span:nth-child(even)');
     assert.deepEqual(await rows.nth(0).locator('mark').allTextContents(), [', 90'], 'your extra 90 is marked');
     assert.equal(await rows.nth(1).locator('mark').count(), 0, "nothing in Python's output is marked");
-    const note = block('predict-copy').notes[0];
     assert.equal(await out().locator('.diff + p').textContent(), `Why, line ${note.line}: ${note.text.replace(/`/g, '')}`);
+    assert.equal(await card().isVisible(), false, 'the note is said once: the card on its line has gone');
+    await line(note.line).click();
+    assert.equal(await card().isVisible(), true, 'and is there for a press');
     await shootPage(page, 'feedback-code');
     assert.deepEqual(errors, []);
   } finally {
