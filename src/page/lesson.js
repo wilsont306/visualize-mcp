@@ -155,6 +155,8 @@ export function start() {
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
+  // Beside a button that does so, on a page of its own.
+  const leaves = () => (ALONE ? el('span', { className: 'small-note' }, LEAVES) : null);
   let brief = null;
   let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
   let notShown = []; // why: the problems the page found, for the model
@@ -533,7 +535,7 @@ export function start() {
         if (on) go.append(turning);
         else turning.remove();
       },
-      // A quiet line beside the primary, until the next change to it: where a button here takes the student.
+      // A quiet line beside the primary, until the next change to it: where the primary takes the student.
       aside(text) {
         if (!off) why.textContent = text;
       },
@@ -1529,8 +1531,7 @@ export function start() {
         ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${quoted(r.truth)}. My reason: ${words}`, c.step, ask));
         c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), `“${words}”`), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
-        c.secondary(ask);
-        if (ALONE) c.aside(LEAVES);
+        c.secondary(ask, leaves());
       }, off());
       skipWhy.addEventListener('click', () => {
         c.tell('unsure', head, because({ back: true }), ...settled());
@@ -1615,9 +1616,8 @@ export function start() {
           const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
           if (state === 'skipped' && !last) return show(j + 1);
-          c.secondary(last ? more : null);
+          c.secondary(...(last && more ? [more, leaves()] : []));
           c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
-          if (ALONE && last && more) c.aside(LEAVES);
           if (state === 'skipped') c.next();
         },
       });
@@ -2041,10 +2041,9 @@ export function start() {
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
         check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
         if (!reasons) {
-          if (ALONE) queueMicrotask(() => c.aside(LEAVES));
           c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
-          return c.secondary(check);
+          return c.secondary(check, leaves());
         }
         // Their reason stays in its box just above, to compare.
         c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
@@ -2059,7 +2058,7 @@ export function start() {
     );
     notYet.addEventListener('click', () => {
       rate(false, 'not yet', 'miss', false);
-      c.secondary(check);
+      c.secondary(check, leaves());
     });
     skip.addEventListener('click', () => {
       step.skipped = true;

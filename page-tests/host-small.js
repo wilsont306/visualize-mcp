@@ -122,7 +122,26 @@ test('with no chat, the recap’s explanation opens in Claude with the sources t
   }
 });
 
-test('with no chat, what goes with a question names its options and never its answer, and more practice names the problems done', { timeout: 25000 }, async () => {
+test('with no chat, the line that says a press opens Claude stands by the button that does it, and more problems go with those done', { timeout: 60000 }, async () => {
+  const { ctx, page, typed, lesson } = await alone();
+  try {
+    await page.locator('#map-list [data-step="practice"], #chips [data-step="practice"]').first().click();
+    const { problems } = lesson.blocks.find((b) => b.id === 'practice');
+    for (let k = 1; k < problems.length; k++) await now(page).getByRole('button', { name: 'Skip', exact: true }).click();
+    await now(page).locator('.answer').fill(String(problems.at(-1).answer ?? problems.at(-1).accept[0]));
+    await primary(page).click();
+    const more = now(page).getByRole('button', { name: 'More problems like these' });
+    assert.equal(await more.evaluate((b) => b.nextElementSibling.textContent), 'Opens in Claude, in a new tab.');
+    await more.click();
+    const text = await typed();
+    for (const p of problems) assert.ok(text.includes(p.q.slice(0, 60)), text);
+    assert.doesNotMatch(text, /practice tool/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, what goes with a question names its options and never its answer', { timeout: 25000 }, async () => {
   const { lesson } = results.quicksort.result.structuredContent;
   const quiz = lesson.blocks.find((b) => b.type === 'quiz').questions[0];
   const text = background(lesson, 'Can you give me a hint?', { block: lesson.blocks.find((b) => b.type === 'quiz'), seen: offered(quiz) });
