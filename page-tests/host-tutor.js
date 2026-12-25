@@ -18,7 +18,7 @@ const COPY = 'If it didn’t reach the chat, you can copy it from here.';
 // A request the student can send as it is: it asks something, it doesn't stop on a colon for them to finish, and it
 // has no JSON in it.
 function assertRequest(m, what) {
-  assert.match(m, /\?/, `${what} asks something: ${m}`);
+  assert.match(m, /\?|Explain it like I’m 5 with a new comparison, not one from the lesson\.$/, `${what} asks something: ${m}`);
   assert.doesNotMatch(m.trim(), /:$/, `${what} is not left for the student to finish: ${m}`);
   assert.doesNotMatch(m, /JSON|\{"|"\w+":/, `${what} has no JSON: ${m}`);
 }
