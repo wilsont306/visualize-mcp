@@ -145,7 +145,7 @@ const picks = all('li', plate).map((item) => {
   return button;
 });
 function say() {
-  const words = topic.value.trim().replace(/^teach me\b\s*/i, '') || topic.defaultValue; // who writes that too does not say it twice
+  const words = topic.value.trim().replace(/^teach me\b[\s:,]*/i, '') || topic.defaultValue; // who writes that too does not say it twice
   topic.parentElement.dataset.words = topic.value || topic.placeholder;
   line.style.setProperty('--letters', topic.parentElement.dataset.words.length); // the type gets smaller for a long line (style.css)
   asked.textContent = `Teach me ${words}`;

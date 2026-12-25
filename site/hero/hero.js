@@ -16,7 +16,7 @@ async function show(subject, at) {
     const [{ picture }, { default: scene }] = await Promise.all([import('./picture.js'), import(`./scenes/${SCENES[subject]}.js`), type()]); if (time !== times) return;
     if (getComputedStyle(box).position === 'static') return;   // hero.css has not come. Nothing holds the 3D in its box then: each would make the other one larger, without end
     live = picture(box.querySelector(`[data-of=${subject}]`), scene, { calm, phone: small.matches, at }); run(); await live.ready;
-  } catch (error) { if (time === times) { live?.off(); live = null; lost = true; } console.error(error); }
+  } catch (error) { if (time === times) { live?.off(); live = null; lost = true; box.querySelector('.hero-stage')?.remove(); } console.error(error); }
   if (time !== times || lost) return;
   page.dataset.ready = subject; for (const one of box.querySelectorAll('.book img')) one.loading = 'eager';   // now there is time for the other subjects' pages, so that each is there at once when one asks for it
 }

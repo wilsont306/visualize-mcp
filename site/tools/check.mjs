@@ -84,7 +84,7 @@ function check(name, { path = '', before, three = false, loses = false, ...optio
       failed = error;
     }
     await context.close();
-    assert.deepEqual(trouble.filter((text) => !/WebGL|GL Driver/.test(text) && !(loses && /ERR_FAILED|dynamically imported/.test(text))), []); // first, since it is often why the rest failed
+    assert.deepEqual(trouble.filter((text) => !/WebGL|GL Driver/.test(text) && !(loses && /ERR_FAILED|dynamically imported|spoilt/.test(text))), []); // first, since it is often why the rest failed
     if (failed) throw failed;
   });
 }
@@ -232,6 +232,21 @@ const firstScreen = () => {
       await drawn(page, subject);
       assert.ok(await box.locator('canvas').isVisible());
     }
+  });
+
+  check('nor does it stay half made where drawing it goes wrong', { three: true, loses: true, viewport: SMALL }, async (page) => {
+    await drawn(page, SUBJECTS[0].subject);
+    const [, { subject }] = SUBJECTS, box = boxOf(page, subject), tab = page.locator(`.subjects [data-subject=${subject}]`);
+    await page.route('**/hero/scenes/*-story.js', async (route) => { // the first time its story is asked for, and only then
+      const answer = await route.fetch(), body = (await answer.text()).replace(/^export function story\(phone\) \{/m, 'let times = 0;\n$& if (!times++) throw new Error("spoilt");');
+      await route.fulfill({ response: answer, body });
+    });
+    await Promise.all([page.waitForEvent('console', (message) => /spoilt/.test(message.text())), tab.click()]);
+    await box.locator('.hero-stage').waitFor({ state: 'detached' });
+    assert.ok(await box.locator('.book img').isVisible());
+    await tab.click();
+    await drawn(page, subject);
+    assert.equal(await box.locator('.hero-stage').count(), 1);
   });
 
   check('type that hangs does not hold up the 3D', { three: true, viewport: SMALL }, async (page) => {
@@ -727,7 +742,7 @@ const ownTopic = () => {
     assert.equal(await page.locator('.plate [aria-pressed=true]').count(), 0);
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie, location.search, location.hash]), [0, 0, '', '', ''], 'and kept nowhere');
     const empty = await field.getAttribute('placeholder');
-    for (const [written, words] of [['Teach me chess', 'chess'], [' teach me  to juggle', 'to juggle'], ['teach mechanics', 'teach mechanics'], ['Teach me', empty], ['', empty]]) { // what stands on the empty line is what one copies
+    for (const [written, words] of [['Teach me chess', 'chess'], ['Teach me: chess', 'chess'], [' teach me  to juggle', 'to juggle'], ['teach mechanics', 'teach mechanics'], ['Teach me', empty], ['', empty]]) { // what stands on the empty line is what one copies
       await field.fill(written);
       assert.deepEqual([await last.textContent(), await copy(page, line)], Array(2).fill(`Teach me ${words}`), `for “${written}”`);
     }
