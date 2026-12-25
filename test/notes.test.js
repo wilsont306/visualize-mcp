@@ -165,7 +165,7 @@ test('with material the plan is for a lesson on exactly that: its parts, order a
       /a source for each page, slide or heading the lesson uses, with its "type" \(notes, slides, chapter, worksheet or file\), its "part" \("page 3", "slides 4 to 6"\) and no "url"/,
       /Only what they gave you is theirs, not what you know or find, nor what they ask/,
       /A picture in it can't be shown there: draw what matters in it as a diagram/,
-      /Cover all of it, in its order, its terms and at its level, with what it says the exam asks/,
+      /Cover all of it, in its order and its terms, with examples and questions at its level, and what it says the exam asks/,
       /more than one lesson: take the part they ask about, else the first that stands on its own, say which it is, and offer the next/,
       /check them on 2 good web pages .*; more only where something looks wrong/,
       /fewer than half of the facts come from it, .* it takes 3 web pages from 2 websites, as any topic does/,
@@ -228,7 +228,7 @@ test('the reply to save_research counts what is theirs, says how the page names 
   const lines = text.split('\n');
   assert.match(lines[0], /"Photosynthesis: the two stages" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
   assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\.$/m);
-  assert.match(text, /^Keep to its order, its terms, its level and what it says the exam asks\. If they asked to be quizzed on it, make most blocks quiz and practice, .*If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
+  assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed on it, make most blocks quiz and practice, .*If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
   const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it \("Your notes say …, but …"\), citing both the part and the web page:$/.test(l));
   assert.match(lines[at + 1], /^- The notes say the oxygen comes from the CO₂\. It comes from the water/);
   assert.match(lines[at + 2], /^- The notes ask why the Calvin cycle stops soon after the light goes off/);

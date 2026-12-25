@@ -261,7 +261,7 @@ export function createLearn(store, { page, bake, fetch: fetchImpl = globalThis.f
       ...(own.length
         ? [
             `The page shows a part of ${theirs} as "Your ${ownName(own[0].type, [own[0].part])}": cite it in each block that teaches from it or gets them ready for its questions, a diagram too.`,
-            'Keep to its order, its terms, its level and what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
+            'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
       ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it ("Your ${own[0].type} ${/s$/.test(own[0].type) ? 'say' : 'says'} …, but …"), citing both the part and the web page:`, ...corrections.map((c) => `- ${cut(c.text, 160)}`)] : []),

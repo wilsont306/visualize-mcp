@@ -214,9 +214,9 @@ for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'cor
   };
   const stated = [];
   const open = []; // texts with no limit stated
-  const missing = [];
+  const missing = []; // texts and lists this research has none of
   const walk = (s, value, path) => {
-    if (value === undefined) return missing.push(at(path));
+    if (value === undefined && s.type !== 'integer') return missing.push(at(path));
     if (s.type === 'string' && !s.enum) {
       if (s.maxLength === undefined) return open.push(at(path));
       stated.push(at(path));
