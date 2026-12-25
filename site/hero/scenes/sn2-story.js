@@ -58,19 +58,19 @@ export function story(phone) {
     const m = at(t), by = (what, right, up) => beside(L, m[what], right, up); return [
       ['nucleophile', 1.3, 2.4, phone ? by('O', -.08, .32) : by('O', -.3, .02), [[-2.3, .05], [-2, -1.1]]], ['backside', 1.3, 2.4, by('C', -.36, 0), [[-.3, .18], [-.6, .3]], { lit: false }],
       ['pair', 2.4, 4.2, two(L, m.O.clone().addScaledVector(way, RADIUS.O + .4), 0)[1], [[-1, -1.25], [-1, -1.14]]], ['leaving', 4.2, 5.9, by('Br', .36, .28), [[2.9, -1], [1, -1.36]]],
-      ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [-.5, -1.4]]],
-      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .27, -.34), [[3.2, .8], [2.4, -1.34]]], ['s', 14.7, END, beside(L, before.C, -.17, .27), [[-3.9, -.9], [-2.35, -1.1]]], ['r', 14.7, END, beside(L, after.C, phone ? -.2 : .25, -.2), [[3.46, 1.34], [-.35, 3.17]]],
+      ['halfway', 8.1, 8.9, seen(L, L.bracket.right + ASIDE, phone ? L.bracket.top : -1.62, .08), [[2.75, -.7], [.86, -1.8]]], ['inversion', 9.9, 11.1, hooped(L, gone(t)).p.add(m.C).addScaledVector(ways(L).up, .55), [[-.57, -1.32], [.55, -1.4]]],
+      ['leaving', 11.1, 13.5, phone ? by('Br', -.05, .42) : by('Br', .27, -.34), [[3.2, .8], [2.4, -1.34]]], ['s', 14.7, END, beside(L, before.C, -.15, .22), [[-3.9, -.9], [-2.35, -1.1]]], ['r', 14.7, END, beside(L, after.C, -.24, -.14), [[2.05, 2.11], [-.45, 3.17]]],
     ].filter(([, a, b]) => t >= a && t < b).map(([part, , , at, to, more]) => ({ part, at: at.toArray(), to: to[+phone], lit: true, ...more }));
   };
   const NONE = Object.fromEntries(['balls', 'lines', 'letters', 'shadows', 'bonds', 'electrons', 'way', 'hoop', 'charges', 'arrows'].map((name) => [name, null]));
 
   return {
     end: END, steps: STEPS.map(([from, says, still]) => ({ from, says, still })),
-    // Everything that moves, put where it is at `t`; without a time, as it is when nothing is told: then the three moments are there, and none of what moves.
+    // Everything that moves, put where it is at `t`; without a time, as it is when nothing is told: then the three moments are there, and none of what moves. On a computer the word on the hill makes room for the last name, and comes back when that goes.
     put(light, t = END) {
       const home = soft(t, 13.7, 14.7), away = 1 - soft(t, 0, .5), { left, right, top, foot } = L.bracket; for (const [name, list] of Object.entries(t < HOME ? molecule(t) : NONE)) light.put(name, list);
       light.put('before', [around(ground[0], home)]); light.put('halfway', [around(ground[1], Math.max(away, home))]); light.put('after', t < HOME ? Array(2).fill(around(ground[2], away)) : [HERE, HERE]);
-      const lit = soft(t, 7.3, 8.3) * (1 - soft(t, 8.9, 9.5)); light.put('bracket', [left, right].map((x, i) => { const it = around(seen(L, x, (top + foot) / 2, .08), [1, 1, Math.max(away, lit, home)], { lit }); if (i && lit) it.p.x += ASIDE; return it; })); light.put('word', [around(word, Math.max(away, phone ? home : soft(t, 8.9, 9.5)))]);
+      const lit = soft(t, 7.3, 8.3) * (1 - soft(t, 8.9, 9.5)); light.put('bracket', [left, right].map((x, i) => { const it = around(seen(L, x, (top + foot) / 2, .08), [1, 1, Math.max(away, lit, home)], { lit }); if (i && lit) it.p.x += ASIDE; return it; })); light.put('word', [around(word, Math.max(away, phone ? home : soft(t, 8.9, 9.5) * (1 - soft(t, 13.2, 13.9)), soft(t, STEPS.at(-1)[2], END)))]);
     },
     // At the end one is back at the whole picture, on a phone a little farther off, so that what is said lies over nothing. On a computer one stands so far off in a narrow box that the brackets have room beside the way back, and the names beside the brackets.
     view: (t) => ({ ...look(t), whole: soft(t, 13.2, 14.7), ...(phone ? { farther: 1.13 } : { wide: 5.8, words: 240 }) }),
