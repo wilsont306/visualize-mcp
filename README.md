@@ -155,17 +155,17 @@ node src/server.js       # the server over stdio
 The page tests need Playwright with its Chromium, in the project or installed globally: `npm install -g playwright`, then `npx playwright install chromium`.
 
 ```text
-src/learn.js             the five tools with their texts, and the learn prompt
-src/server.js            the server on your own computer, over stdio
-src/http.js, web.js      the hosted server; worker/index.js runs web.js on Cloudflare
+src/learn.js               the five tools with their texts, and the learn prompt
+src/server.js              the server on your own computer, over stdio
+src/http.js, web.js        the hosted server; worker/index.js runs web.js on Cloudflare
 src/store.js, kv-store.js  where research is kept
-src/research/, lesson/   the rules for research and for a lesson, and what teach says back
-src/engines/             the sorting runs, the 3D poses, the comparison of two clips
-src/media/commons.js     photos from Wikimedia Commons
-src/page.js, src/page/   the lesson page, put into one file
-src/scene/               pictures that turn from a textbook page into 3D; the tools don't offer them yet
-test/, page-tests/       npm test, and the tests of the page
-site/                    the website
+src/research/, lesson/     the rules for research and for a lesson, and what teach says back
+src/engines/               the sorting runs, the 3D poses, the comparison of two clips
+src/media/commons.js       photos from Wikimedia Commons
+src/page.js, src/page/     the lesson page, put into one file
+src/scene/                 a textbook page that turns into 3D; not offered by the tools yet
+test/, page-tests/         npm test, and the tests of the page
+site/                      the website
 ```
 
 [`docs/HANDOFF.md`](docs/HANDOFF.md) says how the parts hang together, how a release is made and what is open. [`docs/design/system.md`](docs/design/system.md) is what the page is built to.

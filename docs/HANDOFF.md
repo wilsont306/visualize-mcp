@@ -69,10 +69,12 @@ npm run test:host           # the lesson page in a stand-in chat
 npm run test:python         # the code steps with real Python, fetched once from npm
 npm run test:worker         # the Worker in Cloudflare's runtime
 node site/tools/check.mjs   # the website, as its visitors use it
-node site/tools/hero.mjs    # the 3D pictures of its first screen
+node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 checks only that one
 ```
 
-The page tests need Playwright and its Chromium, in the project or in the global npm folder. All of `test:host` is 34 files, and 18 of them took 19 minutes one after another. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+The page tests and the last two need Playwright and its Chromium, in the project or in the global npm folder.
+
+On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 34 files, and 18 of them took 19 minutes one after another. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -117,6 +119,7 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 
 **Before or at the release**
 
+- Three branches with work for this version are not joined yet: `claude/rh-mend` (repairs to the tools and the page), `claude/site-tools` (one command that puts both copies of the website live) and `claude/site-orgo` (repairs to the picture of the SN2 reaction). Without the last one, `node site/tools/hero.mjs` fails one of its 43 checks: on a narrow phone two names cover some of the drawing.
 - Two sentences in `site/index.html` stop being true once the hosted server gives lessons on own notes: "It needs at least 3 from 2 sites, or it makes no lesson." (own notes need 2 web pages) and "Every written part links to the pages it came from." (a page of somebody's notes has no link). `site/tools/check.mjs` holds the first.
 - The history of `claude/release-next` holds about 170 MB of test pictures that are no longer in the folder. Merged as it is, every clone gets them for good. To keep them out, merge it as one commit, then delete the branches that hold them.
 
@@ -130,7 +133,8 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
-- GitHub holds about a hundred `claude/...` branches, and all but about 15 are merged into `claude/release-next`. Those can be deleted once 0.6.0 is out.
+- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. Apart from the three above and `claude/rh-scene-stock` (3D pictures that a lesson takes by name, still in work), they hold working notes and unfinished tries. The merged ones can be deleted once 0.6.0 is out.
+- The icon in `assets/`, which the desktop bundle and the README show, is still the E of the first version. The website's is an open book.
 - For the owner to decide: a name that can be found ("learn" can't), and how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 
 ## Good to know
