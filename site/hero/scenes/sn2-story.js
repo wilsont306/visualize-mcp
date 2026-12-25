@@ -44,7 +44,7 @@ export function story(phone) {
     const u = gone(t), m = at(t), e = eye(t), made = drawn(course([0, HALFWAY, 1], u)), broken = drawn(course([1, HALFWAY, 0], u)), middle = (a, b) => { const [[p, q]] = bond(m, a, b); return p.lerp(q, .5); };
     // the two that the hydroxide brings: beside it, then in the new bond, where they are gone when it is whole; and the two of the old bond, which stay with the bromine
     const brought = m.O.clone().addScaledVector(way, RADIUS.O + .4), took = m.Br.clone().addScaledVector(way, -RADIUS.Br - .22), pairs = [[brought.clone().lerp(middle('O', 'C'), soft(u, 0, .4)), 1 - soft(u, .6, .81)], [middle('C', 'Br').lerp(took, soft(u, .3, 1)), soft(t, 4.3, 4.6)]];
-    const half = soft(u, .25, .32) * (1 - soft(u, .68, .75)), signs = [1 - soft(u, .18, .25), half, half, soft(u, .75, .82)], hoop = hooped(L, u), off = m.C.clone().sub(before.C), gives = soft(t, 5.9, 6.3), dashed = 1 - soft(t, 2.4, 2.7), round = Math.max(1 - soft(t, 0, .5), soft(t, 5.9, 6.6)) * hoop.size;
+    const half = soft(u, .25, .32) * (1 - soft(u, .68, .75)), signs = [1 - soft(u, .18, .25), half, half, soft(u, .75, .82)], hoop = hooped(L, u), off = m.C.clone().sub(before.C), gives = soft(t, 5.9, 6.3), dashed = 1 - soft(t, 2.4, 2.7), round = soft(t, 5.9, 6.6) * hoop.size;
     return {
       balls: ATOMS.map((what) => ({ p: m[what] })), lines: ATOMS.map((what) => { const [a, b] = rim(e, what, m[what]); return { p: m[what], q: turned(a, b), size: [a.length(), 1, b.length()] }; }),
       letters: [...(u < .5 ? [] : ATOMS.map(() => null)), ...ATOMS.map((what) => ({ p: aside(e, m[what], discs(what).at(-1)).add(m[what]) }))], shadows: ATOMS.map((what) => ({ p: under(L, e, m[what], RADIUS[what]) })),
