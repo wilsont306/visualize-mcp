@@ -1,5 +1,6 @@
 // An electric motor, cut across its shaft: what its parts are called and do, where their names stand, and what one sees when one goes up to them.
 import { FLOOR, UP, WALL, can, place, plan, rule } from '../plans/motor.js';
+import { story } from './motor-story.js';
 
 // What each part is called, and what it does in a few words.
 const PARTS = {
@@ -40,7 +41,7 @@ const LAYOUTS = {
 };
 
 export default {
-  name: 'motor', parts: PARTS, own: OWN,
+  name: 'motor', parts: PARTS, own: OWN, story, action: 'Switch it on',
   layout(phone) { const L = plan(phone), { names, ...rest } = LAYOUTS[phone ? 'phone' : 'wide']; return { eye: L.eye, ...rest, names: names.map(([part, p, h, to]) => [part, place(L, p, h), to]), near: near(L) }; },
   ground(phone) { const L = plan(phone); return { bounds: L.bounds, heights: [FLOOR, 1.1], hole: [can(WALL / 3).map((p) => { const [x, , z] = place(L, p, UP.housing); return [x, z]; }).reverse()] }; },
 };

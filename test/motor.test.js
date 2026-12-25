@@ -14,11 +14,8 @@ const near = (is, should, by, what) => assert.ok(Math.hypot(...is.map((v, i) => 
 // The plan is measured to the right and down the page. A push needs a hand: to the right, up the page, and out of it towards the reader.
 const hand = ([u, v]) => [u, -v, 0];
 
-// The push on a wire at a place that carries this much current towards the reader, F = I L x B: beside the magnets there is no field worth the name.
-const pushed = (at, much) => {
-  const beside = Math.abs(Math.atan(at[1] / at[0])) > MAGNET.half;
-  return beside ? [0, 0, 0] : cross([0, 0, much], hand(field(at)));
-};
+// The push on a wire at a place that carries this much current towards the reader, F = I L x B
+const pushed = (at, much) => cross([0, 0, much], hand(field(at)));
 // How hard all wires together turn the core when it stands so: over zero is with the clock, as the reader sees it. `goes`: which way the current goes in a side
 const turns = (by, goes = (side) => current(side, by)) =>
   WIRES.reduce((sum, { side, at }) => {
@@ -32,7 +29,7 @@ test('the field goes from the north pole through the core to the south pole', ()
     const [from, to] = [line[0], line.at(-1)].map((p) => Math.hypot(...p));
     near([from, to], side < 0 ? [MAGNET.inner, CORE] : [CORE, MAGNET.inner], 0.01, 'a line ends at the face of a pole and at the core');
     const bent = Math.abs(k) > 2 ? 17 : 8; // the outermost lines pass beside the coil, where the field is already bent
-    for (const piece of [...line.slice(1).map((p, i) => [line[i], p]), head]) assert.ok(dot(unit(way(piece)), field(piece[0])) > Math.cos(bent * DEGREE), `line ${k} goes as the field does, and so does its arrow head`);
+    for (const piece of [...line.slice(1).map((p, i) => [line[i], p]), head]) assert.ok(dot(unit(way(piece)), unit(field(piece[0]))) > Math.cos(bent * DEGREE), `line ${k} goes as the field does, and so does its arrow head`);
     assert.ok(way(line)[0] > 0, 'on both sides from the left to the right');
   }
 });
@@ -54,7 +51,7 @@ test('it goes on turning that way all round, because the current is swapped ever
   for (let by = 0; by < 360; by++) {
     const upright = Math.abs((by % 180) - 90);
     assert.ok(turns(by * DEGREE) >= -1e-9, `it is pushed back at ${by} degrees`);
-    if (upright > 30) assert.ok(turns(by * DEGREE) > 1, `nothing turns it at ${by} degrees`);
+    if (upright > 4) assert.ok(turns(by * DEGREE) > 0.3, `nothing turns it at ${by} degrees`);
     if (upright > 3) assert.equal(current(1, by * DEGREE), -current(1, (by + 180) * DEGREE), 'half a turn on it goes the other way');
   }
   assert.equal(current(1, 90 * DEGREE), 0, 'upright it has no current');
