@@ -247,7 +247,7 @@ export function start() {
   let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
   // Lines as sentences, to say aloud: no two run together.
-  const ended = (line) => (/[.,:;!?…]$/.test(line) ? line : `${line}.`);
+  const ended = (line) => (/[.,:;!?…][)\]"”’»]*$/.test(line) ? line : `${line}.`);
   const spoken = (lines) => sentences(...lines.map(ended));
   // Says words aloud, through #announce: emptied first, so that the same words are read again. What is said in one frame
   // is said together, the same words once (several code cards can wait on the same Python).
@@ -3582,6 +3582,7 @@ export function start() {
   function inView(show, { moved = showAgain?.moved, due = false } = {}) {
     markStuck(); // how tall what sticks is goes by the style, which changes as the view moves
     fitDrawings();
+    fitSteps(); // before the page's height is told, so that it is the height the page keeps
     landing = null;
     show();
     showAgain = due || onItsWay(moved) ? { show, moved } : null;

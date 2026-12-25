@@ -37,7 +37,7 @@ function answered(q) {
     : q.kind === 'label' ? LOOK + 7 * q.targets.length
     : q.options ? 1.5
     : 1 + String(q.answer ?? q.accept[0]).length * LETTER;
-  return read(q.q, q.options, q.items, q.because) + work + give + 2 * PRESS + 14 / PACE; // the page's own words: How sure, Check, Correct
+  return read(q.q, q.options, q.items, q.because) + (q.image || (q.diagram && q.kind !== 'label') ? LOOK : 0) + work + give + 2 * PRESS + 14 / PACE; // the page's own words: How sure, Check, Correct
 }
 // What a miss adds: why it is wrong, the hint, another go, the solution; and the question or its new case in the review.
 function missed(q) {
@@ -81,13 +81,16 @@ const SECONDS = {
     return first + 20 + sum(written, (l) => 10 + l.trim().length * LETTER) + MISSED * (read(b.hint) + 40);
   },
 };
+const isStep = (b) => b.step !== false;
 const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
 
-// How long a lesson takes, in seconds: { all, steps }, with a time for each block. It is one the checks have passed.
+// How long a lesson takes, in seconds: { all, steps }, with a time for each block that is a step of its own (a drawing only
+// a question shows has none, and the page has taken those out before). It is one the checks have passed.
 // clips: the research's references, for the length of the moments a footage block shows.
 export function secondsOf(lesson, clips = []) {
-  const steps = lesson.blocks.map((b) => step(b, clips));
-  const opening = read(lesson.goal, lesson.blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
+  const blocks = lesson.blocks.filter(isStep);
+  const steps = blocks.map((b) => step(b, clips));
+  const opening = read(lesson.goal, blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
   const recap = read(lesson.goal, lesson.keyPoints) + EXPLAIN;
   return { all: opening + sum(steps, (s) => s) + recap, steps };
 }
@@ -110,6 +113,7 @@ export function timeNote(lesson, { minutes, references } = {}) {
   const few = isFew(minutes);
   if (all <= (few ? Math.max(minutes, LEAST) : TEN) * 60 * 1.25) return null; // about as long is near enough
   const longest = lesson.blocks
+    .filter(isStep)
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)

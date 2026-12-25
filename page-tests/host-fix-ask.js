@@ -495,7 +495,7 @@ test('WebKit presses (Safari, Claude’s iPhone app): a tap on a question sends 
         did,
         {
           second: { sent: [`${from(1, blocks.length, idea, topic)} ${words[1]}`], open: false, expanded: 'false', focus: 'Ask', step },
-          first: { sent: [`${from(1, blocks.length, idea, topic)} ${words[0]}`], open: false, expanded: 'false', focus: 'Ask', step },
+          first: { sent: [`${from(1, blocks.length, idea, topic)} ${words[0]} with a new comparison, not one from the lesson.`], open: false, expanded: 'false', focus: 'Ask', step },
           ask: { sent: [], open: false, expanded: 'false', focus: 'Ask', step },
           note: { sent: [], open: true, expanded: 'true', focus: 'question 1', step },
         },
@@ -939,7 +939,7 @@ test('content-5: with the run’s round question open, Ask treats it as a check:
     );
     // Answered: the move again, with the lesson's own question.
     await round.locator('button').first().click();
-    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Can you explain the idea in plain words?', 'What should I watch for here?']);
+    assert.deepEqual(await ask(frame), ['Why does it make this move?', own, 'Explain it like I’m 5', 'What should I watch for here?']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -38,6 +38,13 @@ test('words count, wherever the student reads them, and a new case for the revie
   assert.equal(Math.round(secondsOf(lesson([{ ...q, because: `${q.because} ${words(180)}` }], words(20))).all - base), 75, 'and a reason is read at once, and again after a miss');
   const [review, whole] = [secondsOf(lesson([{ ...q, again: { ...q, q: words(184) } }], words(20))).all - base, secondsOf(lesson([{ ...q, q: words(184) }], words(20))).all - base];
   assert.ok(review > 10 && review < whole / 3, `a case only a miss brings: ${review.toFixed(0)} s of ${whole.toFixed(0)}`);
+  // A question’s picture is looked at. The drawing it shows is no step of its own, and the page has taken it out before.
+  const drawing = { type: 'diagram', id: 'd', step: false, title: words(180), labels: [{ on: 'a', text: words(180) }] };
+  const looking = lesson([{ ...q, diagram: 'd' }], words(20));
+  const [given, onPage] = [secondsOf({ ...looking, blocks: [drawing, ...looking.blocks] }), secondsOf(looking)];
+  assert.deepEqual(given, onPage, 'the server and the page say the same');
+  assert.equal(given.steps.length, 2);
+  assert.ok(given.all - base > 4 && given.all - base < 8, `the picture: ${(given.all - base).toFixed(1)} s`);
   // A text without spaces between its words counts by its characters.
   assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
 });
