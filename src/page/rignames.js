@@ -8,6 +8,7 @@ const GAP = 4; // the least room between two names, and round a name on its part
 const FAR = 96; // the longest a line may be, over the size of its part
 const WHOLE = 0.85; // how much of a part shows for it to count as all of it
 const WAYS = 16; // the directions tried round a part
+const TOUCH = 1.5 * STEP; // two lines that end nearer than this look like one: whose name is whose can't be told
 const KEEP = 20 * STEP; // how much better another place must be for a name to go there
 
 // How far along a ray a solid is entered: Infinity where it is missed. The ray is in the solid's own space, where each
@@ -168,7 +169,8 @@ export function place(names, seen, taken = [], was = []) {
     spot.by = { x: spot.box.x + spot.box.w / 2 - spot.heart.x, y: spot.box.y + spot.box.h / 2 - spot.heart.y };
     boxes.push(spot.box);
   });
-  // Then beside them, on the ground: the way that takes the shortest line, over as little of the other parts as can be.
+  // Then beside them, on the ground: the way that takes the shortest line, over as little of the other parts as can be, and
+  // neither across another line nor to where one ends.
   const beside = out.map((spot, i) => {
     if (!spot || spot.box) return null;
     const { on, heart, own } = spot;
@@ -189,7 +191,7 @@ export function place(names, seen, taken = [], was = []) {
         const part = front[Math.min(rows - 1, Math.floor(y / dy)) * cols + Math.min(cols - 1, Math.floor(x / dx))];
         if (part >= 0 && part !== on) across += 1;
       }
-      return { end: true, box, line, way, far, cost: long + 6 * STEP * across + 200 * lines.filter((other) => meet(line, other)).length };
+      return { end: true, box, line, way, far, cost: long + 6 * STEP * across + 200 * lines.filter((other) => meet(line, other) || Math.hypot(other[1].x - to.x, other[1].y - to.y) < TOUCH).length };
     };
     return { stand, kept: was[i]?.line && was[i].on === on ? was[i] : null, held: null };
   });
