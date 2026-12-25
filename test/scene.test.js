@@ -859,7 +859,7 @@ test('a flap that is seen has its name at every width, shut or open, and the lin
   // A leaf of a valve in the heart: at a phone's width less than five pixels thick.
   const shut = [[0.72, 0.38], [1.01, 0.28], [1.16, 0.61], [1.08, 0.98]];
   const open = [[0.72, 0.38], [0.63, 0.72], [0.55, 1.01], [0.46, 1.3]];
-  const m = model({ id: 'x', caption: '', guess: {}, parts: [box('wall', [0, 0], [10, 8], { name: 'Wall' }), hole('room', [1, 0.5], [4, 5], { in: 'wall' }), pipe('flap', shut, 0.19, { name: 'Flap', in: 'room', smooth: true })], stages: [{ change: { flap: { points: open } } }] });
+  const m = model({ id: 'x', caption: '', guess: {}, parts: [box('wall', [0, 0], [18, 14], { name: 'Wall' }), hole('room', [1, 0.5], [4, 5], { in: 'wall' }), pipe('flap', shut, 0.19, { name: 'Flap', in: 'room', smooth: true })], stages: [{ change: { flap: { points: open } } }] });
   for (let W = 230; W <= 480; W += 1) {
     const { v, names } = layout(m, W, measure);
     const { side, end, tips } = names.find((name) => name.id === 'flap');

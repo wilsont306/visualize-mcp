@@ -492,7 +492,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     node.dataset.sharp = stage;
     const mine = drawn;
     if (!calm()) await make(() => prepare(mine));
-    filmAhead();
+    if (drawn === mine) filmAhead(); // else a step was pressed: it comes first
   });
   /** Where a frame takes long, those of the next step are drawn ahead, each in pieces and in its turn, so that the press only has to show them. */
   const drawAhead = guarded(async () => {
@@ -509,7 +509,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
         if (film === mine && mine.frames.length < FEW) film = null; // it is begun again when it is wanted again
         return;
       }
-      if (took < FAST) return;
+      if (took < FAST) return void (mine.frames.length = 0); // it can be drawn as it is shown, and then it shows more of the way
       mine.frames.push({ t, value });
     }
     node.dataset.ahead = mine.from;
@@ -525,7 +525,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     for (const i of FILM.slice(grows.length)) {
       const t = ease(i / FILM.length);
       const { value, took } = await inTurn(() => mine.change.pieces(t), wanted);
-      if (!value || took < FAST) return;
+      if (!value) return;
+      if (took < FAST) return void (grows.length = 0);
       grows.push({ t, value });
     }
     node.dataset.grows = n;
@@ -545,6 +546,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
         const next = nearest(frames, t);
         if (next !== shows) paint(canvas[which], (shows = next));
       });
+      film = null;
       return;
     }
     const at = (t) => m.at(Math.max(from, to), to < from ? 1 - t : t);
@@ -648,10 +650,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     }
     await painted();
     const foot = boxOf(slip);
-    const { value } = await inPieces(() => nearby(m, n, near, to, { far: far(), view: l.v, slip: foot, back: boxOf(back), sizes: scrap }), wanted);
+    const { value } = await alone(inPieces(() => nearby(m, n, near, to, { far: far(), view: l.v, slip: foot, back: boxOf(back), sizes: scrap }), wanted));
     if (!value) return;
     Object.assign(near, value);
-    const sharp = guarded(async () => {
+    const sharp = alone(guarded(async () => {
       fine ??= (await inPieces(() => modelling(given, 4), wanted)).value;
       if (!fine) return;
       const done = await inPieces(() => drawing(fine.at(n), scaled(value.v, dots()), { look, lit: lit() }), wanted);
@@ -659,7 +661,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       drawn.near = done.value;
       lift(near, done.value);
       drop(1);
-    })();
+    })());
     await arrived;
     if (!wanted()) return;
     // The names come when nothing moves any more: those of what else is in view, and small ones that only show here.

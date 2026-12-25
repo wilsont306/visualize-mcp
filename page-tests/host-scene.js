@@ -1386,49 +1386,131 @@ test('a sign on a part is light on the dark page and dark on the colours of the 
   });
 });
 
+/** From now on: how many pictures are drawn while the picture card has this mark, and how many different ones are shown. A picture is
+ *  begun with an empty sheet of dots. Counts work and not time, so a busy machine changes nothing. */
+const drawnWhile = (scene, mark) =>
+  scene.evaluate((node, mark) => {
+    const [Dots, put] = [Uint8ClampedArray, CanvasRenderingContext2D.prototype.putImageData];
+    window.seen = { drawn: 0, shown: new Set() };
+    window.Uint8ClampedArray = class extends Dots {
+      constructor(...from) {
+        super(...from);
+        if (node.dataset[mark] && typeof from[0] === 'number') window.seen.drawn++;
+      }
+    };
+    CanvasRenderingContext2D.prototype.putImageData = function (image, ...at) {
+      if (node.dataset[mark]) window.seen.shown.add(image.data.reduce((sum, c, i) => (i % 97 ? sum : sum + c), 0));
+      return put.call(this, image, ...at);
+    };
+  }, mark);
+const slowed = async (tab) => (await tab.context().newCDPSession(tab)).send('Emulation.setCPUThrottlingRate', { rate: 12 });
+
 test('on a slow device the next step is drawn ahead, so that it moves all the same when it is asked for', { timeout: 90000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
     await answered(frame, 0);
-    const slow = await tab.context().newCDPSession(tab);
-    await slow.send('Emulation.setCPUThrottlingRate', { rate: 12 });
+    await slowed(tab);
     const scene = now(frame).locator('.scene');
     await until(() => scene.evaluate(({ dataset }) => dataset.ahead), (ahead) => ahead === '0', 'the next step to be drawn ahead', 60000);
-    // Every picture that is put on the 3D side from the press on, by the sum of its dots.
-    await scene.evaluate(() => {
-      const put = CanvasRenderingContext2D.prototype.putImageData;
-      window.shown = [];
-      CanvasRenderingContext2D.prototype.putImageData = function (image, ...at) {
-        if (this.canvas.isConnected) window.shown.push(image.data.reduce((sum, c, i) => (i % 97 ? sum : sum + c), 0));
-        return put.call(this, image, ...at);
-      };
-    });
+    await drawnWhile(scene, 'stepping');
     await primary(frame).click();
     await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '1', 'the step to be over', 60000);
-    const shown = new Set(await frame.evaluate(() => window.shown));
-    assert.ok(shown.size >= 6, `the way was shown in ${shown.size} pictures, the last two of which are the step itself`);
+    const { drawn, shown } = await frame.evaluate(() => ({ drawn: window.seen.drawn, shown: window.seen.shown.size }));
+    assert.ok(!drawn && shown > 1, `on the way ${drawn} pictures were drawn and ${shown} shown`);
   });
 });
 
 test('on a slow device the thing grows out of the page in pictures that were drawn while the student read the question', { timeout: 90000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
     await at(frame, 0);
-    const slow = await tab.context().newCDPSession(tab);
-    await slow.send('Emulation.setCPUThrottlingRate', { rate: 12 });
+    await slowed(tab);
     const scene = now(frame).locator('.scene');
     await until(() => scene.evaluate(({ dataset }) => dataset.grows), (grows) => grows === '0', 'the change to be drawn ahead', 60000);
-    await scene.evaluate((node) => {
-      const put = CanvasRenderingContext2D.prototype.putImageData;
-      window.shown = [];
-      CanvasRenderingContext2D.prototype.putImageData = function (image, ...at) {
-        if (node.dataset.turning) window.shown.push(image.data.reduce((sum, c, i) => (i % 97 ? sum : sum + c), 0));
-        return put.call(this, image, ...at);
-      };
-    });
+    await drawnWhile(scene, 'turning');
     await now(frame).locator('.opt').first().click();
     await checkAs(frame, 'Think so');
     await until(() => scene.evaluate(({ dataset }) => dataset.side), (side) => side === 'solid', 'the thing to stand there', 60000);
-    const shown = new Set(await frame.evaluate(() => window.shown));
-    assert.ok(shown.size >= 6, `the way was shown in ${shown.size} pictures`);
+    const { drawn, shown } = await frame.evaluate(() => ({ drawn: window.seen.drawn, shown: window.seen.shown.size }));
+    assert.ok(!drawn && shown > 1, `on the way ${drawn} pictures were drawn and ${shown} shown`);
+  });
+});
+
+/** From now on: the empty sheets for a frame of a movement or a rough drawing, all of one size, that are begun in the picture card. */
+const roughOnes = (scene) =>
+  scene.evaluate((node) => {
+    const Dots = Uint8ClampedArray;
+    window.rough = 0;
+    window.Uint8ClampedArray = class extends Dots {
+      constructor(...from) {
+        super(...from);
+        if (from[0] === node.clientWidth * node.clientHeight * 4) window.rough++;
+      }
+    };
+  });
+const roughSoFar = (frame) => frame.evaluate(() => window.rough);
+
+test('a step that is pressed as soon as the picture is sharp does not wait for frames that are drawn ahead', { timeout: 90000 }, async () => {
+  const battery = JSON.parse(await readFile(new URL('../src/pictures/battery.json', import.meta.url), 'utf8'));
+  await lessonIn({ moves: true, blocks: [block('battery', { picture: battery })] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    // The second step is pressed in the moment in which the first is sharp: the change to the other side is being got ready then.
+    const between = await scene.evaluate(async (node) => {
+      const button = node.closest('.step').querySelector('[data-primary]');
+      const sharp = (stage) => new Promise((go) => new MutationObserver((_, it) => node.dataset.sharp === stage && (it.disconnect(), go())).observe(node, { attributes: true }));
+      const one = sharp('1');
+      button.click();
+      await one;
+      const [from, two] = [window.rough, sharp('2')];
+      button.click();
+      await two;
+      return window.rough - from;
+    });
+    assert.ok(between <= 4, `${between} rough pictures were drawn before the step was there: its first frame, itself, and two of the change that was being got ready`);
+  });
+});
+
+test('what is drawn ahead stands still while the student goes near a part', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    await until(() => roughSoFar(frame), (n) => n > 1, 'frames to be drawn ahead', 60000);
+    const between = await scene.evaluate(async (node) => {
+      const from = window.rough;
+      const there = new Promise((go) => new MutationObserver((_, it) => node.dataset.near === 'sharp' && (it.disconnect(), go())).observe(node, { attributes: true }));
+      node.querySelector('.scene-name').click();
+      await there;
+      return window.rough - from;
+    });
+    assert.ok(between <= 2, `${between} frames were drawn ahead meanwhile`);
+  });
+});
+
+test('where a frame turns out to be quick the step is drawn as it is shown, not played from the few frames there are', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    // From the sixth frame on the clock stands still: it takes no time.
+    await until(() => roughSoFar(frame), (n) => n > 5, 'six frames to be drawn ahead', 60000);
+    await frame.evaluate(() => {
+      const [clock, still] = [performance.now.bind(performance), performance.now()];
+      performance.now = () => still;
+      window.goOn = () => (performance.now = clock);
+    });
+    await tab.waitForTimeout(4000);
+    await frame.evaluate(() => window.goOn());
+    await drawnWhile(scene, 'stepping');
+    await primary(frame).click();
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '1', 'the step to be over', 60000);
+    assert.ok((await frame.evaluate(() => window.seen.drawn)) > 0, 'the step was played from the frames drawn ahead');
   });
 });
 
