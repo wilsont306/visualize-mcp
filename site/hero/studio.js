@@ -108,8 +108,8 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     Object.assign(m.userData, use); if (use.player) m.frustumCulled = false; to.push(m); scene.add(m); const { player, by = 0 } = use, moves = player ? players[player].moves : null;
     m.onAfterRender = () => renderer.state.disable(gl.SAMPLE_COVERAGE); m.onBeforeRender = (r, s, c, g, now) => { if (!s.overrideMaterial) partly(use); const u = now.uniforms; if (u.by.value === by && u.moves.value === moves && !u.id) return; u.by.value = by; u.moves.value = moves; if (u.id) u.id.value = id; now.uniformsNeedUpdate = true; }; return m;
   };
-  // A player: `now`: where its things are, as THING reads it from `moves`; `size`: how large each of them is, of those that throw a shadow, and `reach`: which piece of the plan it stands over; `away`: none of it is there.
-  const cast = (name) => (players[name] ??= (() => { const now = new Float32Array(MANY * 16); return { now, moves: mine(new T.DataTexture(now, 4, MANY, T.RGBAFormat, T.FloatType)), size: [], reach: [], crowds: [], away: true }; })());
+  // A player: `now`: where its things are, as THING reads it from `moves`, which the graphics card has from the beginning, even if nobody puts them anywhere before one goes near; `size`: how large each of them is, of those that throw a shadow, and `reach`: which piece of the plan it stands over; `away`: none of it is there.
+  const cast = (name) => (players[name] ??= (() => { const now = new Float32Array(MANY * 16), moves = mine(new T.DataTexture(now, 4, MANY, T.RGBAFormat, T.FloatType)); moves.needsUpdate = true; return { now, moves, size: [], reach: [], crowds: [], away: true }; })());
   const next = new Float32Array(MANY * 16), it = new T.Matrix4(), span = (a, b) => (a && b ? a.map((v, i) => Math[i < 2 ? 'min' : 'max'](v, b[i])) : a ?? b), dye = ({ now }, i, tone, mark = 0) => { for (let k = 0; k < 3; k++) now[i * 16 + k * 4 + 3] = tone[k] / 255; now[i * 16 + 15] = mark; };
   // Puts a player's things where the matrices in `next` say, and remembers which piece of the plan looks different after that.
   function seat(one) {
