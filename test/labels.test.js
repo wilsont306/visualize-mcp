@@ -69,6 +69,20 @@ function assertOwn(L, where) {
     }
   }
 }
+// Nor is it read as the name of another labelled arrow: its line crosses none, and where it stands right by one, it is
+// right by its own as well, or nearer to it.
+function assertOffArrows(b, L, where) {
+  const drawn = outlines(L);
+  const arrows = L.labels.filter((l) => b.shapes.find((s) => s.id === l.on).kind === 'arrow');
+  for (const l of L.labels.filter((x) => x.leader)) {
+    const own = gap(l.box, drawn.get(l.on));
+    for (const { on } of arrows.filter((o) => o !== l)) {
+      assert.ok(!dense(l.leader).some((p) => gap([...p, ...p], drawn.get(on)) < 1), `${where}: the line of "${l.text}" runs over the arrow "${on}"`);
+      const near = gap(l.box, drawn.get(on));
+      assert.ok(near > 20 || own < 15 || own < near + 2, `${where}: "${l.text}" stands by the arrow "${on}", ${near}px off, and ${own}px from its own`);
+    }
+  }
+}
 const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
 const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
 const diagrams = async (name) => (await read(`../docs/examples/${name}.json`)).lesson.blocks.filter((x) => x.type === 'diagram');
@@ -141,6 +155,22 @@ test('in drawings of real lessons each name is by its own shape, no line runs th
       assert.ok(L.share > (SMALLEST[b.id] ?? 0.9) - 0.01, `${where}: the shapes are at ${L.share} of their size`);
       assert.ok(L.W <= width && L.H <= height * 1.25, `${where}: ${L.W} by ${L.H}`);
     }
+  }
+});
+
+// In the side panel and on a laptop the drawing stands beside the words, in a column between those of a phone and the chat.
+test('a name does not stand by another one’s arrow, nor does its line run over one', async () => {
+  const [rooms] = await diagrams('photosynthesis-notes');
+  for (const b of [rooms, ...drawings]) {
+    for (const width of [...COLUMNS, 408, 415, 425, 431, 435, 437, 486]) {
+      for (const height of [CHAT, HIGH]) assertOffArrows(b, fitLabels(b, { width, height }), `${b.id} at ${width} by ${height}`);
+    }
+  }
+  for (const width of [408, 415, 425, 431, 435, 437, 486]) {
+    const L = fitLabels(rooms, { width, height: HIGH });
+    assertClear(L, `rooms at ${width}px`);
+    const stroma = L.labels.find((l) => l.on === 'stroma');
+    assert.ok(gap(stroma.box, outlines(L).get('stroma')) < 15, `${width}px: "stroma" is by its dot`);
   }
 });
 
