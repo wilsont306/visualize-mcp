@@ -378,7 +378,7 @@ const stands = (frames) => new Promise((done) => {
   });
 });
 
-// What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it: that is as high as so many lines of the sheet, 28 px each, its border of 1 px and all, so up to 29.
+// What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it: up to 31 px, for 3 always stay free, and it ends on a line of the sheet, which stand 28 px apart (`fit` in show.js).
 async function cameUp(page, what) {
   await page.evaluate(stands, 3);
   return page.evaluate((what) => {
@@ -521,7 +521,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 29) wrong.add(came); };
+      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 31) wrong.add(came); };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
         assert.ok(n < 99, `it does not get on from “${came.words}”`);

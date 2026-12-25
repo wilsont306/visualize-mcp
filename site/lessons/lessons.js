@@ -107,5 +107,32 @@ export default {
     "steps": 7,
     "minutes": 8,
     "size": "0.2 MB, and about 6 MB to run Python"
+  },
+  "physics": {
+    "page": "lessons/motor.html",
+    "picture": "lessons/motor.webp",
+    "small": "lessons/motor-phone.webp",
+    "title": "How an electric motor works",
+    "goal": "Explain what pushes an electric motor round, and tell which way it will turn.",
+    "ask": "Teach me how an electric motor works",
+    "sources": 12,
+    "sites": 4,
+    "read": [
+      {
+        "title": "OpenStax, College Physics 2e, 22.3 Magnetic Fields and Magnetic Field Lines",
+        "url": "https://openstax.org/books/college-physics-2e/pages/22-3-magnetic-fields-and-magnetic-field-lines"
+      },
+      {
+        "title": "Brilliant, Magnetic Effects of Current",
+        "url": "https://brilliant.org/wiki/magnetic-effects-of-current/"
+      },
+      {
+        "title": "N. Hawkins, Hawkins Electrical Guide Number Two (1914)",
+        "url": "https://www.gutenberg.org/ebooks/48846"
+      }
+    ],
+    "steps": 7,
+    "minutes": 7,
+    "size": "0.2 MB"
   }
 };
