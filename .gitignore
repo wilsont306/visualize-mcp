@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 *.mcpb
 worker/lesson-page.js
 .wrangler/
