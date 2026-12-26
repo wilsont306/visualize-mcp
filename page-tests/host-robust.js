@@ -337,13 +337,16 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
     const texts = [
       `The same division, with chances in place of people.\n\n${BAYES}\n\nBooks call P(sick) the prior. Of 116 with a positive test, 18 are sick: 18 ÷ 116 = 0.155, about 16%. So P(sick | positive) is far below P(positive | sick).`,
       'Set the two sides equal (`Qd = Qs`), as they are at the crossing: `90 - 10P = 10 + 10P`. Add `10P` to both sides: `90 = 10 + 20P`. Then take 10 from both sides, and only the price is left: `80 = 20P`. So a muffin costs four dollars there: `P = 4`.',
+      'Water forms as hydrogen burns: in short, the reaction is 2 H₂ + O₂ → 2 H₂O, with the same atoms on both sides. After both walks you are 5 km − 3 km = 2 km from the house. The sides are equal at `90 - 10P = 10 + 10P + 0 * P - 0 * P + 0 * P`.',
     ];
+    // What fits on a line at every width.
+    const WHOLE = [['18 ÷ 116 = 0.155,', 'P(sick | positive)'], ['(Qd = Qs),', '90 - 10P = 10 + 10P.', '90 = 10 + 20P.', '80 = 20P.', 'P = 4.'], ['2 H₂ + O₂ → 2 H₂O,', '5 km − 3 km = 2 km', '0 * P.']];
     const blocks = texts.map((text, i) => ({ type: 'note', id: `n${i}`, title: `Formulas ${i + 1}`, text, sources: [1] }));
     const quiz = { type: 'quiz', id: 'pick', title: 'Which is it?', sources: [1], questions: [{ kind: 'choice', q: 'Which of them is it?', options: [`${BAYES} by the rule`, 'P(sick)'], answer: 0, why: [null, 'That is the prior.'] }] };
     await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, topic: 'Solve `90 - 10P = 10 + 10P`, one side at a time, and see what a price does', blocks: [...blocks, quiz], keyPoints: [BAYES, 'A formula is a rule.'] } } });
     await opened(frame);
     const body = () => now(frame).locator('.body');
-    for (const width of [760, 390, 380, 370, 360, 350, 340, 330, 320]) {
+    for (const width of [760, 390, 375, 360, 345, 330, 320]) {
       await setWidth(tab, frame, width);
       for (const [i, text] of texts.entries()) {
         await jump(frame, `n${i}`);
@@ -354,8 +357,7 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
           assert.doesNotMatch(line, /^[|.,:)]|[(=+×÷-]$/, said);
           assert.equal(line.split('(').length, line.split(')').length, `a bracket is whole: ${said}`);
         }
-        // Each of them fits a line, but for the long one on a phone.
-        for (const whole of i ? ['(Qd = Qs),', '90 - 10P = 10 + 10P.', '90 = 10 + 20P.', '80 = 20P.', 'P = 4.'] : ['18 ÷ 116 = 0.155,', 'P(sick | positive)']) assert.ok(lines.some((line) => line.includes(whole)), `“${whole}” is on one line at ${said}`);
+        for (const whole of WHOLE[i]) assert.ok(lines.some((line) => line.includes(whole)), `“${whole}” is on one line at ${said}`);
         if (i) continue;
         const long = lines.slice(lines.findIndex((l) => l.startsWith('P(sick | positive)')), lines.findIndex((l) => l.startsWith('Books')));
         assert.equal(long.join(' '), BAYES);
@@ -363,8 +365,12 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
       }
       assert.equal(await spillPast(now(frame).locator('.cell')), 0, `inside the card at ${width}px`);
     }
-    // The lesson's name is cut at the end of its one line, as before.
-    assert.ok(await frame.locator('#title').evaluate((title) => title.offsetHeight < 30 && title.scrollWidth > title.clientWidth));
+    // The lesson's name is cut at the end of its one line, in the middle of the formula: a box there would be left out whole.
+    const { cut, inline } = await frame.locator('#title').evaluate((title) => ({
+      cut: title.offsetHeight < 30 && title.scrollWidth > title.clientWidth,
+      inline: [...title.querySelectorAll('.formula, .formula *')].every((part) => getComputedStyle(part).display === 'inline'),
+    }));
+    assert.deepEqual([cut, inline], [true, true]);
     // An answer ruled out has its line through all of it.
     await jump(frame, 'pick');
     const struck = await now(frame).locator('.opt').first().evaluate((row) => {
@@ -401,7 +407,56 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
   }
 });
 
-test('on a phone a table’s columns are as wide as what they hold: “Up” and “Down” take no room from the names; and a table that is too wide says that it goes on', { timeout: 60000 }, async () => {
+test('a bracket stays whole in the name of a step where that goes on to a second line, on the opening card, in Contents and in the recap; and the colon after a wrong answer stands at its end', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const title = 'So which one is P(sick | positive) and not its other way round?';
+    const wrong = 'P(positive | sick) = P(sick) × P(sick | positive) ÷ P(positive)';
+    const quiz = { type: 'quiz', id: 'pick', title, sources: [1], questions: [{ kind: 'choice', q: 'Which of them is it?', options: ['The first one', wrong, 'P(sick)'], answer: 0, why: [null, 'It is turned round.', 'That is the prior.'] }] };
+    const blocks = [quiz, { type: 'note', id: 'later', title, text: 'Read it.', sources: [1] }];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    // Each of these names takes more than one line at some width, and none is cut.
+    const names = async (all, where, narrowest = 320) => {
+      let most = 0;
+      for (const width of [390, 375, 360, 345, 330, 320].filter((w) => w >= narrowest)) {
+        await setWidth(tab, frame, width);
+        for (const name of await all.all()) {
+          const lines = await linesOf(name);
+          assert.ok(lines.some((line) => line.includes('P(sick | positive)')), `${where} at ${width}px: ${JSON.stringify(lines)}`);
+          most = Math.max(most, lines.length);
+        }
+      }
+      assert.ok(most > 1, where);
+    };
+    await names(now(frame).locator('.plan .t'), 'the opening card');
+    await jump(frame, 'pick');
+    for (const k of [1, 2]) {
+      await now(frame).locator('.opt').nth(k).click();
+      await press(frame);
+      if (k === 1) await press(frame); // Try again
+    }
+    await now(frame).getByText('Why each wrong answer is wrong').click();
+    const reason = await linesOf(now(frame).locator('.comment li').first());
+    assert.ok(reason.length > 2 && !reason.some((line) => line.startsWith(':')), JSON.stringify(reason));
+    await frame.locator('#segs').click();
+    await frame.locator('#map-list [data-step="recap"]').click();
+    await names(now(frame).locator('.look-again .t'), 'the recap', 360); // under that the bracket is longer than the line beside the mark
+    await frame.locator('#segs').click();
+    await names(frame.locator('#map-list :is([data-step="pick"], [data-step="later"]) .t'), 'Contents');
+    // Where a name has one line, as from 600px on, it is cut at its end.
+    await setWidth(tab, frame, 620);
+    await frame.locator('#map-btn').click();
+    const cut = await frame.locator('#chips :is([data-step="pick"], [data-step="later"]) .t').evaluateAll((all) => all.map((t) => [t.scrollWidth > t.clientWidth, t.offsetHeight < 30]));
+    assert.deepEqual(cut, blocks.map(() => [true, true]));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone a table’s columns are as wide as what they hold: “Up” and “Down” take no room from the names; and a table that is too wide says that it goes on, and scrolls to its end', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const base = results.quicksort.result.structuredContent;
@@ -414,7 +469,15 @@ test('on a phone a table’s columns are as wide as what they hold: “Up” and
       ],
     };
     const sorts = { type: 'compare', id: 'sorts', title: 'Four sorts', sources: [1], columns: ['Quicksort', 'Merge sort', 'Heapsort', 'Insertion sort'], rows: [{ aspect: 'On a list that is in order', cells: ['far more comparisons', 'about the same number', 'about the same number', 'one for each number'] }] };
-    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [shifts, sorts] } } });
+    const chances = {
+      type: 'compare', id: 'chances', title: 'Two chances', sources: [1], columns: ['P(positive | sick)', 'P(sick | positive)'],
+      rows: [
+        { aspect: 'Read it aloud', cells: ['The chance of a positive, given that you are sick', 'The chance that you are sick, given a positive'] },
+        { aspect: 'Answer', cells: ['18 ÷ 20 = 90%', '18 ÷ 116 = about 16%'] },
+      ],
+    };
+    const sums = { type: 'compare', id: 'sums', title: 'In chances', sources: [1], columns: ['Sick', 'Healthy', 'All'], rows: [{ aspect: 'Positive', cells: ['P(sick) × P(positive | sick) = 0.018', 'P(healthy) × P(positive | healthy) = 0.098', 'P(positive) = 0.018 + 0.098 = 0.116'] }] };
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [shifts, sorts, chances, sums] } } });
     await opened(frame);
     await press(frame);
     const table = () =>
@@ -436,8 +499,36 @@ test('on a phone a table’s columns are as wide as what they hold: “Up” and
     const wide = await table();
     assert.deepEqual([wide.fits, wide.says], [false, 'Scroll the table sideways to see the rest.']);
     assert.ok(wide.widths.every((w) => w >= 110), `room for a few words in each: ${wide.widths}`);
+    // It scrolls to its last column, and stays where it is as the room for it changes. How much is left to scroll there, and
+    // whether its edge still fades.
+    const scrolled = (to) =>
+      now(frame).locator('.table-scroll').evaluate(async (box, left) => {
+        if (left !== null) box.scrollLeft = left;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return { at: box.scrollLeft, left: Math.round(box.scrollWidth - box.clientWidth - box.scrollLeft), fades: box.classList.contains('more') };
+      }, to);
+    const start = await scrolled(0);
+    assert.ok(start.left > 100 && start.fades, JSON.stringify(start));
+    const end = await scrolled(9999);
+    assert.deepEqual([end.left, end.fades], [0, false], 'its last column is reached');
+    await setWidth(tab, frame, 380);
+    assert.equal((await scrolled(null)).at, end.at, 'a narrower frame leaves it there');
     await setWidth(tab, frame, 760);
     assert.deepEqual([(await table()).fits, (await table()).says], [true, ''], 'in the chat it fits, and says nothing');
+    // A bracket stays whole where the table fits so, and where it scrolls anyway; else it breaks, and the table fits.
+    const cells = async () => (await Promise.all((await now(frame).locator('.table-scroll :is(th, td)').all()).map(linesOf))).flat();
+    const heads = ['P(positive | sick)', 'P(sick | positive)'];
+    await jump(frame, chances.id);
+    for (const [width, whole] of [[760, true], [390, true], [340, false]]) {
+      await setWidth(tab, frame, width);
+      assert.ok((await table()).fits, `${width}px`);
+      const lines = await cells();
+      assert.deepEqual(heads.map((head) => lines.includes(head)), [whole, whole], `${width}px: ${JSON.stringify(lines)}`);
+    }
+    await jump(frame, sums.id);
+    await setWidth(tab, frame, 390);
+    assert.equal((await table()).fits, false);
+    for (const line of await cells()) assert.equal(line.split('(').length, line.split(')').length, line);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

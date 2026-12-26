@@ -9,7 +9,7 @@
 // or none at all.
 
 // The signs, from those a line breaks at first. In words, those on the right are often something else ("read / write"): they
-// count only between a number, a letter, an abbreviation (EDV) or a bracket and another.
+// count only between a number, a letter, an abbreviation (EDV) or a bracket and another, or after the "=" of a formula.
 const SIGNS = [
   ['=≈≤≥≠≡→⇌', '<>'],
   ['+−±∓', '-–'],
@@ -22,6 +22,7 @@ const PLAIN = /^(?:[$€£]?\d[\d.,]*%?\p{L}{0,2}|\p{L}[₀-₉⁰-⁹²³′']*
 // Words that no name of a quantity has: "so P = 4 and" is a formula from the P to the 4. An "a" by itself may be a letter.
 const WORDS = new Set('a after an and are as at be because before but by do does equals for from get give gives has have here if in into is it its let make makes mean means not now of on or same set show shows since so than that the then there they this to until was we were what when where which while who why will with you your'.split(' '));
 const isWord = (word) => WORDS.has(word.toLowerCase());
+const NUMBER = /^[-−]?[$€£]?[\d¼-¾⅐-⅞][\d.,/¼-¾⅐-⅞]*%?$/; // it belongs to what it counts: "2 H₂", "130 mL", "3 cos x"
 
 const PAIRS = { ')': '(', ']': '[', '}': '{' };
 const LONG = 60; // more in brackets than this is a remark, not a part of a formula
@@ -65,32 +66,45 @@ function wordsOf(text) {
 export function formulas(text, { code = false } = {}) {
   if (/[\u0590-\u08FF]/.test(text)) return [text]; // written from the right: the browser sets that in order by itself
   const words = wordsOf(text);
-  // The words from a to b (b not among them), as something a sign stands beside: one, or the two or three of a name.
+  // Whether the sentence, or a part of it, starts at this word, or ends before it.
+  const starts = (k) => k === 0 || k === words.length || words[k - 1].ends || words[k - 1].gap !== ' ';
+  // The words from a to b (b not among them), as something a sign stands beside: one, or the two or three of a name. The
+  // "at" of "v = u + at" is a times t: no word that a sentence goes on with stands there.
   const name = (a, b) => {
     if (a < 0 || b > words.length || b <= a || b - a > 3) return false;
     const its = words.slice(a, b);
     if (its.some((w, i) => !w.core || isSign(w.text) || (i > 0 && w.opens) || (i < its.length - 1 && (w.ends || w.gap !== ' ')))) return false;
-    return its.length === 1 ? /^a$/i.test(its[0].core) || !isWord(its[0].core) : !its.some((w) => isWord(w.core)) && (its.length < 3 || !/^\d/.test(its[0].core));
+    const [one, two, three] = its.map((w) => NUMBER.test(w.core));
+    if (its.length > 1) return !its.some((w) => isWord(w.core)) && !(one && !two && three); // "after 6 steps 6 × 6 = 36"
+    return /^a$/i.test(its[0].core) || !isWord(its[0].core) || (/^a[st]$/.test(its[0].core) && isSign(words[a - 1]?.text ?? '') && (starts(b) || isSign(words[b].text)));
   };
-  const sign = (k) => {
+  // Whether this word is a sign. equals: it stands after the "=" of a formula.
+  const sign = (k, equals = false) => {
     const [before, it, after] = [words[k - 1], words[k], words[k + 1]];
     if (!before || !after || !isSign(it.text) || before.gap !== ' ' || it.gap !== ' ' || before.ends || after.opens) return false;
-    return code || SIGNS[levelOf(it.text)][0].includes(it.text) || (PLAIN.test(before.core) && PLAIN.test(after.core));
+    return code || SIGNS[levelOf(it.text)][0].includes(it.text) || (PLAIN.test(before.core) && PLAIN.test(after.core)) || (equals && !isWord(before.core) && !isWord(after.core));
   };
   const parts = [];
   let done = 0; // the words before this one have their place,
   let at = 0; // and the text before this
   for (let k = 1; k < words.length; k++) {
     if (!sign(k)) continue;
-    // It starts at the word before the sign, or where the sentence does if that is a name of two or three.
-    const from = [k - 3, k - 2].find((a) => a >= done && (a === 0 || words[a - 1].ends || words[a - 1].gap !== ' ') && name(a, k)) ?? k - 1;
+    // It starts at the word before the sign; or before that, where the sentence starts with a name of two or three, or at the
+    // number that counts it.
+    const names = [k - 3, k - 2].filter((a) => a >= done && name(a, k));
+    const from = names.find(starts) ?? names.find((a) => NUMBER.test(words[a].core)) ?? k - 1;
     if (from < done || !name(from, k)) continue;
     let last = k; // the last sign
+    let equals = levelOf(words[k].text) === 0;
     for (let next = k + 1; next < words.length && next - last <= 4; next++) {
-      if (!sign(next) || !name(last + 1, next)) continue;
+      if (!sign(next, equals) || !name(last + 1, next) || !name(next + 1, next + 2)) continue;
       last = next;
+      equals ||= levelOf(words[next].text) === 0;
     }
-    const to = [last + 4, last + 3].find((b) => b <= words.length && (b === words.length || words[b - 1].ends || words[b - 1].gap !== ' ') && name(last + 1, b)) ?? last + 2;
+    // It ends in the same way: with the word after the last sign, or with the name that ends the sentence, or what a number
+    // counts there: "= 86 people", and all of "= 3 cos x".
+    const counted = NUMBER.test(words[last + 1].core);
+    const to = [last + 4, last + 3].find((b) => name(last + 1, b) && (counted && b === last + 4 ? PLAIN.test(words[b - 1].core) : counted || starts(b))) ?? last + 2;
     if (!name(last + 1, to)) continue;
     parts.push(text.slice(at, words[from].at), split(words.slice(from, to), 0));
     done = to;

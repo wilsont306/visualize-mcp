@@ -164,6 +164,8 @@ test('a share typed in its other form counts, and the page says how it read it; 
     ['44', share, '44 % is 0.44.'],
     ['44.2', share, '44.2 % is 0.442.'],
     ['25', { q: 'What fraction of the slices is left?', answer: 0.25 }, '25 % is 0.25.'],
+    ['5', { q: 'Three are faulty on average. What is the chance that none is? Give it as a decimal.', answer: 0.05 }, '5 % is 0.05.'],
+    ['12', { q: 'P(A) = 0.3 and P(B) = 0.4. P(A and B) = ?', answer: 0.12 }, '12 % is 0.12.'],
   ]) assert.equal(says(typed, q), note, `${typed} for ${q.answer}`);
   for (const [typed, q, why] of [
     ['0.45', chance, 'too far off'],
@@ -179,6 +181,8 @@ test('a share typed in its other form counts, and the page says how it read it; 
     ['44', { q: 'What is 0.2 × 2.2?', answer: 0.44 }, 'no share: the point is in the wrong place'],
     ['44', { q: 'What share of a metre is it?', answer: 0.44, unit: 'm' }, 'a unit of its own'],
     ['0.5', { q: 'What is the chance?', answer: 0.005 }, 'an answer below 1 %'],
+    ['50', { q: 'What is the risk ratio?', answer: 0.5 }, 'a ratio of two risks is no share'],
+    ['90', { q: 'The chance of rain is 0.3 a day. What is the expected number of rainy days in 3 days?', answer: 0.9 }, 'a number of days, whatever else it speaks of'],
   ]) assert.equal(says(typed, q), '', `${typed} for ${q.answer}: ${why}`);
   assert.equal(says('0.44', { ...chance, wrong: [{ answer: 1, why: 'Not for sure.' }] }), '0.44 is 44 %.', 'a wrong answer that is another number');
 });
