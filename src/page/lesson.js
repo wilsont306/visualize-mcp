@@ -42,7 +42,10 @@ function el(tag, props = {}, ...children) {
 // say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
-const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
+// Code, with what stands right against it on its line: quotes, brackets, a comma of any script, "th", "’s". Not the letters
+// of a script without spaces, where a line may end after any of them, nor a bracket that opens before such a letter.
+const NO_SPACES = '\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}ー\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmr}\\p{sc=Mymr}';
+const CODE_IN = new RegExp(`([^\\s\`${NO_SPACES}]*)\`([^\`\\n]+)\`((?:(?![\\p{Ps}\\p{Pi}][\`${NO_SPACES}])[^\\s\`${NO_SPACES}])*)`, 'u');
 const SHORT = 16; // letters of code that are read at a glance, "n == 0", so not in two pieces at the end of a line
 const BREAKS = /\S[\s/|?!}-]+\S/; // where a browser would break it
 function rich(text) {
