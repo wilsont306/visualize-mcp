@@ -232,6 +232,7 @@ export function studio({ bounds: [x0, z0, x1, z1], heights: [low, high] = [-.9, 
     // Gives back all that the graphics card keeps for this picture, but not while it is still busy with its programs.
     async off() { gone = true; await learning; for (const m of [only, ...solids, ...lines]) { m.geometry.dispose(); m.dispose?.(); } for (const one of own) one.dispose(); if (learned && !known) known = materials; else for (const m of materials) m.dispose(); },
     // `w`, `h`: how large the box is, `to`: how many dots a pixel gets
-    resize(w, h, to) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); dots = to; seen = coming = null; ids.setSize(across, tall); const { domElement: canvas } = renderer, [width, height] = [w, h].map((v) => Math.round(v * dots)); renderer.setSize(width, height, false); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` }); drawn.setSize(width, height); drawn.scissorTest = true; },
+    // The canvas is the same one for all pictures, and a new size wipes it: so it keeps the one it has while another picture is made and the one before is still to be seen.
+    resize(w, h, to) { across = Math.max(1, Math.round(w)); tall = Math.max(1, Math.round(h)); dots = to; seen = coming = null; ids.setSize(across, tall); const { domElement: canvas } = renderer, [width, height] = [w, h].map((v) => Math.round(v * dots)); if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false); Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` }); drawn.setSize(width, height); drawn.scissorTest = true; },
   };
 }

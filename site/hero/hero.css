@@ -3,11 +3,13 @@
 .hero-words { padding: clamp(18px, 4svh, 56px) 20px 0; text-align: center; } .hero-words .ways-in { margin-top: 28px; }
 /* The headline is two lines, the longer one 7 times as wide as its letters are large, or one line on a low window, 14 times as wide. The questions are all one line, the longest 14 times, so that nothing moves when another one comes. A scroll bar may take 17 px of the window. */
 .hero-words h1 { font-size: min(64px, max(50px, 9svh - 17px)); } .hero-words .line { white-space: nowrap; }
-.question { margin: clamp(14px, 5svh - 19px, 34px) 14px 0; text-align: center; font: 640 min(clamp(22px, 2.75svh, 26px), (100vw - 45px) / 14.6)/1.2 var(--sans); letter-spacing: -.015em; }
+.hero-first { overflow-x: clip; } .question { margin: clamp(14px, 5svh - 19px, 34px) 14px 0; text-align: center; font: 640 min(clamp(22px, 2.75svh, 26px), (100vw - 45px) / 14.6)/1.2 var(--sans); letter-spacing: -.015em; }
+/* The one that goes out while another comes in (turn.js) */
+.question.gone { position: absolute; inset-inline: 0; margin-block: 0; }
 
 /* The box with the picture, and under it the subjects */
 .hero-card { position: relative; flex: 1; width: min(1280px, 100% - 40px, max(1040px, (100svh - 510px) * 2.2)); min-height: 290px; max-height: var(--high); margin: clamp(8px, 1.3svh, 13px) auto 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: #fbfcfe; box-shadow: 0 22px 34px -22px rgb(28 47 92 / .34); }
-.hero-frame { position: absolute; inset: 0; height: round(up, 100% - .05px, 1px); container-type: size; isolation: isolate; } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-frame { position: absolute; inset: 0; height: round(up, 100% - .05px, 1px); container-type: size; isolation: isolate; } .turning > .hero-frame { box-shadow: 0 0 0 1.5px var(--ink); } .hero-stage { position: absolute; inset: 0; overflow: hidden; } .hero-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Where something else has just come up nothing can be pressed yet (`FRESH` in picture.js). */
 .hero-stage.fresh :not(.tell) { pointer-events: none; }
 .subjects { position: relative; justify-content: center; margin-top: 11px; } .subjects:not(.live) { visibility: hidden; }
@@ -50,7 +52,7 @@
 
 /* The line, its handle, and what is on either side of it. `--at`: where it stands, from 0 to 1; `--grip`: how far down its handle; `--stay`: at the edges the handle stays inside. */
 .hero-stage > .seam { z-index: 2; --stay: translateX(clamp(26px - var(--at) * 100cqw, 0px, (1 - var(--at)) * 100cqw - 26px)); inset: 0 auto 0 calc(var(--at) * 100%); width: 44px; height: auto; margin-left: -22px; cursor: ew-resize; touch-action: pan-y; transition: opacity .2s; } @media (pointer: fine) { .hero-stage > .seam { width: 20px; margin-left: -10px; } }
-.seam::before { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--ink); }
+.seam:not([hidden]) { animation: named .3s; } .seam::before { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--ink); }
 .seam i { position: absolute; left: 50%; top: var(--grip); display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 34px; margin: -17px 0 0 -22px; border: 1.5px solid var(--ink); border-radius: 7px; background: #ffe27a; transform: var(--stay); transition: background .15s; } .seam:hover i, .seam:active i { background: #ffd84d; }
 .seam svg { width: 22px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .seam b { position: absolute; bottom: 12px; padding: 2px 9px 3px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; transition: opacity .2s, background .15s; } .hero-stage:not(.telling) > .seam b { pointer-events: auto; cursor: pointer; } @media (hover: hover) { .seam b:hover { background: #ffe98a; } } .seam-page { right: calc(50% + 11px); } .seam-solid { left: calc(50% + 11px); } .hero-stage > .seam.no-page > .seam-page, .hero-stage > .seam.no-solid > .seam-solid { opacity: 0; pointer-events: none; }

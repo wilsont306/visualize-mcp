@@ -6,7 +6,6 @@ import { LOW, ROW, slider } from './slider.js';
 import { slip } from './slip.js';
 import { studio } from './studio.js';
 
-const WAIT = 600;                       // how long the whole page lies there before the line sets out
 const THERE = 1050, ON = 850;           // how long the way up to a part takes, and from one to the next
 const FOOT = 60;                        // in a wide box a story leaves so many pixels free at the foot, for what is said
 const QUICK = 2.5, TURNS = 12, SLOWS = .35;   // so many times as fast a story goes back, and on to where the next step begins, and the farther it is the faster; by how much its pace may change in a second; and over how long it slows down where it comes to rest
@@ -19,7 +18,7 @@ const BESIDE = 16, END = 9;             // what moves in a story is hard to hit:
 const FRESH = 400;                      // so long after something else has come up nothing there can be pressed, and on the way up to a part until one is there: a second press in that time was meant for what stood there before
 const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object.assign(document.createElement(tag), { className: name }), svg = (tag, use) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in use) e.setAttribute(k, use[k]); return e; };
 
-// `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `calm`: whether the reader wants less movement: then nothing moves by itself, only what he has clicked on. `phone`: a small screen.
+// `scene`, for example scenes/cell.js: what is in the picture, and all that one can say of it. `phone`: a small screen.
 //   name, and with it scenes/<name>-parts.js, which cuts the parts · ground(phone): the page under them, as studio.js asks for it
 //   parts: { part: [what it is called, what it does] } · own: { a small part: the larger one that it counts as from far }
 //   layout(phone): where the reader stands (eye, fit), where the line comes to rest (rest, and grip: how many pixels its handle stands above the lower edge), the names from far (names, over), and
@@ -34,11 +33,11 @@ const ease = (u) => 1 - (1 - u) ** 3 * (1 + 3 * u), html = (tag, name) => Object
 //     names(t): the names that are there meanwhile, [{ part, says, lit, at, to, ring, free }]: what is not said of one is as it is from far, and one that is `free` stands beside its part, not in the row over the picture
 // A name is [part, at, to, ring]: the place its line goes to; where it stands, counted from the middle of what one looks at, in units from far and in parts of what one sees up close; and for a small thing, how large the ring
 // around it is, in units: without that its line ends in a dot. Names keep clear of each other, of the line and of the buttons by themselves.
-// `at`: the step at which the story goes on, if it was being told when another picture had to take the place of this one.
-export function picture(frame, scene, { calm, phone, at: later }) {
+// `at`: the step at which the story goes on, if it was being told when another picture had to take the place of this one. `wait`: how long the whole page lies there before the line sets out. `stands`: resolves when the box stands still; until then nothing is drawn, which could hold up what moves.
+export function picture(frame, scene, { phone, at: later, wait, stands }) {
   const { parts, own, names, near, eye, fit, rest, grip = phone ? 44 : 63, over } = { ...scene, ...scene.layout(phone) }, gone = new AbortController(), { signal } = gone, book = leaf(frame);
   const stage = frame.appendChild(html('div', 'hero-stage')), light = studio({ ...scene.ground(phone), fine: !phone }), { camera, renderer } = light, canvas = renderer?.domElement ?? html('canvas', ''), marks = stage.appendChild(svg('svg', { class: 'marks', 'aria-hidden': 'true' }));
-  const line = slider(stage, { calm, page: 'Textbook', corner: () => (W < 960 ? 14 : 56), rest: () => .5 + rest * k / W, grip, moved(at) { here = at; book.cut(at * W); if (!close && !tale) follow((glide ? line.goal : at) * W); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); wake(); }, through: (e) => press(e) });
+  const line = slider(stage, { page: 'Textbook', corner: () => (W < 960 ? 14 : 56), rest: () => .5 + rest * k / W, grip, moved(at) { here = at; book.cut(at * W); if (!close && !tale) follow((glide ? line.goal : at) * W); tell?.classList.toggle('covered', !tale && at * W > tell.offsetLeft - (phone ? 26 : line.foot.aside)); wake(); }, through: (e) => press(e) });
   const about = slip(stage, () => leave()), layer = stage.appendChild(html('div', 'names')), tell = scene.story && stage.appendChild(html('div', 'tell covered')), strip = scene.story && stage.appendChild(html('div', 'steps')); let told = null;   // `tell`: the button that begins the story; `strip`: what is said in it, between a button back and one on; `told`: the story itself
   let here = 1, W = 0, H = 0, k = 1, dots = 0, on = false, built = false, tried = false, begun = false, came = 0, stale = true, asked = 0, last = 0;   // `here`: where the line is; `dots`: how many the screen has to a pixel; `built`, `tried`: what is there can be drawn, and all of it has been once; `came`: when it was drawn first; `stale`: it has to be drawn again
   let share = 1, best = 1, slow = 0;    // which part of its dots a picture gets, across and down: now, and at best while something moves; and how long a picture took lately
@@ -195,14 +194,14 @@ export function picture(frame, scene, { calm, phone, at: later }) {
     if (stale) draw(); if (crossing || goes || fades) wake(); else { last = 0; light.look()?.then(() => { if (aim) wake(); }); }
   }
   // The line sets out when the picture is there and someone looks at it.
-  const begin = (now) => { if (tried && !begun && (on || now)) { begun = true; line.open(Math.max(0, WAIT - performance.now() + came)); } };
+  const begin = (now) => { if (tried && !begun && (on || now)) { begun = true; line.open(Math.max(0, wait - performance.now() + came)); } };
   const still = (yes) => { for (const e of [layer, tell]) if (e) e.inert = yes; }; size(); show(); still(true);
   // Until now one sees the page in the book, and without 3D that is all. The parts come one by one from the worker, which cuts them beside the page; then all of it is lit, once, and drawn, under the page.
   let worker = null; const ready = new Promise((done, fail) => {
     if (!renderer) return done(); worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' }); worker.onerror = ({ message }) => fail(new Error(message ?? 'hero/worker.js did not load'));
     worker.onmessage = async ({ data }) => {
       if (data) { light.add(data); return; }
-      try { worker.terminate(); told = scene.story?.(phone); await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); } catch (error) { return fail(error); }   // nobody else would hear of it
+      try { worker.terminate(); told = scene.story?.(phone); await stands(); if (signal.aborted) return; await prepare(); if (signal.aborted) return; still(false); stage.prepend(canvas); came = performance.now(); } catch (error) { return fail(error); }   // nobody else would hear of it
       done(); await rehearse();
     };
     worker.postMessage({ scene: scene.name, phone });
@@ -213,6 +212,6 @@ export function picture(frame, scene, { calm, phone, at: later }) {
   canvas.addEventListener('webglcontextrestored', async () => { await prepare(); if (!signal.aborted) rehearse(); }, { signal });
   return {
     ready, get at() { return tale?.step ?? later; }, play() { on = true; begin(); }, pause() { on = false; }, resize() { if (size()) { show(); if (built) draw(); } },
-    off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); canvas.remove(); stage.remove(); book.off(); },
+    off() { gone.abort(); worker?.terminate(); cancelAnimationFrame(asked); light.off(); stage.remove(); book.off(); },
   };
 }

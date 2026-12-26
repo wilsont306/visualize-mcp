@@ -320,7 +320,80 @@ const firstScreen = () => {
     assert.ok(await boxOf(page, SUBJECTS[0].subject).locator('canvas').isVisible());
   });
 
-  // One subject after the other, as they stand in the row, with less motion asked for: so the line stands at its place at once. Without that, all of it comes last.
+  // Whoever wants less movement sees these two all the same: they are how one learns what the line is for, and that the subjects lie side by side.
+  for (const reducedMotion of ['reduce', 'no-preference']) check(`the line comes in from the right when one comes to the page, and with another subject once more (${reducedMotion})`, { three: true, viewport: SMALL, reducedMotion }, async (page) => {
+    for (const { subject } of SUBJECTS.slice(0, 2)) {
+      if (subject !== SUBJECTS[0].subject) await page.locator(`.subjects [data-subject=${subject}]`).click();
+      const stood = await page.evaluate((subject) => new Promise((done) => {
+        const at = []; let since = performance.now();
+        requestAnimationFrame(function look(now) {
+          const range = document.querySelector(`[data-of=${subject}] .seam-range`), to = range && !range.hidden ? Number(range.value) : null;
+          if (to !== null && to !== at.at(-1)) { at.push(to); since = now; }
+          if (at.at(-1) < 100 && now - since > 400) done(at); else requestAnimationFrame(look);
+        });
+      }), subject);
+      assert.ok(stood[0] === 100 && stood.length > 5 && stood.every((to, i) => !i || to < stood[i - 1]) && stood.at(-1) > 10 && stood.at(-1) < 90, `${subject}: ${stood.join(' ')}`);
+    }
+  });
+
+  check('another subject slides in from its side of the row, its question with it, and goes on from where it is when one presses again', { reducedMotion: 'reduce' }, async (page) => {
+    // Presses, and stops all that moves so many milliseconds later. Where the frames and the questions that one sees are then, in boxes from their place, and what is said.
+    const press = (subject, ms) => page.evaluate(([subject, ms]) => {
+      const box = document.querySelector('.hero-card'), at = (el) => +(new DOMMatrix(getComputedStyle(el).transform).m41 / box.clientWidth).toFixed(2), places = () => Object.fromEntries([...box.children].filter((frame) => !frame.hidden).map((frame) => [frame.dataset.of, at(frame)])), before = places();
+      document.querySelector(`.subjects [data-subject=${subject}]`).click();
+      const moves = document.getAnimations().filter(({ effect }) => effect.target.closest('.hero-first')), begins = (moves.forEach((one) => { one.pause(); one.currentTime = 0; }), places());
+      for (const one of moves) one.currentTime = Math.min(ms, one.effect.getComputedTiming().endTime - 1); // one that is over could not be told to end
+      const questions = [...document.querySelectorAll('.question')], [asks] = questions;
+      return { before, begins, on: places(), asks: asks.textContent, asksAt: at(asks), gone: questions.slice(1).map((one) => [one.id, one.getAttribute('aria-hidden'), one.getAttribute('aria-live')].join()), inert: [...box.children].filter((frame) => !frame.hidden && frame.inert).map((frame) => frame.dataset.of), wide: document.documentElement.scrollWidth };
+    }, [subject, ms]);
+    const over = async (subject) => {
+      await page.evaluate(() => { for (const one of document.getAnimations()) one.finish(); });
+      await drawn(page, subject);
+      assert.deepEqual(await page.evaluate(() => [[...document.querySelectorAll('.hero-frame:not([hidden])')].map((one) => one.dataset.of + one.inert + getComputedStyle(one).transform), document.querySelectorAll('.question').length, document.querySelectorAll('.turning').length]), [[`${subject}falsenone`], 1, 0]);
+    };
+    await drawn(page, 'biology');
+    for (const [from, to, by] of [['biology', 'chemistry', 1], ['chemistry', 'cs', -1], ['cs', 'physics', 1], ['physics', 'biology', -1]]) {
+      const { begins, on, asks, asksAt, gone, inert, wide } = await press(to, 325);
+      assert.deepEqual(begins, { [from]: 0, [to]: by }, `from ${from} to ${to}`);
+      assert.ok(on[to] * by > 0 && on[to] * by < 1 && Math.abs(on[to] - on[from] - by) < .02 && Math.abs(on[to] - asksAt) < .02, `halfway they stand at ${JSON.stringify(on)}, the question at ${asksAt}`);
+      assert.deepEqual([asks, gone, inert.length, wide], [SUBJECTS.find(({ subject }) => subject === to).asks, [',true,'], 2, 1280]);
+      await over(to);
+    }
+    let last; // one after the other, too soon each time: further on, still further on, back to the one before, and to one that has been left behind
+    for (const to of ['chemistry', 'maths', 'chemistry', 'biology', 'physics', 'cs']) {
+      const { before, begins, asks, wide } = await press(to, 200);
+      for (const [subject, at] of Object.entries(before)) if (Math.abs(at) < .98) assert.ok(Math.abs(at - begins[subject]) < .02, `${subject} jumps from ${at} to ${begins[subject]} with a press on ${to}`);
+      if (!(to in before)) assert.ok(Math.abs(begins[to]) > .98, `${to} is there at once, at ${begins[to]}`);
+      assert.deepEqual([asks, wide], [SUBJECTS.find(({ subject }) => subject === to).asks, 1280]);
+      last = to;
+    }
+    await over(last);
+  });
+
+  // All pictures are drawn on one canvas: the one that goes out keeps it until it is gone, and who comes back to it finds it there.
+  check('the 3D stays in the box that slides out, and is there again for who goes back at once', { three: true, viewport: SMALL, reducedMotion: 'reduce' }, async (page) => {
+    const [first, second] = SUBJECTS.map(({ subject }) => subject), press = (subject) => page.evaluate((subject) => { document.querySelector(`.subjects [data-subject=${subject}]`).click(); }, subject), look = () => page.locator('.hero-card').screenshot(), stop = () => page.evaluate(() => { window.moves = document.getAnimations(); for (const one of window.moves) { one.pause(); one.currentTime = 0; } });
+    const finish = () => page.evaluate(() => { for (const one of window.moves) one.finish(); });
+    await drawn(page, first);
+    const line = boxOf(page, first).locator('.seam-range'), rest = await rests(line);
+    for (const back of [first, null]) {
+      const before = await look();
+      await press(second);
+      await stop();
+      await boxOf(page, second).locator('.hero-stage').waitFor({ state: 'attached' }); // its picture is being made
+      await page.waitForTimeout(300);
+      const [a, b] = await Promise.all([before, await look()].map((one) => sharp(one).removeAlpha().raw().toBuffer())); // but for the edge between the two
+      assert.ok(a.filter((v, i) => Math.abs(v - b[i]) > 24).length < a.length / 100, `${first} looks other as soon as ${second} is on its way`);
+      if (back) await press(back); else await finish();
+      if (back) { await stop(); await finish(); }
+      await drawn(page, back ?? second);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('canvas')].map((one) => one.closest('.hero-frame').dataset.of)), [back ?? second]);
+      assert.equal(await page.locator('.hero-stage').count(), 1);
+      if (back) assert.equal(await rests(line), rest);
+    }
+  });
+
+  // One subject after the other, as they stand in the row.
   const quiet = { three: true, reducedMotion: 'reduce' };
   async function each(page, t, press, run) {
     for (const { subject, asks } of SUBJECTS) {
@@ -1556,7 +1629,7 @@ const wholePage = () => {
     for (const stroke of await page.locator('.arrives:is(.marked, .grow)').all()) assert.match(await stroke.evaluate((el) => getComputedStyle(el).backgroundSize), /^100% /);
   });
 
-  check('with less motion asked for, nothing on the page moves by itself', { reducedMotion: 'reduce' }, async (page) => {
+  check('with less motion asked for, nothing under the first screen moves by itself', { reducedMotion: 'reduce' }, async (page) => {
     await through(page);
     await page.locator('.plate button').nth(3).click();
     await page.locator('.which button').nth(1).click();
