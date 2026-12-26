@@ -3,21 +3,19 @@
 // again for that place meanwhile. Drawing is done in short pieces, one picture after another, so that a press never waits for it.
 // What a picture shows is worked out in src/scene/; the question round it is in lesson.js.
 import { counter } from './presses.js';
-import { drawing, growing, printing, rgb as channels, whole } from '../scene/draw.js';
+import { drawing, growing, printing, rgb as channels, stepTime } from '../scene/draw.js';
 import { INK, LOOKS, NOW, OVER, TYPE } from '../scene/look.js';
-import { inked, model } from '../scene/model.js';
+import { inked, modelling, whole } from '../scene/model.js';
 import { CELL, frame, lead as leading, placing } from '../scene/names.js';
 import { itself, nearby, pressed, stand, survey } from '../scene/near.js';
 import { arrow, horizon, squares } from '../scene/paper.js';
 import { mix } from '../scene/shape.js';
-import { scaled } from '../scene/view.js';
+import { measured, scaled } from '../scene/view.js';
 
 const PIECE = 8; // the page can answer a press after this many milliseconds of drawing
 const GROW = 1100; // from the page to 3D, with the answer
 const TURN = 500; // and from one to the other by the switch
 const CLOSE = 0.025; // so close to either end the sharp drawing there takes over from the frames, for a frame is coarser
-const STEP = 700; // from one stage to the next
-const SLOW = 50; // where a frame of that takes longer than this, the next stage is there at once
 const GO = 700; // to a part, on to another, and back
 const QUICK = 260; // back, when a step waits for it
 const FADE = 200; // of a drawing from near, in or out
@@ -47,6 +45,12 @@ const button = (className, id, ...inside) => {
   return node;
 };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FILM = [6, 3, 9, 12, 1, 8, 4, 10, 2, 7, 5, 11]; // the frames of a movement that is drawn ahead, of twelve: whatever is there of them is spread over the way
+const FEW = 4; // so many of them show a movement
+const PLAY = 1000; // how long that takes
+const FAST = 40; // a frame that takes less than this is drawn as it is shown
+/** The frame of those drawn ahead that is nearest to a share t of the way. */
+const nearest = (frames, t) => frames.reduce((best, it) => (Math.abs(it.t - t) < Math.abs(best.t - t) ? it : best)).value;
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const reading = document.createElement('canvas').getContext('2d'); // to measure names with
 let made = 0; // what has a name of its own on the page so far: a sheet of squared paper its gradient, a switch its two sides
@@ -81,8 +85,8 @@ function alone(work) {
   return work;
 }
 /** Runs long work in pieces. Gives { value, took }: what came of it and its milliseconds; or nothing in it, once it is no longer wanted.
- *  waits: it gives way to what needs to be alone. */
-async function inPieces(make, wanted, waits = false) {
+ *  after(): what it gives way to. */
+async function inPieces(make, wanted, after = null) {
   if (!wanted()) return {}; // then what it would be made from can be gone too: the picture has another size
   const work = make();
   let took = 0;
@@ -93,7 +97,7 @@ async function inPieces(make, wanted, waits = false) {
     took += performance.now() - from;
     if (step.done) return { value: step.value, took };
     await pause();
-    if (waits) await still;
+    if (after) await after();
   }
   work.return();
   return {};
@@ -101,9 +105,107 @@ async function inPieces(make, wanted, waits = false) {
 let queue = Promise.resolve();
 /** The same in its turn, after what the other pictures are drawing. */
 function inTurn(make, wanted) {
-  const mine = queue.then(() => inPieces(make, wanted, true));
+  const mine = queue.then(() => inPieces(make, wanted, () => still));
   queue = mine.catch(() => {}); // a fault is its own picture's: the next one is drawn all the same
   return mine;
+}
+
+const models = new WeakMap(); // of each picture { work, m }: what builds its model, and the model once that is over
+const building = (given) => models.get(given) ?? models.set(given, { work: modelling(given) }).get(given);
+/** The model of a picture. What isn't built yet is built at once. */
+function modelOf(given) {
+  const it = building(given);
+  return (it.m ??= whole(it.work));
+}
+
+/** How large a name is, as the page looks now: its pixels in width and its lines. */
+const measuring = ({ family, text }) => (words) => {
+  reading.font = `${TYPE.weight} ${TYPE.size}px ${family}`;
+  const lines = broken(words);
+  return { wide: Math.max(...lines.map((t) => reading.measureText(t).width)) * text + 8, lines: lines.length };
+};
+/** How tall a picture may be, by the page's own rule: a low window needs room for the answers too, and for four more than for three. */
+const tallest = (node) => parseFloat(getComputedStyle(node).maxHeight);
+const asks = (node, { guess }) => node.style.setProperty('--answers', guess.options.length);
+
+const laid = new WeakMap(); // of each model, for the last sizes, what places its names there: { key, work, places }
+const SIZES = 2;
+/** What works out where the names go in a frame, or has done so. */
+function layingOf(m, { v, W, H, small, tall, rim }) {
+  const all = laid.get(m) ?? laid.set(m, []).get(m);
+  const key = JSON.stringify([W, H, small, rim, [...tall]]);
+  let it = all.find((other) => other.key === key);
+  if (!it) {
+    it = { key, work: placing(m, { v, W, H, small, tall, rim }), places: null };
+    all.unshift(it);
+    all.length = Math.min(all.length, SIZES);
+  }
+  return it;
+}
+/** The names' places in a frame: goes on from where that was left, for a card can be reached while it is done ahead. */
+function* laying(m, f) {
+  const it = layingOf(m, f);
+  while (!it.places) {
+    let step;
+    try {
+      step = it.work.next();
+    } catch (err) {
+      laid.delete(m); // whoever needs them begins again
+      throw err;
+    }
+    if (step.done) {
+      const { seen, words, cramped, names, faults, hidden } = step.value;
+      it.places = { seen, words, cramped, names, faults, hidden };
+    } else yield;
+  }
+  return it.places;
+}
+
+let ahead = null; // the pictures of the lesson that is open
+const SETTLED = 300; // the window has its new size once it has kept it for so many milliseconds
+/** Builds the models of a lesson's pictures one after another while nothing else is drawn, and then finds the places of their names, so that
+ *  no card has to wait for its own. style(): as for scenePicture. card(): the card that shows: the pictures will be as wide as it lets them. */
+export async function buildAhead(pictures, { style, card }) {
+  ahead = pictures;
+  await painted();
+  const wanted = () => ahead === pictures;
+  const first = () => queue.then(() => still); // what is drawn goes before
+  const built = [];
+  for (const given of pictures) {
+    const it = building(given);
+    const { value } = await inPieces(() => it.work, () => wanted() && !it.m, first).catch(() => ({})); // a fault is told by its card
+    if (value) it.m = value;
+    else if (!it.m) models.delete(given); // the work on it is over: whoever needs it begins again
+    if (it.m) built.push(it.m);
+  }
+  let size = null; // the one the names are placed for
+  const place = async () => {
+    await document.fonts.ready;
+    const probe = wanted() && card()?.appendChild(el('div', 'scene'));
+    if (!probe) return;
+    const W = probe.clientWidth;
+    const highs = built.map((m) => (asks(probe, m.scene), tallest(probe)));
+    probe.remove();
+    const look = style();
+    const mine = [W, ...highs, look.text, look.family].join();
+    if (!W || mine === size) return;
+    size = mine;
+    for (const [i, m] of built.entries()) {
+      const names = function* () {
+        yield* measured(m);
+        return yield* laying(m, frame(m, W, measuring(look), look.text, highs[i]));
+      };
+      await inPieces(names, () => wanted() && size === mine, first).catch(() => {});
+    }
+  };
+  let waits = 0;
+  const resized = () => {
+    clearTimeout(waits);
+    if (wanted()) waits = setTimeout(place, SETTLED);
+    else removeEventListener('resize', resized);
+  };
+  if (built.length) addEventListener('resize', resized);
+  await place();
 }
 
 /** A movement of so many milliseconds. each(t), from 0 to 1, draws it; false ends it. */
@@ -143,10 +245,11 @@ function between(a, b, t) {
 /**
  * given: the picture, as the lesson has it. style(): how the page looks now: { dark, text: how much larger than usual its
  * text is, family: its font, loaded: whether that font is there }. onNear(part): the student has gone near a part, or, with
- * null, back. onFault(error): it can't be drawn, and from then on it does nothing.
+ * null, back. onSize(small): it has a size, small where only letters have room on it and the names are a list. onFault(error): it can't
+ * be drawn, and from then on it does nothing. again: it is asked again in the review, where more stands over it.
  */
-export function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
-  const m = model(given);
+export function scenePicture(given, { style, again = false, onNear = () => {}, onSize = () => {}, onFault = () => {} }) {
+  const m = modelOf(given);
   let fine = null; // the same with more points on its curves, for the drawings from near
   const ground = svg('svg', { class: 'scene-ground' });
   // The two sides: the page, and the thing in 3D. Each lies there drawn, and only the one that shows is seen. A third shows the frames
@@ -171,7 +274,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   made++;
   for (const pick of sides.querySelectorAll('input')) pick.name = `scene-side-${made}`;
   for (const drawn of [world, veil, marks]) drawn.setAttribute('aria-hidden', 'true');
-  const node = el('div', 'scene', world, veil, marks, back, slip, names, sides);
+  const node = el('div', again ? 'scene asked-again' : 'scene', world, veil, marks, back, slip, names, sides);
+  asks(node, given);
   const list = el('div', 'scene-list'); // for under a small picture: the names it has no room for, each with its letter
   back.hidden = slip.hidden = true;
 
@@ -187,7 +291,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   let turning = false; // it is on the way from one to the other
   let near = null; // the part one is near: { p, g } as in near.js, spot: the place on it that was pressed, size: what l was then, and what nearby() gave
   let left = null; // the id of the name the keyboard went near by
-  let drawn = {}; // what there is of this stage: page, solid and near, each with whose every dot is; and change: at(), the frames between page and solid, or making: what works it out
+  let drawn = {}; // what there is of this stage: page, solid and near, each with whose every dot is; and change: at(), the frames between page and solid, or making: what works it out; and grows: those frames that are drawn ahead
+  let film = null; // the step after this stage, drawn ahead: { size, which, from, frames }, each frame { t, value }
   let inView = false; // or nearly
   let due = false; // it has changed since it was last drawn
   let round = 0; // goes up when what is being drawn of the whole picture is no longer wanted
@@ -222,11 +327,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   const dots = () => Math.min(2, Math.max(1, devicePixelRatio)); // for each pixel of a sharp drawing
 
   // ---- The names
-  const measure = (words) => {
-    reading.font = `${TYPE.weight} ${TYPE.size}px ${now.family}`;
-    const lines = broken(words);
-    return { wide: Math.max(...lines.map((t) => reading.measureText(t).width)) * now.text + 8, lines: lines.length };
-  };
+  const measure = (words) => measuring(now)(words);
   /** How large a name is on its scrap of paper, near. */
   const scrap = (p) => {
     const { wide, lines } = measure(p.name ?? p.small);
@@ -350,15 +451,20 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
         const [from, to] = [grown, end()];
         if (!drawn[side]) put(side, at(to)); // its sharp drawing isn't ready yet
         if (calm()) break;
+        const grows = drawn.grows ?? [];
+        let shows = null;
         await run(ms * Math.abs(to - from), (t) => {
           if (!wanted() || to !== end()) return false;
           grown = mix(from, to, t);
-          paint(canvas.frames, at(grown));
+          const next = grows.length < FEW ? at(grown) : nearest(grows, grown);
+          if (next !== shows) paint(canvas.frames, (shows = next));
           mixed(grown);
         });
       }
     }
-    if (wanted()) arrive();
+    if (!wanted()) return;
+    arrive();
+    filmAhead();
   });
   /** One movement after another: a change to the other side waits for a step that still moves, and a step for a change. */
   const oneByOne = (work) => (moves = moves.then(work));
@@ -376,20 +482,20 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     ground.replaceChildren(fade, svg('path', { d: squares(v, square), stroke: look.rule, fill: 'none' }), svg('rect', { y: from - 2, width: l.W, height: Math.max(0, to - from), fill: `url(#${id})` }));
   }
   const box = () => ({ viewBox: `0 0 ${l.W} ${l.H}` });
-  /** How tall it may be, by the page's own rule: a low window needs room for the answers too. */
-  const tallest = () => parseFloat(getComputedStyle(node).maxHeight);
   /** The size is known at once from the width and the window's height, so nothing jumps when the drawing comes. */
   function size(W) {
     point(null); // what a hand rests on may lie elsewhere now,
     drawn = {}; // and nothing can be pointed at before it is drawn again
     now = style();
     look = LOOKS[now.dark ? 'dark' : 'light'];
-    l = { ...frame(m, W, measure, now.text, tallest()), tallest: tallest(), far: [] };
+    const high = tallest(node);
+    l = { ...frame(m, W, measure, now.text, high), tallest: high, far: [] };
     const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
     for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
     Object.assign(node.style, { height: `${l.H}px`, fontWeight: TYPE.weight, fontSize: `${TYPE.size * now.text}px`, lineHeight: `${TYPE.row * now.text}px` });
     node.classList.toggle('small', l.small);
+    onSize(l.small);
     for (const drawing of [ground, prints.solid, prints.page, arrows, marks]) for (const [key, value] of Object.entries(box())) drawing.setAttribute(key, value);
     lay(ground, l.v, SQUARE);
     for (const old of [prints.solid, prints.page, arrows]) old.replaceChildren(); // they stood at the old size
@@ -428,9 +534,22 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       if (mine === round && !inView) due = true; // the student has gone on: it is drawn when they are back
       return wanted() ? done : {};
     };
+    const pieces = m.at(n);
+    const flat = () => drawingPage(pieces, dots());
+    const deep = () => drawing3D(pieces, dots(), false);
+    const first = shown();
+    /** The side that shows; false once it is no longer wanted. */
+    const show = async () => {
+      const { value } = await make(first === 'page' ? flat : () => drawing3D(pieces, 1, true));
+      if (value) put(first, value);
+      return Boolean(value);
+    };
+    // At a new size the names take longer than the drawing, and the student has something to look at meanwhile.
+    const early = !to.names;
+    if (early && !(await show())) return;
     // Where the names go is the same at every stage: it is worked out once for each size.
     await make(function* () {
-      if (!to.names) Object.assign(to, yield* placing(m, to));
+      if (!to.names) Object.assign(to, yield* laying(m, to));
     });
     if (!wanted()) return;
     l.stage = n;
@@ -440,14 +559,10 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
       if (passed() === 1) delete node.dataset.moving; // else the way back does that, once it is over
       name();
     }
-    const pieces = m.at(n);
-    const flat = () => drawingPage(pieces, dots());
-    const deep = () => drawing3D(pieces, dots(), false);
-    const first = shown();
-    const { value } = await make(first === 'page' ? flat : () => drawing3D(pieces, 1, true));
-    if (!value) return;
-    put(first, value);
-    sharpen(make, n, first === 'page' ? { solid: deep } : { solid: deep, page: flat });
+    delete node.dataset.stepping; // each word lies on its part again
+    if (!early && !(await show())) return;
+    // Near a part it began with the 3D; the student can be back on the page by now, and then that is what they wait for.
+    sharpen(make, n, first === 'page' ? { solid: deep } : shown() === 'page' ? { page: flat, solid: deep } : { solid: deep, page: flat });
   });
   const sharpen = guarded(async (make, stage, sharp) => {
     for (const [which, work] of Object.entries(sharp)) {
@@ -460,15 +575,69 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     node.dataset.sharp = stage;
     const mine = drawn;
     if (!calm()) await make(() => prepare(mine));
+    if (drawn === mine) filmAhead(); // else a step was pressed: it comes first
   });
-  /** The movement from one stage to the one beside it, on the side that shows, each frame drawn at once. The first is drawn in pieces, to see how long one takes. */
+  /** Where a frame takes long, those of the next step are drawn ahead, each in pieces and in its turn, so that the press only has to show them. */
+  const drawAhead = guarded(async () => {
+    const which = shown();
+    if (calm() || !open || turning || !inView || !l?.names || n === m.count || (film?.size === l && film.which === which && film.from === n)) return;
+    const mine = (film = { size: l, which, from: n, frames: [] });
+    const wanted = () => film === mine && l === mine.size && n === mine.from && shown() === which && inView;
+    const view = scaled(l.v, 1);
+    const how = { look, lit: true, quick: true };
+    for (const i of FILM) {
+      const t = ease(i / FILM.length);
+      const { value, took } = await inTurn(() => (which === 'page' ? printing : drawing)(m.at(mine.from + 1, t), view, how), wanted);
+      if (!value) {
+        if (film === mine && mine.frames.length < FEW) film = null; // it is begun again when it is wanted again
+        return;
+      }
+      if (took < FAST) return void (mine.frames.length = 0); // it can be drawn as it is shown, and then it shows more of the way
+      mine.frames.push({ t, value });
+    }
+    node.dataset.ahead = mine.from;
+  });
+  /** The same for the change to the other side. A press stops it; what is there then is shown, and the rest follows after. */
+  let growths = 0; // how often that was begun: only the last one goes on
+  const growAhead = guarded(async () => {
+    const mine = drawn;
+    const time = ++growths;
+    const wanted = () => drawn === mine && time === growths && inView && !turning;
+    if (calm() || !mine.change || !wanted()) return;
+    const grows = (mine.grows ??= []);
+    for (const i of FILM.slice(grows.length)) {
+      const t = ease(i / FILM.length);
+      const { value, took } = await inTurn(() => mine.change.pieces(t), wanted);
+      if (!value) return;
+      if (took < FAST) return void (grows.length = 0);
+      grows.push({ t, value });
+    }
+    node.dataset.grows = n;
+  });
+  const filmAhead = async () => {
+    await drawAhead();
+    await growAhead();
+  };
+  /** The movement from one stage to the one beside it, on the side that shows: as it was drawn ahead, or each frame drawn at once. The first of those is drawn in pieces, to see how long one takes. */
   async function move(from, to, wanted) {
     const which = shown();
+    const { frames = [] } = film?.size === l && film.which === which && film.from === from && to > from ? film : {};
+    if (frames.length >= FEW) {
+      let shows = null;
+      await run(PLAY, (t) => {
+        if (!wanted()) return false;
+        const next = nearest(frames, t);
+        if (next !== shows) paint(canvas[which], (shows = next));
+      });
+      film = null;
+      return;
+    }
     const at = (t) => m.at(Math.max(from, to), to < from ? 1 - t : t);
     const frame = (t) => (which === 'page' ? drawingPage(at(t), 1) : drawing3D(at(t), 1, true));
     const { value, took } = await inTurn(() => frame(0), wanted);
-    if (!value || took > SLOW) return;
-    await run(STEP, (t) => wanted() && paint(canvas[which], whole(frame(t))));
+    const ms = stepTime(took);
+    if (!value || !ms) return;
+    await run(ms, (t) => wanted() && paint(canvas[which], whole(frame(t))));
   }
 
   // ---- Near a part: a piece of the same picture, larger
@@ -564,17 +733,18 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     }
     await painted();
     const foot = boxOf(slip);
-    const { value } = await inPieces(() => nearby(m, n, near, to, { far: far(), view: l.v, slip: foot, back: boxOf(back), sizes: scrap }), wanted);
+    const { value } = await alone(inPieces(() => nearby(m, n, near, to, { far: far(), view: l.v, slip: foot, back: boxOf(back), sizes: scrap }), wanted));
     if (!value) return;
     Object.assign(near, value);
-    const sharp = guarded(async () => {
-      fine ??= model(given, 4);
+    const sharp = alone(guarded(async () => {
+      fine ??= (await inPieces(() => modelling(given, 4), wanted)).value;
+      if (!fine) return;
       const done = await inPieces(() => drawing(fine.at(n), scaled(value.v, dots()), { look, lit: lit() }), wanted);
       if (!done.value) return;
       drawn.near = done.value;
       lift(near, done.value);
       drop(1);
-    })();
+    })());
     await arrived;
     if (!wanted()) return;
     // The names come when nothing moves any more: those of what else is in view, and small ones that only show here.
@@ -715,7 +885,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     const mine = ++round;
     n = to;
     drawn = {}; // no hand can point at anything in the new stage before it is drawn
-    node.dataset.moving = true;
+    node.dataset.moving = node.dataset.stepping = true;
     listNames();
     await painted();
     if (!calm() && Math.abs(to - was) === 1) await move(was, to, () => mine === round);
@@ -724,11 +894,13 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   // Its size goes by the width it gets and by how tall it may be, and it is drawn once it comes near the view.
   const fit = guarded(() => {
     const W = node.clientWidth;
-    if (W && (W !== l?.W || tallest() !== l.tallest)) size(W);
+    if (W && (W !== l?.W || tallest(node) !== l.tallest)) size(W);
   });
   const watch = guarded((entries) => {
     inView = entries.at(-1).isIntersecting;
-    if (inView && due) draw();
+    if (!inView) film = drawn.grows = null; // a lesson can have many pictures, and these are large
+    else if (due) draw();
+    else filmAhead();
   });
   choose(side);
   arrive();

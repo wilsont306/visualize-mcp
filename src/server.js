@@ -11,8 +11,9 @@ if (process.argv.includes('--http')) {
   const { localStore, userDataDir } = await import('./store.js');
   const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
   const { buildLesson } = await import('./page.js');
+  const { readPictures } = await import('./pictures.js');
   const store = localStore({ dir: process.env.LEARN_DATA_DIR || userDataDir() });
-  const buildServer = createLearn(store, { page: () => buildLesson(), bake: buildLesson });
+  const buildServer = createLearn(store, { page: () => buildLesson(), bake: buildLesson, pictures: await readPictures() });
   const server = await buildServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);

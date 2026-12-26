@@ -2,7 +2,7 @@
 //
 // The opening page, the recap, and the card that stands in for a lesson (docs/design/system.md, section 4): what each
 // shows and says, where its parts stand, and that it reads on every ground a chat may have, in each place Claude shows
-// the page. SHOTS=/tmp/shots saves them all (d-pages-*.png).
+// the page. SHOTS=<a folder of your own> saves them all (d-pages-*.png).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -624,16 +624,16 @@ test('the foot of the recap has one main button, for what is most worth doing ne
     assert.equal(await at(frame), 'step-check-0-review', 'another go');
     await pick(q.again.options[q.again.answer]);
     await press(frame); // Check
-    await recap('1 put right in the review 2 not tried', 'Go to step 3');
+    await recap('1 answered right in the review 2 not tried', 'Go to step 3');
     assert.equal(await go(), 'step-practice');
     await card.locator('.answer').fill('15');
     await press(frame); // Check
-    await recap('1 correct 1 put right in the review 1 not tried', 'Answer the 1 you left');
+    await recap('1 correct 1 answered right in the review 1 not tried', 'Answer the 1 you left');
     assert.equal(await go(), 'step-practice');
     await press(frame); // Next problem
     await card.locator('.answer').fill('none');
     await press(frame); // Check
-    await recap('2 correct 1 put right in the review', 'Practise more');
+    await recap('2 correct 1 answered right in the review', 'Practise more');
     assert.equal(await card.locator('.look-again').isVisible(), false, 'and there is nothing to go over');
     assert.equal(await go(), 'step-recap');
     await until(() => seen.messages, (sent) => sent.length === 1, 'the request for more practice');
@@ -641,7 +641,7 @@ test('the foot of the recap has one main button, for what is most worth doing ne
   });
 });
 
-test('the recap tells results apart by a sign and a word, not by colour alone: right, not quite, not sure, skipped, put right in the review and not tried', { timeout: 60000 }, async () => {
+test('the recap tells results apart by a sign and a word, not by colour alone: right, not quite, not sure, skipped, answered right in the review and not tried', { timeout: 60000 }, async () => {
   await inPlace('chat', 'light', async (host) => {
     const { frame } = host;
     const card = now(frame);
@@ -673,7 +673,7 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     const { title } = quiz;
     assert.deepEqual(await toRecap(), {
       tally: '1 correct 1 not quite 1 not sure 1 skipped 4 not tried',
-      lists: { 'Go over these': [`1. ${title} | Questions 2, 3 and 4 | Not quite`], 'Not tried yet': [`2. ${blocks[1].title}`] },
+      lists: { 'Go over these': [`1. ${title} | Questions 2, 3 and 4 | Not quite`], 'Not done yet': [`2. ${blocks[1].title}`] },
       main: 'Review the 3',
     });
     // Each count's sign, as it is drawn: its strokes, or the empty ring.
@@ -682,7 +682,7 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     assert.equal(before['not sure'], before.skipped, 'one mark for not sure and skipped, as on their steps: the words tell them apart');
     assert.equal(new Set(Object.values(before)).size, 4, JSON.stringify(before));
 
-    // The second, put right in the review; the third, missed there; the fourth, still to come. A question comes back as a
+    // The second, right in the review; the third, missed there; the fourth, still to come. A question comes back as a
     // new case, where it has one.
     const again = ({ again: q, ...own }, right) => {
       const { options, answer } = q ?? own;
@@ -694,7 +694,7 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     await press(frame); // Continue
     await again(third, false);
     await press(frame); // Check
-    assert.equal((await toRecap()).tally, '1 correct 1 not quite 1 skipped 1 put right in the review 4 not tried');
+    assert.equal((await toRecap()).tally, '1 correct 1 not quite 1 skipped 1 answered right in the review 4 not tried');
     const after = await signs();
     assert.equal(new Set(Object.values(after)).size, 5, JSON.stringify(after));
   });

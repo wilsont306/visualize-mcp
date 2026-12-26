@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, cleanLesson, lessonNotes, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
+import { pictureStock } from '../src/lesson/pictures.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
@@ -110,6 +111,7 @@ function fullest(photo) {
       notes: upto(LIMITS.notes, lastLines(LIMITS.notes)),
       also: upto(LIMITS.also, (i) => ({ language: long(LIMITS.language, `Java ${i}`), code: program('a'), match: upto(LIMITS.codeLines, (k) => ({ python: k + 1, line: k + 1 })), differs: upto(LIMITS.notes, lastLines(LIMITS.notes)) })),
     },
+    scene: { picture: named('picture') },
   };
   const id = { diagram: named('drawing'), rig: named('model') };
   return {
@@ -119,13 +121,14 @@ function fullest(photo) {
     level: 'beginner',
     pace: 'steps',
     keyPoints: upto(LIMITS.keyPoints, (i) => long(LIMITS.keyPoint, i)),
-    blocks: BLOCK_TYPES.map((type) => ({
+    // There is one kind more than a lesson may have blocks: one of the two has no scene, and the other no cycle.
+    blocks: BLOCK_TYPES.filter((type) => type !== (photo === 'file' ? 'scene' : 'cycle')).map((type) => ({
       type,
       id: id[type] ?? named(type),
       title: long(LIMITS.title, 'title'),
       summary: long(LIMITS.summary, 'summary'),
       ask: upto(LIMITS.asks, (i) => long(LIMITS.ask, i)),
-      ...(['algorithm', 'rig', 'footage'].includes(type) ? {} : { sources: [1, 2] }),
+      ...(['algorithm', 'rig', 'footage', 'scene'].includes(type) ? {} : { sources: [1, 2] }),
       ...block[type],
     })),
   };
@@ -196,15 +199,16 @@ test('every text in teach’s and practice’s schemas states its length, and ev
 test('the numbers stated are the ones checked: at each one a lesson passes, and one past it is refused with the field named', () => {
   const stated = new Map(inSchema(teach.inputSchema.properties.lesson, ''));
   const seen = new Set();
+  const how = { brief: NOVEL, wrongPicture: pictureStock({ [named('picture')]: {} }).wrong };
   for (const photo of ['file', 'search']) {
     const lesson = fullest(photo);
-    assert.deepEqual(checkLesson(lesson, { brief: NOVEL }), [], 'the fullest lesson passes');
+    assert.deepEqual(checkLesson(lesson, how), [], 'the fullest lesson passes');
     const all = [...inValue(lesson, '', '', null)].filter((p) => p.v !== null);
     // What the check says of one place once its value is changed. Whole numbers to sort are named by their list.
     const said = (place, to) => {
       place.put(to);
       const where = place.where(to).replace(/(\.input)\[\d+\]$/, '$1');
-      const problems = checkLesson(lesson, { brief: NOVEL }).filter((p) => p.startsWith(`${where}: `));
+      const problems = checkLesson(lesson, how).filter((p) => p.startsWith(`${where}: `));
       place.put(place.v);
       return problems;
     };
@@ -248,7 +252,7 @@ test('practice states the same numbers for its problems, and its own title and r
   const { research, title, problems, sources } = practice.inputSchema.properties;
   // The same problems, but for the pictures, which a set has none of.
   const plain = structuredClone(teaches.properties.problems);
-  for (const { properties } of plain.items.oneOf) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(delete properties[shown]);
+  for (const { properties } of plain.items.oneOf) for (const of of [properties, properties.again.properties]) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(of[shown] && delete of[shown]);
   assert.deepEqual(problems, plain);
   assert.equal(sources.minItems, 1);
   assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);
@@ -546,6 +550,14 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   assert.doesNotMatch(teach.description, /key under/, 'a model has a key only for what its picture has no room to name');
   assert.match(about('note'), /blank line starts a new paragraph/);
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
+});
+
+test('a drawing only a question shows is no step of a lesson, and still one of the most blocks it may have: the description says both', () => {
+  const drawing = (k) => base('diagram', { id: `d${k}`, step: false });
+  const lesson = lessonOf(...Array.from({ length: 8 }, (_, k) => base('note', { id: `n${k}` })), ...Array.from({ length: LIMITS.blocks - 7 }, (_, k) => drawing(k)));
+  assert.equal(check(lesson)[0], `blocks: must have 1 to ${LIMITS.blocks} entries, not ${LIMITS.blocks + 1}`);
+  assert.match(teach.description, /in 4 to 8 blocks, .*\(a diagram with "step": false is not counted\)/);
+  assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
 });
 
 test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {

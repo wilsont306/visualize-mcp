@@ -93,7 +93,7 @@ test('teach asks for them: its description in a sentence, and its input schema o
     const teach = (await client.listTools()).tools.find((t) => t.name === 'teach');
     assert.match(teach.description, /^- Add "ask" to the blocks where a curious student would wonder something: up to 2 questions\b.*not every block needs one\.$/m);
     const blocks = teach.inputSchema.properties.lesson.properties.blocks.items.oneOf;
-    assert.equal(blocks.length, 12);
+    assert.equal(blocks.length, 13);
     assert.match(blocks[0].properties.ask.description, /Up to 2 questions .* at most 120 characters each/);
     for (const block of blocks) {
       const { ask } = block.properties;
@@ -200,8 +200,8 @@ test('every list the page makes is one to four whole questions, each said once',
     }
     assert.equal(new Set(list.map(words)).size, list.length, `${name}: each question once`);
   }
-  // A step with nothing to answer falls back on its kind's list; the kinds with an answer make their own.
-  for (const type of BLOCK_TYPES.filter((t) => !['quiz', 'practice', 'code', 'flashcards'].includes(t))) assert.ok(STEP_ASKS[type], `a list for a ${type} step`);
+  // A step with nothing to answer falls back on its kind's list; the kinds with an answer (a scene has its picture's question) make their own.
+  for (const type of BLOCK_TYPES.filter((t) => !['quiz', 'practice', 'code', 'flashcards', 'scene'].includes(t))) assert.ok(STEP_ASKS[type], `a list for a ${type} step`);
   assert.ok(STEP_ASKS.intro, 'and for the opening card');
   assert.ok(recapAsks(true).includes('Can you go over what I got wrong?') && !recapAsks(false).includes('Can you go over what I got wrong?'));
 });

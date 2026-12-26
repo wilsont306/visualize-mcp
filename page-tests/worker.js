@@ -136,6 +136,21 @@ test('a test is set from research in KV, and leaves nothing there', { timeout: 6
   }
 });
 
+test('in the Workers runtime a lesson gets a ready-made 3D picture by its name', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    assert.match((await call(client, 'research_plan', { topic: 'How the heart pumps blood', kind: 'concept' })).text, /^- "heart": /m);
+    const { data } = await call(client, 'save_research', PY.research);
+    const lesson = (picture) => ({ ...PY.lesson, blocks: [PY.lesson.blocks[0], { type: 'scene', id: 'look', title: 'Inside', picture }] });
+    const taught = await call(client, 'teach', { research: data.research, lesson: lesson('heart') });
+    assert.equal(taught.refused, false, taught.text);
+    assert.deepEqual(taught.data.lesson.blocks.at(-1).picture, JSON.parse(await readFile(new URL('src/pictures/heart.json', ROOT), 'utf8')));
+    assert.match((await call(client, 'teach', { research: data.research, lesson: lesson('hart') })).text, /no ready-made picture "hart"\. The nearest: "heart"/);
+  } finally {
+    await client.close();
+  }
+});
+
 test('in the Workers runtime find_photos gives each photo with its picture, or without one that did not come', { timeout: 60000 }, async () => {
   const client = await connect();
   try {

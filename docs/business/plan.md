@@ -1,6 +1,6 @@
 # Marketing plan and business model
 
-Written December 2026 for `visualize-mcp` ("learn"), v0.2.0, MIT. Every price, rule and figure below links to where it came from. Where a source was a third-party summary, or the sources disagreed, the text says so. Numbers marked **hypothesis** are guesses to test, not facts.
+Written on 18 December 2026 for `visualize-mcp` ("learn") 0.2.0, MIT. What it says about learn itself was brought up to date on 25 December 2026, for 0.6.0. **Prices, rules, laws, studies and other people's products are as of 18 December 2026**, with links to where they came from; they have not been checked since. Where a source was a third-party summary, or the sources disagreed, the text says so. Numbers marked **hypothesis** are guesses to test, not facts.
 
 A gap to know about: the Cloudflare pricing pages couldn't be opened directly from the research environment. The Cloudflare figures come from search snippets of those pages, so check them on [the Workers pricing page](https://developers.cloudflare.com/workers/platform/pricing/) before relying on them.
 
@@ -35,15 +35,15 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 |---|---|---|---|
 | ChatGPT Study Mode | Socratic tutoring inside ChatGPT, free for logged-in users since July 2025 ([TechCrunch](https://techcrunch.com/2025/07/29/openai-launches-study-mode-in-chatgpt)) | Free | Study Mode is a conversation style. "learn" adds research gating, cited sources, computed animations, runnable code and footage tracking |
 | Claude learning modes | Socratic "Learning" style ([Tom's Guide](https://www.tomsguide.com/ai/claudes-new-learning-modes-take-on-chatgpts-study-mode-heres-what-they-do)) | Included in Claude plans | Same as above. They complement each other: "learn" runs inside Claude |
-| NotebookLM | Study aids grounded in sources you upload | Free tier, plus a paid Plus via Google's AI plans ([TechCrunch](https://techcrunch.com/?p=2963132)); current price not confirmed | NotebookLM grounds on *your* uploads. "learn" finds sources itself, builds interactive lessons, and covers physical skills |
+| NotebookLM | Study aids grounded in sources you upload | Free tier, plus a paid Plus via Google's AI plans ([TechCrunch](https://techcrunch.com/?p=2963132)); current price not confirmed | NotebookLM grounds on *your* uploads. "learn" can start from your notes too and checks them on the web, finds sources itself when you have none, builds interactive lessons, and covers physical skills |
 | Khanmigo | AI tutor on Khan Academy's content | $4/month or $44/year for learners, US only ([Toolradar](https://toolradar.com/tools/khanmigo/pricing), third-party) | Khanmigo is a curated K-12 curriculum. "learn" covers any topic, for adults, inside the chat they already use |
 | Brilliant | Interactive STEM courses | About $150/year or $25/month, varies by country ([Coddy comparison](https://coddy.tech/vs/brilliant-pricing), third-party) | Brilliant is hand-made, polished and fixed in scope. "learn" covers any topic on demand but is less polished |
-| StudyFetch / Turbo AI (TurboLearn) | Turns your notes and lectures into flashcards and quizzes | Around $20/month on their App Store listings ([zemith](https://www.zemith.com/en/learn/studyfetch-pricing), [courseplatformsreview](https://www.courseplatformsreview.com/blog/turbolearn-ai-pricing/)); sources conflict | They turn material into study aids. "learn" teaches new topics and skills from researched sources |
+| StudyFetch / Turbo AI (TurboLearn) | Turns your notes and lectures into flashcards and quizzes | Around $20/month on their App Store listings ([zemith](https://www.zemith.com/en/learn/studyfetch-pricing), [courseplatformsreview](https://www.courseplatformsreview.com/blog/turbolearn-ai-pricing/)); sources conflict | They turn material into study aids. "learn" turns it into a lesson, checked on the web, and also teaches new topics and skills from researched sources |
 | Duolingo | Gamified languages | Super about $84/year, but tested per user ([dealnews](https://www.dealnews.com/features/duolingo/cost)) | Different niche. Duolingo's streaks and spacing are the model for the paid tier |
 | Excalidraw MCP App | Hand-drawn diagrams inside Claude ([Claude connector page](https://claude.com/connectors/excalidraw-app-demo)) | Free, MIT | Diagrams only. "learn" is a full lesson with checking |
 
 **Real differentiators:**
-1. **Research-first, enforced by the server.** Lessons are refused without 3+ cited sources from 2+ sites, and practice that copies a source's exercise is refused. No competitor above *enforces* citations.
+1. **Research-first, enforced by the server.** Lessons are refused without 3+ cited sources from 2+ sites (for a lesson on the learner's own notes, those and 2+ web pages), and practice that copies a source's exercise is refused. No competitor above *enforces* citations.
 2. **Computed, not imagined.** Sorting runs, Python output and footage comparison (MediaPipe plus dynamic time warping) are computed. A model can't make them up.
 3. **On-device video comparison** for physical skills. Clips never leave the device.
 4. **No new app and no AI bill.** It runs inside a chat the learner already pays for, on the learner's own model.
@@ -52,7 +52,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 **Real weaknesses:**
 - It needs an MCP-capable host and some setup.
 - Lesson quality depends on the user's model and its web search.
-- Nothing persists between sessions yet, so there's no spaced repetition. [Dunlosky et al. 2013](https://pubmed.ncbi.nlm.nih.gov/26173288/) rate spacing among the highest-utility techniques.
+- How a student did isn't kept between lessons, only the research, for 30 days. So there's no spaced repetition. [Dunlosky et al. 2013](https://pubmed.ncbi.nlm.nih.gov/26173288/) rate spacing among the highest-utility techniques.
 - Chat hosts can build similar features natively.
 
 **The evidence to cite in marketing:** unguarded GPT-4 access left high-school students doing worse once it was taken away, while a tutor with guardrails largely avoided the harm ([Bastani et al., PNAS 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)). A carefully designed AI tutor beat in-class active learning in a Harvard physics RCT ([Kestin et al., Sci Reports 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12179260/)). Say that design is what made the difference in both studies. Don't claim "learn" has been shown to work: it hasn't been studied.
@@ -126,7 +126,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 
 ### Demo ideas
 
-1. **"Teach me quicksort"**: research shows up, then the bars animate while the learner predicts each comparison. End on "every frame here was computed, not drawn by the AI."
+1. **"Teach me quicksort"**: research shows up, then the bars animate while the learner predicts where each pivot lands. End on "every frame here was computed, not drawn by the AI."
 2. **"Watch it refuse"**: ask for a lesson with no research and the server says no, then it researches. This shows the trust angle in 15 seconds.
 3. **Balisong Y2K rollover (trainer)**: the 3D rig at ¼ speed, then a side-by-side of a learner's clip and a pro's with the moments where angles differ most highlighted.
 4. **"Python lists in 5 minutes"**: predict the output, run it, modify it.
@@ -137,7 +137,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 | Week | Work |
 |---|---|
 | 1 | Fix the basics: `mcpName` + `server.json`, publish to the MCP Registry. Deploy the hosted Worker on its own domain. Add aggregate counters. Rewrite the README top. Test in Claude Desktop, claude.ai, Claude Code, VS Code and ChatGPT, and publish what works |
-| 2 | Record demos 1–3. Write the dev.to post. Make the landing page (the `site/` work) with the hosted URL, one-click install and a waitlist form. Turn on GitHub Sponsors |
+| 2 | Record demos 1–3. Write the dev.to post. Add a waitlist form to the website (`site/`: it is live, with the hosted URL and one-click install). Turn on GitHub Sponsors |
 | 3 | Soft launch: r/ClaudeAI, r/mcp, dev.to. Fix the top 5 issues people hit. Submit to the Claude connectors directory |
 | 4 | **Show HN** (weekday morning US time). Same week: r/learnprogramming and r/learnpython posts showing a real lesson. Answer everything |
 | 5 | Skill-toy push: balisong-trainer, yo-yo and cardistry short videos, posted to the subreddits and TikTok/Shorts. Submit to the ChatGPT directory |
@@ -165,7 +165,7 @@ The hosted server keeps nothing about people by design: only research, under ran
 - The Workers Paid plan has a $5/month minimum that covers Workers, KV and Durable Objects usage ([search snippet of the Workers pricing page](https://developers.cloudflare.com/workers/platform/pricing/)).
 - KV on Paid includes 10M reads/month (then $0.50 per million) and 1M writes/month (then $5.00 per million) ([KV pricing](https://developers.cloudflare.com/kv/platform/pricing)).
 - The free tier is much smaller: KV reads are listed at 100,000/day ([Cloudflare rates](https://www.cloudflare.com/rates/)).
-- The README notes free-tier CPU is about 10 ms per request, which a cold Worker can approach.
+- The free plan gives a request 10 ms of processor time, and a lesson can go over it. The README says where to see the time ("Host it on Cloudflare").
 - Check the free-tier **KV write** limit. Each `save_research` is one write, so the daily write cap, not CPU, may be the first free-tier limit hit.
 
 **Per lesson (estimate from the code path, not measured):** one KV write (research), one or two reads (`teach`, `practice`), and perhaps 5–10 HTTP requests (initialize, list tools, resource read, tool calls). On the paid plan's included amounts, that's on the order of hundreds of thousands to a million lessons a month before any overage. **Measure the real request count per lesson in week 1.**
@@ -188,7 +188,7 @@ The hosted server keeps nothing about people by design: only research, under ran
 |---|---|
 | **Host support changes** (MCP Apps removed, CSP tightened, directory delisting) | Support several hosts. Keep a standalone-page fallback. Pin and test ext-apps versions. Keep the core useful as plain text if UI is unavailable |
 | **A host ships native features** (study modes, native interactive artifacts) | Stay ahead on what hosts are unlikely to build: an enforced research gate, computed engines, on-device footage comparison, and openness. Stay a complement ("works inside Claude"), not a competitor |
-| **AI accuracy** (wrong facts, wrong rig keyframes) | The research gate already requires citations. Mark on the page what's computed and what's model-written (already done). Add a "report an error" link. Label rigs as illustrations. Encourage the "explain it in your own words" recap |
+| **AI accuracy** (wrong facts, wrong rig keyframes) | The research gate already requires citations. The recap says that the lesson was written by the AI from its sources, and to ask if something looks wrong (already done). Add a "report an error" link. Label rigs as illustrations. Encourage the "explain it in your own words" recap |
 | **Copyright of sources** | Lessons link to sources and don't reproduce them. The copy check refuses copied exercises. Pro footage is linked, never hosted, and learners load clips locally. For paid packs, require original content plus a licence attestation from creators, and add a takedown contact. This isn't legal advice: get a lawyer's review before selling packs |
 | **Safety for physical skills** (balisong cuts, local knife laws, yo-yo injuries) | Skill briefs already require cited safety advice. Make "use a trainer (no sharp edge)" a default safety step for blade topics. Market only with trainers. Add a line saying knife laws vary by place and the learner is responsible. Avoid demos that glamorise live blades |
 | **Children / COPPA** if targeting students | Don't target under-18s while Claude's consumer terms require 18+ ([terms](https://www.anthropic.com/legal/archive/99fb8cc5-8a81-4f86-bd11-16ac3503419c)). The hosted server asks for no personal data and has no sign-in. A lesson on a student's own notes keeps what they teach, in short, for 30 days, and only the model's instructions keep names and private things out of it. Collect no more than that for the free tier. Any accounts feature needs an age gate, and children's data needs COPPA review ([amended rule](https://www.federalregister.gov/documents/2025/04/22/2025-05904/childrens-online-privacy-protection-rule)) |
@@ -204,7 +204,7 @@ The hosted server keeps nothing about people by design: only research, under ran
 2. **Publish to the MCP Registry:** add `mcpName` to `package.json`, run `mcp-publisher init`, `login github` and `publish`. Add the GitHub Action so each release republishes.
 3. **Harden the hosted Worker:** per-IP rate limits and aggregate event counters (`save_research` attempts and accepts, `teach` successes, `practice` calls). Measure requests and KV operations per lesson. Check the free-tier KV write limit and decide on Free or the $5 plan.
 4. **Test every host** (claude.ai web and mobile, Claude Desktop, Claude Code, VS Code Copilot, ChatGPT) and put a "works in" table in the README.
-5. **Rewrite the README top and ship the landing page:** a GIF, the hosted URL, one-click .mcpb, npx, and a waitlist form for saved progress and spaced review.
+5. **Add a GIF to the README top, and a waitlist form to the website** for saved progress and spaced review. Both already give the hosted URL, the .mcpb and npx.
 6. **Tighten skill safety:** default trainer guidance for blade topics, a note on local laws, and check the balisong example against it.
 7. **Record demos 1–3** (quicksort, "watch it refuse", balisong trainer) and write the dev.to post.
 8. **Submit to the Claude connectors directory** after an MCP Inspector pass. Turn on GitHub Sponsors.

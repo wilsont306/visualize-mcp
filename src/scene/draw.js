@@ -2,10 +2,10 @@
 // all use this. For every dot it knows whose part is there, how near it is and which way it faces; ink runs where that changes.
 import { CORNERS, INK, LAMP, LOOKS, NOW, TONES, WIDTHS } from './look.js';
 import { clamp, mix } from './shape.js';
-import { isIn } from './model.js';
+import { isIn, whole } from './model.js';
 import { flatWho, spans } from './raster.js';
 import { solids, wire, WINDINGS } from './solid.js';
-import { wider } from './view.js';
+import { wholly, wider } from './view.js';
 
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 // Colours are mixed as light adds up, not as a screen counts it. The way back is a table, for every dot asks it.
@@ -44,13 +44,6 @@ function desk() {
     },
     leave: () => free.length < 2 && free.push(kept),
   };
-}
-/** Runs a drawing to its end at once. */
-export function whole(drawing) {
-  for (;;) {
-    const { done, value } = drawing.next();
-    if (done) return value;
-  }
 }
 export const draw = (pieces, view, how) => whole(drawing(pieces, view, how));
 export const print = (pieces, view, how) => whole(printing(pieces, view, how));
@@ -137,7 +130,7 @@ function* corners({ W, H, near, who }, { s, eye: [, ey, D], y1, floor, times = 1
   }
   yield;
   for (let y = 0; y < h; y++) {
-    if (y % 40 === 39) yield;
+    if (y % 16 === 15) yield;
     for (let x = 0, o = y * w; x < w; x++, o++) {
       const here = deep[o];
       if (!here || (!of[o] && here > one * 1.35)) continue;
@@ -164,7 +157,7 @@ function* corners({ W, H, near, who }, { s, eye: [, ey, D], y1, floor, times = 1
   yield;
   for (const [from, to] of sun ? [[dark, soft], [lit, glow]] : [[dark, soft]])
     for (let y = 2; y < h - 2; y++) {
-      if (y % 40 === 39) yield;
+      if (y % 16 === 15) yield;
       for (let x = 2, o = y * w + 2; x < w - 2; x++, o++) {
         let sum = 0;
         let n = 0;
@@ -396,6 +389,7 @@ function* layFaces({ W, H, near, who, paint, face }, { s, x0, y1, eye: [ex, ey, 
     const and = f.and && rowsOf(f.and, f.z);
     const less = f.less.map((g) => rowsOf(g, f.z));
     for (const [r, own] of rowsOf(f.g, f.z)) {
+      if (!seen && r % 64 === 63) yield;
       let from = W;
       let to = -1;
       for (let i = 0; i < own.length; i += 2) {
@@ -433,8 +427,13 @@ function* layWalls(t, { s, x0, y1, eye: [ex, ey, D] }, { pos, nor, who, paint, c
   const Y = [0, 0, 0, 0];
   const Q = [0, 0, 0, 0];
   const M = new Float32Array(12);
+  let work = 0; // since the last pause: a wall can cover the whole picture from near, and a dot of it from far
   for (let k = 0; k < count; k++) {
-    if (k % 1500 === 1499) yield;
+    if (work > PAUSE) {
+      yield;
+      work = 0;
+    }
+    work += 500;
     const o = k * 12;
     let away = 0;
     for (let i = 0; i < 4; i++) {
@@ -449,11 +448,14 @@ function* layWalls(t, { s, x0, y1, eye: [ex, ey, D] }, { pos, nor, who, paint, c
       Y[i] = (y1 - ey - (y - ey) * m) * s;
       Q[i] = d;
     }
-    if (away === 4 || Math.max(...X) < 0 || Math.min(...X) > W || Math.max(...Y) < 0 || Math.min(...Y) > H) continue;
+    const [l, r, top, low] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+    if (away === 4 || r < 0 || l > W || low < 0 || top > H) continue;
+    work += (Math.min(r, W) - Math.max(l, 0)) * (Math.min(low, H) - Math.max(top, 0));
     for (let i = 0; i < 12; i++) M[i] = nor[o + i];
     fill(t, X, Y, Q, M, 0, 1, 2, who[k], paint[k]);
     fill(t, X, Y, Q, M, 0, 2, 3, who[k], paint[k]);
   }
+  yield;
 }
 /** Closes the cracks between them. Where the page shows a solid part, the eye meets it on the page or before it: what lies behind is
  *  seen through a crack. A dot alone among four of one part is one between two facets, and so is an empty dot between two others. */
@@ -470,7 +472,7 @@ function* closeCracks({ W, H, near, who, paint, face, front }, view, pieces, pag
   const behind = front * 0.9999;
   const box = around({ W, H, ...view });
   for (let y = Math.max(1, box.y0); y < Math.min(H - 1, box.y1); y++) {
-    if (y % 128 === 127) yield;
+    if (y % 32 === 31) yield;
     for (let o = y * W + Math.max(1, box.x0), end = y * W + Math.min(W - 1, box.x1); o < end; o++) {
       if (firm[page[o]] && near[o] < behind) {
         const from = [o - 1, o + 1, o - W, o + W].find((q) => who[q] === page[o]);
@@ -538,6 +540,7 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   const V = new Float32Array(n);
   const K = new Float32Array(n);
   for (let i = 0; i < n; i++) {
+    if (i % 8000 === 7999) yield;
     const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
     U[i] = across(x, z);
     V[i] = up(x, y, z);
@@ -546,11 +549,13 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   }
   // From near only what one sees matters: so the shadows are as fine as the rest.
   if (close)
-    for (let y = 0; y < H; y += 8)
+    for (let y = 0; y < H; y += 8) {
+      if (y % 128 === 120) yield;
       for (let x = 0; x < W; x += 8) {
         if (!reach(x, y, y * W + x)) continue;
         for (const d of [-0.4, 0.4]) widen(across(px, pz) + d, up(px, py, pz) + d);
       }
+    }
   const S = quick ? 256 : 640; // how many dots wide and high its picture is
   const m = n ? (S - 8) / Math.max(a1 - a0, b1 - b0) : 1;
   const map = clean('sun', Float32Array, S * S);
@@ -559,7 +564,7 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   const Y = [0, 0, 0, 0];
   const Q = [0, 0, 0, 0];
   for (let k = 0; k < count; k++) {
-    if (k % 1500 === 1499) yield;
+    if (k % 100 === 99) yield;
     for (let i = 0, o = k * 4; i < 4; i++, o++) {
       X[i] = (U[o] - a0) * m + 4;
       Y[i] = (V[o] - b0) * m + 4;
@@ -570,8 +575,10 @@ function* lamp({ W, H, close, near, who, face, front }, { s, x0, y1, eye: [ex, e
   }
   for (const { g, z, less, and } of faces) {
     if (less.length || and) continue;
+    yield;
     for (const l of g.loops)
       for (let i = 1; i + 1 < l.length; i++) {
+        if (i % 32 === 31) yield;
         [l[0], l[i], l[i + 1]].forEach(([x, y], j) => {
           X[j] = (across(x, z) - a0) * m + 4;
           Y[j] = (up(x, y, z) - b0) * m + 4;
@@ -694,7 +701,7 @@ function* light(t, pieces, { look, layered, sheet, sees, under, deep }) {
     }
   };
   for (let y = 0; y < H; y++) {
-    if (y % 24 === 23) yield;
+    if (y % 8 === 7) yield;
     row(y);
   }
   return rgba;
@@ -777,7 +784,8 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
   const pen = ink.map((c, j) => mix(c, EDGE[j], clamp((grown - DARKER[0]) / (DARKER[1] - DARKER[0]), 0, 1)));
   const solid = [false, ...pieces.map((g) => !g.empty && g.shape !== 'spring')];
   const wet = [false, ...pieces.map((g) => g.shape === 'fill')];
-  const grey = [paper, ...pieces.map((g, i) => (solid[i + 1] ? paper.map((c, j) => mix(c, ink[j], (TONES[g.tone] ?? TONES.white)[2])) : paper))];
+  // Of a circle the page shows only what is in the cut: the others begin as bare paper, all of each.
+  const grey = [paper, ...pieces.map((g, i) => (solid[i + 1] && !g.turn ? paper.map((c, j) => mix(c, ink[j], (TONES[g.tone] ?? TONES.white)[2])) : paper))];
   yield;
   const step = WIDTHS.wave * k;
   const wave = (x, y) => Math.max(0, 1 - Math.abs(((y + k * 1.1 * Math.sin((x / k) * 0.8)) % step) - step / 2) / (0.75 * k));
@@ -806,7 +814,7 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
   }, clean);
   // Of a spring there is only its wire, as a line.
   for (const g of pieces) {
-    if (g.shape !== 'spring' || g.hidden) continue;
+    if (g.shape !== 'spring' || g.hidden || g.turn) continue; // of a circle the page shows those in the cut, as of all else
     const { at } = wire(g);
     const run = Array.from({ length: 8 * WINDINGS + 1 }, (_, i) => at(i / 8)).map(([x, y, z]) => view.px(x, y, z * grown));
     stroke({ W, H, rgba }, run, 0.6 * k, pen);
@@ -819,19 +827,19 @@ function* printed({ W, H, who, page, body, start, before, grown = 0 }, pieces, v
 export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick = false, seen = false, turns } = {}) {
   // From near the edges just beside the picture count too: a rim runs along them.
   const pad = given.times > 1 && !seen && !quick ? (RIM + 1) * Math.ceil(given.dots ?? 1) : 0;
-  const view = pad ? wider(given, pad) : given;
+  const view = wholly(pad ? wider(given, pad) : given, pieces);
   const { W, H, times = 1 } = view;
   const close = times > 1;
   const mesh = yield* solids(pieces, turns ?? facets(view.s, close ? 90 : 26), close);
   const { clean, leave } = desk();
   try {
     yield;
-    const page = flatWho(pieces, view, clean('page', Uint8Array, W * H));
+    const page = flatWho(pieces, view, clean('page', Uint8Array, W * H), true);
     yield;
     const one = kin(pieces);
     const t = yield* depths(pieces, view, mesh, { page, one, close, seen }, clean);
     const { who, face } = t;
-    if (seen) return { W, H, who: who.slice(), page: page.slice(), flat: who.map((w, o) => (face[o * 3 + 2] > 125 ? w : 0)) };
+    if (seen) return { W, H, who: who.slice(), page: pieces.some((g) => g.rear) ? flatWho(pieces, view) : page.slice(), flat: who.map((w, o) => (face[o * 3 + 2] > 125 ? w : 0)) };
     yield;
     const rgba = yield* coloured(t, pieces, view, mesh, { look, lit, quick, page, one }, clean);
     // Without what was only there for the rims. n: how many numbers a dot has.
@@ -849,7 +857,8 @@ export function* drawing(pieces, given, { look = LOOKS.light, lit = false, quick
   }
 }
 /** The same moment on the page of a textbook. */
-export function* printing(pieces, view, { look = LOOKS.light, lit = false } = {}) {
+export function* printing(pieces, given, { look = LOOKS.light, lit = false } = {}) {
+  const view = wholly(given, pieces);
   const { W, H } = view;
   const { clean, leave } = desk();
   try {
@@ -860,9 +869,10 @@ export function* printing(pieces, view, { look = LOOKS.light, lit = false } = {}
     leave();
   }
 }
+const PAUSE = 2e5; // so many dots are filled without a pause
 const HAIR = 5e-4; // so much of its depth moves nothing yet: with it one sees what of a thing would show with none
 /** The change from the page to 3D: one thing, which grows out of the page. Gives at(grown), a frame of it: 0 is the page, 1 a quick
- *  drawing in 3D, and between them the thing has so much of its depth and so much of its colours. */
+ *  drawing in 3D, and between them the thing has so much of its depth and so much of its colours. at.pieces(grown): the same in pieces. */
 export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {}) {
   const { W, H } = view;
   const how = { look, lit, one: kin(pieces) };
@@ -870,6 +880,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
   const mesh = yield* solids(pieces, facets(view.s, 26), false);
   const flat = yield* printing(pieces, view, how);
   const page = flat.who;
+  const cut = pieces.some((g) => g.rear) ? flatWho(pieces, view, undefined, true) : page;
   let start; // whose each dot is at first
   function* frame(grown) {
     const { clean, leave } = desk();
@@ -877,7 +888,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
       const pos = mesh.pos.slice();
       for (let i = 2; i < pos.length; i += 3) pos[i] *= grown;
       const now = { ...mesh, pos, faces: mesh.faces.map((f) => ({ ...f, z: f.z * grown })) };
-      const t = yield* depths(pieces, view, now, { ...how, page, close: false, grown }, clean);
+      const t = yield* depths(pieces, view, now, { ...how, page: cut, close: false, grown }, clean);
       const { near, front } = t;
       const body = t.who.slice();
       start ??= body;
@@ -901,7 +912,7 @@ export function* growing(pieces, view, { look = LOOKS.light, lit = false } = {})
   }
   yield;
   yield* frame(HAIR); // for start; and code that has run once runs faster, so the first frame one sees comes as soon as the next
-  return (grown) => (grown ? whole(frame(grown)) : flat);
+  return Object.assign((grown) => (grown ? whole(frame(grown)) : flat), { pieces: frame });
 }
 /** A line through some points, `half` dots to each side. */
 export function stroke({ W, H, rgba }, points, half, colour) {
@@ -922,3 +933,9 @@ export function stroke({ W, H, rgba }, points, half, colour) {
       }
   }
 }
+
+const STEP = 700; // milliseconds from one stage to the next
+const SLOW = 160; // where a frame of that takes longer than this, the next stage is there at once
+const FRAMES = 14; // so many a movement has, or it gets more time, up to twice as much
+/** How long a step moves where a frame of it takes so many milliseconds. 0: the next stage is there at once. */
+export const stepTime = (took) => (took > SLOW ? 0 : Math.max(STEP, Math.min(2 * STEP, took * FRAMES)));

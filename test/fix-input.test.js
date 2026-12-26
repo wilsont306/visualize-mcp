@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -206,6 +206,47 @@ test('a number is asked for without its unit only where the unit is all that is 
 test('a number in brackets, zero in letters, and a power of ten in brackets', () => {
   const cases = { '(-3)': -3, zero: 0, 'Zero.': 0, '4 x 10^(-5)': 4e-5, '4 × 10^{-5}': 4e-5, '4 × 10^{5}': 4e5 };
   for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed), value, typed);
+});
+
+test('a share typed in its other form counts, and the page says how it read it; not where the two could be mixed up', () => {
+  const says = (typed, q) => otherForm(typed, readNumber(typed, { unit: q.unit, question: q.q }), { q: '', ...q });
+  const chance = { q: 'What is the chance that it is faulty?', answer: 44.2, tolerance: 0.7, unit: '%' };
+  const share = { q: 'What is the chance that it is faulty?', answer: 0.44, tolerance: 0.01 };
+  for (const [typed, q, note] of [
+    ['0.442', chance, '0.442 is 44.2 %.'],
+    ['0,442', chance, '0,442 is 44.2 %.'],
+    ['.44', chance, '.44 is 44 %.'],
+    ['38/86', chance, '38/86 is 44.2 %.'],
+    ['0.25', { q: 'What percentage of the 8 slices is left?', answer: 25 }, '0.25 is 25 %.'],
+    ['-0.05', { q: 'By how much does the price change?', answer: -5, unit: 'percent' }, '-0.05 is -5 %.'],
+    ['44', share, '44 % is 0.44.'],
+    ['44.2', share, '44.2 % is 0.442.'],
+    ['25', { q: 'What fraction of the slices is left?', answer: 0.25 }, '25 % is 0.25.'],
+    ['5', { q: 'Three are faulty on average. What is the chance that none is? Give it as a decimal.', answer: 0.05 }, '5 % is 0.05.'],
+    ['12', { q: 'P(A) = 0.3 and P(B) = 0.4. P(A and B) = ?', answer: 0.12 }, '12 % is 0.12.'],
+  ]) assert.equal(says(typed, q), note, `${typed} for ${q.answer}`);
+  for (const [typed, q, why] of [
+    ['0.45', chance, 'too far off'],
+    ['0.442 %', chance, 'a percentage already'],
+    ['44.2', chance, 'the answer as it is asked'],
+    ['0.005', { ...chance, answer: 0.5, tolerance: 0 }, 'an answer below 1 %'],
+    ['0.5', { ...chance, answer: 0.5, tolerance: 0 }, 'the same number'],
+    ['0.44', { ...chance, wrong: [{ answer: 0.44, why: 'That is the share.' }] }, 'one of the wrong answers'],
+    ['0.442', { ...chance, wrong: [{ answer: 0.44, why: 'That is the share.' }] }, 'as good as one of the wrong answers'],
+    ['44', { ...share, wrong: [{ answer: 44, why: 'A chance is at most 1.' }] }, 'one of the wrong answers'],
+    ['0.44', { q: 'Write 0.44 as a percentage. What percentage is it?', answer: 44 }, 'what the question gives'],
+    ['44', { q: 'What is the chance of 44 % as a decimal?', answer: 0.44 }, 'what the question gives'],
+    ['44', { q: 'What is 0.2 × 2.2?', answer: 0.44 }, 'no share: the point is in the wrong place'],
+    ['44', { q: 'What share of a metre is it?', answer: 0.44, unit: 'm' }, 'a unit of its own'],
+    ['0.5', { q: 'What is the chance?', answer: 0.005 }, 'an answer below 1 %'],
+    ['50', { q: 'What is the risk ratio?', answer: 0.5 }, 'a ratio of two risks is no share'],
+    ['90', { q: 'The chance of rain is 0.3 a day. What is the expected number of rainy days in 3 days?', answer: 0.9 }, 'a number of days, whatever else it speaks of'],
+  ]) assert.equal(says(typed, q), '', `${typed} for ${q.answer}: ${why}`);
+  assert.equal(says('0.44', { ...chance, wrong: [{ answer: 1, why: 'Not for sure.' }] }), '0.44 is 44 %.', 'a wrong answer that is another number');
+});
+
+test('what still counts as a rounded answer is said from the least to the most, in as many decimals as the lesson has', () => {
+  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4']]) assert.equal(countsFrom(answer, tolerance), says);
 });
 
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {

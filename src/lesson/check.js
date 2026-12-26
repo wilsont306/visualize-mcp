@@ -7,7 +7,7 @@
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
-import { checkWords } from '../scene/words.js';
+import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, onOneLine } from './lines.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
@@ -68,7 +68,7 @@ export const LIMITS = {
 export const IMAGE_FILE = /\.(jpe?g|png|gif|svg|webp|tiff?)$/i;
 export const fileName = (s) => String(s).trim().replace(/^(file|image):/i, '').replace(/_/g, ' ');
 
-export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code'];
+export const BLOCK_TYPES = ['note', 'diagram', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'algorithm', 'rig', 'footage', 'code', 'scene'];
 // Blocks the model writes from its research: each must cite the brief's sources it came from.
 export const CITED = ['note', 'steps', 'cycle', 'compare', 'flashcards', 'quiz', 'practice', 'code'];
 const MAY_CITE = ['diagram', 'scene']; // drawn blocks, which can name the sources they come from
@@ -120,9 +120,10 @@ const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 // Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
 // list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
 // blocks cite, its examples what practice must not copy, its references the footage a footage block compares with.
-// pictures: whether its questions and problems may show one, which those of the practice tool may not.
-export function checkLesson(lesson, { brief, pictures = true } = {}) {
-  return findProblems(lesson, { brief, pictures }).map(say);
+// pictures: whether its questions and problems may show one, which those of the practice tool may not. wrongPicture: what is wrong
+// with the name of a ready-made picture in 3D, for a lesson that names one (see findProblems).
+export function checkLesson(lesson, { brief, pictures = true, wrongPicture } = {}) {
+  return findProblems(lesson, { brief, pictures, wrongPicture }).map(say);
 }
 
 // A test the exam tool was given, as a lesson of one block: { lesson, leftOut, problems }. A field a question has no use for
@@ -259,6 +260,30 @@ const says = (text, q) => {
   const [right, wrong] = answersOf(q);
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
+
+// The words of a text that tell it from another: of three letters or more, "valves" as "valve", without the smallest of a sentence.
+const SMALL = new Set('the and for are was were has have its that this these those with from into than then when where which who what how not but you your they them there each all does can'.split(' '));
+const telling = (texts) => new Set(texts.flatMap((t) => (typeof t === 'string' && spaced(t).match(/[\p{L}\p{N}]{3,}/gu)) || []).filter((w) => !SMALL.has(w)).map((w) => w.replace(/s$/, '')));
+// Whether a text says a name, whole or by a part of it: "Respiration sets the energy free" says "Cellular respiration". A part is a
+// third or more of the words that are the name's own, and not in the others the student reads or chooses from.
+function tells(text, name, others) {
+  if (holds(text, name)) return true;
+  const [said, known] = [telling([text]), telling(others)];
+  const own = [...telling([name])].filter((w) => !known.has(w));
+  const told = own.filter((w) => said.has(w)).length;
+  return told > 0 && told * 3 >= own.length;
+}
+
+// Whether the text of a question's drawing says what the student is to find out: the right answer, a name that is a "?" or a
+// number until then, or two of the things to put in order. The page shows it with the answer then. In doubt it does: a text that
+// comes late costs less than one that spoils the question.
+export function textTells(q, { text, labels = [] }) {
+  const [right, wrong] = answersOf(q);
+  const asked = [...labelsOf(q, labels, true), ...labels.filter((l) => q.targets?.includes(l.on))];
+  const seen = labels.filter((l) => !asked.includes(l)).map((l) => l.text);
+  const told = (names, others = []) => names.filter((name, k) => tells(text, name, [q.q, ...others, ...names.filter((_, j) => j !== k)])).length;
+  return right.some((a) => holds(text, a)) || (Boolean(q.options ?? q.accept) && told([right[0]], wrong) > 0) || told(asked.map((l) => l.text), seen) > 0 || told(q.items ?? []) > 1;
+}
 
 // What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
 // one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
@@ -422,8 +447,8 @@ export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
 // the block it was in or came just before (lesson.blocks.length: after the last); and every problem found, worded as
 // checkLesson words them. The lesson returned has the diagrams that are no step of their own ("step": false) in drawings
 // (only where there are any), apart from its blocks. Its text is read as the student reads it (cleanLesson), and checked so. The lesson given is not
-// changed.
-export function readLesson(given, { brief } = {}) {
+// changed. wrongPicture is for a lesson as the chat sent it, with a picture's name in the place of the picture (see findProblems).
+export function readLesson(given, { brief, wrongPicture } = {}) {
   const problems = [];
   const nothing = () => ({ lesson: null, leftOut: [], problems });
   const lesson = cleanLesson(given);
@@ -432,7 +457,7 @@ export function readLesson(given, { brief } = {}) {
   // problem a round finds is in something not yet left out or dropped, so each round leaves out or drops something, or
   // ends.
   for (;;) {
-    const found = findProblems(lesson, { brief, lenient: true, out });
+    const found = findProblems(lesson, { brief, wrongPicture, lenient: true, out });
     if (!found.length) break;
     problems.push(...found.map(say));
     for (const p of found) {
@@ -511,7 +536,7 @@ const say = (p) => `${p.where}: ${p.what}`;
 // steps block's "tries", a diagram's "text", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
-function findProblems(lesson, { brief, lenient = false, pictures = true, out = new Set() } = {}) {
+function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures = true, out = new Set() } = {}) {
   compareAfresh();
   const problems = [];
   let unit = {}; // the block, and the question or problem in it, that what is found now is in
@@ -825,9 +850,8 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
     unit = { block: i };
     const at = `blocks[${i}]`;
     if (!isTable(b)) return bad(at, 'must be an object');
-    // A picture in 3D (scene) is shown, but not yet offered, and a test (exam) is a tool of its own: BLOCK_TYPES, which the
-    // model reads, names neither.
-    if (!['scene', 'exam'].includes(b.type) && !oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
+    // A test (exam) is a tool of its own: BLOCK_TYPES, which the model reads, does not name it.
+    if (b.type !== 'exam' && !oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
     table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...([...CITED, ...MAY_CITE].includes(b.type) ? ['sources'] : [])]);
     if (CITED.includes(b.type) || (MAY_CITE.includes(b.type) && b.sources !== undefined)) {
       if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
@@ -1133,10 +1157,15 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
       });
     }
 
-    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out.
-    if (b.type === 'scene') {
+    // v: the way of describing pictures this one was written in. A page that knows another leaves the block out. A lesson
+    // that is read may hold a ready-made picture, which can have more parts than others. What a chat sends has only the name
+    // of one: wrongPicture says what is wrong with that.
+    if (b.type === 'scene' && wrongPicture) {
+      const what = wrongPicture(b.picture);
+      if (what) bad(`${at}.picture`, what);
+    } else if (b.type === 'scene') {
       if (!isTable(b.picture) || b.picture.v !== 1) bad(`${at}.picture`, 'must be a picture with "v": 1');
-      else for (const problem of checkWords(b.picture).problems) bad(`${at}.picture`, problem);
+      else for (const problem of checkWords(b.picture, lenient ? STOCK : SCENE).problems) bad(`${at}.picture`, problem);
     }
 
     if (b.type === 'note') {

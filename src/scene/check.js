@@ -1,14 +1,13 @@
 // What is wrong with a picture, each thing with where it is and how to put it right. First its words and numbers (words.js), then
 // the drawing itself: it is laid out as the lesson will lay it out, on the narrowest phone, and looked at.
-import { area, inside } from './shape.js';
-import { bare, inked, isIn, list, lopsided, model, present } from './model.js';
-import { whole } from './draw.js';
+import { area, clamp, inside } from './shape.js';
+import { apart, bare, inked, isIn, list, lopsided, modelling, present, whole } from './model.js';
 import { cells, frame, placing } from './names.js';
 import { stand, survey } from './near.js';
 import { spans } from './raster.js';
-import { spacesIn } from './solid.js';
+import { reachBack, spacesIn } from './solid.js';
 import { close, scaled } from './view.js';
-import { LIMITS as L, and, checkWords, late } from './words.js';
+import { LIMITS as L, STOCK, and, checkWords, late } from './words.js';
 
 export const LIMITS = L;
 export const PHONE = 230; // the narrowest a picture gets, in pixels
@@ -17,6 +16,7 @@ export const short = (value) => +value.toPrecision(3);
 const ENOUGH = 1.4; // how much of a part must show, in cells of 3 by 3 pixels, for a line to point at it
 /** Whether something that the page shows is as good as gone in 3D: there a last corner of it that looks out from behind a ball is nothing to point at. */
 const isGone = (page, solid) => solid < ENOUGH && (!solid || page > 3 * solid);
+const SOME = 0.12; // so much of a thing can lie in another before anyone sees it
 const NARROW = 8; // a picture so many times as wide as it is high is a thin strip,
 const TALL = 6; // and so many times as high as it is wide
 
@@ -27,7 +27,7 @@ const isOf = (piece, id) => id === piece.key || bare(id) === piece.id;
 const size = (piece) => Math.abs(piece.loops.reduce((sum, loop) => sum + area(loop), 0));
 
 /** How far a part goes from front to back. */
-const depthOf = (piece) => ({ back: piece.far, pipe: piece.wide, lie: piece.h })[piece.way] ?? piece.w;
+const depthOf = (piece) => ({ back: piece.far, pipe: piece.wide, lie: piece.h, all: Math.min(piece.w, piece.h) })[piece.way] ?? piece.w;
 /** Whether something round is still wide enough for what is in it in a row behind the page, or for the middle of what stands on it: there it is narrower than in the cut. */
 function roomBehind(piece, holder) {
   if (!holder.about) return true; // a straight one is as deep as its rows need
@@ -44,6 +44,30 @@ function roomBehind(piece, holder) {
   return fits(piece.about === holder.about ? middle + (ends.length > 1 ? half : 0) : Math.hypot(Math.max(0, ...ends), back + half));
 }
 
+/** Of a thing in a circle: how much of it is in the one beside it, if there are n. */
+function meeting(piece, host, axis, n) {
+  const { u, begins, to } = apart({ ...piece, row: { ...piece.row, n } }, host, host.about, axis);
+  let all = 0;
+  let met = 0;
+  for (let i = 0; i < 144; i++) {
+    const at = [piece.b[0] + (piece.w * ((i % 12) + 0.5)) / 12, piece.b[1] + (piece.h * (Math.floor(i / 12) + 0.5)) / 12];
+    const far = Math.abs(at[u] - axis);
+    if (far < begins || !piece.loops.some((loop) => inside(loop, ...at))) continue;
+    all++;
+    const [from, end] = reachBack({ ...piece, cut: false }, ...at);
+    if ((end - from) / 2 > 1.02 * to(far)) met++;
+  }
+  return all && met / all;
+}
+/** Whether a pipe ends in another thing: it is joined to it there. */
+const joins = (pipe, other) =>
+  pipe.shape === 'pipe' &&
+  [pipe.run[0], pipe.run.at(-1)].some(([x, y, z = 0]) => {
+    if (!other.loops.some((loop) => inside(loop, x, y))) return false;
+    const [from, to] = reachBack(other, x, y);
+    return pipe.back + z > from - pipe.wide / 2 && pipe.back + z < to + pipe.wide / 2;
+  });
+
 /** The drawing itself, on the flat page and in 3D. Goes on in short stretches. */
 function* looks(picture, notes) {
   const out = new Set();
@@ -52,7 +76,7 @@ function* looks(picture, notes) {
     if (!told.has(key)) out.add(what);
     told.add(key);
   };
-  const m = model(picture);
+  const m = yield* modelling(picture);
   const { scene } = m;
   const laid = yield* placing(m, frame(m, PHONE, (text) => ({ wide: text.length * 7, lines: 1 })));
   const { W, H } = laid.seen[0];
@@ -67,14 +91,29 @@ function* looks(picture, notes) {
   if (wide / high > NARROW) out.add(strip(wide / high, 'wide', 'high', 'the thin things higher'));
   if (high / wide > TALL) out.add(strip(high / wide, 'high', 'wide', 'it wider'));
 
+  /** What to say of copies that lie in each other on the page. */
+  const crowded = ({ id, row, w }, when) => {
+    if (row.round) return `The copies of ${id} meet in the middle of their circle${when}. Draw it further out from the middle line of ${bare(row.round)}, or make it smaller.`;
+    if (row.step === undefined) return `The copies of ${id} overlap on their line${when}. Take fewer of them, or make them smaller.`;
+    return `The copies of ${id} overlap${when}: its step must be at least ${own(w)}.`;
+  };
   let pieces;
+  /** What something stands round in a circle; and whether that has no middle line. */
+  const hostOf = (piece) => piece.row?.round && pieces.find((other) => other.id === bare(piece.row.round));
+  const askew = (piece) => {
+    const host = hostOf(piece);
+    return Boolean(host) && !host.about && !['all', 'coil'].includes(host.way);
+  };
   /** Whether a piece belongs with another: it is in it, on it, hangs from it or moves with it. */
   const belongs = (piece, other) => {
     const todo = [piece];
-    for (let i = 0; todo.length && i < 60; i++) {
+    const seen = new Set();
+    while (todo.length) {
       const next = todo.pop();
       if (next.id === other.id) return true;
-      todo.push(...[next.home, ...next.on, ...next.hang, next.lead].filter(Boolean));
+      if (seen.has(next)) continue;
+      seen.add(next);
+      todo.push(...[next.home, ...next.on, ...next.hang, next.lead, next.path].filter(Boolean));
       for (const id of list(next.in).slice(1)) todo.push(...pieces.filter((held) => isOf(held, id)));
     }
     return false;
@@ -178,15 +217,15 @@ function* looks(picture, notes) {
 
       for (const [j, count] of meets) {
         const other = pieces[j];
-        if (off || piece.back || other.back || piece.shape === 'fill' || other.shape === 'fill' || told.has(`out ${piece.id}`)) continue;
+        if (off || piece.back || other.back || askew(piece) || askew(other) || piece.shape === 'fill' || other.shape === 'fill' || told.has(`out ${piece.id}`)) continue;
         if (piece.id === other.id ? piece.home !== other.home : belongs(piece, other)) continue;
         const [little, big] = all[i] <= all[j] ? [piece, other] : [other, piece];
         // Of the smaller one. Cells round up what only just touches, so it is never more than the boxes round them share.
         const both = [0, 1].map((k) => Math.min(piece.b[k + 2], other.b[k + 2]) - Math.max(piece.b[k], other.b[k]));
         const share = Math.min(count / Math.min(all[i], all[j]), (both[0] * both[1]) / Math.min(size(piece), size(other)));
-        if (share <= 0.12 || (count <= 5 && (count < 2 || share < 0.6))) continue; // of a few cells one or two say nothing
+        if (share <= SOME || (count <= 5 && (count < 2 || share < 0.6))) continue; // of a few cells one or two say nothing
         if (piece.id === other.id) {
-          once(`both ${piece.id} ${other.id}`, `The copies of ${piece.id} overlap${when}: its step must be at least ${own(piece.w)}.`);
+          once(`both ${piece.id} ${other.id}`, crowded(piece, when));
           continue;
         }
         if (!sunk.has(little.id)) sunk.set(little.id, { in: big.id, when });
@@ -208,12 +247,64 @@ function* looks(picture, notes) {
       const apart = next && (piece.way === 'back' ? piece.far : (depthOf(piece) + depthOf(next)) / 2);
       if (apart > piece.behind * 1.02) once(`rows ${piece.id}`, `The rows of ${piece.id} overlap behind the page: they are ${own(piece.behind)} apart and need ${own(apart)}. Give it step: [${own(list(piece.row.step)[0])}, ${own(apart)}].`);
       const holder = piece.home ?? base;
-      if (holder && piece.back > holder.back && !off && !roomBehind(piece, holder)) tight.set(holder, [...(tight.get(holder) ?? []), piece]);
+      if (holder && !piece.turn && piece.back > holder.back && !off && !roomBehind(piece, holder)) tight.set(holder, [...(tight.get(holder) ?? []), piece]);
       if (!stage && ['stand', 'lie'].includes(piece.way) && piece.shape === 'path' && lopsided(piece)) {
         const [sides, line] = piece.way === 'lie' ? ['above and below', 'y'] : ['left and right of', 'x'];
         out.add(`${name(piece)} is round, but its outline is not the same ${sides} its middle line (${line} = ${own(piece.axis)}). Draw both sides of the cut in one outline; what is hollow is an empty part in it.`);
       }
     });
+    // In a circle the page shows two of them at most, so it can't tell whether each has room beside the next.
+    for (const piece of pieces.filter((other) => other.row?.round && !other.i)) {
+      const host = hostOf(piece);
+      if (askew(piece)) {
+        once(`round ${piece.id}`, `${piece.id} stands in a circle round ${host.id}, and ${host.id} ${host.shape === 'pipe' ? 'bends, so it' : 'is straight and'} has no middle line. ${host.shape === 'pipe' ? 'Take a straight piece of it as a part of its own' : `Give ${host.id} round: "standing" or "lying"`}, or put the circle round something round.`);
+        continue;
+      }
+      const at = host.axis ?? host.cx;
+      const met = (n) => meeting(piece, host, at, n);
+      const { n } = piece.row;
+      if (pieces.every((other) => other.id !== piece.id || other.hidden) || met(n) <= SOME) continue;
+      let most = n - 1;
+      while (most > 2 && met(most) > SOME) most--;
+      const wide = piece.way === 'back' && own(2 * apart(piece, host, host.about, at).from);
+      once(`both ${piece.id} ${piece.id}`, `The ${n} copies of ${piece.id} run into each other in their circle${when}. Take at most ${most}${wide > 0 ? `, give ${piece.id} deep: ${wide} or less` : ', make them smaller'}, or put them further out.`);
+    }
+
+    // Behind the cut things can lie in each other, or stand in the air, and the page doesn't show it.
+    const firm = pieces.map((piece, i) => i).filter((i) => all[i] && !pieces[i].empty && pieces[i].shape !== 'fill' && !pieces[i].turn);
+    for (const i of firm.filter((k) => pieces[k].rear)) {
+      yield;
+      const piece = pieces[i];
+      for (const j of firm) {
+        const other = pieces[j];
+        if (other === piece || (other.rear && j > i) || told.has(`both ${piece.id} ${other.id}`) || told.has(`both ${other.id} ${piece.id}`)) continue;
+        if (piece.id === other.id ? piece.behind : belongs(piece, other) || belongs(other, piece) || joins(piece, other) || joins(other, piece)) continue;
+        if (piece.path && told.has(`both ${piece.path.id} ${other.id}`)) continue; // it goes along with its line
+        if (piece.b[0] >= other.b[2] || piece.b[2] <= other.b[0] || piece.b[1] >= other.b[3] || piece.b[3] <= other.b[1]) continue;
+        const rooms = [...spacesIn(pieces, piece), ...spacesIn(pieces, other)];
+        mask.fill(0);
+        over(i, (o) => (mask[o] = 1));
+        let count = 0;
+        let deep = 0; // how much further back it would have to be
+        over(j, (o) => {
+          if (!mask[o]) return;
+          const at = view.page((o % W) + 0.5, Math.floor(o / W) + 0.5);
+          const [mine, its] = [reachBack(piece, ...at), reachBack(other, ...at)];
+          const [from, to] = [Math.max(mine[0], its[0]), Math.min(mine[1], its[1])];
+          if (to - from < 0.05 || rooms.some((room) => room.loops.some((loop) => inside(loop, ...at)) && reachBack(room, ...at)[0] < from + 0.05 && reachBack(room, ...at)[1] > to - 0.05)) return;
+          count++;
+          deep = Math.max(deep, its[1] - mine[0]);
+        });
+        const share = count / Math.min(all[i], all[j]);
+        if (share <= SOME || (count <= 5 && (count < 2 || share < 0.6))) continue;
+        const further = piece.sink ? `Let ${piece.id} go ${own(deep)} further back there` : `Give ${piece.id} back: ${own(piece.back + deep)}`;
+        once(`both ${piece.id} ${other.id}`, piece.id === other.id ? crowded(piece, when) : `${name(piece)} and ${name(other)} run into each other behind the cut${when}: ${name(other)} goes back to where ${name(piece)} is. ${further}, move one, or make ${other.id} less deep.`);
+      }
+      const under = piece.on.length ? [] : firm.map((j) => pieces[j]).filter((other) => other !== piece && Math.abs(other.b[3] - piece.b[1]) < 0.05 && Math.min(piece.b[2], other.b[2]) - Math.max(piece.b[0], other.b[0]) > 0.5 * piece.w);
+      const ends = under.map((other) => reachBack(other, clamp(piece.cx, other.b[0] + 0.01, other.b[2] - 0.01), other.b[3] - 0.01)[1]);
+      if (under.length && ends.every((end) => piece.back > end - 0.05)) once(`on ${piece.id}`, `${name(piece)} stands in the air behind ${name(under[0])}${when}: ${name(under[0])} goes back only ${own(ends[0])}, and ${name(piece)} begins ${own(piece.back)} behind the cut. Give ${piece.id} on: "${under[0].id}" and x instead of at, and ${under[0].id} goes back as far as that needs.`);
+    }
+
     for (const [{ id }, all] of tight) {
       const key = `tight ${all[0].id}`;
       if (told.has(key)) continue;
@@ -252,7 +343,9 @@ function* looks(picture, notes) {
         return [...new Set(ids)].filter((id) => id !== piece.id).slice(0, 3);
       };
       if (all[i] && !shows[i + 1] && !covers.has(piece.id)) covers.set(piece.id, hiders(flat));
-      if (all[i] && isGone(shows[i + 1], stands[i + 1]) && !before.has(piece.id)) before.set(piece.id, { over: hiders(deep), when, there: shows[i + 1] > 0 });
+      // Of a circle some are always behind what they stand round: it is gone when none of them can be seen.
+      const some = (count) => (piece.row?.round ? pieces.reduce((sum, other, j) => sum + (other.id === piece.id ? count[j + 1] : 0), 0) : count[i + 1]);
+      if (all[i] && isGone(some(shows), some(stands)) && !before.has(piece.id)) before.set(piece.id, { over: hiders(deep), when, there: shows[i + 1] > 0 });
     });
     [page, solid].forEach((most, k) => {
       for (const [id, count] of now[k]) most.set(id, Math.max(count, most.get(id) ?? 0));
@@ -316,7 +409,8 @@ function* looks(picture, notes) {
   // A word that has no room is left out there. Only when nothing else says what is what, that is too much.
   const mute = scene.parts.filter((part) => part.name).length < L.named[0] && scene.parts.every((part) => !part.print || laid.cramped.has(part.id));
   for (const id of laid.cramped) {
-    const help = `Make ${id} larger or the word shorter, or give ${id} a name instead.`;
+    const rear = m.at(0).some((piece) => piece.id === id && piece.rear); // then all of it can be covered
+    const help = `Make ${id} larger or the word shorter,${rear ? ' move it out from behind what stands before it,' : ''} or give ${id} a name instead.`;
     if (mute) out.add(`The word on ${id} doesn't fit on a phone, and hardly anything has a name. ${help}`);
     else notes.push(`On a phone the word on ${id} has no room and is left out. ${help}`);
   }
@@ -325,7 +419,7 @@ function* looks(picture, notes) {
   const after = scene.guess?.after ?? 0;
   const proof = Number.isInteger(after) && after > 0 && after <= m.count ? after : 0; // else it has been told already
   const first = m.at(0);
-  const straight = first.every((piece) => piece.hidden || !['stand', 'lie', 'pipe', 'coil'].includes(piece.way)) && !scene.parts.some((part) => part.row?.rows > 1);
+  const straight = first.every((piece) => piece.hidden || !['stand', 'lie', 'all', 'pipe', 'coil'].includes(piece.way)) && !scene.parts.some((part) => part.row?.rows > 1 || part.row?.round || part.back);
   if (!proof && straight) notes.push('Everything goes straight back, so the 3D itself shows nothing new. If a stage shows the answer, name it in guess.after; if not, a diagram does it better.');
   if (proof && !m.at(proof).some((piece, i) => moved(first[i], piece)))
     notes.push('Up to the stage that shows the answer nothing moves, comes or goes: only colours or marks change. Show the answer by a place, a shape or a way; if a colour has to say it, name what it stands for on the part, with print.');
@@ -412,12 +506,12 @@ function shut(was, is) {
 /**
  * problems: everything wrong with it (an empty list: it can be shown). notes: what could be better. m: its model, when it could be drawn.
  * sunk, tiny, hides, unseen: what of it author.js knows how to put right.
- * wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
+ * stock: a ready-made one, which may have more parts than one from a chat. wordsOnly: only the words and numbers are read, and nothing is laid out: for a server that has no time to look at the drawing.
  */
 export const checkScene = (picture, how) => whole(checking(picture, how));
 /** The same in short stretches, for a page that must not stand still. */
-export function* checking(picture, { wordsOnly = false } = {}) {
-  const { problems, notes, sound } = checkWords(picture);
+export function* checking(picture, { wordsOnly = false, stock = false } = {}) {
+  const { problems, notes, sound } = checkWords(picture, stock ? STOCK : L);
   if (!sound || wordsOnly) return { problems, notes };
   yield;
   const { problems: more, ...rest } = yield* looks(picture, notes);

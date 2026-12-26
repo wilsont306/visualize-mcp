@@ -1,6 +1,6 @@
 {
   "name": "visualize-mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server that teaches anything: researches first, then builds lessons with 2D and 3D visuals, algorithms it really runs, quizzes, original practice and footage comparison with a pro",
   "license": "MIT",
   "repository": {
@@ -21,7 +21,7 @@
     "build:worker": "node scripts/build-worker.js",
     "dev:worker": "wrangler dev",
     "deploy:worker": "wrangler deploy",
-    "deploy:site": "wrangler deploy --config site/wrangler.jsonc",
+    "deploy:site": "node site/tools/deploy.mjs",
     "test": "node --test",
     "test:host": "node --test \"page-tests/host*.js\"",
     "test:worker": "node --test page-tests/worker.js",
@@ -37,10 +37,10 @@
     "wrangler": "4.176.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/core": "^2.5.0",
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "three": "^0.187.0",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/core": "2.5.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.5.0",
+    "three": "0.187.0",
+    "zod": "4.6.7"
   }
 }
