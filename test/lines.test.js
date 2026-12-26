@@ -29,7 +29,7 @@ test('lines that are code keep their breaks and indents; the words round them ar
   assert.equal(keepCode('What is x after this code?\nx = 5\ny = x\nx = 7'), `What is x after this code?\n${block('x = 5\ny = x\nx = 7')}`, 'names given values, where the question speaks of code');
 });
 
-test('code over several lines between one pair of backticks is one piece, with its indents, wherever the pair starts and ends', () => {
+test('code over several lines between one pair of backticks, or a pair for each line, is one piece with its indents, wherever it starts and ends', () => {
   const WRAP = 'def wrap(n):\n    print("open", n)\n    if n > 1:\n        wrap(n - 1)\n    print("shut", n)';
   for (const [text, want] of [
     [`What does this print? \`${WRAP}\``, `What does this print?\n${block(WRAP)}`],
@@ -46,16 +46,23 @@ test('code over several lines between one pair of backticks is one piece, with i
     ['A: `x = 1\nprint(x)` and B: `y = 2\nprint(y)`. Which prints 2?', `A:\n${block('x = 1\nprint(x)')}\nand B:\n${block('y = 2\nprint(y)')}\nWhich prints 2?`],
     ['`total = 0\n\nfor n in nums:\n    total += n`', block('total = 0\n\nfor n in nums:\n    total += n')],
     ['`const a = 5;\nconsole.log(`Hi ${a}`);`', block('const a = 5;\nconsole.log(`Hi ${a}`);')],
+    ['Which? `const a = `x`;\nconst b = `y`;\nconsole.log(a);`', `Which?\n${block('const a = `x`;\nconst b = `y`;\nconsole.log(a);')}`],
+    ['Which? `js\nlet n = 1;\nconst a = `x`;`', `Which?\n${block('let n = 1;\nconst a = `x`;')}`],
+    // Each line in a pair of its own, set in inside the pair or before it.
+    ['What is `f()`?\n`def f():`\n`    return 1`', `What is \`f()\`?\n${block('def f():\n    return 1')}`],
+    ['`def f():`\n    `return 1`\n\n`print(f())`\nWhat does it print?', `${block('def f():\n    return 1\n\nprint(f())')}\nWhat does it print?`],
     ['It prints `c\nb\na`.', `It prints\n${block('c\nb\na')}`], // c is no language here: b and a are no C
     // What stays in its sentence: a name on one line, one broken in the middle, and a backtick with no other.
     ['A `list` and\na `dict`.', 'A `list` and a `dict`.'],
     ['Is `a` then\nb` right?', 'Is `a` then b` right?'],
+    ['Which is a list?\n`[1, 2]`\n`(1, 2)`', 'Which is a list? `[1, 2]` `(1, 2)`'],
+    ['Between `x = ` and the call\n`print(x)` stands 5.', 'Between `x = ` and the call `print(x)` stands 5.'],
   ]) {
     assert.equal(keepCode(text), want);
     assert.equal(keepCode(want), want, 'and done again it changes nothing');
   }
   const began = process.cpuUsage().user;
-  for (const odd of ['`a\n'.repeat(1600), '`(\n'.repeat(1600), '``a\n`'.repeat(900)]) keepCode(odd);
+  for (const odd of ['`a\n'.repeat(1600), '`(\n'.repeat(1600), '``a\n`'.repeat(900), '`a = `'.repeat(800), '`a`\n'.repeat(1200)]) keepCode(odd);
   assert.ok(process.cpuUsage(undefined).user - began < 1e6, 'however many there are');
 });
 

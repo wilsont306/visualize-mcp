@@ -1,8 +1,8 @@
 // Code with lines of its own in a question, its options or what is said of the answer. Every other line break of a lesson
 // becomes a space, but a program on one line can't be read, and Python means something else there. So code keeps its lines,
 // between two rows of three backticks: the page shows what stands there as code (lesson.js). Claude may write those rows,
-// or one pair of single backticks round all of it, wherever in the text it starts and ends, or only the lines: then they are
-// known by what they say.
+// or one pair of single backticks round all of it, wherever in the text it starts and ends, or a pair round each line, or only
+// the lines: then they are known by what they say.
 
 // The rows, with what stands between them. A name after the first ("```python") is left out.
 const FENCE = /```[\w+#-]*[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```(?!`)[^\S\n]*/;
@@ -78,6 +78,8 @@ const isCode = (lines) => {
   return known?.[0] === 0 && known[1] === lines.length;
 };
 const balanced = (code) => ['()', '[]', '{}'].every(([open, shut]) => code.split(open).length === code.split(shut).length);
+const OPEN = /\S[^\S\n]+$/;
+const isProgram = (code) => !OPEN.test(code) && code.split('`').length % 2 === 1 && balanced(code) && filled(code).length > 1 && isCode(filled(code.replace(LANGUAGE, '')));
 function pairs(text) {
   const runs = [...text.matchAll(/`+/g)];
   const found = [];
@@ -88,10 +90,12 @@ function pairs(text) {
     const ends = runs.flatMap((run, k) => (k > i && run[0] === ticks ? [k] : []));
     if (!ends.length) continue;
     let end = ends[0];
-    const between = () => text.slice(from, runs[end].index);
+    const between = (k = end) => text.slice(from, runs[k].index);
+    // Code can have backticks of its own, as JavaScript has round `Hi ${name}`: after a space ("const a = `x`;") one opens such a
+    // text, if there is a whole program up to a later one, and what holds several lines goes on until its brackets are closed.
+    if (OPEN.test(between())) end = ends.find((k) => isProgram(between(k))) ?? end;
     if (filled(between()).length > 1) {
-      // Code can have backticks of its own, as JavaScript has round `Hi ${name}`: it goes on until its brackets are closed.
-      if (!balanced(between())) end = ends.find((k) => balanced(text.slice(from, runs[k].index))) ?? end;
+      if (!balanced(between())) end = ends.find((k) => balanced(between(k))) ?? end;
       // Its first line is set in as far as the backtick is that it starts after.
       const margin = text.slice(text.lastIndexOf('\n', at) + 1, at);
       let code = `${margin.trim() ? '' : margin}${between()}`.replace(LANGUAGE, '');
@@ -103,6 +107,13 @@ function pairs(text) {
   }
   return found;
 }
+// A program with each of its lines in a pair of backticks of its own, on lines of their own: one pair round all of it.
+const LINE_BY_LINE = /^[^\S\n]*`[^`\n]+`[^\S\n]*(?:\n\s*`[^`\n]+`[^\S\n]*)+$/gm;
+const inOne = (text) =>
+  text.replace(LINE_BY_LINE, (run) => {
+    const code = run.replace(/`/g, '');
+    return isCode(filled(code)) ? `${code.replace(/\S/, '`$&').trimEnd()}\`` : run;
+  });
 // Code without the empty lines round it, the spaces at the ends of its lines, and those all of them start with.
 function trimmed(lines) {
   const all = lines.map((l) => l.trimEnd());
@@ -151,8 +162,9 @@ export function keepCode(text) {
     }
     say(lines.slice(from).join('\n'));
   };
-  text.split(FENCE).forEach((part, i) => {
-    if (i % 2) return add(trimmed(part.split('\n')));
+  text.split(FENCE).forEach((between, i) => {
+    if (i % 2) return add(trimmed(between.split('\n')));
+    const part = inOne(between);
     let from = 0;
     for (const [start, end, code] of pairs(part)) {
       read(part.slice(from, start));
