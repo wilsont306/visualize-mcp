@@ -446,8 +446,9 @@ Five kinds. One state set for all of them.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first". A number box takes no first number out of a text: with more
-  than one in it, or none, it says "Type just one number", and with another unit than the one asked for "Type just the
-  number". That is no try.
+  than one in it, or none, it says "Type just one number"; with another unit than the one asked for "Type just the
+  number, in cubic metres"; and with something else beside it ("at least 20") "Type just the number". That is no try. A long
+  word typed with a letter or two wrong is a miss, and the comment asks whether it is the spelling or another word.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced

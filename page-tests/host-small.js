@@ -498,12 +498,50 @@ test('after a hint and then a right answer, the hint is gone: only “Correct”
   }
 });
 
+test('what is typed another way than the lesson has it is right all the same, or gets the reason written for it; a slip of spelling and another unit are named', { timeout: 60000 }, async () => {
+  const solution = ['The steps.'];
+  const problems = [
+    { kind: 'text', q: 'What breaks away from the carbon? Type its name or formula.', accept: ['water', 'H2O'], wrong: [{ answer: 'OH⁻', why: 'It leaves as water.' }], solution },
+    { kind: 'text', q: 'Which kind of cell made the myelin in the brain?', accept: ['oligodendrocytes', 'oligodendroglial cells'], wrong: [{ answer: 'glial cells', why: 'True, but too wide.' }], solution },
+    { kind: 'number', q: 'At most how many action potentials per second can it fire?', answer: 500, unit: 'action potentials per second', wrong: [{ answer: 2000, why: 'That is 1000 × 2.' }], solution },
+    { kind: 'number', q: 'Work out the margin of error.', answer: 0.047, tolerance: 0.0006, solution },
+  ];
+  const said = [
+    [['HO-', 'Not quite', 'It leaves as water.'], ['water, OH-', 'Not quite', ''], ['water, H2O', 'Correct']],
+    [['glial cell', 'Not quite', 'True, but too wide.'], ['oligodendrocite', 'Not quite', 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?'], ['oligodendroglial cell', 'Correct']],
+    [['500 per minute', null, 'Type just the number, in action potentials per second'], ['500 ms', null, 'Type just the number, in action potentials per second'], ['at most 2000', 'Not quite', 'That is 1000 × 2.'], ['at most 500 s^-1', 'Correct']],
+    [['±0.074', 'Not quite', ''], ['±0.047', 'Correct']],
+  ];
+  const { tab, frame } = await showing([{ type: 'practice', id: 'words', title: 'Words', problems }]);
+  try {
+    const card = now(frame);
+    for (const tries of said) {
+      for (const [typed, head, why = ''] of tries) {
+        await card.locator('.answer').fill(typed);
+        const off = (await primary(frame).getAttribute('aria-disabled')) === 'true';
+        assert.equal(off, head === null, typed);
+        if (off) assert.ok((await card.locator('.acts').innerText()).includes(why), typed);
+        else {
+          await press(frame);
+          const comment = card.locator('.comment').first();
+          assert.equal(await comment.locator('.band-h').textContent(), head, typed);
+          const words = (await comment.locator('p:not(.band-h)').allTextContents()).join(' ').replace(/ ?The worked solution is there when you want it\.| ?This problem comes back at the end\./g, '');
+          if (head !== 'Correct') assert.equal(words.trim(), why, typed);
+        }
+      }
+      if (tries !== said.at(-1)) await press(frame);
+    }
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a number box takes one number, with its own unit or none; anything else is asked for again, and is no try', { timeout: 60000 }, async () => {
   const problem = { kind: 'number', q: 'A tank is 5 metres long, 2 metres wide and 2 metres deep. How much does it hold?', answer: 20, unit: 'cubic metres', solution: ['5 × 2 × 2 = 20.'] };
   const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
   try {
     const why = () => now(frame).locator('.acts').innerText();
-    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type just one number'], ['5 × 4', 'Type just one number'], ['twenty', 'Type just one number']]) {
+    for (const [typed, says] of [['20 metres', 'Type just the number, in cubic metres'], ['at least 20', 'Type just the number'], ['20 or 21', 'Type just one number'], ['5 × 4', 'Type just one number'], ['twenty', 'Type just one number']]) {
       await now(frame).locator('.answer').fill(typed);
       assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
       assert.ok((await why()).includes(says), typed);

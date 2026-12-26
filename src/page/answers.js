@@ -381,11 +381,14 @@ const spelled = (t) => t.replace(/(\d)?([¼-¾⅐-⅞])/gu, (_, n, part) => `${n
 // x2, nor 10² or 10₂ 102.
 const SMALL_IN_NAME = /(?<=[\p{L})\]])([₀-₉]*)([⁰¹²³⁴-⁹]*[⁺⁻]|[₊₋])?(?![\p{Nd}₀-₉⁰¹²³⁴-⁹])|(?<=(?<!\p{L})(?:[kcdmμn]?m|s))[²³](?![\p{Nd}⁰¹²³⁴-⁹⁺⁻])/gu;
 const asKeyed = (s) => s.replace(SMALL_IN_NAME, (all) => [...all].map((c) => SMALL[c] ?? UP[c]).join(''));
+// The hydroxide ion is written both ways, HO⁻ and OH⁻.
+const hydroxide = (s) => String(s).replace(/^\s*HO(?=[\^{(]*[-−–⁻][)}]?\s*$)/i, 'OH');
 export function sameTyped(typed, accepted) {
   if (sameText(typed, accepted)) return true;
-  const keyed = asKeyed(String(typed));
-  if (keyed !== String(typed) && sameText(keyed, accepted)) return true;
-  let [t, a] = [typed, accepted].map(String);
+  [typed, accepted] = [typed, accepted].map(hydroxide);
+  const keyed = asKeyed(typed);
+  if (keyed !== typed && sameText(keyed, accepted)) return true;
+  let [t, a] = [typed, accepted];
   if (!/[^\0-\x7f]/.test(t + a)) return false;
   // Where digits are all there is to it, a lesson may ask for those of that script.
   t = counted(t);
@@ -400,12 +403,95 @@ export function sameTyped(typed, accepted) {
   const flat = high.replace(/\^(\d*[+-])(?!\d)/g, '$1').replace(/(?<!\p{L})([kcdmμn]?m|s)\^(?=[23](?!\d))/gu, '$1');
   return flat !== high && sameText(up.replace(/ (?=\d?[+-]$)/, ''), flat);
 }
-// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, but not
-// where the lesson names it as a wrong one. So is one of them in a few words that say nothing more. q: the question.
-export function isAccepted(typed, { accept, wrong = [], q = '' }) {
+
+// ---- One word in another form, or with a slip in it ----
+// Both only where the words are what is asked: in a question in English that is not about a language, a spelling or code.
+// topic: the lesson's.
+const IN_ENGLISH = /\b(?:the|what|which|who|where|when|why|how|does)\b/i;
+const ON_WORDS = /`|_{2}|…|\.{3}|\b(?:spell\w*|spelt|plurals?|singular|grammar|vocabulary|nouns?|verbs?|adjectives?|adverbs?|pronouns?|articles?|tenses?|conjugat\w*|declension|suffix\w*|prefix\w*|syllables?|rhymes?|translat\w*|words? for|(?:do|would) (?:you|we|they) say|written|blanks?|gaps?|complete the|english|spanish|french|german|italian|portuguese|dutch|latin|greek|russian|polish|czech|swedish|danish|norwegian|finnish|turkish|arabic|hebrew|hindi|chinese|japanese|korean)\b/i;
+const ON_CODE = /\b(?:code|coding|program(?:s|ming)?|syntax|keywords?|css|html|sql|python|java|javascript|typescript|bash|shell|git|json|regex|rust|ruby|php|swift|kotlin|linux|command line)\b|\bc(?:\+\+|#)/i;
+const IS_CODE = /[[\]{}<>=_$#\\]|\w[.(]\w|\w\(\)/;
+const asksWords = ({ accept, q = '', topic = '' }) => IN_ENGLISH.test(q) && ![topic, q].some((t) => ON_WORDS.test(t) || ON_CODE.test(t)) && !accept.some((a) => IS_CODE.test(a));
+// The words of an answer without its article, in the capitals they were written in.
+const wordsOf = (s) => {
+  const t = bare(String(s).replace(/\s+/g, ' '));
+  return t.slice(t.toLowerCase().match(LEAD)[0].length).split(' ');
+};
+// The place of the one word two answers of as many words differ in, or -1.
+const oddWord = (t, a) => {
+  const odd = t.length === a.length ? a.flatMap((w, i) => (w.toLowerCase() === t[i].toLowerCase() ? [] : [i])) : [];
+  return odd.length === 1 ? odd[0] : -1;
+};
+// "glial cell" for "glial cells", "chromatid" for "chromatids": an s or es more or less on what is named, the last word or the
+// one before "of", of four letters there or of eight alone. Not on another ("goods train"), nor on a name, "Dias", nor where the
+// s is no English plural: "statistics", "analysis", "species", "mitochondrias". And not where the question has both forms, "one
+// chromatid or two chromatids". q: the question.
+const PLURAL = [/(?<![aiouszx]|[cs]h|ic|ie)s$/, /(?<=ss|us|x|[cs]h|o)es$/];
+export function sameButPlural(typed, accepted, q = '') {
+  const [t, a] = [typed, accepted].map(wordsOf);
+  const k = oddWord(t, a);
+  if (k < 0 || !(k === a.length - 1 || /^(?:of|in|on|to|for|from|with|by|at|between)$/i.test(a[k + 1]))) return false;
+  if (![t[k], a[k]].every((w) => /^[a-z]+$/i.test(w)) || a[k] !== a[k].toLowerCase()) return false;
+  const [one, many] = [t[k].toLowerCase(), a[k]].sort((x, y) => x.length - y.length);
+  if (one.length < (a.length > 1 ? 4 : 8) || [one, many].every((w) => new RegExp(`\\b${w}\\b`, 'i').test(q))) return false;
+  return PLURAL.some((s) => s.test(many) && many.replace(s, '') === one);
+}
+// How many letters are typed wrong, left out, put in or changed round between two words, three at most.
+function slips(t, a) {
+  if (Math.abs(t.length - a.length) > 2) return 3;
+  let [before, last] = [[], Array.from({ length: a.length + 1 }, (_, k) => k)];
+  for (let i = 1; i <= t.length; i++) {
+    const row = [i];
+    for (let k = 1; k <= a.length; k++) {
+      row[k] = Math.min(last[k] + 1, row[k - 1] + 1, last[k - 1] + (t[i - 1] === a[k - 1] ? 0 : 1));
+      if (i > 1 && k > 1 && t[i - 1] === a[k - 2] && t[i - 2] === a[k - 1]) row[k] = Math.min(row[k], before[k - 2] + 1);
+    }
+    [before, last] = [last, row];
+  }
+  return Math.min(3, last[a.length]);
+}
+// Two names that differ in these alone are two things: "hypotonic" and "hypertonic", "sulfite" and "sulfate".
+const TWINS = [/^(?:hyper|hypo|inter|intra|endo|ecto|exo|ex|im|in|un|de|re|ab|ad|af|ef|e)/, /(?:ate|ite|ide|ine|ane|ene|yne|ose|ase|one|ol)$/];
+const areTwins = (t, a) => TWINS.some((part) => part.test(t) && part.test(a) && t.replace(part, '') === a.replace(part, ''));
+// Whether an answer that isn't right has a slip of spelling: one long word in it is a letter or two off an accepted one, and off
+// nothing else the student may have meant, a wrong answer the lesson names or a word of the question.
+function hasSlip(typed, asked) {
+  if (!asksWords(asked) || typed.length > LONGEST) return false;
+  const [t, others] = [wordsOf(typed).map((w) => w.toLowerCase()), (asked.wrong ?? []).flatMap((w) => wordsOf(w.answer.toLowerCase()))];
+  const known = new Set([...others, ...(asked.q.toLowerCase().match(/\p{L}+/gu) ?? [])]);
+  return asked.accept.some((accepted) => {
+    const a = wordsOf(accepted).map((w) => w.toLowerCase());
+    const k = oddWord(t, a);
+    if (k < 0 || known.has(t[k]) || !/^\p{L}{8,}$/u.test(a[k]) || areTwins(t[k], a[k])) return false;
+    const off = slips(t[k], a[k]);
+    return off < 3 && !others.some((w) => w !== a[k] && slips(t[k], w) <= off);
+  });
+}
+
+// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it or in the
+// singular or plural, but not where the lesson names it as a wrong one. So is one of them in a few words that say nothing more,
+// and so are two or more of them together. asked: the question, with the lesson's topic.
+export function isAccepted(typed, asked) {
+  const { accept, wrong = [], q = '' } = asked;
+  const inWords = asksWords(asked);
   const isWrong = (t) => wrong.some((w) => sameText(t, w.answer));
-  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a)));
-  return isRight(typed) || isInWords(String(typed), q, isRight, isWrong);
+  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || (inWords && sameButPlural(t, a, q))));
+  return isRight(typed) || isInWords(String(typed), q, isRight, isWrong) || (!isWrong(typed) && areEach(String(typed), (t) => isRight(t) && !isWrong(t)));
+}
+// "water, H2O", "H2O/water" and "water = H2O", where each is right by itself. At least one has to be a word, and none may be there
+// twice: "1, 1" and "1/1" are not 1.
+function areEach(typed, isRight) {
+  if (typed.length > LONGEST) return false;
+  return [',', ';', '/', '='].some((sign) => {
+    const parts = typed.split(sign).map((part) => part.trim());
+    return parts.length > 1 && parts.every((part, k) => isRight(part) && !parts.slice(0, k).some((other) => sameText(other, part))) && parts.some((part) => /\p{L}{3}/u.test(part));
+  });
+}
+// What the page says of a typed answer that isn't right: the reason the lesson gives for it, however it was typed, or that it has
+// a slip. '' where there is nothing to say.
+export function reasonFor(typed, asked) {
+  const found = [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : [])].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
+  return found?.why ?? (hasSlip(typed, asked) ? 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?' : '');
 }
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
 // makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
@@ -508,7 +594,10 @@ function inFull(t, unit, question) {
 // A sign in words or behind its number, put before it. "Minus 2" and "negative 2" are -2; "minus zero" is no answer. And a charge
 // is written "2-" and "3+": but only where the question's own words ask for a charge or an oxidation number, or its unit says
 // so. Elsewhere a dash after a number is no minus.
-const ASKS_CHARGE = /\b(?:(?:what|which)(?:['’]s| is| are| would be| will be)?|give|state|find|type|write|enter|calculate|determine|work out) (?:(?!(?:of|in|on|with|for|by|per|to|at|from|and|or|has|have|does|do|when|if|that)\b)[\p{L}'’-]+ ){0,4}?(?:charges?(?![- ]?(?:to|density|for)\b)|oxidation (?:number|state)s?)(?!\p{L})/iu;
+// What a question asks for first, by its own words.
+const ASKS_FOR = /\b(?:(?:what|which)(?:['’]s| is| are| would be| will be)?|give|state|find|type|write|enter|calculate|determine|work out) (?:(?!(?:of|in|on|with|for|by|per|to|at|from|and|or|has|have|does|do|when|if|that)\b)[\p{L}\p{N}%'’-]+ ){0,4}?/u.source;
+const asksFirstFor = (things) => new RegExp(`${ASKS_FOR}(?:${things.source})(?!\\p{L})`, 'iu');
+const ASKS_CHARGE = asksFirstFor(/charges?(?![- ]?(?:to|density|for)\b)|oxidation (?:number|state)s?/);
 const isCharge = (unit, question) => ASKS_CHARGE.test(question) || /^e$|\bcharges?\b/.test(unit.trim());
 function signFirst(t, unit, question) {
   const below = t.match(/^(?:minus|negative) (?![-+]|zero(?!\p{L}))(.*[^\s+-])$/iu)?.[1];
@@ -529,25 +618,40 @@ const isOwn = (letter, unit, question) => (letter === 'K' && KELVIN.test(`${unit
 // The words after a number that are a part of it: "3 halves", "3 and a quarter". Not where they are what it is asked in.
 const PART = /^(?:and an?|an? (?:half|third|quarter)|squared|cubed|to the|(?:mi(?:cro|lli)|nano|pico|centi|mega|giga|tera)|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
 const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.match(PART)[0], unit, question);
+// What says no more than the number does, before it: "about 500"; "±0.047" where a margin of error is asked for; and "at most 500"
+// or "max. 500" where the question asks for the most there can be, as "at least 5" for the least.
+const ABOUT = /^(?:about|around|approximately|approx\.?|roughly|circa|ca\.) (?=\S)/i;
+const HEDGES = [
+  [/^(?:±|\+ ?\/? ?-) ?(?=[\d.,])/, asksFirstFor(/margins? of error|error margins?|uncertainty/)],
+  [/^(?:at (?:the )?most|max(?:imum|\.)?|up to|no more than|≤|<=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, /\b(?:at (?:the )?most|max(?:imum|imal)?|most|highest|largest|greatest|upper|up to)\b/i],
+  [/^(?:at (?:the )?least|min(?:imum|\.)?|no (?:fewer|less) than|≥|>=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, /\b(?:at (?:the )?least|min(?:imum|imal)?|least|lowest|smallest|fewest|lower)\b/i],
+];
+const unhedged = (t, question) => HEDGES.reduce((rest, [says, asks]) => (asks.test(question) ? rest.replace(says, '') : rest), t.replace(ABOUT, ''));
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
 // to take the first number there would mark an answer nobody gave. "3 million" is read as written out. Words that are no
 // unit the page knows change nothing ("20 comparisons"), but those that make it another number do ("3 halves"), and so does a
 // sign or a lone letter: "5x" is not 5, and "5k" neither.
-export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = inFull(divided(zeroed(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
+export const readNumber = (text, { unit = '', question = '' } = {}) => read(text, unit, question).number;
+// Whether it is one number, with another unit than the one asked for.
+export const hasOtherUnit = (text, { unit = '', question = '' } = {}) => read(text, unit, question).otherUnit === true;
+function read(text, unit, question) {
+  const none = { number: NaN };
+  const plainly = unhedged(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question);
+  const typed = inFull(divided(zeroed(asPlain(plainly), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
-  if (!digits) return NaN;
+  if (!digits) return none;
   const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
-  const plainly = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
+  const value = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
   const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
-  const due = unit ? unitOf(unit) : askedIn(question);
+  const due = unit ? unitOrRate(unit) : askedIn(question, unitOrRate);
   for (const thing of things) {
-    const own = unitOf(thing);
-    if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return NaN;
-    if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
+    const own = unitOrRate(thing);
+    if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return none;
+    if (own === null && /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit) return none;
+    if (own !== null && due !== null && !isSameUnit(own, due)) return { ...none, otherUnit: true };
   }
-  return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
+  return { number: Number(`${sign.trim()}${value}${ten === undefined ? e : `e${ten}`}`) };
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
 export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
@@ -601,16 +705,16 @@ export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).lengt
 // one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)
 const [NAMED, SIGNED] = [new Map(), new Map()];
 {
-  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt' };
+  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt', M: 'molar' };
   const sizes = { '': '', k: 'kilo', c: 'centi', d: 'deci', m: 'milli', μ: 'micro', n: 'nano', p: 'pico', M: 'mega', G: 'giga', T: 'tera' };
   for (const [sign, names] of Object.entries(sized)) {
     for (const [size, prefix] of Object.entries(sizes)) {
-      if (sign === 'B' && !'kMGT'.includes(size)) continue; // no thousandth of a byte
+      if ((sign === 'B' && !'kMGT'.includes(size)) || (sign === 'M' && !'mμnp'.includes(size))) continue; // no thousandth of a byte
       SIGNED.set(size + sign, size + sign);
       for (const name of names.split(' ')) NAMED.set(prefix + name, size + sign);
     }
   }
-  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', 'mi/h': 'mph', 'km/h': 'kmh kph' };
+  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', μg: 'mcg', 'mi/h': 'mph', 'km/h': 'kmh kph' };
   for (const [sign, names] of Object.entries(others)) {
     SIGNED.set(sign, sign);
     for (const name of names.split(' ')) NAMED.set(name, sign);
@@ -629,7 +733,7 @@ function unitOf(text) {
     .replace(/\$([^$]*)\$/g, '$1')
     .replace(/\\(?:text|mathrm|mathsf|operatorname)\b/g, '')
     .replace(/\^?\{?\\circ\}?|º/g, '°')
-    .replace(/\\mu\b|µ/g, 'μ')
+    .replace(/\\mu\b|µ|(?<!\p{L})u(?=(?:[mgLlsMAVN]|mol)(?!\p{L}))/gu, 'μ')
     .replace(/\\Omega\b/g, 'Ω')
     .replace(/\\cdot\b|[·⋅*]/g, ' ')
     .replace(/[`{}\\^]/g, '')
@@ -646,8 +750,19 @@ function unitOf(text) {
   if (!known || !/^[^\s\d/]+\d?(?:[ /]+[^\s\d/]+\d?)*$/u.test(signs)) return null;
   return signs.replace(/° ?°/g, '°').replace(/ +/g, '·');
 }
+// What things are counted by: "/s" for "action potentials per second", "a second" and "s⁻¹". Null where it is no unit the page
+// knows.
+function rateOf(text) {
+  const t = raised(text).trim();
+  const by = t.match(/(?:\/ ?|(?<!\p{L})(?:per|an?|each|every) )(\p{L}+)$/u)?.[1] ?? t.match(/(?:^| )(\p{L}+)\^?-1$/u)?.[1];
+  const unit = by ? unitOf(by) : null;
+  return unit && `/${unit}`;
+}
+const unitOrRate = (text) => (/^an? /i.test(text) ? null : unitOf(text)) ?? rateOf(text); // in "a second" there are no amperes
+// The unit typed may say less than the one asked for, "20 degrees" for °C or "20 per second" for m/s, but nothing else.
+const isSameUnit = (own, due) => own === due || (own === '°' && due.startsWith('°')) || (own.startsWith('/') && due.endsWith(own)) || [own, due].sort().join(' ') === '/s Hz';
 // The unit a question asks for, by its words after "how many" or "in": the longest run of them that is one. Null for none.
-function askedIn(question) {
+function askedIn(question, isOne = unitOf) {
   let found = null;
   for (const { index, 0: lead } of question.matchAll(/\b(?:how many|in) /gi)) {
     const words = question.slice(index + lead.length).split(/\s+/).slice(0, 4).map((w) => w.replace(/[?.,;:!)]+$/, ''));
@@ -655,7 +770,7 @@ function askedIn(question) {
     for (let n = words.length; n > 0; n--) {
       // "How many days in a week?" asks for days, and not for days times inches.
       if (words.slice(1, n).some((w, k) => /^in$/i.test(w) && !/^(?:cubic|cu|square|sq|per)\.?$/i.test(words[k]))) continue;
-      const unit = unitOf(words.slice(0, n).join(' '));
+      const unit = isOne(words.slice(0, n).join(' '));
       if (unit === null) continue;
       found = unit;
       break;

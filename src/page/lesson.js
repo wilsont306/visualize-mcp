@@ -27,7 +27,7 @@ import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
 import { formulas, MEASURE } from './formula.js';
-import { sameText, isAccepted, readNumber, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { isAccepted, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1605,10 +1605,8 @@ export function start() {
     const number = q.kind === 'number';
     const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
-    // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
-    // by the same rule (lesson/check.js).
-    const same = number ? (x, a) => isNear(x, a, q.tolerance) : sameText;
     const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
+    const words = { ...q, topic: lesson.topic };
     const v = {
       q: q.q,
       kind: '',
@@ -1617,19 +1615,20 @@ export function start() {
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';
         if (/^\s*-?\d+ ?\/ ?\d+\s*$/.test(field.value) && !Number.isInteger(field.value.split('/').reduce((a, b) => a / b))) return 'Type it as a decimal';
+        if (hasOtherUnit(field.value, { unit: q.unit, question: q.q })) return `Type just the number, in ${q.unit ? plain(q.unit) : 'the unit asked for'}`;
         return holdsOne(field.value) ? 'Type just the number' : 'Type just one number';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       grade() {
         const said = field.value.trim();
-        const given = number ? read(said) : said;
-        const count = number ? given : countOnly(said, q.q);
-        const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const asIs = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
+        const given = number ? read(said) : null;
+        const ways = number ? [] : [...new Set([said, countOnly(said, q.q)])];
+        const asIs = number ? isRightNumber(said, given, q) : ways.some((way) => isAccepted(way, words));
         // A share typed in its other form is right too, and the page says how it read it (note).
         const note = number && !asIs ? otherForm(said, given, q) : '';
         const right = asIs || note !== '';
-        const why = (!right && q.wrong?.find((w) => is(w.answer))?.why) || '';
+        // A likely wrong answer of the lesson's is known by the rule the server tells right and wrong ones apart by (lesson/check.js).
+        const why = right ? '' : number ? q.wrong?.find((w) => isNear(given, w.answer, q.tolerance))?.why ?? '' : ways.map((way) => reasonFor(way, words)).find(Boolean) ?? '';
         // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
         const near = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         return { right, said, truth: answer, why, note, counts: near ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '' };
