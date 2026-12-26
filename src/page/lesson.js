@@ -787,6 +787,7 @@ export function start() {
       return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
     const prev = btn('Previous');
+    prev.dataset.turns = '';
     const count = el('span', { className: 'count' });
     prev.addEventListener('click', () => {
       show(shown - 1);
@@ -1860,6 +1861,7 @@ export function start() {
     const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
     const told = el('div', { className: 'scene-told', hidden: true });
     const back = btn('Back');
+    back.dataset.turns = '';
     const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
     const { reveal } = v;
     // The question has room for the names from the start: the picture under it stays where it is when they come.
@@ -4557,14 +4559,21 @@ export function start() {
   // list (the focusout below) before the press's click reached a question or Ask.
   $('nb').addEventListener('mousedown', (e) => asking && e.preventDefault(), true);
   // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
-  // to no other step (what is under the list moves up under the finger as it closes); its click goes no further. A click the
-  // page makes itself (not the student's) goes on as usual, and so does one on the steps' names, which stay where they are.
+  // to no other step (what is under the list moves up under the finger as it closes); its click goes no further. The buttons
+  // that go on through the lesson are pressed for what they say, and do it at once, as the list closes: the main button, the
+  // Next line, and those that turn the card back (data-turns). A click the page makes itself (not the student's) goes on as
+  // usual, and so does one on the steps' names, which stay where they are.
   // The page's column listens, not the document: an iPhone sends no click for a tap on plain text unless an element inside
   // the body listens for one.
   $('nb').addEventListener(
     'click',
     (e) => {
       if (!asking || !e.isTrusted || asking.list.contains(e.target) || asking.button.contains(e.target) || (namesOut && rail.contains(e.target))) return;
+      const goes = e.target.closest('[data-primary], #next, [data-turns]');
+      if (goes) {
+        goes.focus({ preventScroll: true }); // the press gave it no focus (mousedown, above), and the list's goes with it
+        return closeAsk();
+      }
       e.preventDefault();
       e.stopPropagation();
       closeAsk({ refocus: true });

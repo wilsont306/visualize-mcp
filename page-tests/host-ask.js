@@ -8,7 +8,7 @@
 // chat's height cap and on a phone, and never lies over the step or moves the question.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, toStep, hostColours, checkAs } from './harness.js';
+import { useHost, results, load, openHost as open, until, now, press, opened, shoot, at, toStep, onward, hostColours, checkAs } from './harness.js';
 
 useHost();
 
@@ -140,10 +140,12 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     const own = run.ask[0].replace(/`/g, '');
     assert.deepEqual(await ask(frame), ['What should I watch for here?', own, FIVE, 'Where is this used?']);
     assert.equal(await list(frame).locator('code').textContent(), 'i', 'code in a question shows as code');
-    await now(frame).getByRole('button', { name: 'Next move' }).click();
+    await now(frame).getByRole('heading').first().click();
     assert.ok(await list(frame).isHidden(), 'a press elsewhere closes the list');
     assert.ok(await now(frame).locator('.algo-note').textContent().then((t) => t.startsWith('Press Next move')), 'and does nothing else');
+    await ask(frame);
     await now(frame).getByRole('button', { name: 'Next move' }).click();
+    assert.ok(await list(frame).isHidden(), 'the main button makes its move at that press, and the list closes');
     assert.deepEqual(await ask(frame), ['Why does it make this move?', own, FIVE, 'What should I watch for here?']);
     const move = await tap(frame, seen, 'Why does it make this move?');
     assertStands(move, from(2, n, run, topic));
@@ -554,6 +556,57 @@ test('a tap outside closes the list and does nothing else; so does leaving the s
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
+  }
+});
+
+test('with the list open, the buttons that go on through the lesson do what they say at the first press, and close it; one that skips a question only closes it', { timeout: 60000 }, async () => {
+  for (const touch of [false, true]) {
+    const { tab, frame, bridge, seen } = await openHost(BOTH, { displayMode: 'inline', availableDisplayModes: ['inline'], ...(touch ? { platform: 'mobile' } : {}) }, { width: touch ? 390 : 760, touch });
+    try {
+      const { blocks } = results['balisong-y2k'].result.structuredContent.lesson;
+      const how = blocks.findIndex((b) => b.type === 'steps');
+      const tap = (button) => (touch ? button.tap() : button.click());
+      // Presses it with the list open, and says what then has the keyboard.
+      const press1 = async (button) => {
+        await ask(frame);
+        await tap(button);
+        assert.equal(await frame.locator('.ask-list:not([hidden])').count(), 0, 'the list closes');
+        assert.equal(await frame.locator('#ask-btn').getAttribute('aria-expanded'), 'false');
+        return frame.evaluate(() => document.activeElement.textContent.trim() || document.activeElement.id);
+      };
+      const main = () => now(frame).locator('[data-primary]');
+      const part = () => now(frame).locator('.count').textContent();
+      await teach(bridge, 'balisong-y2k');
+      await opened(frame);
+      await press(frame);
+      assert.equal(await at(frame), `step-${blocks[0].id}`);
+      await press1(main());
+      assert.equal(await at(frame), `step-${blocks[1].id}`, 'Continue');
+      while ((await at(frame)) !== `step-${blocks[how].id}`) await press1(frame.locator('#next'));
+      await press1(main());
+      assert.match(await part(), /^2 of/, 'Next, in a how-to');
+      await press1(now(frame).getByRole('button', { name: 'Previous', exact: true }));
+      assert.match(await part(), /^1 of/, 'Previous');
+      assert.deepEqual(seen.messages, []);
+      assert.deepEqual(seen.errors, []);
+
+      // On a question: Skip and an option only close the list. Check, with an answer picked, checks it.
+      await teach(bridge);
+      await until(() => at(frame), (id) => id === 'step-goal', 'the other lesson');
+      const quiz = results.quicksort.result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz');
+      await press(frame);
+      while ((await at(frame)) !== `step-${quiz.id}`) await onward(frame);
+      await press1(now(frame).getByRole('button', { name: 'Skip', exact: true }));
+      assert.equal(await at(frame), `step-${quiz.id}`, 'not skipped');
+      await press1(now(frame).locator('.opt').nth(0));
+      assert.equal(await now(frame).locator('.opt input:checked').count(), 0, 'nothing picked');
+      await tap(now(frame).locator('.opt').nth(quiz.questions[0].answer));
+      await press1(main());
+      assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
