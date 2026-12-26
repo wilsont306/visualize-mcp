@@ -334,7 +334,7 @@ summary::-webkit-details-marker { display: none; }
   .tabbed .by-system .how { min-height: 0; padding-top: 0; }
   .last { padding-block: 104px 96px; }
   .foot { grid-template-columns: minmax(0, 1fr); }
-  .foot nav { justify-content: flex-start; }
+  .foot nav { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
   .foot nav a { padding: 11px 0; }
 }
 
@@ -355,6 +355,7 @@ summary::-webkit-details-marker { display: none; }
 @media (forced-colors: active) {
   [aria-pressed=true], [aria-selected=true] { text-decoration: underline 2px; text-underline-offset: 5px; }
   .btn, .box .copy { border: 1px solid; }
+  .cue svg { fill: currentColor; stroke: currentColor; }
   .fig { outline: 4px solid #fff; background: #fff; forced-color-adjust: none; }
 }
 

@@ -129,7 +129,7 @@ function misfits() {
         if (display === 'inline' || display === 'contents' || (overflow === 'visible' && backgroundColor === 'rgba(0, 0, 0, 0)' && borderLeftWidth === '0px')) continue;
         const edge = box.getBoundingClientRect();
         if (at.left < edge.left - 1 || at.right > edge.right + 1 || at.top < edge.top - 1 || at.bottom > edge.bottom + 1) found.push(`“${words}” sticks out of ${box.className || box.localName}`);
-        if (box.matches('.strip-was')) break; // it lies over the edge of its sheet
+        if (box.matches('.strip-was, .opens')) break; // they lie over the edge of their sheet
       }
       const middle = { left: at.left, right: at.right, top: at.top + at.height * .3, bottom: at.bottom - at.height * .3 }; // lines may be set close, letters may not touch
       for (const other of taken) if (other.node !== node && middle.left < other.right - 1 && middle.right > other.left + 1 && middle.top < other.bottom && middle.bottom > other.top) found.push(`“${words}” lies on “${other.words}”`);
@@ -1028,6 +1028,8 @@ async function pull(page, hand, wide) {
 const bare = (words) => words.toLowerCase().replace(/[^a-z ]/g, '').replace(/ +/g, ' ').trim();
 const asked = async (first) => { let found; JSON.stringify(await wordsOf('motor'), (_, one) => { if (one?.options?.[0] === first) found = one; return one; }); return found; }; // the question, wherever in the lesson it stands
 const TICK = 1, CROSS = 2; // of so many strokes
+// Whether the switch in the wire is open or closed, as one sees it: how far the end of its blade is from the contact it should lie on.
+const circuit = (page, within) => page.locator(`${within} .lever`).evaluate((lever) => { const { cx, cy } = lever.querySelector('circle'), [x, y] = lever.querySelector('.blade').getAttribute('d').split('L')[1].split(' ').map(Number), far = Math.hypot(cx.baseVal.value - x, cy.baseVal.value - y); return far > 20 ? 'open' : far < 6 ? 'closed' : `${far} apart`; });
 const strokes = (page, what) => page.locator(what).evaluate((path) => (path.getAttribute('d').match(/M/g) ?? []).length);
 
 // The areas one sees, worked out from the shapes in the drawing: from 0 to 6 across, and up to 36
@@ -1059,9 +1061,27 @@ const theSides = () => {
       }
     });
 
+    check(`on ${on} the protein folds in the rough ER, and from there to the cell’s skin it is always in a vesicle or in the Golgi`, calm, async (page) => {
+      const bare = await page.evaluate(() => {
+        const slider = document.querySelector('.drawing input'), box = (what) => { const all = [...document.querySelectorAll(what)].map((el) => el.getBoundingClientRect()); return { left: Math.min(...all.map((at) => at.left)), right: Math.max(...all.map((at) => at.right)), top: Math.min(...all.map((at) => at.top)), bottom: Math.max(...all.map((at) => at.bottom)) }; }, found = [];
+        const within = (a, b, by = 0) => a.left > b.left + by && a.right < b.right - by && a.top > b.top + by && a.bottom < b.bottom - by, middle = ({ left, right, top, bottom }) => [(left + right) / 2, (top + bottom) / 2];
+        let travels = 0; const start = [box('.protein > circle:not([opacity])'), box('.er')]; if (start[0].left < start[1].left || start[0].right > start[1].right) found.push('at the start it sticks out of the rough ER');
+        for (let far = 0; far <= 100; far++) {
+          slider.value = far; slider.dispatchEvent(new Event('input'));
+          const it = box('.protein > circle:not([opacity]), .protein > g:not(.grip)'), [er, golgi, bag, skin] = ['.er', '.golgi', '.bag path', '.drawing > svg > g > g:nth-of-type(2)'].map(box), closed = Number(document.querySelector('.bag').getAttribute('opacity')) && /A[\d.]+ [\d.]+ 0 1 1 /.test(document.querySelector('.bag path').getAttribute('d')) && Math.abs(bag.right - bag.left - (bag.bottom - bag.top)) < 1;
+          if (!(it.left > er.right && it.right < golgi.left) && !(it.left > golgi.right && it.right < skin.left)) continue;
+          travels++; if (!closed || !within(it, bag, 2)) found.push(`at ${far} it is bare`);
+          else if (Math.hypot(...middle(it).map((v, i) => v - middle(bag)[i])) > 6) found.push(`at ${far} it is not in the middle of its vesicle`);
+          else if (document.querySelector('.grip > rect').getBoundingClientRect().top < bag.bottom - (bag.bottom - bag.top) / 8) found.push(`at ${far} the handle covers the vesicle`);
+        }
+        return travels > 25 ? found : [`it only travels at ${travels} places`];
+      });
+      assert.deepEqual(bare, []);
+    });
+
     check(`on ${on} the protein goes with the keys, and says where it is`, calm, async (page) => {
       const slider = page.getByRole('slider', { name: 'Pull the protein along its way out' }), passed = [0];
-      await page.locator('.passage').focus();
+      await page.locator('.page .from a').nth(1).focus();
       for (let i = 0; i < 12 && !(await slider.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
       const ring = () => page.locator('.grip > rect').evaluate((el) => [getComputedStyle(el).stroke, getComputedStyle(el).strokeWidth]);
       assert.deepEqual(await ring(), ['rgb(43, 74, 139)', '4px'], 'the handle shows that the keyboard is on it');
@@ -1079,15 +1099,30 @@ const theSides = () => {
       if (phone) await page.waitForFunction(() => { const pane = document.querySelector('.passage').getBoundingClientRect(), { top } = document.querySelector('.passage .lit').getClientRects()[0]; return top > pane.top - 4 && top + 16 < pane.bottom; }); // the page of the book goes along with it
     });
 
+    check(`on ${on} the protein stands where the slider says, also when one comes back to the page`, calm, async (page) => {
+      const slider = page.locator('.drawing input'), start = (await whereIs(page)).x;
+      await slider.press('End');
+      await page.goto(`${site.address}lessons/cell.html`);
+      await page.goBack();
+      await page.locator('.stops button').first().waitFor({ state: 'attached' });
+      await page.evaluate(frame);
+      isAt(await whereIs(page), 0, 'back again');
+      assert.deepEqual([await slider.inputValue(), Math.round((await whereIs(page)).x - start)], ['0', 0]);
+      await slider.press('ArrowRight');
+      const { far, x } = await whereIs(page);
+      assert.ok(far === 1 && x > start, `one key further it is at ${far}, ${x - start} on`);
+    });
+
     check(`on ${on} a source comes only with what it stands for, opens, and closes again`, calm, async (page) => {
       for (const [name, within, whole, comes] of [
-        ['Source 7', '.out', /^Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part II$/, () => page.locator('.drawing input').press('End')],
-        ['Source 6', '.newton', /^Isaac Newton, Principia \(1687\), Book I, Lemma II$/, async () => { for (let n = 6; n < 3072; n *= 2) await page.locator('.cut').click(); }],
+        ['Source 1', '.out', /^Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part II$/, () => page.locator('.drawing input').press('End')],
+        ['Source 2', '.newton', /^Isaac Newton, Principia \(1687\), Book I, Lemma II$/, async () => { for (let n = 6; n < 3072; n *= 2) await page.locator('.cut').click(); }],
       ]) {
         const number = page.getByRole('button', { name, exact: true }), link = page.locator(`${within} a`);
         assert.equal(await number.count(), 0, `${name} is there before anything needs it`);
         await comes();
         await number.waitFor();
+        if (within === '.newton') await page.waitForFunction(() => { const { complete, naturalWidth } = document.querySelector('.newton img'); return complete && naturalWidth; }); // its picture is there before one asks for it
         const open = async () => [await number.getAttribute('aria-expanded'), await link.isVisible()];
         assert.deepEqual(await open(), ['false', false]);
         await number.click();
@@ -1109,11 +1144,22 @@ const theSides = () => {
       const answers = page.locator('.answers button'), opens = page.locator('.opens'), inside = page.locator('.inside'), again = page.locator('.again'), wire = page.locator('.switch'), said = await asked('It is pulled over to the nearer pole');
       assert.deepEqual([await answers.allInnerTexts(), await page.locator('.mark').innerText(), await opens.isVisible(), await inside.isVisible(), await again.isVisible()], [said.options, '', false, false, false]);
       const high = await page.locator('.leaflet').evaluate((el) => el.offsetHeight);
-      for (const width of phone ? [390, 320] : [1866, 1280, 1001]) for (const one of await answers.all()) {
+      for (const width of phone ? [390, 360, 320, 430, 700, 820] : [1866, 1440, 1280, 1160, 1100, 1024, 1001]) for (const one of await answers.all()) {
         await page.setViewportSize({ ...options.viewport, width });
         await one.click();
-        const apart = await page.evaluate(() => { const [way, mark, words] = ['.opens', '.answers [aria-pressed=true] .pen path', '.answers li:last-child button > span'].map((what) => document.querySelector(what).getBoundingClientRect()); return Math.round(way.top - Math.max(mark.bottom, words.bottom)); });
-        assert.ok(apart >= 0, `at ${width} the way into the sheet lies ${-apart} over a mark or an answer`);
+        const over = await page.evaluate(() => { // what lies on what: the way into the sheet, the red mark, and the words
+          const lines = (what) => [...document.querySelectorAll(what)].flatMap((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()]; }), box = (what) => document.querySelector(what).getBoundingClientRect(), lies = (a, b, room) => a.left < b.right + room && b.left < a.right + room && a.top < b.bottom && b.top < a.bottom;
+          const way = box('.opens'), mark = box('.answers [aria-pressed=true] .pen path'), words = lines('.answers button > span, .asks');
+          return [lies(way, mark, 0) && 'the way into the sheet lies on the mark', words.some((line) => lies(way, line, 0)) && 'the way into the sheet lies on words', words.some((line) => lies(mark, line, 4)) && 'the mark lies on words', lines('.opens').length > 1 && lines('.opens')[1].top > lines('.opens')[0].bottom && 'the way in takes two lines'].filter(Boolean);
+        });
+        assert.deepEqual(over, [], `at ${width}`);
+      }
+      for (const [width, height] of phone ? [[390, 844]] : [[1286, 800], [1866, 860]]) for (const from of ['the head of the sheet', 'the answers']) { // whoever has just ticked one sees where it goes on
+        await page.setViewportSize({ width, height });
+        if (from === 'the answers') await page.locator('.answers').evaluate((el) => scrollTo({ top: el.getBoundingClientRect().bottom + scrollY - innerHeight + (matchMedia('(max-width: 1000px)').matches ? 60 : 8), behavior: 'instant' })); else await toView(page, '.front', 84);
+        await answers.first().click();
+        const { top, bottom } = await opens.evaluate((el) => el.getBoundingClientRect().toJSON());
+        assert.ok(top > 62 && bottom <= height, `with ${from} in view at ${width} by ${height} the way in goes from ${top} to ${bottom}`);
       }
       await page.setViewportSize(options.viewport);
       for (const [n, i] of [0, 2, 1, 0, 1].entries()) {
@@ -1121,7 +1167,8 @@ const theSides = () => {
         await answers.nth(i).click();
         assert.deepEqual(await answers.evaluateAll((all) => all.map((one) => one.getAttribute('aria-pressed'))), said.options.map((_, k) => `${k === i}`));
         assert.deepEqual(await answers.evaluateAll((all) => all.map((one) => (one.querySelector('.pen path').getAttribute('d').match(/M/g) ?? []).length)), said.options.map((_, k) => (k !== i ? 0 : right ? TICK : CROSS)), 'the mark stands at what was ticked, and nowhere else');
-        assert.deepEqual([await page.locator('.mark').innerText(), await page.locator('#heard').innerText()], right ? ['1', 'Right. 1 of 1.'] : ['0', 'Wrong. 0 of 1.']);
+        const inner = n ? ` ${await page.locator('.why').textContent()}` : ''; // once the sheet is open, one hears that it says something else
+        assert.deepEqual([await page.locator('.mark').innerText(), await page.locator('#heard').textContent()], right ? ['1', `${words}. Right. 1 of 1.${inner}`] : ['0', `${words}. Wrong. 0 of 1.${inner}`]);
         if (!phone) assert.equal(await page.locator('.leaflet').evaluate((el) => el.offsetHeight), high, 'the sheet gets higher or lower under the hand');
         // the wire further down has heard of it
         assert.deepEqual([await again.isVisible(), await page.locator('.strip-was').innerText(), await strokes(page, '.strip-was .pen path')], [true, words, right ? TICK : CROSS]);
@@ -1135,13 +1182,15 @@ const theSides = () => {
         const why = bare(await page.locator('.why').innerText());
         assert.ok(why.length > 60 && bare(right ? said.because : said.why[i]).startsWith(why), `the lesson does not say: ${why}`);
         // the current: off until one switches it on
-        const live = async () => [await wire.innerText(), await page.locator('.inside .push path').count(), await page.locator('.inside .runs').count(), await page.locator('.tells').isVisible()];
-        assert.deepEqual(await live(), ['Switch it on', 0, 0, false]);
+        const live = async () => [await wire.innerText(), await page.locator('.inside .push path').count(), await page.locator('.inside .runs').count(), await page.locator('.tells').isVisible(), await circuit(page, '.inside')];
+        assert.deepEqual(await live(), ['Switch it on', 0, 0, false, 'open']);
+        assert.equal(await wire.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(255, 220, 94)', 'it is the thing to press here');
         await wire.click();
-        assert.deepEqual(await live(), ['Switch it off', 1, 3, true]);
+        assert.deepEqual(await live(), ['Switch it off', 1, 3, true, 'closed']);
+        assert.equal(await page.locator('#heard').textContent(), await page.locator('.tells').textContent());
         const tells = bare(await page.locator('.tells').innerText());
         assert.ok(tells.length > 60 && bare(said.because).includes(tells), `the lesson does not say: ${tells}`);
-        if (n % 2) { await wire.click(); assert.deepEqual(await live(), ['Switch it on', 0, 0, false]); }
+        if (n % 2) { await wire.click(); assert.deepEqual(await live(), ['Switch it on', 0, 0, false, 'open']); }
       }
     });
 
@@ -1149,11 +1198,11 @@ const theSides = () => {
       const choices = page.locator('.again .choices button'), pushed = () => page.locator('.again .push path').count(), said = await asked('It hangs straight down again');
       assert.equal(await page.locator('.again').isVisible(), false, 'not before the test was taken');
       await page.locator('.answers button').first().click();
-      assert.deepEqual([await choices.allInnerTexts(), await pushed(), await page.locator('.says-why').innerText()], [said.options, 1, '']);
+      assert.deepEqual([await choices.allInnerTexts(), await pushed(), await circuit(page, '.again'), await page.locator('.says-why').innerText()], [said.options, 1, 'closed', '']);
       for (const i of [1, 2, 0, 1]) {
         await choices.nth(i).click();
         assert.deepEqual(await choices.evaluateAll((all) => all.map((one) => [one.getAttribute('aria-pressed'), one.dataset.is])), said.options.map((_, k) => [`${k === i}`, k !== i ? '' : i === said.answer ? 'right' : 'wrong']));
-        assert.equal(await pushed(), 0, 'without a current nothing pushes it');
+        assert.deepEqual([await pushed(), await circuit(page, '.again')], [0, 'open'], 'without a current nothing pushes it');
         const why = await page.locator('.says-why').innerText(), lesson = bare(`${said.why[i] ?? ''} ${said.because}`);
         assert.ok(why.length > 40 && why.split(/(?<=[.?]) /).every((one) => lesson.includes(bare(one))), `the lesson does not say: ${why}`);
       }
@@ -1168,7 +1217,17 @@ const theSides = () => {
         assert.ok(Math.abs((b - a) / line - (over(n) - under(n)) / 50) < .002, `the two sums stand ${b - a} apart on the line at ${n}`);
         assert.equal(await page.locator('.cut').innerText(), n < 3072 ? 'Cut every slice in two' : 'Start again');
         assert.equal(await page.locator('.newton > p').isVisible(), n === 3072);
+        if (n === 3072) { // the limit is no way back: it stays as fine as it is, and says what does not change
+          await page.locator('.formula').getByRole('button', { name: 'The limit as n goes to infinity' }).click();
+          assert.deepEqual([await page.locator('.many').innerText(), await sums(page), await page.locator('.note').innerText(), await page.locator('.newton > p').isVisible()], ['3,072 slices', ['71.96', '72.04'], 'However thin you cut, 72 stays inside.', true]);
+          for (const name of ['f of x i', 'Delta x']) { // a slice of these is thinner than a hair, and one sees it all the same
+            await page.locator('.formula').getByRole('button', { name, exact: true }).click();
+            const wide = await page.locator('.lit path').first().evaluate((el) => el.getBoundingClientRect().width);
+            assert.ok(wide > 4 && wide < 9, `${name} lights up ${wide} wide`);
+          }
+        }
         await page.locator('.cut').click();
+        assert.equal(await page.locator('#heard').textContent(), n < 3072 ? `${(n * 2).toLocaleString('en-US')} slices: ${put(under(n * 2))} and ${put(over(n * 2))}.` : '6 slices: 55 and 91.');
       }
       assert.deepEqual([await page.locator('.many').innerText(), await sums(page), await page.locator('.newton > p').isVisible()], ['6 slices', ['55', '91'], false]);
     });
@@ -1196,6 +1255,69 @@ const theSides = () => {
       assert.deepEqual(await page.locator('.formula button[aria-pressed=true]').count(), 0);
     });
   }
+
+  check('on a phone the page of the book is a window of whole lines, with a bar that shows there is more; on a computer it is all there', { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
+    const window = () => page.evaluate(() => {
+      const pane = document.querySelector('.passage'), box = pane.getBoundingClientRect(), bar = document.querySelector('.far'), thumb = getComputedStyle(bar, '::before'), range = document.createRange(); range.selectNodeContents(pane);
+      const cut = [...range.getClientRects()].filter(({ top, bottom, height }) => { const seen = Math.min(bottom, box.bottom) - Math.max(top, box.top); return height < 30 && seen > 4 && seen < height - 4; }).length;
+      return { cut, bar: bar.checkVisibility(), tab: pane.tabIndex, thumb: bar.checkVisibility() ? [parseFloat(thumb.top) / bar.clientHeight - pane.scrollTop / pane.scrollHeight, parseFloat(thumb.height) / bar.clientHeight - pane.clientHeight / pane.scrollHeight].every((off) => Math.abs(off) < .02) : null };
+    });
+    for (const width of [390, 360, 320, 430, 700]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [i, [stop]] of PLACES.entries()) {
+        await page.locator('.passage [data-stop]').nth(i).evaluate((line) => line.click());
+        await page.evaluate(frame);
+        assert.deepEqual(await window(), { cut: 0, bar: true, tab: 0, thumb: true }, `at ${width}, at “${stop}”`);
+        assert.ok((await whereIs(page)).begins);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(frame);
+    assert.deepEqual(await window(), { cut: 0, bar: false, tab: -1, thumb: null });
+  });
+
+  check('on a phone the name of the place is a caption and does not look like something to press', { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
+    await toView(page, '.drawing');
+    assert.deepEqual(await page.locator('.stops b:visible').evaluateAll((all) => all.map((one) => [getComputedStyle(one).boxShadow, getComputedStyle(one.parentElement).cursor])), [['none', 'auto']]);
+    await page.locator('.stops button:visible').tap();
+    assert.ok(await page.locator('.plate-pull').isVisible(), 'a tap on it takes the hint away, and nothing was pulled');
+    await page.locator('.drawing input').press('ArrowRight');
+    assert.ok(!await page.locator('.plate-pull').isVisible());
+  });
+
+  check('an opened source lies on nothing that one can press', { reducedMotion: 'reduce' }, async (page) => {
+    await page.locator('.drawing input').press('End');
+    await page.locator('.out .num').click();
+    for (const width of [1001, 1024, 1100, 1180, 1240, 1280, 1300, 1301, 1366, 1440, 1866]) {
+      await page.setViewportSize({ width, height: 800 });
+      const [right, left] = await page.evaluate(() => [document.querySelector('.out .leaf').getBoundingClientRect().right, document.querySelector('.drawing .cue').getBoundingClientRect().left]);
+      assert.ok(left - right >= 6, `at ${width} the source ends at ${right}, and “Start the lesson” begins at ${left}`);
+    }
+  });
+
+  check('with letters half as large again the words of the pages still fit', { reducedMotion: 'reduce' }, async (page) => {
+    await page.evaluate(() => { for (const [el, px] of [...document.querySelectorAll('.sides *')].filter((el) => !el.closest('svg')).map((el) => [el, parseFloat(getComputedStyle(el).fontSize)])) el.style.fontSize = `${px * 1.5}px`; });
+    await page.locator('.drawing input').press('End');
+    await page.locator('.answers button').nth(1).click();
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    for (const width of [1024, 1280, 1866]) {
+      await page.setViewportSize({ width, height: 860 });
+      assert.deepEqual([await page.evaluate(misfits), await page.evaluate(() => document.documentElement.scrollWidth)], [[], width], `closed at ${width}`);
+    }
+    await page.locator('.opens').click();
+    for (let n = 6; n < 3072; n *= 2) await page.locator('.cut').click();
+    for (const piece of ['area', 'tall']) for (const width of [1024, 1280, 1866]) {
+      await page.locator(`[data-piece=${piece}]`).evaluate((el) => { el.click(); scrollTo({ top: 0, behavior: 'instant' }); });
+      await page.setViewportSize({ width, height: 860 });
+      assert.deepEqual([await page.evaluate(misfits), await page.evaluate(() => document.documentElement.scrollWidth)], [[], width], `opened at ${width}`);
+    }
+  });
+
+  it('the page does not give away what the lesson beside it asks first', async () => {
+    const { lesson } = await wordsOf('cell'), first = (function find(one) { if (one?.options) return one; for (const inner of Object.values(one && typeof one === 'object' ? one : {})) { const found = find(inner); if (found) return found; } })(lesson);
+    assert.equal(first.options[first.answer], 'About an hour');
+    assert.doesNotMatch(html.slice(html.indexOf('class="spread"'), html.indexOf('class="test"')).replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' '), /hour|minute/i);
+  });
 
   check('a finger that goes up or down over the drawing scrolls the page, also from the protein, and one that pulls aslant pulls', { ...PHONE, reducedMotion: 'reduce' }, async (page) => {
     const touch = await finger(page), swipe = async (what, by, across = 0) => {
@@ -1254,13 +1376,13 @@ const theSides = () => {
   });
 
   check('the drawings fill their places in every window, however one came there', { reducedMotion: 'reduce' }, async (page) => {
-    for (const [width, height] of [[390, 844], [844, 390], [390, 844], [1280, 800], [768, 1024], [1024, 768], [1920, 1080], [320, 640], [2560, 1300]]) {
+    for (const [width, height] of [[390, 844], [844, 390], [390, 844], [1280, 800], [768, 1024], [1024, 768], [1920, 1080], [320, 640], [2560, 1300], [1024, 1366], [1001, 1366], [1001, 700], [1112, 834], [1280, 1024], [1366, 1024], [1440, 1000]]) {
       await page.setViewportSize({ width, height });
       await toView(page, '.graph > svg');
       await page.evaluate(frame);
       const { graph, drawing, view, x, wide } = await page.evaluate(() => { const at = (what) => { const { left, right, width, height } = document.querySelector(what).getBoundingClientRect(); return { left, right, width, height }; }, { width, height } = document.querySelector('.drawing > svg').viewBox.baseVal, grip = document.querySelector('.grip > rect').getBoundingClientRect(); return { graph: at('.graph .low'), drawing: at('.drawing'), view: width / height, x: grip.x, wide: grip.width }; }), where = `at ${width} by ${height}`;
       assert.ok(graph.width > 190 && graph.height > 100 && graph.left > 0 && graph.right < width, `the graph is ${graph.width} by ${graph.height} ${where}`);
-      assert.ok(Math.abs(view - drawing.width / drawing.height) < .02 || drawing.height / drawing.width > .7, `there is a blank beside the cell ${where}`);
+      assert.ok(Math.abs(view - drawing.width / drawing.height) < .02, `there is a blank beside the cell ${where}`);
       assert.ok(wide > 33 && x > drawing.left && x + wide < drawing.right, `the handle is ${wide} wide ${where}`);
     }
   });
@@ -1270,7 +1392,7 @@ const theSides = () => {
     await page.locator('.opens').click();
     for (const width of [1001, 1280, 1440, 1866, 2560]) {
       await page.setViewportSize({ width, height: 860 });
-      const at = await page.evaluate(() => { const edge = (what, side) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(what)); return Math.round(range.getBoundingClientRect()[side]); }, box = (what, side) => Math.round(document.querySelector(what).getBoundingClientRect()[side]); return { left: [edge('.passage', 'left'), box('.leaflet', 'left'), box('.definite .page', 'left'), box('.again', 'left'), edge('#what-t', 'left')], right: [box('.leaflet', 'right'), box('.definite', 'right'), box('.again', 'right'), box('.lesson', 'right')], pages: [box('.spread .page', 'right'), box('.definite .page', 'right')], formula: [box('.formula', 'left') - edge('.definite .column h3', 'left'), Math.min(0, box('.definite .column', 'right') - box('.formula', 'right'))] }; });
+      const at = await page.evaluate(() => { const edge = (what, side) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(what)); return Math.round(range.getBoundingClientRect()[side]); }, box = (what, side) => Math.round(document.querySelector(what).getBoundingClientRect()[side]); return { left: [edge('.passage', 'left'), box('.leaflet', 'left'), box('.definite .page', 'left'), box('.again', 'left'), edge('#what-t', 'left')], right: [box('.leaflet', 'right'), box('.definite', 'right'), box('.again', 'right'), box('.lesson', 'right')], pages: [box('.spread .page', 'right'), box('.definite .page', 'right')], formula: [box('.formula', 'left') - edge('.definite .title', 'left'), Math.min(0, box('.definite .column', 'right') - box('.formula', 'right'))] }; });
       for (const [line, all] of Object.entries(at)) assert.ok(Math.max(...all) - Math.min(...all) <= 2, `${line} at ${width}: ${all}`);
     }
   });
@@ -1287,7 +1409,18 @@ const theSides = () => {
       await page.setViewportSize({ width, height: 800 });
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await page.evaluate(frame);
-      assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], `at ${width}`);
+      for (const piece of ['area', 'sum', 'tall', 'wide', 'cut']) { // what each piece says is longer or shorter
+        await page.locator(`[data-piece=${piece}]`).evaluate((el) => { el.click(); scrollTo({ top: 0, behavior: 'instant' }); });
+        assert.deepEqual([await page.evaluate(() => document.documentElement.scrollWidth), await page.evaluate(misfits)], [width, []], `at ${width} with “${piece}” pressed`);
+        const { small, over, apart } = await page.evaluate(() => {
+          const svg = document.querySelector('.graph > svg'), { a } = svg.getScreenCTM(), corner = (what) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(what)); return [...range.getClientRects()].map(({ right, bottom }) => new DOMPoint(right, bottom).matrixTransform(svg.getScreenCTM().inverse())); }, edge = (what, side, of) => { const range = document.createRange(); range.selectNodeContents(document.querySelector(what)); return of(...[...range.getClientRects()].map((line) => line[side])); };
+          const curve = (x) => 420 - ((x - 8) / 700 * 6) ** 2 / 36 * 380;
+          return { small: [...svg.querySelectorAll('text')].filter((one) => parseFloat(getComputedStyle(one).fontSize) * a < 12.95).map((one) => `${one.textContent} ${parseFloat(getComputedStyle(one).fontSize) * a}`), over: [...corner('.note'), ...corner('.newton > p')].filter(({ x, y }) => y > 0 && y < 420 && y > curve(Math.max(8, x)) - 4).length, apart: edge('.newton > p', 'top', Math.min) - edge('.note', 'bottom', Math.max) };
+        });
+        assert.deepEqual([small, over], [[], 0], `at ${width} with “${piece}” pressed: letters in the graph that are too small, and words that reach the curve`);
+        assert.ok(apart > 0, `at ${width} with “${piece}” pressed Newton’s line begins ${-apart} over the end of the note`);
+      }
+      if (width > 700) assert.deepEqual(await page.locator('.stops b').evaluateAll((all) => all.filter((one) => one.getClientRects().length > 1 || one.offsetHeight > 30).map((one) => one.textContent)), [], `names in two lines at ${width}`);
       const num = page.locator('.newton .num'); // Newton’s picture lies on the page of the book, or under its number
       await num.click();
       const { left, right, wide } = await page.locator('.newton figure').evaluate((el) => ({ ...el.getBoundingClientRect().toJSON(), wide: document.documentElement.scrollWidth }));
@@ -1307,8 +1440,9 @@ const theSides = () => {
     const of = (...roles) => heard.filter(([role]) => roles.includes(role)).map(([, name]) => name);
     assert.deepEqual(of('region'), ['How does a protein get out of a cell?', 'Physics test', 'How much is under the curve?', 'The wire, once more']);
     assert.deepEqual(of('slider'), ['Pull the protein along its way out']);
+    assert.ok(of('group').includes('The Endomembrane System and Proteins'), `${of('group')}`);
     assert.equal(of('image', 'img').length, 4, `drawings with a name: ${of('image', 'img')}`);
-    assert.deepEqual(of('button').filter((name) => /^(Source|Delta|f of|The (integral|limit|sum)|Switch|Cut)/.test(name)), ['Source 7', 'Switch it on', 'The integral of f of x, from a to b', 'The limit as n goes to infinity', 'The sum over all slices', 'f of x i', 'Delta x', 'Cut every slice in two']);
+    assert.deepEqual(of('button').filter((name) => /^(Source|Delta|f of|The (integral|limit|sum)|Switch|Cut)/.test(name)), ['Source 1', 'Switch it on', 'The integral of f of x, from a to b', 'The limit as n goes to infinity', 'The sum over all slices', 'f of x i', 'Delta x', 'Cut every slice in two']);
   });
 
   it('each passage names its book, its chapter and its licence, and the foot leaves them out of the site’s own', () => {
@@ -1376,7 +1510,22 @@ const wholePage = () => {
       const all = await page.locator(`${row} :is([aria-pressed], [aria-selected]):visible`).evaluateAll((buttons) => buttons.map((one) => ({ words: one.innerText, chosen: one.matches('[aria-pressed=true], [aria-selected=true]'), underlined: getComputedStyle(one).textDecorationLine === 'underline' })));
       assert.deepEqual([all.filter(({ chosen }) => chosen).length, all.filter(({ chosen, underlined }) => chosen !== underlined)], [1, []], row);
     }
-    assert.deepEqual(await page.locator('.fig').evaluateAll((drawings) => [...new Set(drawings.map((one) => getComputedStyle(one).backgroundColor))]), ['rgb(255, 255, 255)']);
+    // and in the pages above them: the place on the way with its sentence, the answers, and the piece of the formula, which has no words to underline
+    await page.locator('.drawing input').press('End');
+    await page.locator('.answers button').first().click();
+    await page.locator('.again .choices button').nth(1).click();
+    await page.locator('[data-piece=tall]').click();
+    for (const [of, chosen] of [['.stops b', '[aria-current=step] b'], ['.passage [data-stop]', '.lit'], ['.answers button', '[aria-pressed=true]'], ['.again .choices button', '[aria-pressed=true]']]) assert.deepEqual(await page.locator(of).evaluateAll((all, chosen) => [all.filter((one) => one.matches(chosen)).length, all.filter((one) => one.matches(chosen) !== (getComputedStyle(one).textDecorationLine === 'underline')).map((one) => one.textContent)], chosen), [1, []], of);
+    assert.deepEqual(await page.locator('.formula button').evaluateAll((all) => all.filter((one) => getComputedStyle(one).backgroundColor === 'rgb(255, 220, 94)').map((one) => one.dataset.piece)), ['tall']);
+    assert.deepEqual(await page.locator('.fig, .drawing > svg, .printed, .alive, .graph > svg').evaluateAll((drawings) => [...new Set(drawings.map((one) => `${getComputedStyle(one).backgroundColor}, ${getComputedStyle(one).forcedColorAdjust}`))]), ['rgb(255, 255, 255), none']);
+  });
+
+  check('on a phone no link of the foot stands alone on a row', PHONE, async (page) => {
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const rows = await page.locator('.foot nav a').evaluateAll((all) => { const rows = {}; for (const one of all) { const { top } = one.getBoundingClientRect(); rows[Math.round(top)] = (rows[Math.round(top)] ?? 0) + 1; } return Object.values(rows); });
+      assert.ok(Math.min(...rows) > 1, `at ${width} the rows have ${rows}`);
+    }
   });
 
   check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {

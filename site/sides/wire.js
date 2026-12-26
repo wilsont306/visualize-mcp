@@ -21,17 +21,24 @@ export function rig(svg, tone) {
   const battery = g({}, line(part(-.02, 1.02), INK, 47), line(part(0, 1), c.cell[1], 43.5), line(part(.68, 1), c.cell[0], 43.5), line(part(1.02, 1.07), INK, 19), line(part(1.02, 1.055), c.wire, 15), line(part(0, 1), '#fff', 9), line(part(0, 1), INK, 47, 'butt'));
   battery.lastChild.setAttribute('opacity', 0); battery.children[5].setAttribute('opacity', .28); battery.children[5].setAttribute('transform', 'translate(-7 -11)');
   const sign = (t, a) => el('text', { x: n1(mix(x0, x1, a)), y: n1(mix(y0, y1, a) + 9), class: 'sign', 'text-anchor': 'middle' }, t); battery.append(sign('−', .14), sign('+', .84)); if (print) battery.classList.add('dark');
-  const back = g({}), bar = g({}), front = g({}), push = g({ class: 'push' }), lever = g({}); svg.replaceChildren(shadow, back, under, bar, over, front, battery, lever, push);
+  const back = g({}), bar = g({}), front = g({}), push = g({ class: 'push' }), lever = g({ class: 'lever' }); svg.replaceChildren(shadow, back, under, bar, over, front, battery, lever, push);
   const arrow = (a, b, at) => { const [ax, ay] = a, [bx, by] = b, l = Math.hypot(bx - ax, by - ay), [u, v] = [(bx - ax) / l, (by - ay) / l], [x, y] = [mix(ax, bx, at), mix(ay, by, at)], q = (f, s) => `${n1(x + u * f - v * s)} ${n1(y + v * f + u * s)}`; return el('path', { d: `M${q(11, 0)}L${q(-8, 9)}L${q(-8, -9)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.5, 'stroke-linejoin': 'round', class: 'runs' }); };
+  // A switch in the wire, under the minus of the battery: a small board with two contacts, and a blade that stands off one of them until one switches it on. On the test paper the battery is simply connected.
+  function breaker([ax, ay], [bx, by]) {
+    const l = Math.hypot(bx - ax, by - ay), [ux, uy] = [(bx - ax) / l, (by - ay) / l], at = (far, side = 0) => [n1(ax + ux * far - uy * side), n1(ay + uy * far + ux * side)], line = (from, to, stroke, w) => el('path', { d: `M${from.join(' ')}L${to.join(' ')}`, fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round' });
+    const top = at(24), foot = at(64), tip = on ? at(20) : at(64 - 44 * Math.cos(.75), 44 * Math.sin(.75)), dot = ([cx, cy]) => el('circle', { cx, cy, r: 5.5, fill: c.wire, stroke: INK, 'stroke-width': 1.5 }), blade = line(foot, tip, '#c9d2e4', 6); blade.setAttribute('class', 'blade');
+    return [line(at(19), at(69), INK, 25), line(at(19), at(69), '#fff', 22), dot(top), line(foot, tip, INK, 9), blade, dot(foot)];
+  }
   let turn = 0, on = false;
   function put(angle, live = on) {
     turn = angle; on = live; const x = -4 + LONG * Math.sin(angle), y = TOP + 8 + LONG * Math.cos(angle), a = P(-4, TOP + 16, near), b = P(x, y, near), c1 = P(x, y, far), d = P(-4, TOP + 16, far), l = (...p) => `M${p.map((q) => q.join(' ')).join('L')}`;
     back.replaceChildren(...wire(l(c1, d))); bar.replaceChildren(...wire(l(b, c1), 8)); front.replaceChildren(...wire(l(a, b)));
+    if (!print) lever.replaceChildren(...breaker(a, b));
     if (on) { back.append(arrow(d, c1, .42)); bar.append(arrow(c1, b, .5)); front.append(arrow(b, a, .45)); }
     push.replaceChildren(); if (on && Math.abs(angle) > .3) { const [px, py] = P(x, y, (near + far) / 2); push.append(el('path', { d: `M${n1(px + 22)} ${n1(py - 7)}h34v-10l22 17l-22 17v-10h-34z`, fill: '#86cbbd', stroke: INK, 'stroke-width': 1.6, 'stroke-linejoin': 'round' })); }
   }
-  put(0, false); const OUT = .56; let stop = () => {};
-  return { put, set(live) { stop(); const from = turn, to = live ? OUT : 0; on = live; stop = play(1500, (t) => put(t >= 1 ? to : to + (from - to) * Math.exp(-4.2 * t) * Math.cos(t * 13) * (1 - smooth(t, .7, 1)), live)); }, get on() { return on; }, OUT };
+  put(0, false); const OUT = .56, told = () => { if (!print) svg.setAttribute('aria-label', `The same wire, magnet and battery, in colour. The switch is ${on ? 'closed, and the wire is pushed out to one side' : 'open, and the wire hangs straight down'}.`); }; let stop = () => {};
+  return { put(...how) { put(...how); told(); }, set(live) { stop(); const from = turn, to = live ? OUT : 0; on = live; told(); stop = play(1500, (t) => put(t >= 1 ? to : to + (from - to) * Math.exp(-4.2 * t) * Math.cos(t * 13) * (1 - smooth(t, .7, 1)), live)); }, get on() { return on; }, OUT };
 }
 
 /* ---- What the lesson says to each answer: first what is right about it, then what it misses ---- */
@@ -54,12 +61,13 @@ export function paper(root, later) {
   function give(i) {
     const { well } = SAYS[i]; for (const [k, b] of answers.entries()) b.setAttribute('aria-pressed', k === i);
     const red = answers[i].querySelector('.pen path'); for (const b of answers) b.querySelector('.pen path').setAttribute('d', ''); red.setAttribute('d', well ? pen.yes : pen.no); mark.textContent = well ? '1' : '0';
-    if (!calm.matches) red.animate({ strokeDashoffset: [1, 0] }, { duration: 420, delay: 260, fill: 'backwards', easing: 'ease-out' }); heard.textContent = well ? 'Right. 1 of 1.' : 'Wrong. 0 of 1.';
-    leaf.classList.add('graded'); opens.hidden = open; if (open) { live.set(false); on.textContent = 'Switch it on'; root.classList.remove('tried'); back.animate(calm.matches ? {} : { opacity: [.2, 1] }, { duration: 320 }); } fill(i); later(i, answers[i].querySelector('span').textContent, well);
+    if (!calm.matches) red.animate({ strokeDashoffset: [1, 0] }, { duration: 420, delay: 260, fill: 'backwards', easing: 'ease-out' });
+    opens.hidden = open; if (open) { live.set(false); on.textContent = 'Switch it on'; root.classList.remove('tried'); back.animate(calm.matches ? {} : { opacity: [.2, 1] }, { duration: 320 }); } fill(i);
+    heard.textContent = [`${said.textContent}.`, well ? 'Right. 1 of 1.' : 'Wrong. 0 of 1.', ...(open ? [back.querySelector('.why').textContent] : [])].join(' '); later(i, answers[i].querySelector('span').textContent, well);
   }
   for (const [i, b] of answers.entries()) b.addEventListener('click', () => give(i));
   opens.addEventListener('click', () => { open = true; opens.hidden = true; back.inert = false; void back.offsetWidth; leaf.classList.add('open'); on.focus({ preventScroll: true }); if (matchMedia('(max-width: 1000px)').matches) scrollTo({ top: leaf.getBoundingClientRect().top + scrollY + back.offsetTop - 170, behavior: calm.matches ? 'instant' : 'smooth' }); });   // on a narrow window it unfolds downward: the cross stays in sight over it
-  on.addEventListener('click', () => { live.set(!live.on); on.textContent = live.on ? 'Switch it off' : 'Switch it on'; root.classList.toggle('tried', live.on); });
+  on.addEventListener('click', () => { live.set(!live.on); on.textContent = live.on ? 'Switch it off' : 'Switch it on'; root.classList.toggle('tried', live.on); heard.textContent = live.on ? root.querySelector('.tells').textContent : 'The wire hangs straight down again.'; });
 }
 
 export function again(root) {

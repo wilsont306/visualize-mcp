@@ -31,16 +31,18 @@ export function slices(root) {
     const s = mix(sum(m), sum(m * 2), t), h = mix(sum(m, true), sum(m * 2, true), t), going = t > 0 && t < 1, say = (v) => (going ? v.toFixed(2) : digits(v));
     a.setAttribute('transform', `translate(${n1(on(s))} ${LINE})`); b.setAttribute('transform', `translate(${n1(on(h))} ${LINE})`); a.children[1].textContent = say(s); b.children[1].textContent = say(h); between.setAttribute('d', `M${n1(on(s))} ${LINE}H${n1(Math.max(on(h), on(s) + 1))}`); far = h; ends();
   }
+  const heard = document.querySelector('#heard'), tell = () => { heard.textContent = `${count(n)} slices: ${digits(sum(n))} and ${digits(sum(n, true))}.`; };   // for who does not see the two sums move
   const say = (...parts) => { note.replaceChildren(...parts); };
   const words = (t) => document.createTextNode(t), strong = (t) => Object.assign(document.createElement('b'), { textContent: t });
   function show() {
-    many.textContent = `${count(n)} slices`; svg.setAttribute('aria-label', `The curve y = x² from 0 to 6. ${count(n)} slices under it add up to ${digits(sum(n))}, ${count(n)} slices that stick out over it to ${digits(sum(n, true))}.`); cut.querySelector('span').textContent = n < LAST ? 'Cut every slice in two' : 'Start again'; root.classList.toggle('met', n === LAST); newton.hidden = n < LAST;
+    many.textContent = `${count(n)} slices`; svg.setAttribute('aria-label', `The curve y = x² from 0 to 6. ${count(n)} slices under it add up to ${digits(sum(n))}, ${count(n)} slices that stick out over it to ${digits(sum(n, true))}.`); cut.querySelector('span').textContent = n < LAST ? 'Cut every slice in two' : 'Start again'; newton.hidden = n < LAST;
+    if (n === LAST) newton.querySelector('img').loading = 'eager';   // so it is there when one asks for it
   }
   function press(which) { for (const p of pieces) p.setAttribute('aria-pressed', p.dataset.piece === which); root.dataset.lit = which ?? ''; under.setAttribute('opacity', which === 'area' ? 1 : 0); }
   function light(which) {
-    press(which); lit.replaceChildren(); const w = 6 / n, i = Math.min(n - 1, Math.round(n * .7)), x = i * w, tall = f(x);
-    if (which === 'tall') { lit.append(el('path', { d: `M${sx(x)} ${sy(tall)}H${sx(x + w)}V${Y}H${sx(x)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.6 }), el('path', { d: `M${sx(x) - 13} ${Y}V${sy(tall)}m-7 0h14m-14 ${Y - sy(tall)}h14`, fill: 'none', stroke: INK, 'stroke-width': 2 })); say(strong(`${digits(tall)} high. `), words('A slice is as tall as the curve is there.')); }
-    if (which === 'wide') { lit.append(el('path', { d: `M${sx(x)} ${sy(tall)}H${sx(x + w)}V${Y}H${sx(x)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.6 }), el('path', { d: `M${sx(x)} ${sy(tall) - 24}H${sx(x + w)}m0 -7v14m${sx(x) - sx(x + w)} -14v14`, fill: 'none', stroke: INK, 'stroke-width': 2 })); say(strong(`${n > 192 ? w.toFixed(3) : digits(w)} wide. `), words('How wide one slice is.')); }
+    press(which); lit.replaceChildren(); const w = 6 / n, i = Math.min(n - 1, Math.round(n * .7)), x = i * w, tall = f(x), right = Math.max(sx(x + w), sx(x) + 5 * svg.viewBox.baseVal.width / (svg.clientWidth || WIDE));   // one of 3,072 would be too thin to see
+    if (which === 'tall') { lit.append(el('path', { d: `M${sx(x)} ${sy(tall)}H${right}V${Y}H${sx(x)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.6 }), el('path', { d: `M${sx(x) - 13} ${Y}V${sy(tall)}m-7 0h14m-14 ${Y - sy(tall)}h14`, fill: 'none', stroke: INK, 'stroke-width': 2 })); say(strong(`${digits(tall)} high. `), words('A slice is as tall as the curve is there.')); }
+    if (which === 'wide') { lit.append(el('path', { d: `M${sx(x)} ${sy(tall)}H${right}V${Y}H${sx(x)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.6 }), el('path', { d: `M${sx(x)} ${sy(tall) - 24}H${right}m0 -7v14m${sx(x) - right} -14v14`, fill: 'none', stroke: INK, 'stroke-width': 2 })); say(strong(`${n > 192 ? w.toFixed(3) : digits(w)} wide. `), words('How wide one slice is.')); }
     if (which === 'area') say(strong('The area itself. '), words('One number, somewhere between the two.'));
     if (which === 'sum') {
       const k = Math.min(n, 48), bars = Array.from({ length: k }, (_, j) => { const p = j * 6 / k; return el('path', { d: `M${n1(sx(p))} ${n1(sy(f(p)))}H${n1(sx(p + 6 / k))}V${Y}H${n1(sx(p))}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': n > 24 ? .5 : 1.6, opacity: 0 }); }); lit.append(...bars);
@@ -48,10 +50,11 @@ export function slices(root) {
     }
   }
   function halve(which = null) {
-    stop(); lit.replaceChildren();   // a quick hand does not have to wait
-    press(which); if (newton.classList.contains('open')) newton.querySelector('.num').click();
-    if (n >= LAST) { n = 6; draw(n, 0); show(); say(words('Blue fits under the curve. Red sticks out over it.')); return; }
-    const m = n; n *= 2; show(); if (n === LAST) say(words('However thin you cut, 72 stays inside.')); else if (which === 'cut') say(strong('Cut, and cut again. '), words('Every slice in two, without end.')); else say(words('Blue fits under the curve. Red sticks out over it.'));
+    stop(); lit.replaceChildren(); press(which);   // a quick hand does not have to wait
+    if (n >= LAST && which === 'cut') { draw(n, 0); say(words('However thin you cut, 72 stays inside.')); return; }   // the limit is no way back to six: only the button starts again
+    if (newton.classList.contains('open')) newton.querySelector('.num').click();
+    if (n >= LAST) { n = 6; draw(n, 0); show(); tell(); say(words('Blue fits under the curve. Red sticks out over it.')); return; }
+    const m = n; n *= 2; show(); tell(); if (n === LAST) say(words('However thin you cut, 72 stays inside.')); else if (which === 'cut') say(strong('Cut, and cut again. '), words('Every slice in two, without end.')); else say(words('Blue fits under the curve. Red sticks out over it.'));
     stop = play(m < 48 ? 620 : 380, (t) => draw(m, smooth(t) || .0001), () => { draw(n, 0); if (n === LAST) press('area'); });
   }
   // Where the graph stands under the formula, the piece one pressed and what lights up for it are in the window together: the page moves no more than that takes.
