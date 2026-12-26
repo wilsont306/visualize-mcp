@@ -925,11 +925,34 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 | Something is left to do | The way there | none |
 | It is a skill of the hands or the body | Practise more | none |
 | Nothing was missed, and it has a short test not taken yet | Test me | Practise more |
+| Something was missed, or it is a practice set; the chat has a way back, and none was taken yet | Come back tomorrow | Practise more |
 | Anything else | Practise more | Test me |
 
 - Beside a main "Test me" its size ("8 questions · about 5 min"). Beside a main "Practise more", after a miss, "On what you
   missed", only where it stands on the buttons' own line (600px and up).
+- After a practice set that was all right the button reads "Come back in 3 days".
 - Must not: show a third button.
+
+### Come back tomorrow
+
+The rules are in `src/page/comeback.js` (the hour, the words, the link, the file) and `src/page/backview.js` (the list).
+
+- The button opens a list at the end of the card, over the foot, built as Ask's list is: eyebrow "Remind me Saturday at
+  4:15 PM"; then a row for each way the chat has, with an icon, its name and in a caption what it needs: "Google Calendar",
+  "Another calendar", "Ask Claude to remind me". The first takes the focus. While it is open the main button is off, with
+  "Pick one" beside it. Esc, Ask and another step close it.
+- The hour is the one it is now, to the quarter, but not before 9 or after 20 o'clock.
+- A chat with one way takes it at the first press. So does Claude's app on a phone, which asks Claude.
+- Once a way was taken, one or two sentences in `--ds-text` stand in the list's place and say what is still to do ("Press
+  Save in the new tab. On the day, press the link in the event."), with "Another way" (compact) under them. Then the foot
+  is as if there were no way back.
+- A link or a file waits for Claude's own question: "Allow it if Claude asks." Where it failed: "It didn’t open. Try it
+  again, or pick another way."
+- After a test it is a second button beside "Teach me", once the answers were looked at.
+- It is not there on a page of its own, nor where the result named no research.
+- What goes in a calendar is private, and its title names no subject.
+- Must not: say that a reminder is set, which the page can't know; offer a way the chat does not have; send anything
+  without a press.
 
 ### A test
 
@@ -948,7 +971,7 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
   thing more ("2 of 2 correct, 1 left open": left open before not sure). A screen reader hears all of it. At the end
   of the row "Teach me", or in a short test the step to go back to ("Step 4"). Topics known come last, without a button.
 - Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does
-  not fit on one line). In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
+  not fit on one line), with "Come back tomorrow" beside it. In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
 - Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
   or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
   the same", which counts it as correct, with "Undo" in its place to take it back; so has a number no further than a

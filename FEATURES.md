@@ -118,6 +118,18 @@ A test shows what you know and what to go over. Claude sets one from the same re
 - Driver: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word"
 - Also: `test/exam.test.js` (`npm test`), what a test must hold to and what is left out of one
 
+## come back tomorrow
+
+A chat forgets the lesson. After a miss, or a set of practice problems, one press has you back another day for 3 new
+questions on what you missed.
+- It opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat
+  can do. The page never says that a reminder is set, as you save it yourself.
+- What stands in the calendar brings Claude back to the same research, so nothing is looked up again.
+- The event is private and its title names no subject. The server keeps nothing new.
+
+- Driver: `page-tests/host-come-back.js`, "its list says the hour and what each way needs"
+- Also: `test/come-back.test.js` (`npm test`), the hour, the words, the link, the file and what `research_plan` gives back
+
 ## tutor
 
 Ask sends a whole question to Claude in one press, in plain words with no JSON. Where you are still reaches Claude
