@@ -293,6 +293,39 @@ test('two answers that are each right by themselves are right together; with a w
   assert.ok(!isAccepted('water, H2O', { ...LEAVES, wrong: [{ answer: 'water, H2O', why: 'Give one.' }] }), 'not where the lesson names it as wrong');
 });
 
+const PRINTS = { topic: 'Recursion in Python', q: 'What does this program print? Type the numbers in the order it prints them, with a space between them.\n```\ndef jump(n):\n    if n < 20:\n        print(n)\n        jump(n * 2)\n        print(n)\n\njump(3)\n```' };
+test('three or more numbers, words or letters in a row are right with spaces, commas, semicolons or arrows between them, and a wrong row has its reason so too', () => {
+  const calls = { ...PRINTS, accept: ['3 6 12 12 6 3'], wrong: [{ answer: '3 6 12', why: 'Three calls still wait.' }] };
+  for (const typed of ['3 6 12 12 6 3', '3, 6, 12, 12, 6, 3', '3,6,12,12,6,3', '3;6;12;12;6;3', '3 → 6 → 12 → 12 → 6 → 3', '3 -> 6 -> 12 -> 12 -> 6 -> 3', 'The output is 3, 6, 12, 12, 6, 3.']) assert.ok(isAccepted(typed, calls), typed);
+  for (const typed of ['3, 6, 12, 12, 6', '3, 6, 12, 12, 3, 6', '3, 6, 12, 24, 12, 6, 3', '3, 6, 121, 2, 6, 3', '3,6 12,12 6,3', '3 > 6 > 12 > 12 > 6 > 3', '[3, 6, 12, 12, 6, 3]', '3, 6, 12', '361212 6 3']) assert.ok(!isAccepted(typed, calls), typed);
+  for (const typed of ['3, 6, 12', '3 → 6 → 12']) assert.equal(reasonFor(typed, calls), 'Three calls still wait.', typed);
+  for (const [q, accept, right, wrong = ''] of [
+    ['In which order are the towns visited?', 'A C B D', 'A, C, B, D|a -> c -> b -> d|A;C;B;D', 'A, B, C, D|A C, B D|A > C > B > D'],
+    ['Name the colours of the flag from the pole on.', 'blue, white, red', 'blue white red|blue → white → red|Blue; white; red.', 'blue white|red white blue|bluewhite red'],
+    ['What are the stages, in order?', 'light reactions → Calvin cycle → glycolysis', 'light reactions, Calvin cycle, glycolysis|the light reactions; the Calvin cycle; glycolysis|light reactions Calvin cycle glycolysis', 'light reactions, glycolysis, Calvin cycle'],
+    ['How do the numbers stand after one pass of the loop, in Python?', '2 1 3', '2, 1, 3', '1, 2, 3'],
+    ['Which ions leave, the first one first?', 'Na⁺, K⁺, Ca²⁺', 'Na+ K+ Ca2+|Na⁺ → K⁺ → Ca²⁺', 'Na+ K+ Ca+'],
+    // Two may be one number with a comma for its point.
+    ['What does it print?', '1 5', '1 5', '1,5|1, 5|1;5'],
+    ['Where is the point? Give its coordinates.', '2, 3, 5', '2,3,5', '2 3 5|2; 3; 5'],
+    ['Where is the point?', '(2, 3, 5)', '(2,3,5)', '2 3 5|(2 3 5)|2, 3, 5'],
+  ]) {
+    for (const typed of right.split('|')) assert.ok(isAccepted(typed, { q, accept: [accept] }), `${typed} for ${accept}`);
+    for (const typed of wrong.split('|')) assert.ok(!isAccepted(typed, { q, accept: [accept] }), `${typed} for ${accept}`);
+  }
+  // What a program needs as it is written: a part of its code.
+  for (const [q, accept, typed, topic = 'Python for beginners'] of [
+    ['What goes in the brackets of range() to get 1, 3, 5, 7 and 9?', '1, 10, 2', '1 10 2'],
+    ['Which numbers print 1, 3, 5, 7 and 9 in `range(___)`?', '1, 10, 2', '1 10 2', 'Loops'],
+    ['Which values do you give range() for them?', '1, 10, 2', '1 10 2'],
+    ['Which fonts are in the rule?', 'Arial, Helvetica, sans-serif', 'Arial Helvetica sans-serif', 'CSS'],
+    ['Which values does margin have?', '10px 20px 30px', '10px, 20px, 30px', 'CSS'],
+    ['What does the type of `add` say?', 'Int -> Int -> Int', 'Int Int Int', 'Types in Haskell'],
+  ]) assert.ok(!isAccepted(typed, { q, topic, accept: [accept] }), `${typed}: ${q}`);
+  // Nor where the lesson names it as wrong.
+  assert.ok(!isAccepted('1,2,3', { topic: 'Python', q: 'What does `print(1, 2, 3)` print?', accept: ['1 2 3'], wrong: [{ answer: '1, 2, 3', why: 'print puts a space there.' }] }));
+});
+
 test('the reason for a likely wrong answer is told however that is typed: on a plain keyboard, or in the singular or plural', () => {
   for (const [typed, q, why] of [
     ...['OH-', 'OH−', 'OH^-', 'oh-', 'HO-', 'HO⁻', 'OH⁻'].map((typed) => [typed, LEAVES, 'It leaves as water.']), ['H+', LEAVES, 'This one joins.'], ['H^+', LEAVES, 'This one joins.'], ['hydroxides', LEAVES, 'A strong base is bad at leaving.'],

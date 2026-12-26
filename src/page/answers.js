@@ -468,14 +468,49 @@ function hasSlip(typed, asked) {
   });
 }
 
-// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it or in the
-// singular or plural, but not where the lesson names it as a wrong one. So is one of them in a few words that say nothing more,
-// and so are two or more of them together. asked: the question, with the lesson's topic.
+// ---- A row of things ----
+// Three or more numbers, words or letters are the same row with spaces, commas, semicolons or arrows between them, one kind
+// all along: "3, 6, 12" for "3 6 12". Not two, where "1,5" may be a decimal, nor what has brackets. (A bare > is no arrow: it
+// may say which is larger.)
+const BETWEEN = [/\s*[,，、]\s*/, /\s*[;；]\s*/, /\s*(?:→|⇒|➔|➜|[-=]{1,2}>)\s*/];
+const ITEM = /^[-+]?[\p{L}\p{N}][\p{L}\p{M}\p{N} .'′%°/+⁺⁻-]*$/u;
+function rowOf(text) {
+  const t = unwrapped(plain(text)).replace(/[\s.,;]+$/, '');
+  const signs = BETWEEN.filter((sign) => sign.test(t));
+  const items = signs.length > 1 ? [] : t.split(signs[0] ?? ' ');
+  return items.length > 2 && items.every((item) => ITEM.test(item)) ? { items, spaced: !signs.length } : null;
+}
+// Nor coordinates, nor what an arrow means more in than "next", nor code: range(1, 10, 2) takes no 1 10 2. So where a question has
+// code in it, or is about code, it has to ask for what comes out or in which order, and for no part of the code itself.
+const NO_ROW = /\b(?:coordinates?|implies|implications?|haskell|type signature)\b/i;
+const COMES_OUT = /\b(?:prints?|printed|outputs?|comes? out|shows?|displays?|returns?|orders?|sequence|numbers|values|lines|visit\w*|runs?|in turn)\b/i;
+const PART_OF_CODE = /\b(?:go(?:es)? (?:in|into|inside|between|here|there)|fill in|complete the|missing|replaces?|pass(?:es)? (?:to|into)|arguments?|parameters?|write (?:(?:the|a|your) )?(?:code|call|statement|query|command|rule)|(?:do|must|can|should|would) (?:you|we) (?!get\b|see\b))\b/i;
+const GAP = /(?<![\p{L}_])_{2,}(?![\p{L}_])|…|\.{3}/u;
+const LENGTHS = new RegExp(SIZE, 'u'); // CSS: "10px 20px 30px"
+function asksRow({ q = '', topic = '' }) {
+  const code = q.match(/```[\s\S]*?```|`[^`]+`/g) ?? [];
+  const words = q.replace(/```[\s\S]*?```|`[^`]+`/g, ' ');
+  if ([topic, words].some((t) => NO_ROW.test(t))) return false;
+  const onCode = [topic, words].some((t) => ON_CODE.test(t)) || code.some((c) => IS_CODE.test(c));
+  return !onCode || (COMES_OUT.test(words) && !PART_OF_CODE.test(words) && !GAP.test(q));
+}
+function sameRow(typed, accepted, asked) {
+  if (Math.max(typed.length, accepted.length) > LONGEST || LENGTHS.test(accepted) || !asksRow(asked)) return false;
+  const [t, a] = [typed, accepted].map(rowOf);
+  if (!t || !a || (t.spaced && a.spaced)) return false;
+  // Typed with spaces alone, an item of two words is two.
+  const due = t.spaced ? a.items.flatMap((item) => item.split(' ')) : a.items;
+  return t.items.length === due.length && t.items.every((item, k) => sameTyped(item, due[k]));
+}
+
+// A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, in the
+// singular or plural or with other signs between its items, but not where the lesson names it as a wrong one. So is one of them
+// in a few words that say nothing more, and so are two or more of them together. asked: the question, with the lesson's topic.
 export function isAccepted(typed, asked) {
   const { accept, wrong = [], q = '' } = asked;
   const inWords = asksWords(asked);
   const isWrong = (t) => wrong.some((w) => sameText(t, w.answer));
-  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || (inWords && sameButPlural(t, a, q))));
+  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || (inWords && sameButPlural(t, a, q)) || sameRow(t, a, asked)));
   return isRight(typed) || isInWords(String(typed), q, isRight, isWrong) || (!isWrong(typed) && areEach(String(typed), (t) => isRight(t) && !isWrong(t)));
 }
 // "water, H2O", "H2O/water" and "water = H2O", where each is right by itself. At least one has to be a word, and none may be there
@@ -490,7 +525,7 @@ function areEach(typed, isRight) {
 // What the page says of a typed answer that isn't right: the reason the lesson gives for it, however it was typed, or that it has
 // a slip. '' where there is nothing to say.
 export function reasonFor(typed, asked) {
-  const found = [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : [])].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
+  const found = [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : []), (t, a) => sameRow(t, a, asked)].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
   return found?.why ?? (hasSlip(typed, asked) ? 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?' : '');
 }
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
