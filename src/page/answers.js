@@ -411,17 +411,25 @@ export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = 
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
   return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
 }
+// Whether a question asks for a share. What it asks for is named first after the question word: "The chance is 0.3 a day. What is
+// the expected number of days?" asks for no chance. Without a question word, all of it is taken for what it asks.
+const ASKS = /\b(?:what|which|how|find|give|calculate|work out)\b/i;
+const SHARE = /\b(?:probabilit|chance|likel|risk|share|proportion|fraction|per ?cent)(?!\w* ratio)|\bP\(/i;
+const OTHER = /\b(?:ratio|relative|odds|expect\w*|average|mean|number|many|much|long|often|times)\b/i;
+function asksShare(q) {
+  const asked = q.split(/[.?!](?=\s|$)/).filter((s) => ASKS.test(s)).map((s) => s.slice(s.search(ASKS)));
+  return (asked.length ? asked : [q]).some((s) => SHARE.test(s) && !OTHER.test(s.slice(0, s.search(SHARE))));
+}
 // A share has two forms, and one is often typed where the other is asked: 0.442 for 44.2 %, or 44 for a chance of 0.44. Read
 // that way the answer is right, and this is what to say of it: "0.442 is 44.2 %". Empty where that is no way to read it. So it
 // is where the two could be mixed up: an answer below 1 %, a number the question gives ("Write 0.44 as a percentage"), or
 // one that the lesson names among its wrong answers. And a number a hundred times too large is a form of the right one only
-// where the question is about a share: elsewhere a decimal point is in the wrong place.
-const SHARE = /\b(?:probabilit|chance|likel|risk|share|proportion|fraction|per ?cent)|\bP\(/i;
+// where the question asks for a share: elsewhere a decimal point is in the wrong place.
 export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [] }) {
   const due = unit ? unitOf(unit) : askedIn(q);
   const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
   const [size, own] = [Math.abs(given), Math.abs(answer)];
-  if (PERCENT.test(typed) || (percent ? own < 1 || size >= 1 : unit || due !== null || !SHARE.test(q) || own < 0.01 || own >= 1 || size < 1)) return '';
+  if (PERCENT.test(typed) || (percent ? own < 1 || size >= 1 : unit || due !== null || !asksShare(q) || own < 0.01 || own >= 1 || size < 1)) return '';
   const times = percent ? 100 : 0.01;
   if (!isNear(given * times, answer, tolerance)) return '';
   if (wrong.some((w) => isNear(given, w.answer, tolerance / times))) return '';
