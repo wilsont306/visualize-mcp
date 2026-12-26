@@ -126,11 +126,12 @@ export function checkBrief(brief) {
     return true;
   };
 
-  if (!fields('brief', brief, ['topic', 'kind', 'summary', 'sources', 'facts', 'misconceptions', 'corrections', 'examples', 'steps', 'references', 'safety', 'prerequisites', 'minutes'])) return problems;
+  if (!fields('brief', brief, ['topic', 'kind', 'summary', 'sources', 'facts', 'misconceptions', 'corrections', 'examples', 'steps', 'references', 'safety', 'prerequisites', 'minutes', 'exam'])) return problems;
   text('topic', brief.topic, L.short);
   if (!KINDS.includes(brief.kind)) bad('kind', `must be one of ${KINDS.join(', ')}`);
   text('summary', brief.summary);
   if (brief.minutes !== undefined && !(Number.isInteger(brief.minutes) && brief.minutes >= 1)) bad('minutes', 'must be a whole number from 1');
+  if (brief.exam !== undefined && typeof brief.exam !== 'boolean') bad('exam', 'must be true or false');
 
   const ids = new Set();
   const own = new Set(); // the ids of the student's own material

@@ -48,9 +48,9 @@ const FIRST_WORDS = /Before you search, write the student one or two sentences: 
 
 test('the instructions ask for a word to the student before the search, right after the order of the tools', () => {
   const [first] = INSTRUCTIONS.split('\n');
-  const [order, next] = first.split('save_research, then teach. ');
+  const [order, next] = first.split('save_research, then teach, or exam for a test. ');
   assert.match(order, /research_plan, then your own web search, then $/);
-  assert.match(next, new RegExp(`^${FIRST_WORDS.source} If they only want a quick answer, give it and offer a lesson\\.$`));
+  assert.equal(next, 'Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson (or a test) is coming in a few minutes. If they only want a quick answer, give it and offer a lesson.');
   assert.ok(INSTRUCTIONS.length < 2048, `${INSTRUCTIONS.length} characters: some clients cut longer instructions there`);
 });
 
@@ -198,7 +198,7 @@ test('the tools say a video is optional and safety advice is not, in the words o
 });
 
 // The example's research with every field it can have, and the same led by a page of the student's own notes.
-const USUAL = { ...copy(BALI.research), examples: [{ text: 'Land it 8 times out of 10.', source: 2 }] };
+const USUAL = { ...copy(BALI.research), exam: false, examples: [{ text: 'Land it 8 times out of 10.', source: 2 }] };
 const NOTES = copy(USUAL);
 NOTES.sources.unshift({ id: 9, title: 'The rollover', type: 'notes', part: 'page 1', note: 'What the class did.' });
 for (const x of [...NOTES.facts, ...NOTES.steps]) x.sources.push(9);

@@ -318,6 +318,43 @@ test('hidden characters are taken out, and hard sentences are only remarked on',
   assert.doesNotMatch((await send()).text, /hard to follow/, 'the example has none');
 });
 
+test('what their own notes get wrong goes with the test for its results; the reply tells of it, and not what it is', async () => {
+  const { data, text } = await send();
+  assert.deepEqual(data.brief.corrections, LEAF.corrections);
+  for (const id of LEAF.corrections.flatMap((c) => c.sources)) assert.ok(data.brief.sources.some((s) => s.id === id), `source ${id} is there to be named`);
+  assert.match(text, /Tell them now that some lines in what they gave you need changing and that the results will say which\. Until then, don't say which\./);
+  assert.match(text, /mark them all at the end, then say what to change in what they gave you\./);
+  assert.doesNotMatch(text, /heavy oxygen|comes from the/i);
+  // From the web alone there is none, and no word of it.
+  const web = structuredClone(LEAF);
+  delete web.corrections;
+  const plain = await call('exam', { research: (await call('save_research', web)).data.research, ...TEST });
+  assert.equal(plain.refused, false, plain.text);
+  assert.equal('corrections' in plain.data.brief, false);
+  assert.doesNotMatch(plain.text, /need changing|what to change/);
+});
+
+test('saved for a test, the research is answered with what a test needs, and no word on a lesson', async () => {
+  const { text, data } = await call('save_research', { ...LEAF, exam: true });
+  const lines = text.split('\n');
+  assert.equal(lines[1], `Next: call exam with research "${data.research}".`);
+  for (const m of LEAF.misconceptions) assert.ok(lines.includes(`- ${m.text}`), m.text);
+  const at = lines.findIndex((l) => /^Ask about each of these that the test covers, and say it kindly in "because" or "solution"/.test(l));
+  assert.match(lines[at], /Say in the chat only that some lines in what they gave you need changing, and that the results will say which:$/);
+  assert.deepEqual(lines.slice(at + 1, at + 1 + LEAF.corrections.length), LEAF.corrections.map((c) => `- ${c.text}`));
+  assert.doesNotMatch(text, /lesson built|blocks|keyPoints|In minutes|call teach/);
+  assert.match(text, /^Of their notes only this research is kept/m);
+  assert.equal((await call('exam', { research: data.research, ...TEST })).refused, false);
+  assert.equal((await call('save_research', { ...LEAF, exam: 'yes' })).refused, true);
+  const web = (await call('save_research', { ...QUICK.research, exam: true })).text;
+  assert.doesNotMatch(web, /Name the parts|need changing|kept/);
+});
+
+test('the tool says how many questions, what the page does and doesn’t do, and which words to use', () => {
+  const { description } = listed('exam');
+  for (const says of [/as many as they ask for up to 20,/, /without help or pictures\. They can skip, go back and change answers until they hand it in/, /Written answers can't be marked here: ask for the word or number they turn on, and offer one in the chat after it is handed in\./, /Everyday words first, then the course's word, the one its real exam uses/, /What their own notes get wrong .* ask about each that is on the test's topics, and name it in "because" or "solution"/]) assert.match(description, says);
+});
+
 test('the reply says who takes it, what stays out of the chat, and what Teach me asks for', async () => {
   const { text } = await send();
   assert.match(text, /^Test: Photosynthesis \(from research r-[0-9a-f]{24}\): 10 questions on "What goes into/);
@@ -337,8 +374,9 @@ test('the plan for a test asks for less than one for a lesson, and says so by ki
     assert.match(text, /write down meanwhile, without looking, all they remember/);
     assert.match(text, /they make the wrong options/);
     assert.match(text, /the kinds of question, not the questions themselves/);
+    assert.match(text, /with a written answer, find the word or the number it turns on/);
     assert.match(text, /About 4 searches/);
-    assert.match(text, /save_research, .*and then exam\./);
+    assert.match(text, /save_research with "exam": true.*and then exam\./);
     assert.doesNotMatch(text, /find_photos|everyday thing|video|call teach|undefined/);
     assert.equal(/safety advice/.test(text), kind === 'skill');
   }
@@ -358,7 +396,7 @@ test('the plan for a test asks for less than one for a lesson, and says so by ki
 
 test('save_research names the test beside the lesson, and on their own notes when they asked to be quizzed', async () => {
   const { text } = await call('save_research', LEAF);
-  assert.match(text, /^Next: call teach with research "r-[0-9a-f]{24}" and a lesson built from it \(for a test, call exam with it: what follows is for a lesson\)\./m);
+  assert.match(text, /^Next: call teach with research "r-[0-9a-f]{24}" and a lesson built from it \(for a test, call exam with it: of what follows, only the mistakes and what their notes get wrong are for it\)\./m);
   assert.match(text, /If they asked to be quizzed or tested on it, call exam\./);
 });
 

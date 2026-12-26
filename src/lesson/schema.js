@@ -64,6 +64,7 @@ export const briefSchema = z.strictObject({
   safety: some(cited, 0, BRIEF_LIMITS.safety[1]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
   prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
   minutes: whole(1).optional().describe('How long the student has, when they said so'),
+  exam: z.boolean().optional().describe('true for a test (exam), not a lesson'),
 });
 
 // ---- The lesson -------------------------------------------------------------------------------------------------
@@ -158,17 +159,19 @@ export const problemsSchema = problems();
 const onTopic = { topic: text(LIMITS.short).describe('One of "topics", word for word') };
 const reasoned = line.describe('First, before the options: what is right here and why, in everyday words');
 const worked = some(line, 1, LIMITS.solution).describe('First: work it out, a line per step, down to the answer in digits');
+// What a field is said of once, with the first kind that has it.
+const onTopicToo = { topic: bare(onTopic.topic) };
 const examQuestion = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choice'), ...onTopic, q: line, because: reasoned, options: options.describe('Alike in length and form'), answer, why: some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option; null for the right one') }),
-  z.strictObject({ kind: z.literal('order'), ...onTopic, q: line, because: line.describe('Why this is the order'), items: some(text(LIMITS.short), 3, LIMITS.order).describe('In the right order; the page shuffles them') }),
-  z.strictObject({ kind: z.literal('number'), ...onTopic, q: line, solution: worked, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be: at most a tenth of it, or half a step of its last digit; of a year 10. Needed unless the answer is a whole number'), unit: text(LIMITS.short).optional().describe('Shown beside the box; no number and no power of ten in it'), wrong: wrong(z.number()) }),
-  z.strictObject({ kind: z.literal('text'), ...onTopic, q: line, solution: some(line, 1, LIMITS.solution).describe('First: how one gets to it, a line per step'), accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers, in every form you would take: the full name beside the short, perhaps the plural, "in the stroma". If one can be read in this or another question or its options, make this a choice'), wrong: wrong(text(LIMITS.short)) }),
+  z.strictObject({ kind: z.literal('order'), ...onTopicToo, q: line, because: line.describe('Why this is the order'), items: some(text(LIMITS.short), 3, LIMITS.order).describe('In the right order; the page shuffles them') }),
+  z.strictObject({ kind: z.literal('number'), ...onTopicToo, q: line, solution: worked, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be: at most a tenth of it, or half a step of its last digit; of a year 10. Needed unless the answer is a whole number'), unit: text(LIMITS.short).optional().describe('Shown beside the box; no number and no power of ten in it'), wrong: wrong(z.number()) }),
+  z.strictObject({ kind: z.literal('text'), ...onTopicToo, q: line, solution: some(line, 1, LIMITS.solution).describe('First: how one gets to it, a line per step'), accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers, in every form you would take: the full name beside the short, perhaps the plural, "in the stroma". If one can be read in this or another question or its options, make this a choice'), wrong: bare(wrong(text(LIMITS.short))) }),
 ]);
 if (examQuestion.options.length !== EXAM_KINDS.length) throw new Error('schema.js and check.js disagree on the kinds of question in a test');
 export const examFields = {
   title: text(LIMITS.title).describe('What the test is on, e.g. "SN2 reactions". The student sees it before the test, so it gives no answer away'),
   level: text(LIMITS.short).describe('The course and level it is set for, e.g. "first course in organic chemistry"'),
-  topics: some(z.strictObject({ name: text(LIMITS.short).describe('The idea itself: it shows with the results, not before'), sources }), ...LIMITS.examTopics).describe('What it covers: the results are told topic by topic'),
+  topics: some(z.strictObject({ name: text(LIMITS.short).describe('The idea itself: it shows with the results, not before'), sources }), ...LIMITS.examTopics),
   questions: some(examQuestion, ...LIMITS.exam),
 };
 // What the tool takes: any test with lists of topics and questions. check.js goes through them one by one (readExam), so that a
