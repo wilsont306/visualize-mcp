@@ -351,7 +351,8 @@ test('a second case that makes the old mistake right is named: whoever still has
 
 test('a second case that keeps the old mistake wrong, or can’t be told, is not named', () => {
   for (const [what, first, next] of [
-    ['the same side with options of its own', ['A surplus, and the price falls', 'A shortage, and the price rises'], ['Hats stay on the shelf, and get cheaper', 'Hats sell out, and get dearer']],
+    ['the one teach describes: the same side with options of its own, and the old mistake among them', ['A surplus, and the price falls', 'A shortage, and the price falls'], ['Hats are left over: a surplus', 'Hats are left over: a shortage', 'Hats run out: a shortage']],
+    ['the same side in words that leave the old mistake out: no word tells', ['A surplus, and the price falls', 'A shortage, and the price rises'], ['Hats stay on the shelf, and get cheaper', 'Hats sell out, and get dearer']],
     ['the same words said of other things', ['mitral shut, aortic open', 'mitral open, aortic shut', 'both open'], ['mitral shut, aortic shut', 'mitral open, aortic shut']],
     ['the old mistake among the wrong ones once more', ['It stayed where it was', 'It moved, as the price changed'], ['It moved, as people want more', 'It moved, as the price changed']],
     ['a number, which the same mistake makes anew', ['12 cm', '20 cm'], ['20 cm', '35 cm']],
@@ -444,15 +445,16 @@ test('teach’s description says each rule for questions and reasons once', () =
     'a new case stands alone': /makes sense by itself/g,
     'a new case has another answer': /different right answer/g,
     'a new case fails who still has the wrong idea': /must get it wrong once more, so don't turn the case round/g,
+    'a new case still offers the old mistake': /with options of its own \("hats are left over: a surplus"\), the old mistake among them/g,
     'a new case has its reasons too': /The same mistakes are likely, so each has its reason here too/g,
     'what is taught is asked': /Ask what you teach/g,
-    'several parts are not left as text': /never stays text alone/g,
+    'several parts are asked': /a cycle or a table always gets one/g,
     'fewer things, each asked': /teach fewer things and ask each/g,
     'the course’s words': /Every part you teach that the course has a word for gets that word/g,
     'a word that means something else': /means something else than it seems, say so/g,
     'a share is not a number': /A share is not a number of people/g,
     'a drawing before it is asked for': /is drawn in a block before you ask for one/g,
-    'only what can be marked': /Ask only for what the page can mark/g,
+    'only what can be marked': /Ask only for what the page can mark: one answer/g,
     'an order item stands alone': /each clear on its own/g,
     'where a rule stops': /say where it stops/g,
     'the last question does what the goal says': /do what the goal says/g,
@@ -496,6 +498,6 @@ test('the schema names the fields of a second case: its question’s own but kin
 });
 
 test('the lesson format says the same', () => {
-  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
+  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "hats are left over: a surplus", the old mistake among them/, /a cycle or a table always gets one/, /what the page can mark: one answer/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
   assert.doesNotMatch(FORMAT, /Choice problems do not take one/);
 });

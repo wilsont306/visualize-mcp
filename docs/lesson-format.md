@@ -46,8 +46,8 @@ A lesson that breaks a rule is refused with every problem listed, each with the 
 
 Write for someone who wants to learn this now:
 
-- One goal, small enough for about ten minutes in 4 to 8 blocks, or fifteen on the student's own material. A diagram with `step: false` is not counted as a block here. For a bigger topic, teach the first part and offer the next in the chat.
-- What is taught is asked: what a test would ask of a block gets a question or a problem. A block with several parts, such as a cycle or a table, never stays text alone. When the time is short, teach fewer things and ask each.
+- One goal, small enough for about ten minutes in 4 to 8 blocks, or fifteen on the student's own material. A diagram with `step: false` is not counted here, but it is one of the 12 blocks a lesson may have at most. For a bigger topic, teach the first part and offer the next in the chat.
+- What is taught is asked: what a test would ask of a block gets a question or a problem, and a cycle or a table always gets one. When the time is short, teach fewer things and ask each.
 - The goal in words a newcomer knows.
 - What teaches as for a bright five-year-old, what asks at the level of the course (see **What teaches, and what asks** below).
 - `level` (`beginner`, `intermediate` or `advanced`) is where the lesson really starts; if it builds on a skill, the first block says so.
@@ -58,10 +58,11 @@ Write for someone who wants to learn this now:
 - A path: a short idea, then something to do with it, then the next idea.
 - A predict question before the block that shows its answer. But what the course draws on paper, such as a curve that shifts, is drawn in a block before the student is asked for one. Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose `because` teaches it.
 - The last question or problem is the goal itself, on a new case (new numbers or a new situation), so the student does what the goal says. When that can't be typed in a word, such as a query or a plan, they choose between whole ones.
+- A problem asks only for what the page can mark: one answer. So "first predict which way the price goes" is a question of its own.
 - Options that are alike in length and form, each wrong one a mistake learners make. The page shows them in the order written (only the review shuffles them), so vary the place of the right one.
 - A `because` on every choice and predict question: the rule that makes the right answer right. Someone who guessed right reads only that.
 - A picture beside a question or problem the student has to look at something to answer (see **A picture with a question** below).
-- An `again` on questions and practice problems where you can (see `quiz` and `practice` below): a new case with a different right answer. The review asks it much later, on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round. Say the question has a price above the equilibrium, and the usual mistake is "a shortage". With a price below it, that mistake is right, and the student passes with the wrong idea. Take a price above it again, for other things, with options of its own. The same mistakes are as likely there, so each has its reason too (`why`, `wrong`).
+- An `again` on questions and practice problems where you can (see `quiz` and `practice` below): a new case with a different right answer. The review asks it much later, on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round. Say the question has a price above the equilibrium, and the usual mistake is "a shortage". With a price below it, that mistake is right, and the student passes with the wrong idea. Take a price above it again, for hats, with options of its own, such as "hats are left over: a surplus", the old mistake among them. The same mistakes are as likely there, so each has its reason too (`why`, `wrong`).
 - Order items that are each clear on their own, since the page shuffles them: "Bring the tail up through the loop", not "up through it".
 - `keyPoints`: the rule, where it stops, any limit that keeps them safe.
 - An `ask` on the blocks where a curious student would wonder something (see **Questions to ask** below). Not every block needs one.

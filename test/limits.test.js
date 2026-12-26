@@ -552,6 +552,14 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
 });
 
+test('a drawing only a question shows is no step of a lesson, and still one of the most blocks it may have: the description says both', () => {
+  const drawing = (k) => base('diagram', { id: `d${k}`, step: false });
+  const lesson = lessonOf(...Array.from({ length: 8 }, (_, k) => base('note', { id: `n${k}` })), ...Array.from({ length: LIMITS.blocks - 7 }, (_, k) => drawing(k)));
+  assert.equal(check(lesson)[0], `blocks: must have 1 to ${LIMITS.blocks} entries, not ${LIMITS.blocks + 1}`);
+  assert.match(teach.description, /in 4 to 8 blocks, .*\(a diagram with "step": false is not counted\)/);
+  assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
+});
+
 test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {
   const [base, blade] = [{ id: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'blade', parent: 'base', shape: 'box', size: [1, 1, 1], axis: 'x' }];
   const handle = { id: 'handle', parent: 'blade', shape: 'box', size: [1, 1, 1] };
