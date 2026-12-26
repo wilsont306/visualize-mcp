@@ -2428,13 +2428,16 @@ export function start() {
   // The ones to come back in the review: missed, skipped on purpose or guessed.
   const missedItems = () => items().filter((item) => toReview(item.key));
   // Missed, skipped or guessed the first time, whatever became of it in the review: what a message asks for more of, and what
-  // they come back to. The mistakes they were sure of first (rank 0), then the others, the guesses and what they skipped; of
-  // each, what is still to put right.
+  // they come back to. by: which come first, a number for each, the lowest first. For a message what is still to put right,
+  // and of the rest the mistakes they were sure of. To come back to, the mistakes they were sure of (rank 0), then the others,
+  // the guesses and what they skipped; of each, what is still to put right.
+  const stillOpen = ({ key, o }) => (owed(key) ? 0 : 2) + (o && !o.right && o.sure === 'sure' ? 0 : 1);
   const rankOf = ({ o }) => (!o ? 3 : o.right ? 2 : o.sure === 'sure' ? 0 : 1);
-  const missedFirst = () =>
+  const surest = (item) => 2 * rankOf(item) + (owed(item.key) ? 0 : 1);
+  const missedFirst = (by = stillOpen) =>
     items()
       .filter((item) => needsReview(item.key))
-      .sort((x, y) => rankOf(x) - rankOf(y) || owed(y.key) - owed(x.key));
+      .sort((x, y) => by(x) - by(y));
   // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
   const comingBack = (key) => toReview(key) && !ofLesson().some((s) => s.kind === 'review' && s.key === key && s.skipped);
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
@@ -2766,7 +2769,7 @@ export function start() {
       const FOOT = { test: ['Test me', test], practise: ['Practise more', practise] };
       const ways = waysFor(c, () => {
         const inTest = shortTest?.exam.toComeBack() ?? [];
-        return [...missedFirst().map((item) => ({ q: askedIn(item), rank: rankOf(item) })), ...inTest].sort((x, y) => x.rank - y.rank).map(({ q }) => q);
+        return [...missedFirst(surest).map((item) => ({ q: askedIn(item), rank: rankOf(item) })), ...inTest].sort((x, y) => x.rank - y.rank).map(({ q }) => q);
       });
       const second = Object.fromEntries(Object.entries(FOOT).map(([key, [words, press]]) => [key, on(btn(words), press)]));
       // How the short test went, a press away for as long as the lesson is open.
@@ -2863,6 +2866,7 @@ export function start() {
         const ahead = !taught || blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
         const todo = waiting ? [`Review the ${waiting}`, review] : left ? [`Answer the ${left} you left`, answerLeft] : ahead ? [`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead))] : null;
         const missed = missedFirst().length > 0 || Boolean(shortTest?.exam.missed().length);
+        ways.sync();
         const { main, beside } = footOf({ left: Boolean(todo), missed, here: isHere(), set: isSet(), back: ways.offers(), skill });
         c.primary(...(todo ?? (main === 'back' ? [ways.label(), ways.press] : FOOT[main])));
         if (main === 'back' && ways.isOpen()) c.gate('Pick one', ways.first());
@@ -2884,14 +2888,15 @@ export function start() {
   // its own, which doesn't know its research, nor in a lesson from before the results named it.
   const waysFor = (c, missed) =>
     waysBack(c, {
-      el, btn, on, icon, eyebrow, takesText, post, noteOn,
+      el, btn, on, icon, eyebrow, takesText, post, say, noteOn,
       host: () => host,
-      given: () => (research && !ALONE ? { topic: subject(), research, missed: missed(), local: onlyHere } : null),
+      given: () => (research && !ALONE && (missed().length || isSet()) ? { topic: subject(), research, missed: missed(), local: onlyHere } : null),
       days: () => (isSet() && !missed().length ? 3 : 1),
       show: (part) => inView(() => showWithActs(part)),
       sent: (part) => !inlineInChat() && inView(() => showWithActs(part)), // in the chat, that moves to Claude's answer
       changed: () => c.step.refresh?.(),
-      held: (list) => (offering = list),
+      held: (list, open) => (offering = open ? list : offering === list ? null : offering),
+      box: () => $('tutor'),
       free: (node) => {
         if (!node.contains($('tutor'))) return;
         $('tutor').hidden = true;
@@ -4965,7 +4970,8 @@ export function start() {
   // message the host took says to check the chat, and one it turned down or didn't answer in time may still be there,
   // so it is offered to copy rather than called a failure. With no host that takes messages, it is offered to copy
   // straight away. The buttons that post stay usable throughout. True once the host has it, false where it is offered to
-  // copy, and null while another message is still on its way: the note says so until that one is through.
+  // copy, and null while another message is still on its way: the note says so until that one is through. dropped(): whether
+  // the student has gone past this message, so that nothing more is said of it.
   let sending = false;
   let refused = null; // the note that says so
   function stillSending(note) {
@@ -4974,7 +4980,7 @@ export function start() {
     showNote(note);
     return null;
   }
-  async function post(content, note) {
+  async function post(content, note, { dropped = () => false } = {}) {
     const text = tidy(content.map((c) => c.text).join('\n\n'));
     if (ALONE) return openInClaude(text, note);
     if (!takesText(host?.getHostCapabilities()?.message)) return offerCopy(text, note, 'Copy this into the chat to send it.');
@@ -4993,6 +4999,7 @@ export function start() {
     const held = document.activeElement;
     try {
       const result = await host.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
+      if (dropped()) return !result?.isError;
       if (result?.isError) return offerCopy(text, note, undefined, { held });
       if (!note.isConnected) note = $('tutor-note'); // the lesson was started over
       // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
@@ -5003,7 +5010,7 @@ export function start() {
       if (!inlineInChat() && landing === mine && scrollY === y) showNote(note);
       return true;
     } catch {
-      return offerCopy(text, note, undefined, { held });
+      return !dropped() && offerCopy(text, note, undefined, { held });
     } finally {
       sending = false;
       if (refused && refused !== note) refused.textContent = '';

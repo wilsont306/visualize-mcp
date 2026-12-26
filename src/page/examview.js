@@ -274,7 +274,7 @@ export function examSteps({ questions, topics }, kit) {
       // The answers first, which are here already; once they were looked at, what Claude can do next.
       const see = toSee();
       const unread = see.some((i) => !looked.has(i));
-      if (!see.length) ways?.close();
+      ways?.sync();
       comeBack?.setAttribute('aria-expanded', String(ways.isOpen()));
       c.secondary(toLesson ?? (see.length && !unread && ways?.offers() ? comeBack : null));
       if (unread) {

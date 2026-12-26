@@ -103,9 +103,18 @@ export async function give(card, q, right = true) {
   for (let k = 0; k < q.items.length; k++) for (let from = (await order()).indexOf(q.items[k]); from > k; from--) await card.locator('.order-list li').nth(from).getByRole('button').first().click();
 }
 
-// Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right.
+// After a miss: through its hint, where it has one still to give, to the answer.
+async function toAnswer(frame, b) {
+  for (const name of ['Need a hint?', b.type === 'quiz' ? 'Show answer' : 'Show solution']) {
+    const way = now(frame).getByRole('button', { name, exact: true });
+    if (await way.isVisible()) await way.click();
+  }
+}
+
+// Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right,
+// but for those in again.
 // sure: how sure they were of some of them, by the same places ('Sure').
-export async function walk(frame, lesson, missed = [], sure = {}) {
+export async function walk(frame, lesson, missed = [], sure = {}, again = []) {
   await press(frame);
   let n = 0;
   for (const b of lesson.blocks) {
@@ -118,11 +127,7 @@ export async function walk(frame, lesson, missed = [], sure = {}) {
       else await press(frame);
       n++;
       if (!right) {
-        // Through its hint, where it has one still to give, to the answer.
-        for (const name of ['Need a hint?', b.type === 'quiz' ? 'Show answer' : 'Show solution']) {
-          const way = now(frame).getByRole('button', { name, exact: true });
-          if (await way.isVisible()) await way.click();
-        }
+        await toAnswer(frame, b);
       }
       await press(frame);
     }
@@ -131,8 +136,11 @@ export async function walk(frame, lesson, missed = [], sure = {}) {
     const [, block, i] = id.match(/^step-(.+)-(\d+)-review$/);
     const b = lesson.blocks.find((x) => x.id === block);
     const q = (b.questions ?? b.problems)[i];
-    await give(now(frame), { kind: q.kind, ...(q.again ?? q) });
+    const nth = lesson.blocks.slice(0, lesson.blocks.indexOf(b)).reduce((all, x) => all + (x.questions ?? x.problems ?? []).length, Number(i));
+    const right = !again.includes(nth);
+    await give(now(frame), { kind: q.kind, ...(q.again ?? q) }, right);
     await press(frame);
+    if (!right) await toAnswer(frame, b);
     await press(frame);
   }
   assert.equal(await at(frame), 'step-recap');

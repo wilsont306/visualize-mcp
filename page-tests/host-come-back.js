@@ -166,6 +166,7 @@ test('its list says the hour and what each way needs; Google Calendar gets a lin
     assert.deepEqual([seen.files, seen.messages], [[], []]);
     assert.deepEqual(await foot(frame), ['Practise more', 'Test me'], 'the way back was taken');
     assert.equal(await focused(frame), 'Practise more');
+    await until(() => frame.locator('#announce').textContent(), (text) => text === GOOGLE, 'the page to say what comes next aloud');
     assert.doesNotMatch(await now(frame).innerText(), /reminder (is|was)? ?set|is saved|we.ll remind/i);
   });
 });
@@ -224,6 +225,20 @@ test('the surest mistake comes first in the words', { timeout: 60000 }, async ()
     await row(frame, 'google').click();
     await until(() => seen.links.length, Boolean, 'the link');
     assert.deepEqual(seen.links, [googleLink(back([QUESTIONS[4], QUESTIONS[0]]), SATURDAY)]);
+  });
+});
+
+test('of five missed, Practise more names first the one still not put right, and the way back the one they were surest of', { timeout: 90000 }, async () => {
+  await on(show('lesson'), async ({ frame, seen }) => {
+    await walk(frame, given.lesson.args.lesson, [0, 1, 4, 5, 6], { 0: 'Sure', 1: 'Sure', 4: 'Sure', 5: 'Sure' }, [6]);
+    assert.equal(await label(frame), 'Come back tomorrow');
+    await button(frame, 'Practise more').click();
+    await until(() => seen.messages.length, Boolean, 'the message');
+    assert.match(seen.messages[0], /missed the first time: step 6, [^;]*, problem 1, [^;]*, and missed again in the review; step 2,[^;]*; [^;]*; [^;]*; and 1 more\./);
+    await press(frame);
+    await row(frame, 'google').click();
+    await until(() => seen.links.length, Boolean, 'the link');
+    assert.deepEqual(seen.links, [googleLink(back([0, 1, 4, 5, 6].map((k) => QUESTIONS[k])), SATURDAY)]);
   });
 });
 
@@ -286,6 +301,164 @@ test('another way taken meanwhile: the late answer of the first changes nothing'
   }
 });
 
+const SENDING = 'Sending to the chat…';
+const CHECK = 'Check the chat: send it there if Claude asks.';
+const shows = (frame, text) => until(() => ways(frame).innerText(), (all) => all.includes(text), text);
+const claudeWaits = async (frame, bridge) => {
+  const { promise, answer } = later();
+  bridge.onmessage = async () => promise;
+  await press(frame);
+  await row(frame, 'claude').click();
+  await shows(frame, SENDING);
+  return answer;
+};
+
+test('a slow message, with the list opened again: what became of it reaches the card, and stays once the list is closed', { timeout: 120000 }, async () => {
+  for (const early of [false, true]) {
+    await on(toEnd(), async ({ frame, bridge }) => {
+      const answer = await claudeWaits(frame, bridge);
+      await button(frame, 'Another way').click();
+      await shows(frame, SENDING);
+      if (early) await frame.locator(':focus').press('Escape');
+      answer({});
+      await shows(frame, CHECK);
+      if (!early) {
+        assert.equal((await rows(frame)).length, 3, 'the list stays open');
+        await frame.locator(':focus').press('Escape');
+      }
+      assert.equal(await says(frame), CHECK);
+      assert.doesNotMatch(await now(frame).innerText(), /Sending/);
+      assert.deepEqual(await foot(frame), ['Practise more', 'Test me']);
+    });
+  }
+});
+
+test('a slow message that does not go, after a link that failed: nothing went through, so Come back tomorrow is the main button again', { timeout: 90000 }, async () => {
+  await on(toEnd(), async ({ frame, bridge }) => {
+    const answer = await claudeWaits(frame, bridge);
+    await button(frame, 'Another way').click();
+    bridge.onopenlink = async () => ({ isError: true });
+    await row(frame, 'google').click();
+    await status(frame, FAILED);
+    assert.deepEqual(await foot(frame), ['Practise more', 'Test me'], 'the message may still go');
+    answer({ isError: true });
+    await until(() => foot(frame), (f) => f[0] === 'Come back tomorrow', 'the button to come back');
+    assert.doesNotMatch(await now(frame).innerText(), /Sending/);
+    await row(frame, 'google').press('Escape');
+    assert.equal(await ways(frame).isVisible(), false);
+    assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
+  });
+});
+
+test('while another message is on its way nothing is sent: the list comes back and says so, until that one is through', { timeout: 90000 }, async () => {
+  await on(toEnd(), async ({ frame, bridge, seen }) => {
+    const takes = bridge.onmessage;
+    const { promise, answer } = later();
+    bridge.onmessage = async () => promise;
+    await button(frame, 'Practise more').click();
+    await press(frame);
+    await row(frame, 'claude').click();
+    await shows(frame, 'Your last message is still on its way to the chat. Try again in a moment.');
+    assert.equal((await rows(frame)).length, 3);
+    assert.equal(await focused(frame), 'claude');
+    assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
+    answer({});
+    await until(() => ways(frame).innerText(), (all) => !all.includes('on its way'), 'the line to go');
+    bridge.onmessage = takes;
+    await row(frame, 'claude').click();
+    await shows(frame, CHECK);
+    assert.equal(seen.messages.length, 1);
+    assert.match(seen.messages[0], /^Please remind me on /);
+    assert.deepEqual(await foot(frame), ['Practise more', 'Test me']);
+  });
+});
+
+test('a slow link or file, with the list closed or another way failed meanwhile: a yes shows what comes next, a no is there when the list opens again', { timeout: 180000 }, async () => {
+  for (const [way, handler, then] of [['google', 'onopenlink', GOOGLE], ['file', 'ondownloadfile', 'Open the file and save the event. On the day, press the link in it.']]) {
+    await on(toEnd(), async ({ frame, bridge }) => {
+      let slow = later();
+      bridge.onopenlink = bridge.ondownloadfile = async () => ({ isError: true });
+      bridge[handler] = async () => slow.promise;
+      await press(frame);
+      await row(frame, way).click();
+      await status(frame, 'Allow it if Claude asks.');
+      await frame.locator(':focus').press('Escape');
+      assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
+      slow.answer({ isError: true });
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await ways(frame).isVisible(), false);
+      await press(frame);
+      await status(frame, FAILED);
+      slow = later();
+      await row(frame, way).click();
+      await status(frame, 'Allow it if Claude asks.');
+      await row(frame, way === 'google' ? 'file' : 'google').click();
+      await status(frame, FAILED);
+      slow.answer({});
+      await until(() => ways(frame).locator('.said').count(), Boolean, 'what comes next');
+      assert.equal(await says(frame), then);
+      assert.deepEqual(await foot(frame), ['Practise more', 'Test me']);
+    });
+  }
+});
+
+test('started over while a link and a message wait: their late answers change nothing, and the way back is offered afresh', { timeout: 120000 }, async () => {
+  await on(toEnd(), async ({ frame, bridge }) => {
+    const link = later();
+    bridge.onopenlink = async () => link.promise;
+    await press(frame);
+    await row(frame, 'google').click();
+    await status(frame, 'Allow it if Claude asks.');
+    await frame.locator(':focus').press('Escape');
+    const answer = await claudeWaits(frame, bridge);
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#restart').getByRole('button', { name: 'Start over' }).click();
+    await frame.locator('#restart').getByRole('button', { name: 'Clear and start again' }).click();
+    await until(() => at(frame), (name) => name === 'step-goal', 'the opening card');
+    link.answer({});
+    answer({});
+    await walk(frame, given.lesson.args.lesson, [1]);
+    assert.equal(await ways(frame).isVisible(), false);
+    assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
+    await press(frame);
+    assert.equal((await rows(frame)).length, 3);
+  });
+});
+
+test('a second press on Ask Claude while the first waits says to allow it, and sends nothing twice', { timeout: 60000 }, async () => {
+  await on(toEnd(), async ({ frame, bridge }) => {
+    const { promise, answer } = later();
+    let asked = 0;
+    bridge.onmessage = async () => (asked++, promise);
+    await press(frame);
+    await row(frame, 'claude').click();
+    await button(frame, 'Another way').click();
+    await row(frame, 'claude').click();
+    await status(frame, 'Allow it if Claude asks.');
+    answer({});
+    await shows(frame, CHECK);
+    await status(frame, '');
+    assert.equal(asked, 1);
+  });
+});
+
+test('a list left open past its hour works it out again: it shows the new one, and the event has it', { timeout: 60000 }, async () => {
+  await on(toEnd(), async ({ tab, frame, bridge, seen }) => {
+    await press(frame);
+    await tab.clock.fastForward(26 * 60 * 60 * 1000); // Saturday, 18:22 or so
+    const { promise, answer } = later();
+    const opens = bridge.onopenlink;
+    bridge.onopenlink = async (p) => (await opens(p), promise);
+    await row(frame, 'google').click();
+    await status(frame, 'Allow it if Claude asks.');
+    assert.equal(await ways(frame).locator('.eyebrow').textContent(), 'Remind me Sunday at 6:15 PM');
+    assert.deepEqual(seen.links, [googleLink(back([QUESTIONS[1], QUESTIONS[7]]), new Date('2026-12-27T17:15:00Z'))]);
+    answer({});
+    await until(() => ways(frame).locator('.said').count(), Boolean, 'what comes next');
+    assert.equal(await ways(frame).locator('.eyebrow').textContent(), 'Remind me Sunday at 6:15 PM');
+  });
+});
+
 // ---- Chats that differ -------------------------------------------------------------------------------------------------
 
 test('on a phone one press asks Claude, who has a way on every plan there; Another way has the rest', { timeout: 90000 }, async () => {
@@ -295,6 +468,7 @@ test('on a phone one press asks Claude, who has a way on every plan there; Anoth
     assert.match(seen.messages[0], /^Please remind me on Saturday, December 26 at 4:15 PM \(Europe\/Paris\)/);
     await until(() => foot(frame), (f) => f[0] === 'Practise more', 'the foot');
     await button(frame, 'Another way').click();
+    assert.deepEqual((await rows(frame)).slice(2), ['Ask Claude to remind me | A reminder or a calendar event.'], 'on every plan there');
     assert.equal((await rows(frame)).length, 3);
     await row(frame, 'google').click();
     await until(() => seen.links.length, (n) => n === 1, 'the link');
@@ -402,6 +576,32 @@ test('after a test: once the answers were looked at, Come back tomorrow stands b
   });
 });
 
+test('once an answer to decide is counted as right and nothing is left to come back for, Another way is gone, and what they took still stands', { timeout: 90000 }, async () => {
+  await on(show('exam'), async ({ frame }) => {
+    await press(frame);
+    for (const [k, q] of given.exam.args.questions.entries()) {
+      if (k === 3) await now(frame).locator('.answer').fill('stroma fluid');
+      else await give(now(frame), q);
+      await press(frame);
+    }
+    await press(frame);
+    await press(frame);
+    await press(frame);
+    await button(frame, 'Come back tomorrow').click();
+    await row(frame, 'google').click();
+    await until(() => ways(frame).locator('.said').count(), Boolean, 'what comes next');
+    assert.equal(await button(frame, 'Another way').count(), 1);
+    await frame.evaluate(() => document.activeElement?.blur());
+    while ((await at(frame)) !== 'step-question-4') await frame.locator('body').press('Alt+ArrowLeft');
+    await button(frame, 'Mine means the same').click();
+    await press(frame);
+    assert.equal(await at(frame), 'step-results');
+    assert.equal(await says(frame), GOOGLE);
+    assert.equal(await button(frame, 'Another way').count(), 0);
+    assert.equal(await button(frame, 'Come back tomorrow').count(), 0);
+  });
+});
+
 test('the whole lesson on one page has it at its end too', { timeout: 90000 }, async () => {
   await on(toEnd(), async ({ frame, seen }) => {
     await frame.locator('#settings-btn').click();
@@ -429,8 +629,17 @@ for (const theme of ['light', 'dark']) {
             await setWidth(tab, frame, width);
             const box = await ways(frame).evaluate((node) => {
               const card = node.closest('.cell').getBoundingClientRect();
+              // The words themselves, which can go past the box they are in.
+              const texts = [];
+              for (const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+                const range = document.createRange();
+                range.selectNodeContents(walk.currentNode);
+                const inside = walk.currentNode.parentElement.closest('.btn-row, .btn, .ways').getBoundingClientRect();
+                for (const r of range.getClientRects()) if (r.width && (r.left < inside.left - 0.5 || r.right > inside.right + 0.5)) texts.push(walk.currentNode.data);
+              }
               const parts = [...node.querySelectorAll('*')].filter((x) => x.getClientRects().length);
               return {
+                texts,
                 wide: document.documentElement.scrollWidth - innerWidth,
                 out: parts.filter((x) => x.getBoundingClientRect().left < card.left - 0.5 || x.getBoundingClientRect().right > card.right + 0.5).length,
                 cut: parts.filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible').length,
@@ -438,6 +647,7 @@ for (const theme of ['light', 'dark']) {
               };
             });
             assert.ok(box.wide <= 0, `${what} at ${width}: ${box.wide}px too wide`);
+            assert.deepEqual(box.texts, [], `${what} at ${width}: words out of their box`);
             assert.deepEqual([box.out, box.cut], [0, 0], `${what} at ${width}`);
             assert.ok(box.low.length && box.low.every((h) => h >= tall), `${what} at ${width}: ${box.low}`);
           }
