@@ -101,6 +101,7 @@ test('a number that goes on in words is asked again, and zero is 0 only by itsel
   for (const typed of ['zero point five', 'zero point 5', 'zero point zero five', 'minus zero point five', 'zero, 5', 'zero, maybe 1', 'zero or one', 'zero to one', 'zero one', '3 thousand five hundred', '2 million five hundred thousand', '2 hundred fifty', '3 hundred and twenty', '3 point five', '3 or four', '2 times ten', '3 mln', '3 mio', '3 Millionen', '5 below zero', '5 degrees below zero', '1 hour and a half', '3 grand'])
     for (const q of [{}, eggs]) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
   for (const [typed, q] of [['zero', {}], ['Zero.', {}], ['zero eggs', eggs], ['zero egg', eggs], ['zero degrees', {}], ['zero kg', { unit: 'kg' }], ['zero of them', {}]]) assert.equal(readNumber(typed, q), 0, typed);
+  for (const typed of ['5 squared', '2 cubed', '2 a half', '5 micro', '5 to the third']) assert.ok(Number.isNaN(readNumber(typed, eggs)), typed);
   for (const typed of ['3 comparisons in one pass', '3 eggs', '3 under the lamp', '3 total']) assert.equal(readNumber(typed, eggs), 3, typed);
 });
 
@@ -135,6 +136,34 @@ test('what no keyboard has is typed another way, unless the lesson names that wa
   // "How is it written, with its small number?"
   const written = { accept: ['CO₂'], wrong: [{ answer: 'CO2', why: 'The 2 stands lower.' }] };
   assert.ok(!isAccepted('CO2', written) && isAccepted('CO₂', written));
+});
+
+test('an accepted answer in a few words that say nothing more is right', () => {
+  const chloroplast = 'In which part of the chloroplast does it do its harm?';
+  for (const [q, accept, wrong, typed] of [
+    [chloroplast, ['stroma', 'in the stroma'], ['grana'], 'chloroplast stroma|the chloroplast stroma|It is the stroma.|it’s in the stroma'],
+    ['Atoms of which element in the water turn to it?', ['hydrogen', 'H'], ['oxygen'], 'the element hydrogen|hydrogen (H)|H (hydrogen)|element H|The answer is hydrogen|the answer is: hydrogen'],
+    ['Which element is given off?', ['sulfur'], ['carbon'], 'the element sulfur|sulfur (S)|it is the element sulfur'],
+    ['Name the main product.', ['cyclohexene', 'C6H10'], ['cyclohexane'], 'C6H10 (cyclohexene)|cyclohexene (C6H10)|It is C6H10 (cyclohexene).'],
+    ['Is the 2-azidohexane R or S?', ['S', '(S)'], ['R', '(R)'], 'it is S|S configuration|the S enantiomer|(S) configuration|It’s S'],
+    ['What does it return for [1, 4] and [2]?', ['[1, 2, 4]'], ['[1, 2]'], 'the list [1, 2, 4]|it returns [1, 2, 4]|It returns the list [1, 2, 4]'],
+    ['What does this print?', ['6.0'], ['6'], 'It prints 6.0|prints 6.0|the output is 6.0'],
+    ['On which side is the heart?', ['left'], ['right'], 'left side|the left side'],
+  ]) for (const t of typed.split('|')) assert.ok(isAccepted(t, { q, accept, wrong: wrong.map((answer) => ({ answer })) }), t);
+});
+
+test('words round an accepted answer that say anything more leave it wrong', () => {
+  for (const [q, accept, wrong, typed] of [
+    ['Is it the stroma or the grana of the chloroplast?', ['stroma'], ['grana'], 'grana stroma|stroma grana|stroma or grana|not stroma|it is not the stroma|stroma and grana|the stroma (grana)|chloroplast grana'],
+    ['Which gas of these does a leaf take in: carbon dioxide, oxygen or water?', ['carbon dioxide'], ['oxygen'], 'oxygen carbon dioxide|water carbon dioxide|carbon dioxide (O)|it is oxygen|carbon dioxide (oxygen)'],
+    ['Name the main product.', ['cyclohexene', 'C6H10'], ['cyclohexanol'], 'cyclohexane|C6H12 (cyclohexene)|cyclohexene (by E2)|cyclohexene (C6H12)|it is cyclohexane'],
+    ['What does this print?', ['6.0'], ['6'], '6|it prints 6|6.0 (a float)|the string 6.0|the list 6.0|prints not 6.0'],
+    ['Is it R or S?', ['S'], ['R'], 'it is R|R configuration|S (R)|R (S)|it is R or S|R S|not S configuration'],
+    ['Which root is it?', ['2'], [], 'root 2'],
+    ['What is short for it is?', ["it's"], ['it is'], 'it is|it'],
+    ['Which phrase says it is cold in the text?', ['cold'], [], 'it is cold'],
+    ['Which side is it?', ['left'], ['left side'], 'left side|the left side|it is the left side'],
+  ]) for (const t of typed.split('|')) assert.ok(!isAccepted(t, { q, accept, wrong: wrong.map((answer) => ({ answer })) }), `${t}: ${q}`);
 });
 
 test('a count typed as words has the thing the question counts with it: seats in seats per row, but not metres in metres per second', () => {
