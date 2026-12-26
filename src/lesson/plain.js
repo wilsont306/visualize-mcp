@@ -257,6 +257,7 @@ function inOrder(lesson) {
     if (b.type === 'code') {
       asks(b.prompt);
       teaches(`${at}.hint`, b.hint, b.prompt);
+      teaches(`${at}.because`, b.because, b.prompt);
       list(b.notes, (n, k) => teaches(`${at}.notes[${k}].text`, n.text));
       list(b.also, (a, k) => list(a.differs, (d, n) => teaches(`${at}.also[${k}].differs[${n}].text`, d.text)));
     }

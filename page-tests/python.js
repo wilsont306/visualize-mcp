@@ -160,24 +160,58 @@ test('a line number opens its note (after the guess), and the same program shows
 
 test('a prediction is marked against what the code really prints, then the code opens up to change', { timeout: 120000 }, async () => {
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), '', 'read before you change');
-  await now().locator('.code-guess').fill('4  pear');
+  const sign = () => primary().locator('.kbd').isVisible();
+  await now().locator('.code-guess').fill('4');
   assert.equal(await primary().getAttribute('aria-disabled'), null);
-  await page.keyboard.press('Enter'); // Enter in the guess runs it
+  // The box takes several lines: Enter makes one more, and the button beside it has no sign that Enter presses it.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' pear');
+  assert.equal(await now().locator('.code-guess').inputValue(), '4\n pear', 'the guess is still being written');
+  assert.ok(await band().isHidden(), 'and nothing has run');
+  assert.equal(await sign(), false);
+  await now().locator('.code-guess').fill('4  pear');
+  await page.keyboard.press('Control+Enter'); // which runs it, as Cmd+Enter does
   await band().waitFor({ timeout: 90000 });
   assert.match(await band().textContent(), /^Correct/);
   assert.match(await band().textContent(), /4 pear/);
   assert.equal(await label(), 'Continue');
+  assert.equal(await sign(), true, 'the keyboard is on Continue, which Enter presses');
+  // Why it prints this comes first, and what its single lines do is there to open.
+  assert.match(await band().textContent(), /Why: append puts pear on the end, so the list has 4 items\..*What its lines do\s*Line 2: \.append\(\) puts one item/s);
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
   // The notes open once the guess is in.
   await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
   assert.match(await now().locator('.line-card').textContent(), /puts one item on the end of the list/);
-  await now().locator('.code-edit').fill("print(['fig'] * 2)");
+  // Edit and run opens the code to change, with the cursor at its end, and runs nothing: that is for Run, in its place.
   await now().getByRole('button', { name: 'Edit and run' }).click();
+  assert.ok(await out().isHidden(), 'nothing has run');
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.className, document.activeElement.selectionStart === document.activeElement.value.length]), ['code-edit', true]);
+  assert.equal(await sign(), false, 'Enter makes a line in the code, too');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(', fruits[0])');
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
+  await settled();
+  assert.equal(await out().textContent(), '4 pear fig\n');
+  // What was said of the guess was about the code as it was: under another output it is a fold that says so.
+  const aside = band().locator('details.set-aside');
+  assert.equal(await aside.locator('summary').first().textContent(), 'Your guess, for the code as it was');
+  assert.ok(await band().getByText('Correct', { exact: true }).isHidden(), 'no verdict stands under it');
+  assert.ok(await now().locator('.code-guess').isHidden());
+  await aside.locator('summary').first().click();
+  assert.ok(await band().getByText('Correct', { exact: true }).isVisible(), 'it is there to read');
+  // With the lesson's code back, so is all that was said of it.
+  await now().getByRole('button', { name: 'Reset code' }).click();
+  assert.equal(await aside.count(), 0);
+  assert.ok(await band().getByText('Correct', { exact: true }).isVisible());
+  assert.ok(await now().locator('.code-guess').isVisible());
+  assert.ok(await out().isHidden(), 'and the output of the code that has gone is not');
+  await now().locator('.code-edit').fill("print(['fig'] * 2)");
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
   await settled();
   assert.equal(await out().textContent(), "['fig', 'fig']\n");
 });
 
-test('a wrong prediction is "not yet", with your guess and what Python printed side by side', { timeout: 60000 }, async () => {
+test('a wrong prediction is "not yet", with your guess and what Python printed side by side', { timeout: 120000 }, async () => {
   await reach('predict-copy');
   await now().locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
   await primary().click();
@@ -189,6 +223,18 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /This exercise comes back at the end\.$/, 'the last thing it says is that the review asks it again');
   await primary().click(); // Continue
   assert.match(await went('predict-copy'), /Python said/);
+  // A comma where print() puts a space is a mistake, and the only one marked. (In a tab of its own: the guess at this one was right above.)
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+  await tab.goto(`${base}lesson.html`);
+  await tab.waitForSelector('html[data-ready]');
+  await jump('predict-list', tab);
+  await now(tab).locator('.code-guess').fill('4, pear');
+  await primary(tab).click();
+  await now(tab).locator('.band').waitFor({ timeout: 90000 });
+  assert.match(await now(tab).locator('.band').textContent(), /^Not quite.*You\s*4, pear\s*Python\s*4 pear/s);
+  assert.deepEqual(await now(tab).locator('.band mark').allTextContents(), [',']);
+  await tab.close();
 });
 
 test("a change-it exercise is marked against its solution's output, with a hint, then the solution, as misses add up", { timeout: 60000 }, async () => {
@@ -351,9 +397,9 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
   await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');
   await primary().click();
-  // The lesson's note on the line that explains it, under the student's reason; the student says if they had it.
+  // The lesson's own reason, then its note on the line, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list, like a photocopy/);
+  assert.match(await band().textContent(), /^Why it printed that\s*The slice makes a second list, with 70 and 85 in it\..*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list, like a photocopy/s);
   assert.equal(await label(), 'I had it');
   await primary().click();
 
@@ -426,7 +472,7 @@ test('after the guess, another language’s note on a line opens; once the code 
     await now(tab).getByRole('tab', { name: 'Python' }).click();
     const mine = "fruits = ['fig', 'kiwi', 'lime']\nfruits.append('pear')\nfruits.append('plum')\nprint(len(fruits), fruits[0])";
     await now(tab).locator('.code-edit').fill(mine);
-    await now(tab).getByRole('button', { name: 'Edit and run' }).click();
+    await now(tab).getByRole('button', { name: 'Run', exact: true }).click();
     await settled(60000, tab);
     assert.equal(await out(tab).textContent(), '5 fig\n');
     const list = now(tab).locator('.ask-list');

@@ -75,6 +75,7 @@ const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram'
 const triple = z.tuple([z.number(), z.number(), z.number()]);
 // The same field where it was described before: what it is for is said once.
 const bare = (field) => field.meta({ ...field.meta(), description: undefined });
+const lineNumber = whole(1, LIMITS.codeLines); // of a program
 const highlight = some(name, 1, LIMITS.highlight).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = name.optional().describe('The id of a diagram block in this lesson');
 
@@ -176,8 +177,6 @@ const photo = {
 const image = z.strictObject(photo).optional().describe('A photo: "file" or "search", one of the two');
 const imageAgain = z.strictObject(Object.fromEntries(Object.entries(photo).map(([k, field]) => [k, bare(field)]))).optional();
 
-const lineNumber = whole(1, LIMITS.codeLines);
-
 // Each kind of block, with a line on what it is for: a chat may cut teach's description short, and shows this whole.
 const block = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('note'), ...base, text: text(LIMITS.note).describe('One idea, in a few short, direct sentences'), image: imageAgain.describe('A photo, as on a step'), sources }).describe('A short text: one idea in a few sentences, with a photo if one helps'),
@@ -195,11 +194,13 @@ const block = z.discriminatedUnion('type', [
     type: z.literal('steps'),
     ...more,
     diagram: diagramRef,
+    code: name.optional().describe('For steps through a program, its code block, shown in place of a diagram. For a predict block, put the steps after the guess'),
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),
         image: image.describe('A photo, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. A still, unless the motion is the point: a GIF loops with no way to stop it'),
         highlight,
+        lines: some(lineNumber, 1, LIMITS.highlight).optional().describe('Lines of that code, to light'),
         tip: line.optional(),
         mistake: line.optional(),
         why: line.optional(),
@@ -268,23 +269,24 @@ const block = z.discriminatedUnion('type', [
       .describe('predict: the student types what the code prints, a line for each line it prints, and the page marks it; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it'),
     prompt: line.describe('What to do, e.g. "What does this print?" or "Change it so it prints the squares from 1 to 5"'),
     code: text(LIMITS.code).describe(`The code shown (for make, a starting point; may be empty). Up to ${LIMITS.codeLines} lines; no input()`),
-    solution: text(LIMITS.code).optional().describe(`modify and make only: code that does what the prompt asks, up to ${LIMITS.codeLines} lines. The page marks the attempt against what it prints`),
-    hint: line.optional(),
+    solution: text(LIMITS.code).optional().describe(`modify and make: code that does what the prompt asks, up to ${LIMITS.codeLines} lines`),
+    hint: line.optional().describe('Offered before the guess, or after a miss'),
+    because: line.optional().describe('predict: why it prints this, in this order, in one to three short sentences'),
     notes: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes)
       .optional()
-      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open only after the guess, but still never give away what it prints'),
+      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open after the guess'),
     also: some(
       z.strictObject({
-        language: text(LIMITS.language).describe('The language, e.g. JavaScript, Java or C'),
+        language: text(LIMITS.language).describe('e.g. JavaScript, Java or C'),
         code: text(LIMITS.code).describe(`The same program in that language, line for line where it can be. Up to ${LIMITS.codeLines} lines`),
         match: some(z.strictObject({ python: lineNumber, line: lineNumber }), 1, LIMITS.codeLines).optional().describe('Lines that do the same job: a Python line and the line here'),
-        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. On a predict block they show after the guess, as its notes do'),
+        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. In a predict block they open after the guess'),
       }),
       1,
       LIMITS.also,
     )
       .optional()
-      .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
+      .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run'),
     sources: cites,
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
   z.strictObject({ type: z.literal('scene'), ...more, title: text(LIMITS.title), picture: name.describe('A name from research_plan') }).describe('A ready-made 3D picture with its own question, where research_plan names one'),

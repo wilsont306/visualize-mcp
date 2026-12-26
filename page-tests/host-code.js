@@ -1,10 +1,12 @@
 // npm run test:host (this file: node --test page-tests/host-code.js)
 //
 // Code with lines of its own in a question, its options and what is said of the answer: it keeps its lines and indents, and
-// the page does not go sideways for it.
+// the page does not go sideways for it; its lines have numbers where the question or what is said of it goes by them. Steps
+// that go through a program of the lesson have it beside them, with the lines of the step in play lit. And a guess at what a
+// program prints, with real Python: its hint, the reason after it and in the review.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, now, press, primary, until, results, claude, goTo, steady, shoot } from './harness.js';
+import { useHost, openHost, now, press, primary, until, results, claude, goTo, toStep, steady, shoot, servePython } from './harness.js';
 
 useHost();
 
@@ -22,12 +24,16 @@ const PROBLEMS = [
   { kind: 'number', q: `What does this print?\n\`\`\`python\nt = [10, 20]\nprint(t[1])\n\`\`\``, answer: 20, solution: ['Places start at 0:', 'x = t[0]\nprint(x)'] },
   { kind: 'text', q: 'What prints after it?', accept: ['30'], solution: ['30.'] },
 ];
-async function open(step, { width = 717, touch = false, theme = 'light' } = {}) {
-  const host = await openHost({ message: {} }, { ...claude(theme, { plain: true }), ...(touch ? { deviceCapabilities: { touch: true } } : {}) }, { width, touch });
+// blocks: the lesson's, if not those. alone: the page has the whole window, this high. python: whether Python loads.
+async function open(step, { width = 717, touch = false, theme = 'light', blocks = null, alone = null, python = false } = {}) {
+  const mode = alone ? { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] } : {};
+  const host = await openHost({ message: {} }, { ...claude(theme, { plain: true }), ...mode, ...(touch ? { deviceCapabilities: { touch: true } } : {}) }, { width, touch });
+  if (alone) await host.tab.setViewportSize({ width, height: alone });
+  if (python) await servePython(host.tab);
   const { args, result } = results.quicksort;
   const lesson = {
     topic: 'Lists in Python', goal: 'Say what a loop prints.', keyPoints: undefined, image: undefined, pace: 'steps',
-    blocks: [
+    blocks: blocks ?? [
       { type: 'note', id: 'idea', title: 'Loops', text: 'A loop goes by place.', sources: [1] },
       { type: 'quiz', id: 'check', title: 'What it prints', questions: QUESTIONS, sources: [1] },
       { type: 'practice', id: 'sums', title: 'Now you', problems: PROBLEMS, sources: [1] },
@@ -85,6 +91,15 @@ test('options that are programs keep their lines, and a question with none looks
   await tab.close();
 });
 
+test('under "Why each wrong answer is wrong" an option that ends in a colon gets no second one', async () => {
+  const options = ['`while n > 3:`', '`while n > 3`', '`n > 3`'];
+  const { tab, frame, card } = await open('check', { blocks: [{ type: 'quiz', id: 'check', title: 'A loop', questions: [{ kind: 'choice', q: 'Which line starts a loop?', options, answer: 1, why: ['A tip.', null, 'It only asks.'], because: 'It says while.' }], sources: [1] }] });
+  await pick(frame, card, 1);
+  await card.getByText('Why each wrong answer is wrong').click();
+  assert.deepEqual(await card.locator('.band details li').allTextContents(), ['while n > 3: A tip.', 'n > 3: It only asks.']);
+  await tab.close();
+});
+
 test('a practice problem and its worked solution keep code too', async () => {
   const { tab, frame, card } = await open('sums');
   assert.equal(await card.locator('.q .code-show').textContent(), 't = [10, 20]\nprint(t[1])');
@@ -94,5 +109,171 @@ test('a practice problem and its worked solution keep code too', async () => {
   await press(frame);
   await steady(frame);
   assert.deepEqual(await now(frame).locator('.earlier .code-in').allTextContents(), ['t = [10, 20]\nprint(t[1])'], 'and in the look back');
+  await tab.close();
+});
+
+// The numbers beside a program, and how many characters of a line have room beside them.
+const numbers = (at) => at.locator('.code-gutter .ln').allTextContents();
+const room = (pre) => pre.evaluate((e) => {
+  const style = getComputedStyle(e);
+  const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
+  one.style.cssText = `font: ${style.fontSize} ${style.fontFamily}`;
+  document.body.append(one);
+  const wide = one.getBoundingClientRect().width / 100;
+  one.remove();
+  return Math.floor((e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / wide);
+});
+
+test('the lines of a question’s code have numbers where the question, or what is said of its answers, goes by them', async () => {
+  const text = `What does this print?\n${LOOP}`;
+  const choice = (q, more = {}) => ({ kind: 'choice', q, options: ['[4, 7]', '[7]'], answer: 0, why: [null, 'It skips one.'], because: 'The loop goes by place.', ...more });
+  const { tab, frame, card } = await open('check', {
+    width: 390, touch: true,
+    blocks: [
+      { type: 'quiz', id: 'check', title: 'What it prints', questions: [choice(text, { why: [null, 'Line 4 takes one out.'] }), choice(`Which value has n first in line 3?\n${LOOP}`), choice(text)], sources: [1] },
+      { type: 'practice', id: 'sums', title: 'Now you', problems: [{ kind: 'number', q: 'What does this print?\nt = [10, 20]\nprint(t[1])', answer: 20, solution: ['Line 1 has two items.'] }, { kind: 'text', q: 'What next?', accept: ['30'], solution: ['30.'] }], sources: [1] },
+    ],
+  });
+  const five = ['1', '2', '3', '4', '5'];
+  assert.deepEqual(await numbers(card.locator('.q')), five, 'a reason names line 4');
+  assert.equal(await card.locator('.q .code-show').innerText(), LOOP, 'the numbers are not in the code');
+  assert.equal(await sideways(frame), 0);
+  assert.ok((await room(card.locator('.q .code-show'))) >= 33, 'a phone has room for the 33 characters it shows without numbers');
+  await shoot(tab, frame, 'question-code-numbers');
+  const next = async () => {
+    await pick(frame, now(frame), 0);
+    await press(frame);
+    await steady(frame);
+  };
+  await next();
+  assert.deepEqual(await numbers(now(frame).locator('.q')), five, 'the question names line 3');
+  await next();
+  assert.deepEqual(await numbers(now(frame).locator('.q')), [], 'nothing goes by a number here');
+  await next();
+  assert.deepEqual(await numbers(now(frame).locator('.q')), ['1', '2']);
+  await now(frame).locator('input').fill('20');
+  await press(frame);
+  await press(frame);
+  await steady(frame);
+  assert.deepEqual(await numbers(now(frame).locator('.earlier')), ['1', '2'], 'and in the look back');
+  await tab.close();
+});
+
+const ASKED = 'def person(n):\n    print("asked", n)\n    if n > 0:\n        person(n - 1)\n    print("answers", n)\n\nperson(1)';
+const GUESS = {
+  type: 'code', id: 'guess', title: 'It calls itself', language: 'python', task: 'predict', prompt: 'What does this print?', code: ASKED,
+  hint: 'What does line 4 wait for?', because: 'Each copy says `asked` before it calls the next. The last to start is the first to end.',
+  notes: [{ line: 3, text: 'Does anybody stand in front?' }, { line: 4, text: 'It calls itself.' }], sources: [1],
+};
+const WALK = {
+  type: 'steps', id: 'walk', title: 'Line by line', code: 'guess', sources: [1],
+  items: [{ text: 'Print `asked 1`.', lines: [2] }, { text: 'Go on to line 4.', lines: [3, 4], why: 'One is more than 0.' }, { text: 'Start a fresh copy at line 1. It has an `n` of its own, and the first copy waits until this one has ended.' }, { text: 'Print `answers 0`.', lines: [5], tip: 'The second copy ends first.' }, { text: 'Go back to the copy that made this call. It goes on after line 4.', lines: [4, 5], why: 'A line that calls a function waits until that function has ended.' }],
+};
+
+for (const [place, view] of [['a phone', { width: 390, alone: 600, touch: true }], ['a chat', { width: 717, theme: 'dark' }], ['a wide window', { width: 1280, alone: 800 }]]) {
+  test(`steps through a program have it by them, with the lines of the step in play lit, and it stays in view (${place})`, async () => {
+    const { tab, frame, card, seen } = await open('walk', { ...view, blocks: [GUESS, WALK] });
+    const box = card.locator('.steps-figure .code-follow');
+    const pre = box.locator('.code-show');
+    assert.equal(await pre.innerText(), ASKED);
+    assert.deepEqual(await numbers(box), ['1', '2', '3', '4', '5', '6', '7']);
+    assert.equal(await box.locator('button, textarea').count(), 0, 'it is only to read: no notes, no editor');
+    assert.doesNotMatch(await card.textContent(), /Does anybody stand in front/, 'its notes wait for the guess');
+    // Lit by the rule in the margin and strong type, so not by colour alone, and said to who can't see it.
+    const marks = () => box.evaluate((el) => {
+      const of = (list, k) => [...el.querySelectorAll(list)].flatMap((row, i) => (k(getComputedStyle(row)) ? [i + 1] : []));
+      const strong = (s) => Number(s.fontWeight) >= 600;
+      return { rule: of('.ln', (s) => s.borderLeftColor !== 'rgba(0, 0, 0, 0)'), numbers: of('.ln', strong), lines: of('.line', strong) };
+    });
+    const label = 'Python code, 7 lines';
+    for (const [k, [lines, said]] of [[[2], ', line 2 marked'], [[3, 4], ', lines 3 and 4 marked'], [[], ''], [[5], ', line 5 marked'], [[4, 5], ', lines 4 and 5 marked']].entries()) {
+      if (k) await press(frame);
+      await steady(frame);
+      assert.deepEqual(await marks(), { rule: lines, numbers: lines, lines }, `step ${k + 1}`);
+      assert.equal(await pre.getAttribute('aria-label'), `${label}${said}`);
+      // The lines and the words of the step are on the screen together.
+      if (!view.alone) continue;
+      const where = await frame.evaluate(() => {
+        const top = (el) => el.getBoundingClientRect();
+        const [code, step] = [top(document.querySelector('.step[data-state="now"] .code-follow')), top(document.querySelector('.step[data-state="now"] [aria-current="step"]'))];
+        return { code: [code.top, code.bottom], step: [step.top, step.bottom], high: innerHeight, over: code.right > step.left && code.left < step.right };
+      });
+      assert.ok(where.code[0] >= 0 && where.code[1] <= where.high && where.step[1] <= where.high, `step ${k + 1}: ${JSON.stringify(where)}`);
+      if (where.over) assert.ok(where.step[0] >= where.code[1] - 1, `step ${k + 1} is not under the code: ${JSON.stringify(where)}`);
+    }
+    // Numbers and lines stand level.
+    const level = await box.evaluate((el) => {
+      const middle = (row) => (row.getBoundingClientRect().top + row.getBoundingClientRect().bottom) / 2;
+      return [...el.querySelectorAll('.line')].flatMap((line, i) => (line.textContent.trim() ? [Math.round(middle(line) - middle(el.querySelectorAll('.ln')[i]))] : []));
+    });
+    assert.ok(level.every((d) => Math.abs(d) <= 1), level.join());
+    assert.equal(await sideways(frame), 0);
+    assert.ok((await room(pre)) >= 33);
+    await shoot(tab, frame, `steps-code-${view.width}`);
+    assert.deepEqual(seen.errors, []);
+    await tab.close();
+  });
+}
+
+test('a program longer than its box scrolls there to the lines of the step, with its numbers', async () => {
+  const long = Array.from({ length: 40 }, (_, i) => `line_${i + 1} = ${i + 1}`).join('\n');
+  const items = [{ text: 'Start.', lines: [1] }, { text: 'Go on.', lines: [30, 31] }, { text: 'End.', lines: [40] }, { text: 'Go back.', lines: [2] }, { text: 'Both ends.', lines: [40, 1, 2, 38] }];
+  const { tab, frame, card } = await open('walk', { width: 390, touch: true, alone: 844, blocks: [{ ...GUESS, task: 'run', code: long, notes: undefined, because: undefined }, { ...WALK, items }] });
+  const far = card.locator('.code-far');
+  for (const [k, { lines }] of items.slice(0, -1).entries()) {
+    if (k) await press(frame);
+    await steady(frame);
+    const seen = await card.locator('.code-follow .code-wrap').evaluate((el) => {
+      const [top, bottom] = [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom];
+      const inside = (row) => row.getBoundingClientRect().top >= top - 1 && row.getBoundingClientRect().bottom <= bottom + 1;
+      const [rows, marks] = [[...el.querySelectorAll('.line.on')], [...el.querySelectorAll('.ln.on')]];
+      return { high: bottom - top, rows: rows.every(inside), marks: marks.every(inside), level: rows.every((row, i) => row.getBoundingClientRect().top >= marks[i].getBoundingClientRect().top - 1 && row.getBoundingClientRect().bottom <= marks[i].getBoundingClientRect().bottom + 1), n: rows.length };
+    });
+    assert.deepEqual({ ...seen, high: seen.high <= 280 }, { high: true, rows: true, marks: true, level: true, n: lines.length }, `step ${k + 1}: ${seen.high}`);
+    assert.ok(await far.isHidden(), 'all are in sight');
+  }
+  // Lines too far apart for the box: it shows the first, and a line that goes with it says which are further down.
+  await press(frame);
+  await steady(frame);
+  assert.ok(await card.locator('.code-follow .line.on').first().evaluate((row) => row.getBoundingClientRect().top >= row.closest('.code-show').getBoundingClientRect().top - 1));
+  assert.equal(await far.innerText(), 'Further down, lines 38 and 40 are marked too.');
+  assert.equal(await sideways(frame), 0);
+  await shoot(tab, frame, 'steps-code-far');
+  await tab.close();
+});
+
+test('a guess at what a program prints: a hint before it, why it prints that first after it and in the review', { timeout: 240000 }, async () => {
+  const { tab, frame, card, seen } = await open('guess', { python: true, blocks: [GUESS, WALK] });
+  const band = card.locator('.band');
+  const hint = card.getByRole('button', { name: 'Need a hint?' });
+  assert.deepEqual(await card.locator('.acts .sec button').allTextContents(), ['Skip'], 'one button beside the main one, as before');
+  await hint.click();
+  assert.equal(await band.innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Hint What does line 4 wait for?');
+  assert.ok(await hint.isHidden());
+  await card.locator('.code-guess').fill('asked 1, answers 1, asked 0, answers 0');
+  await press(frame);
+  await until(() => band.textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
+  const said = await band.locator('p').allTextContents();
+  assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why: Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3: Does anybody stand in front?', 'Line 4: It calls itself.']);
+  assert.doesNotMatch(await band.textContent(), /wait for/, 'the hint has gone');
+  assert.ok(!(await band.locator('mark').allTextContents()).some((t) => /^\s*,\s*$/.test(t)), 'the commas are no mistake');
+  // In the review: the program with its numbers, the reason first, and one colon after a line that ends in one.
+  await toStep(frame, -1);
+  await press(frame);
+  await steady(frame);
+  const back = now(frame);
+  assert.deepEqual(await numbers(back), ['1', '2', '3', '4', '5', '6', '7']);
+  await back.locator('textarea.reason').fill('The last copy ends first.');
+  await press(frame);
+  await steady(frame);
+  assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.textContent)), [
+    'Each copy says asked before it calls the next. The last to start is the first to end.',
+    'Line 3, if n > 0: Does anybody stand in front?',
+    'Line 4, person(n - 1): It calls itself.',
+    'Did you have it?',
+  ]);
+  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
+  await shoot(tab, frame, 'review-why-printed');
+  assert.deepEqual(seen.errors, []);
   await tab.close();
 });

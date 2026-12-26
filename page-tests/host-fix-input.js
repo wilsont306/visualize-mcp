@@ -323,7 +323,8 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
   }
 
   // The same program in another language: its code is a Tab stop, to scroll by the arrows. Enter there does not check a
-  // guess typed above; Enter in the guess box does (Python doesn't load here, so Claude gets it to check).
+  // guess typed above, and in the guess box it makes a new line; Ctrl+Enter there does check it (Python doesn't load here,
+  // so Claude gets it to check).
   const py = await lessonIn('python-basics', inChat(717));
   try {
     const { frame: f } = py;
@@ -340,8 +341,12 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await key(py, 'Alt+ArrowRight', {}, `Alt+→ on the ${b.also[0].language} code`);
     assert.deepEqual([await said(f), py.seen.messages], [[], []], 'nothing checked');
     await guess.focus();
+    await py.tab.keyboard.press('ControlOrMeta+End');
     await py.tab.keyboard.press('Enter');
-    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /My guess at what it prints:\n```\n4 pear\n```/.test(m[0]), 'Enter in the guess box to check it');
+    await py.tab.keyboard.type('so 5');
+    assert.deepEqual([await guess.inputValue(), py.seen.messages], ['4 pear\nso 5', []], 'a new line, and nothing sent');
+    await py.tab.keyboard.press('Control+Enter');
+    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /My guess at what it prints:\n```\n4 pear\nso 5\n```/.test(m[0]), 'Ctrl+Enter in the guess box to check it');
   } finally {
     await py.tab.close();
   }
@@ -396,7 +401,7 @@ const keysTaken = (frame) =>
       pressed = false;
       send(s, { key: 'Enter' });
       if (s.value !== was) s.value = was; // the code editor's new line
-      if (pressed !== s.matches('.opt input, .sure input, .answer, .code-guess')) wrong.push(`Enter on ${named(s)} ${pressed ? 'presses' : 'does not press'} the main button`);
+      if (pressed !== s.matches('.opt input, .sure input, .answer')) wrong.push(`Enter on ${named(s)} ${pressed ? 'presses' : 'does not press'} the main button`);
     }
     removeEventListener('click', caught, true);
     const picked = () => [...card.querySelectorAll('.opt input')].findIndex((r) => r.checked);

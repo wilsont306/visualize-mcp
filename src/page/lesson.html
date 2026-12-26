@@ -597,6 +597,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list .ask-row > .btn-row { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
+/* In a box of several lines Enter makes one more, and doesn't press the main button. */
+.cell:has(textarea:focus:not([readonly])) > .acts .kbd { display: none; }
 
 /* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
  * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
@@ -795,13 +797,13 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
   /* Where the page scrolls in its frame, they stay in view beside a list longer than it. */
   :root:not([data-display="inline"]) .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
 }
-/* Over the list the drawing of steps or stages stays in view under the head too, where it leaves a step's words room (.pinned, from
+/* Over the list the drawing of steps or stages, or the program that the steps go through, stays in view under the head too, where it leaves a step's words room (.pinned, from
  * lesson.js), with the plain ground behind it once the list goes by under it (.stuck). Its text goes with the list. In the chat on a
  * phone the drawing goes with the step in play, as the model does. */
 :root:not([data-display="inline"]) .steps-body:has(> .pinned) { display: block; }
 :root:not([data-display="inline"]) .steps-body > .pinned { display: contents; }
-:root:not([data-display="inline"]) .nb:not(.low) .steps-body > .pinned > .drawing { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); }
-:root:not([data-display="inline"]) .pinned > .drawing.stuck { background: var(--ds-surface); }
+:root:not([data-display="inline"]) .nb:not(.low) .steps-body > .pinned > :is(.drawing, .code-follow) { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); }
+:root:not([data-display="inline"]) .pinned > :is(.drawing, .code-follow).stuck { background: var(--ds-surface); }
 :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk { margin-top: var(--ds-s2); }
 :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
 @media not all and (min-width: 600px) { .steps-walk .steps-figure { margin-block: var(--ds-s2) var(--ds-s3); } }
@@ -885,7 +887,7 @@ td.short, td.short .formula { white-space: nowrap; }
 /* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. It is
  * narrow, so that the end of a shorter line beside it is still read. */
 .code-wrap.more::after { content: ''; position: absolute; inset: 0 0 0 auto; width: var(--ds-s3); pointer-events: none; background: linear-gradient(to right, transparent, var(--ds-fill)); }
-.code-wrap ~ :is(.code-more, .alt-note) { margin-top: var(--ds-s1); }
+.code-wrap ~ :is(.code-more, .code-far, .alt-note) { margin-top: var(--ds-s1); }
 /* On touch the numbers are labels, and the lines with a note have a button each under the code (codeview.js). */
 .line-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .lang-panel > .line-notes { margin-top: var(--ds-s2); }
@@ -902,10 +904,26 @@ td.short, td.short .formula { white-space: nowrap; }
 .lang-panel:has(.code-edit[readonly]) .code-keys, :root[data-touch="on"] .code-keys { display: none; }
 .field-label + .code-guess { margin-top: 0; }
 .code-guess { resize: none; font: var(--ds-typed) var(--font-mono); }
-/* A program to read by itself (the worked solution, the one a review asks about) is a block with no numbers. On a phone
- * its lines run to its right edge, so there too 33 characters show whole. */
+/* What was said of a guess, once other code than the lesson's has run: a fold in the band, with nothing over it. */
+.set-aside > * + * { margin-top: var(--ds-s2); }
+/* A program to read by itself (the worked solution, the one a question or a review asks about) is a block, with numbers where
+ * what is said of it goes by them. On a phone its lines run to its right edge, and with numbers it runs to the card's edges as
+ * the code to run does, so there too 33 characters show whole. */
 .code-show { font: var(--ds-code) var(--font-mono); }
-@media not all and (min-width: 600px) { .code-show { padding-inline: var(--ds-s3) 0; } }
+.code-gutter:has(+ .code-show) { --ds-typed: var(--ds-code); }
+@media not all and (min-width: 600px) {
+  .code-show { padding-inline: var(--ds-s3) 0; }
+  .code-gutter + .code-show { padding-left: 0; }
+  .code-wrap:has(> .code-gutter + .code-show):not(.earlier *) { margin-inline: calc(-1 * var(--ds-pad)); border-inline: 0; border-radius: 0; }
+}
+/* A program that steps go through, in a drawing's place: the lines of the step in play have the rule in the margin and strong
+ * type, as in the pseudocode of an algorithm. A long one is a box of ten lines and a half, so that the next is seen to come,
+ * or of twenty beside the list, and the steps scroll it (codeview.js). */
+.code-follow > .code-wrap { max-height: calc(10.5 * var(--ds-code-row) + var(--ds-s3)); }
+@media (min-width: 1050px) { .code-follow > .code-wrap { max-height: calc(20.5 * var(--ds-code-row) + var(--ds-s3)); } }
+.code-follow .code-show { overflow-y: auto; }
+.code-follow .lines:has(.on) .line:not(.on) { color: var(--ds-text-2); }
+.code-follow .line.on { font-weight: var(--ds-strong); }
 /* Code with lines of its own in an option, or in what is said of an answer: its long lines fold, as nothing in a row that is
  * pressed can be scrolled. In a question it is a block to read, under the words. */
 .code-in { font: var(--ds-code) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }

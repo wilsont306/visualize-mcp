@@ -626,15 +626,21 @@ Five kinds. One state set for all of them.
   Gutter: numbers in `--ds-code` `--ds-text-2`, right-aligned, 1px `--ds-hair` rule; a line with a note: `--ds-help`/600,
   dotted underline; the line a note is open on: the margin rule, its number in `--ds-text`/600. Lines too long scroll
   sideways, never wrap; the fade at the edge is 12px, so the end of a shorter line is still read. The block is as tall as
-  its lines and the bar that scrolls them, so it never scrolls up or down.
+  its lines and the bar that scrolls them, so it never scrolls up or down, but by the steps that go through it (below).
 - On touch all of the block has the size of a box to type in (`--ds-typed`), code to read too, so it does not change from
   tab to tab, or when a guess opens the code to change.
 - On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the
   code, so 33 characters fit at 390px. A character is 0.6 of the size wide in every phone's font (`font-size-adjust`): the
   iPhone's own is a little wider. A number of two digits hangs into the margin.
-- A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
+- A program to read by itself (the worked solution, the one a question asks about) is the same block with no numbers, in
   `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
-  program should print stands in such a block, and wraps.
+  program should print stands in such a block, and wraps. It has numbers, to look at only, where what is said of it goes by
+  them: a question that names a line by its number, or whose reasons, hint or solution do, and the review of a guess. On a
+  phone one with numbers runs to the card's edges, as the code to run does.
+- Beside steps that go through it, it has its numbers too, and the lines of the step in play have the margin rule and their
+  numbers and words in `--ds-text`/600; the others are `--ds-text-2`. It is ten and a half lines tall at most, or twenty and a
+  half beside the list at 1050px+: a longer one scrolls in its box to the lines of the step, and where those
+  are too far apart for it, a small line under the box names the ones further down. It stands and stays where a drawing would.
 - Code with lines of its own in a question is such a block under the question's words. In an option, or in what is said of an
   answer, it is `--ds-code` with its lines and no box, and a long line folds: a row that is pressed can't be scrolled.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
@@ -644,13 +650,19 @@ Five kinds. One state set for all of them.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
   wrong goes on from it under the same rule: Python's word, what it means, and "Ask about this line". It comes into view
   when the code is run, with the main button. So does "Python didn't load." after a run or a check that waited for it.
-- The guess field: 44 tall, `--ds-code`.
+- The guess field: 44 tall, `--ds-code`, and taller with each line. In it, as in any box of several lines, Enter makes a new
+  line and Ctrl or Cmd with Enter presses the main button, which has no ↵ while the box has the keyboard. "Need a hint?" is
+  compact and under the box until the guess is sent; Skip stays at the foot.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
-  that line, however alike the lines are.
+  that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
+  difference; between two values of one printed line it is a difference.
+- After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
+  notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
-  change or write. Once a guess is checked, or the code was run, the second button at the foot runs it as it is now: "Edit
-  and run" after a guess, else "Run again". Code to change or write has a compact "Run" under it, to try it before Check.
+  change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that
+  button is "Edit and run": it puts the cursor in the code, at its end, and is "Run" from then on. Once changed code has run,
+  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Code to change or write has a compact "Run" under it, to try it before Check.
   "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
   the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.
@@ -891,7 +903,7 @@ stands higher in the picture than the level it has.
   `--ds-stage` tall. On a phone it
   is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
-- The drawing stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
+- The drawing, or the program that the steps go through, stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
   words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
   away. Beside the list, at 1050px+, it stays with its text where there is that room. On a phone in the chat it goes with the step in
   play, right over it, as the model does. Stages have it the same way.

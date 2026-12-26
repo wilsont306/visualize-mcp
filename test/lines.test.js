@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { checkLesson, cleanLesson, readLesson } from '../src/lesson/check.js';
-import { keepCode, onOneLine, wordsOnly } from '../src/lesson/lines.js';
+import { keepCode, namesLine, onOneLine, wordsOnly } from '../src/lesson/lines.js';
 import { clip, quoted } from '../src/page/asks.js';
 
 const { lesson: LESSON, research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/python-basics.json', import.meta.url), 'utf8'));
@@ -27,6 +27,48 @@ test('lines that are code keep their breaks and indents; the words round them ar
     'print("one line of words that go on")',
   ]) assert.equal(keepCode(`Which is it?\n${code}`), `Which is it?\n${block(code)}`);
   assert.equal(keepCode('What is x after this code?\nx = 5\ny = x\nx = 7'), `What is x after this code?\n${block('x = 5\ny = x\nx = 7')}`, 'names given values, where the question speaks of code');
+});
+
+test('code over several lines between one pair of backticks, or a pair for each line, is one piece with its indents, wherever it starts and ends', () => {
+  const WRAP = 'def wrap(n):\n    print("open", n)\n    if n > 1:\n        wrap(n - 1)\n    print("shut", n)';
+  for (const [text, want] of [
+    [`What does this print? \`${WRAP}\``, `What does this print?\n${block(WRAP)}`],
+    [`\`wrap(3)\` runs. It has just printed \`shut 2\`. What next?\n\`${WRAP}\``, `\`wrap(3)\` runs. It has just printed \`shut 2\`. What next?\n${block(WRAP)}`],
+    [`What does \`${WRAP}\` print for \`wrap(3)\`?`, `What does\n${block(WRAP)}\nprint for \`wrap(3)\`?`],
+    [`What does this print: \`${WRAP}\`?`, `What does this print?\n${block(WRAP)}`],
+    [`Look (\`${WRAP}\`) and say.`, `Look\n${block(WRAP)}\nand say.`],
+    [`\`${WRAP}\`\n\nWhat is\nprinted?`, `${block(WRAP)}\nWhat is printed?`],
+    [`\`\`${WRAP}\`\``, block(WRAP)],
+    [`Which?\n\`\`\`${WRAP}\`\`\``, `Which?\n${block(WRAP)}`],
+    [`Which?\n\`\n${WRAP}\n\``, `Which?\n${block(WRAP)}`],
+    [`Which? \`python\n${WRAP}\``, `Which?\n${block(WRAP)}`],
+    [`Which?\n    \`x = 1\n    print(x)\``, `Which?\n${block('x = 1\nprint(x)')}`],
+    ['A: `x = 1\nprint(x)` and B: `y = 2\nprint(y)`. Which prints 2?', `A:\n${block('x = 1\nprint(x)')}\nand B:\n${block('y = 2\nprint(y)')}\nWhich prints 2?`],
+    ['`total = 0\n\nfor n in nums:\n    total += n`', block('total = 0\n\nfor n in nums:\n    total += n')],
+    ['`const a = 5;\nconsole.log(`Hi ${a}`);`', block('const a = 5;\nconsole.log(`Hi ${a}`);')],
+    ['Which? `const a = `x`;\nconst b = `y`;\nconsole.log(a);`', `Which?\n${block('const a = `x`;\nconst b = `y`;\nconsole.log(a);')}`],
+    ['Which? `js\nlet n = 1;\nconst a = `x`;`', `Which?\n${block('let n = 1;\nconst a = `x`;')}`],
+    // Each line in a pair of its own, set in inside the pair or before it.
+    ['What is `f()`?\n`def f():`\n`    return 1`', `What is \`f()\`?\n${block('def f():\n    return 1')}`],
+    ['`def f():`\n    `return 1`\n\n`print(f())`\nWhat does it print?', `${block('def f():\n    return 1\n\nprint(f())')}\nWhat does it print?`],
+    ['It prints `c\nb\na`.', `It prints\n${block('c\nb\na')}`], // c is no language here: b and a are no C
+    // What stays in its sentence: a name on one line, one broken in the middle, and a backtick with no other.
+    ['A `list` and\na `dict`.', 'A `list` and a `dict`.'],
+    ['Is `a` then\nb` right?', 'Is `a` then b` right?'],
+    ['Which is a list?\n`[1, 2]`\n`(1, 2)`', 'Which is a list? `[1, 2]` `(1, 2)`'],
+    ['Between `x = ` and the call\n`print(x)` stands 5.', 'Between `x = ` and the call `print(x)` stands 5.'],
+  ]) {
+    assert.equal(keepCode(text), want);
+    assert.equal(keepCode(want), want, 'and done again it changes nothing');
+  }
+  const began = process.cpuUsage().user;
+  for (const odd of ['`a\n'.repeat(1600), '`(\n'.repeat(1600), '``a\n`'.repeat(900), '`a = `'.repeat(800), '`a`\n'.repeat(1200)]) keepCode(odd);
+  assert.ok(process.cpuUsage(undefined).user - began < 1e6, 'however many there are');
+});
+
+test('a text that goes by the number of a line is known, and no other', () => {
+  for (const text of ['Line 3 calls it.', 'Look at lines 3 and 4.', 'Zeile 2 druckt', 'à la ligne 12', 'en la línea 5', '看第 3 行']) assert.ok(namesLine(text), text);
+  for (const text of ['Draw a line of 3 cm.', 'the 3 lines', 'outline 3', 'It prints a line.', 'grade 3']) assert.ok(!namesLine(text), text);
 });
 
 test('what is no code is on one line, as it was', () => {

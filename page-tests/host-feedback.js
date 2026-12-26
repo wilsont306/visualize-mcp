@@ -245,6 +245,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript'
 let server, base;
 before(async () => {
   const ex = await load('python-basics');
+  for (const b of ex.lesson.blocks) if (b.type === 'code') delete b.because; // as a lesson made before there was one
   const r = ex.research;
   const html = await buildLesson({ brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: [], safety: [] }, lesson: ex.lesson });
   const files = pyodide();
