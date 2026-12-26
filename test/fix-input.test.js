@@ -272,6 +272,18 @@ test('a number marked wrong may be the right one only in another way to write it
   ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
 });
 
+test('a more exact number than a rounded answer may be right where the solution itself comes to it', () => {
+  const may = (typed, q) => readsAnother(typed, readNumber(typed, { unit: q.unit, question: q.q }), q);
+  const share = { q: '2 of 3 bulbs work. What percentage is that?', answer: 67, unit: '%', solution: ['2 ÷ 3 = 0.6667, which is 66.67 %.'] };
+  const mass = { q: 'What mass of salt forms?', answer: 312, unit: 'g', solution: ['5.332 × 58.44 = 311.6, so 312 g.'] };
+  for (const [typed, q] of [['66.7', share], ['66.67', share], ['66.667', share], ['311.6', mass], ['311.60', mass], ['-311.6', { ...mass, answer: -312, solution: ['It is -311.6 g.'] }]]) assert.equal(may(typed, q), true, `${typed} for ${q.answer}`);
+  for (const [typed, q] of [
+    ['312.4', mass], ['311.7', mass], ['311', mass], ['313', mass], ['-311.6', mass], ['66.4', share],
+    ['311.6', { ...mass, wrong: [{ answer: 311.6, why: 'It is to be rounded.' }] }], ['311.6', { ...mass, q: 'What mass forms, to the nearest gram?' }], ['311.6', { ...mass, q: 'It weighs 311.6 g. What does it weigh?' }],
+    ['3.2', { q: 'How many buses are needed?', answer: 3, solution: ['128 ÷ 40 = 3.2'] }], ['311.4', { ...mass, tolerance: 0.5 }],
+  ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
+});
+
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {
   const same = {
     'CO₂': 'CO2|co2|CO_2|CO₂', 'C₆H₁₂O₆': 'C6H12O6', 'Ca²⁺': 'Ca2+|Ca^2+', 'SO₄²⁻': 'SO42-|SO4 2-', 'x²': 'x^2|x**2|x²', 'E = mc²': 'E=mc^2', 'cm²': 'cm2|cm^2', 'm/s²': 'm/s2', '10⁻³': '10^-3|10^(-3)', 'x₁': 'x1|x_1',

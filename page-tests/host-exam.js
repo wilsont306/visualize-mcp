@@ -676,6 +676,23 @@ test('a very large answer and what counts for it are shown with a power of ten, 
   }
 });
 
+test('a more exact number than a rounded answer can be counted, where the solution comes to it', { timeout: 60000 }, async () => {
+  const change = ({ lesson }) => Object.assign(lesson.blocks[0].questions[1], { q: 'What mass of salt forms?', solution: ['5.332 × 58.44 = 311.6, so 312 g.'], answer: 312, tolerance: undefined, unit: 'g', wrong: undefined });
+  const { tab, frame } = await show('exam', { change });
+  try {
+    await press(frame);
+    await toStep(frame, 2);
+    await now(frame).locator('.answer').fill('311.6');
+    await toStep(frame, -1);
+    await press(frame);
+    await frame.locator('#chips .chip').nth(2).click();
+    await button(frame, 'Mine means the same').click();
+    assert.match(await now(frame).locator('.comment').innerText(), /Correct/);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('Teach me sends one message, also for two quick presses, with what went wrong there and which topic comes next; what became of it stands under its row', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('exam');
   try {

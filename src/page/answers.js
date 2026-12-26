@@ -617,17 +617,28 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
 // Whether a number marked wrong is the right one in another way to write it, which the page can't tell from another number: so
 // the student says what they meant. A point where others put a comma ("1.250" for 1250), or a share in its other form where
 // the two could be mixed up ("0.005" for 0.5 %). A number that is only close is another number, and so is one the question
-// gives, or one with nothing but zeros before the point: 0.125 for 125 is a slip by a thousand.
-export function readsAnother(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [] }) {
+// gives, or one with nothing but zeros before the point: 0.125 for 125 is a slip by a thousand. Also a more exact one that
+// the solution itself comes to, where the test rounded it and named no tolerance: 311.6 for 312.
+export function readsAnother(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [], solution = [] }) {
   const size = Math.abs(given);
   const ways = (q.match(/\d[\d.,]*/g) ?? []).flatMap((n) => [Number(n.replace(/[.,]$/, '').replace(',', '.')), ...numbersIn(n)]);
   if ([...ways, ...numbersIn(q)].includes(size)) return false;
   if (/^\D*[1-9]\d{0,2}[.,]\d{3}\D*$/.test(typed) && isNear(given * (/,/.test(typed) ? 0.001 : 1000), answer, tolerance)) return true;
   const due = unit ? unitOf(unit) : askedIn(q);
   const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
+  if (!tolerance && isRounded(given, answer) && !/\b(?:round(?:ed)?|nearest|whole|integer)\b/i.test(q) && (unit || !/\bhow many\b/i.test(q)) && !wrong.some((w) => isNear(given, w.answer))) {
+    const reached = solution.flatMap(numbersIn).flatMap((n) => (percent ? [n, 100 * n] : [n]));
+    if (reached.some((n) => isRounded(n, Math.abs(answer)) && isSameRounded(n, size))) return true;
+  }
   if (PERCENT.test(typed) || !(percent || (!unit && due === null && asksShare(q)))) return false;
   const times = percent ? 100 : 0.01;
   return answer !== 0 && isNear(given * times, answer, tolerance) && !wrong.some((w) => isNear(given, w.answer, tolerance / times));
+}
+const isRounded = (n, whole) => Number.isInteger(whole) && !isNear(n, Math.round(n)) && Math.sign(whole) * Math.round(Math.abs(n)) === whole && Math.sign(n) === Math.sign(whole);
+// Whether two numbers are one, as far as the shorter of them goes: 66.7 and 66.67.
+function isSameRounded(a, b) {
+  const places = Math.min(...[a, b].map((n) => Math.min(9, String(n).match(/\.(\d+)$/)?.[1].length ?? 0)));
+  return places > 0 && a.toFixed(places) === b.toFixed(places);
 }
 // A number as people write it: 6.02 × 10²³ where a computer has 6.02e+23.
 export const shownNumber = (n) => String(n).replace(/e\+?(-?)(\d+)$/, (_, sign, power) => ` × 10${sign && '⁻'}${[...power].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')}`);

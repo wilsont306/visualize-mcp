@@ -1710,7 +1710,7 @@ export function start() {
         // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
         const justOff = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         // near: marked wrong, but it may mean the same, so in a test the student may count it as right (examview.js). Not a
-        // mistake the question names, and of a number only the same one written another way.
+        // mistake the question names, and of a number only the same one written another way, or the more exact one.
         const near = !right && !why && (!number || readsAnother(said, given, q));
         // And where the right one stands in it, with words the page can't judge, a test asks the student (may).
         const holding = right || number ? '' : holdsRight(said, q);

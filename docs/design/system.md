@@ -1015,7 +1015,7 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 - Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
   or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
   the same", which counts it as correct, with "Undo" in its place to take it back; so has a number only where it is the
-  right one in another way to write it ("1.250" for 1250). A mistake the question names has it not. A word that turns the right one down or sets another beside it
+  right one in another way to write it ("1.250" for 1250), or the more exact one its solution comes to (311.6 for 312). A mistake the question names has it not. A word that turns the right one down or sets another beside it
   ("not the stroma", "reduced NADP+") is "Not quite", with that button as any other. Where else a right answer stands
   whole in what was typed ("stroma fluid"), the page doesn't call it wrong: the "?" disc, "Does yours mean the same?",
   "The answer: stroma", and right under it "Mine means the same", before the reason. Until it is pressed it isn't counted
