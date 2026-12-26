@@ -1751,7 +1751,7 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
   const quiz = lesson.blocks.findIndex((b) => b.type === 'quiz');
   const long = 'Sortedinputfasterorslower'.repeat(4);
   lesson.blocks[quiz].title = long;
-  const [one] = lesson.blocks[quiz].questions;
+  const [{ again, ...one }] = lesson.blocks[quiz].questions; // the question itself comes back, under its step's name
   lesson.blocks[quiz].questions = [one, { ...one, q: `Once more: ${one.q}` }];
   for (const width of [1280, 390]) {
     const host = await lessonIn('quicksort', width < 600 ? inChat(width) : filled(width, 800), { width, height: 800, lesson });

@@ -487,7 +487,7 @@ Five kinds. One state set for all of them.
   in the result's colour): "Correct", "Not quite", "Correct, but you weren't sure", "Not quite, and you were sure"; the
   reason (`--ds-body`, `--ds-text`), at most two sentences, ending "This question comes back at the end." (`--ds-text-2`)
   when it does ("This problem", "This exercise");
-  for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
+  for code, the diff; one caption line with the fold ("Notes on the wrong answers") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
 - "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
@@ -862,8 +862,9 @@ stands higher in the picture than the level it has.
   size. Else all go to that side: under the bars of a chart they are its axis, and in a bar one would read as its value. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
 - A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
-  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
-  where the middle is not its alone: a house drawn round its rooms, circles that overlap. A 4px dot ends it.
+  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, with a 4px dot, or
+  at its edge, with none, where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+- The name of what stands in a shape is in there too, by its own, where there is room: outside it takes a line through it.
 - The name of a line, an axis or an arrow is right by it, 8 to 16px off, with nothing between: no pointer, and no dot,
   which would read as a point of the line. Asked above, below, left or right it stands at the end that is farthest that
   way: "Price" over the tip of its axis, "$4" where its dashed line meets the axis, "Supply" at the end of its curve. An
@@ -956,24 +957,23 @@ stands higher in the picture than the level it has.
 
 ### The review card
 
-- Eyebrow "↻ Review 1 of 2"; the original step's numbered heading; one caption line: You said "about the same". Try it on
-  a new case.; then the question as on any question step. In the rail, all review cards are one "Review" row with a
-  count.
-- The caption line's other words: "You guessed this one right. Try it on a new case.", "You skipped this. Try it on a new
+- Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
+  true of, "The same idea, another case"; one caption line: You said "about the same". Try it on a new case.; then the
+  question as on any question step. In the rail, all review cards are one "Review" row with a count.
+- The caption line's other words: "You got this one right, but weren't sure. Try it on a new case.", "You skipped this. Try it on a new
   case."; with no new case, "Try it again.", "Now show you know it.", "Try it now."
 - Must not: show the earlier answer in a code chip, or add a row per review card.
 
 ### The recap
 
-- Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal as a question (`--ds-text-2`); a
+- Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal and a question (`--ds-text-2`); a
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
   marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not done yet": ruled rows (number, name, what you
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
   "Answer the 1 you left", or "Practise more").
 - 16px between the parts. From 600px the two folds share a line.
-- The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
-  does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
-  would you solve a problem like these?".
+- The goal is said as the lesson has it, with a question that fits any: "Your goal: Explain why ice floats. How would you
+  teach it to a friend?". A practice set asks "How would you solve a problem like these?".
 - Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
   becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
   read.

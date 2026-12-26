@@ -196,7 +196,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
     // First, the goal to say back, with its box open.
     assert.deepEqual(await recap.locator('.body > .explain-back:first-child > :is(h3, p, textarea)').evaluateAll((parts) => parts.map((p) => p.placeholder ?? p.textContent).filter(Boolean)), [
       'Explain it in your own words',
-      'How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last item?',
+      'Your goal: Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. How would you teach it to a friend?',
       'Two or three sentences',
     ]);
     assert.ok(await recap.locator('#explain-text').isVisible());
@@ -373,10 +373,10 @@ test('a review card says what happened last time, on every round, and has a ques
       assert.equal(await was(), 'You skipped this. Try it now.');
       await now(frame).locator('.answer').fill(String(p.answer ?? p.accept[0]));
       await press(frame);
-      assert.equal(await nextLine(frame), i ? `Next ${quiz.title}` : `Next ${practice.title} (problem 2)`, 'the next one’s name');
+      assert.equal(await nextLine(frame), i ? 'Next The same idea, another case' : `Next ${practice.title} (problem 2)`, 'the next one’s name');
       await press(frame);
     }
-    assert.equal(await was(), 'You guessed this one right. Try it on a new case.');
+    assert.equal(await was(), 'You got this one right, but weren’t sure. Try it on a new case.');
     await pick(wrong);
     await press(frame); // Try again
     await now(frame).locator('.opt', { hasText: wrong }).first().click();

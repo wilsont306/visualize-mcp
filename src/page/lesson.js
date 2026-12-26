@@ -1067,7 +1067,7 @@ export function start() {
       const { count: times, target } = b.tries ?? {};
       const worked = c.step.tries?.rounds.at(-1);
       const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
-      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: !trial ? STEP_ASKS.steps : worked < target ? TRIES_ASKS.short : TRIES_ASKS.steps };
       return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     if (model) c.leave = model.stop;
@@ -1382,7 +1382,8 @@ export function start() {
         out.tag.replaceChildren(aside('ruled out'));
         return `It isn't ${out.letter} either: ${q.why?.[out.k] ?? q.options[out.k]}`;
       },
-      // After the last check: the diagram the question reveals, and why each wrong answer is wrong, to unfold.
+      // After the last check: the diagram the question reveals; and, to unfold, what the lesson says of each wrong answer: why
+      // it is wrong, or a question that leads on from it.
       figure() {
         if (!q.reveal || q.reveal.diagram === q.diagram) return null; // it is over the question already: pictureOf
         const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
@@ -1394,7 +1395,7 @@ export function start() {
         // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
         const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
         const colon = (o) => (/:`?$/.test(o) ? '' : ':'); // a line of code may end in one
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(named(o))] : [rich(`${named(o)}${colon(o)}`), ' ']), rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(named(o))] : [rich(`${named(o)}${colon(o)}`), ' ']), rich(y))))) : null;
       },
       onChange: null,
     };
@@ -2492,7 +2493,7 @@ export function start() {
   // not seen. (The lesson has one new case for each: that is new only the first time.)
   function wasLine(o, last, fresh) {
     const now = (else_) => (fresh ? 'Try it on a new case.' : else_);
-    if (!last && o?.right && o.sure === 'guess') return `You guessed this one right. ${now('Now show you know it.')}`;
+    if (!last && o?.right && o.sure === 'guess') return `You got this one right, but weren’t sure. ${now('Now show you know it.')}`;
     const { said } = last ?? o ?? {};
     if (said) return `You said ${closed(inQuotes(said))} ${now('Try it again.')}`;
     return `You skipped this${last ? ' in the review' : ''}. ${now('Try it now.')}`;
@@ -2512,9 +2513,11 @@ export function start() {
     cardsMade.set(key, round);
     // Named after its step, with its number in brackets where that has several: "Sorted input: faster or slower? (question 2)".
     const which = itemKeys(b).length > 1 ? ` (${kind === 'quiz' ? 'question' : 'problem'} ${i + 1})` : '';
-    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea.
+    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea. That name
+    // may tell of the step's own case ("A new case: rubisco is blocked"), so over another case it is only the number.
     const from = blockSteps().find((s) => s.block === b);
-    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, heading: from.title, label: from.label, acts: true });
+    const other = variantOf(q) ? 'The same idea, another case' : null;
+    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: other ?? `${titleOf(b)}${which}`, heading: other ?? from.title, label: from.label, acts: true });
     step.key = key;
     step.of = b; // the block it came from
     step.build = () => {
@@ -2562,7 +2565,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
+        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'wasn’t sure of' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2661,18 +2664,14 @@ export function start() {
       .slice(0, 4);
   }
 
-  // The goal, asked back in the recap: "Explain why ice floats." is asked as "How would you explain why ice floats?". One
-  // that does not start with a verb this knows (it may be in another language) is said as it is, with a question after
-  // it. A set of practice problems has no goal: it asks about its problems.
-  const GOAL_VERBS =
-    /^(?:add|adjust|analy[sz]e|answer|apply|arrange|assemble|balance|bake|break|build|calculate|carry|catch|change|check|choose|classify|compare|complete|compose|compute|construct|convert|cook|count|cut|debug|decide|define|demonstrate|describe|design|diagnose|differentiate|divide|do|draw|estimate|evaluate|explain|factor|find|fix|flip|fold|follow|give|handle|hit|hold|identify|integrate|interpret|judge|jump|keep|kick|label|land|lift|list|make|match|measure|mix|model|move|multiply|name|order|organi[sz]e|outline|perform|pick|plan|play|plot|predict|prepare|pronounce|prove|put|read|recogni[sz]e|repair|ride|roll|run|say|separate|serve|set|show|simplify|sing|sketch|solve|sort|spell|spin|split|spot|start|state|stop|subtract|summari[sz]e|swap|swim|swing|take|tell|test|throw|tie|time|trace|translate|tune|turn|type|use|walk|work out|write)\b/i;
+  // The goal, asked back in the recap. It is said as the lesson has it, whatever verb or language it starts with, with a
+  // question after it that fits any: to explain why, to work something out, to do a trick. A set of practice problems has
+  // no goal: it asks about its problems.
   function goalAsked() {
     if (isSet()) return ['How would you solve a problem like these?'];
     if (!lesson.goal) return ['What is it, and how does it work?'];
     const goal = lesson.goal.trim();
-    const does = goal.replace(/^(?:you(?:['’]ll| will| can)(?: be able to)?|be able to|learn(?: how)? to)\s+/i, '').replace(/[.!?]+$/, '');
-    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return [rich(`How would you ${does[0].toLowerCase()}${does.slice(1)}?`)];
-    return ['Your goal: ', own(`${goal}${/[.!?]$/.test(goal) ? '' : '.'}`), ' Can you do it now?'];
+    return ['Your goal: ', own(/[.!?。！？]$/.test(goal) ? goal : `${goal}.`), ' How would you teach it to a friend?'];
   }
 
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
@@ -2786,7 +2785,7 @@ export function start() {
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
         const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
-        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
+        if (kind !== 'code') return o.right ? [`where I answered ${said}, right but unsure`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
         if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${closed(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
         return [`where my code printed ${printed}`, `Your code printed ${closed(printed)}`];
@@ -4794,7 +4793,7 @@ export function start() {
         return `${name}: ${r.right === null ? 'explained' : r.right ? 'right' : 'not yet'}${r.variant ? ', on a new case' : ''}`;
       }),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
-      luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
+      rightButUnsure: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
       ...triesSaid(),
       // What the page could not show, and why: the tutor can teach it in the chat.
       ...(notShown.length ? { leftOut: notShown } : {}),

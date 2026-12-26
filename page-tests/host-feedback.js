@@ -64,7 +64,7 @@ test('a right answer says why it is right, straight under the options, with the 
     assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
     // The fold of why each wrong answer is wrong shows it opens: a chevron after its words, which points down once open.
     const summary = band(frame).locator('summary');
-    assert.equal(await summary.textContent(), 'Why each wrong answer is wrong');
+    assert.equal(await summary.textContent(), 'Notes on the wrong answers');
     const marker = () => summary.evaluate((s) => {
       const words = document.createRange();
       words.selectNodeContents(s);

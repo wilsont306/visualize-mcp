@@ -546,7 +546,7 @@ test('content-1, chat-4: right but not sure, while the card asks why, Ask offers
     await picture(tab, frame, seen, 'fix-ask');
     assert.equal(
       await tap(frame, seen, WHY_HINT),
-      `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I guessed “${q.options[q.answer]}” and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
+      `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I answered “${q.options[q.answer]}” without being sure and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
     );
     // Skip shows the lesson's reason: then why, in full, and the lesson's own questions.
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).click();

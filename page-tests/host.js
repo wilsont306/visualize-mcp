@@ -452,7 +452,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await frame.locator('.chip').last().click();
     const review = frame.locator('.step[data-state="now"]');
     for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await back(frame);
-    assert.equal(await review.locator('.was').textContent(), 'You guessed this one right. Try it on a new case.');
+    assert.equal(await review.locator('.was').textContent(), 'You got this one right, but weren’t sure. Try it on a new case.');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -91,11 +91,11 @@ test('options that are programs keep their lines, and a question with none looks
   await tab.close();
 });
 
-test('under "Why each wrong answer is wrong" an option that ends in a colon gets no second one', async () => {
+test('under "Notes on the wrong answers" an option that ends in a colon gets no second one', async () => {
   const options = ['`while n > 3:`', '`while n > 3`', '`n > 3`'];
   const { tab, frame, card } = await open('check', { blocks: [{ type: 'quiz', id: 'check', title: 'A loop', questions: [{ kind: 'choice', q: 'Which line starts a loop?', options, answer: 1, why: ['A tip.', null, 'It only asks.'], because: 'It says while.' }], sources: [1] }] });
   await pick(frame, card, 1);
-  await card.getByText('Why each wrong answer is wrong').click();
+  await card.getByText('Notes on the wrong answers').click();
   assert.deepEqual(await card.locator('.band details li').allTextContents(), ['while n > 3: A tip.', 'n > 3: It only asks.']);
   await tab.close();
 });
