@@ -298,6 +298,10 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
   const told = async (change) => {
     const lesson = structuredClone(QUICK.lesson);
     delete lesson.keyPoints;
+    // A second case turned round: its right answer is a wrong one of its question.
+    const [q] = lesson.blocks.find((b) => b.type === 'quiz').questions;
+    Object.assign(q, { options: ['More of them', 'Fewer of them'], answer: 0, why: [null, 'Count them once more.'] });
+    q.again = { ...q.again, options: q.options, answer: 1, why: ['Count them once more.', null] };
     change(lesson);
     const r = await call('teach', { research: id, lesson });
     assert.equal(r.refused, false, r.text);
@@ -306,11 +310,14 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
   const hard = (n) => (lesson) => lesson.blocks.unshift(...Array.from({ length: n }, (_, i) => ({ type: 'note', id: `n${i}`, title: `Idea ${i}`, text: `${i + 1}. ${LONG}`, sources: [1] })));
   const AGAIN = /send it again:|call teach once more/;
   const NOT = /don't send it again|fine as it is/;
+  // The student will miss a question of a lesson that stays, not of one that is about to be another.
+  const TURNED = (then) => new RegExp(`^A wrong answer of "check" #1 is the right one of its "again": .* and may still have the wrong idea\\. ${then} a second case where`, 'm');
   // A hard sentence in a lesson of the right length: for the next one.
   const fine = await told(hard(1));
   assert.match(fine, NOT);
   assert.doesNotMatch(fine, AGAIN);
   assert.match(fine, /^No "keyPoints"\. Next time give the lesson/m);
+  assert.match(fine, TURNED('If they missed one of these, ask them why in the chat\\. Next time take'));
   // Too long, with a hard sentence and a remark: one message to act on.
   const long = await told((lesson) => {
     hard(1)(lesson);
@@ -319,6 +326,7 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
   assert.match(long, /^It takes about \d+ min, more than the 12 a lesson may take\. Unless they have begun, cut it and send it again:/m);
   assert.match(long, /^In the same go, say these as to a bright five-year-old/m);
   assert.match(long, /^No "keyPoints"\. Give the lesson/m);
+  assert.match(long, TURNED('Take'));
   assert.doesNotMatch(long, NOT);
   assert.doesNotMatch(long, /next time/i);
   // Many hard sentences in one of the right length: once more, for that and the rest.
@@ -328,6 +336,7 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
   });
   assert.match(heavy, AGAIN);
   assert.match(heavy, /^No "keyPoints"\. Give the lesson/m);
+  assert.match(heavy, TURNED('Take'));
   assert.doesNotMatch(heavy, NOT);
   assert.doesNotMatch(heavy, /next time/i);
 });

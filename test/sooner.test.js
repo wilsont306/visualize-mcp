@@ -80,8 +80,8 @@ for (const kind of KINDS) {
     assert.match(text, /Where sources disagree, or a simple rule stops being true .*, keep that as a fact too/);
     assert.match(text, /mistakes and wrong ideas learners have/);
     assert.match(text, /Then call save_research, with source ids on every fact and mistake/);
-    // When to stop.
-    assert.match(text, /[Aa]bout 6 to 10 searches are enough; send several at once when one doesn't need another's answer/);
+    // When to stop. Only searches of the web go together: find_photos, in the list above, asks for one at a time.
+    assert.match(text, /About 6 to 10 web searches are enough; send them together when one doesn't need another's answer/);
     assert.match(text, /Stop with 3 sources, the facts.* in hand: the student is waiting/);
     // What is extra, and said to be. A video is for a skill, and is never on the list of what is needed.
     const extra = lines.find((l) => /^Only if it turns up on the way: /.test(l));
@@ -122,6 +122,10 @@ test('a topic of programming: which kind it is, and that code belongs in its les
   assert.equal(kinds[1], kinds[0], 'in the same words');
   const { text } = await call('save_research', { ...without(BALI.research, 'references'), kind: 'concept', topic: 'Recursion in Python' });
   assert.match(text, /^- code, when the topic is programming: a program whose output they predict, then one they change$/m);
+  // An algorithm the engine can't run, such as binary search, is a program too.
+  const run = await call('save_research', { ...without(BALI.research, 'references'), kind: 'algorithm', topic: 'Binary search in Python' });
+  assert.match(run.text, /^- algorithm: the engine runs it, .*\n- code, when the engine doesn't have it: a program whose output they predict, then one they change$/m);
+  assert.doesNotMatch((await call('save_research', without(BALI.research, 'references'))).text, /^- code/m);
   // How a guess is marked stands at the task.
   const teach = tools.find((t) => t.name === 'teach').inputSchema.properties.lesson.properties.blocks.items.oneOf;
   assert.match(teach.find((b) => b.properties.type.const === 'code').properties.task.description, /predict: the student types what the code prints, a line for each line it prints, and the page marks it/);
@@ -137,11 +141,11 @@ test('research_plan takes the minutes the student has: a small part for a few, a
   for (const kind of KINDS) {
     const short = await plan(kind, { minutes: 5 });
     assert.match(short, /They have 5 minutes: .*one small part.* 3 or 4 blocks whatever teach's text says, and offer the rest in the chat/, kind);
-    assert.match(short, /[Aa]bout 4 searches are enough/);
-    assert.doesNotMatch(short, /6 to 10 searches/);
+    assert.match(short, /About 4 web searches are enough/);
+    assert.doesNotMatch(short, /6 to 10/);
     const long = await plan(kind, { minutes: 20 });
     assert.match(long, /They have 20 minutes: make a lesson of 12 minutes at most, then the next part\./);
-    assert.match(long, /[Aa]bout 6 to 10 searches are enough/);
+    assert.match(long, /About 6 to 10 web searches are enough/);
     // From 8 to 16 minutes a lesson fits as it is: the plan only passes the minutes on.
     for (const minutes of [8, 16]) assert.equal((await plan(kind, { minutes })).replace(`\nGive save_research "minutes": ${minutes}.\n`, '\n'), await plan(kind), `${minutes} minutes`);
   }

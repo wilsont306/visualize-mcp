@@ -141,7 +141,7 @@ function room(seconds, { minutes, sources = [] }) {
   const said = minutesSaid(seconds);
   if (minutes <= LONGEST) return { fits: seconds <= Math.max(minutes, SHORTEST) * 60 * 1.25 && (minutes > usual || said <= usual), most: `${minutes} they have` };
   if (minutes) return { fits: said <= LONGEST, most: `${LONGEST} a lesson can hold` };
-  return { fits: said <= usual, most: `${usual} ${own ? 'one on their own material' : 'a lesson'} may take` };
+  return { fits: said <= usual, most: `${usual} a lesson ${own ? 'on their own material ' : ''}may take` };
 }
 
 // What teach tells the model about a lesson that takes too long: how long, and where the time goes, for it to cut. null for

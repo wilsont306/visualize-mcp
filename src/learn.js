@@ -263,6 +263,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
+  // Searches of the web can go several at once. find_photos, in the same list, takes one at a time.
+  const TOGETHER = "are enough; send them together when one doesn't need another's answer";
   // minutes: how long the student has, when they say so. From 8 (isFew) to 16, a lesson fits as teach describes it, and
   // teach's result says when it comes out longer than they have.
   // material: what they gave of their own, which then says what to teach.
@@ -283,8 +285,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       '',
       ...steps.map((s, i) => `${i + 1}. ${s}`),
       ...(material
-        ? [`Stop when it is checked and its gaps are filled: the student is waiting. About ${few ? 'one search is enough' : "1 to 3 searches are enough; send several at once when one doesn't need another's answer"}.`]
-        : [PLAN.extra[kind], `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${isSkill ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} searches are enough; send several at once when one doesn't need another's answer.`]),
+        ? [`Stop when it is checked and its gaps are filled: the student is waiting. About ${few ? 'one web search is enough' : `1 to 3 web searches ${TOGETHER}`}.`]
+        : [PLAN.extra[kind], `Stop with ${BRIEF_LIMITS.sources[0]} sources, the facts${isSkill ? ', the mistakes and the safety advice' : ' and the mistakes'} in hand: the student is waiting. About ${few ? '4' : '6 to 10'} web searches ${TOGETHER}.`]),
       '',
       ...(fitting.length
         ? [
@@ -338,6 +340,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
 
+  const PROGRAM = 'a program whose output they predict, then one they change';
   async function saveResearch(brief) {
     const problems = checkBrief(brief);
     if (problems.length > 0) return failure(['Research not saved. Fix these, then send the whole brief again:', ...problems.map((p) => `- ${p}`)].join('\n'));
@@ -366,8 +369,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
           ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
           '- a quiz on the misconceptions',
         ],
-        algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
-        concept: ['- a diagram or a cycle, compare, flashcards', '- code, when the topic is programming: a program whose output they predict, then one they change', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
+        algorithm: ['- algorithm: the engine runs it, animates it, and sets endless practice on fresh arrays', `- code, when the engine doesn't have it: ${PROGRAM}`, '- steps or a diagram of the idea, compare (against similar algorithms)', '- quiz and practice problems that are not the sources\' exercises'],
+        concept: ['- a diagram or a cycle, compare, flashcards', `- code, when the topic is programming: ${PROGRAM}`, '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
       ...stock.fitting(brief.topic).map((name) => `- a scene with the ready-made 3D picture "${name}", if it shows what the lesson teaches (research_plan says what it asks) and the lesson is in English, as its words are`),
       `Keep it to ${brief.minutes < SHORTEST ? `about ${SHORTEST} minutes, the shortest a lesson can be: one idea and one question` : brief.minutes < usual ? plural(brief.minutes, 'minute') : `${usual} minutes at most${own.length ? ', since it covers what they gave you' : ''}`}: teach's text says how long each thing takes.${few ? '' : ` ${budget(brief, Math.min(brief.minutes ?? usual, usual))}`}`,
@@ -379,7 +382,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
-      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
+      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
       ...(exercise ? [`Close "keyPoints" with an exercise of their own to try next, unsolved ("Now try the question in your ${ownName(exercise.type, [exercise.part])}").`] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note. The minutes go first: take the ones nearest the goal, and offer in the chat what you leave out:",
       ...misconceptions.map((m) => `- ${m.text}`),
@@ -490,7 +493,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...[...lessonNotes(lesson), ...againNotes(lesson)].map(toMend)]),
+      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
@@ -545,7 +548,7 @@ Make a lesson someone can learn from now:
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
 - Give every block a "summary": a short line, about 40 characters, that says what the step is for and does not repeat its title ("Guess first: what does a sorted list do?"). The list of steps shows it under the title.
-- One idea per note, and one action per step, starting with a verb.
+- One idea per note, in at most ${LIMITS.note} characters, and one action per step, in at most ${LIMITS.step}, starting with a verb.
 - When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
 - Ask a predict question before the block that shows its answer, not after. But what the course draws on paper, such as a curve that shifts, is drawn in a block before you ask for one.
@@ -554,7 +557,7 @@ Make a lesson someone can learn from now:
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
 - Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss.
 - Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a "diagram", its parts lit by "highlight", or a photo in "image". Names in the drawing that give the answer away go in "hide", the wrong options' too. No picture that only decorates, or that shows the answer.
-- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round: after a price above the equilibrium, one below it makes the old mistake ("a shortage") right. Take a price above it again, for hats, with options of its own ("hats are left over: a surplus"), the old mistake among them. Where only a few answers are possible, ask what else the idea decides: after "Where does the oxygen gas come from?" (water, not CO₂), "Where does the oxygen in the CO₂ go?" (into the sugar, not the gas). The same mistakes are likely, so each has its reason here too.
+- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round: after a price above the equilibrium, one below it makes the old mistake ("a shortage") right. Take a price above it again, for hats, with options of its own ("hats are left over: a surplus"), the old mistake among them. Where only a few answers are possible, ask what else the idea decides: after "Where does the oxygen gas come from?" (water, not CO₂), "Where does the oxygen in the CO₂ go?" (into sugar and water, not the gas). The same mistakes are likely, so each has its reason here too.
 - Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.

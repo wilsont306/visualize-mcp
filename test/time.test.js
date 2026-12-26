@@ -155,7 +155,7 @@ test('how long a lesson may take is one number: what is asked for passes, and th
   assert.equal(said(USUAL + 1), 'Checked: the page says it takes about 12 min.');
   assert.equal(refused(USUAL + 1.5), '15 min, more than the 12 a lesson may take');
   assert.equal(said(OWN + 1, NOTES), 'Checked: the page says it takes about 15 min.');
-  assert.equal(refused(OWN + 2, NOTES), '20 min, more than the 15 one on their own material may take');
+  assert.equal(refused(OWN + 2, NOTES), '20 min, more than the 15 a lesson on their own material may take');
   // What the student has goes before what is usual.
   assert.equal(said(16, { minutes: 14 }), 'Checked: the page says it takes about 15 min. That is more than the 14 they have: tell them in the chat.');
   assert.equal(refused(18, { ...NOTES, minutes: 15 }), '20 min, more than the 15 they have');
