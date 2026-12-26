@@ -555,12 +555,15 @@ export function codeBlock(b, ctx) {
   }
   if (ctx.ready) watch(ctx.ready);
 
-  // What a run of code printed, in the output box.
-  const show = (res, code) => {
-    out.hidden = false;
+  // What a run of code printed, in the output box: not where the same stands under the verdict on the guess (told).
+  const printedBy = (res) => (res.out || '') + (res.error ? `${res.out ? '\n' : ''}${res.error}` : '');
+  const show = (res, code, told = false) => {
+    const text = printedBy(res) || '(it printed nothing)';
+    out.hidden = told;
     out.classList.toggle('has-error', Boolean(res.error));
-    out.textContent = (res.out || '') + (res.error ? `${res.out ? '\n' : ''}${res.error}` : '') || '(it printed nothing)';
-    ran = { code, text: out.textContent };
+    out.textContent = told ? '' : text;
+    ran = { code, text };
+    if (told) status.textContent = 'It ran again. What it printed is below.';
     // The error in plain words, and its line marked.
     lastPlain = res.error && !res.timedOut ? plainError(res.error) : null;
     errLine = lastPlain?.line && lastPlain.line <= code.split('\n').length ? lastPlain.line : null;
@@ -676,9 +679,10 @@ export function codeBlock(b, ctx) {
     const res = await exec(code);
     if (!res) return;
     setAside(code !== start);
-    show(res, code);
+    const told = code === start && predicted?.truth === printedBy(res).trim();
+    show(res, code, told);
     reset.hidden = ed.value === b.code;
-    ctx.say(res.error ? 'It stopped with an error.' : 'Ran.');
+    if (!told) ctx.say(res.error ? 'It stopped with an error.' : 'Ran.');
     ctx.tell({ block: b.id, type: 'code', task: b.task, ran: code, printed: res.out, error: res.error ?? null });
     if (b.task === 'run' && !over) {
       once(true, { said: null, truth: null });
@@ -687,7 +691,7 @@ export function codeBlock(b, ctx) {
       finish();
     }
     // What it printed comes into view with the main button, and what went wrong under it.
-    ctx.inView(() => ctx.showInTurn(c.acts, out, errCard));
+    ctx.inView(() => (told ? ctx.showInTurn(c.acts, c.band, status) : ctx.showInTurn(c.acts, out, errCard)));
   }
 
   // Why the code prints what it does: the lesson's reason, then the notes on its lines, a line each, in line order. A lesson with
@@ -700,7 +704,7 @@ export function codeBlock(b, ctx) {
     const res = await exec(b.code);
     if (!res) return;
     const right = !res.error && samePrediction(typed, res.out);
-    const printed = res.error ? `${res.out ? `${res.out}\n` : ''}${res.error}` : res.out;
+    const printed = printedBy(res);
     const [you, python] = diffRows(typed, printed);
     const lines = noteLines();
     if (guessActs) guessActs.hidden = true;

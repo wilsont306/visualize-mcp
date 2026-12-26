@@ -671,7 +671,9 @@ Five kinds. One state set for all of them.
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
   change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that
   button is "Edit and run": it puts the cursor in the code, at its end, and is "Run" from then on. Once changed code has run,
-  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Code to change or write has a compact "Run" under it, to try it before Check.
+  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Run with no
+  change, it prints what the verdict shows already: a small line says "It ran again. What it printed is below.", and there is
+  no second output. Code to change or write has a compact "Run" under it, to try it before Check.
   "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
   the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.

@@ -205,6 +205,11 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.ok(await band().getByText('Correct', { exact: true }).isVisible());
   assert.ok(await now().locator('.code-guess').isVisible());
   assert.ok(await out().isHidden(), 'and the output of the code that has gone is not');
+  // Run with no change, it prints what stands under the verdict already: that is said, and it is not shown a second time.
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
+  await now().getByText('It ran again. What it printed is below.').waitFor();
+  assert.equal((await now().innerText()).match(/^4 pear$/gm).length, 1, await now().innerText());
+  assert.ok(await out().isHidden());
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Run', exact: true }).click();
   await settled();
