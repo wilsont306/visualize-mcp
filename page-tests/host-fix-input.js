@@ -1873,7 +1873,7 @@ async function walkLesson(host) {
       // what comes next, or, where the open outline shows that, by its row there.
       await key(host, 'Enter', {}, `Enter: Next move of ${b.id}`);
       assert.match(await now(frame).locator('.algo-controls .count').textContent(), /^Move 1 of /);
-      await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button#next "Next ?${k + 2} `));
+      await tabTo(host, new RegExp(`^(${id(k)}|elsewhere): button#next "Skip to ?${k + 2} `));
       reached.push((await key(host, 'Enter', next, `Enter: on from ${b.id}`)).step);
     } else reached.push((await key(host, 'Enter', next, `Enter: Continue from ${b.id}`)).step);
   }

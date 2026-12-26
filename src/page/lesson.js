@@ -539,6 +539,9 @@ export function start() {
       // student can leave as it is (free).
       free: false,
       goesOn: () => !off && (onGo === NEXT || c.free),
+      // Whether there is more to do here first: the primary is for the step itself (the next part of a how-to, the next move of
+      // a run), and the way on leaves that.
+      hasMore: () => onGo !== NEXT,
       // Why the primary is off, if it is, and the field that puts it right: a press while it is off goes there (to the
       // card's first empty field when none is named).
       gate(offText, field = null) {
@@ -896,7 +899,8 @@ export function start() {
       });
     }
     const seenText = () => (seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
-    const outcome = () => trial?.outcome() ?? [seenText()];
+    // Seen once every part was in play; till then it has no mark, and its line counts them.
+    const outcome = () => trial?.outcome() ?? [seenText(), seen.size === n ? 'ok' : 'todo'];
 
     // Try it, after the last step: the student does the whole thing a number of times and says how many worked, against
     // a target. Below it, they pick the step where it went wrong and go over it again; then they can count again.
@@ -2948,7 +2952,8 @@ export function start() {
   // What comes next, a link to that step: in the open card's foot while the foot has no other action, where the frame has
   // room for it beside the main button, else under the card. It shows once the way on is open: not on the opening card,
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
-  // Past the last block (or check) that is the review, while something is waiting for it, else the recap.
+  // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
+  // "Skip to 4 Name" while there is more to the step the student is on.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -2959,6 +2964,8 @@ export function start() {
     else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
+    $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
     $('next-num').textContent = next.kind === 'block' ? next.label : '';
     $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it

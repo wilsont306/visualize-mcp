@@ -465,7 +465,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
 
 // ---- The rules of one kind of step ---------------------------------------------------------------------------------------
 // What the main button says as each step opens, and the button that leaves the step without its work. Where there is none,
-// the Next line does, which names the step after it.
+// the Next line does, which names the step after it, and says "Skip to" while there is more to do in this one.
 const OPENS = {
   quicksort: { run: ['Next move'], vs: ['Continue'] },
   'python-basics': { indexes: ['Continue'], 'predict-list': ['Run to check', 'Skip'], strlist: ['Continue'], loop: ['Continue'], squares: ['Check', 'Skip'], total: ['Check', 'Skip'], cards: ['Show the back', 'Skip the cards'] },
@@ -479,7 +479,7 @@ test('each step opens with the next thing to do as its main button, and can be l
         for (const [id, [main, skip = null]] of Object.entries(steps)) {
           await goTo(frame, id);
           const after = blocks.findIndex((b) => b.id === id) + 2;
-          assert.deepEqual([await label(frame), await nextLine(frame)], [main, skip ? null : `Next ${after} ${blocks[after - 1].title}`], `${id}, ${place}`);
+          assert.deepEqual([await label(frame), await nextLine(frame)], [main, skip ? null : `${main === 'Continue' ? 'Next' : 'Skip to'} ${after} ${blocks[after - 1].title}`], `${id}, ${place}`);
           if (skip) assert.ok(await button(card, skip).isVisible(), `${skip} on ${id}`);
         }
       });

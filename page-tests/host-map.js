@@ -84,7 +84,8 @@ test('the open card says what comes next, at every width: the next step, then th
     assert.equal(await at(frame), `step-${blocks[1].id}`);
     for (const px of [390, 560, 720, 1000, 1280]) {
       await setWidth(tab, frame, px);
-      assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, `the Next line at ${px}px`);
+      // It leaves a run with moves to make.
+      assert.equal(await nextLine(frame), `Skip to 3 ${blocks[2].title}`, `the Next line at ${px}px`);
     }
     await setWidth(tab, frame, 760);
 
