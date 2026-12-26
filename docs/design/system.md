@@ -529,7 +529,8 @@ Five kinds. One state set for all of them.
   width: the longer word takes its room from the sides, so the heading beside it does not move.
 - Anatomy: eyebrow "Ask" with the chat icon; up to four questions as rows; one caption line, "The answer comes in the chat.
   Ask anything else there." No host is named: the words are right in any chat.
-- Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins.
+- Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins. Where a
+  photo stands beside the step's words, the list and the line on what became of a question go under both.
 - Behaviour: a tap sends that question, with the step and the answer, as the student's message. Pressing Ask again or
   Esc closes the list; it never sends.
 - A press beside the open list only closes it, as what is under the finger moves up: it picks no answer, skips nothing and goes

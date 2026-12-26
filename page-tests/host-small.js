@@ -39,15 +39,16 @@ test('a photo’s credit names its author and licence, or says that they are on 
 
 // The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
 // Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own;
-// sources: those of its research.
-async function alone(context = {}, ex = 'quicksort', change = {}, sources = null) {
+// sources: those of its research. media: its photos, by their place.
+async function alone(context = {}, ex = 'quicksort', change = {}, sources = null, media = {}) {
   const { lesson: whole, brief: research } = results[ex].result.structuredContent;
   const lesson = { ...whole, ...change };
   const brief = { ...research, ...(sources && { sources }) };
-  const html = await buildLesson({ lesson, brief, media: {} });
+  const html = await buildLesson({ lesson, brief, media });
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: 'reduce', ...context });
   const opens = [];
   await ctx.route(/^https?:/, (r) => r.abort());
+  await ctx.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: picture(600, 800) }));
   await ctx.route('https://lesson.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await ctx.route('https://claude.ai/**', (r) => (opens.push(new URL(r.request().url())), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
   const page = await ctx.newPage();
@@ -97,6 +98,33 @@ test('with no chat, each question has Copy beside it, and the arrows move throug
     await until(() => note(page), (t) => t === 'Copied. Paste it into a new chat.', 'the copy');
     assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(words));
     assert.equal(opens.length, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, the questions under Ask, and the line on what became of one, stand under a photo and the words beside it, as wide as the card', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const { ctx, page, typed } = await alone({ viewport: { width: 1280, height: 800 } }, 'quicksort', {}, null, { [`${blocks[0].id}:0`]: mediaFor('portrait').lesson });
+  try {
+    await primary(page).click();
+    await until(() => now(page).locator('.photo img').evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
+    // Whether each is under the photo, and how far from the edges of the words' column it starts and ends.
+    const lies = (sel) =>
+      now(page).evaluate((step, sel) => {
+        const box = (e) => e.getBoundingClientRect();
+        const [photo, words, room] = ['.photo', '.body > p', '.body'].map((part) => box(step.querySelector(part)));
+        const parts = [...step.querySelectorAll(sel)].map(box);
+        return { beside: words.left > photo.right && words.bottom < photo.bottom, parts: parts.map((r) => [r.top >= photo.bottom, Math.round(r.left - room.left), Math.round(r.right - room.right)]) };
+      }, sel);
+    await page.locator('#ask-btn').click();
+    const { beside, parts } = await lies('.ask-row');
+    assert.ok(beside && parts.length > 2, 'the words are beside the photo, and end before it');
+    assert.deepEqual(parts, parts.map(() => [true, -12, 12]), 'each question is a whole row under the photo');
+    await now(page).locator('.ask-list .btn-row').first().click();
+    await typed();
+    assert.match(await note(page), /^It’s in Claude/);
+    assert.deepEqual((await lies('.tutor')).parts, [[true, 0, 0]], 'the line on it, and Copy under it');
   } finally {
     await ctx.close();
   }

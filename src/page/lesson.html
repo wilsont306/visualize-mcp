@@ -586,7 +586,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask[aria-expanded="true"] { display: inline-grid; grid-template-columns: auto auto; align-content: center; gap: 0 var(--ds-s2); padding-inline: var(--ds-s1); }
 .ask[aria-expanded="true"] > .ic { justify-self: end; }
 .ask[aria-expanded="true"]::after { content: 'Ask'; grid-column: 1 / -1; height: 0; padding-inline: calc(var(--ds-icon) + 2 * var(--ds-s2)) var(--ds-s2); visibility: hidden; }
-.ask-list { padding-top: var(--ds-s4); }
+.ask-list { clear: both; padding-top: var(--ds-s4); } /* under a photo beside the words, and not round it */
 .ask-list .btn-row { min-height: var(--ds-tap-main); justify-content: space-between; border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
 .ask-list .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
 .ask-list .btn-row > .ic { color: var(--ds-text-2); }
@@ -603,7 +603,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
  * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
  * reached the chat. It closes with the line or error card it is under. */
-.tutor { margin-block: var(--ds-s3); }
+.tutor { clear: both; margin-block: var(--ds-s3); }
 .tutor:last-child { margin-bottom: 0; }
 .tutor-note { margin-top: var(--ds-s2); }
 .tutor > .tutor-note { margin: 0; }
