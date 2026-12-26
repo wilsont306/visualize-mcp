@@ -546,7 +546,10 @@ test('a right word with more round it is the student’s to decide: the answer s
     await type(other.frame, 'not the stroma');
     await press(other.frame);
     assert.match(await now(other.frame).locator('.comment').innerText(), /^Not quite\s+The answer: stroma/);
-    assert.equal(await button(other.frame, 'Mine means the same').count(), 0);
+    assert.equal(told(other.seen).results, '9 of 10 correct', 'it is not left to decide');
+    assert.equal(told(other.seen).toDecide, undefined);
+    await button(other.frame, 'Mine means the same').press('Enter');
+    assert.match(await now(other.frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
   } finally {
     await other.tab.close();
   }

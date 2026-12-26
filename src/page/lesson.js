@@ -1617,7 +1617,7 @@ export function start() {
         const near = !right && !why && (!number || Math.abs(given - q.answer) <= 0.05 * Math.abs(q.answer));
         // And where the right one stands in it, with words the page can't judge, a test asks the student (may).
         const holding = right || number ? '' : holdsRight(said, q);
-        return { right, said, truth: answer, why, near: near && holding !== 'denied', may: !why && holding === 'maybe' };
+        return { right, said, truth: answer, why, near, may: !why && holding === 'maybe' };
       },
       mark: typed.mark,
       reveal: () => {},

@@ -300,3 +300,10 @@ test('small digits and signs of a name are its plain ones, but a power is none',
   for (const [typed, a] of [['x²', 'x2'], ['x²', '2'], ['x²', 'x'], ['10²', '102'], ['10₂', '102'], ['x⁻¹', 'x-1'], ['NADPH₂', 'NADPH'], ['NADP⁺', 'NADP'], ['H⁻', 'H+'], ['log₂8', 'log28'], ['O²', 'O2']]) assert.ok(!isAccepted(typed, { accept: [a] }), `${typed} ${a}`);
   assert.ok(!isAccepted('CO₂', { accept: ['CO2'], wrong: [{ answer: 'CO₂' }] }), 'not where the lesson names it as wrong');
 });
+
+test('in a name a hyphen and a space beside a digit are one, with the same digits in the same place; not in a sum or a path', () => {
+  const [bis, tri] = ['ribulose-1,5-bisphosphate carboxylase', 'glyceraldehyde 3-phosphate'];
+  for (const [t, a] of [['ribulose 1,5-bisphosphate carboxylase', bis], ['ribulose 1,5 bisphosphate carboxylase', bis], ['ribulose 1,5-bisphosphate carboxylase/oxygenase', `${bis}/oxygenase`], ['glyceraldehyde 3 phosphate', tri], ['glyceraldehyde-3-phosphate', tri], ['Glyceraldehyde-3 phosphate', tri], ['carbon-14', 'carbon 14'], ['hexan 2-ol', 'hexan-2-ol']]) assert.ok(isAccepted(t, { accept: [a] }), t);
+  for (const [t, a] of [['ribulose 1,6-bisphosphate carboxylase', bis], ['ribulose 15-bisphosphate carboxylase', bis], ['ribulose bisphosphate 1,5-carboxylase', bis], ['glyceraldehyde 2-phosphate', tri], ['3 glyceraldehyde phosphate', tri], ['count 1', 'count-1'], ['docs/plan 2 final', 'docs/plan-2-final.md'], ['docs/plan-2-final', 'docs/plan/2-final'], ['1914 18', '1914-18'], ['len 5', 'len-5']]) assert.ok(!isAccepted(t, { accept: [a] }), `${t} | ${a}`);
+  assert.ok(!isAccepted('glyceraldehyde 3 phosphate', { accept: [tri], wrong: [{ answer: 'glyceraldehyde 3 phosphate' }] }), 'not where the lesson names it as wrong');
+});

@@ -358,7 +358,17 @@ export function isAccepted(typed, { accept, wrong = [], q = '' }) {
 // In a name of some words it is all one whether two of them have a hyphen, a slash or a space between: "ribulose bisphosphate
 // carboxylase/oxygenase". Not in one word alone, which may be a path, nor after "non", nor in code.
 const JOINS = /(?<=\p{L}{4}) ?[-/] ?(?=\p{L}{4})/gu;
-const sameJoined = (t, a) => /\p{L}{4} \p{L}/u.test(a) && !SHELL.test(a) && [t, a].every((s) => /^[\p{L}\p{N} ,'’()/-]+$/u.test(s)) && sameText(t.replace(JOINS, ' '), a.replace(JOINS, ' '));
+// Nor does it matter whether a word of four letters or more has a hyphen or a space beside a digit: "ribulose 1,5-bisphosphate",
+// "glyceraldehyde 3 phosphate", "carbon 14". But one digit at the end may be a sum, "count-1", and a "/" with no space a path.
+const BESIDE_DIGIT = /(?<=\p{L}{4})[ -](?=\d[\d,]*(?:[ -]?\p{L}|(?<=\d\d)(?![\p{N},-])))|(?<=\d)[ -](?=\p{L}{4})/gu;
+const isWords = (s) => /^[\p{L}\p{N} ,'’()/-]+$/u.test(s);
+const isPath = (s) => s.includes('/') && !s.trim().includes(' ');
+const sameJoined = (t, a) => {
+  if (SHELL.test(a) || ![t, a].every(isWords)) return false;
+  const joins = [/\p{L}{4} \p{L}/u.test(a) && JOINS, ![t, a].some(isPath) && BESIDE_DIGIT].filter(Boolean);
+  const [typed, want] = [t, a].map((s) => joins.reduce((x, join) => x.replace(join, ' '), s));
+  return (typed !== t || want !== a) && sameText(typed, want);
+};
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
 // makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
 // The start of a sentence, "it is S", "It prints 6.0". Not where the question has those words: it may ask for them.
