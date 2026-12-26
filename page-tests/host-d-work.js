@@ -1283,6 +1283,13 @@ test('boxes and arrows with names too long for a phone scroll sideways: the edge
   });
 });
 
+// Whether the drawing of a how-to stays in view: over the list ('pinned'), beside it ('held'), or not.
+const stays = (card) => card.locator('.steps-figure').evaluate((figure) => ['pinned', 'held'].find((name) => figure.classList.contains(name)) ?? false);
+// The same once the page is told of its window's size again, which has not changed.
+const tick = async (frame, card) => {
+  await frame.evaluate(() => dispatchEvent(new Event('resize')));
+  return stays(card);
+};
 // A tree of ten arrows and boxes, as high as wide on a phone; each step is about one or two of its boxes.
 test('in a how-to over a drawing the parts that light up are in sight with the words of the step: under the head while the list goes by, and in the chat on a phone right over the step; in a low view the words come first', { timeout: 180000 }, async () => {
   const tree = { ...DRAWINGS.find((d) => d.id === 'counts'), id: 'tree', step: false, text: 'Read it from left to right.' };
@@ -1307,7 +1314,25 @@ test('in a how-to over a drawing the parts that light up are in sight with the w
       await button(card, 'Previous').click();
       await seen('back a step');
       assert.equal(await card.locator('.steps-figure .caption').innerText(), 'Read it from left to right.', 'what to notice in it stands under it');
-      if (full && place !== 'full') assert.equal(await card.locator('.steps-figure').evaluate((figure) => figure.classList.contains('pinned')), !low, `${where}: it stays where there is room for the words under it`);
+      if (full) assert.equal(await stays(card), low ? false : place === 'full' ? 'held' : 'pinned', `${where}: it stays where there is room for the words under it, or beside it`);
+      if (place !== 'phone' || !full || low) return;
+      // It stays or goes by the window's height alone, not by whether it stayed a moment ago.
+      const at = async (high) => {
+        await tab.evaluate((h) => (document.getElementById('f').style.height = `${h}px`), high);
+        await until(() => frame.evaluate(() => innerHeight), (h) => h === high, `a window ${high}px high`);
+        await settled();
+        return stays(card);
+      };
+      let [least, most] = [420, height]; // it goes at the one and stays at the other
+      while (most - least > 1) {
+        const high = Math.floor((least + most) / 2);
+        if (await at(high)) most = high;
+        else least = high;
+      }
+      for (const [high, it] of [[most, 'pinned'], [least, false], [most, 'pinned']]) {
+        assert.equal(await at(high), it, `${high}px`);
+        for (const time of ['once', 'twice']) assert.equal(await tick(frame, card), it, `${high}px, told of its size ${time} more`);
+      }
     });
   }
 });

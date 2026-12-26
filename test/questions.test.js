@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, lessonNotes, readLesson } from '../src/lesson/check.js';
+import { checkLesson, lessonNotes, readLesson, textTells } from '../src/lesson/check.js';
 import { againNotes } from '../src/lesson/again.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
@@ -383,6 +383,35 @@ test('teach says what a second case could do better, and shows the lesson', asyn
   const { refused, text: reply } = await call('teach', { lesson: lessonOf(practice(NUMBER, turned)) });
   assert.equal(refused, false, reply);
   assert.match(reply, /\nA wrong answer of "set" #2 is the right one of its "again": /);
+});
+
+// The text of a drawing stands under it at a question, or comes with the answer where it says that (textTells).
+test('the text of a question’s drawing is held back when it says the answer or a name to find, also by a part of it, and not for a word that is there to read anyway', () => {
+  const LEAF = [['a', 'Photosynthesis'], ['b', 'Glucose store'], ['c', 'Cellular respiration'], ['d', 'Usable energy']];
+  const KNIFE = [['stone', 'the stone'], ['edge', 'edge, on the stone'], ['spine', 'spine, raised'], ['coins', 'two coins']];
+  const HEART = [['left', 'Left atrium'], ['mitral', 'Mitral valve'], ['aortic', 'Aortic valve']];
+  const energy = { q: 'What sets the energy free?', options: ['Cellular respiration', 'Photosynthesis', 'The store'], answer: 0 };
+  const name = (...targets) => ({ kind: 'label', q: 'Put the names back on the drawing.', targets });
+  const steps = { kind: 'order', q: 'What comes first?', items: ['Light splits water', 'Carbon dioxide is taken in', 'Sugar is built'] };
+  const pressure = { q: 'What are the two valves doing?', options: ['Both are shut, because the pressure lies between the two others', 'Both are open', 'Only one is open'], answer: 0 };
+  for (const [held, labels, q, text] of [
+    [true, LEAF, { ...energy, hide: ['c'] }, 'Respiration sets the energy free that the leaf has stored.'],
+    [true, LEAF, energy, 'Respiration sets the energy free that the leaf has stored.'], // the name can be read, but not that it is the answer
+    [true, LEAF, energy, 'Photosynthesis stores the energy and cellular respiration sets it free.'],
+    [true, LEAF, { q: 'What sets the energy free?', accept: ['Cellular respiration', 'burning'] }, 'Respiration comes after the store.'],
+    [true, LEAF, { q: 'How much is used?', answer: 40, unit: '%', hide: ['c'] }, 'Follow the sugar: respirations are the third box.'],
+    [false, LEAF, { ...energy, hide: ['c'] }, 'Follow the arrows: what is stored comes free at the end.'],
+    [true, KNIFE, name('edge', 'spine', 'coins'), 'The edge rests on the stone.'],
+    [true, KNIFE, name('spine'), 'The knife seen from its tip, with the spine up.'],
+    [false, KNIFE, name('edge', 'spine', 'coins'), 'The gap between the blade and the stone is the angle.'],
+    [true, HEART, name('mitral', 'aortic'), 'The mitral one stands open.'],
+    [false, HEART, name('mitral', 'aortic'), 'A valve is a door that opens one way, on the left as on the right.'], // both names have the word
+    [true, HEART, { ...pressure, options: ['Both are shut', 'Both are open'] }, 'The numbers are pressures. Both valves are shut.'],
+    [false, HEART, pressure, 'The numbers are pressures in mmHg.'], // one word of a long answer
+    [true, LEAF, steps, 'Water is split, then sugar is made.'],
+    [false, LEAF, steps, 'Sugar is stored for the night.'], // one thing of an order says nothing of the order
+  ])
+    assert.equal(textTells(q, { text, labels: labels.map(([on, text]) => ({ on, text })) }), held, `${text} (${q.q})`);
 });
 
 test('the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {

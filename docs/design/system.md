@@ -461,14 +461,15 @@ Five kinds. One state set for all of them.
 - A drawing the question reveals lights up in the one that is there. It is not drawn twice.
 - A drawing that is no step of its own has its text, what to notice in it, under it here and wherever else it shows
   (`--ds-cap` `--ds-text-2`): with steps, stages, an answer and on the back of a card. A text that says the right answer or a name
-  that is still a "?" comes with the answer. Only the drawing stays in view, not its text.
+  that is still a "?", whole or by a part of it ("Respiration" for "Cellular respiration"), comes with the answer. Only the drawing
+  stays in view, not its text.
 - A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
 
 ### How sure
 
 - After an answer is picked, the foot's left side shows one segment group: Not sure · Think so · Sure. Think so is chosen
   already, so pick then Enter checks as "think so". The main button says Check. Under 600px the group takes a row of its
-  own above the main button.
+  own above the main button. Where the foot sticks, the answer just picked comes clear of it.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
 - Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
@@ -888,7 +889,8 @@ stands higher in the picture than the level it has.
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
 - The drawing stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
   words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
-  away. On a phone in the chat it goes with the step in play, right over it, as the model does. Stages have it the same way.
+  away. Beside the list, at 1050px+, it stays with its text where there is that room. On a phone in the chat it goes with the step in
+  play, right over it, as the model does. Stages have it the same way.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
   fit, and the drawing where that fits too. A step pressed in the list stays where it is, but on a phone, where it comes under its
   drawing or its model. One gone over again after Try it has its picture in view beside it.

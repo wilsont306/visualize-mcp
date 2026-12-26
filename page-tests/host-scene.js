@@ -511,6 +511,30 @@ test('at 1280 by 800 all four answers are in sight with the picture, also in the
   });
 });
 
+test('in a low window on a phone the answer just picked is whole over the foot, which grows by “How sure?”, and clear of what that says is still below', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 390, high: 640, full: true, blocks: [heart] }, async ({ frame }) => {
+    await at(frame, 0);
+    await steady(frame);
+    const row = now(frame).locator('.opt').first();
+    // It is in sight as it is picked, down to the foot as that is before.
+    await row.evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - e.closest('.cell').querySelector('.acts').getBoundingClientRect().top + 2));
+    await steady(frame);
+    const foot = () => now(frame).locator('.acts').evaluate((acts) => acts.offsetHeight);
+    const before = await foot();
+    await row.locator('input').evaluate((radio) => radio.click());
+    await now(frame).locator('.acts .sure').waitFor();
+    await steady(frame);
+    assert.ok((await foot()) > before + 10, 'the foot is higher now');
+    const [words, sign, of, end] = await row.evaluate((e) => {
+      const acts = e.closest('.cell').querySelector('.acts');
+      const rule = acts.getBoundingClientRect().top;
+      return [e.children[2].getBoundingClientRect().bottom, rule - parseFloat(getComputedStyle(acts, '::after').height) / 2, e.getBoundingClientRect().bottom, rule];
+    });
+    assert.ok(of <= end, `the row ends at ${of}, the foot begins at ${end}`);
+    assert.ok(words <= sign, `its words end at ${words}, the sign begins at ${sign}`);
+  });
+});
+
 test('on a phone how the answer went and why, and later what each step did, are in sight with the picture over the button that goes on: the names come after them', { timeout: 90000 }, async () => {
   await lessonIn({ width: 390, high: 844, full: true, blocks: [heart] }, async ({ frame }) => {
     await at(frame, 0);
