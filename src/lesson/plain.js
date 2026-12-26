@@ -15,6 +15,7 @@ import { clip, quoted } from '../page/asks.js';
 import { isOwn } from '../research/brief.js';
 import { EVERYDAY } from './everyday.js';
 import { wordsOnly } from './lines.js';
+import { UNSPACED } from './time.js';
 
 // A sentence is asked to have about twelve words. A stretch ends at a full stop, a colon, a semicolon or a dash.
 export const LONG = 20;
@@ -47,7 +48,7 @@ export function everyday(w, deeper = true) {
 }
 
 // One key for the forms of a word (in lower case): merge, merges, merged, merging.
-const stem = (word) =>
+export const stem = (word) =>
   word
     .replace(/ies$/, 'y')
     .replace(/(s|x|z|ch|sh)es$/, '$1')
@@ -125,12 +126,14 @@ function standing(text, { word, place }) {
 const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands?\s+for|short\s+for|words?|terms?|labell?ed|says?)\b/i;
 // ...or a word that is said to be what stands before it, by what comes just before the word and just after ("The orange
 // one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)", "and you have an arpeggio"). A name
-// may have up to three words ("it keeps turning round: alternating current")...
+// may have up to three words ("it keeps turning round: alternating current"). A sum says what a number is, too ("Multiply it
+// by the beats in a minute to get the cardiac output")...
 const SAID = [
   [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/i],
   [/,\s+(?:or\s+)?(?:(?:an?|the|its|their)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
   [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[,.;:)]/i],
   [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[.,;:!?)]/i],
+  [/\b(?:multiply|divide|add|subtract|times|plus|minus|take\s+away)\b.*\b(?:to\s+(?:get|find)|(?:you|we)\s+(?:get|have)|gives?|makes?)\s+(?:(?:you|an?|the|its|their|your|one)\s+){0,2}(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*(?:[.,;:!?)]|$)/i],
   [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[a-zà-ɏ\s]{2,40}\s$/i, /^\s*[.,;]/],
   [/[:–—]\s*(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*[.!?]?$/i],
   [/^\W*(?:(?:an?|the)\s+)?$/i, /^\s*[:–—]/],
@@ -270,7 +273,11 @@ const FIRST_IDEA = 'comes before what it is: the idea first, then its name';
 
 // The hard sentences of what a lesson teaches: [{ where, sentence, why: [what makes it hard, and what to do] }]. brief
 // is the research the lesson is built from. The lesson has passed checkLesson.
-export function hardSentences(lesson, brief = {}) {
+export const hardSentences = (lesson, brief) => readThrough(lesson, brief).found;
+
+// Those sentences (found), and what they could be found to be in the lesson's language (sought): hard to follow in English,
+// too long in another that puts spaces between its words, nothing (null) in one that puts none there.
+function readThrough(lesson, brief = {}) {
   const known = new Map();
   const asRead = new Map();
   const sentences = (text = '') => {
@@ -338,7 +345,9 @@ export function hardSentences(lesson, brief = {}) {
       if (why.length) found.push({ where, sentence, why });
     });
   }
-  return found;
+  const unspaced = english ? 0 : total((one) => UNSPACED.reduce((n, [signs]) => n + (one.s.match(signs)?.length ?? 0), 0));
+  const sought = english ? 'hard to follow' : unspaced > total((one) => one.s.length) / 5 ? null : 'too long';
+  return { found, sought };
 }
 
 // The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
@@ -346,11 +355,11 @@ export function hardSentences(lesson, brief = {}) {
 // one either: the model can say what it is in the chat.
 const MANY = 4;
 export function plainNotes(lesson, brief) {
-  const hard = hardSentences(lesson, brief);
-  if (!hard.length) return [];
+  const { found: hard, sought } = readThrough(lesson, brief);
+  if (!hard.length) return { lines: [], fine: sought && `no sentence was found ${sought}` };
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
-  return [
+  const lines = [
     heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
@@ -359,4 +368,5 @@ export function plainNotes(lesson, brief) {
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),
   ];
+  return { lines, fine: null };
 }

@@ -252,7 +252,7 @@ test('practice states the same numbers for its problems, and its own title and r
   const { research, title, problems, sources } = practice.inputSchema.properties;
   // The same problems, but for the pictures, which a set has none of.
   const plain = structuredClone(teaches.properties.problems);
-  for (const { properties } of plain.items.oneOf) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(delete properties[shown]);
+  for (const { properties } of plain.items.oneOf) for (const of of [properties, properties.again.properties]) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(of[shown] && delete of[shown]);
   assert.deepEqual(problems, plain);
   assert.equal(sources.minItems, 1);
   assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);
@@ -550,6 +550,14 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   assert.doesNotMatch(teach.description, /key under/, 'a model has a key only for what its picture has no room to name');
   assert.match(about('note'), /blank line starts a new paragraph/);
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
+});
+
+test('a drawing only a question shows is no step of a lesson, and still one of the most blocks it may have: the description says both', () => {
+  const drawing = (k) => base('diagram', { id: `d${k}`, step: false });
+  const lesson = lessonOf(...Array.from({ length: 8 }, (_, k) => base('note', { id: `n${k}` })), ...Array.from({ length: LIMITS.blocks - 7 }, (_, k) => drawing(k)));
+  assert.equal(check(lesson)[0], `blocks: must have 1 to ${LIMITS.blocks} entries, not ${LIMITS.blocks + 1}`);
+  assert.match(teach.description, /in 4 to 8 blocks, .*\(a diagram with "step": false is not counted\)/);
+  assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
 });
 
 test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {

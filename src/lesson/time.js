@@ -21,7 +21,7 @@ const DEFAULT_CLIP = 10; // a pro's moment, where the page has yet to hear its l
 
 // Words as a reader counts them. Some languages put no spaces between theirs: in Chinese and Japanese one is about a
 // character and a half, in Thai, Lao, Khmer and Burmese about four signs.
-const UNSPACED = [
+export const UNSPACED = [
   [/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu, 0.7],
   [/[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu, 0.25],
 ];
@@ -123,7 +123,7 @@ export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1
 
 // What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
 // the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
-const TEN = 10;
+export const TEN = 10;
 // One on the student's own material covers all of it, in its order: two halves would teach it worse than five more minutes.
 export const OWN = 15;
 // One who says they have longer may have it, up to LONGEST: no one takes in more in one go.
@@ -132,12 +132,17 @@ const LONGEST = 25;
 export const SHORTEST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
-export function timeNote(lesson, { minutes, references, sources = [] } = {}) {
-  const { all, steps } = secondsOf(lesson, references);
-  const said = minutesSaid(all);
+// How many minutes a lesson from this research may take (most), and what they are, in words (named).
+function room({ minutes, sources = [] }) {
   const few = isFew(minutes);
   const usual = sources.some((s) => !s.url) ? OWN : TEN; // what the student gave has no address
   const most = few ? Math.max(minutes, SHORTEST) : Math.max(usual, Math.min(minutes ?? 0, LONGEST));
+  const named = most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`;
+  return { most, named };
+}
+export function timeNote(lesson, brief = {}) {
+  const { all, steps } = secondsOf(lesson, brief.references);
+  const { most, named } = room(brief);
   if (all <= most * 60 * 1.25) return null; // about as long is near enough
   const longest = lesson.blocks
     .filter(isStep)
@@ -145,5 +150,15 @@ export function timeNote(lesson, { minutes, references, sources = [] } = {}) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
-  return `It takes about ${said} min, more than the ${most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+  return `It takes about ${minutesSaid(all)} min, more than the ${named}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+}
+
+// What it says of one that fits: that it was checked, how long the page says it takes, and what its sentences were found to
+// be (fine, from plainNotes; null for nothing). About as long is near enough for the lesson, but the page shows the number:
+// a student who has less is told, and a model that was told less hears that it may stay.
+export function fitsNote(lesson, brief = {}, fine = null) {
+  const said = minutesSaid(secondsOf(lesson, brief.references).all);
+  const { most, named } = room(brief);
+  const more = said > brief.minutes ? ` That is more than the ${brief.minutes} they have: tell them in the chat.` : said - most > 2 ? ` That is about ${said - most} more than the ${named}, which is near enough.` : '';
+  return `Checked: the page says it takes about ${said} min${fine ? `, and ${fine}` : ''}.${more}`;
 }

@@ -274,9 +274,19 @@ test('the reply to save_research counts what is theirs, says how the page names 
   assert.match(lines[0], /"Photosynthesis: the two stages" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
   assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\. /m);
   assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed on it, make most blocks quiz and practice, .*If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
-  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it \("Your notes say …, but …"\), citing both the part and the web page:$/.test(l));
-  assert.match(lines[at + 1], /^- The notes say the oxygen comes from the CO₂\. It comes from the water/);
-  assert.match(lines[at + 2], /^- The notes ask why the Calvin cycle stops soon after the light goes off/);
+  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say …, but …"\), with both the part and the web page in that block's sources\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
+  // Whole, however long: what is right comes last.
+  assert.deepEqual(lines.slice(at + 1, at + 3), LEAF.research.corrections.map((c) => `- ${c.text}`));
+  const longest = `${'The notes say one thing and the book another. '.repeat(10)}So it is the water.`;
+  assert.ok(longest.length > 450 && longest.length <= 500);
+  const long = await saved(changed(LEAF.research, (b) => (b.corrections[0].text = longest)));
+  assert.ok(long.text.includes(`\n- ${longest}\n`));
+  const unsaid = await call('teach', { research: long.data.research, lesson: changed(LEAF.lesson, (l) => l.blocks.forEach((b) => b.sources && (b.sources = b.sources.filter((id) => id < 5)))) });
+  assert.equal(unsaid.refused, false, unsaid.text);
+  assert.ok(unsaid.text.includes(`\n- ${longest}\n`));
+  // Their own exercise is the next thing to try. One from a web page is not theirs.
+  assert.match(text, /^Close "keyPoints" with an exercise of their own to try next, unsolved \("Now try the question in your notes, Exam"\)\.$/m);
+  assert.doesNotMatch((await saved(changed(LEAF.research, (b) => (b.examples[0].source = 5)))).text, /exercise of their own/);
   // Another kind of thing, one part of it and nothing to put right; and two kinds.
   const other = (change) => changed(LEAF.research, (b) => { delete b.corrections; change(b.sources.filter(isOwn)); });
   const sheet = await saved(other((own) => own.forEach((s) => Object.assign(s, { type: 'worksheet', part: `question ${s.id}` }))));
@@ -386,7 +396,7 @@ test('for a sheet of questions the tools teach what it needs, refuse its own one
   assert.equal(copied.refused, true);
   assert.match(copied.text, /^- blocks\[7\]\.problems\[0\]\.q: copies an exercise from source 4 /m);
   const taught = await call('teach', { research: data.research, lesson: LEAF.lesson });
-  const THEIRS = /^When they want to go through their own questions, do it in the chat, one at a time: they try first, .*Never write out finished answers to a sheet they hand in, even when they ask\.$/m;
+  const THEIRS = /^Offer their own questions as the next thing to try, in the chat and one at a time: they try first, .*Never write out finished answers to a sheet they hand in, even when they ask\.$/m;
   assert.match(taught.text, THEIRS);
   // With no questions of theirs in the research there are none to go through.
   const none = await saved(changed(LEAF.research, (b) => (b.examples = [{ text: 'Name the two stages.', source: 5 }])));

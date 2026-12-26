@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { checkLesson, lessonNotes, readLesson } from '../src/lesson/check.js';
+import { againNotes } from '../src/lesson/again.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
@@ -314,9 +315,79 @@ test('options that differ by a quote, a sign or a capital are different answers:
   }
 });
 
+// What teach would say of the second cases in a lesson the server takes: each pair is the options of a question and of its
+// "again", the right one first in both.
+const secondCases = (pairs, kind = 'choice') => {
+  const ask = (q, options) => ({ q, options, answer: 0, why: options.map((_, k) => (k ? 'No.' : null)) });
+  const cases = pairs.map(([first, next], k) => ({ kind, ...ask(`What is there at stall ${k}?`, first), because: 'It is.', again: ask(`What is there at shop ${k}?`, next) }));
+  const lesson = lessonOf(quiz(...cases));
+  assert.deepEqual(checkLesson(lesson, { brief: BRIEF }), []);
+  return againNotes(lesson);
+};
+
+test('a second case that makes the old mistake right is named: whoever still has the wrong idea would pass it', () => {
+  const NOTE = /^A wrong answer of ("quiz" #1) is the right one of its "again": .* is marked right, and may still have the wrong idea\. .* ask them why in the chat\. Next time /;
+  const surplus = ['A surplus, and the price falls', 'A shortage, and the price rises', 'A shortage, and the price falls'];
+  for (const [what, first, next] of [
+    ['the case turned round, with the same options', surplus, ['A shortage, and the price rises', 'A surplus, and the price falls', 'A surplus, and the price rises']],
+    ['the parts in another order, in other forms', surplus, ['The price rises and there is a shortage', 'The price is falling and there is a surplus']],
+    ['the same sentence with its reason', ['It stayed in place, and people moved along it', 'It shifted right, as people want more trips'], ['It shifted right, as people want more trips', 'It shifted left, as driving costs more']],
+    ['the same with another reason', ['It stayed where it was', 'It shifted right, because bikes are cheap'], ['It shifted right, because the bus costs more', 'It stayed where it was']],
+    ['valves', ['The mitral valve and the aortic valve are both shut', 'The mitral valve is shut and the aortic valve is open'], ['The aortic valve is open, and the mitral valve is shut', 'The mitral valve and the aortic valve are both shut']],
+    ['writing with no spaces', ['价格下降', '价格上升'], ['价格上升', '价格下降']],
+  ]) {
+    for (const kind of ['choice', 'predict']) {
+      const [line, ...more] = secondCases([[first, next]], kind);
+      assert.match(line ?? '', NOTE, what);
+      assert.deepEqual(more, []);
+    }
+  }
+  // Several of them have one line, and a problem is named as a question is.
+  const both = [surplus, [surplus[1], surplus[0]]];
+  assert.match(secondCases([both, [surplus, ['Hats stay on the shelf', 'Hats sell out']], both])[0], /^A wrong answer of "quiz" #1, "quiz" #3 is /);
+  // A typed answer: a word that was a likely wrong answer before is accepted now, however it is typed.
+  assert.match(againNotes(lessonOf(practice({ ...TEXT, again: { ...TEXT.again, accept: ['HAVING', 'inner join'] } })))[0], /^A wrong answer of "set" #1 is /);
+});
+
+test('a second case that keeps the old mistake wrong, or can’t be told, is not named', () => {
+  for (const [what, first, next] of [
+    ['the one teach describes: the same side with options of its own, and the old mistake among them', ['A surplus, and the price falls', 'A shortage, and the price falls'], ['Hats are left over: a surplus', 'Hats are left over: a shortage', 'Hats run out: a shortage']],
+    ['the same side in words that leave the old mistake out: no word tells', ['A surplus, and the price falls', 'A shortage, and the price rises'], ['Hats stay on the shelf, and get cheaper', 'Hats sell out, and get dearer']],
+    ['the same words said of other things', ['mitral shut, aortic open', 'mitral open, aortic shut', 'both open'], ['mitral shut, aortic shut', 'mitral open, aortic shut']],
+    ['the old mistake among the wrong ones once more', ['It stayed where it was', 'It moved, as the price changed'], ['It moved, as people want more', 'It moved, as the price changed']],
+    ['a number, which the same mistake makes anew', ['12 cm', '20 cm'], ['20 cm', '35 cm']],
+    ['a side alone, which means nothing without its question', ['Up', 'Down', 'To the left'], ['Down', 'Up']],
+    ['yes and no', ['Yes', 'No'], ['No', 'Yes']],
+  ]) assert.deepEqual(secondCases([[first, next]]), [], what);
+  assert.deepEqual(againNotes(lessonOf(practice(NUMBER, TEXT, CHOICE))), []);
+  assert.deepEqual(againNotes(lessonOf(quiz(option(true, 1)), practice(NUMBER))), [], 'no second case');
+});
+
+test('likely wrong answers that the second case leaves out are named', () => {
+  const NOTE = /^The "again" of "set" #1 leaves out "wrong" answers that its question has\. .* next time give each its new number or word, and its reason\.$/;
+  const { wrong: _wrong, ...bare } = NUMBER.again;
+  const four = { ...NUMBER, wrong: [...NUMBER.wrong, { answer: 7, why: 'No.' }, { answer: 8, why: 'No.' }] };
+  const two = { ...NUMBER.again, wrong: [...NUMBER.again.wrong, { answer: 3, why: 'No.' }] };
+  for (const problem of [{ ...NUMBER, again: bare }, four, { ...four, again: two }]) {
+    const [line, ...more] = againNotes(lessonOf(practice(problem)));
+    assert.match(line ?? '', NOTE);
+    assert.deepEqual(more, []);
+  }
+  const { wrong: _none, ...none } = NUMBER;
+  for (const problem of [NUMBER, { ...four, wrong: four.wrong.slice(0, 3), again: two }, none, { ...none, again: bare }]) assert.deepEqual(againNotes(lessonOf(practice(problem))), []);
+});
+
+test('teach says what a second case could do better, and shows the lesson', async () => {
+  const { again } = CHOICE;
+  const turned = { ...CHOICE, again: { ...again, options: [CHOICE.options[1], CHOICE.options[0]], answer: 1, why: ['No.', null] } };
+  const { refused, text: reply } = await call('teach', { lesson: lessonOf(practice(NUMBER, turned)) });
+  assert.equal(refused, false, reply);
+  assert.match(reply, /\nA wrong answer of "set" #2 is the right one of its "again": /);
+});
+
 test('the examples get no lines at all: each has key points, and one has likely wrong answers and a new case of a choice problem', () => {
   for (const { lesson } of EXAMPLES) {
-    assert.deepEqual(lessonNotes(lesson), [], lesson.topic);
+    assert.deepEqual([...lessonNotes(lesson), ...againNotes(lesson)], [], lesson.topic);
     assert.ok(lesson.keyPoints?.length >= 2, lesson.topic);
   }
   const problems = EXAMPLES.flatMap((ex) => ex.lesson.blocks.flatMap((b) => b.problems ?? []));
@@ -373,6 +444,17 @@ test('teach’s description says each rule for questions and reasons once', () =
     'a because holds the rule': /guessed right reads only that/g,
     'a new case stands alone': /makes sense by itself/g,
     'a new case has another answer': /different right answer/g,
+    'a new case fails who still has the wrong idea': /must get it wrong once more, so don't turn the case round/g,
+    'a new case still offers the old mistake': /with options of its own \("hats are left over: a surplus"\), the old mistake among them/g,
+    'a new case has its reasons too': /The same mistakes are likely, so each has its reason here too/g,
+    'what is taught is asked': /Ask what you teach/g,
+    'several parts are asked': /a cycle or a table always gets one/g,
+    'fewer things, each asked': /teach fewer things and ask each/g,
+    'the course’s words': /Every part you teach that the course has a word for gets that word/g,
+    'a word that means something else': /means something else than it seems, say so/g,
+    'a share is not a number': /A share is not a number of people/g,
+    'a drawing before it is asked for': /is drawn in a block before you ask for one/g,
+    'only what can be marked': /Ask only for what the page can mark: one answer/g,
     'an order item stands alone': /each clear on its own/g,
     'where a rule stops': /say where it stops/g,
     'the last question does what the goal says': /do what the goal says/g,
@@ -391,14 +473,31 @@ test('the schema says it at the field too, for a chat that cuts the description 
   for (const { properties: q } of [...quizzes, ...problems].filter((k) => k.properties.options)) {
     assert.match(q.options.description, /alike in length and form/i);
     assert.match(q.why.description, /before a second try.*null for the right one/);
-    assert.match(q.again.description, /by itself.*a different right answer|a different right answer.*by itself/);
+    assert.match(q.again.description, /by itself.*a different right answer, which was no wrong option of the first case/);
+    // The page shows a second case with its own fields and nothing of the first's.
+    assert.match(q.again.description, /It takes nothing over: a drawing or hint it needs is its own/);
   }
   for (const { properties: q } of quizzes.filter((k) => k.properties.options)) assert.match(q.because.description, /^The rule /);
   assert.match(quizzes.find((k) => k.properties.items).properties.items.description, /on its own/);
   for (const { properties: q } of problems.filter((k) => !k.properties.options)) assert.match(q.wrong.description, /without the right answer/);
+  assert.match(problems.find((k) => k.properties.tolerance).properties.wrong.description, /counts as one when it is no further off than tolerance/);
+});
+
+test('the schema names the fields of a second case: its question’s own but kind and again, and which it needs', () => {
+  const { blocks } = teach.inputSchema.properties.lesson.properties;
+  const kinds = blocks.items.oneOf.flatMap((b) => (b.properties.questions ?? b.properties.problems)?.items.oneOf ?? []);
+  assert.equal(kinds.length, 6);
+  for (const { properties, required } of kinds) {
+    const its = ({ kind: _kind, again: _again, ...rest }) => Object.keys(rest);
+    const name = JSON.stringify(properties.kind);
+    assert.deepEqual(Object.keys(properties.again.properties), its(properties), name);
+    assert.deepEqual(properties.again.required, required.filter((k) => k !== 'kind'), name);
+    // Only what a field holds is not said a second time: it is the same as in the question.
+    for (const field of Object.values(properties.again.properties)) assert.deepEqual(field, {}, name);
+  }
 });
 
 test('the lesson format says the same', () => {
-  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
+  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "hats are left over: a surplus", the old mistake among them/, /a cycle or a table always gets one/, /what the page can mark: one answer/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
   assert.doesNotMatch(FORMAT, /Choice problems do not take one/);
 });

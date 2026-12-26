@@ -69,10 +69,17 @@ test('a word of the course that has been given its idea is not named: said, expl
     'Here comes hydroxide. It is the orange ball.',
     'The word “hydroxide” is the name of the orange ball.',
   ];
+  given.push(
+    // A sum says what a number is.
+    'Multiply the balls by the hands to get the hydroxide, OH.',
+    'Take away what is left, and you get the hydroxide.',
+    'The balls times the hands gives you the hydroxide number.',
+  );
   // The last note is long enough for the lesson to be read as English, whatever stands before it.
   const LATER = 'Hydroxide wins, and that is the end of it: the hydroxide is in the place of the bromine.';
   for (const text of given) assert.deepEqual(whys(notes(`${text} Then hydroxide pushes.`, LATER), research), [], text);
   assert.equal(whys(notes('Hydroxide pushes.', LATER), research).length, 1, 'read as English');
+  for (const text of ['Press hard to get the hydroxide.', 'Multiply the hydroxide by the hands.', 'Add the balls to get the hydroxide that comes from the left.']) assert.equal(whys(notes(text, LATER), research).length, 1, `not said: ${text}`);
   const lesson = notes('Hydroxide pushes. Hydroxide wins.');
   assert.equal(whys(lesson, research).length, 1);
   const drawn = copy(lesson);
@@ -206,13 +213,35 @@ test('a sentence ends where its own language ends it, with a space after it or n
   assert.deepEqual(whys(notes(`${Array(LONG + 1).fill('पौधे').join(' ')}। वे पानी लेते हैं।`)), [`${LONG + 1} words in one go: make it two sentences`], 'one that is long is still named');
 });
 
+test('a lesson with nothing hard is said to be so only as far as its language is read', () => {
+  const fine = (...texts) => {
+    const { lines, fine } = plainNotes(notes(...texts), brief());
+    assert.deepEqual(lines, [], texts[0]);
+    return fine;
+  };
+  assert.equal(fine(...PLAIN), 'no sentence was found hard to follow');
+  assert.equal(fine('The sign for a tree, 木, is a picture. Two of them, 林, are a wood. Three of them, 森, are a forest.'), 'no sentence was found hard to follow', 'an English one on Chinese signs');
+  // Of a language with spaces between its words, only the length of the sentences is looked at.
+  for (const text of [
+    'Die Pflanze macht ihr Essen selbst. Sie holt Wasser aus der Erde. Das Licht gibt ihr die Kraft dazu.',
+    'पौधे अपना खाना खुद बनाते हैं। वे जड़ों से पानी लेते हैं। वे पत्तों से हवा लेते हैं।',
+  ]) assert.equal(fine(text), 'no sentence was found too long', text);
+  // One that puts none there is not read at all, however long its sentences are.
+  for (const text of [
+    '植物用光把水和二氧化碳（CO₂）变成糖和氧气，这个过程非常复杂，因为它包括很多不同的步骤，而且每个步骤都需要不同的酶，所以我们必须一步一步地学习它。',
+    '植物は光を使って、水と二酸化炭素から糖と酸素を作りますが、この過程はとても複雑で、たくさんの段階があるので、一つずつ学ばなければなりません。',
+    'พืชสร้างอาหารของตัวเองได้ รากดูดน้ำจากดินขึ้นมา ใบรับอากาศเข้าไป แสงแดดให้พลังงานแก่ใบ แล้วใบก็สร้างน้ำตาลขึ้นมา',
+  ]) assert.equal(fine(text), null, text);
+  assert.equal(plainNotes(notes(LONG_ONE), brief()).fine, null, 'one with a hard sentence');
+});
+
 test('a word that comes too early, or a few hard sentences, are no reason to send the whole lesson again', () => {
   const early = notes('Hydroxide comes from the left. Then hydroxide pushes the ball, and that is the end of it.');
-  const [head, line] = plainNotes(early, brief(CHEMISTRY));
+  const [head, line] = plainNotes(early, brief(CHEMISTRY)).lines;
   assert.match(head, /don't send it again/);
   assert.match(line, /"Hydroxide" comes before what it is/);
   // One to three hard sentences are for the next lesson too: a new round is for many, and not once they have begun.
-  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief())[0];
+  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief()).lines[0];
   for (const n of [1, 3]) assert.match(some(n), /don't send it again for this.*next time write so/);
   assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
@@ -283,7 +312,7 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     assert.ok(!lines.some((l) => /Next time/.test(l)), 'the examples get no line on what the next lesson should do better');
 
     const hard = notes(...Array(12).fill(0).map((_, i) => `${i} ${LONG_ONE}`));
-    const said = plainNotes(hard, brief());
+    const said = plainNotes(hard, brief()).lines;
     assert.equal(said.length, 10);
     assert.equal(said.at(-1), '- and 4 more like these.');
 
