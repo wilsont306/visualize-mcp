@@ -885,9 +885,10 @@ const FADE = 32; // px at an edge of a drawing that scrolls (CSS: .pan)
 
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
 // that order (a label quiz); hidden: shape ids whose labels say "?" until they may be told, in the room the words will
-// take, so that nothing moves then. Returns the drawing (svg), in the box it measures its column by, highlight(ids), which
-// lights other shapes without redrawing, tell(), which puts the hidden labels' words in, and wide: whether it is more than
-// twice as wide as high, which half a card makes too small.
+// take, so that nothing moves then. Returns the drawing (svg), in the box it measures its column by, highlight(ids, sight),
+// which lights other shapes without redrawing and has those in sight (sight, if not the lit ones) where it scrolls, tell(),
+// which puts the hidden labels' words in, and wide: whether it is more than twice as wide as high, which half a card makes
+// too small.
 export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed = '' } = {}) {
   const svg = svgEl('svg', { class: 'doodle', role: 'img' });
   const named = (block.labels ?? []).map((l) => (numbered.includes(l.on) ? String(numbered.indexOf(l.on) + 1) : l.text));
@@ -900,7 +901,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   const hatch = `hatch-${++uid}`;
   const groups = new Map(); // shape id -> its <g>
   const marks = new Map(); // shape id -> its label's <g>
-  let on = lit;
+  let on = [lit];
 
   function render(L) {
     const { type, labels, forms, inInk, ML, MT, W, H } = L;
@@ -983,26 +984,31 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
       svg.append(g);
       marks.set(l.on, g);
     }
-    highlight(on);
+    highlight(...on);
   }
 
-  function highlight(ids = []) {
-    on = ids;
+  function highlight(ids = [], sight = ids) {
+    on = [ids, sight];
     for (const [id, g] of groups) g.classList.toggle('lit', ids.includes(id));
     for (const [id, g] of marks) g.classList.toggle('lit', ids.includes(id));
-    if (shown?.sideways && ids.length) uncover(ids);
+    if (shown?.sideways && sight.length) uncover(sight);
   }
 
   // A drawing wider than its column scrolls sideways (.pan), and fades at an edge while there is more of it past that. The
-  // parts in play come into sight, clear of the fade.
+  // parts in play come into sight, clear of the fade, and their labels with them where there is room.
   const beyond = () => (shown?.sideways ? [pan.scrollLeft, pan.scrollWidth - pan.clientWidth - pan.scrollLeft] : [0, 0]);
   const edge = () => beyond().forEach((px, i) => box.classList.toggle(['before', 'more'][i], px > 1));
   function uncover(ids) {
-    const parts = ids.map((id) => groups.get(id)?.getBoundingClientRect()).filter(Boolean);
     const { left, width } = pan.getBoundingClientRect();
-    const [from, to] = [Math.min(...parts.map((r) => r.left)), Math.max(...parts.map((r) => r.right))].map((x) => x - left);
+    const span = (...of) => {
+      const parts = ids.flatMap((id) => of.map((g) => g.get(id))).filter(Boolean).map((g) => g.getBoundingClientRect());
+      return [Math.min(...parts.map((r) => r.left)) - left, Math.max(...parts.map((r) => r.right)) - left];
+    };
+    const room = width - 2 * FADE;
+    const labelled = span(groups, marks);
+    const [from, to] = labelled[1] - labelled[0] > room ? span(groups) : labelled;
     const [before, after] = beyond().map((px) => Math.min(px, FADE));
-    if (from < before || to > width - after) pan.scrollLeft += to - from > width - 2 * FADE ? from - FADE : (from + to - width) / 2;
+    if (from < before || to > width - after) pan.scrollLeft += to - from > room ? from - FADE : (from + to - width) / 2;
   }
 
   // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width, the

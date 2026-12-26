@@ -1311,6 +1311,57 @@ test('a drawing that scrolls sideways and stays over its list on a phone covers 
   }
 });
 
+test('a question about the parts of a drawing wider than the phone shows the part it asks for: that of the first list still open, then that of the list the student is on, which is lit; in the review too', { timeout: 60000 }, async () => {
+  const targets = ['delivered', 'asked', 'built'];
+  const names = { type: 'quiz', id: 'names', title: 'Name the boxes', questions: [{ kind: 'label', q: 'Three boxes have lost their names. Put them back.', diagram: 'way', targets }], sources: [1] };
+  const lessonAt = (options, use) => lessonIn('quicksort', { full: true, height: 780, blocks: [WAY, names], ...options }, async (host) => {
+    // Which of the parts asked for are whole in sight, with their numbers, clear of the fade; and which are lit.
+    const drawn = () =>
+      host.card.locator('.drawing').evaluate((box, targets) => {
+        const [room, faded] = [box.querySelector('.pan').getBoundingClientRect(), (side) => (box.classList.contains(side) ? 32 : 0)];
+        const parts = (kind) => (id) => box.querySelector(`[data-${kind}="${id}"]`);
+        const inSight = (g) => g.getBoundingClientRect().left >= room.left + faded('before') && g.getBoundingClientRect().right <= room.right - faded('more');
+        return { sight: targets.filter((id) => ['shape', 'label'].every((kind) => inSight(parts(kind)(id)))), lit: targets.filter((id) => parts('shape')(id).matches('.lit') && parts('label')(id).matches('.lit')) };
+      }, targets);
+    const shows = async (when, id, { lit = false } = {}) => {
+      const now = await until(drawn, ({ sight }) => sight.includes(id), `${id} in sight ${when}`);
+      assert.deepEqual(now.lit, lit ? [id] : [], when);
+      return now.sight;
+    };
+    await goTo(host.frame, 'names');
+    await host.settled();
+    await use({ ...host, shows, lists: host.card.locator('select') });
+  });
+  await lessonAt({ place: 'phone' }, async ({ frame, card, shows, lists }) => {
+    assert.ok(!(await shows('to start with', 'delivered')).includes('asked'), 'the drawing is wider than the phone');
+    await lists.nth(1).focus();
+    await shows('on the second list', 'asked', { lit: true });
+    await lists.nth(1).selectOption({ index: 1 });
+    await shows('once a name is picked there, for the first list', 'delivered');
+    for (const k of [0, 2]) await lists.nth(k).selectOption({ index: 1 });
+    await press(frame); // Check: all of one name, so two are wrong
+    await until(() => label(frame), (t) => t === 'Try again', 'the check');
+    for (const [k, id] of targets.entries()) {
+      await card.locator('.label-picks .key').nth(k).click({ force: true }); // its list is off by now
+      await shows('at a press on its row, once checked', id);
+    }
+    await press(frame); // Try again
+    const open = await lists.evaluateAll((all) => all.findIndex((list) => !list.disabled));
+    await shows('at another try, on the first list that is open', targets[open], { lit: true });
+    await button(card, 'Show answer').click();
+    while (!/-review$/.test(await at(frame))) await press(frame);
+    await shows('in the review', 'delivered');
+    await lists.nth(1).focus();
+    await shows('on the second list there', 'asked', { lit: true });
+  });
+  // With a keyboard the names go by in the list as the arrows pick them: the part stays.
+  await lessonAt({ place: 'panel', width: 390 }, async ({ shows, lists }) => {
+    await lists.nth(1).focus();
+    await lists.nth(1).selectOption({ index: 2 });
+    await shows('while the list has the keyboard', 'asked', { lit: true });
+  });
+});
+
 // Whether the drawing of a how-to stays in view: over the list ('pinned'), beside it ('alongside'), or not.
 const stays = (card) => card.locator('.steps-figure').evaluate((figure) => ['pinned', 'alongside'].find((name) => figure.classList.contains(name)) ?? false);
 // Two lines wide, or more, beside the list.
@@ -1431,7 +1482,7 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
     await shows('in the answer', { lit: [one], back: true });
     await press(frame);
     const number = (id) => [id, String([one, two].indexOf(id) + 1)];
-    await shows('in a question about its parts', { words: says.map(([id, text]) => ([one, two].includes(id) ? number(id) : [id, text])).sort() });
+    await shows('in a question about its parts, on the first list', { lit: [one], words: says.map(([id, text]) => ([one, two].includes(id) ? number(id) : [id, text])).sort() });
     await goTo(frame, 'cards');
     assert.deepEqual(await drawn(), [], 'the front of a card has no drawing');
     await press(frame);

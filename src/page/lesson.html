@@ -733,7 +733,7 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
 .doodle .leader { fill: none; stroke: var(--graphite); stroke-width: var(--ds-line); }
 .doodle .dot { fill: var(--graphite); }
 .doodle .label.lit text { fill: var(--lit-text); }
-.doodle .label.lit .leader { stroke: var(--lit-text); }
+.doodle .label.lit :is(.leader, .badge) { stroke: var(--lit-text); }
 .doodle .badge { fill: var(--ds-surface); stroke: var(--ds-control); stroke-width: var(--ds-line); }
 .doodle .numbered text { font-weight: var(--ds-strong); }
 /* A shape that steps back is paler, not see-through: what a filled one covers stays covered. */

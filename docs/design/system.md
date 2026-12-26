@@ -414,6 +414,10 @@ Five kinds. One state set for all of them.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
+- The part whose list has the keyboard is lit in the drawing, its number too, and nothing steps back: the rest is what
+  tells it. A drawing that scrolls sideways has that part in sight; the first one still open to start with, and a part at
+  a press on its row. By touch, where the open list covers the drawing, the next part to name comes into sight as a name is
+  picked.
 
 | State | Looks |
 |---|---|

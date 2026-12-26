@@ -1506,6 +1506,14 @@ export function start() {
     const fig = draw(q.diagram, { numbered: q.targets });
     const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
     const offered = shuffle(texts, offerSeed).map((k) => texts[k]);
+    // The drawing has the part in sight whose list the student comes to, at first that of the first list, and lights it while
+    // that list has the keyboard. The rest stays as clear: a part is named by what is round it.
+    let on = 0;
+    const turnTo = (k = on, held = false) => {
+      on = k;
+      fig.highlight(held ? [q.targets[k]] : [], [q.targets[k]]);
+    };
+    turnTo();
     // A part: its number in the drawing, and the list to pick its name from. A list has room for one line of a name, so
     // all of it is in the list's tooltip, which is not read out after the name itself. Once locked, the name stands in the
     // list's place as text, whole.
@@ -1586,7 +1594,10 @@ export function start() {
         });
         narrow();
       },
-      lock: () => picks.forEach((p) => p.lock(true)),
+      lock() {
+        picks.forEach((p) => p.lock(true));
+        turnTo();
+      },
       focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
       // The lesson's hint, or else the first number not right yet, named. Not where only two are left: that would be the
       // answer.
@@ -1602,12 +1613,18 @@ export function start() {
       },
       onChange: null,
     };
-    for (const p of picks) {
+    picks.forEach((p, k) => {
       p.select.addEventListener('change', () => {
         p.choose(p.select.value);
+        // The list a phone opens covers the drawing, so once a name is picked there the next part to name is in sight.
+        const next = picks.findIndex((other) => !other.select.value);
+        if (document.documentElement.dataset.touch === 'on' && next >= 0) turnTo(next);
         v.onChange?.();
       });
-    }
+      p.select.addEventListener('focus', () => turnTo(k, true));
+      p.select.addEventListener('blur', () => turnTo(on));
+      p.row.addEventListener('click', () => turnTo(k, document.activeElement === p.select)); // once checked there is no list, only the row
+    });
     return v;
   }
 
