@@ -46,7 +46,7 @@ export function everyday(w, deeper = true) {
 }
 
 // One key for the forms of a word (in lower case): merge, merges, merged, merging.
-const stem = (word) =>
+export const stem = (word) =>
   word
     .replace(/ies$/, 'y')
     .replace(/(s|x|z|ch|sh)es$/, '$1')

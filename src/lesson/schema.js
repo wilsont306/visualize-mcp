@@ -112,42 +112,38 @@ const picture = {
   image: z.strictObject({ ...commons, alt: text(LIMITS.alt).describe('What can be seen in it, without the answer') }).optional().describe('Or a photo, as on a step'),
 };
 const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));
-// A new case of a question or problem, for the review to ask in its place: the same fields but its kind. check.js reads
-// them as it reads the question's own, so the model is told that here, and not shown every field a second time.
-const again = z.looseObject({}).optional().describe('The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer');
-
-// Said short after the first.
-const againToo = z.looseObject({}).optional().describe('A new case, for the review: the same without kind and again');
+// A question or problem of a kind, with its fields, and "again": a new case, which the review asks in its place. It has the
+// same fields but kind, and check.js reads them as it reads the question's own, so the model is given their names there and
+// what each is only once. told: what to put there, short after the first (NEW_CASE).
+const NEW_CASE = 'The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer, which was no wrong option of the first case. It takes nothing over: a diagram, reveal or hint it needs is its own';
+const asks = (kind, fields, told = 'A new case, for the review: the same without kind and again') => {
+  const names = Object.keys(fields);
+  const again = { description: told, properties: Object.fromEntries(names.map((k) => [k, {}])), required: names.filter((k) => !fields[k].safeParse(undefined).success) };
+  return z.strictObject({ kind, ...fields, again: z.looseObject({}).optional().meta(again) });
+};
 
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.enum(['choice', 'predict']).describe('predict: q is a change or situation, and the student predicts what happens'),
-    q: line,
-    options,
-    answer,
-    why,
-    because,
-    hint: qhint,
-    ...picture,
-    reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'),
-    again,
-  }),
-  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain, again: againToo }),
-  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint), again: againToo }),
+  asks(
+    z.enum(['choice', 'predict']).describe('predict: q is a change or situation, and the student predicts what happens'),
+    { q: line, options, answer, why, because, hint: qhint, ...picture, reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered') },
+    NEW_CASE,
+  ),
+  asks(z.literal('order'), { q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain }),
+  asks(z.literal('label'), { q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint) }),
 ]);
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
-const wrong = (answer) => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe('Likely wrong answers. why: what went wrong on the way there, without the right answer');
-const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number()), hint: line.optional(), solution };
+const wrong = (answer, near = '') => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe(`Likely wrong answers.${near} why: what went wrong on the way there, without the right answer`);
+const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number(), ' What they type counts as one when it is no further off than tolerance.'), hint: line.optional(), solution };
 const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers; how they are typed is ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
 const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
 // shown: what a problem may show with its words. A set from the practice tool has no drawings to show, and its page loads
 // no photos.
 const problems = (shown = {}) => {
   const problem = z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('number'), ...numberFields, ...shown, again: againToo }),
-    z.strictObject({ kind: z.literal('text'), ...textFields, ...shown, again: againToo }),
-    z.strictObject({ kind: z.literal('choice'), ...pickFields, ...shown, again }),
+    asks(z.literal('number'), { ...numberFields, ...shown }),
+    asks(z.literal('text'), { ...textFields, ...shown }),
+    asks(z.literal('choice'), { ...pickFields, ...shown }, NEW_CASE),
   ]);
   if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
   return some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");

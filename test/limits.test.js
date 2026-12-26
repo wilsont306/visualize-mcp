@@ -252,7 +252,7 @@ test('practice states the same numbers for its problems, and its own title and r
   const { research, title, problems, sources } = practice.inputSchema.properties;
   // The same problems, but for the pictures, which a set has none of.
   const plain = structuredClone(teaches.properties.problems);
-  for (const { properties } of plain.items.oneOf) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(delete properties[shown]);
+  for (const { properties } of plain.items.oneOf) for (const of of [properties, properties.again.properties]) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(of[shown] && delete of[shown]);
   assert.deepEqual(problems, plain);
   assert.equal(sources.minItems, 1);
   assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);

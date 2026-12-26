@@ -19,6 +19,7 @@ import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text, UNCITED } from './lesson/schema.js';
 import { isFew, timeNote, SHORTEST } from './lesson/time.js';
 import { plainNotes } from './lesson/plain.js';
+import { againNotes } from './lesson/again.js';
 import { checkBrief, isOwn, ownName, KINDS, OWN_TYPES, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
@@ -469,7 +470,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [timeNote(lesson, brief), ...lessonNotes(lesson), ...plainNotes(lesson, brief)].filter(Boolean)),
+      ...(practice ? [] : [timeNote(lesson, brief), ...lessonNotes(lesson), ...againNotes(lesson), ...plainNotes(lesson, brief)].filter(Boolean)),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
@@ -512,12 +513,13 @@ The page opens on the goal, its photo and every step's title, with "Start" and "
 Write what teaches as for a bright five-year-old: notes, steps, captions, hints, every why and because, solutions, summaries and key points. What asks (questions, options, problems, code) stays at the level of the course, in its words. In what teaches:
 - Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. Then say what happens, then why.
 - One idea a sentence, about twelve words. Say who does what: "the magnet pushes the wire", not "a force acts on the conductor".
-- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it.
-- True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Where it would mislead, say so in a few words. Leave out no fact, unit or condition. A formula comes after the idea it writes down.
+- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it. Every part you teach that the course has a word for gets that word, also where everyday words would do ("the two ways out: books call them the semilunar valves"). Where a word means something else than it seems, say so.
+- True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Where it would mislead, say so in a few words. Leave out no fact, unit or condition. A formula comes after the idea it writes down. A share is not a number of people: "a sick person is likelier to test positive", not "more sick people test positive".
 - Shorter, not longer, and never talking down: no baby talk, no "imagine you are", no praise, no jokes, no exclamation marks, no filler ("let's", "in this lesson", a recap of what was just said).
 
 Make a lesson someone can learn from now:
-- One goal, small enough for about ten minutes in 4 to 8 blocks; for a bigger topic, teach the first part and offer the next in the chat.
+- One goal, small enough for about ten minutes in 4 to 8 blocks, or fifteen on the student's own notes (a diagram with "step": false is not counted). For a bigger topic, teach the first part and offer the next in the chat.
+- Ask what you teach. What a test would ask of a block gets a question or a problem, and one with several parts, such as a cycle or a table, never stays text alone. When the time is short, teach fewer things and ask each.
 - Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
@@ -525,12 +527,12 @@ Make a lesson someone can learn from now:
 - One idea per note, and one action per step, starting with a verb.
 - When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
-- Ask a predict question before the block that shows its answer, not after.
+- Ask a predict question before the block that shows its answer, not after. But what the course draws on paper, such as a curve that shifts, is drawn in a block before you ask for one.
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
 - Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss.
 - Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a "diagram", its parts lit by "highlight", or a photo in "image". Names in the drawing that give the answer away go in "hide", the wrong options' too. No picture that only decorates, or that shows the answer. A drawing only questions use has "step": false.
-- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself.
+- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round. After a price above the equilibrium, one below it makes the old mistake ("a shortage") right. Take a price above it again, for hats, with options of its own ("hats stay on the shelf"). The same mistakes are likely, so each has its reason here too.
 - Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
@@ -551,7 +553,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, 
 - compare: things side by side, with a row for each aspect. It also holds a small table: the columns' names on top, and rows of data or of a query's result, each with a name on its left.
 - flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.
 - quiz: choice and predict, order (items in the right order, each clear on its own: the page shuffles them), label (put a diagram's labels back). Options are alike in length and form, and each wrong one is a mistake learners make. They show in the order written, so vary the place of the right one. Each wrong option has a "why" (null for the right one), read before a second try: say what is wrong with that option, and leave the right answer and the way to it for them to find.
-- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
+- practice: problems answered by a number (with tolerance and unit), text (accepted answers) or choice, each with a worked solution and an optional hint. Ask only for what the page can mark: one number, so "first predict which way the price goes" is a question of its own. They must not copy the exercises in the research's examples: change the situation, the numbers and the wording. Give a number or text problem "wrong": 1 to ${LIMITS.wrong} likely wrong answers, each with a "why" that says what went wrong on the way there, without the right answer.
 - scene: a ready-made 3D picture with its own question, by the name research_plan gives.
 
 The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
