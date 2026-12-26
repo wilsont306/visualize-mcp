@@ -188,9 +188,10 @@ screen), two parts lie over what scrolls, each with `--ds-surface` behind it and
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
 window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
 Text cut off cleanly at the foot's hairline looks like all of it. So while more of what the step says is under it (12px or
-more; the sources don't count), the foot throws a soft shade on the text over it: the one other shadow, `--ds-shade` (24px
-wide, 8px up; 22% in the light look, 70% in the dark). It is the only sign of it on a phone; from 600px the Next line says
-it too. The rail and the steps' 3D model stay in view there too, beside what scrolls.
+more, a photo and its caption too; the sources and the photo's credit don't count), the foot throws a soft shade on the
+text over it: the one other shadow, `--ds-shade` (24px wide, 8px up; 22% in the light look, 70% in the dark). It is the
+only sign of it on a phone; from 600px the Next line says it too. The foot of Contents and of Settings has the shade the
+same way. The rail and the steps' 3D model stay in view there too, beside what scrolls.
 
 ### Motion
 
@@ -570,8 +571,8 @@ Five kinds. One state set for all of them.
   the card, its words on the card's text edge.
 - In a foot that lies over text of the step it is "More below" (`--ds-text`/600) with a 16px arrow down: a press brings up
   the next view of the text, less a few lines to go on from. Once the end of the text has been in sight it is "Next" again,
-  and stays so when the student goes back up; a comment that comes later is more to read. The sources don't count. Only the
-  words in the slot change: the main button, Enter and the keyboard's place are as they were, and nothing is said aloud.
+  and stays so when the student goes back up; a comment that comes later is more to read. The sources and a photo's
+  credit don't count. Only the words in the slot change: the main button, Enter and the keyboard's place are as they were, and nothing is said aloud.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
 - To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not

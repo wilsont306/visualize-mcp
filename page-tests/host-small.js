@@ -103,6 +103,30 @@ test('with no chat, each question has Copy beside it, and the arrows move throug
   }
 });
 
+test('what a photo beside the words says is more to read while it is under the foot, though the words end over it; its credit is not', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  // Low enough for the photo to be at its least height, so that it keeps its size as the view changes.
+  const { ctx, page } = await alone({ viewport: { width: 1280, height: 600 } }, 'quicksort', {}, null, { [`${blocks[0].id}:0`]: mediaFor('portrait').lesson });
+  try {
+    await primary(page).click();
+    await until(() => now(page).locator('.photo img').evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
+    // How far each goes under the foot, and what the foot says of it.
+    const foot = () =>
+      now(page).evaluate((step) => {
+        const acts = step.querySelector('.acts');
+        const [words, caption, credit] = ['.body > p', '.photo figcaption > :first-child', '.photo .credit'].map((part) => Math.round(step.querySelector(part).getBoundingClientRect().bottom - acts.getBoundingClientRect().top));
+        return { words, caption, credit, shade: getComputedStyle(acts, '::before').boxShadow !== 'none', more: document.querySelector('#next').textContent.includes('More below') };
+      });
+    const tall = async (under) => page.setViewportSize({ width: 1280, height: page.viewportSize().height + (await foot()).caption - under });
+    await tall(16);
+    await until(foot, (is) => is.words < 0 && is.caption === 16 && is.shade && is.more, 'the caption under the foot to be more to read');
+    await tall(-2);
+    await until(foot, (is) => is.caption === -2 && is.credit > 12 && !is.shade && !is.more, 'only the credit under it');
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('with no chat, the questions under Ask, and the line on what became of one, stand under a photo and the words beside it, as wide as the card', { timeout: 25000 }, async () => {
   const { blocks } = results.quicksort.result.structuredContent.lesson;
   const { ctx, page, typed } = await alone({ viewport: { width: 1280, height: 800 } }, 'quicksort', {}, null, { [`${blocks[0].id}:0`]: mediaFor('portrait').lesson });

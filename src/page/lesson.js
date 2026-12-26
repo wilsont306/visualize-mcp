@@ -4249,13 +4249,13 @@ export function start() {
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
     else delete foot.dataset.below;
-    // The words that are still under it, by at least half a line: all but the sources.
+    // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
     const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
     foot.classList.toggle('more', more);
     if (!panel) markMore(more);
   }
-  // What the open card says, or the panel in its place, in the parts that end it.
-  const SAYS = ':scope > .body, :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope:not(.cell) > :has(~ .acts)';
+  // What the open card says, or the panel in its place, in the parts that end it. A photo beside the words can end after them.
+  const SAYS = ':scope > .body, .body > .photo > img, .body > .photo > figcaption > :not(.credit), :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope.panel > :has(~ .acts)';
   let goesUnder = false; // whether some of it is under the foot now
   function markMore(more) {
     if (more === goesUnder) return;

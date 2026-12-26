@@ -427,6 +427,18 @@ test('while text of the step is under the foot a shade over its rule says so, an
     await steady(frame);
     assert.deepEqual([await nextLine(frame), (await foot(frame)).shade], [after, false], 'in the chat nothing is under it');
   });
+  // The rows of Contents go under its foot the same way.
+  await lessonIn({ width: 390, height: 500, full: true }, async ({ frame }) => {
+    await frame.locator('#segs').click();
+    const contents = () =>
+      frame.evaluate(() => {
+        const [list, acts] = [document.querySelector('#map-list'), document.querySelector('#step-map > .acts')];
+        return { under: Math.round(list.getBoundingClientRect().bottom - acts.getBoundingClientRect().top), shade: getComputedStyle(acts, '::before').boxShadow !== 'none' };
+      });
+    await until(contents, ({ under, shade }) => under > 12 && shade, 'the shade over the foot of Contents');
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await until(contents, ({ under, shade }) => under <= 0 && !shade, 'no shade at its end');
+  });
 });
 
 test('Ask is in reach on every card of the whole lesson: the head stays in view over them, and its list opens on the card they read', { timeout: 60000 }, async () => {
