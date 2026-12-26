@@ -388,6 +388,27 @@ test('a worked solution whose answer ends in a full stop has one', { timeout: 60
   }
 });
 
+test('a worked solution that ends with the answer is not followed by it once more; one that does not is', { timeout: 60000 }, async () => {
+  const q = 'What does this program print? Type the numbers in the order it prints them.\n```\ndef jump(n):\n    if n < 20:\n        print(n)\n        jump(n * 2)\n        print(n)\n\njump(3)\n```';
+  const row = (last) => ({ kind: 'text', q, accept: ['3 6 12 12 6 3'], solution: ['On the way in it prints 3, 6 and 12.', last] });
+  const count = { kind: 'number', q: 'How many lines does it print?', answer: 6, unit: 'lines', solution: ['Three calls print two lines each: 3 × 2 = 6.'] };
+  const { tab, frame } = await showing([{ type: 'practice', id: 'p', title: 'Jumps', problems: [row('So the program prints 3 6 12 12 6 3.'), row('On the way back it prints 12, 6 and 3.'), count] }]);
+  try {
+    for (const after of ['', 'The answer is 3 6 12 12 6 3.', '']) {
+      await now(frame).locator('.answer').fill('1');
+      await primary(frame).click();
+      await now(frame).getByRole('button', { name: 'Show solution' }).click();
+      const solution = now(frame).locator('.comment.hint');
+      await solution.waitFor();
+      assert.equal((await solution.locator(':scope > p:not(.band-h)').allTextContents()).join(' '), after);
+      if (SHOTS && !after) await tab.screenshot({ path: `${SHOTS}/solution-says-answer.png` });
+      await primary(frame).click();
+    }
+  } finally {
+    await tab.close();
+  }
+});
+
 const OVERLAP = {
   type: 'diagram', id: 'parts', title: 'Two parts', view: [160, 80],
   shapes: [{ kind: 'path', id: 'rod', points: [[10, 40], [100, 40]] }, { kind: 'circle', id: 'ball', at: [60, 40], r: 20, style: 'filled' }, { kind: 'circle', id: 'other', at: [130, 40], r: 14, style: 'shaded' }],

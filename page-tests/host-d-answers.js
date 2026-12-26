@@ -777,7 +777,7 @@ test('a review card says in small print where they were asked and what they said
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
       };
       // Over a new case, the step's number; the name of the first case is with what they said there.
-      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 · Predict 3 The same idea, another case', 'In “Sorted input: how many comparisons?” you said “8”. Try it on a new case.']);
+      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 3 The same idea, another case', 'In “Sorted input: how many comparisons?” you said “8”. Try it on a new case.']);
       await goTo(frame, 'practice-0-review');
       assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'In “Count the cost of a sorted list” (problem 1) you said “14”. Try it on a new case.']);
     });

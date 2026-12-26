@@ -6,7 +6,7 @@
 // program prints, with real Python: its hint, the reason after it and in the review.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, now, press, primary, until, results, claude, goTo, toStep, steady, shoot, servePython } from './harness.js';
+import { useHost, openHost, now, press, primary, until, results, claude, goTo, toStep, went, steady, shoot, servePython } from './harness.js';
 
 useHost();
 
@@ -242,6 +242,146 @@ test('a program longer than its box scrolls there to the lines of the step, with
   await tab.close();
 });
 
+test('on touch a tap on an underlined line number opens its note, as with a mouse, and no other number is a button', async () => {
+  const { tab, frame, card } = await open('guess', { width: 390, touch: true, blocks: [{ ...GUESS, task: 'run' }, WALK] });
+  assert.deepEqual(await card.locator('.code-gutter button').allTextContents(), ['3', '4']);
+  const four = card.locator('.code-gutter').getByRole('button', { name: 'Line 4, has a note' });
+  const { width, height } = await four.boundingBox();
+  assert.ok(width >= 24 && height >= 24, `${width} by ${height}`);
+  await four.tap();
+  await steady(frame);
+  assert.match(await card.locator('.line-card').innerText(), /line 4\s*person\(n - 1\)\s*It calls itself\./);
+  assert.equal(await card.getByRole('group', { name: 'Line notes' }).getByRole('button', { name: 'Line 4' }).getAttribute('aria-expanded'), 'true', 'its larger button under the code is pressed too');
+  await shoot(tab, frame, 'line-note-touch');
+  await four.tap();
+  await steady(frame);
+  assert.ok(await card.locator('.line-card').isHidden(), 'a second tap closes it, as on the larger button');
+  assert.equal(await four.getAttribute('aria-expanded'), 'false');
+  await tab.close();
+});
+
+test('as the code is changed the marks of the notes go along with their lines, and so does the open one; a line that is changed itself has none', async () => {
+  const { tab, frame, card } = await open('guess', { blocks: [{ ...GUESS, task: 'run' }, WALK] });
+  const code = card.locator('.code-edit');
+  const marked = () => card.locator('.ln.noted').allTextContents();
+  const about = () => card.locator('.line-card').innerText().then((t) => t.replace(/\s+/g, ' '));
+  // Types text at the end of the first line that has these words.
+  const type = async (words, text) => {
+    await code.evaluate((box, words) => {
+      const end = `${box.value}\n`.indexOf('\n', box.value.indexOf(words));
+      box.setSelectionRange(end, end);
+    }, words);
+    await code.focus();
+    await tab.keyboard.type(text);
+  };
+  assert.deepEqual(await marked(), ['3', '4']);
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 person\(n - 1\) It calls itself/);
+  await type('def person', '\nprint("one more")');
+  assert.deepEqual(await marked(), ['4', '5']);
+  assert.match(await about(), /^line 5 person\(n - 1\) It calls itself/, 'the open note has gone along');
+  assert.deepEqual(await card.locator('.ln.on').allTextContents(), ['5']);
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 if n > 0: Does anybody/);
+  await type('if n > 0:', '  # changed');
+  assert.deepEqual(await marked(), ['5'], 'the note was on the line as it was');
+  await type('person(1)', '\nprint("the end")');
+  assert.deepEqual(await marked(), ['5']);
+  await code.fill('print("another program")');
+  assert.deepEqual(await marked(), []);
+  assert.ok(await card.locator('.line-card').isHidden(), 'its line has gone');
+  const reset = card.getByRole('button', { name: 'Reset code' });
+  await reset.click();
+  assert.deepEqual(await marked(), ['3', '4']);
+  // Enter and Tab alone change the code, too: the marks go along at once, and there is a number for each line.
+  await type('def person', '\n');
+  assert.deepEqual(await marked(), ['4', '5']);
+  assert.equal(await card.locator('.code-gutter .ln').count(), 8);
+  assert.ok(await reset.isVisible());
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 if n > 0: Does anybody/);
+  await code.evaluate((box) => box.setSelectionRange(box.value.indexOf('if n'), box.value.indexOf('if n')));
+  await code.focus();
+  await tab.keyboard.press('Tab');
+  assert.deepEqual(await marked(), ['5'], 'the line has changed');
+  await tab.close();
+});
+
+test('a program that prints nothing says so, after the guess and in the review; an error goes with the code it was in; of a long output the review shows the lines round the first difference; the recap’s arrow points the way the lines are read', { timeout: 240000 }, async () => {
+  const silent = { ...GUESS, id: 'silent', title: 'Nothing at all?', code: 'def hello():\n    print("hi")\n\nhello', because: 'It is named, but not called.', notes: undefined, hint: undefined };
+  const count = { ...GUESS, id: 'count', title: 'A long count', code: 'for n in range(40):\n    print("n =", n)', because: 'One line for each n.', notes: [{ line: 2, text: 'It prints once a round.' }], hint: undefined };
+  const arabic = { ...GUESS, id: 'arabic', title: 'In Arabic', code: 'print("افتح")\nprint("ادخل")', because: 'The first line comes first.', notes: undefined, hint: undefined };
+  const { tab, frame, card, seen } = await open('silent', { python: true, blocks: [silent, count, arabic] });
+  const answer = async (at, words) => {
+    await at.locator('.code-guess').fill(words);
+    await press(frame);
+    await until(() => at.locator('.band').textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
+  };
+  const rows = (at) => at.locator('.diff > span').evaluateAll((all) => all.map((e) => e.innerText));
+  const run = (at) => at.getByRole('button', { name: 'Run', exact: true }).click();
+  await answer(card, 'hi');
+  assert.deepEqual(await rows(card), ['You', 'hi', 'Python', '(nothing)']);
+  // Run again with no change, what it says of the output is there until the code is changed.
+  const again = card.getByText('It ran again. What it printed is below.');
+  await card.getByRole('button', { name: 'Edit and run' }).click();
+  await run(card);
+  await again.waitFor();
+  await shoot(tab, frame, 'prints-nothing');
+  await card.locator('.code-edit').focus();
+  await tab.keyboard.type('(');
+  assert.equal(await again.count(), 0);
+  // An error in changed code marks its line. With the lesson's own code back, the line has its note and nothing of the error.
+  await toStep(frame, 2);
+  await steady(frame);
+  assert.match(await went(frame, 'step-silent'), /^you said hi · Python said nothing ·/);
+  const second = now(frame);
+  const lines = (n) => Array.from({ length: n }, (_, i) => `n = ${i}`);
+  await answer(second, lines(39).join('\n'));
+  await second.locator('.code-edit').fill('for n in range(40):\n    print("n =", m)');
+  await run(second);
+  await second.locator('.err-card').waitFor();
+  assert.deepEqual(await second.locator('.ln.err').allTextContents(), ['2']);
+  await second.getByRole('button', { name: 'Reset code' }).click();
+  assert.deepEqual([await second.locator('.ln.err').count(), await second.locator('.ln.noted').allTextContents()], [0, ['2']]);
+  assert.ok(await second.locator('.err-card').isHidden());
+  await second.locator('.ln').nth(1).click();
+  assert.match(await second.locator('.line-card').innerText(), /It prints once a round\.\s*Ask about this line/);
+  await toStep(frame, 3);
+  await steady(frame);
+  await answer(now(frame), 'ادخل\nافتح');
+  // In the review.
+  await goTo(frame, 'silent-0-review');
+  await steady(frame);
+  assert.deepEqual(await rows(now(frame)), ['You predicted', 'hi', 'Python printed', '(nothing)']);
+  await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+  await steady(frame);
+  assert.deepEqual(await rows(now(frame)), ['You predicted', ['…', ...lines(39).slice(30)].join('\n'), 'Python printed', ['…', ...lines(40).slice(30)].join('\n')]);
+  assert.deepEqual(await now(frame).locator('.diff mark').allTextContents(), ['n = 39']);
+  await shoot(tab, frame, 'review-long-output');
+  for (const _ of [1, 2]) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+  assert.match(await now(frame).locator('.btn-row[data-step="arabic"]').innerText(), /You predicted “ادخل ← افتح”\./);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('the new case of a prediction that asks for a mend is not called a prediction in the review; the prediction itself is', async () => {
+  const guess = { kind: 'predict', q: 'What happens when this runs?', options: ['It ends', 'It stops with an error'], answer: 1, why: ['It never ends.', null], because: 'No call ends it.' };
+  const mend = { q: 'Which line makes it end?\n```\ndef up(n):\n    up(n + 1)\n```', options: ['`if n < 5: up(n + 1)`', '`up(5)`'], answer: 0, why: [null, 'It still calls itself.'], because: 'From 5 on there is no call.' };
+  const { tab, frame, card } = await open('ends', { blocks: [{ type: 'quiz', id: 'ends', title: 'Does it end?', questions: [{ ...guess, again: mend }, guess], sources: [1] }, WALK] });
+  const said = async () => [await card.locator('.card-title .eyebrow').textContent(), await card.locator('.why-off').textContent()];
+  await until(said, (words) => words[1] === 'Make a prediction first', 'the question as it is first asked');
+  const skip = () => card.getByRole('button', { name: 'Skip', exact: true }).click();
+  await skip();
+  await skip();
+  await goTo(frame, 'recap');
+  await press(frame);
+  assert.deepEqual(await said(), ['Review 1 of 2', 'Pick an answer first']);
+  await shoot(tab, frame, 'review-mend');
+  await skip();
+  assert.deepEqual(await said(), ['Review 2 of 2 · Predict', 'Make a prediction first']);
+  await tab.close();
+});
+
 test('a guess at what a program prints: a hint before it, why it prints that first after it and in the review', { timeout: 240000 }, async () => {
   const { tab, frame, card, seen } = await open('guess', { python: true, blocks: [GUESS, WALK] });
   const band = card.locator('.band');
@@ -250,18 +390,20 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await hint.click();
   assert.equal(await band.innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Hint What does line 4 wait for?');
   assert.ok(await hint.isHidden());
-  await card.locator('.code-guess').fill('asked 1, answers 1, asked 0, answers 0');
+  await card.locator('.code-guess').fill('asked 1, answers 1\nasked 0, answers 0');
   await press(frame);
   await until(() => band.textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
   const said = await band.locator('p').allTextContents();
   assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why: Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3: Does anybody stand in front?', 'Line 4: It calls itself.']);
   assert.doesNotMatch(await band.textContent(), /wait for/, 'the hint has gone');
   assert.ok(!(await band.locator('mark').allTextContents()).some((t) => /^\s*,\s*$/.test(t)), 'the commas are no mistake');
-  // In the review: the program with its numbers, the reason first, and one colon after a line that ends in one.
+  // In the review: the guess and what was printed, line by line as after the guess, the program with its numbers, the reason
+  // first, and one colon after a line that ends in one. In the recap’s one line an arrow stands between the printed lines.
   await toStep(frame, -1);
   await press(frame);
   await steady(frame);
   const back = now(frame);
+  assert.deepEqual(await back.locator('.diff > span').evaluateAll((all) => all.map((e) => e.innerText)), ['You predicted', 'asked 1, answers 1\nasked 0, answers 0', 'Python printed', 'asked 1\nasked 0\nanswers 0\nanswers 1']);
   assert.deepEqual(await numbers(back), ['1', '2', '3', '4', '5', '6', '7']);
   await back.locator('textarea.reason').fill('The last copy ends first.');
   await press(frame);
@@ -274,6 +416,10 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   ]);
   assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
   await shoot(tab, frame, 'review-why-printed');
+  await back.getByRole('button', { name: 'Not yet' }).click();
+  await press(frame);
+  await steady(frame);
+  assert.match(await now(frame).locator('.btn-row[data-step="guess"]').innerText(), /You predicted “asked 1, answers 1 → asked 0, answers 0”\./);
   assert.deepEqual(seen.errors, []);
   await tab.close();
 });

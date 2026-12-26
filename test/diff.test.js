@@ -2,7 +2,7 @@
 // words that differ marked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffWords } from '../src/page/codeview.js';
+import { cutTo, diffWords } from '../src/page/codeview.js';
 
 const marked = (parts) => parts.filter((p) => p.mark).map((p) => p.text);
 const whole = (parts) => parts.map((p) => p.text).join('');
@@ -76,4 +76,20 @@ test('long output stays quick: only the part between what is the same is compare
   const b = Array.from({ length: 3000 }, (_, i) => `b${i}`).join(' ');
   const [x, y] = diffWords(a, b);
   assert.deepEqual([marked(x), marked(y)], [[a], [b]]);
+});
+
+test('of a long guess and a long output the lines round the first difference are there to see, the same ones of each', () => {
+  const count = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `n = ${from + i}`).join('\n');
+  const cut = (typed, printed) => cutTo(10, diffWords(typed, printed)).map((parts) => [parts.map((p) => p.text).join(''), marked(parts).join('|')]);
+  // One line too few at the end, far down.
+  assert.deepEqual(cut(count(0, 38), count(0, 39)), [[`…\n${count(30, 38)}`, ''], [`…\n${count(30, 39)}`, 'n = 39']]);
+  // A mistake in the middle, with two lines before it.
+  const [you, python] = cut(count(0, 39).replace('n = 20', 'n = 21'), count(0, 39));
+  assert.match(you[0], /^…\nn = 18\nn = 19\nn = 21\n(?:.*\n){7}…$/);
+  assert.match(python[0], /^…\nn = 18\nn = 19\nn = 20\n(?:.*\n){7}…$/);
+  // A guess of a few lines, and one with all of it on one line, are whole.
+  assert.deepEqual(cut(count(0, 1), count(0, 39)), [[count(0, 1), ''], [`${count(0, 9)}\n…`, count(2, 9).replaceAll('\n', '|')]]);
+  assert.equal(cut(count(0, 38).replaceAll('\n', ', '), count(0, 39))[0][0], count(0, 38).replaceAll('\n', ', '));
+  // Ten lines are few enough to stay.
+  assert.deepEqual(cut(count(0, 9), count(1, 10)).map(([text]) => text), [count(0, 9), count(1, 10)]);
 });

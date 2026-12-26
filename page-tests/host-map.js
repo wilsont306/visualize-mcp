@@ -307,7 +307,7 @@ test('a review card says which of them it is, over the number of the step its qu
     const aloud = (words) => until(() => said(frame), (text) => text === words, `“${words}” said aloud`);
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: 'The same idea, another case' });
+    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3', n: String(quiz + 1), name: 'The same idea, another case' });
     assert.equal(await line(), `You skipped “${blocks[quiz].title}” Try it on a new case.`);
     await aloud(`Review 1 of 3, The same idea as “${blocks[quiz].title}”, another case`);
     const { again } = blocks[quiz].questions[0];

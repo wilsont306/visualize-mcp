@@ -205,6 +205,11 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.ok(await band().getByText('Correct', { exact: true }).isVisible());
   assert.ok(await now().locator('.code-guess').isVisible());
   assert.ok(await out().isHidden(), 'and the output of the code that has gone is not');
+  // Run with no change, it prints what stands under the verdict already: that is said, and it is not shown a second time.
+  await now().getByRole('button', { name: 'Run', exact: true }).click();
+  await now().getByText('It ran again. What it printed is below.').waitFor();
+  assert.equal((await now().innerText()).match(/^4 pear$/gm).length, 1, await now().innerText());
+  assert.ok(await out().isHidden());
   await now().locator('.code-edit').fill("print(['fig'] * 2)");
   await now().getByRole('button', { name: 'Run', exact: true }).click();
   await settled();
@@ -392,7 +397,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-predict-copy-0-review');
   // Python's output was shown, so the same guess again would test memory: the review asks why instead.
-  assert.equal(await now().locator('.was').textContent(), 'You predicted “[70, 85, 90] [70, 85, 90]”. Python printed “[70, 85] [70, 85, 90]”.');
+  assert.deepEqual(await now().locator('.diff > span').allTextContents(), ['You predicted', '[70, 85, 90] [70, 85, 90]', 'Python printed', '[70, 85] [70, 85, 90]']);
   assert.equal(await now().locator('.q').textContent(), 'Why did it print that?');
   assert.equal(await primary().getAttribute('aria-disabled'), 'true', 'a reason first');
   await now().locator('textarea.reason').fill('backup was copied before the append, so it keeps two items');

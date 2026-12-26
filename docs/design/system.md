@@ -304,7 +304,8 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - One of several questions or problems says which: "Problem 2 of 5", then a track of 16px marks (✓, ✗, ? as answered, the
   one in play as its number on `--ds-text`, an 8px ring for the ones to come). It stands over the question, not over the
   heading. The number's disc is 16px at Normal text, grows with the text, and is wider for two digits.
-- A review card has one eyebrow for both: "Review 1 of 3 · Predict".
+- A review card has one eyebrow for both: "Review 1 of 3 · Predict". The new case of a prediction may ask for something else,
+  such as which line mends a program, so over it the kind is left out, and Check asks for "an answer".
 - Must not: be uppercase or tracked; repeat the heading; appear twice in a card (the track's is a question's, not the
   card's).
 
@@ -512,7 +513,7 @@ Five kinds. One state set for all of them.
   the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones. "44" is 0.44 only where a chance,
   a share or the like is what the problem asks for, not a ratio or a number of days.
 - The answer is said alone, never with "±", which reads as a margin of error. After a near miss, what counts goes with it:
-  "Anything from 43.5 to 44.9 counts."
+  "Anything from 43.5 to 44.9 counts." Under a worked solution whose last line has it already it is not said again.
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
   place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes. In a drawing's names that row
   has a bulb, not a ✓, and the count ("2 of 3 right") leaves it out.
@@ -651,8 +652,12 @@ Five kinds. One state set for all of them.
   are too far apart for it, a small line under the box names the ones further down. It stands and stays where a drawing would.
 - Code with lines of its own in a question is such a block under the question's words. In an option, or in what is said of an
   answer, it is `--ds-code` with its lines and no box, and a long line folds: a row that is pressed can't be scrolled.
-- On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
-  the start, since the notes help with the guess. A second press closes the note.
+- On touch the number of a line with a note opens it, as with a pointer: 24px high, a row of the code. The other numbers are
+  labels. A "Line notes" row under the code has a 44 × 44 secondary button per noted line as well, from the start, since the
+  notes help with the guess. A second press on either closes the note.
+- As the code is changed, the mark of a noted line goes along with it to its new number, and so does the note that is open. A
+  line that is changed itself, or taken out, has no mark: the note was on the line as it was. The mark of an error goes with the
+  code it was in: after Reset code the line has its note again, and nothing of the error.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about
   this line". It comes into view as it opens, under a long program too.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
@@ -664,13 +669,15 @@ Five kinds. One state set for all of them.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
   that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
-  difference; between two values of one printed line it is a difference.
+  difference; between two values of one printed line it is a difference. A program that prints nothing has "(nothing)" there.
 - After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
   notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
   change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that
   button is "Edit and run": it puts the cursor in the code, at its end, and is "Run" from then on. Once changed code has run,
-  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Code to change or write has a compact "Run" under it, to try it before Check.
+  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Run with no
+  change, it prints what the verdict shows already: a small line says "It ran again. What it printed is below.", until the code
+  is changed, and there is no second output. Code to change or write has a compact "Run" under it, to try it before Check.
   "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
   the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.
@@ -968,6 +975,9 @@ stands higher in the picture than the level it has.
 - Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
   true of, "The same idea, another case"; one caption sentence on last time and one on what to do now; then the
   question as on any question step. In the rail, all review cards are one "Review" row with a count.
+- A wrong guess at a program has the diff in the caption line's place, as after the guess, a line for each line, labelled "You
+  predicted" and "Python printed", then "Why did it print that?". Of more than 10 lines it shows 10 of each, from two before the
+  first that differs, with "…" where there are more.
 - Over that heading's new case the caption says where last time was: In "The lamp goes off" (question 2) you said "about the
   same". Try it on a new case. Or: In "The lamp goes off" you got it right, but weren't sure. Or: You skipped "The lamp goes off".
 - Under the step's own name it needs no other: You said "about the same". Try it again. "You got this one right, but weren't
@@ -990,7 +1000,8 @@ stands higher in the picture than the level it has.
 - The tally counts every question once: a skipped one is ? 1 skipped, one missed or skipped at first and then right in the
   review is "3 answered right in the review", one explained there says so, and the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
-  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
+  “28”.; an arrow between the lines a program prints, in the direction they are read in: You predicted “open 2 → open
+  1”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.
