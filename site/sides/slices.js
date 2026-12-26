@@ -17,9 +17,11 @@ export function slices(root) {
   a.children[1].setAttribute('text-anchor', 'end'); a.children[2].setAttribute('text-anchor', 'end');
   svg.replaceChildren(gaps, low, under, el('path', { d: `M${X} ${Y - HIGH - 14}V${Y}H${X + WIDE + 14}`, fill: 'none', stroke: INK, 'stroke-width': 1.8 }), curve, ticks, text(sx(6) - 14, sy(36) - 14, 'y = x²', { class: 'law', 'text-anchor': 'end' }), lit, between, el('path', { d: `M${X} ${LINE}H${X + WIDE}`, stroke: INK, 'stroke-width': 1.8 }), a, b);
 
+  let far = 0; const ends = () => { const word = b.lastChild; word.setAttribute('x', n1(Math.min(9, svg.viewBox.baseVal.width - on(far) - word.getComputedTextLength()))); }; new ResizeObserver(ends).observe(svg);   // on a phone the letters are larger in it: “too much” ends where the drawing does
+
   // `t`: how far every slice of `m` has come on its way to being two
   function draw(m, t) {
-    const w = 6 / m, k = Math.min(m, DRAWN), v = 6 / k; let dl = '', dg = '';
+    const k = Math.min(m, DRAWN), v = 6 / k; let dl = '', dg = '';
     const box = (x, x2, from, to) => (to - from < .001 ? '' : `M${n1(sx(x))} ${n1(sy(from))}V${n1(sy(to))}H${n1(sx(x2))}V${n1(sy(from))}Z`);
     for (let i = 0; i < k; i++) {
       const p = i * v, q = p + v, c = p + v / 2, split = t > 0 && m < DRAWN;
@@ -27,7 +29,7 @@ export function slices(root) {
     }
     const fine = t > 0 ? m * 2 : m, line = fine <= 12 ? 1.6 : fine <= 24 ? 1.2 : fine <= 48 ? .8 : fine <= 96 ? .4 : 0; for (const p of [low, gaps]) { p.setAttribute('stroke-width', line); p.setAttribute('stroke', line ? INK : 'none'); } low.setAttribute('d', dl); gaps.setAttribute('d', dg);
     const s = mix(sum(m), sum(m * 2), t), h = mix(sum(m, true), sum(m * 2, true), t), going = t > 0 && t < 1, say = (v) => (going ? v.toFixed(2) : digits(v));
-    a.setAttribute('transform', `translate(${n1(on(s))} ${LINE})`); b.setAttribute('transform', `translate(${n1(on(h))} ${LINE})`); a.children[1].textContent = say(s); b.children[1].textContent = say(h); between.setAttribute('d', `M${n1(on(s))} ${LINE}H${n1(Math.max(on(h), on(s) + 1))}`); return w;
+    a.setAttribute('transform', `translate(${n1(on(s))} ${LINE})`); b.setAttribute('transform', `translate(${n1(on(h))} ${LINE})`); a.children[1].textContent = say(s); b.children[1].textContent = say(h); between.setAttribute('d', `M${n1(on(s))} ${LINE}H${n1(Math.max(on(h), on(s) + 1))}`); far = h; ends();
   }
   const say = (...parts) => { note.replaceChildren(...parts); };
   const words = (t) => document.createTextNode(t), strong = (t) => Object.assign(document.createElement('b'), { textContent: t });
@@ -42,7 +44,7 @@ export function slices(root) {
     if (which === 'area') say(strong('The area itself. '), words('One number, somewhere between the two.'));
     if (which === 'sum') {
       const k = Math.min(n, 48), bars = Array.from({ length: k }, (_, j) => { const p = j * 6 / k; return el('path', { d: `M${n1(sx(p))} ${n1(sy(f(p)))}H${n1(sx(p + 6 / k))}V${Y}H${n1(sx(p))}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': n > 24 ? .5 : 1.6, opacity: 0 }); }); lit.append(...bars);
-      const all = Array.from({ length: Math.min(n, 6) }, (_, j) => digits(f(j * w))).join(' + '); say(strong('Add them all up. '), words(n === 6 ? `${all} = ${digits(sum(n))}` : `${count(n)} slices make ${digits(sum(n))}.`)); play(900, (t) => bars.forEach((bar, j) => bar.setAttribute('opacity', t * k >= j + .5 ? 1 : 0)));
+      const all = Array.from({ length: Math.min(n, 6) }, (_, j) => digits(f(j * w))).join(' + '); say(strong('Add them all up. '), n === 6 ? Object.assign(document.createElement('span'), { className: 'nb', textContent: `${all} = ${digits(sum(n))}` }) : words(`${count(n)} slices make ${digits(sum(n))}.`)); play(900, (t) => bars.forEach((bar, j) => bar.setAttribute('opacity', t * k >= j + .5 ? 1 : 0)));
     }
   }
   function halve(which = null) {

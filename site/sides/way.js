@@ -1,5 +1,5 @@
 // Beside a page of a biology book: the way out of a cell, and a protein that one pulls along it. The sentence of the page that tells of the place where it is gets marked.
-import { INK, button, clamp, el, g, mix, n1, play, sheet, smooth } from './draw.js';
+import { INK, button, calm, clamp, el, g, mix, n1, play, sheet, smooth } from './draw.js';
 
 const WIDE = 1120, HIGH = 560, MORE = 120, EXIT = 286, WALL = 882;             // the drawing, how much more of it there is above and below for a higher window, and in it where the way out goes through the cell's skin
 const AT = [0, .17, .41, .66, 1], TILL = [.085, .285, .535, .82];  // where each stop is on the way, and where the next one begins
@@ -51,7 +51,7 @@ export function way(root) {
   // the way, and on it the protein: a chain of beads that folds up, its bag, what the Golgi puts on it, and the handle
   let d = ''; for (let i = 0; i <= 100; i++) d += `${i ? 'L' : 'M'}${place(i / 100).map(n1).join(' ')}`;
   const track = el('path', { d, fill: 'none', stroke: INK, 'stroke-width': 2, 'stroke-dasharray': '1 9', 'stroke-linecap': 'round' });
-  const bagShade = el('path', { fill: 'none' }), bagInk = el('path', { fill: '#fbfcfe', stroke: INK, 'stroke-width': 13, 'stroke-linecap': 'round' }), bagSkin = el('path', { fill: 'none', stroke: '#e4ecfb', 'stroke-width': 10, 'stroke-linecap': 'round' }), bagHeads = el('path', { fill: 'none', stroke: '#6f8fd3', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '0 9.500' }), bag = g({}, bagShade, bagInk, bagSkin, bagHeads);
+  const bagInk = el('path', { fill: '#fbfcfe', stroke: INK, 'stroke-width': 13, 'stroke-linecap': 'round' }), bagSkin = el('path', { fill: 'none', stroke: '#e4ecfb', 'stroke-width': 10, 'stroke-linecap': 'round' }), bagHeads = el('path', { fill: 'none', stroke: '#6f8fd3', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '0 9.500' }), bag = g({}, bagInk, bagSkin, bagHeads);
   const beads = Array.from({ length: 17 }, (_, i) => el('circle', { r: 6.6, fill: i % 4 ? '#8f86d6' : '#c9c3f1', stroke: INK, 'stroke-width': 1.4 })), chain = el('path', { fill: 'none', stroke: INK, 'stroke-width': 3 });
   const tags = [-2.3, -.7, 1.25].map((a) => g({}, el('path', { d: `M${n1(15 * Math.cos(a))} ${n1(15 * Math.sin(a))}L${n1(27 * Math.cos(a))} ${n1(27 * Math.sin(a))}`, stroke: INK, 'stroke-width': 2 }), el('path', { d: Array.from({ length: 6 }, (_, k) => `${k ? 'L' : 'M'}${n1(30 * Math.cos(a) + 7 * Math.cos(k * Math.PI / 3))} ${n1(30 * Math.sin(a) + 7 * Math.sin(k * Math.PI / 3))}`).join('') + 'Z', fill: '#ffd95c', stroke: INK, 'stroke-width': 1.4 })));
   const grip = g({ class: 'grip' }, el('path', { d: 'M0 -26V-13', stroke: INK, 'stroke-width': 2 }), el('rect', { x: -27, y: -14, width: 54, height: 36, rx: 8, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.8 }), el('path', { d: 'M-7 -3L-13 4L-7 11M7 -3L13 4L7 11', fill: 'none', stroke: INK, 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
@@ -77,7 +77,7 @@ export function way(root) {
     stop = at; range.setAttribute('aria-valuetext', stops[at].textContent.trim());
     for (const [i, b] of stops.entries()) b.setAttribute('aria-current', i === at ? 'step' : 'false');
     for (const line of lines) line.classList.toggle('lit', Number(line.dataset.stop) === at);
-    const first = lines.find((line) => Number(line.dataset.stop) === at); if (text.scrollHeight > text.clientHeight + 4) text.scrollTo({ top: Math.max(0, first.getClientRects()[0].top - text.getBoundingClientRect().top + text.scrollTop - 3), behavior: 'smooth' });   // on a phone the page is a window on its text
+    const first = lines.find((line) => Number(line.dataset.stop) === at); if (text.scrollHeight > text.clientHeight + 4) text.scrollTo({ top: Math.max(0, first.getClientRects()[0].top - text.getBoundingClientRect().top + text.scrollTop - 3), behavior: calm.matches ? 'instant' : 'smooth' });   // on a phone the page is a window on its text
   }
   const go = (to) => { going(); const from = u; going = play(300 + 1500 * Math.abs(to - from), (t) => put(mix(from, to, smooth(t)))); };
 
