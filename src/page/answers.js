@@ -343,8 +343,42 @@ export function sameTyped(typed, accepted) {
   return flat !== high && sameText(up.replace(/ (?=\d?[+-]$)/, ''), flat);
 }
 // A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, but not
-// where the lesson names it as a wrong one.
-export const isAccepted = (typed, { accept, wrong = [] }) => accept.some((a) => sameText(typed, a)) || (!wrong.some((w) => sameText(typed, w.answer)) && accept.some((a) => sameTyped(typed, a)));
+// where the lesson names it as a wrong one. So is one of them in a few words that say nothing more. q: the question.
+export function isAccepted(typed, { accept, wrong = [], q = '' }) {
+  const isWrong = (t) => wrong.some((w) => sameText(t, w.answer));
+  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a)));
+  return isRight(typed) || isInWords(String(typed), q, isRight, isWrong);
+}
+// Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
+// makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
+// The start of a sentence, "it is S", "It prints 6.0". Not where the question has those words: it may ask for them.
+const FRAME = /^(?:it(?: is|['’]s)|(?:the )?(?:answer|output|result) is|(?:it )?(?:prints|returns)):? (?=\S)/i;
+// "The element hydrogen", "the list [1, 2]", "S configuration". No other kind here: "the string 6.0" is not 6.0.
+const OF_A_KIND = [/^(?:the )?element (?=\p{L}+$)/iu, /^(?:the )?list (?=\[)/i, /(?<=^(?:the )?\(?[RSEZ]\)?) (?:configuration|enantiomer|isomer)$/i];
+// What the question asks which of, and what that is a part of: "left side" for "Which side …", "chloroplast stroma" for "In
+// which part of the chloroplast …". Not a word that is no such kind ("What is …"), or that makes another answer: "root 2".
+const ASKED = /\b(?:which|what) (\p{L}+)(?: of (?:the|an?) (\p{L}+))?/giu;
+const NO_KIND = /^(?:\p{L}{1,3}|\p{L}+s|have|were|will|would|could|should|might|must|does|else|other|part|half|double|third|quarter|root|power|square|opposite|inverse|reverse|negative|string|number|value|type)$/iu;
+function isInWords(typed, q, isRight, isWrong) {
+  if (typed.length > LONGEST) return false;
+  const asked = [...q.matchAll(ASKED)].flatMap(([, kind, whole]) => [[kind, true], [whole, false]]).filter(([word]) => word && !NO_KIND.test(word));
+  const ways = [typed.trim().replace(/\s+/g, ' ').replace(/(?<=[^\s.])[.!]$/, '')];
+  for (const t of ways) {
+    if (isWrong(t)) return false;
+    if (isRight(t)) return true;
+    const frame = t.match(FRAME)?.[0];
+    const less = [frame && !q.toLowerCase().includes(frame.trim().toLowerCase()) ? t.slice(frame.length) : t, ...OF_A_KIND.map((kind) => t.replace(kind, ''))];
+    for (const [word, after] of asked) {
+      const rest = t.replace(new RegExp(`^(?:the )?${word} `, 'iu'), '');
+      less.push(...[rest, after ? t.replace(new RegExp(` ${word}$`, 'iu'), '') : t].filter((r) => /\p{L}/u.test(r)));
+    }
+    if (ways.length < 9) ways.push(...less.filter((r) => !ways.includes(r)));
+    // The same answer twice, or a name with its first letter: "C6H10 (cyclohexene)", "hydrogen (H)".
+    const [, name, beside] = t.match(/^(.+) \(([^()]+)\)$/) ?? [];
+    if (name && isRight(name) && (isRight(beside) || (/^\p{Lu}$/u.test(beside) && /^\p{L}{2}/u.test(name) && name[0].toUpperCase() === beside))) return true;
+  }
+  return false;
+}
 
 // ---- The look of a question's options ----
 // Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
@@ -421,7 +455,7 @@ const KELVIN = /\bkelvins?\b|\bhow (?:warm|hot|cold)\b|\bwhat (?:[^\s?.]+ ){0,8}
 const MULTIPLE = /^[kKMBGT]$/;
 const isOwn = (letter, unit, question) => (letter === 'K' && KELVIN.test(`${unit} ${question}`)) || (letter === 'B' && /\bbytes?\b/i.test(`${unit} ${question}`)) || (unit ? unit.replace(/\\[a-z]+|[{}$\\]/gi, '').trim() === letter : new RegExp(`\\b(?:how many|in|In) ${letter}(?!\\p{L})`, 'u').test(question));
 // The words after a number that are a part of it: "3 halves", "3 and a quarter". Not where they are what it is asked in.
-const PART = /^(?:and an?|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
+const PART = /^(?:and an?|an? (?:half|third|quarter)|squared|cubed|to the|(?:mi(?:cro|lli)|nano|pico|centi|mega|giga|tera)|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
 const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.match(PART)[0], unit, question);
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since

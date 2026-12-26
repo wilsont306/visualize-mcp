@@ -317,3 +317,19 @@ test('a formula, a fraction and a number typed as a keyboard has them are right,
     }
   });
 });
+
+test('an accepted answer in a few words more is right, and one with another beside it is wrong', { timeout: 60000 }, async () => {
+  const problems = [
+    { kind: 'text', q: 'Which element in water turns to the salt?', accept: ['hydrogen', 'H'], wrong: [{ answer: 'oxygen', why: 'That end turns away.' }], solution: ['Hydrogen.'] },
+    { kind: 'text', q: 'Is it the stroma or the grana?', accept: ['stroma'], solution: ['The stroma.'] },
+  ];
+  await lessonIn(PLACES[0], { lesson: { blocks: [{ type: 'practice', id: 'practice', title: 'Type it', problems, sources: [1] }] } }, async ({ frame }) => {
+    const card = now(frame);
+    for (const [answer, how] of [['the element hydrogen (H)', 'right'], ['grana stroma', 'wrong']]) {
+      await press(frame);
+      await card.locator('.answer').fill(answer);
+      await press(frame);
+      await card.locator(`.comment.${how}`).waitFor();
+    }
+  });
+});
