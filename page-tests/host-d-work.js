@@ -465,7 +465,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
 
 // ---- The rules of one kind of step ---------------------------------------------------------------------------------------
 // What the main button says as each step opens, and the button that leaves the step without its work. Where there is none,
-// the Next line does, which names the step after it.
+// the Next line does, which names the step after it, and says "Skip to" while there is more to do in this one.
 const OPENS = {
   quicksort: { run: ['Next move'], vs: ['Continue'] },
   'python-basics': { indexes: ['Continue'], 'predict-list': ['Run to check', 'Skip'], strlist: ['Continue'], loop: ['Continue'], squares: ['Check', 'Skip'], total: ['Check', 'Skip'], cards: ['Show the back', 'Skip the cards'] },
@@ -479,7 +479,7 @@ test('each step opens with the next thing to do as its main button, and can be l
         for (const [id, [main, skip = null]] of Object.entries(steps)) {
           await goTo(frame, id);
           const after = blocks.findIndex((b) => b.id === id) + 2;
-          assert.deepEqual([await label(frame), await nextLine(frame)], [main, skip ? null : `Next ${after} ${blocks[after - 1].title}`], `${id}, ${place}`);
+          assert.deepEqual([await label(frame), await nextLine(frame)], [main, skip ? null : `${main === 'Continue' ? 'Next' : 'Skip to'} ${after} ${blocks[after - 1].title}`], `${id}, ${place}`);
           if (skip) assert.ok(await button(card, skip).isVisible(), `${skip} on ${id}`);
         }
       });
@@ -1043,7 +1043,7 @@ test('without Python an answer is called sent once the chat took it and not chec
 });
 
 test('a missed code step says that it comes back at the end, once: with the first miss, and not in the review, where it is back', { timeout: 120000 }, async () => {
-  const again = 'It comes back at the end.';
+  const again = 'This exercise comes back at the end.';
   await lessonIn('python-basics', { python: 'runs', only: ['predict-copy', 'squares'] }, async ({ frame, card }) => {
     const band = () => card.locator('.band').textContent();
     const missed = (what) => until(band, (said) => said.startsWith('Not quite'), what, 40000);
@@ -1116,7 +1116,7 @@ test("on a phone a line of 33 characters shows whole and on one row, in the iPho
       // The worked solution, after two misses and beside one's own that matched.
       await goTo(frame, 'squares');
       await says(card.locator('.code-edit'), whole, 'code to change');
-      for (const last of ['Try once more. It comes back at the end.', 'The worked solution is there when you want it.']) {
+      for (const last of ['Try once more. This exercise comes back at the end.', 'The worked solution is there when you want it.']) {
         await press(frame);
         await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
       }

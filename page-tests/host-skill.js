@@ -5,7 +5,7 @@
 // (no WebGL, or one that throws) leaves a note and the lesson goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, loadClip, PIXEL } from './harness.js';
+import { useHost, results, openHost, until, now, primary, press, onward, opened, at, shoot, client, rowOf, went, nextLine, loadClip, PIXEL } from './harness.js';
 
 useHost();
 
@@ -187,6 +187,39 @@ test('Try it: the student counts how many tries worked, against the target, goes
     assert.equal(await at(frame), 'step-recap');
     assert.match(await now(frame).locator('.tally').textContent(), /8\/10\s*worked, target 8/);
     await until(() => seen.context, (c) => /"tries":\[\\?"\\?"how\\?": 6, then 8 of 10 worked \(target 8\)/.test(c.at(-1) ?? ''), 'every count in the snapshot');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a how-to left before its last part is not marked as seen, and the line that leaves it says “Skip to”, not “Next”, while parts are left', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost(CAPS);
+  try {
+    const { args, result } = await withTries(undefined);
+    const { blocks } = result.structuredContent.lesson;
+    const how = blocks.find((b) => b.type === 'steps');
+    const after = `${blocks.indexOf(how) + 2} ${blocks[blocks.indexOf(how) + 1].title}`;
+    const n = how.items.length;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await opened(frame);
+    await walkTo(frame, how.id);
+    const chip = frame.locator(`.chip[data-step="${how.id}"]`);
+    const mark = async () => [await chip.locator('.disc').count(), await went(frame, `step-${how.id}`)];
+    assert.deepEqual([await label(frame), await nextLine(frame)], ['Next', `Skip to ${after}`]);
+    await press(frame);
+    assert.equal(await nextLine(frame), `Skip to ${after}`);
+    await frame.locator('#next').click();
+    assert.equal(await at(frame), 'step-you-vs-pro');
+    assert.deepEqual(await mark(), [0, `2 of ${n} seen`], 'no mark, and its line counts the parts');
+    assert.match(await chip.getAttribute('aria-label'), new RegExp(`, 2 of ${n} seen$`));
+    // Back on it, to its end: there the two ways on are one.
+    await chip.click();
+    while ((await label(frame)) === 'Next') await press(frame);
+    assert.deepEqual([await label(frame), await nextLine(frame)], ['Continue', `Next ${after}`]);
+    await press(frame);
+    assert.deepEqual(await mark(), [1, `all ${n} seen`]);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

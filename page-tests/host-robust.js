@@ -5,7 +5,7 @@
 // reaches the answers, code, fields, tables and cards; diagram labels stay readable on a phone.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, setWidth, shoot, client } from './harness.js';
 
 useHost();
 
@@ -299,6 +299,145 @@ test('on a phone a long link or name wraps inside its card, and a compare table 
     assert.match(await now(frame).locator('.opt').nth(long).textContent(), /partition_around/);
     assert.equal(await spillPast(now(frame).locator('.cell')), 0, 'the long option stays in the card');
     assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('.cell')).overflowWrap), 'break-word');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The lines a part of the page is set in, as the student reads them.
+const linesOf = (part) =>
+  part.evaluate((e) => {
+    const lines = [];
+    let apart = ''; // a space, where one stands before the word
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of n.textContent.matchAll(/(\s*)(\S+)|\s+$/g)) {
+        apart ||= m[2] && !m[1] ? '' : ' ';
+        if (!m[2]) continue;
+        const r = document.createRange();
+        r.setStart(n, m.index + m[1].length);
+        r.setEnd(n, m.index + m[0].length);
+        const { left, right, bottom } = r.getClientRects()[0];
+        const line = lines.at(-1);
+        // A word goes on from the last one where it stands to its right, at about its height (code is a little smaller).
+        if (line && left >= line.right - 1 && Math.abs(bottom - line.bottom) < 8) Object.assign(line, { text: `${line.text}${apart}${m[2]}`, right });
+        else lines.push({ text: m[2], bottom, right });
+        apart = '';
+      }
+    }
+    return lines.map((l) => l.text);
+  });
+
+test('a formula is on one line where it fits one, and else breaks at “=” first and never in a bracket; no line starts with “|” or ends with a sign', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const BAYES = 'P(sick | positive) = P(sick) × P(positive | sick) ÷ P(positive)';
+    const texts = [
+      `The same division, with chances in place of people.\n\n${BAYES}\n\nBooks call P(sick) the prior. Of 116 with a positive test, 18 are sick: 18 ÷ 116 = 0.155, about 16%. So P(sick | positive) is far below P(positive | sick).`,
+      'Set the two sides equal (`Qd = Qs`), as they are at the crossing: `90 - 10P = 10 + 10P`. Add `10P` to both sides: `90 = 10 + 20P`. Then take 10 from both sides, and only the price is left: `80 = 20P`. So a muffin costs four dollars there: `P = 4`.',
+    ];
+    const blocks = texts.map((text, i) => ({ type: 'note', id: `n${i}`, title: `Formulas ${i + 1}`, text, sources: [1] }));
+    const quiz = { type: 'quiz', id: 'pick', title: 'Which is it?', sources: [1], questions: [{ kind: 'choice', q: 'Which of them is it?', options: [`${BAYES} by the rule`, 'P(sick)'], answer: 0, why: [null, 'That is the prior.'] }] };
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, topic: 'Solve `90 - 10P = 10 + 10P`, one side at a time, and see what a price does', blocks: [...blocks, quiz], keyPoints: [BAYES, 'A formula is a rule.'] } } });
+    await opened(frame);
+    const body = () => now(frame).locator('.body');
+    for (const width of [760, 390, 380, 370, 360, 350, 340, 330, 320]) {
+      await setWidth(tab, frame, width);
+      for (const [i, text] of texts.entries()) {
+        await jump(frame, `n${i}`);
+        assert.equal((await body().textContent()).replace(/\s+/g, ' '), text.replaceAll('`', '').replace(/\s+/g, ' ').replace('people. P(', 'people.P(').replace('(positive) Books', '(positive)Books'), 'the words are as they were');
+        const lines = await linesOf(body());
+        const said = `${width}px: ${JSON.stringify(lines)}`;
+        for (const line of lines) {
+          assert.doesNotMatch(line, /^[|.,:)]|[(=+×÷-]$/, said);
+          assert.equal(line.split('(').length, line.split(')').length, `a bracket is whole: ${said}`);
+        }
+        // Each of them fits a line, but for the long one on a phone.
+        for (const whole of i ? ['(Qd = Qs),', '90 - 10P = 10 + 10P.', '90 = 10 + 20P.', '80 = 20P.', 'P = 4.'] : ['18 ÷ 116 = 0.155,', 'P(sick | positive)']) assert.ok(lines.some((line) => line.includes(whole)), `“${whole}” is on one line at ${said}`);
+        if (i) continue;
+        const long = lines.slice(lines.findIndex((l) => l.startsWith('P(sick | positive)')), lines.findIndex((l) => l.startsWith('Books')));
+        assert.equal(long.join(' '), BAYES);
+        assert.ok(width === 760 ? long.length === 1 : long.length > 1 && long[1].startsWith('= '), said);
+      }
+      assert.equal(await spillPast(now(frame).locator('.cell')), 0, `inside the card at ${width}px`);
+    }
+    // The lesson's name is cut at the end of its one line, as before.
+    assert.ok(await frame.locator('#title').evaluate((title) => title.offsetHeight < 30 && title.scrollWidth > title.clientWidth));
+    // An answer ruled out has its line through all of it.
+    await jump(frame, 'pick');
+    const struck = await now(frame).locator('.opt').first().evaluate((row) => {
+      row.classList.add('out');
+      const cut = [...row.querySelectorAll('.formula, .formula span')].map((part) => getComputedStyle(part).textDecorationLine);
+      row.classList.remove('out');
+      return cut;
+    });
+    assert.ok(struck.length > 5 && struck.every((line) => line === 'line-through'), `${struck}`);
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    // In a list, at the last width: the point stands beside the first of its lines. A browser puts it on the line the item
+    // lends to what stands beside it, so a word beside it there shows where that is.
+    await jump(frame, 'recap');
+    await now(frame).getByText('Key points', { exact: true }).click();
+    const point = now(frame).locator('.key-points li').first();
+    assert.ok((await linesOf(point)).length > 1);
+    const [first, beside] = await point.evaluate((li) => {
+      const bottom = (node) => {
+        const r = document.createRange();
+        r.selectNodeContents(node);
+        return Math.round(r.getClientRects()[0].bottom);
+      };
+      const word = document.createElement('li');
+      word.textContent = 'x';
+      li.style.flex = `0 0 ${li.clientWidth}px`;
+      Object.assign(li.parentElement.style, { display: 'flex', alignItems: 'baseline' });
+      li.after(word);
+      return [bottom(document.createTreeWalker(li, NodeFilter.SHOW_TEXT).nextNode()), bottom(word)];
+    });
+    assert.equal(beside, first);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone a table’s columns are as wide as what they hold: “Up” and “Down” take no room from the names; and a table that is too wide says that it goes on', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const shifts = {
+      type: 'compare', id: 'shifts', title: 'All four shifts', sources: [1], columns: ['Price', 'Quantity', 'At the old price'],
+      rows: [
+        { aspect: 'Supply shifts left (a crop fails)', cells: ['Up', 'Down', 'Too little for sale: a shortage'] },
+        { aspect: 'Supply shifts right (a big harvest)', cells: ['Down', 'Up', 'Too much for sale: a surplus'] },
+        { aspect: 'Demand shifts right (it comes into fashion)', cells: ['Up', 'Up', 'Too little for sale: a shortage'] },
+      ],
+    };
+    const sorts = { type: 'compare', id: 'sorts', title: 'Four sorts', sources: [1], columns: ['Quicksort', 'Merge sort', 'Heapsort', 'Insertion sort'], rows: [{ aspect: 'On a list that is in order', cells: ['far more comparisons', 'about the same number', 'about the same number', 'one for each number'] }] };
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [shifts, sorts] } } });
+    await opened(frame);
+    await press(frame);
+    const table = () =>
+      now(frame).locator('.table-scroll').evaluate((box) => {
+        const note = box.previousElementSibling;
+        const widths = [...box.querySelectorAll('tbody tr:first-child > *')].map((cell) => Math.round(cell.getBoundingClientRect().width));
+        return { fits: box.scrollWidth <= box.clientWidth, widths, says: note?.getClientRects().length ? note.textContent : '' };
+      });
+    for (const width of [390, 360]) {
+      await setWidth(tab, frame, width);
+      const { fits, widths, says } = await table();
+      assert.deepEqual([fits, says], [true, ''], `all four columns fit at ${width}px: ${widths}`);
+      const [names, price, quantity, old] = widths;
+      assert.ok(price < 80 && quantity < 85 && names > quantity + 15 && names >= old - 5, `the names have the room at ${width}px: ${widths}`);
+      assert.deepEqual(await brokenWords(now(frame).locator('.table-scroll')), []);
+    }
+    await jump(frame, sorts.id);
+    await setWidth(tab, frame, 390);
+    const wide = await table();
+    assert.deepEqual([wide.fits, wide.says], [false, 'Scroll the table sideways to see the rest.']);
+    assert.ok(wide.widths.every((w) => w >= 110), `room for a few words in each: ${wide.widths}`);
+    await setWidth(tab, frame, 760);
+    assert.deepEqual([(await table()).fits, (await table()).says], [true, ''], 'in the chat it fits, and says nothing');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

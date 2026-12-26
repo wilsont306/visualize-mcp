@@ -208,7 +208,7 @@ function drawn({ phone, least, k: scale = 1 }) {
     }
     // Where it says it comes back, that is the last thing it says.
     const said = [...comment.querySelectorAll(':scope > p')].map((p) => p.innerText.trim()).join(' ');
-    if (/It comes back at the end\.(?!$)/.test(said)) off.push(`${what} goes on after "It comes back at the end."`);
+    if (/comes back at the end\.(?!$)/.test(said)) off.push(`${what} goes on after "This … comes back at the end."`);
     return `${head.textContent} (${colour})`;
   });
   if ((card.innerText.match(/Not quite/g) ?? []).length > 1) off.push('"Not quite" is there twice');

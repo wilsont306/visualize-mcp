@@ -348,9 +348,9 @@ test('Go over these gives a fresh try at what is still to put right, a skipped r
     assert.equal(await at(frame), 'step-recap');
 
     // Put right: the recap and the marks follow, as after any review.
-    assert.equal(await tally(frame), '2 correct 1 put right in the review 1 not tried');
+    assert.equal(await tally(frame), '2 correct 1 answered right in the review 1 not tried');
     assert.deepEqual((await recapOf(frame)).lists, { 'Not tried yet': untried });
-    assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc unsure');
+    assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc right');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -388,7 +388,7 @@ test('a question missed again in the review comes back fresh from the recap, the
     assert.deepEqual(await reviews(), ['step-check-0-review', 'step-check-1-review']);
     // The one row says which of the four questions it is, what was answered the first time, and that it was missed again.
     assert.deepEqual((await recapOf(frame)).lists['Go over these'], [`${named('python', 'check')} | Question 1: you said “${q1.options[q1.answer === 0 ? 1 : 0]}”. Missed in the review. | Not quite`]);
-    assert.equal(await tally(frame), '2 correct 1 not quite 1 put right in the review 8 not tried');
+    assert.equal(await tally(frame), '2 correct 1 not quite 1 answered right in the review 8 not tried');
 
     // Its row: a fresh card for the first, in place of the finished one; then straight back to the recap, past the
     // second, which is done.
@@ -400,9 +400,9 @@ test('a question missed again in the review comes back fresh from the recap, the
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.equal(await tally(frame), '2 correct 2 put right in the review 8 not tried');
-    assert.equal(await markOf(frame, n('python', 'check')), 'disc unsure');
-    assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 put right in review/);
+    assert.equal(await tally(frame), '2 correct 2 answered right in the review 8 not tried');
+    assert.equal(await markOf(frame, n('python', 'check')), 'disc right');
+    assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 right in review/);
     await until(() => seen.context, (c) => c.some((t) => /"review":\["quiz in \\"check\\" #1: right"/.test(t)), 'the review in the context');
     assert.deepEqual(errors(seen), []);
   } finally {
@@ -559,7 +559,7 @@ test('a round to trace by hand always changes the list, so copying the question 
   }
 });
 
-test('a reason rated "I had it" counts as explained in the review, not as put right', { timeout: 180000 }, async () => {
+test('a reason rated "I had it" counts as explained in the review, not as answered right', { timeout: 180000 }, async () => {
   const { tab, frame, seen } = await show('python', { python: true });
   try {
     await press(frame);

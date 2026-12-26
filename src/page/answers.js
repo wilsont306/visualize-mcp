@@ -481,14 +481,40 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
 export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+const PERCENT = /[%％٪]|\bper ?cent\b/i;
 // Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
 // asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
 // of one digit is not taken for a rounded one: 1/9 is not 0.1.
 export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
   if (isNear(given, answer, tolerance)) return true;
-  if (/[%％٪]|\bper ?cent\b/i.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
+  if (PERCENT.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
   return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
+}
+// A share has two forms, and one is often typed where the other is asked: 0.442 for 44.2 %, or 44 for a chance of 0.44. Read
+// that way the answer is right, and this is what to say of it: "0.442 is 44.2 %". Empty where that is no way to read it. So it
+// is where the two could be mixed up: an answer below 1 %, a number the question gives ("Write 0.44 as a percentage"), or
+// one that the lesson names among its wrong answers. And a number a hundred times too large is a form of the right one only
+// where the question is about a share: elsewhere a decimal point is in the wrong place.
+const SHARE = /\b(?:probabilit|chance|likel|risk|share|proportion|fraction|per ?cent)|\bP\(/i;
+export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [] }) {
+  const due = unit ? unitOf(unit) : askedIn(q);
+  const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
+  const [size, own] = [Math.abs(given), Math.abs(answer)];
+  if (PERCENT.test(typed) || (percent ? own < 1 || size >= 1 : unit || due !== null || !SHARE.test(q) || own < 0.01 || own >= 1 || size < 1)) return '';
+  const times = percent ? 100 : 0.01;
+  if (!isNear(given * times, answer, tolerance)) return '';
+  if (wrong.some((w) => isNear(given, w.answer, tolerance / times))) return '';
+  if ((q.match(/\d*[.,]?\d+/g) ?? []).some((n) => Number(n.replace(',', '.')) === size)) return '';
+  const said = typed.match(/[-−]?(?:\d[\d.,]*)?[.,]?\d+(?: ?\/ ?\d+)?/)[0];
+  const places = (n) => String(n).match(/\.(\d+)$/)?.[1].length ?? 0;
+  const as = Number((given * times).toFixed(Math.max(places(answer), said.includes('/') ? 0 : places(given) + (percent ? -2 : 2))));
+  return percent ? `${said} is ${as} %.` : `${said} % is ${as}.`;
+}
+// What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
+export function countsFrom(answer, tolerance) {
+  const places = Math.max(...[answer, tolerance].map((n) => String(n).match(/\.(\d+)$/)?.[1].length ?? 0));
+  return [answer - tolerance, answer + tolerance].map((n) => Number(n.toFixed(places))).join(' to ');
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;

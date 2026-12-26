@@ -18,7 +18,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
-import { LEAVES, claudeAddress, background, offered } from './alone.js';
+import { LEAVES, claudeAddress, withSources, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { counter } from './presses.js';
 import { typedRow } from './typed.js';
@@ -26,7 +26,8 @@ import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { formulas } from './formula.js';
+import { sameText, isAccepted, readNumber, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,10 +36,12 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
-// Text with code in backticks, the way the model writes it. rich: the code shown as code. plain: without its marks, for
-// what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the
-// left in any script, and has no say in the direction of the text round it.
+// Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
+// kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
+// pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
+// text round it.
 const CODE = /`([^`\n]+)`/g;
+const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
 function rich(text) {
   const frag = document.createDocumentFragment();
   // Code with lines of its own, in an option or in what is said of the answer: a block that keeps them, and folds long ones.
@@ -46,11 +49,33 @@ function rich(text) {
     frag.append(...pieces(text).map((p) => (p.code ? el('pre', { className: 'code-in', dir: 'ltr' }, p.code) : rich(p.words))));
     return frag;
   }
-  String(text)
-    .split(CODE)
-    .forEach((part, i) => part && frag.append(i % 2 ? el('code', { dir: 'ltr' }, part) : part));
+  const bits = String(text).split(CODE_IN); // words, then what is before a piece of code, the code, what is after it, words…
+  for (let i = 0; i < bits.length; i += 4) {
+    const [words, before, code, after] = bits.slice(i, i + 4);
+    frag.append(...formulas(words).flatMap((x) => (typeof x === 'string' ? held(x) : el('span', { className: 'formula' }, ...boxes(x)))));
+    if (!code) continue;
+    const [whole] = formulas(code, { code: true });
+    if (typeof whole === 'string') frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
+    else {
+      const formula = el('span', { dir: 'ltr', className: 'formula' }, el('code', { dir: 'ltr' }, ...boxes(whole)));
+      // A line may break beside a box, so what touches it is held to it.
+      frag.append(before || after ? el('span', { className: 'held' }, before, formula, after) : formula);
+    }
+  }
   return frag;
 }
+// The parts of a formula (formula.js), a space apart, each a box that a line breaks in only where it is longer than the line
+// (CSS: .formula).
+const boxes = (parts) => parts.flatMap((part, i) => [i > 0 && ' ', el('span', {}, ...(typeof part === 'string' ? held(part, SIGNED) : boxes(part)))]);
+// The bar of "sick | positive" stays with the word before it, so that no line starts with it; and in a formula a sign stays
+// with what comes after it, so that none ends a line.
+const BARRED = /(\S{1,24} \|)(?=\s)/;
+const SIGNED = /(^\S \S{1,24}(?: \|)?(?=\s|$)|\S{1,24} \|(?=\s))/;
+const held = (text, together = BARRED) =>
+  text
+    .split(together)
+    .map((part, i) => (i % 2 ? el('span', { className: 'held' }, part) : part))
+    .filter(Boolean);
 const hasBlock = (text) => String(text).includes('```\n');
 // A question, over its answers: a paragraph, or where it holds code with lines of its own, its words and that code as any
 // other program to read.
@@ -162,6 +187,7 @@ const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In or
 const SEEN = { note: 'read', diagram: 'seen', steps: 'seen', cycle: 'seen', compare: 'read', algorithm: 'watched', rig: 'watched', footage: 'seen' };
 const ACTS = new Set(['quiz', 'practice', 'code', 'flashcards']); // steps where you do something: their result is their own
 const TALL = new Set(['algorithm', 'rig', 'footage']); // steps taller than a chat shows inline, at any width
+const ITEM = { quiz: 'question', practice: 'problem', algorithm: 'problem', code: 'exercise' }; // what is answered in such a step
 const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask about this step'; // what the Ask button is called, while its list is closed, in any host
@@ -229,22 +255,26 @@ export function start() {
   // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
   // the page makes one.
   const cardsMade = new Map();
-  // Still to put right: the review has not put it right yet, nor had it explained (not reached yet, skipped there, or
-  // missed there again).
+  // What the student did on the last of those cards ("block:index"): { said }, their first answer there, or { skipped }.
+  const lastReview = new Map();
+  // Still to put right: it was not right in the review yet, nor explained there (not reached yet, skipped there, or missed
+  // there again).
   const owed = (key) => needsReview(key) && (!reviewed.has(key) || reviewed.get(key).right === false);
   // The questions, problems, code exercise and algorithm practice in a block, by "block:index": what can be answered,
   // skipped and reviewed. None in a block the page could not draw (lost).
   const lost = new Set();
   const itemKeys = (b) => (lost.has(b?.id) ? [] : b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : b?.type === 'code' || b?.type === 'algorithm' ? [b] : []).map((_, i) => `${b.id}:${i}`);
-  // What became of one, as its mark: 'todo' not answered yet; 'miss' answered wrong and not put right in the review;
-  // 'unsure' skipped, guessed, or put right in the review; 'ok' right first time (or a guess the review showed known).
+  // What became of one, as its mark: 'todo' not answered yet; 'miss' answered wrong, in the review too if it was there;
+  // 'unsure' skipped, guessed, or explained in the review; 'ok' right, the first time or in the review.
   const itemState = (key) => {
     const o = outcomes.get(key);
     const r = reviewed.get(key);
-    if (r) return r.right === false ? 'miss' : o?.right && r.right ? 'ok' : 'unsure';
+    if (r) return r.right === false ? 'miss' : r.right ? 'ok' : 'unsure';
     if (o) return !o.right ? 'miss' : o.sure === 'guess' ? 'unsure' : 'ok';
     return skippedKeys.has(key) ? 'unsure' : 'todo';
   };
+  // Right in the review only: missed or skipped the first time. (A right guess was right both times.)
+  const rightLater = (key) => Boolean(reviewed.get(key)?.right) && !outcomes.get(key)?.right;
   // A step with several takes the most telling: red if one is wrong, then amber, then grey; green when all were right.
   const blockState = (keys) => ['miss', 'unsure', 'todo'].find((state) => keys.some((key) => itemState(key) === state)) ?? 'ok';
   // Not answered and not skipped: what "Answer the N you left" offers, in steps the student opened.
@@ -562,6 +592,9 @@ export function start() {
       // student can leave as it is (free).
       free: false,
       goesOn: () => !off && (onGo === NEXT || c.free),
+      // Whether there is more to do here first: the primary is for the step itself (the next part of a how-to, the next move of
+      // a run), and the way on leaves that.
+      hasMore: () => onGo !== NEXT,
       // Why the primary is off, if it is, and the field that puts it right: a press while it is off goes there (to the
       // card's first empty field when none is named).
       gate(offText, field = null) {
@@ -632,7 +665,7 @@ export function start() {
       // last sentence says so. write: how its words are set. Null with neither.
       reason(text, { lead = '', back = false, write = lead ? own : rich } = {}) {
         if (!text && !back) return null;
-        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && write(back ? ended(text) : text), text && back && ' ', back && el('bdi', { className: 'later' }, 'It comes back at the end.'));
+        return el('p', {}, text && lead && el('b', {}, `${lead} `), text && write(back ? ended(text) : text), text && back && ' ', back && el('bdi', { className: 'later' }, `This ${ITEM[step.block.type]} comes back at the end.`));
       },
       // The last line of a comment, once there is nothing more to answer: what folds away (why each wrong answer is
       // wrong, the worked solution) and the sources, side by side. Null with neither.
@@ -701,14 +734,14 @@ export function start() {
     if (!keys.length) return own;
     return { text: [own.text, reviewNote(keys)].filter(Boolean).join(' · '), state: blockState(keys) };
   }
-  // How the review went for these: still to come, put right there (on a new case or the same question), explained there,
-  // or still to put right (missed there again, or skipped there).
+  // How the review went for these: still to come, right there (on a new case or the same question), explained there, or
+  // still to put right (missed there again, or skipped there).
   function reviewNote(keys) {
     const said = (key) => reviewed.get(key)?.right;
     const count = (n, words) => (n ? `${n} ${words}` : '');
     return [
       count(keys.filter(comingBack).length, 'back in Review'),
-      count(keys.filter((key) => said(key) === true).length, 'put right in review'),
+      count(keys.filter((key) => said(key) === true).length, 'right in review'),
       count(keys.filter((key) => said(key) === null).length, 'explained in review'),
       count(keys.filter((key) => owed(key) && !comingBack(key)).length, 'still to put right'),
     ]
@@ -807,6 +840,7 @@ export function start() {
       return { li: el('li', {}, open, extra.childElementCount ? extra : null), open, extra };
     });
     const prev = btn('Previous');
+    prev.dataset.turns = '';
     const count = el('span', { className: 'count' });
     prev.addEventListener('click', () => {
       show(shown - 1);
@@ -817,6 +851,7 @@ export function start() {
     function show(i, { quiet = false, beside = [figure, c.acts] } = {}) {
       shown = i;
       seen.add(i);
+      turned(c);
       trial?.close();
       mark(i);
       seat();
@@ -919,7 +954,8 @@ export function start() {
       });
     }
     const seenText = () => (seen.size === n ? `all ${n} seen` : `${seen.size} of ${n} seen`);
-    const outcome = () => trial?.outcome() ?? [seenText()];
+    // Seen once every part was in play; till then it has no mark, and its line counts them.
+    const outcome = () => trial?.outcome() ?? [seenText(), seen.size === n ? 'ok' : 'todo'];
 
     // Try it, after the last step: the student does the whole thing a number of times and says how many worked, against
     // a target. Below it, they pick the step where it went wrong and go over it again; then they can count again.
@@ -1107,26 +1143,38 @@ export function start() {
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
-  // .wide), and fades at the edge while more is out of sight (.more).
+  // .wide), and fades at the edge while more is out of sight (.more). A line over it says so.
   function tableBox(table) {
     const box = el('div', { className: 'table-scroll' }, table);
+    const goesOn = el('p', { className: 'small-note table-more', hidden: true }, 'Scroll the table sideways to see the rest.');
     const fit = () => {
-      box.classList.toggle('wide', box.scrollWidth > box.clientWidth);
+      box.classList.remove('wide'); // whether it fits is for its narrowest form
+      const wide = box.scrollWidth > box.clientWidth;
+      box.classList.toggle('wide', wide);
+      goesOn.hidden = !wide;
       box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
     };
     box.addEventListener('scroll', fit, { passive: true });
     const sizes = new ResizeObserver(fit);
     sizes.observe(box);
     sizes.observe(table);
-    return box;
+    const both = document.createDocumentFragment();
+    both.append(goesOn, box);
+    return both;
   }
 
+  // A column with no more than a word or two in a cell ("Up", "Down") is no wider than those, and the others have the room
+  // (CSS: .short).
+  const SHORT = 12; // characters
   function compareBlock(b, c) {
+    const isShort = (texts) => (texts.every((text) => plain(text).length <= SHORT) ? 'short' : '');
+    const names = isShort(b.rows.map((r) => r.aspect));
+    const short = b.columns.map((_, k) => isShort(b.rows.map((r) => r.cells[k])));
     const table = el(
       'table',
-      { className: 'compare' },
-      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col) => el('th', { scope: 'col' }, rich(col))))),
-      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, rich(r.aspect)), ...r.cells.map((x) => el('td', {}, rich(x)))))),
+      { className: `compare${b.columns.length > 2 ? ' many' : ''}` },
+      el('thead', {}, el('tr', {}, el('td'), ...b.columns.map((col, k) => el('th', { scope: 'col', className: short[k] }, rich(col))))),
+      el('tbody', {}, ...b.rows.map((r) => el('tr', {}, el('th', { scope: 'row', className: names }, rich(r.aspect)), ...r.cells.map((x, k) => el('td', { className: short[k] }, rich(x)))))),
     );
     c.body.append(tableBox(table));
   }
@@ -1190,6 +1238,7 @@ export function start() {
         queue.push(card);
       }
       flipped = false;
+      turned(c);
       tell({ block: b.id, type: 'flashcards', card: b.cards[card].front, knewIt: knew, left: queue.length, learnt });
       show();
     };
@@ -1546,7 +1595,7 @@ export function start() {
   function typedView(q) {
     const field = asTyped(el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` }));
     const number = q.kind === 'number';
-    const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}${q.tolerance ? ` (± ${q.tolerance})` : ''}` : q.accept[0];
+    const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
     // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
     // by the same rule (lesson/check.js).
@@ -1568,8 +1617,14 @@ export function start() {
         const given = number ? read(said) : said;
         const count = number ? given : countOnly(said, q.q);
         const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const right = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
-        return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => is(w.answer))?.why) || '' };
+        const asIs = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
+        // A share typed in its other form is right too, and the page says how it read it (note).
+        const note = number && !asIs ? otherForm(said, given, q) : '';
+        const right = asIs || note !== '';
+        const why = (!right && q.wrong?.find((w) => is(w.answer))?.why) || '';
+        // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
+        const near = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
+        return { right, said, truth: answer, why, note, counts: near ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '' };
       },
       mark: typed.mark,
       reveal: () => {},
@@ -1686,7 +1741,7 @@ export function start() {
         if (r.sure === 'guess') return explain(r);
         // Practice: the worked solution to compare the way there, folded, but where the answer was picked: that may have been a
         // guess, and says nothing of why.
-        c.tell('right', 'Correct', because(), ...settled(practice && solution && el('details', { open: Boolean(v.picked) }, el('summary', {}, 'Compare with the worked solution'), workedSteps())));
+        c.tell('right', 'Correct', r.note, because(), ...settled(practice && solution && el('details', { open: Boolean(v.picked) }, el('summary', {}, 'Compare with the worked solution'), workedSteps())));
         return finish('right');
       }
       const head = r.sure === 'sure' ? 'Not quite, and you were sure' : 'Not quite';
@@ -1713,7 +1768,7 @@ export function start() {
     // The answer, and why it is right, under what was said of the student's own: after a second miss, or when asked for.
     function giveAnswer() {
       v.reveal();
-      c.tell('answer', 'The answer', v.answer?.() ?? last.truth, because({ back: !last }), ...settled());
+      c.tell('answer', 'The answer', v.answer?.() ?? last.truth, last?.counts, because({ back: !last }), ...settled());
       finish(last ? 'miss' : 'seen');
     }
     hintBtn.addEventListener('click', () => {
@@ -1731,7 +1786,7 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('solution', 'Worked solution', workedSteps(), ended(`The answer is ${last.truth}`), ...settled());
+      c.tell('solution', 'Worked solution', workedSteps(), sentences(ended(`The answer is ${last.truth}`), last.counts), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
@@ -1746,7 +1801,7 @@ export function start() {
       const box = el('textarea', { className: 'explain', id, rows: 2, dir: 'auto', placeholder: 'It is right because…' });
       const boxFull = holds(box, HOLDS.reason);
       const skipWhy = btn('Skip');
-      c.tell('unsure', head, el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box, boxFull);
+      c.tell('unsure', head, r.note, el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box, boxFull);
       const off = () => (box.value.trim() ? '' : 'Write why first');
       box.addEventListener('input', () => c.gate(off()));
       c.primary('Explain', () => {
@@ -1754,12 +1809,12 @@ export function start() {
         tell({ ...focus, explained: words });
         const ask = btn('Ask Claude to check it');
         ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
-        c.tell('unsure', head, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
+        c.tell('unsure', head, r.note, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
         c.secondary(ask, leaves());
       }, off());
       skipWhy.addEventListener('click', () => {
-        c.tell('unsure', head, because({ back: true }), ...settled());
+        c.tell('unsure', head, r.note, because({ back: true }), ...settled());
         finish('right');
       });
       c.secondary(skipWhy);
@@ -1895,6 +1950,7 @@ export function start() {
     const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
     const told = el('div', { className: 'scene-told', hidden: true });
     const back = btn('Back');
+    back.dataset.turns = '';
     const v = optionView(q, name, order, { keys: '1234', write, texts: guess });
     const { reveal } = v;
     // The question has room for the names from the start: the picture under it stays where it is when they come.
@@ -1968,6 +2024,7 @@ export function start() {
       c.secondary(k > proof && back);
     }
     function walk(k) {
+      turned(c);
       foot(k);
       turnTo(k);
     }
@@ -2075,6 +2132,7 @@ export function start() {
     more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
+      turned(c);
       const q = list[j];
       const v = viewFor(c, b, q, j);
       kindNow = v.kind;
@@ -2147,7 +2205,7 @@ export function start() {
     const h = host?.getHostContext?.() ?? {};
     return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
   };
-  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), ...late(c), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), handheld: handheld() }));
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), ...late(c), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), keepBox, handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under ids
   // of its own that no block's can be (a dot is in them), and the first try there is how the review went.
   // What a block does in its own time is said and brought into view only while its step is before the student.
@@ -2171,14 +2229,17 @@ export function start() {
       // __PYTHON_BASE__: tests serve Pyodide from a local copy; a lesson never sets it.
       run: (code) => python()(code),
       record: review
-        ? (right) => {
+        ? (right, { said }) => {
+            lastReview.set(key, { said });
             noteReview(key, right);
             tell({ type: 'review', block: b.id, kind: 'code', right });
           }
         : (right, detail) => noteOutcome(b, 0, 'code', right, detail),
       skip: ({ sent } = {}) => {
-        if (review) review.skipped = true;
-        else skippedKeys.add(key);
+        if (review) {
+          review.skipped = true;
+          lastReview.set(key, { skipped: true });
+        } else skippedKeys.add(key);
         if (sent !== undefined) askedKeys.set(key, askedKeys.get(key) || sent);
       },
       askTutor: (text, from) => askTutor(text, c.step, from),
@@ -2402,11 +2463,20 @@ export function start() {
   // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).
   const inQuotes = (text) => (text ? `“${plain(text)}”` : 'nothing');
-  function wasLine(o, variant) {
-    const now = variant ? 'Try it on a new case.' : null;
-    if (o?.right && o.sure === 'guess') return `You guessed this one right. ${now ?? 'Now show you know it.'}`;
-    if (o?.said) return `You said ${closed(inQuotes(o.said))} ${now ?? 'Try it again.'}`;
-    return `You skipped this. ${now ?? 'Try it now.'}`;
+  // o: the first answer to it. last: what they did on its last review card, where this is one more. fresh: it is a case they have
+  // not seen. (The lesson has one new case for each: that is new only the first time.)
+  function wasLine(o, last, fresh) {
+    const now = (else_) => (fresh ? 'Try it on a new case.' : else_);
+    if (!last && o?.right && o.sure === 'guess') return `You guessed this one right. ${now('Now show you know it.')}`;
+    const { said } = last ?? o ?? {};
+    if (said) return `You said ${closed(inQuotes(said))} ${now('Try it again.')}`;
+    return `You skipped this${last ? ' in the review' : ''}. ${now('Try it now.')}`;
+  }
+  // The same for a code exercise, whose answer is a program.
+  function codeWas(key, o, last) {
+    if (last) return last.skipped ? 'You skipped this in the review. Try it now.' : 'Your last try didn’t match. Try it again.';
+    if (o) return o.said === null ? 'You looked at the solution. Now try it yourself.' : 'Your first try didn’t match. Try it again.';
+    return askedKeys.has(key) ? 'Python didn’t load for this one. Try it now.' : 'You skipped this. Try it now.';
   }
 
   // One that comes back, in its own cell: a question or problem as a new case where the lesson gives one, else as itself;
@@ -2415,8 +2485,8 @@ export function start() {
     const { key, b, q, i, kind, o } = item;
     const round = (cardsMade.get(key) ?? 0) + 1;
     cardsMade.set(key, round);
-    // Named after its step, with its number in brackets: "Sorted input: faster or slower? (question 1)".
-    const which = kind === 'quiz' ? ` (question ${i + 1})` : kind === 'practice' ? ` (problem ${i + 1})` : '';
+    // Named after its step, with its number in brackets where that has several: "Sorted input: faster or slower? (question 2)".
+    const which = itemKeys(b).length > 1 ? ` (${kind === 'quiz' ? 'question' : 'problem'} ${i + 1})` : '';
     // Its card has the number and the name of the step the question came from, to tie the retry back to its idea.
     const from = blockSteps().find((s) => s.block === b);
     const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, heading: from.title, label: from.label, acts: true });
@@ -2430,13 +2500,14 @@ export function start() {
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
         if (b.task === 'predict' && o && !o.right) return whyItPrinted(c, step, item);
-        c.body.append(el('p', { className: 'was' }, o ? 'Your first try didn’t match. Try it again.' : askedKeys.has(key) ? 'Python didn’t load for this one. Try it now.' : 'You skipped this. Try it now.'));
+        c.body.append(el('p', { className: 'was' }, codeWas(key, o, lastReview.get(key))));
         return codeView(b, c, { review: step });
       }
       // Algorithm practice comes back as a fresh problem of the kind missed, on a new list.
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
-      c.body.append(el('p', { className: 'was' }, wasLine(o, Boolean(variant))));
+      const last = lastReview.get(key);
+      c.body.append(el('p', { className: 'was' }, wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last))));
       const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(c, b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);
@@ -2448,12 +2519,16 @@ export function start() {
         solution: kind === 'practice' ? asked.solution : kind === 'algorithm' && asked.solution.length ? asked.solution : null,
         sources: b.sources,
         first: (r) => {
+          lastReview.set(key, { said: r.said });
           noteReview(key, r.right, { variant: Boolean(variant) });
           tell({ type: 'review', block: b.id, item: i + 1, kind, right: r.right, ...(variant ? { variant: true } : {}) });
         },
         done: (state) => {
           const right = reviewed.get(key)?.right;
-          if (state === 'skipped' || state === 'seen') step.skipped = true;
+          if (state === 'skipped' || state === 'seen') {
+            step.skipped = true;
+            lastReview.set(key, { skipped: true });
+          }
           c.setOutcome(right ? 'right this time' : state === 'shown' ? 'solution seen' : step.skipped ? 'skipped' : 'not yet', right ? 'ok' : step.skipped ? 'unsure' : 'miss');
           c.primary('Continue');
           if (state === 'skipped') c.next();
@@ -2462,7 +2537,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return { ...checkAsks(`I’m going over a ${noun} I ${o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
+        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2602,7 +2677,8 @@ export function start() {
           : lesson.goal
             ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
             : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${isYours(s) ? `my ${ownName(s.type, [s.part])}` : s.url})`).join('; ')}.` : ''}` }], sent);
+        const message = `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
+        await post([{ type: 'text', text: ALONE ? withSources(message, brief.sources, new Set(lesson.blocks.flatMap((b) => b.sources ?? []))) : message }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
@@ -2766,10 +2842,9 @@ export function start() {
         // the numbers together.
         const all = lesson.blocks.flatMap(itemKeys);
         const became = (key) => {
-          const r = reviewed.get(key);
           const state = itemState(key);
-          if (state !== 'unsure') return state;
-          return r ? (r.right ? 'fixed' : 'told') : outcomes.has(key) ? state : askedKeys.has(key) ? 'asked' : 'skipped';
+          if (state !== 'unsure') return rightLater(key) ? 'later' : state;
+          return reviewed.has(key) ? 'told' : outcomes.has(key) ? state : askedKeys.has(key) ? 'asked' : 'skipped';
         };
         const part = (state, mark, said) => {
           const n = all.filter((key) => became(key) === state).length;
@@ -2782,7 +2857,7 @@ export function start() {
             part('unsure', disc('unsure', 'track'), 'not sure'),
             part('skipped', disc('unsure', 'track'), 'skipped'),
             part('asked', disc('unsure', 'track'), 'not checked here'),
-            part('fixed', icon('redo'), 'put right in the review'),
+            part('later', icon('redo'), 'answered right in the review'),
             part('told', icon('redo'), 'explained in the review'),
             part('todo', track(['todo']), 'not tried'),
             ...triesTally(),
@@ -2870,11 +2945,7 @@ export function start() {
   // A step gives its place to a new one: in the list of steps, and on the page.
   function swapStep(old, fresh) {
     steps[steps.indexOf(old)] = fresh;
-    const box = $('tutor'); // a message's note stays on the page
-    if (old.row.contains(box)) {
-      box.hidden = true;
-      $('nb').append(box);
-    }
+    keepBox(old.row);
     old.row.replaceWith(fresh.row);
     if (paced) return;
     build(fresh);
@@ -2960,9 +3031,10 @@ export function start() {
     showNext();
     drawSteps();
     closeAsk(); // Ask's list goes with the step it was opened on
-    // What happened to a message for the tutor stays with the step it came from only while that step is open.
+    // What happened to a message for the tutor goes with the step it came from as that is left. Under a part's own line it
+    // stays there: that line is still there when the student is back, and so is the text to copy that it speaks of.
     const box = $('tutor');
-    if (box.closest('.step') && box.closest('.step') !== step.row) {
+    if (!ownLine && box.closest('.step') && box.closest('.step') !== step.row) {
       box.hidden = true;
       $('nb').append(box);
     }
@@ -2995,7 +3067,8 @@ export function start() {
   // What comes next, a link to that step: in the open card's foot while the foot has no other action, where the frame has
   // room for it beside the main button, else under the card. It shows once the way on is open: not on the opening card,
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
-  // Past the last block (or check) that is the review, while something is waiting for it, else the recap.
+  // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
+  // "Skip to 4 Name" while there is more to the step the student is on.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -3006,6 +3079,8 @@ export function start() {
     else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
+    $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
     $('next-num').textContent = next.kind === 'block' ? next.label : '';
     $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it
@@ -3038,10 +3113,9 @@ export function start() {
     if (!keys.length) return block?.type === 'flashcards' && state === 'ok' ? as('learnt') : state === 'ok' ? done : as(said.at(-1));
     // A run watched, with its practice still to do.
     if (state === 'todo') return s.c.outcome().state === 'ok' ? done : as(said[0]);
-    if (state === 'ok') return block.task === 'run' ? { ...done, word: text } : as('correct');
+    if (state === 'ok') return block.task === 'run' ? { ...done, word: text } : as(keys.some(rightLater) ? 'right in review' : 'correct');
     if (state === 'miss') return as('not quite');
     const unsure = keys.filter((key) => itemState(key) === state);
-    if (unsure.every((key) => reviewed.get(key)?.right)) return as('put right');
     if (unsure.every((key) => reviewed.has(key))) return as('explained');
     if (unsure.every((key) => askedKeys.has(key))) return as(askedWord(unsure[0]));
     return as(unsure.every((key) => skippedKeys.has(key)) ? 'skipped' : 'not sure');
@@ -3073,7 +3147,7 @@ export function start() {
     // Once all are gone over, the row has the mark of the card that says the most.
     const worst = due ? null : ['miss', 'unsure', 'ok'].flatMap((state) => cards.map(lineOf).filter((line) => line.state === state))[0];
     const what = due ? `${due} to go over` : `${cards.length} gone over`;
-    const [mark, word] = worst ? [RESULT[worst.state][0], { miss: 'not quite', unsure: worst.text, ok: 'put right' }[worst.state]] : [null, what];
+    const [mark, word] = worst ? [RESULT[worst.state][0], { miss: 'not quite', unsure: worst.text, ok: 'correct' }[worst.state]] : [null, what];
     const goes = () => {
       addReviews();
       progress();
@@ -4315,8 +4389,8 @@ export function start() {
     for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
     // Out of the card they may be in, which goes.
     $('steps').after($('next'));
+    freeBox();
     $('nb').append(room, $('tutor'));
-    $('tutor').hidden = true;
     modeNote(null);
     $('steps').replaceChildren();
     media = {};
@@ -4329,6 +4403,7 @@ export function start() {
     scores.clear();
     outcomes.clear();
     reviewed.clear();
+    lastReview.clear();
     skippedKeys.clear();
     lost.clear();
     nearTold = false;
@@ -4603,14 +4678,21 @@ export function start() {
   // list (the focusout below) before the press's click reached a question or Ask.
   $('nb').addEventListener('mousedown', (e) => asking && e.preventDefault(), true);
   // A tap on the lesson outside the open list and Ask only closes the list: it picks no answer, skips nothing and goes
-  // to no other step (what is under the list moves up under the finger as it closes); its click goes no further. A click the
-  // page makes itself (not the student's) goes on as usual, and so does one on the steps' names, which stay where they are.
+  // to no other step (what is under the list moves up under the finger as it closes); its click goes no further. The buttons
+  // that go on through the lesson are pressed for what they say, and do it at once, as the list closes: the main button, the
+  // Next line, and those that turn the card back (data-turns). A click the page makes itself (not the student's) goes on as
+  // usual, and so does one on the steps' names, which stay where they are.
   // The page's column listens, not the document: an iPhone sends no click for a tap on plain text unless an element inside
   // the body listens for one.
   $('nb').addEventListener(
     'click',
     (e) => {
       if (!asking || !e.isTrusted || asking.list.contains(e.target) || asking.button.contains(e.target) || (namesOut && rail.contains(e.target))) return;
+      const goes = e.target.closest('[data-primary], #next, [data-turns]');
+      if (goes) {
+        goes.focus({ preventScroll: true }); // the press gave it no focus (mousedown, above), and the list's goes with it
+        return closeAsk();
+      }
       e.preventDefault();
       e.stopPropagation();
       closeAsk({ refocus: true });
@@ -4631,9 +4713,29 @@ export function start() {
     closeAsk({ refocus: true, scroll: true });
   });
 
+  // The box is for one message at a time. It stands under a part of a card, and the line in it says what happened to the
+  // message (tutorNote); or under a part's own line, which says it there (boxUnder: ownLine is that line).
+  let ownLine = null; // { note, asked, bare }: asked, its words where they speak of what is in the box; bare, without that
+  // Closes the box for another message. The line it was under does not go on speaking of what is no longer there.
+  function freeBox() {
+    if (ownLine?.asked && ownLine.note.textContent === ownLine.asked) ownLine.note.textContent = ownLine.bare;
+    ownLine = null;
+    $('tutor').hidden = true;
+  }
+  // A part of the page is about to go: the box stays on the page, closed.
+  function keepBox(part) {
+    if (!part.contains($('tutor'))) return;
+    freeBox();
+    $('nb').append($('tutor'));
+  }
+  // The card turns to something else, the next question or part: what was said of a message about the last one goes.
+  function turned(c) {
+    if (!ownLine && c.step.row.contains($('tutor'))) $('tutor').hidden = true;
+  }
   // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
   // for its text closed.
   function tutorNote(after) {
+    freeBox();
     const box = $('tutor');
     if (box.previousElementSibling !== after) after.after(box);
     box.hidden = false;
@@ -4710,6 +4812,8 @@ export function start() {
   // The box right under a note that is a part's own line (the recap's, a code step's), for the way back to the chat or the
   // text to copy.
   function boxUnder(note) {
+    if (ownLine?.note !== note) freeBox();
+    ownLine = { note };
     $('tutor-note').textContent = '';
     $('copy').hidden = true;
     note.after($('tutor'));
@@ -4736,7 +4840,7 @@ export function start() {
     if (sending) return stillSending(note);
     sending = true;
     // A box left open by an earlier message belongs to that one.
-    if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    if (!$('tutor').contains(note)) freeBox();
     $('tutor-back').hidden = true;
     if ($('tutor').contains($('mode-note'))) modeNote(null);
     noteOn(note, 'Sending to the chat…');
@@ -4772,7 +4876,8 @@ export function start() {
     const address = claudeAddress(text);
     if (!address) return offerCopy(text, note, 'This is too long to open in Claude by itself. Copy it, then paste it into a new chat.');
     window.open(address, '_blank', 'noopener');
-    offerCopy(text, note, 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.', { box: false });
+    const sent = 'It’s in Claude, in the new tab: send it there.';
+    offerCopy(text, note, `${sent} No new tab? Copy it.`, { box: false, bare: sent });
     return true;
   }
   // The same text, to the clipboard at once.
@@ -4784,7 +4889,7 @@ export function start() {
   // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
   // card they are on (the message says which step it was). held: what had the keyboard as the message went. The box takes it
   // from there, but not from what the student does since, nor the page from what they type in.
-  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true, held = null } = {}) {
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true, held = null, bare = '' } = {}) {
     const box = $('tutor');
     if (!note.isConnected) note = $('tutor-note');
     const on = document.activeElement;
@@ -4796,6 +4901,7 @@ export function start() {
     $('copy').hidden = false;
     $('copy-text').hidden = !shows;
     noteOn(note, why);
+    if (ownLine) Object.assign(ownLine, { asked: why, bare });
     if (shows && free) {
       $('copy-text').focus({ preventScroll: true });
       $('copy-text').select();

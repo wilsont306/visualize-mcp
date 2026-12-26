@@ -236,7 +236,7 @@ test('an order: what is right stays and the rest moves past it; help fills in on
   await to(first);
   await press(frame);
   assert.deepEqual((await items(card)).map((i) => i.mark), ['right', 'wrong', 'right', 'wrong', 'wrong']);
-  assert.deepEqual(await comments(card), ['Not quite 2 of 5 in the right place: they stay there. It comes back at the end.']);
+  assert.deepEqual(await comments(card), ['Not quite 2 of 5 in the right place: they stay there. This question comes back at the end.']);
   await press(frame); // Try again
   assert.deepEqual(await items(card), first.map((text, k) => ({ text, mark: k === 0 || k === 2 ? 'right' : '', moves: k === 0 || k === 2 ? 0 : k === 3 ? 2 : 1 })));
   // Place 4 up goes past place 3, which stays.

@@ -857,7 +857,7 @@ test('the Next line stands in the foot or under the card, on its text edge, and 
     const links = await cites.locator('a').evaluateAll((all) => all.map((a) => [a.textContent, a.title, a.href, getComputedStyle(a).textDecorationLine]));
     assert.deepEqual(links, sources.map((id) => brief.sources.find((s) => s.id === id)).map((s) => [String(s.id), s.title, s.url, 'underline']));
     await goTo(frame, 'run');
-    assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[2], underCard()], 'a run, with an action beside Continue: under the card');
+    assert.deepEqual([await nextLine(frame), (await lines(frame)).next], [names[2].replace('Next', 'Skip to'), underCard()], 'a run, with more to do in it: under the card');
     await goTo(frame, 'check');
     assert.equal(await nextLine(frame), null, 'an open question');
     const q = blockOf('quicksort', 'quiz').questions[0];

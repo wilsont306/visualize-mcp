@@ -145,7 +145,7 @@ test('right but not sure: Skip on the explain box still says why it is right', {
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
-    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} It comes back at the end.`);
+    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} This question comes back at the end.`);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -160,7 +160,7 @@ test('what is said after a reason that ends in a bracket or a quotation mark get
       await now(frame).locator('.opt').nth(question().answer).click();
       await checkAs(frame, 'Not sure');
       await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} It comes back at the end.`);
+      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} This question comes back at the end.`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
