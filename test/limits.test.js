@@ -10,6 +10,7 @@ import { pictureStock } from '../src/lesson/pictures.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
+import { isAccepted, readNumber, reasonFor } from '../src/page/answers.js';
 
 // Everything the tests wait for is waited for here, before the first of them. When only some are run, by name, Node can
 // run after() while a before(), or an await between two tests, still has to end.
@@ -578,6 +579,25 @@ test('a part of a rig that keeps still needs an axis like any other, and the sch
   assert.deepEqual(rig(base, blade, handle), ['blocks[0].parts[2].axis: must be one of x, y, z']);
   const { axis } = kinds().find((b) => b.properties.type.const === 'rig').properties.parts.items.properties;
   assert.match(axis.description, /Every part but the root needs one, even a fixed one/);
+});
+
+test('the model is told how a typed answer is compared, where it writes the right ones and the likely wrong ones, and so it is', () => {
+  for (const tool of [teach, practice]) {
+    const problems = [];
+    JSON.stringify(tool.inputSchema, (k, v) => {
+      if (v?.properties?.accept?.description || (v?.properties?.tolerance && v.properties.wrong?.description)) problems.push(v.properties);
+      return v;
+    });
+    const [number, words] = [problems.find((p) => p.tolerance), problems.find((p) => p.accept)];
+    assert.match(words.accept.description, /other names, not other spellings\. Capitals, articles, plurals, H2O for H₂O or a plain minus change nothing/, tool.name);
+    assert.match(words.wrong.description, /Matched as accept is: one per mistake, not per spelling/, tool.name);
+    assert.match(number.wrong.description, /A number typed within tolerance of one counts as it, also with its unit or a decimal comma/, tool.name);
+  }
+  for (const [name, typed] of [['Glial cells', 'the glial cell'], ['H₂O', 'h2o'], ['−5 mV', '-5 mV'], ['OH⁻', 'OH-']]) {
+    assert.ok(isAccepted(typed, { q: 'What is it called?', accept: [name] }), typed);
+    assert.equal(reasonFor(typed, { q: 'What is it called?', accept: ['x'], wrong: [{ answer: name, why: 'So.' }] }), 'So.', typed);
+  }
+  assert.deepEqual(['4,5', '4.5 kg', '4.5'].map((typed) => readNumber(typed, { unit: 'kg' })), [4.5, 4.5, 4.5]);
 });
 
 test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {

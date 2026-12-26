@@ -553,7 +553,7 @@ test('the schema says it at the field too, for a chat that cuts the description 
   for (const { properties: q } of quizzes.filter((k) => k.properties.options)) assert.match(q.because.description, /^The rule /);
   assert.match(quizzes.find((k) => k.properties.items).properties.items.description, /on its own/);
   for (const { properties: q } of problems.filter((k) => !k.properties.options)) assert.match(q.wrong.description, /without the right answer/);
-  assert.match(problems.find((k) => k.properties.tolerance).properties.wrong.description, /counts as one when it is no further off than tolerance/);
+  assert.match(problems.find((k) => k.properties.tolerance).properties.wrong.description, /number typed within tolerance of one counts as it/);
 });
 
 test('the schema names the fields of a second case: its question’s own but kind and again, and which it needs', () => {
