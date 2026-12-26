@@ -62,9 +62,9 @@ function places(g, k, many, r, { seed, dx, dy, shift = 0 }) {
   return taken.sort((a, b) => a[1] - b[1]);
 }
 export function vesicles(g, k, state, open) {
-  if (k === 1) return places(g, 1, { well: g.tight ? 5 : 10, er: 1, small: g.small ? 11 : g.row ? 19 : 26, golgi: 3, full: 4 }[state], g.small_, { seed: { well: 6, er: 22 }[state] ?? 4, dx: g.step * (state === 'small' ? .3 : .27), dy: g.inner * (state === 'small' ? .95 : .74) });
+  if (k === 1) return places(g, 1, { well: g.tight ? 5 : 10, er: 1, small: g.small ? 11 : g.row ? 19 : 26, golgi: 3, full: 4 }[state], g.small_, { seed: { well: 6, er: 22 }[state] ?? 4, dx: state === 'small' ? Math.min(g.step * .3, g.small ? 99 : g.step / 2 - 29) : g.step * .27, dy: g.inner * (state === 'small' ? .95 : .74) });
   const pile = state === 'full', many = { well: g.small ? 4 : 6, er: 0, small: 1, golgi: g.small ? 1 : 2, full: g.small ? 7 : g.row ? 13 : 15 }[state];
-  return places(g, 3, many, g.full, { seed: pile ? 7 : 31, dx: g.step * (pile ? .32 : .36), dy: g.inner * (pile ? .98 : .72), shift: g.step * (pile ? .02 : -.06) }).filter(([x, y]) => !open || Math.hypot(x - g.right + g.full, y - g.cy) > g.full * 2.6);
+  return places(g, 3, many, g.full, { seed: pile ? 7 : 31, dx: pile ? Math.min(g.step * .32, g.small ? 99 : g.step / 2 - 33) : g.step * .36, dy: g.inner * (pile ? .98 : .72), shift: g.step * (pile ? .02 : -.06) }).filter(([x, y]) => !open || Math.hypot(x - g.right + g.full, y - g.cy) > g.full * 2.6);
 }
 const bag = (g, x, y, r, load, tone = TONE.bare) => {
   let out = ball(x, y, r, tone, g.pen); const many = load ? (r > g.small_ * 1.2 ? 7 : 3) : 0;
@@ -72,8 +72,8 @@ const bag = (g, x, y, r, load, tone = TONE.bare) => {
   return out;
 };
 
-// `state`: well, or where the proteins pile up: er, small, golgi, full. `rods`: collagen, whose molecules are long.
-export function cell(g, state = 'well', { rods = false, open = state === 'well' } = {}) {
+// `clear`: places where no vesicle may be, since something else comes there. `state`: well, or where the proteins pile up: er, small, golgi, full. `rods`: collagen, whose molecules are long.
+export function cell(g, state = 'well', { rods = false, open = state === 'well', clear = [] } = {}) {
   const line = outline(g, open), whole = open ? outline(g, false) : line, fine = g.pen * .7, at = (x, y, inner) => `<g transform="translate(${n(x)} ${n(y)})">${inner}</g>`; let out = '';
   // The slab it is cut from, then its skin and floor
   for (let k = 4; k >= 1; k--) out += at(0, g.slab * k / 4, shape(whole, TONE.rim, k === 4 ? g.pen + .2 : fine, k === 4 ? INK : FINE));
@@ -90,11 +90,12 @@ export function cell(g, state = 'well', { rods = false, open = state === 'well' 
   if (swollen) out += stuffed(g, er, 5, { rods }); else if (state !== 'well') out += stuffed(g, er, 5, { share: .13 });
   // Small vesicles on the way to the Golgi
   const load = state === 'well' ? 'pale' : 'yellow';
-  for (const [x, y] of vesicles(g, 1, state)) out += bag(g, x, y, g.small_, state === 'er' ? null : load);
+  const free = (r) => ([x, y]) => clear.every(([p, q]) => Math.hypot(p - x, q - y) > r * 2.2);
+  for (const [x, y] of vesicles(g, 1, state).filter(free(g.small_))) out += bag(g, x, y, g.small_, state === 'er' ? null : load);
   // The Golgi
   const fat = state === 'golgi', golgi = stack(g, fat); for (const one of golgi) out += shape(sack(one), TONE.golgi, g.pen); if (fat) out += stuffed(g, golgi, 9); else if (state === 'full') out += stuffed(g, golgi, 9, { share: .16 });
   // Full vesicles near the exit
-  for (const [x, y] of vesicles(g, 3, state, open)) out += bag(g, x, y, g.full, load, state === 'full' ? '#fffbea' : TONE.bag);
+  for (const [x, y] of vesicles(g, 3, state, open).filter(free(g.full))) out += bag(g, x, y, g.full, load, state === 'full' ? '#fffbea' : TONE.bag);
   return out;
 }
 

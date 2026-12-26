@@ -2,9 +2,9 @@
 
 .asks { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: 12px 48px; align-items: start; }
 .asks > p, .lead-in { font-size: 18.5px; line-height: 28px; }
-.asks > p { padding-top: 19px; } /* on the line of the heading, and on those of the sheet */
+.asks > p { padding-top: 19px; text-wrap: pretty; } /* on the line of the heading, and on those of the sheet */
 
-.minutes { --head: 72px; position: relative; padding-top: calc(28px + var(--to-line, 0px)); scroll-margin-top: calc(-4px - var(--to-line, 0px)); }
+.minutes { --head: 72px; position: relative; padding-top: calc(28px + var(--to-line, 0px)); scroll-margin-top: calc(-52px - var(--to-line, 0px)); }
 .minutes h2 { margin: -4px 0; line-height: 56px; }
 .minute { position: relative; min-height: round(up, min(100svh - 62px, 924px), 28px); padding: var(--head) 0 40px; }
 .minute .drawn { --tall: clamp(250px, 100svh - 506px, 400px); height: var(--tall); margin-top: 26px; }
@@ -76,9 +76,10 @@ figcaption a { text-decoration-color: #b9c0cf; text-underline-offset: 3px; }
 .stop-says { width: calc(4 * var(--step, 100px)); margin: 14px 0 0 var(--from, 0px); font-size: 21px; font-weight: 560; text-align: center; letter-spacing: -.01em; }
 
 /* ---- Minute 5: three cells, and the steps between their stops to press ---- */
-.broken { display: grid; gap: 18px; margin-top: 14px; }
+.broken { display: grid; gap: 18px; margin-top: 36px; }
 .broken li { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 40px; align-items: center; }
-.broken .drawn { position: relative; height: clamp(114px, 29svh - 100px, 170px); margin: 0; }
+.broken .drawn { position: relative; height: clamp(114px, 29svh - 104px, 170px); margin: 0; }
+.broken .art { position: absolute; inset: 0; }
 .broken li:first-child .drawn { box-sizing: content-box; padding-top: 26px; } .broken li:first-child .finds { padding-top: 26px; }
 .finds b { font-size: 20px; font-weight: 680; letter-spacing: -.01em; } .finds p { margin-top: 3px; font-size: 17.5px; line-height: 1.45; }
 .gate { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; }
@@ -89,36 +90,45 @@ figcaption a { text-decoration-color: #b9c0cf; text-underline-offset: 3px; }
 
 /* ---- The whole lessons ---- */
 .taken .beside { grid-template-columns: 330px minmax(0, 1fr); margin-top: 34px; }
-.taken .asks > p { padding-top: 22px; }
+.taken .asks { grid-template-columns: auto minmax(0, 1fr); } .taken .asks > p { padding-top: 22px; text-wrap: balance; }
+.story { margin-top: -10px; }
 .ends { display: grid; gap: 10px; line-height: 1.4; }
 .ends button { padding: 11px 14px 13px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; text-align: left; }
 .ends button:hover { background: #eef2fa; } .ends [aria-pressed=true], .ends [aria-pressed=true]:hover { background: #ffdc5e; }
 .ends b { display: block; font-size: 15.5px; } .ends span { display: block; font-size: 16.5px; }
 .story .go { margin-top: -8px; }
 
-@media (min-width: 1360px) { .minutes { --head: 72px; } .at { font-size: 34px; } }
-@media (max-width: 1279px) { .minute { padding-left: 84px; } .minute::before { left: 40px; } .at, .minute[data-mid]::after { right: auto; left: 0; } .reader { width: 66px; margin-left: -6px; } }
+@media (min-width: 1400px) { .at { font-size: 34px; } }
+/* Where the window has no margin for them, the minutes stand inside: from the left edge of everything else on */
+@media (max-width: 1399px) { .minute { padding-left: 108px; } .minute::before { left: 64px; } .at, .minute[data-mid]::after { right: calc(100% - 55px); } .reader { width: 74px; margin-left: -15px; } }
+@media (min-width: 701px) and (max-width: 1399px) { .minute .asks { grid-template-columns: 470px minmax(0, 1fr); gap: 12px 36px; } .picks.row button { padding-inline: 6px; font-size: 16px; } }
+@media (min-width: 701px) and (max-width: 1159px) { .minute .asks { grid-template-columns: minmax(0, 1fr); } .minute .asks > p { padding-top: 0; } .picks.row, .picks.row:has([data-open]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .beside-photo, .broken li { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (max-width: 1159px) { .taken .beside { grid-template-columns: minmax(0, 1fr); } .story { display: block; } .ends { margin-bottom: 20px; } }
 
 @media (max-width: 700px) {
-  .asks { grid-template-columns: minmax(0, 1fr); }
+  .asks, .taken .asks { grid-template-columns: minmax(0, 1fr); } .taken .asks > p { padding-top: 0; }
   .asks > p, .lead-in { padding-top: 0; font-size: 17px; line-height: 26px; }
   .minutes h2 { font-size: 32px; line-height: 38px; margin: 0; }
-  .minutes { --head: 60px; padding-top: 0; }
+  .minutes { --head: 60px; padding-top: 0; scroll-margin-top: -24px; }
   .minute { min-height: 0; padding: var(--head) 0 24px; }
-  .at { position: static; margin-bottom: 8px; font-size: 26px; line-height: 34px; }
+  .at { position: static; width: fit-content; margin: 0 0 8px -6px; padding: 0 6px; background: linear-gradient(#ffe98a, #ffe98a) 0 60% / 100% 76% no-repeat; font-size: 26px; line-height: 34px; }
   .minute::before { left: -14px; top: calc(var(--head) + 17px); width: 9px; background-size: 100% calc(100% / var(--units, 1)), 5px calc(100% / var(--units, 1) / 10); }
   .minute[data-mid]::after { content: none; }
-  .reader { top: calc(62px + 14px); width: 78px; height: 26px; margin: calc(var(--head) + 4px) 0 calc(-30px - var(--head)) -6px; }
+  .reader { display: none; }
   .minute .drawn { --tall: 232px; margin-top: 18px; }
   .way-out .drawn { height: calc(var(--tall) + 34px); }
-  .beside-photo { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .beside-photo { grid-template-columns: minmax(0, 1fr); gap: 28px; } .beside-photo .at { margin-bottom: -20px; }
   .picks.row, .picks.row:has([data-open]) { grid-template-columns: minmax(0, 1fr); }
   .picks.row button { justify-content: space-between; padding: 8px 14px 8px 18px; text-align: left; }
-  .row .reason { padding: 2px 4px 8px 20px; font-size: 17.5px; }
-  .then-said { left: auto; right: 14px; translate: none; }
+  .row .reason { padding: 2px 4px 8px 20px; font-size: 17.5px; } .row .reason p { text-wrap: pretty; }
+  .picks .then-said { position: static; translate: none; font-size: 14px; }
+  .before { height: auto; margin: 22px 0 -12px; } .before .then-said { position: static; }
   .stops button { padding-inline: 2px; font-size: 15px; }
-  .stop-says { min-height: 3em; font-size: 19px; text-align: left; }
-  .broken { gap: 30px; } .broken li { grid-template-columns: minmax(0, 1fr); gap: 12px; } .broken .drawn { height: 128px; }
-  .finds { min-height: 80px; }
+  .stop-says { width: auto; min-height: 3em; margin-left: 0; font-size: 19px; text-align: left; }
+  .broken { gap: 34px; } .broken li { grid-template-columns: minmax(0, 1fr); gap: 12px; } .broken .drawn { height: 176px; }
+  .broken li:first-child .finds { padding: 0; } .finds { min-height: 76px; } .gate { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
 }
+
+/* ---- What follows: no small grey words ---- */
+.story .fine, .under, .head p { color: var(--ink); font-size: 17px; }
+#faq { padding-bottom: 120px; }
