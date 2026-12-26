@@ -120,11 +120,12 @@ A test shows what you know and what to go over. Claude sets one from the same re
 
 ## come back tomorrow
 
-A chat forgets the lesson. After a miss, or a set of practice problems, one press has you back another day for 3 new
-questions on what you missed.
+A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for
+3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude.
 - It opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat
   can do. The page never says that a reminder is set, as you save it yourself.
-- What stands in the calendar brings Claude back to the same research, so nothing is looked up again.
+- What stands in the calendar brings Claude back to the same research, for the 30 days it is kept. After that Claude
+  looks it up again.
 - The event is private and its title names no subject. The server keeps nothing new.
 
 - Driver: `page-tests/host-come-back.js`, "its list says the hour and what each way needs"

@@ -923,9 +923,9 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 | Where the lesson stands | Main button | Beside it |
 |---|---|---|
 | Something is left to do | The way there | none |
+| Nothing was missed, it is no skill of the hands or the body, and it has a short test not taken yet | Test me | Practise more |
+| Something was missed, or it is a practice set; the chat has a way back, and none was taken yet (a skill too) | Come back tomorrow | Practise more |
 | It is a skill of the hands or the body | Practise more | none |
-| Nothing was missed, and it has a short test not taken yet | Test me | Practise more |
-| Something was missed, or it is a practice set; the chat has a way back, and none was taken yet | Come back tomorrow | Practise more |
 | Anything else | Practise more | Test me |
 
 - Beside a main "Test me" its size ("8 questions · about 5 min"). Beside a main "Practise more", after a miss, "On what you
@@ -939,15 +939,19 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
 
 - The button opens a list at the end of the card, over the foot, built as Ask's list is: eyebrow "Remind me Saturday at
   4:15 PM"; then a row for each way the chat has, with an icon, its name and in a caption what it needs: "Google Calendar",
-  "Another calendar", "Ask Claude to remind me". The first takes the focus. While it is open the main button is off, with
+  "Another calendar", "Ask Claude to remind me" (it needs a paid plan or a connected calendar, but on a phone neither: there
+  "A reminder or a calendar event."). The first takes the focus. While it is open the main button is off, with
   "Pick one" beside it. Esc, Ask and another step close it.
-- The hour is the one it is now, to the quarter, but not before 9 or after 20 o'clock.
+- The hour is the one it is now, to the quarter, but not before 9 or after 20 o'clock. A list still open when that hour has passed works it out again at the press.
 - A chat with one way takes it at the first press. So does Claude's app on a phone, which asks Claude.
 - Once a way was taken, one or two sentences in `--ds-text` stand in the list's place and say what is still to do ("Press
   Save in the new tab. On the day, press the link in the event."), with "Another way" (compact) under them. Then the foot
   is as if there were no way back.
 - A link or a file waits for Claude's own question: "Allow it if Claude asks." Where it failed: "It didn’t open. Try it
-  again, or pick another way."
+  again, or pick another way." A message says under the list what becomes of it, for as long as the list is open.
+- What counts is what went through. If nothing did, the button is back. While another message is on its way nothing is sent:
+  the list stays, and says to try again in a moment.
+- "Another way" goes once nothing is left to come back for.
 - After a test it is a second button beside "Teach me", once the answers were looked at.
 - It is not there on a page of its own, nor where the result named no research.
 - What goes in a calendar is private, and its title names no subject.
