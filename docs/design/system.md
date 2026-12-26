@@ -125,7 +125,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
-| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and answers leave, and never less than 190 |
+| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -442,6 +442,8 @@ Five kinds. One state set for all of them.
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
   items marked.
+- Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
+  ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
@@ -693,7 +695,9 @@ A question beside a flat page, as a textbook prints it. The press that takes the
 grows out of it. `src/scene/` works the picture out and knows no page; `src/page/scene.js` puts it on one.
 
 - **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
-  answers, the comment.
+  answers, the comment. The caption stays at every step, so it says only what no step changes. Where the names are a list under
+  the picture, the list and the caption go under the comment and the words of the step from the answer on: on a phone there is no
+  room for all of it, and how it went and what the step did are what is new.
 - **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
   answers have numbers for that reason. No name, no switch, and nothing about what is drawn simpler than it is. The
   question has room for the names from the start, so that nothing moves the picture when they come.
@@ -711,7 +715,9 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
   "Skip": it goes the same way and counts as skipped.
 - **In view:** at each press the picture comes into view with the words of its step and the buttons. Where they don't all fit the
-  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words.
+  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words. On a phone 844px
+  high and in a window of 1280 by 800 they do: the question with all its answers, in the review too, and the picture with the verdict
+  and its reason.
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
@@ -765,7 +771,8 @@ properties of its own, and no rule outside `.scene` uses them:
 
 | Size | Value |
 |---|---|
-| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 190px, so that the question, the picture and three answers fit over the foot. It is known from the width and the window, before anything is drawn |
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 204px, or 190px on a phone, so that the question, the picture and all its answers fit over the foot, in the review with the line over its heading too. It is known from the width and the window, before anything is drawn |
+| Words on a part, as on a sign | in the middle of it, as large as fits, 9 to 20px |
 | Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |

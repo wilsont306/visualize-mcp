@@ -1824,10 +1824,11 @@ export function start() {
   function sceneView(c, q, name, order, again) {
     const { guess, caption, simplified, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
-    const picture = scenePicture(q.picture, { style: pageLook, onNear: toldNear, onFault: fault });
+    const picture = scenePicture(q.picture, { style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
     const letters = lettersOf(picture.model);
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
+    let small = false; // the names are a list under the picture
     let proved = null; // what to call once the proof is there
     const part = (letter, text, named) => {
       const node = el('span', { className: 'part' }, named ? text : el('span', { className: 'sr-only' }, text));
@@ -1850,8 +1851,19 @@ export function start() {
     asked.classList.add('roomy');
     asked.replaceChildren(el('span', {}, ...asked.childNodes), el('span', { className: 'sizer', ariaHidden: 'true' }, write(guess.q, true)));
     v.group.setAttribute('aria-describedby', about.id);
-    v.group.before(picture.node, about, picture.list);
+    v.group.before(picture.node);
+    seat();
     v.node.append(told);
+
+    // Under the picture stands what it shows, and under a small one from the answer on the names too. All of that would push
+    // how the answer went, and what each step did, over the edge of a phone: there it comes after them.
+    function seat(isSmall = small) {
+      small = isSmall;
+      const held = picture.list.contains(document.activeElement) && document.activeElement;
+      if (!small || !answered) picture.node.after(about, picture.list);
+      else c.foot.prepend(picture.list, about);
+      if (held) held.focus({ preventScroll: true });
+    }
 
     // The student has gone near a part, from its name under the picture perhaps: it is read out, and the picture in view.
     function toldNear(part) {
@@ -1942,6 +1954,7 @@ export function start() {
       prove(then) {
         proved = then;
         answered = true;
+        seat();
         for (const hidden of c.body.querySelectorAll('.part > .sr-only')) hidden.replaceWith(hidden.textContent);
         if (simplified) {
           about.append(' ', rich(simplified));
@@ -4014,6 +4027,11 @@ export function start() {
     while (next && !isShown(next)) next = next.nextElementSibling;
     const end = next ? next.getBoundingClientRect().top - parseFloat(getComputedStyle(next).marginTop) : foot.parentElement.getBoundingClientRect().bottom - parseFloat(card.paddingBottom) - parseFloat(card.borderBottomWidth);
     foot.classList.toggle('stuck', foot.getBoundingClientRect().bottom < end - 0.5);
+    // Answers to pick from that are out of sight under it: one is in sight as long as its middle is.
+    const edge = foot.getBoundingClientRect().top;
+    const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
+    if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
+    else delete foot.dataset.below;
   }
   addEventListener('scroll', markStuck, { passive: true });
   for (const part of [$('head'), $('cards'), ...Object.values(PANELS)]) new ResizeObserver(markStuck).observe(part);
