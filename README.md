@@ -99,6 +99,7 @@ The repo is set up for Workers: `worker/index.js` serves the same routes, resear
 3. **`find_photos({ search })`** shows the model up to 6 photos from Wikimedia Commons, each with its exact name, what Commons says it shows, its licence and a small picture, so the lesson uses photos the model has seen.
 4. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them at the end: web pages with links, the student's own notes by their page.
 5. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
+6. **`exam({ research, title, level, topics, questions })`** sets a short test from the same research, like a mock exam. The page asks one question at a time, with no help and no marks until the student hands it in. Then it shows topic by topic what they know and what to go over, and why each answer is right; **Teach me** asks for a short lesson on one topic. A question that breaks a rule is left out, and the rest is the test.
 
 The **`learn`** prompt runs the whole flow for a topic.
 
@@ -150,7 +151,7 @@ src/engines/             algorithms.js (real runs, predictions, practice), rig.j
                          motion.js (joint angles, time warping, the comparison report)
 src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
 src/page/                lesson.html, lesson.js (blocks and the step player), doodle.js (2D), rigview.js (3D), algoview.js,
-                         codeview.js and python.js (Python in the page), footage.js, tracker.js
+                         codeview.js and python.js (Python in the page), footage.js, tracker.js, examview.js (a test), kept.js (what the browser keeps of one), foot.js
 test/                    engines, the rules, and the server end to end over stdio and HTTP
 page-tests/host*.js      the lesson inside a stand-in MCP Apps host, in Chromium (harness.js is the host;
                          host.js covers the main paths, host-<feature>.js one feature each)

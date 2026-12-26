@@ -165,7 +165,7 @@ const examQuestion = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('choice'), ...onTopic, q: line, because: reasoned, options, answer, why: some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option; null for the right one') }),
   z.strictObject({ kind: z.literal('order'), ...onTopic, q: line, because: line.describe('Why this is the order'), items: some(text(LIMITS.short), 3, LIMITS.order).describe('In the right order; the page shuffles them') }),
   z.strictObject({ kind: z.literal('number'), ...onTopic, q: line, solution: worked, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be. Needed unless the answer is a whole number'), unit: text(LIMITS.short).optional().describe('Shown beside the box; no number and no power of ten in it'), wrong: wrong(z.number()) }),
-  z.strictObject({ kind: z.literal('text'), ...onTopic, q: line, solution: some(line, 1, LIMITS.solution).describe('First: how one gets to it, a line per step'), accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers, in every form a student may write'), wrong: wrong(text(LIMITS.short)) }),
+  z.strictObject({ kind: z.literal('text'), ...onTopic, q: line, solution: some(line, 1, LIMITS.solution).describe('First: how one gets to it, a line per step'), accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers, in every form you would take: perhaps the plural, without accents, "in the stroma"'), wrong: wrong(text(LIMITS.short)) }),
 ]);
 if (examQuestion.options.length !== EXAM_KINDS.length) throw new Error('schema.js and check.js disagree on the kinds of question in a test');
 export const examFields = {

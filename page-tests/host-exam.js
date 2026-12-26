@@ -964,6 +964,11 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.deepEqual(await results(page), how);
     await page.locator('#chips .chip').nth(2).click();
     assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer: 18/);
+    // Their word counts only where they could give it: not for a number far off, whatever the browser holds.
+    await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace('"17.5"', '"1"')), KEPT);
+    await again();
+    await toStep(page, -1);
+    assert.equal((await results(page)).score, '1 of 4 correct · 6 left open · 1 not sure');
     await page.locator('#settings-btn').click();
     await page.getByRole('button', { name: 'Start over' }).click();
     await page.getByRole('button', { name: 'Clear and start again' }).click();
@@ -988,11 +993,10 @@ test('the same test in two tabs: one that changed nothing writes nothing, each k
     const before = JSON.stringify(await kept());
     const b = await tab();
     assert.equal(await at(b.page), 'step-question-3', 'the second opens where the first is');
-    const fresh = JSON.stringify(await kept());
-    assert.equal(fresh, before, 'opening it writes nothing');
-    // The first goes on; the second, as it was, is only walked through.
-    await give(now(a), QUESTIONS[2]);
     for (const n of [1, 2, 5]) await toStep(b.page, n);
+    assert.equal(JSON.stringify(await kept()), before, 'opening it and going through it writes nothing');
+    // The first goes on.
+    await give(now(a), QUESTIONS[2]);
     assert.deepEqual(await has(), [1, 2, 3]);
     // It answers one of its own: both stay.
     await give(now(b.page), QUESTIONS[4]);

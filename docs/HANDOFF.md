@@ -6,7 +6,7 @@ Where the project stands as of 20 December 2026, so the next person or session c
 
 **learn** (npm `visualize-mcp`, MIT) is an MCP server that teaches anything inside an AI chat. The chat model researches the topic with its own web search, and the server saves that research only if it holds together: 3+ sources from 2+ sites, with cited facts and misconceptions. The model then builds an interactive lesson from it, which shows inline in the chat (MCP Apps) and, run locally, is also saved as a standalone HTML file. The server writes no content of its own; it checks what the model writes and refuses lessons that don't cite the research or that copy its exercises. Two kinds of block do compute things: sorting algorithms, which the engine runs, and Python code exercises, which run in the browser. Footage comparison is computed too, with MediaPipe on the device.
 
-Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and the prompt `learn`. The server also sends MCP `instructions`: use these tools when someone wants to learn, and tutor rather than lecture (ask before telling, hint before answering).
+Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, `exam` (a short mock exam from the same research: no help until it is handed in, then topic by topic what to go over), and the prompt `learn`. The server also sends MCP `instructions`: use these tools when someone wants to learn, and tutor rather than lecture (ask before telling, hint before answering).
 
 ## Where things are
 
@@ -21,7 +21,7 @@ Tools: `research_plan`, `save_research`, `find_photos`, `teach`, `practice`, and
 | `src/lesson/check.js`, `src/lesson/schema.js` | The lesson rules (strict on the server, lenient on the page: `readLesson`) and the input schemas |
 | `src/media/commons.js` | Photos from Wikimedia Commons: what `find_photos` shows the model, and what `teach` looks up |
 | `src/engines/` | Algorithm tracer, 3D rig poses, and motion comparison (dynamic time warping) |
-| `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js` |
+| `src/page.js`, `src/page/` | The one-file lesson page: `lesson.html` and `lesson.js` (the notebook page: cells, the trail of finished lines, the blocks), `codeview.js` and `python.js` (Pyodide in a module worker, 5 s limit), `doodle.js` (diagrams, label layout), `rigview.js`, `algoview.js`, `footage.js` and `tracker.js`; for a test `examview.js` (its cards and results, for one from Claude and for the short one at a lesson's end), `kept.js` (what the browser keeps of it, in `localStorage` under `learn-tests`: raise its `FORM` when an entry's shape changes) and `foot.js` (which buttons the last card has) |
 | `docs/lesson-format.md` | The research and lesson format |
 | `FEATURES.md` | Each feature of the lesson page, the test that drives it and its screenshot |
 | `docs/handoff-t3-code.md` | The handoff for an agent on the owner's computer (T3 Code): first jobs, checks, gotchas, open items |

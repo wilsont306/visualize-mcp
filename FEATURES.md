@@ -104,6 +104,20 @@ caption and Play. The footage step starts with what to look for, and on a phone 
 - Screenshots: `skill.png`, `skill-steps.png`, `skill-footage.png`, `walk-skill.png` (a phone, mid-steps),
   `walk-skill-rig.png`, `walk-skill-steps.png`, `walk-skill-glass.png`
 
+## test me
+
+A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own.
+- One question at a time, with no help and no marks. You can skip, go back, say "Not sure", or hand it in early.
+- Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. "Teach me" asks Claude
+  for a short lesson on one topic.
+- A word or a close number that was marked wrong and means the same, you can count as right, and take that back. The results
+  say how many you counted.
+- The page keeps your answers when it loads again, where the browser lets it.
+- A lesson with enough new cases ends with a short test of its own, which opens at once.
+
+- Driver: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word"
+- Also: `test/exam.test.js` (`npm test`), what a test must hold to and what is left out of one
+
 ## tutor
 
 Ask sends a whole question to Claude in one press, in plain words with no JSON. Where you are still reaches Claude

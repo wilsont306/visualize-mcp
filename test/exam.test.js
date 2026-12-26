@@ -113,6 +113,14 @@ const CASES = [
   ['a kind a test does not ask', 0, (q) => (q.kind = 'label'), /kind: must be one of choice, order, number, text/, () => {}],
   ['a copy of the student’s own exercise', 0, (q) => (q.q = 'A plant is moved from bright light into a dark cupboard. Explain what happens to the Calvin cycle.'), /copies an exercise from source 4/, () => {}],
   ['two right options in one', 0, (q) => (q.options[0] = 'ATP'), /options: must all be different/, () => {}],
+  ['two options that look the same', 0, (q) => (q.options[0] = ' `ATP`'), /options: must all look different/, (q) => (q.options[0] = 'atp')],
+  ['two steps that look the same', 4, (q) => (q.items[1] = `${q.items[0].replace(' ', '  ')} `), /items: must all look different/, () => {}],
+  ['an option for all the others', 0, (q) => (q.options[0] = 'None of the above'), /options: "None of the above" goes by the place of the others/, (q) => (q.options[0] = 'What is in the air above')],
+  ['an option for two others by their letters', 0, (q) => (q.options[0] = 'Both A and B'), /options: "Both A and B" goes by the place/, (q) => ((q.q = 'Two cups, A and B, stand in the sun. Which gets warm?'), (q.options[0] = 'Both A and B'))],
+  ['a tolerance that takes a wrong answer the question lists', 1, (q) => ((q.tolerance = 1), (q.wrong = [{ answer: 17, why: 'One too few.' }])), /tolerance: takes 17 for right/, (q) => ((q.tolerance = 0.5), (q.wrong = [{ answer: 17, why: 'One too few.' }]))],
+  ['a tolerance of more than a tenth', 1, (q) => (q.tolerance = 2), /tolerance: is more than a tenth of the answer/, (q) => (q.tolerance = 1.8)],
+  ['a tolerance round zero as large as the numbers', 1, (q) => Object.assign(q, { answer: 0, tolerance: 2, solution: ['12 − 12 = 0'] }), /tolerance: is more than a tenth of the numbers it is worked out from/, (q) => Object.assign(q, { answer: 0, tolerance: 1, solution: ['12 − 12 = 0'] })],
+  ['a word its own question has in it', 3, (q) => (q.q = 'Is it the stroma or the grana where sugar is built?'), /accept: "stroma" can be read in the question itself/, () => {}],
   ['something that is no question', 0, (q, t) => (t.questions[0] = 'Why?'), /: must be an object/, () => {}],
 ];
 for (const [name, k, spoil, told, good] of CASES) {
@@ -122,7 +130,7 @@ for (const [name, k, spoil, told, good] of CASES) {
     assert.equal(asked(r).length, TEST.questions.length - 1);
     if (typeof TEST.questions[k].q === 'string') assert.ok(!asked(r).some((q) => q.q === TEST.questions[k].q && q.kind === TEST.questions[k].kind), 'that one');
     // In the test's own names, with its place in what was sent.
-    const line = r.text.split('\n').find((l) => l.startsWith(`- questions[${k}]`));
+    const line = r.text.split('\n').filter((l) => l.startsWith(`- questions[${k}]`)).join('\n');
     assert.match(line, told);
     assert.doesNotMatch(r.text, /blocks\[/);
     assert.match(r.text, /^Left out, by their place in what you sent: .*don't send it again\.$/m);
@@ -136,7 +144,7 @@ test('right options that can be picked by their length: at most half of them, an
   const longest = (n) => (t) =>
     t.questions.filter((q) => q.options).slice(0, n).forEach((q, k) => {
       const others = Math.max(...q.options.filter((_, i) => i !== q.answer).map((o) => o.length));
-      q.options[q.answer] = q.options[q.answer].padEnd(Math.ceil(others * (1.2 + k / 10)) + 1, 'x');
+      q.options[q.answer] = q.options[q.answer].padEnd(Math.ceil(others * (2 + k / 2)) + 1, 'x');
     });
   const two = await send(longest(2));
   assert.equal(asked(two).length, 10, two.text);
@@ -144,6 +152,51 @@ test('right options that can be picked by their length: at most half of them, an
   assert.equal(asked(four).length, 7, 'three go: then one of two is so');
   assert.match(four.text, /questions\[7\]\.options: the right one is by far the longest, as on 4 of 5 questions with options/);
   assert.match(asked(four)[0].options[1], /^ATPx+$/, 'the least plain one stays');
+});
+
+test('a right option stands out only where it is also ten letters longer: Yes, True and 12 can be right', async () => {
+  const r = await send((t) => {
+    const pick = (q, options) => Object.assign(q, { kind: 'choice', options, answer: 0, why: options.map((_, n) => (n ? 'No.' : null)), because: 'So it is.' });
+    t.questions.filter((q) => q.kind === 'choice').forEach((q, n) => pick(q, [['True', 'No'], ['12', '6'], ['Yes', 'No'], ['`a longer name`', 'a short one']][n % 4]));
+  });
+  assert.equal(asked(r).length, 10, r.text);
+});
+
+test('a percentage worked out as the part it is comes to its answer', async () => {
+  const of = (unit, q) => send((t) => Object.assign(t.questions[1], { q, unit, answer: 37.5, tolerance: 0.1, solution: ['3/8 = 0.375'] }));
+  assert.equal(asked(await of('%', 'How much of it is left?')).length, 10);
+  assert.equal(asked(await of('percent', 'How much of it is left?')).length, 10);
+  assert.equal(asked(await of('g', 'How much of it is left?')).length, 9);
+});
+
+test('of two questions of which one gives the other away, the one goes that is missed least', async () => {
+  const at = async (change) => {
+    const r = await send((t) => (change(t), t));
+    return [r.text.match(/^- questions\[(\d+)\][^:]*:.*$/gm) ?? [], r];
+  };
+  // One question that gives two away goes in their place.
+  const word = (accept, topic) => ({ kind: 'text', topic, q: 'What is it called?', solution: ['It has a name.'], accept: [accept] });
+  const [two] = await at((t) => { t.questions[8] = word('chlorophyll', t.questions[8].topic); t.questions[7].q += ' It is in the stroma, not the chlorophyll.'; });
+  assert.equal(two.length, 1, two.join());
+  assert.match(two[0], /^- questions\[7\]: gives away "/);
+  // The only one on its topic stays, and the other goes.
+  const [only] = await at((t) => { t.questions.forEach((q, k) => k !== 3 && q.topic === t.questions[3].topic && (q.topic = t.questions[7].topic)); t.questions[7].q += ' It is in the stroma.'; });
+  assert.equal(only.length, 1, only.join());
+  assert.match(only[0], /^- questions\[7\]: gives away "stroma", the answer to questions\[3\]$/);
+  // One that goes anyway gives nothing away.
+  const [gone] = await at((t) => { t.questions[7].q += ' It is in the stroma.'; delete t.questions[7].because; });
+  assert.equal(gone.length, 1, gone.join());
+  assert.match(gone[0], /^- questions\[7\]\.because/);
+});
+
+test('which options go by the place of others', async () => {
+  const taken = async (q, options) => asked(await send((t) => Object.assign(t.questions[0], { q, options, answer: 1, why: options.map((_, n) => (n === 1 ? null : 'No.')) }))).length === 10;
+  const which = 'Which of them does it need most?';
+  for (const last of ['All of the above', 'None of the above.', 'None of these', 'A and C', 'Only B', 'Both (A) and (B)', 'A, B and C', 'Neither A nor B']) assert.equal(await taken(which, ['Light', 'Water', 'Air', last]), false, last);
+  assert.ok(await taken('Which blood groups can take it?', ['A and AB', 'A and B', 'B and AB', 'A and O']));
+  assert.ok(await taken('Which bases pair?', ['A and T', 'A and C', 'A and G', 'C and T']));
+  assert.ok(await taken(which, ['Block A', 'Block B', 'Both A and B', 'Neither A nor B']), 'the other options name them');
+  assert.ok(await taken(which, ['All of the water', 'Half of the water', 'None of the water', 'Vitamin C']));
 });
 
 test('a likely wrong answer that is right goes by itself, and fields a test has no use for are passed over', async () => {

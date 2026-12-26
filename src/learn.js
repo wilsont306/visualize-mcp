@@ -605,7 +605,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 - ${LIMITS.examTopics[0]} to ${LIMITS.examTopics[1]} topics, the parts they would go back to one by one, each with 2 questions or more. Mix the topics and the kinds in the order of the questions, an easier one first.
 - Ask for what has to be worked out or told apart, on new cases, not for sentences from the lesson. After a lesson, ask what they missed there again, on a new case.
 - Each question makes sense by itself, and none gives away the answer to another.
-- Work every question out before you say what is right: "because" or "solution" comes first. Exactly one option may be right. Options are alike in length and form, and each wrong one is a mistake learners make. The page mixes their order: never name one by its place or a letter.
+- Work every question out before you say what is right: "because" or "solution" comes first. Exactly one option may be right. Options are alike in length and form, and each wrong one is a mistake learners make. The page mixes their order: never name one by its place or a letter, and no "none of the above".
 - A number is typed as one plain number. One that is not whole needs a "tolerance" that takes every sound way to round it; a power of ten goes in the question ("in µM/s"), never in "unit".
 - Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br): the page shows no LaTeX.
 - Don't copy the exercises in the research's examples: change the situation, the numbers and the wording.

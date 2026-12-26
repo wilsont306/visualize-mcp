@@ -145,6 +145,24 @@ export function readExam(given, { brief } = {}) {
 // How long an option is for the student: the page shows code without its backticks.
 const seenLength = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
 
+// A text as the student sees it: no backticks, and one space for several.
+const looks = (t) => t.replace(/`([^`\n]+)`/g, '$1').replace(/\s+/g, ' ').trim();
+// The options of a test's question that name others by their place, which the page mixes: "None of the above", "Both A and B",
+// "A only". Not where the letters are names of the question's own: two blocks A and B, or most options, as with blood groups.
+const OF_ALL = /\b(?:all|none|both|neither|any|either|each) of (?:the )?above\b|^(?:all|none|both|neither) of (?:these|the (?:other )?(?:options|answers|choices))(?: (?:is|are) (?:correct|right|true))?\.?$/i;
+const LETTERS = /^(?:(?:[Bb]oth|[Ee]ither|[Nn]either|[Oo]ptions?|[Aa]nswers?) )*\(?[A-H]\)?(?:(?:, | ?& ?| (?:and|or|nor) |, and )\(?[A-H]\)?)+(?: only)?(?: are (?:correct|right|true))?\.?$|^(?:[Oo]nly|[Jj]ust) \(?[A-H]\)?\.?$|^\(?[A-H]\)? only\.?$/;
+function byPlace(q) {
+  const options = q.options.map(looks);
+  const lettered = options.filter((o) => LETTERS.test(o));
+  const names = [q.q, ...options.filter((o) => !lettered.includes(o))].join(' \n ');
+  const isName = (letter) => new RegExp(`(?<!\\p{L})${letter}(?!\\p{L})`, 'u').test(names);
+  const placed = 2 * lettered.length > options.length ? [] : lettered.filter((o) => {
+    const named = o.match(/(?<!\p{L})[A-H](?!\p{L})/gu);
+    return named.every((l) => l.charCodeAt(0) - 65 < options.length) && !named.every(isName);
+  });
+  return options.find((o) => OF_ALL.test(o) || placed.includes(o));
+}
+
 // What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
 // questions with no "because" (the reason the right answer is right), the blocks with no title, right options that can be
 // picked by their length, each "again" with the right answer of its question, and a lesson with no key points. The lesson
@@ -947,18 +965,24 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
         if (kind === 'choice' || kind === 'order') {
           question(where, q, kind);
           if (q.because === undefined) bad(`${where}.because`, 'must say why the right answer is right: it is read after the test');
+          const [field, all] = kind === 'choice' ? ['options', q.options] : ['items', q.items];
+          if (lenient || !Array.isArray(all) || !all.every((o) => typeof o === 'string')) return;
+          if (new Set(all).size === all.length && new Set(all.map(looks)).size < all.length) bad(`${where}.${field}`, 'must all look different on the page');
+          const placed = kind === 'choice' && typeof q.q === 'string' && byPlace(q);
+          if (placed) bad(`${where}.options`, `"${placed}" goes by the place of the others, and the page mixes them: say what it stands for`);
         } else problem(where, q, kind);
-        if (lenient) return;
-        if (kind === 'number') sureNumber(where, q);
-        if (kind === 'text') unseen(where, q, k);
+        if (!lenient && kind === 'number') sureNumber(where, q);
       }));
-      // Right options that stand out by their length, by more than a tenth: whoever picks the longest passes without knowing.
-      // At most half of the questions with options may be so, and the plainest of the others go.
+      // What is checked across questions leaves out those that go already.
+      const goes = (k) => problems.some((p) => p.block === i && p.item === k && p.drop !== 'wrong');
+      // Right options that stand out by their length, by more than a tenth and ten letters: whoever picks the longest passes
+      // without knowing. At most half of the questions with options may be so, and the plainest of the others go.
       const picks = lenient ? [] : asked.flatMap((q, k) => {
-        if (q?.kind !== 'choice' || !Array.isArray(q.options) || q.options.length < 2 || !q.options.every((o) => typeof o === 'string') || !q.options[q.answer]) return [];
-        return [{ k, lead: seenLength(q.options[q.answer]) / Math.max(1, ...q.options.filter((_, n) => n !== q.answer).map(seenLength)) }];
+        if (goes(k) || q?.kind !== 'choice' || !Array.isArray(q.options) || q.options.length < 2 || !q.options.every((o) => typeof o === 'string') || !q.options[q.answer]) return [];
+        const [right, next] = [looks(q.options[q.answer]).length, Math.max(1, ...q.options.filter((_, n) => n !== q.answer).map((o) => looks(o).length))];
+        return [{ k, lead: right / next, more: right - next }];
       });
-      const long = picks.filter((p) => p.lead > 1.1).sort((x, y) => y.lead - x.lead);
+      const long = picks.filter((p) => p.lead > 1.1 && p.more >= 10).sort((x, y) => y.lead - x.lead);
       if (picks.length > 2) {
         for (const { k } of long.slice(0, Math.max(0, 2 * long.length - picks.length))) {
           item(i, k, () => bad(`${at}.questions[${k}].options`, `the right one is by far the longest, as on ${long.length} of ${picks.length} questions with options: make them alike in length and form`));
@@ -970,16 +994,46 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
         if (!isNum(q.answer)) return;
         if (!Number.isInteger(q.answer) && q.tolerance === undefined) bad(`${where}.tolerance`, 'must say how far off an answer may be: this one is not a whole number');
         const worked = (Array.isArray(q.solution) ? q.solution : []).flatMap((line) => (typeof line === 'string' && line.length <= LIMITS.line ? numbersIn(line) : []));
-        if (!worked.some((n) => isNear(n, Math.abs(q.answer), isNum(q.tolerance) ? q.tolerance : 0))) bad(`${where}.solution`, `never comes to the answer, ${q.answer}: work it out again, and write it there in digits`);
+        const off = isNum(q.tolerance) ? q.tolerance : 0;
+        // A percentage may stand there as the part it is: 3/8 = 0.375 for 37.5 %.
+        const percent = /[%％]|\bper ?cent/i.test(`${q.unit ?? ''} ${q.q ?? ''}`);
+        if (!worked.some((n) => isNear(n, Math.abs(q.answer), off) || (percent && isNear(100 * n, Math.abs(q.answer), off)))) bad(`${where}.solution`, `never comes to the answer, ${q.answer}: work it out again, and write it there in digits`);
+        // What a tolerance takes must be right: none of the wrong answers it lists, and nothing more than a tenth off. Of 0 a tenth
+        // says nothing: there it is a tenth of the largest number in the working, or 0.1.
+        const within = Math.abs(q.answer) || Math.max(0, ...worked.map(Math.abs)) || 1;
+        const taken = (Array.isArray(q.wrong) ? q.wrong : []).find((w) => isNum(w?.answer) && isNear(w.answer, q.answer, off) && !isNear(w.answer, q.answer));
+        if (taken) bad(`${where}.tolerance`, `takes ${taken.answer} for right, which is given as a wrong answer`);
+        else if (off > within / 10 + 1e-9 * within) bad(`${where}.tolerance`, `is more than a tenth of ${q.answer ? 'the answer' : 'the numbers it is worked out from'}: it takes wrong answers for right`);
         if (typeof q.unit === 'string' && /^[\s×x*·]*\d/.test(q.unit)) bad(`${where}.unit`, 'must be the unit alone: a number or a power of ten in it is part of the answer');
       }
-      // A word to type that can be read somewhere else in the test.
-      function unseen(where, q, k) {
-        const shown = [[lesson.topic, 'the title'], ...asked.flatMap((o, n) => (n === k ? [] : [o?.q, o?.options, o?.items].flat().map((t) => [t, `questions[${n}]`])))].filter(([t]) => typeof t === 'string' && t.length <= LIMITS.line);
-        for (const a of Array.isArray(q.accept) ? q.accept.slice(0, 2 * LIMITS.accept) : []) {
-          if (typeof a !== 'string' || a.length > LIMITS.short || letters(a).length < 4) continue;
-          const there = shown.find(([t]) => holds(t, a));
-          if (there) return bad(`${where}.accept`, `"${a}" can be read in ${there[1]}: ask for something the test does not give away`);
+      // A word to type that can be read in the test. Where the title or the question itself has it, that question goes. Where
+      // another question has it, one of the two goes: not the last one on its topic, then the one that is in more such pairs,
+      // then the one that asks for the word.
+      if (!lenient) unseen();
+      function unseen() {
+        const pairs = []; // { k, n, a }: the answer a to question k can be read in question n
+        asked.forEach((q, k) => {
+          if (q?.kind !== 'text' || goes(k)) return;
+          const answers = (Array.isArray(q.accept) ? q.accept : []).filter((a) => typeof a === 'string' && a.length <= LIMITS.short && letters(a).length >= 4);
+          const readIn = (texts) => answers.find((a) => texts.flat().some((t) => typeof t === 'string' && t.length <= LIMITS.line && holds(t, a)));
+          for (const [text, name] of [[lesson.topic, 'the title'], [q.q, 'the question itself']]) {
+            const a = readIn([text]);
+            if (a) return item(i, k, () => bad(`${at}.questions[${k}].accept`, `"${a}" can be read in ${name}: ask for something the test does not give away`));
+          }
+          asked.forEach((o, n) => {
+            const a = n !== k && isTable(o) && readIn([o.q, o.options, o.items]);
+            if (a) pairs.push({ k, n, a });
+          });
+        });
+        for (let left; (left = pairs.filter(({ k, n }) => !goes(k) && !goes(n))).length; ) {
+          const last = (x) => !asked.some((o, n) => n !== x && !goes(n) && o?.topic === asked[x].topic);
+          const cost = (x) => [Number(last(x)), -left.filter(({ k, n }) => k === x || n === x).length, Number(!left.some(({ k }) => k === x))];
+          const [x] = [...new Set(left.flatMap(({ k, n }) => [k, n]))].sort((x, y) => cost(x).map((c, j) => c - cost(y)[j]).find(Boolean) ?? x - y);
+          const asks = left.find(({ k }) => k === x);
+          const gives = left.find(({ n }) => n === x);
+          item(i, x, () => (asks
+            ? bad(`${at}.questions[${x}].accept`, `"${asks.a}" can be read in questions[${asks.n}]: ask for something the test does not give away`)
+            : bad(`${at}.questions[${x}]`, `gives away "${gives.a}", the answer to questions[${gives.k}]`)));
         }
       }
     }
