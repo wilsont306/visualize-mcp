@@ -966,6 +966,8 @@ stands higher in the picture than the level it has.
 - Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
   true of, "The same idea, another case"; one caption line: You said "about the same". Try it on a new case.; then the
   question as on any question step. In the rail, all review cards are one "Review" row with a count.
+- A wrong guess at a program has the diff in the caption line's place, as after the guess, a line for each line, labelled "You
+  predicted" and "Python printed", then "Why did it print that?". Past 24 lines it ends in "…".
 - The caption line's other words: "You got this one right, but weren't sure. Try it on a new case.", "You skipped this. Try it on a new
   case."; with no new case, "Try it again.", "Now show you know it.", "Try it now."
 - Must not: show the earlier answer in a code chip, or add a row per review card.
@@ -986,7 +988,8 @@ stands higher in the picture than the level it has.
 - The tally counts every question once: a skipped one is ? 1 skipped, one missed or skipped at first and then right in the
   review is "3 answered right in the review", one explained there says so, and the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
-  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
+  “28”.; an arrow between the lines a program prints: You predicted “open 2 → open 1”.), then "Missed in the review." where they
+  did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.

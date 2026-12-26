@@ -250,18 +250,20 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await hint.click();
   assert.equal(await band.innerText().then((t) => t.replace(/\s+/g, ' ').trim()), 'Hint What does line 4 wait for?');
   assert.ok(await hint.isHidden());
-  await card.locator('.code-guess').fill('asked 1, answers 1, asked 0, answers 0');
+  await card.locator('.code-guess').fill('asked 1, answers 1\nasked 0, answers 0');
   await press(frame);
   await until(() => band.textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
   const said = await band.locator('p').allTextContents();
   assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why: Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3: Does anybody stand in front?', 'Line 4: It calls itself.']);
   assert.doesNotMatch(await band.textContent(), /wait for/, 'the hint has gone');
   assert.ok(!(await band.locator('mark').allTextContents()).some((t) => /^\s*,\s*$/.test(t)), 'the commas are no mistake');
-  // In the review: the program with its numbers, the reason first, and one colon after a line that ends in one.
+  // In the review: the guess and what was printed, line by line as after the guess, the program with its numbers, the reason
+  // first, and one colon after a line that ends in one. In the recap’s one line an arrow stands between the printed lines.
   await toStep(frame, -1);
   await press(frame);
   await steady(frame);
   const back = now(frame);
+  assert.deepEqual(await back.locator('.diff > span').evaluateAll((all) => all.map((e) => e.innerText)), ['You predicted', 'asked 1, answers 1\nasked 0, answers 0', 'Python printed', 'asked 1\nasked 0\nanswers 0\nanswers 1']);
   assert.deepEqual(await numbers(back), ['1', '2', '3', '4', '5', '6', '7']);
   await back.locator('textarea.reason').fill('The last copy ends first.');
   await press(frame);
@@ -274,6 +276,10 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   ]);
   assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
   await shoot(tab, frame, 'review-why-printed');
+  await back.getByRole('button', { name: 'Not yet' }).click();
+  await press(frame);
+  await steady(frame);
+  assert.match(await now(frame).locator('.btn-row[data-step="guess"]').innerText(), /You predicted “asked 1, answers 1 → asked 0, answers 0”\./);
   assert.deepEqual(seen.errors, []);
   await tab.close();
 });

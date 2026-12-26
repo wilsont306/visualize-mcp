@@ -15,7 +15,7 @@ import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
-import { codeBlock, codeShown, codeToFollow } from './codeview.js';
+import { codeBlock, codeShown, codeToFollow, diffRows } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
 import { LEAVES, claudeAddress, withSources, background, offered } from './alone.js';
@@ -2573,11 +2573,13 @@ export function start() {
     });
     const reasons = [b.because && el('p', {}, rich(b.because)), notes.length && el('ul', { className: 'reasons' }, ...notes)].filter(Boolean);
     if (!reasons.length && b.hint) reasons.push(el('p', {}, rich(b.hint)));
+    // Line by line, as after the guess: their order is what there is to explain. Of a program that prints far more, the start.
+    const [you, python] = diffRows(...[o.said, o.truth].map((text) => (text.split('\n').length > 24 ? [...text.split('\n', 24), '…'].join('\n') : text)));
     const id = `${b.id}-reason`;
     const box = el('textarea', { className: 'reason', id, rows: 2, dir: 'auto', placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
-      el('p', { className: 'was' }, `You predicted ${closed(inQuotes(o.said))} Python printed ${closed(inQuotes(o.truth))}`),
+      el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You predicted'), you, el('span', { className: 'lab' }, 'Python printed'), python),
       el('p', { className: 'q' }, 'Why did it print that?'),
       codeShown(b.code, 'Python', { numbered: true }),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
@@ -2770,11 +2772,14 @@ export function start() {
           return [`where my code ${how}`, `Your code ${how}.`];
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
-        const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
+        // What a program prints is lines in an order.
+        const said = quoted(clip(String(o.said).trim().replace(/\s*\n\s*/g, kind === 'code' ? ' → ' : ' ').replace(/\s+/g, ' '), 80));
         if (kind !== 'code') return o.right ? [`where I answered ${said}, right but unsure`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
-        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${closed(said)}`];
+        // A short one stays whole in the row.
+        const whole = (lines) => closed(lines.split(' → ').map((line) => (line.length > 16 ? line : line.replaceAll(' ', '\u00a0'))).join(' → '));
+        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${whole(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
-        return [`where my code printed ${printed}`, `Your code printed ${closed(printed)}`];
+        return [`where my code printed ${printed}`, `Your code printed ${whole(printed)}`];
       };
       const NOUN = { quiz: 'Question', practice: 'Problem' };
       // What is still to put right, each with what the student did there, for practice aimed at it.
@@ -2832,13 +2837,14 @@ export function start() {
         const owing = items().filter((item) => item.b === s.block && owed(item.key));
         const line = lineFor(s, owing);
         const [kind, word] = RESULT[lineOf(s).state];
+        const printed = owing.length > 0 && s.block.type === 'code'; // as it was printed: "open 2 → close 2" is no formula
         const left = owing.length > 0 && owing.every((item) => !item.o && !reviewed.has(item.key));
         const said = !left ? word : askedKeys.has(owing[0].key) ? capital(askedWord(owing[0].key)) : 'Skipped';
         const to = el(
           'button',
           { type: 'button', className: 'btn-row', title: owing.length ? 'Try again' : `Go to step ${s.label}` },
           el('span', { className: 'n' }, s.label),
-          el('span', { className: 'words' }, el('span', { className: 't' }, rich(s.title)), line ? el('span', { className: 'caption' }, rich(line)) : null),
+          el('span', { className: 'words' }, el('span', { className: 't' }, rich(s.title)), line ? el('span', { className: 'caption' }, printed ? line : rich(line)) : null),
           kind ? el('span', { className: `result ${kind}` }, icon(SIGN[kind]), said) : null,
         );
         to.dataset.step = s.id;
