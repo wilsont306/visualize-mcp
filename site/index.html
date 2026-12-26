@@ -25,9 +25,11 @@
 <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hero/hero.css">
+<link rel="stylesheet" href="minutes/minutes.css">
 <script src="main.js" defer></script>
 <script src="hero/hero.js" type="module"></script>
 <script src="lessons/show.js" type="module"></script>
+<script src="minutes/minutes.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -141,30 +143,105 @@
     </div>
   </section>
 
-  <!-- A lesson as learn makes it, on the same paper as the picture above. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
-  <section class="wrap taken" id="what" aria-labelledby="what-t">
-    <h2 id="what-t">Ask, and this is <span class="marked arrives">what you get</span></h2>
-    <p class="lead">This is a real lesson, made by learn. In your own chat you can also ask it questions as you go.</p>
+  <!-- A few pieces of the cell lesson, one on a screen, from its minute 0 to its minute 7. minutes/minutes.js draws the cells and answers. -->
+  <div class="minutes" id="what">
+    <div class="wrap">
+      <div class="run">
+        <i class="reader" aria-hidden="true"></i>
+        <section class="minute" aria-labelledby="m0-t">
+          <p class="at">0 <span>min</span></p>
+          <div class="asks">
+            <h2 id="m0-t">Which step has broken?</h2>
+            <p>A rare illness. The soft gaps between a child’s skull bones close late. The skin cells build collagen, a protein that skin and bone need. But far too little gets out, and collagen fills a swollen rough ER.</p>
+          </div>
+          <div class="drawn" data-case="first"></div>
+          <div class="picks row" data-picks="first" role="group" aria-labelledby="m0-t">
+            <button type="button">Building in the rough ER</button>
+            <button type="button">Leaving the rough ER</button>
+            <button type="button">Packing in the Golgi</button>
+            <button type="button">Joining the membrane</button>
+            <button type="button" data-open>I have no idea</button>
+          </div>
+        </section>
+
+        <section class="minute beside-photo" aria-labelledby="m1-t" data-units="2" data-mid="2">
+          <p class="at">1 <span>min</span></p>
+          <div>
+            <h2 id="m1-t">How long does one protein take?</h2>
+            <p class="lead-in">Cells in your pancreas, just behind the stomach, build proteins that digest your food. From building one to packing it, ready to leave the cell:</p>
+            <div class="picks" data-picks="time" role="group" aria-labelledby="m1-t">
+              <button type="button">About a second</button>
+              <button type="button">About a minute</button>
+              <button type="button">About an hour</button>
+              <button type="button">About a day</button>
+            </div>
+          </div>
+          <figure>
+            <img src="lessons/photo-pancreatic-acinar-cells-tem.webp" width="640" height="456" alt="A grey microscope picture. A big patchy oval fills the middle, fine wavy lines run around it, and round black balls lie along the right edge." loading="lazy">
+            <figcaption>A slice of real pancreas cells. The black balls are packed full of these proteins. <a href="https://commons.wikimedia.org/wiki/File:Pancreatic_acinar_cells_-_TEM.jpg" target="_blank" rel="noopener">Photo: Louisa Howard</a></figcaption>
+          </figure>
+        </section>
+
+        <section class="minute" aria-labelledby="m3-t" data-units="2" data-mid="4">
+          <p class="at">3 <span>min</span></p>
+          <div class="asks">
+            <h2 id="m3-t">Take one batch to the exit</h2>
+            <p>The yellow proteins were all built in the same three minutes. Move them along: from the rough ER, where they are built, to the membrane, the cell’s skin.</p>
+          </div>
+          <div class="way-out">
+            <div class="drawn"></div>
+            <div class="track"><input type="range" min="0" max="400" value="0" step="1" aria-label="How far the batch has come"></div>
+            <div class="stops"></div>
+            <p class="stop-says">The rough ER is building them.</p>
+          </div>
+        </section>
+
+        <section class="minute" aria-labelledby="m5-t" data-units="2" data-mid="6">
+          <p class="at">5 <span>min</span></p>
+          <div class="asks">
+            <h2 id="m5-t">Find the pile, then suspect the step after it</h2>
+            <p>In each of these cells one step has broken. The steps before it still work, so the proteins get as far as they can, and pile up right there.</p>
+          </div>
+          <ol class="broken">
+            <li><div class="drawn"></div><div class="finds"><b>Joining the membrane</b></div></li>
+            <li><div class="drawn"></div><div class="finds"><b>Which arrow has broken here?</b><p>Press it.</p></div></li>
+            <li><div class="drawn"></div><div class="finds"><b>And here?</b></div></li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="minute end" aria-labelledby="m7-t">
+        <p class="at">7 <span>min</span></p>
+        <div class="asks">
+          <h2 id="m7-t">Which step has broken?</h2>
+          <p>A rare illness. The soft gaps between a child’s skull bones close late. The skin cells build collagen, a protein that skin and bone need. But far too little gets out, and collagen fills a swollen rough ER.</p>
+        </div>
+        <div class="drawn" data-case="last"></div>
+        <p class="before" hidden><span class="then-said">at minute 0: no idea</span></p>
+        <div class="picks row" data-picks="last" role="group" aria-labelledby="m7-t">
+          <button type="button">Building in the rough ER</button>
+          <button type="button">Leaving the rough ER</button>
+          <button type="button">Packing in the Golgi</button>
+          <button type="button">Joining the membrane</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- The whole lessons, each with its own last question. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
+  <section class="wrap taken" id="lessons" aria-labelledby="lessons-t">
+    <div class="asks">
+      <h2 id="lessons-t">The last question of five lessons</h2>
+      <p>The first is the one above. Each lesson starts at its own minute 0.</p>
+    </div>
     <div class="beside">
-      <div class="story arrives">
-        <div>
-          <h3>You ask</h3>
-          <p class="bubble" data-fact="ask">Teach me how a cell sends out a protein</p>
-        </div>
-        <div>
-          <h3>It reads</h3>
-          <p><b><span data-fact="sources">20</span> sources from <span data-fact="sites">7</span> sites</b> for this one. It needs at least 3 from 2 sites, or it makes no lesson.</p>
-          <ul class="read" data-fact="read" aria-label="Some of them">
-            <li><i class="leaf"></i><a href="https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins" title="OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins" target="_blank" rel="noopener">OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins</a></li>
-            <li><i class="leaf"></i><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2107305/" title="Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I" target="_blank" rel="noopener">Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I</a></li>
-            <li><i class="leaf"></i><a href="https://pubmed.ncbi.nlm.nih.gov/3621306/" title="Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro" target="_blank" rel="noopener">Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro</a></li>
-            <li>and <span data-fact="more">17</span> more</li>
-          </ul>
-        </div>
-        <div>
-          <h3>You try</h3>
-          <p>You guess, try, and get told why. What you missed comes back at the end.</p>
-          <svg class="back" viewBox="0 0 270 74" aria-hidden="true"><path d="M10 48H252"/><path class="arc" pathLength="1" d="M74 38C92 2 222 2 243 33"/><path class="arc-end" d="M237 30.500L243.500 35L246 27"/><g class="dots"><circle cx="10" cy="48" r="6"/><circle cx="42" cy="48" r="6"/><circle class="missed" cx="74" cy="48" r="6"/><circle cx="106" cy="48" r="6"/><circle cx="138" cy="48" r="6"/><circle cx="170" cy="48" r="6"/><circle cx="202" cy="48" r="6"/><circle class="again" cx="248" cy="48" r="10"/></g><path class="tick" pathLength="1" d="M243.500 48.500L247 52L253 44.500"/><text x="74" y="71">missed</text><text x="248" y="71">again</text></svg>
+      <div class="story">
+        <div class="ends" role="group" aria-label="Pick a lesson">
+          <button type="button" data-lesson="biology"><b>Biology</b><span>Far too little collagen gets out of a cell. Which step has broken?</span></button>
+          <button type="button" data-lesson="cs"><b>Computer science</b><span>500 songs, shuffled. You put them in order by merging. How many rounds does it take?</span></button>
+          <button type="button" data-lesson="chemistry"><b>Chemistry</b><span>C₄H₉Br can be put together in different ways. At which does SN2 go fastest?</span></button>
+          <button type="button" data-lesson="maths"><b>Maths</b><span>You read a bus’s speed every 10 seconds: 0, 6, 10, 7, 0. How far has it gone?</span></button>
+          <button type="button" data-lesson="physics"><b>Physics</b><span>The battery is turned round, and the magnets trade places. Which way does the motor turn?</span></button>
         </div>
         <div class="go">
           <a class="btn" href="lessons/cell.html#go" data-start>Start the lesson</a>
@@ -172,15 +249,12 @@
           <noscript><p class="fine">It needs scripts, and they are off in your browser.</p></noscript>
         </div>
         <div class="own" hidden>
-          <p>“Ask” and “More practice” in the lesson are for your own chat.</p>
-          <a class="btn" href="#install">Get learn</a>
           <a class="other" href="lessons/cell.html" target="_blank" rel="noopener" data-alone>Open it on a page of its own</a>
         </div>
       </div>
       <div class="lesson" data-lesson>
         <a class="first" href="lessons/cell.html#go" tabindex="-1" data-start data-now="start"><picture><source media="(max-width: 700px)" srcset="lessons/cell-phone.webp" width="720" height="1240"><img src="lessons/cell.webp" width="1312" height="1264" alt="The first step of the lesson “What is going on inside a cell?”" loading="lazy"></picture><span class="cue"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/></svg><span>Start the lesson</span></span></a>
       </div>
-      <div class="which" role="group" aria-label="Pick a lesson" hidden></div>
     </div>
   </section>
 
@@ -330,15 +404,6 @@
         <summary>What does it cost?<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
         <p>Nothing. It’s open source under the MIT licence. You use the chat app you already have.</p>
       </details>
-    </div>
-  </section>
-
-  <section class="wrap part last" aria-labelledby="last-t">
-    <h2 id="last-t">What will you <span class="marked arrives">learn first?</span></h2>
-    <div class="ways">
-      <a class="btn on-computer" href="https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>Download for Claude Desktop</a>
-      <a class="btn on-phone" href="#install-web"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add it to Claude</a>
-      <a class="btn quiet" href="#install">Other apps</a>
     </div>
   </section>
   </div>

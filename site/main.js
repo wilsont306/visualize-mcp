@@ -159,9 +159,9 @@ topic.addEventListener('keydown', (e) => { if (e.key === 'Enter') one('.copy', l
 say();
 
 // ---------- The lines of the sheet ----------
-// They run on from the first screen, whose height goes by the window. The lesson's part starts on one, so its words stand on them.
+// They run on from the first screen, whose height goes by the window. The minutes start on one, so their words stand on them.
 
-const LINE = 28, taken = one('.taken');
+const LINE = 28, taken = one('.minutes');
 new ResizeObserver(([{ target }]) => taken.style.setProperty('--to-line', `${(LINE - target.getBoundingClientRect().height % LINE) % LINE}px`)).observe(one('.hero-first'));
 
 // ---------- What comes in once, when it is reached ----------

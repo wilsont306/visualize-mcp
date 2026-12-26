@@ -1,7 +1,7 @@
 // The lessons on the home page: which one the page speaks of, its opening as a picture, and the lesson itself in a frame once someone starts it.
 import LESSONS from './lessons.js';
 
-const part = document.querySelector('.taken'), box = part.querySelector('[data-lesson]'), first = box.querySelector('.first'), bar = document.querySelector('.top');
+const part = document.querySelector('.taken'), box = part.querySelector('.lesson'), first = box.querySelector('.first'), bar = document.querySelector('.top');
 const fact = (name) => part.querySelector(`[data-fact=${name}]`), starts = [...part.querySelectorAll('[data-start]')], alone = part.querySelector('[data-alone]');
 const phone = matchMedia('(max-width: 700px)'), LINE = 28, TALL = 28 * LINE + 1; // the frame reaches from line to line of the sheet (style.css)
 const frames = {}; let shown; // the lessons that were started, by subject: each frame has `runs`, and how `tall` it is to be
@@ -12,13 +12,7 @@ function tell(subject) {
   if (subject === shown) return;
   if (frames[shown] && !frames[shown].runs) drop(shown); // one that is still on its way is given up
   const lesson = LESSONS[subject]; shown = subject; cue('start');
-  for (const name of ['ask', 'sources', 'sites', 'steps', 'minutes', 'size']) fact(name).textContent = lesson[name];
-  fact('more').textContent = lesson.sources - lesson.read.length;
-  for (const [i, link] of fact('read').querySelectorAll('a').entries()) {
-    const source = lesson.read[i]; link.parentElement.hidden = !source;
-    if (source) Object.assign(link, { href: source.url, title: source.title, textContent: source.title });
-  }
-  for (const name of ['ask', 'read']) fact(name).replaceWith(fact(name).cloneNode(true)); // new ones, so they come in as the first did
+  for (const name of ['steps', 'minutes', 'size']) fact(name).textContent = lesson[name];
   const [source, image] = first.querySelector('picture').children; source.srcset = lesson.small; image.src = lesson.picture; image.alt = `The first step of the lesson “${lesson.title}”`;
   for (const link of starts) link.href = `${lesson.page}#go`;
   alone.href = lesson.page;
@@ -99,10 +93,6 @@ function follow(frame) {
 for (const link of starts) link.addEventListener('click', start);
 
 /* ---- All of them: a row of its own, and the first screen's row brings this one along ---- */
-const which = part.querySelector('.which'), tabs = [...document.querySelectorAll('.subjects [data-subject]')].filter((tab) => LESSONS[tab.dataset.subject]);
-which.append(...tabs.map((tab) => {
-  const { subject } = tab.dataset, mine = element('button', { type: 'button' }, tab.textContent); mine.dataset.lesson = subject;
-  for (const one of [mine, tab]) one.addEventListener('click', () => stays(one, () => tell(subject))); // the lesson before can be much higher than the picture of the next
-  return mine;
-}));
-which.hidden = false; tell('biology');
+const which = part.querySelector('.ends'), tabs = [...document.querySelectorAll('.subjects [data-subject]')];
+for (const one of [...which.children, ...tabs]) one.addEventListener('click', () => stays(one, () => tell(one.dataset.lesson ?? one.dataset.subject))); // the lesson before can be much higher than the picture of the next
+tell('biology');
