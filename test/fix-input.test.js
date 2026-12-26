@@ -166,6 +166,9 @@ test('an accepted answer in a few words that say nothing more is right', () => {
     ['Is the 2-azidohexane R or S?', ['S', '(S)'], ['R', '(R)'], 'it is S|S configuration|the S enantiomer|(S) configuration|It’s S'],
     ['What does it return for [1, 4] and [2]?', ['[1, 2, 4]'], ['[1, 2]'], 'the list [1, 2, 4]|it returns [1, 2, 4]|It returns the list [1, 2, 4]'],
     ['What does this print?', ['6.0'], ['6'], 'It prints 6.0|prints 6.0|the output is 6.0'],
+    ['Which type of bond holds the ions?', ['ionic'], ['covalent'], 'ionic bond|an ionic bond|ionic bonds|It is an ionic bond|the bond is ionic'],
+    ['What kinds of bonds hold them?', ['ionic'], ['covalent'], 'ionic bonds|ionic bond'],
+    ['Which acid is it?', ['acetic acid'], [], 'the acid is acetic acid|acid is acetic acid|The acid is: acetic acid.'],
     ['On which side is the heart?', ['left'], ['right'], 'left side|the left side'],
   ]) for (const t of typed.split('|')) assert.ok(isAccepted(t, { q, accept, wrong: wrong.map((answer) => ({ answer })) }), t);
 });
@@ -177,6 +180,8 @@ test('words round an accepted answer that say anything more leave it wrong', () 
     ['Name the main product.', ['cyclohexene', 'C6H10'], ['cyclohexanol'], 'cyclohexane|C6H12 (cyclohexene)|cyclohexene (by E2)|cyclohexene (C6H12)|it is cyclohexane'],
     ['What does this print?', ['6.0'], ['6'], '6|it prints 6|6.0 (a float)|the string 6.0|the list 6.0|prints not 6.0'],
     ['Is it R or S?', ['S'], ['R'], 'it is R|R configuration|S (R)|R (S)|it is R or S|R S|not S configuration'],
+    ['Which type of bond holds the ions?', ['ionic'], ['covalent'], 'non-ionic|non-ionic bond|polar ionic bond|ionic covalent|ionic covalent bond|covalent bond|not an ionic bond|the bond is not ionic|ionic or covalent bond|ionic type'],
+    ['Which acid is it?', ['acetic acid'], [], 'the acid is formic acid|the acid is not acetic acid|the base is acetic acid'],
     ['Which root is it?', ['2'], [], 'root 2'],
     ['What is short for it is?', ["it's"], ['it is'], 'it is|it'],
     ['Which phrase says it is cold in the text?', ['cold'], [], 'it is cold'],
