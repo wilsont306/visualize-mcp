@@ -109,7 +109,7 @@ test('a number in words is read where that is all there is, or with what is aske
   const q = { question: 'How many comparisons does it take?' };
   const reads = { four: 4, 'Forty-two.': 42, 'forty two': 42, nineteen: 19, 'a hundred': 100, 'two hundred and ten': 210, 'one hundred twenty': 120, 'five comparisons': 5, 'ten kg': 10, 'two million': 2e6, 'four and a half': 4.5 };
   for (const [typed, n] of Object.entries(reads)) assert.equal(readNumber(typed, q), n, typed);
-  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'minus five', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
+  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
     assert.ok(Number.isNaN(readNumber(typed, q)), typed);
 });
 
@@ -275,4 +275,28 @@ test('code that stops on a curly quote, or another character Python cannot read,
   const space = plainError(tb(3, 'SyntaxError: invalid non-printable character U+00A0'));
   assert.equal(space.line, 3);
   assert.match(space.text, /hidden character/);
+});
+
+test('where a charge or an oxidation number is asked for, a sign after the number is its sign; elsewhere it is not', () => {
+  const ask = ['What is the charge of one sulfate ion, in units of the charge of a proton? Type it with its sign.', 'Which charge does it have?', 'What is the oxidation number of S in H₂S?', 'Give the oxidation state of iron.', 'What’s the overall charge?'];
+  for (const question of ask) for (const [typed, n] of [['2-', -2], ['2−', -2], ['2 -', -2], ['2⁻', -2], ['²⁻', -2], ['2+', 2], ['3+', 3], ['-2', -2], ['2', 2]]) assert.equal(readNumber(typed, { question }), n, `${question} ${typed}`);
+  for (const question of ['How many are left?', 'What is the mass of an ion with a charge of 2−?', 'How many electrons give it that charge?', 'What is the charge for 2 nights?', 'What is the charge density?', '']) {
+    assert.equal(readNumber('2-', { question }), 2, question);
+    assert.ok(Number.isNaN(readNumber('2+', { question })), question);
+  }
+  for (const typed of ['2-3', '-2-', 'minus 2-']) assert.ok(Number.isNaN(readNumber(typed, { question: ask[0] })) || readNumber(typed, { question: ask[0] }) === -2, typed);
+});
+
+test('minus and negative before a number are its sign, in digits or in words, with a unit or none', () => {
+  for (const [typed, n] of [['minus 2', -2], ['Minus two', -2], ['negative 2', -2], ['negative forty-two.', -42], ['minus 2.5', -2.5], ['minus 3/4', -0.75], ['minus a hundred', -100]]) assert.equal(readNumber(typed), n, typed);
+  assert.equal(readNumber('minus 5 kJ', { unit: 'kJ' }), -5);
+  assert.equal(readNumber('minus five degrees', { unit: '°C' }), -5);
+  for (const typed of ['5 minus 2', 'five minus two', '2 below zero', 'minus zero', 'minus', 'minus -2', 'minus 5 minus 2', 'minus 2 or 3', 'negative feedback 2', 'two minus']) assert.ok(Number.isNaN(readNumber(typed)), typed);
+  assert.ok(Number.isNaN(readNumber('minus 5 kg', { unit: 'kJ' })));
+});
+
+test('small digits and signs of a name are its plain ones, but a power is none', () => {
+  for (const [typed, a] of [['NADPH₂', 'NADPH2'], ['NADPH + H⁺', 'NADPH + H+'], ['Ca²⁺', 'Ca2+'], ['SO₄²⁻', 'SO42-'], ['NH₄⁺', 'NH4+'], ['Ca₃(PO₄)₂', 'Ca3(PO4)2'], ['x₁', 'x1'], ['5 cm²', '5 cm2'], ['x²', 'x^2']]) assert.ok(isAccepted(typed, { accept: [a] }), typed);
+  for (const [typed, a] of [['x²', 'x2'], ['x²', '2'], ['x²', 'x'], ['10²', '102'], ['10₂', '102'], ['x⁻¹', 'x-1'], ['NADPH₂', 'NADPH'], ['NADP⁺', 'NADP'], ['H⁻', 'H+'], ['log₂8', 'log28'], ['O²', 'O2']]) assert.ok(!isAccepted(typed, { accept: [a] }), `${typed} ${a}`);
+  assert.ok(!isAccepted('CO₂', { accept: ['CO2'], wrong: [{ answer: 'CO₂' }] }), 'not where the lesson names it as wrong');
 });

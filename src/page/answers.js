@@ -325,8 +325,14 @@ const TYPED = [
 ];
 const SMALL = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋'].map((c, k) => [c, '0123456789+-'[k]]));
 const spelled = (t) => t.replace(/(\d)?([¼-¾⅐-⅞])/gu, (_, n, part) => `${n ? `${n} ` : ''}${part.normalize('NFKC').replace('⁄', '/')}`);
+// And the other way round, "NADPH₂" for "NADPH2", "H⁺" for "H+" and "cm²" for "cm2", where the small signs are a name's. x² is not
+// x2, nor 10² or 10₂ 102.
+const SMALL_IN_NAME = /(?<=[\p{L})\]])([₀-₉]*)([⁰¹²³⁴-⁹]*[⁺⁻]|[₊₋])?(?![\p{Nd}₀-₉⁰¹²³⁴-⁹])|(?<=(?<!\p{L})(?:[kcdmμn]?m|s))[²³](?![\p{Nd}⁰¹²³⁴-⁹⁺⁻])/gu;
+const asKeyed = (s) => s.replace(SMALL_IN_NAME, (all) => [...all].map((c) => SMALL[c] ?? UP[c]).join(''));
 export function sameTyped(typed, accepted) {
   if (sameText(typed, accepted)) return true;
+  const keyed = asKeyed(String(typed));
+  if (keyed !== String(typed) && sameText(keyed, accepted)) return true;
   let [t, a] = [typed, accepted].map(String);
   if (!/[^\0-\x7f]/.test(t + a)) return false;
   // Where digits are all there is to it, a lesson may ask for those of that script.
@@ -495,12 +501,25 @@ const isOwn = (letter, unit, question) => (letter === 'K' && KELVIN.test(`${unit
 // The words after a number that are a part of it: "3 halves", "3 and a quarter". Not where they are what it is asked in.
 const PART = /^(?:and an?|an? (?:half|third|quarter)|squared|cubed|to the|(?:mi(?:cro|lli)|nano|pico|centi|mega|giga|tera)|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
 const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.match(PART)[0], unit, question);
+// "Minus 2", "minus two" and "negative 2" are -2. Not with another sign there, nor "minus zero", which is no answer.
+const BELOW = /^\s*(?:minus|negative)\s+(?![-−–+]|zero(?!\p{L}))(.*[^\s\-−–+⁻⁺].*?(?<![-−–+⁻⁺]\s*))$/isu;
+// A charge is written with its sign behind: "2-" is -2 and "3+" is 3. Only where the question's own words ask for a charge or an
+// oxidation number: elsewhere a dash after a number is no minus.
+const ASKS_CHARGE = /\b(?:(?:what|which)(?:['’]s| is| are| would be| will be)?|give|state|find|type|write|enter|calculate|determine|work out) (?:(?!(?:of|in|on|with|for|by|per|to|at|from|and|or|has|have|does|do|when|if|that)\b)[\p{L}'’-]+ ){0,4}?(?:charges?(?![- ]?(?:to|density|for)\b)|oxidation (?:number|state)s?)(?!\p{L})/iu;
+const CHARGE = /^\s*(\d+|[⁰¹²³⁴-⁹]+)\s?([-−–⁻+⁺])[\s.,;!]*$/u;
+function chargeFirst(t, question) {
+  const [, n, sign] = t.match(CHARGE) ?? [];
+  return n && ASKS_CHARGE.test(question) ? `${/[+⁺]/.test(sign) ? '' : '-'}${n.replace(/\D/g, (c) => UP[c])}` : t;
+}
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
 // to take the first number there would mark an answer nobody gave. "3 million" is read as written out. Words that are no
 // unit the page knows change nothing ("20 comparisons"), but those that make it another number do ("3 halves"), and so does a
 // sign or a lone letter: "5x" is not 5, and "5k" neither.
 export function readNumber(text, { unit = '', question = '' } = {}) {
+  const below = String(text).match(BELOW)?.[1];
+  if (below) return -readNumber(below, { unit, question });
+  text = chargeFirst(String(text), question);
   const typed = inFull(divided(inDigits(asked(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), question), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
