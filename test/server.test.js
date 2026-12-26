@@ -464,7 +464,7 @@ test('one refusal names every problem, those the schema sees and those it does n
   const note = await call('teach', { research, lesson: { topic: 'Sorting', goal: 'Say what sorting is.', blocks: [{ type: 'note', id: 'n', title: 'In order', text: 'Small ones first.', sources: [1] }] } });
   assert.equal(note.refused, false, note.text);
   assert.doesNotMatch(note.text, /straight to the questions|how sure the student is/);
-  assert.match((await call('teach', { research, lesson })).text, /straight to the questions/);
+  assert.match((await call('teach', { research, lesson })).text, /straight to the questions.*asks again what they missed, skipped or were not sure of, then a recap/);
   assert.match((await call('save_research', { ...brief, minutes: 1 })).text, /about 4 minutes, the shortest a lesson can be/);
   await model.close();
 });

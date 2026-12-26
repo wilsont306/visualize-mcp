@@ -595,7 +595,7 @@ test('a pick and Enter check as Think so; the three choices work by mouse, by to
         assert.equal(await card.locator('.sure').count(), 0, 'not asked before there is an answer');
         await act(host);
         const told = await until(() => seen.context.find((text) => text.includes(`"question":${k + 1}`)), Boolean, `question ${k + 1} to be told`);
-        assert.match(told, new RegExp(`"sure":"${value}"`), `${way}, ${value}`);
+        assert.match(told, new RegExp(`"sure":"${{ guess: 'not sure', think: 'think so', sure: 'sure' }[value]}"`), `${way}, ${value}`);
         assert.equal(await card.locator('.band-h').innerText(), HEADS[value]);
         if (value === 'guess') await beside(frame, 'Skip').click();
         await press(frame); // Next question
@@ -753,7 +753,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
 });
 
 // ---- The review card ----------------------------------------------------------------------------------------------------------
-test('a review card says in one line what the student said, in quotes, then asks as any question does', { timeout: 60000 }, async () => {
+test('a review card says in small print where they were asked and what they said, in quotes, then asks as any question does', { timeout: 60000 }, async () => {
   for (const [theme, width] of [['dark', 717], ['light', 390]]) {
     await lessonIn({ theme, width }, async ({ tab, frame, seen }) => {
       const card = now(frame);
@@ -771,14 +771,15 @@ test('a review card says in one line what the student said, in quotes, then asks
         const { off, ...is } = await frame.evaluate(drawn, { phone: width < 600, least: width < 600 ? 44 : 36 });
         assert.deepEqual([is.rows, is.comments, off], [rows, [], []]);
         const was = card.locator('.was');
-        const small = await was.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.childElementCount, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]);
-        assert.deepEqual(small, ['14px', true, 0, 1], 'a caption of one line, with no code in it');
+        const [lines, ...small] = await was.evaluate((e) => [Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.querySelectorAll('code').length]);
+        assert.deepEqual(small, ['14px', true, 0], 'a caption with no code in it');
+        assert.ok(lines <= (width < 600 ? 3 : 2), `of ${lines} lines`);
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
       };
-      // Over a new case, the step's number and no name of the first case.
-      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 · Predict 3 The same idea, another case', 'You said “8”. Try it on a new case.']);
+      // Over a new case, the step's number; the name of the first case is with what they said there.
+      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 · Predict 3 The same idea, another case', 'In “Sorted input: how many comparisons?” you said “8”. Try it on a new case.']);
       await goTo(frame, 'practice-0-review');
-      assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'You said “14”. Try it on a new case.']);
+      assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'In “Count the cost of a sorted list” (problem 1) you said “14”. Try it on a new case.']);
     });
   }
 });

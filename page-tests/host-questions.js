@@ -404,7 +404,7 @@ test('the review asks an order and a drawing’s parts on their new case, and sh
   await until(() => card.innerText(), (t) => /Review 1 of 4/.test(t), 'the review');
   assert.equal((await names(card)).pivot, '?', 'its drawing, with the name open again');
   await beside(card, 'Skip').click();
-  assert.match(await card.innerText(), /You skipped this\. Try it on a new case\.[\s\S]*Now a jar lid with a spoon\./);
+  assert.match(await card.innerText(), /You skipped “[^”]+” \(question 2\)\. Try it on a new case\.[\s\S]*Now a jar lid with a spoon\./);
   assert.equal(await card.locator('.order-list > li').count(), 3);
   await beside(card, 'Skip').click();
   assert.match(await card.innerText(), /And on a crane\?/);
