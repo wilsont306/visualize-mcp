@@ -2796,7 +2796,7 @@ export function start() {
         // Drawn again only when what they show changes, so a press on one of them is not lost. From a row that goes, the
         // keyboard goes on to the main button.
         const held = look.contains(document.activeElement);
-        fill(look, [...rows('Go over these', again.map(([s]) => s)), ...rows('Not tried yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
+        fill(look, [...rows('Go over these', again.map(([s]) => s)), ...rows('Not done yet', [...untried.filter(check), ...untried.filter((s) => !check(s))])]);
 
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;

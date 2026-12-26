@@ -73,7 +73,7 @@ test('walking on by the steps down the side and answering nothing leaves every c
       // The checks are listed as not tried yet, the first three with a way back to each.
       const checks = lesson.blocks.map((b, k) => [b, k + 1]).filter(([b]) => ACTS.has(b.type));
       const first = checks.slice(0, 3).map(([b, n]) => `${n}. ${b.title}`);
-      assert.deepEqual(lists, { 'Not tried yet': checks.length > 3 ? [...first, `and ${checks.length - 3} more`] : first });
+      assert.deepEqual(lists, { 'Not done yet': checks.length > 3 ? [...first, `and ${checks.length - 3} more`] : first });
       assert.deepEqual(await now(frame).locator('.look-again .btn-row').evaluateAll((rows) => rows.map((r) => r.title)), checks.slice(0, 3).map(([, n]) => `Go to step ${n}`));
       // What was left can still be answered: the primary goes to the first check with a question open.
       assert.equal(await label(frame), `Answer the ${items(lesson)} you left`);
@@ -209,7 +209,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
       tally: '1 correct 1 not quite 2 not tried',
       lists: {
         'Go over these': [`${name(quiz.id)} | You said “${q.options[wrong]}”. | Not quite`],
-        'Not tried yet': [name(lesson.blocks[1].id), `${name(practice.id)} | 1 of 2 tried · 1 right first time`, name(lesson.blocks[0].id), 'and 1 more'],
+        'Not done yet': [name(lesson.blocks[1].id), `${name(practice.id)} | 1 of 2 tried · 1 right first time`, name(lesson.blocks[0].id), 'and 1 more'],
       },
       main: 'Review the 1',
     });

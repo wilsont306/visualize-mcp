@@ -921,7 +921,7 @@ stands higher in the picture than the level it has.
 
 - Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal as a question (`--ds-text-2`); a
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
-  marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not tried yet": ruled rows (number, name, what you
+  marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not done yet": ruled rows (number, name, what you
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
   "Answer the 1 you left", or "Practise more").
 - 16px between the parts. From 600px the two folds share a line.
@@ -934,7 +934,7 @@ stands higher in the picture than the level it has.
 - The tally counts every question once: a skipped one is ? 1 skipped, one missed or skipped at first and then right in the
   review is "3 answered right in the review", one explained there says so, and the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
-  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not tried
+  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.

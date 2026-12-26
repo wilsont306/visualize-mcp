@@ -331,7 +331,7 @@ test('Go over these gives a fresh try at what is still to put right, a skipped r
 
     // The quiz is still to put right: its row tries it again. What was not tried is a step to go to.
     const untried = ['run', 'idea', 'vs'].map((id) => named('quicksort', id));
-    assert.deepEqual((await recapOf(frame)).lists, { 'Go over these': [`${named('quicksort', 'check')} | You said “${q.options[q.answer === 0 ? 1 : 0]}”. | Not quite`], 'Not tried yet': untried });
+    assert.deepEqual((await recapOf(frame)).lists, { 'Go over these': [`${named('quicksort', 'check')} | You said “${q.options[q.answer === 0 ? 1 : 0]}”. | Not quite`], 'Not done yet': untried });
     assert.deepEqual(await now(frame).locator('.look-again .btn-row').evaluateAll((rows) => rows.map((r) => r.title)), ['Try again', 'Go to step 2', 'Go to step 1', 'Go to step 4']);
     assert.equal(await tally(frame), '2 correct 1 not quite 1 not tried');
     await shoot(tab, frame, 'walk-page');
@@ -349,7 +349,7 @@ test('Go over these gives a fresh try at what is still to put right, a skipped r
 
     // Put right: the recap and the marks follow, as after any review.
     assert.equal(await tally(frame), '2 correct 1 answered right in the review 1 not tried');
-    assert.deepEqual((await recapOf(frame)).lists, { 'Not tried yet': untried });
+    assert.deepEqual((await recapOf(frame)).lists, { 'Not done yet': untried });
     assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc right');
     assert.deepEqual(errors(seen), []);
   } finally {

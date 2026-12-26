@@ -673,7 +673,7 @@ test('the recap tells results apart by a sign and a word, not by colour alone: r
     const { title } = quiz;
     assert.deepEqual(await toRecap(), {
       tally: '1 correct 1 not quite 1 not sure 1 skipped 4 not tried',
-      lists: { 'Go over these': [`1. ${title} | Questions 2, 3 and 4 | Not quite`], 'Not tried yet': [`2. ${blocks[1].title}`] },
+      lists: { 'Go over these': [`1. ${title} | Questions 2, 3 and 4 | Not quite`], 'Not done yet': [`2. ${blocks[1].title}`] },
       main: 'Review the 3',
     });
     // Each count's sign, as it is drawn: its strokes, or the empty ring.
