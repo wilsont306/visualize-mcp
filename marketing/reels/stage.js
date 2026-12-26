@@ -1,7 +1,8 @@
 // The stage for the reels. Everything on screen is a function of the time, so a frame can be drawn on its own:
 // window.seek(frame) draws it. The words, voices and timing come from build/<reel>.json (voice.py).
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mat, mesh as solidMesh, box, ball, pill, group, student } from './cast.js';
+import { logo, word, lens, drawFx, hits, logoSvg } from './effects.js';
 import { trace } from '/src/engines/algorithms.js';
 
 const $ = (s) => document.querySelector(s);
@@ -36,17 +37,9 @@ const rim = new THREE.DirectionalLight(0x9ad8ff, 0.9);
 rim.position.set(5, 4, -5);
 scene.add(hemi, sun, rim);
 
-const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, ...o });
-const mesh = (geo, m, x = 0, y = 0, z = 0, parent = scene) => {
-  const o = new THREE.Mesh(geo, typeof m === 'object' ? m : mat(m));
-  o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o;
-};
-const box = (w, h, d, r = 0.1) => new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
-const ball = (r, n = 24) => new THREE.SphereGeometry(r, n, n);
-const pill = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
-const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const mesh = (geo, m, x, y, z, parent = scene) => solidMesh(geo, m, x, y, z, parent);
 
-// ---------- faces, shared by both characters
+// ---------- the book and its face
 function face(parent, { gap, y, z, size, mouthY, brow }) {
   const ink = mat(0x14201f, { roughness: 0.4 });
   const eyes = [-1, 1].map((s) => {
@@ -76,36 +69,6 @@ function face(parent, { gap, y, z, size, mouthY, brow }) {
   };
 }
 
-function student() {
-  const g = group(scene, -0.95), lean = group(g), S = { g, lean };
-  const skin = mat(0xffdcbc), hood = mat(0xf0563f), pants = mat(0x2b3a55), hair = mat(0x1b1a20, { roughness: 0.5 }), white = mat(0xfff6e6);
-  S.legs = [-1, 1].map((s) => { const l = group(lean, s * 0.21, 0.62); mesh(pill(0.15, 0.36), pants, 0, -0.24, 0, l); mesh(box(0.3, 0.19, 0.46, 0.09), white, 0, -0.52, 0.07, l); return l; });
-  S.body = group(lean, 0, 0.6);
-  mesh(box(0.92, 0.95, 0.62, 0.26), hood, 0, 0.45, 0, S.body);
-  mesh(box(0.5, 0.26, 0.1, 0.05), mat(0xd8452f), 0, 0.26, 0.3, S.body);
-  for (const s of [-1, 1]) mesh(pill(0.022, 0.2), white, s * 0.11, 0.66, 0.33, S.body);
-  mesh(new THREE.TorusGeometry(0.31, 0.11, 10, 24), hood, 0, 0.92, 0, S.body).rotation.x = Math.PI / 2;
-  S.arms = [-1, 1].map((s) => { const a = group(S.body, s * 0.47, 0.74); mesh(pill(0.13, 0.44), hood, 0, -0.27, 0, a); mesh(ball(0.14), skin, 0, -0.62, 0, a); return a; });
-  S.head = group(S.body, 0, 0.98);
-  mesh(box(1.12, 1.0, 0.96, 0.4), skin, 0, 0.48, 0, S.head);
-  for (const s of [-1, 1]) mesh(ball(0.13), skin, s * 0.57, 0.42, 0, S.head);
-  mesh(ball(0.07), mat(0xf2bd98), 0, 0.36, 0.5, S.head);
-  S.hair = group(S.head);
-  const cap = mesh(ball(0.6, 32), hair, 0, 0.72, -0.07, S.hair); cap.scale.set(1.05, 0.72, 0.94);
-  mesh(box(1.14, 0.62, 0.5, 0.22), hair, 0, 0.62, -0.28, S.hair);
-  // A straight fringe: flat, tapered locks that lie against the head. [angle round the head, length, width, tilt]
-  [[-1.3, .62, .3, .05], [-1.02, .5, .28, .1], [-.74, .42, .28, .2], [-.46, .4, .28, .28], [-.18, .37, .28, .34], [.1, .36, .28, .36], [.36, .38, .28, -.3], [.62, .42, .28, -.24], [.9, .48, .28, -.12], [1.25, .62, .3, -.05]].forEach(([a, l, w, tilt]) => {
-    const lock = new THREE.Group(); lock.position.set(0, 1.06, -0.06); lock.rotation.y = a; S.hair.add(lock);
-    const m = mesh(ball(0.5, 24), hair, 0, -l * 0.36, 0.47, lock); m.scale.set(w, l, 0.16); m.rotation.set(-0.42, 0, tilt);
-  });
-  S.face = face(S.head, { gap: 0.23, y: 0.52, z: 0.47, size: 0.15, mouthY: 0.17, brow: hair });
-  S.helmet = group(S.head, 0, 0.62);
-  const shell = mesh(new THREE.SphereGeometry(0.72, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffcf3f, { side: THREE.DoubleSide, roughness: 0.35 }), 0, 0.1, -0.04, S.helmet); shell.scale.set(1, 0.95, 0.95);
-  mesh(new THREE.TorusGeometry(0.71, 0.05, 8, 30), mat(0x14201f), 0, 0.1, -0.04, S.helmet).rotation.x = Math.PI / 2;
-  S.helmet.visible = false;
-  return S;
-}
-
 function book() {
   const g = group(scene, 1.0), lean = group(g), S = { g, lean };
   const teal = mat(0x0d9488), dark = mat(0x0a6f67), paper = mat(0xfff3d9);
@@ -125,7 +88,7 @@ function book() {
   S.arms = [-1, 1].map((s) => { const a = group(S.body, s * 0.7, 0.72); mesh(pill(0.075, 0.36), dark, 0, -0.2, 0, a); mesh(ball(0.12), dark, 0, -0.46, 0, a); return a; });
   return S;
 }
-const sam = student(), bot = book();
+const sam = student(scene, reel.student), bot = book(); // `sam` is the student, whoever plays the part
 
 // ---------- moods, looks and arms, as numbers that can be mixed
 const MOOD = {
@@ -147,10 +110,17 @@ const SHOTS = {
   wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.45, 0, 8.2, -0.2, 984], bot2: [0.8, 2.6, 0, 9.2, 0.3, 984],
   botx: [0.95, 2.05, 0, 6.6, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
-  race: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
+  title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
 };
 
 // ---------- worlds
+const FX = lines.flatMap((l) => (l.fx ?? []).map(([n, at, x, y]) => [n, at, x, y, n === 'what' ? (l.cut ? l.start + l.cut[1] : l.end) : 1e9])), shoot = lens(renderer), pen = $('#fx').getContext('2d');
+const wordAt = (l, w) => l.words.find((x) => x.w.toLowerCase().startsWith(w)).s;
+const glow = (color, k = 1) => mat(color, { emissive: color, emissiveIntensity: k });
+// Pieces that fly apart from where they stand, some of them at the camera.
+const fling = (m, i, a, { up = 5, wide = 5, near = 5 } = {}) => { m.position.set(m.home.x + (m.home.x * 1.1 + (rand(i) - 0.5) * wide) * a, m.home.y + (up * (0.5 + rand(i + 20))) * a - 7 * a * a, m.home.z + (rand(i + 40) * near) * a); m.rotation.set(a * 9 * (rand(i + 60) - 0.4), a * 8 * (rand(i + 70) - 0.5), a * 10 * (rand(i + 80) - 0.5)); };
+const drifting = (n, make, color) => Array.from({ length: n }, (_, i) => { const m = mesh(ball(0.035 + rand(i) * 0.04, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })); m.castShadow = m.receiveShadow = false; m.i = i; return m; });
+const drift = (list, t) => list.forEach((m) => { const i = m.i; m.position.set((rand(i + 5) - 0.5) * 8 + Math.sin(t * 0.8 + i) * 0.4, (rand(i + 15) * 7.5 + t * (0.25 + rand(i) * 0.5)) % 7.5, -3 + rand(i + 25) * 4); m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(t * 2.4 + i)); });
 const world = { tick() {} };
 const css = (top, mid, low) => `linear-gradient(180deg,${top},${mid} 52%,${low})`;
 const particles = [];
@@ -172,7 +142,7 @@ function drawParticles(t) {
 const FUN = [0xffcf3f, 0xff6b4a, 0x12a698, 0xffffff, 0x6fb7ff];
 
 function grave() {
-  const L = lines, slam = L[0].words.at(-1).s + 0.02, stamp = L[1].words.find((w) => w.hot).s, alive = L.find((l) => l.say.startsWith('It just')).start + 0.12;
+  const L = lines, crash = wordAt(L[0], 'killed') + 0.02, slam = L[0].words.at(-1).s + 0.24, stamp = L[1].words.find((w) => w.hot).s, alive = L.find((l) => l.say.startsWith('It just')).start + 0.12;
   $('#sky').style.background = css('#1c2340', '#4b3d68', '#b0607a'); $('#sky2').style.background = css('#5cc3f2', '#bfe9f4', '#fff0c9');
   const grass = mat(0x3d5a4c), hill = mesh(ball(30, 96), grass, 0, -30, 0);
   const soil = mesh(ball(1.5, 24), 0x4a3630, 0, -0.05, -1.7); soil.scale.set(1.35, 0.16, 0.5);
@@ -187,6 +157,9 @@ function grave() {
     tex.needsUpdate = true;
   };
   text(0);
+  const claude = logo(scene, 3.1, 0.42), rows = [word(scene, 'LEARN', 0.94, 0xffcf3f, 0.45), word(scene, 'ING', 0.94, 0xffcf3f, 0.45)]; rows[0].position.set(0, 6.15, -1.6); rows[1].position.set(0, 4.8, -1.6);
+  const moon = mesh(ball(1.5, 40), new THREE.MeshBasicMaterial({ color: 0xffeccb }), -2.9, 9.4, -16), flies = drifting(26, 0, 0xffd98a);
+  burst(crash, 70, [0xffcf3f, 0xd99a12, 0xe07a55, 0xffffff], { y: 5.2, z: -1.2, up: 5, wide: 7, size: 0.26, life: 1.1, seed: 12 });
   const stone = group(scene, 0, 0, -1.7);
   const shape = new THREE.Shape(); shape.moveTo(-1.75, 0); shape.lineTo(-1.75, 4.0); shape.absarc(0, 4.0, 1.75, Math.PI, 0, true); shape.lineTo(1.75, 0);
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 4, curveSegments: 40 });
@@ -207,16 +180,21 @@ function grave() {
   world.tick = (t, line) => {
     const k = clamp((t + 0.1) / (slam + 0.1)); const a = t - slam;
     const pop = ease((t - alive) / 0.22);
-    stone.position.y = a < 0 ? mix(1.9, 0, 0.12 * k + 0.88 * k ** 5) : Math.abs(Math.sin(a * 13)) * 0.22 * Math.exp(-a * 9);
+    stone.position.y = a < 0 ? mix(9, 0, clamp((t - crash - 0.12) / (slam - crash - 0.12)) ** 1.6) : Math.abs(Math.sin(a * 13)) * 0.22 * Math.exp(-a * 9);
     stone.rotation.z = a < 0 ? mix(0.24, 0.03, k) : 0.03 + Math.sin(a * 24) * 0.05 * Math.exp(-a * 7);
     text(t >= stamp ? 1 : 0);
-    const s = t - stamp; const q = s > 0 ? 1 + 0.09 * Math.exp(-s * 10) * Math.cos(s * 30) : 1; stone.scale.set(q * (1 - pop), q * (1 - pop) || 0.001, 1); stone.visible = soil.visible = pop < 1 && !line.panel;
+    // Frame 0: the logo fills the screen, spinning away from the camera and into the word.
+    const c = clamp((t + 0.05) / (crash + 0.05)), h = t - crash; drift(flies, t); moon.visible = pop < 0.5; flies.forEach((m) => { m.visible = pop < 0.5; });
+    if (h < 0) { claude.position.set(mix(0.25, 0, c), mix(4.45, 5.4, c), mix(4.6, -1.2, c ** 1.7)); claude.rotation.set(0, (1 - c) * 0.35, (1 - c) * 4); claude.scale.setScalar(1); }
+    else { const q = ease(h / 0.5); claude.position.set(mix(0, 1.25, q), mix(5.4, 6.1, q) + Math.sin(t * 3) * 0.06, mix(-1.2, -0.7, q)); claude.rotation.set(0, Math.sin(t * 2) * 0.3, h * 0.5); claude.scale.setScalar(mix(1.1, 0.36, q)); }
+    claude.visible = !line.panel; rows.forEach((w, n) => { w.visible = h < 1.1 && !line.panel; w.letters.forEach((m, i) => { if (h < 0) { m.position.copy(m.home); m.position.y += 0.09 * Math.sin(t * 14 + i); m.rotation.set(0, 0, 0.05 * Math.sin(t * 17 + i * 2) * c); } else fling(m, i + n * 9, h, { up: 5, wide: 6, near: 7 }); }); });
+    const s = t - stamp; const q = s > 0 ? 1 + 0.09 * Math.exp(-s * 10) * Math.cos(s * 30) : 1; stone.scale.set(q * (1 - pop), q * (1 - pop) || 0.001, 1); stone.visible = soil.visible = pop < 1 && !line.panel && t > crash + 0.12;
     world.day = pop; $('#sky2').style.opacity = pop; grass.color.copy(night).lerp(day, pop);
     hemi.intensity = mix(1.65, 2.1, pop); sun.intensity = mix(2.4, 2.9, pop); sun.color.set(pop > 0.5 ? 0xfff1da : 0xffd9c4);
     for (let i = 0; i < 5; i++) world[`s${i}`].visible = pop < 0.5;
     flowers.forEach((f, i) => { const b = back((t - alive - 0.08 - rand(i + 9) * 0.45) / 0.35); f.visible = t > alive; f.scale.setScalar(Math.max(0.001, b * 1.15)); f.rotation.z = Math.sin(t * 2 + i) * 0.09; });
     world.shake = Math.max(a > 0 ? 0.3 * Math.exp(-a * 8) : 0, s > 0 ? 0.13 * Math.exp(-s * 11) : 0, t > alive ? 0.16 * Math.exp(-(t - alive) * 9) : 0);
-    $('#flash').style.opacity = t > alive ? 0.75 * Math.exp(-(t - alive) * 9) : 0;
+    world.flash = t > alive ? 0.75 * Math.exp(-(t - alive) * 9) : 0;
   };
 }
 
@@ -236,13 +214,21 @@ function park() {
   mesh(ramp, 0x3aa7a0, 1.6, 0, -9.5); const r2 = mesh(ramp, 0xf5b63f, -1.6, 0, -5.5); r2.rotation.y = Math.PI;
   [[-6, 5, 0xf0876a], [-3.6, 8, 0xe8775f], [-0.8, 5.6, 0xf39a78], [2, 9.5, 0xe8775f], [5, 6.4, 0xf0876a], [7.6, 8.4, 0xf39a78]].forEach(([x, h, c]) => { const b = mesh(box(2.3, h, 1.5, 0.12), c, x, h / 2, -18); b.castShadow = false; });
   mesh(ball(2.2, 40), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), 2.4, 12.5, -24).castShadow = false;
+  const cloud = (x, y, z, s) => { const g = group(scene, x, y, z); [[0, 0, 1], [0.9, -0.15, 0.75], [-0.95, -0.2, 0.7], [0.3, 0.5, 0.7]].forEach(([a, b, r]) => { const m = mesh(ball(r, 18), new THREE.MeshBasicMaterial({ color: 0xfff3e4 }), a, b, 0, g); m.castShadow = false; m.scale.z = 0.4; }); g.scale.setScalar(s); g.home = x; return g; };
+  const clouds = [cloud(-3.6, 9.6, -21, 1), cloud(3, 8.2, -20, 0.8), cloud(0.4, 12.6, -22, 1.2)];
+  [[-3.1, -4.4, 1.05], [3.5, -5.6, 1.25]].forEach(([x, z, s]) => { const g = group(scene, x, 0, z); g.scale.setScalar(s); for (let i = 0; i < 7; i++) mesh(new THREE.CylinderGeometry(0.13 - i * 0.008, 0.16 - i * 0.008, 0.62, 10), i % 2 ? 0xa8713f : 0xb98252, Math.sin(i * 0.25) * 0.2, 0.3 + i * 0.58, 0, g); for (let i = 0; i < 9; i++) { const f = group(g, 0.2, 4.25, 0); f.rotation.y = i * 0.7; for (let k = 0; k < 4; k++) { const l = mesh(box(0.62, 0.05, 0.36 - k * 0.07, 0.02), i % 2 ? 0x2f9d6a : 0x3fb87c, 0.35 + k * 0.42, 0.14 - k * k * 0.13, 0, f); l.rotation.z = -0.1 - k * 0.3; } } });
+  for (let i = 0; i < 15; i++) { const x = (i - 7) * 0.62, m = mesh(new THREE.ConeGeometry(0.2, 0.42, 3), [0xffcf3f, 0xff6b4a, 0x12a698, 0xffffff][i % 4], x, 6.6 + x * x * 0.035, -4.6); m.rotation.x = Math.PI; m.scale.z = 0.2; m.castShadow = false; }
+  // The hook: fifty tutorials as a real wall of videos, until the board goes through it.
+  const cards = Array.from({ length: 50 }, (_, i) => { const g = group(scene, (i % 5 - 2) * 0.98, 7.05 - Math.floor(i / 5) * 0.72, -1.7); g.home = g.position.clone(); mesh(box(0.9, 0.62, 0.09, 0.06), [0xff6b4a, 0xffb03f, 0x12a698, 0x4b7bd8, 0xd85c8a][(i * 3 + Math.floor(i / 5)) % 5], 0, 0, 0, g); const p = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 3), 0xffffff, 0, 0, 0.07, g); p.rotation.set(Math.PI / 2, Math.PI / 2, 0); return g; });
   const FAST = 1.35, again = lines[lines.indexOf(act('shoot')) - 1].start; // the stunts run this much faster than they were timed
-  const board = skateboard(), B = act('bonk').start, H = act('shoot').start, T = act('helmet').start;
+  const board = skateboard(), B = act('bonk').start, H = act('shoot').start, T = act('helmet').start, smash = B + 0.32;
+  burst(smash, 60, [0xff6b4a, 0xffb03f, 0x12a698, 0x4b7bd8, 0xffffff], { y: 4.6, z: -1.4, up: 5, wide: 7, size: 0.24, life: 1.2, seed: 21 });
   burst(T + 1.9 / FAST, 90, FUN, { x: -0.95, y: 0.6, z: -0.9, up: 7, wide: 4, size: 0.16, life: 2, seed: 5 });
   burst(B + 1.0 / FAST, 10, [0xffcf3f, 0xffffff], { x: -0.95, y: 3.1, up: 3, wide: 2.5, size: 0.16, life: 0.6, seed: 8 });
   world.tick = (t) => {
     const RIDE = 0.225; let sy = RIDE, sr = 0, sq = 1, x = -0.95, y = RIDE, rx = 0, rz = 0; board.visible = true;
-    x += 0; world.shake = 0;
+    world.shake = 0; clouds.forEach((c, i) => { c.position.x = c.home + t * (0.12 + i * 0.05); });
+    cards.forEach((c, i) => { const a = t - smash, k = back((t + 0.42 - i * 0.017) / 0.16); c.visible = k > 0 && a < 1.2 && t < again; if (a < 0) { c.position.copy(c.home); c.rotation.set(0, 0, 0.03 * Math.sin(t * 9 + i)); c.scale.setScalar(Math.max(0.001, k)); } else fling(c, i, a, { up: 6, wide: 7, near: 9 }); });
     const b = (t - B) * FAST, h = (t - H) * FAST, j = (t - T) * FAST;
     if (b > 0.35 && t < again) {
       sy = mix(RIDE, 0, ease((b - 0.35) / 0.15));
@@ -255,48 +241,62 @@ function park() {
     if (j > 0.35 && j < 0.85) sq = 1 - 0.16 * Math.exp(-(j - 0.35) * 9) - 0.14 * ease((j - 0.6) / 0.2);
     if (j >= 0.85 && j < 1.9) { const k = (j - 0.85) / 1.05, up = 4 * k * (1 - k); sy = RIDE + 2.0 * up; y = RIDE + 1.25 * up; rx = ease((k - 0.12) / 0.7) * Math.PI * 2; rz = 0.45 * Math.sin(clamp(k * 3) * Math.PI); sq = 1.05; world.air = up; } else world.air = 0;
     if (j >= 1.9) { sq = 1 - 0.22 * Math.exp(-(j - 1.9) * 8) * Math.cos((j - 1.9) * 20); world.shake = 0.16 * Math.exp(-(j - 1.9) * 9); }
-    board.position.set(x, y, b > 0.4 && b < 2 ? 0.45 : 0.05); board.rotation.set(rx, 0, rz);
+    let z = b > 0.4 && b < 2 ? 0.45 : 0.05;
+    if (b <= 0) { const k = clamp((t + 0.05) / (B - 0.05)), q = ease(k); x = mix(0.5, -0.95, k ** 3); y = mix(4.4, RIDE, k ** 4); z = mix(7, 0.05, q); rx = (1 - k) * 12 + (1 - q) * 0.9; rz = (1 - q) * 0.55; } // frame 0: the board, huge, mid-kickflip
+    board.position.set(x, y, z); board.rotation.set(rx, 0, rz);
     sam.g.position.y = sy; sam.lean.rotation.x = sr; sam.lean.scale.set(2 - sq > 1.3 ? 1.3 : 1 + (1 - sq) * 0.5, sq, 1 + (1 - sq) * 0.5);
     sam.legs.forEach((l, i) => { l.rotation.z = (i ? 1 : -1) * (0.3 + 0.35 * (world.air || 0)); });
   };
 }
 
 function lab() {
-  $('#sky').style.background = `linear-gradient(#0d94881f 3px,transparent 3px) 0 0/90px 90px,linear-gradient(90deg,#0d94881f 3px,transparent 3px) 0 0/90px 90px,${css('#fdf3dc', '#fdf3dc', '#f6dfb4')}`;
-  const floor = mesh(new THREE.CylinderGeometry(3.3, 3.5, 0.4, 72), 0x12a698, 0, -0.2, -0.2); floor.scale.z = 0.62;
+  $('#sky').style.background = `linear-gradient(#7fe9ff17 3px,transparent 3px) 0 0/90px 90px,linear-gradient(90deg,#7fe9ff17 3px,transparent 3px) 0 0/90px 90px,radial-gradient(circle at 50% 34%,#6a3fd0,#2c1a6b 46%,#120b33)`;
+  const floor = mesh(new THREE.CylinderGeometry(3.3, 3.5, 0.4, 72), 0x3a2391, 0, -0.2, -0.2); floor.scale.z = 0.62;
+  for (const [q, c] of [[3.42, 0x35e0ff], [2.7, 0xff5fa8]]) { const o = mesh(new THREE.TorusGeometry(q, 0.045, 8, 90), glow(c, 1.4), 0, 0.02, -0.2); o.rotation.x = Math.PI / 2; o.scale.y = 0.62; o.castShadow = false; }
+  const beams = [-1, 1].map((s) => { const m = mesh(new THREE.ConeGeometry(1.5, 11, 32, 1, true), new THREE.MeshBasicMaterial({ color: s < 0 ? 0x35e0ff : 0xff5fa8, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }), s * 2.4, 5.4, -4); m.castShadow = m.receiveShadow = false; m.s = s; return m; }), dust = drifting(30, 0, 0x9fe8ff);
+  // The hook: the name of the algorithm, out of order, sorts itself.
+  const LET = [0x35e0ff, 0x5b9dff, 0x9b7bff, 0xff5fa8, 0xff8a4a, 0xffcf3f, 0x7be86a, 0x35e0ff, 0x5b9dff], title = [word(scene, 'QUICK', 1.0, (i) => glow(LET[i], 0.25), 0.5), word(scene, 'SORT', 1.0, (i) => glow(LET[i + 5], 0.25), 0.5)];
+  const spots = title.flatMap((w, n) => w.letters.map((m) => { m.y0 = n ? 4.35 : 5.85; return m; })), lock = lines[0].words[0].e + 0.42;
+  const deals = [[6, 2, 8, 0, 4, 7, 1, 5, 3]]; { const a = deals[0].slice(); for (let i = 0; i < 9; i++) { const j = a.indexOf(i); if (j !== i) { [a[i], a[j]] = [a[j], a[i]]; deals.push(a.slice()); } } }
   const N = 32, order = [17, 4, 22, 9, 30, 13, 2, 26, 7, 19, 11, 28, 1, 24, 15, 6, 21, 10, 29, 3, 18, 8, 25, 14, 31, 5, 20, 12, 27, 23, 32, 16];
-  const W = 4.5, G = act('go'), start = G.voice + 0.1, rate = 120 / (G.end - 0.05 - start), score = act('score').start;
+  const W = 4.5, G = act('go'), start = G.voice + 0.1, rate = 120 / (G.end - 0.05 - start), slow = 376 / (lines.find((l) => l.say.startsWith('Already')).voiceEnd - 0.35 - (start + 120 / rate)), score = act('score').start;
   const rows = [[order, 5.4], [[...order].sort((a, b) => a - b), 3.38]].map(([input, y], r) => {
     const run = trace('quick', input); const at = [0]; const done = [new Set()]; let n = 0;
     run.steps.forEach((s, i) => { done[i + 1] = done[i]; if (s.op === 'compare') { n++; at[n] = i; } });
-    const g = group(scene, 0, y, -0.8); mesh(box(W + 0.3, 0.1, 0.5, 0.04), 0x10201f, 0, -0.06, 0, g);
+    const g = group(scene, 0, y, -0.8); mesh(box(W + 0.3, 0.1, 0.5, 0.04), 0x0c0826, 0, -0.06, 0, g);
     const bars = Array.from({ length: N }, (_, i) => { const m = mesh(new THREE.BoxGeometry(W / N - 0.025, 1, 0.3), mat(0xffffff), (i + 0.5) * W / N - W / 2, 0, 0, g); m.geometry.translate(0, 0.5, 0); return m; });
     return { run, at, bars, g, y, total: n, cur: input.slice() };
   });
-  const hud = $('#hud'); hud.innerHTML = [0, 1].map((r) => `<div class="hud" id="l${r}" style="left:95px"><span class="pill" style="background:${r ? '#ff6b4a' : '#0d9488'};color:#fff">${r ? 'ALREADY SORTED' : 'SHUFFLED'}</span></div><div class="hud" id="c${r}" style="right:95px;text-align:right"></div>`).join('') + '<div class="hud" id="arrow" style="color:#1f6fe0;font-size:38px">last number ▼</div>';
+  const hud = $('#hud'); hud.innerHTML = [0, 1].map((r) => `<div class="hud" id="l${r}" style="left:95px"><span class="pill" style="background:${r ? '#e8447f' : '#0b8fb0'};color:#fff">${r ? 'ALREADY SORTED' : 'SHUFFLED'}</span></div><div class="hud" id="c${r}" style="right:95px;text-align:right"></div>`).join('') + '<div class="hud" id="arrow" style="color:#ffffff;font-size:38px">last number ▼</div>';
   const px = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) * 540, (1 - v.y) * 960]; };
-  const PIV = new THREE.Color(0x1f6fe0), CMP = new THREE.Color(0xff9a3d), DONE = new THREE.Color(0x35b36b), IDLE = [new THREE.Color(0x5fc7bd), new THREE.Color(0xffb09d)];
-  const D = lines[0].start, split = lines.find((l) => l.say.startsWith('Quicksort')), big = lines.find((l) => l.say.startsWith('Already')), closeAt = lines.find((l) => l.panel === 'algo')?.start ?? 1e9;
+  const PIV = new THREE.Color(0xffffff), CMP = new THREE.Color(0xffcf3f), DONE = new THREE.Color(0x4fe07f), IDLE = [new THREE.Color(0x35cfe8), new THREE.Color(0xff6f9f)];
+  const D = lines[1].start, split = lines.find((l) => l.say.startsWith('Quicksort')), big = lines.find((l) => l.say.startsWith('Already')), closeAt = lines.find((l) => l.panel === 'algo')?.start ?? 1e9;
   burst(start + 120 / rate, 50, FUN, { y: 5.6, z: -0.3, up: 4.5, wide: 5, size: 0.15, life: 1.6, seed: 4 });
+  // Both lists run at one speed until the shuffled one is done; the rest is slowed down so it can be explained.
+  const counted = (t) => { const d = start + 120 / rate; return t < d ? (t - start) * rate : 120 + (t - d) * slow; };
   world.tick = (t, line) => {
-    const show = t < closeAt; hud.style.display = show ? '' : 'none';
+    const show = t < closeAt; drift(dust, t); beams.forEach((m) => { m.rotation.z = m.s * (0.12 + 0.2 * Math.sin(t * 1.3 + m.s)); });
+    { const k = clamp((t + 0.12) / (lock + 0.12)) * (deals.length - 1), n = Math.min(deals.length - 2, Math.floor(k)), f = ease((k - n) * 1.25), gone = t - D + 0.12;
+      spots.forEach((m, i) => { const a = spots[deals[n].indexOf(i)], b = spots[deals[n + 1].indexOf(i)], hop = a === b ? 0 : Math.sin(f * Math.PI), c = t - lock, s = 1 + 0.22 * hop + (c > 0 ? 0.3 * Math.exp(-c * 7) * Math.cos(c * 22) : 0);
+        m.parent.position.set(0, 0, -0.9); m.position.set(mix(a.home.x, b.home.x, f), mix(a.y0, b.y0, f) + 0.08 * Math.sin(t * 5 + i) + (gone > 0 ? gone * gone * 60 : 0), hop * (i % 2 ? 1.6 : 0.7)); m.rotation.set(0, hop * 0.7, (c < 0 ? 0.1 * Math.sin(t * 22 + i) : 0)); m.scale.setScalar(s); m.material.emissiveIntensity = 0.25 + (c > 0 ? 0.9 * Math.exp(-c * 5) : 0) + 0.35 * hop; m.visible = gone < 0.4 && world.shot !== 'botx'; }); }
+    hud.style.display = show ? '' : 'none';
     if (world.shot !== 'race') hud.style.display = 'none';
     rows.forEach((row, r) => {
       row.g.visible = world.shot === 'race'; const drop = back((t - D + 0.32 - r * 0.12) / 0.42); row.g.position.y = row.y + (1 - drop) * 3;
-      const n = Math.floor(clamp((t - start) * rate, 0, row.total)), over = (t - start) * rate >= row.total, s = n ? row.run.steps[row.at[n]] : null;
+      const n = Math.floor(clamp(counted(t), 0, row.total)), over = counted(t) >= row.total, s = n ? row.run.steps[row.at[n]] : null;
       const a = over ? row.run.output : s ? s.array : row.run.input;
       row.bars.forEach((b, i) => {
         const wave = t < start ? 1 + 0.1 * Math.sin(t * 7 - i * 0.35) : 1; const h = 0.1 + a[i] / N * 1.28;
         b.scale.y = h * wave * clamp((t - D + 0.32) * 4 - i * 0.03, 0.05, 1);
-        const c = over ? DONE : s && i === s.j ? PIV : s && i === s.i ? CMP : IDLE[r]; b.material.color.copy(c);
+        const c = over ? DONE : s && i === s.j ? PIV : s && i === s.i ? CMP : IDLE[r]; b.material.color.copy(c).multiplyScalar(0.75); b.material.emissive.copy(c); b.material.emissiveIntensity = over ? 0.35 + 0.5 * Math.exp(-(t - start - (r ? 120 / rate + 376 / slow : 120 / rate)) * 4) : s && (i === s.i || i === s.j) ? 0.8 : 0.22;
         b.position.z = !over && s && (i === s.i || i === s.j) ? 0.12 : 0;
       });
-      const p = px(0, row.y + 1.6, -0.8); const k = back((t - lines[1].start - (r ? 0.85 : 0.05)) / 0.3);
+      const p = px(0, row.y + 1.6, -0.8); const k = back((t - lines[1].words.filter((w) => w.hot)[r].s) / 0.25);
       const l = $(`#l${r}`); l.style.top = `${p[1] - 30}px`; l.style.transform = `scale(${Math.max(0, k)})`; l.style.transformOrigin = '0 50%';
       const c = $(`#c${r}`); const S = t > score ? 1 + 0.5 * back((t - score) / 0.3) : 1; c.style.top = `${p[1] - 20}px`; c.style.transform = `scale(${S})`; c.style.transformOrigin = '100% 60%';
-      c.style.display = t < start ? 'none' : ''; c.style.color = over ? (r ? '#d63a22' : '#14864a') : '#10201f'; c.innerHTML = `${n} checks${over && !r && t < score ? ' ✓' : ''}`;
+      c.style.display = t < start ? 'none' : ''; c.style.color = over ? (r ? '#ff8a70' : '#7dffa6') : '#ffffff'; c.innerHTML = `${n} checks${over && !r && t < score ? ' ✓' : ''}`;
     });
-    const row = rows[1], n = Math.floor(clamp((t - start) * rate, 0, row.total)), s = row.run.steps[row.at[n]]; const arrow = $('#arrow'); const on = show && t > split.start + 0.3 && t < big.end && s?.j != null && n < row.total;
+    const row = rows[1], n = Math.floor(clamp(counted(t), 0, row.total)), s = row.run.steps[row.at[n]]; const arrow = $('#arrow'); const on = show && t > split.start + 0.3 && t < big.end && s?.j != null && n < row.total;
     arrow.style.display = on ? '' : 'none';
     if (on) { const [x, y] = px((s.j + 0.5) * W / N - W / 2, row.y + 0.1 + s.array[s.j] / N * 1.28, -0.7); arrow.style.left = `${Math.max(x, 330)}px`; arrow.style.top = `${y - 52 + Math.sin(t * 9) * 5}px`; arrow.style.transform = 'translateX(-88%)'; }
     world.shake = t - D > 0.12 ? 0.18 * Math.exp(-(t - D - 0.12) * 9) : 0;
@@ -325,13 +325,13 @@ const at = (name) => pics[name];
 const PANEL = {
   wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
   algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 17)))}`)),
-  prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">Your Claude chat</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
+  prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
   sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
   rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 820, key === 'rig3' ? mix(164, 382, ease(own / 0.35)) : 164); },
   quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.45 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
   steps: (a) => { const k = ease((a - 0.1) / 0.4); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
-  fifty: (a) => { const n = Math.round(50 * out(a / 0.85)); return `<div class="card" style="width:850px;height:670px;padding:30px;background:#10201f;color:#fff"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;transform:translateY(${-(n % 3) * 26 - 40}px)">${Array.from({ length: 15 }, (_, i) => `<div style="height:150px;border-radius:18px;background:${['#ff6b4a', '#ffb03f', '#12a698', '#4b7bd8', '#d85c8a'][(i + n) % 5]};display:flex;align-items:center;justify-content:center;font-size:54px;opacity:.55">▶</div>`).join('')}</div><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#10201fa0"><div style="font:900 340px/.9 R;color:#ffcf3f;transform:scale(${1 + 0.05 * Math.sin(a * 40) * (n < 50 ? 1 : 0)})">${n}</div><div style="font:900 50px/1 R">tutorials watched</div></div></div>`; },
-  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#10201f;background:#fff;display:inline-block;padding:20px 40px 14px;border-radius:24px;transform:rotate(-2deg)">COMMENT</div><div style="background:#ffcf3f;color:#10201f;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 22px 0 #d99a12;transform:scale(${k})">${keyword}</div><div style="display:inline-block;margin-top:20px;background:#10201f;border-radius:24px;padding:24px 40px 20px;font:900 48px/1.2 R;color:#fff">${nm ? `<span style="color:#ffcf3f">${nm}</span><br>` : ''}Free. Works inside Claude.</div></div>`; },
+  fifty: (a) => { const n = Math.round(mix(12, 50, out(a / 0.75))); return `<div style="font:900 ${n < 50 ? 430 : 520}px/.9 R;color:#ffcf3f;-webkit-text-stroke:44px #10201f;paint-order:stroke fill;transform:rotate(${Math.sin(a * 40) * (n < 50 ? 2 : 0) - 4}deg) scale(${n < 50 ? 1 : 1 + 0.3 * Math.exp(-(a - 0.6) * 8)})">${n}</div>`; },
+  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#10201f;background:#fff;display:inline-block;padding:20px 40px 14px;border-radius:24px;transform:rotate(-2deg)">COMMENT</div><div style="background:#ffcf3f;color:#10201f;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 22px 0 #d99a12;transform:scale(${k})">${keyword}</div><div style="display:inline-block;margin-top:20px;background:#10201f;border-radius:24px;padding:24px 40px 20px;font:900 48px/1.2 R;color:#fff">${nm ? `<span style="color:#ffcf3f">${nm}</span><br>` : ''}Free. Works inside ${logoSvg(56, a * 60)} Claude</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
 };
 
 // ---------- the cuts
@@ -340,8 +340,10 @@ for (const l of lines) for (const [shot, start] of [[l.shot, l.start], ...(l.cut
   if (SEGS.at(-1)?.shot === shot) continue; if (SEGS.length) SEGS.at(-1).end = start; SEGS.push({ shot, start, end: lines.at(-1).end });
 }
 
+const CUTS = SEGS.slice(1).map((s) => s.start);
+
 // ---------- one frame
-const hot = (s) => s.replace(/\*([^*]+)\*/g, '<b>$1</b>');
+const hot = (s) => s.replace('@', logoSvg(38)).replace(/\*([^*]+)\*/g, '<b>$1</b>');
 const base = (l) => l?.panel?.replace(/\d/, '');
 function draw(frame) {
   const t = frame / fps; let i = lines.findIndex((l) => t < l.end - 1e-6); if (i < 0) i = lines.length - 1;
@@ -370,14 +372,17 @@ function draw(frame) {
   if (world.shake) { const s = world.shake; camera.position.x += Math.sin(t * 91) * s * 0.6; camera.position.y += Math.sin(t * 77) * s; }
   if (world.air) camera.position.y += world.air * 0.35;
   drawParticles(t);
-  renderer.render(scene, camera);
+  const hit = hits(FX, CUTS, t); if (hit.shake) { camera.position.x += Math.sin(t * 97) * hit.shake * 0.6; camera.position.y += Math.sin(t * 83) * hit.shake; camera.rotation.z += Math.sin(t * 61) * hit.shake * 0.06; }
+  shoot(scene, camera, hit); drawFx(pen, FX, t);
+  $('#flash').style.opacity = Math.max(hit.flash, world.flash ?? 0);
+  $('#rays').style.opacity = world.day || line.panel === 'cta' ? 0.3 : line.panel || reel.world === 'lab' ? 0.13 : 0.07; $('#rays').style.transform = `rotate(${t * 14}deg)`;
 
   // The panel, its tag, and the captions: up to a few words at a time, each landing as it is said.
   const panel = $('#panel'), tag = $('#tag');
   if (line.panel) {
     let f = i; while (f > 0 && base(lines[f - 1]) === base(line)) f--;
     const a = t - lines[f].start; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own);
-    const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -5 + Math.sin(t * 1.1) * 0.35}deg)`; panel.style.opacity = clamp(q * 1.6);
+    const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -7 + Math.sin(t * 1.1) * 0.5}deg) perspective(1500px) rotateY(${(1 - q) * 55 + Math.sin(t * 1.4) * 5}deg) rotateX(${Math.cos(t * 1.2) * 3}deg)`; panel.style.opacity = clamp(q * 1.6);
   } else panel.style.display = 'none';
   tag.style.display = line.tag ? '' : 'none';
   if (line.tag) { const fresh = i && lines[i - 1].tag !== line.tag; const q = fresh ? back(own / 0.25) : 1; tag.innerHTML = hot(line.tag); tag.style.transform = `translateX(-50%) scale(${0.6 + 0.4 * q})`; }
@@ -390,7 +395,7 @@ function draw(frame) {
   });
   const g = groups.findLast((x) => t >= x[0].s - 0.05) ?? groups[0]; const cap = $('#cap');
   const gone = line.panel === 'cta' ? false : t > line.voiceEnd + 0.75;
-  cap.style.fontSize = `${Math.min(82, 82 * 19 / g.len)}px`; cap.style.top = `${capY - 45}px`; cap.innerHTML = gone ? '' : g.map((w) => { const q = back((t - w.s + 0.06) / 0.16); return `<span class="${w.hot ? 'hot' : ''}" style="opacity:${t >= w.s - 0.06 ? 1 : 0};transform:scale(${0.7 + 0.3 * q})">${w.w}</span>`; }).join('');
+  cap.style.fontSize = `${Math.min(82, 82 * 19 / g.len)}px`; cap.style.top = `${capY - 45}px`; cap.innerHTML = gone ? '' : g.map((w) => { const q = back((t - w.s + 0.06) / 0.16); return `<span class="${w.hot ? 'hot' : ''}" style="opacity:${t >= w.s - 0.06 ? 1 : 0};transform:${w.hot ? `scale(${2.1 - 1.1 * q}) rotate(${-3 + 3 * Math.sin(w.s * 9)}deg)` : `translateY(${(1 - q) * 40}px) scale(${0.7 + 0.3 * q})`}">${w.w}</span>`; }).join('');
 }
 await document.fonts.load('900 40px R'); await document.fonts.load('700 40px R'); await document.fonts.ready;
 window.seek = (f) => { draw(f); };

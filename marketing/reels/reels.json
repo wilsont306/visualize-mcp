@@ -1,15 +1,34 @@
 {
+ "student": "",
+ "students": {
+  "note": "Set `student` above to kai, mina, jun or yuna and every reel uses that one. While it is empty, each reel uses its own.",
+  "kai": {
+   "voice": "am_fenrir",
+   "speed": 1.32,
+   "pitch": 1.0
+  },
+  "mina": {
+   "voice": "af_heart",
+   "speed": 1.32,
+   "pitch": 1.0
+  },
+  "jun": {
+   "voice": "am_michael",
+   "speed": 1.32,
+   "pitch": 1.0
+  },
+  "yuna": {
+   "voice": "af_sarah",
+   "speed": 1.32,
+   "pitch": 1.04
+  }
+ },
  "brand": {
   "name": "",
   "keyword": "LEARN",
   "note": "name is empty until the new one is picked: set it and render again. It shows only on the end card."
  },
  "voices": {
-  "sam": {
-   "voice": "am_fenrir",
-   "speed": 1.32,
-   "pitch": 1.0
-  },
   "bot": {
    "voice": "af_bella",
    "speed": 1.32,
@@ -27,14 +46,54 @@
      "shot": "stone",
      "sam": "shock/up",
      "bot": "flat/sam",
-     "lead": 0.12,
-     "after": 0.12,
+     "lead": 0.1,
+     "after": 0.3,
      "sfx": [
       [
+       "smash",
+       "killed"
+      ],
+      [
        "slam",
-       "last"
+       1.42
       ]
-     ]
+     ],
+     "fx": [
+      [
+       "speed",
+       0,
+       540,
+       560
+      ],
+      [
+       "hit",
+       "killed"
+      ],
+      [
+       "ring",
+       "killed",
+       540,
+       520
+      ],
+      [
+       "spark",
+       "killed",
+       540,
+       520
+      ],
+      [
+       "crack",
+       "killed",
+       540,
+       520
+      ],
+      [
+       "bolt",
+       "last",
+       820
+      ]
+     ],
+     "speed": 1.12
     },
     {
      "who": "bot",
@@ -47,6 +106,18 @@
       [
        "stamp",
        "hot"
+      ]
+     ],
+     "fx": [
+      [
+       "hit",
+       "hot"
+      ],
+      [
+       "ring",
+       "hot",
+       540,
+       660
       ]
      ]
     },
@@ -68,7 +139,15 @@
        0.2
       ]
      ],
-     "after": 0
+     "after": 0,
+     "fx": [
+      [
+       "speed",
+       "hot",
+       540,
+       560
+      ]
+     ]
     },
     {
      "who": "bot",
@@ -102,14 +181,22 @@
      "tag": "THIS IS *REAL*",
      "sam": "shock/up",
      "bot": "happy/sam",
-     "after": 0
+     "after": 0,
+     "fx": [
+      [
+       "what",
+       "hot",
+       770,
+       1010
+      ]
+     ]
     },
     {
      "who": "bot",
      "say": "Yep. You type *one line.*",
      "shot": "bot",
      "panel": "prompt",
-     "tag": "*1* · ASK",
+     "tag": "*1* · ASK @ CLAUDE",
      "bot": "happy/cam",
      "sam": "happy/up",
      "after": 0.12,
@@ -202,6 +289,12 @@
      "cut": [
       "botx",
       0.6
+     ],
+     "fx": [
+      [
+       "glitch",
+       0
+      ]
      ]
     },
     {
@@ -234,6 +327,16 @@
        "sparkle",
        0.2
       ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.12
+      ],
+      [
+       "spark",
+       0.12
+      ]
      ]
     },
     {
@@ -253,9 +356,24 @@
        "ding",
        0.15
       ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
      ]
     }
-   ]
+   ],
+   "student": "kai"
   },
   "kickflip": {
    "world": "park",
@@ -263,28 +381,42 @@
    "lines": [
     {
      "who": "sam",
-     "say": "I watched *fifty* kickflip tutorials.",
-     "shot": "sam",
+     "say": "*Fifty* kickflip tutorials.",
+     "shot": "fifty",
      "panel": "fifty",
      "sam": "sad/cam",
      "bot": "flat/sam",
      "lead": 0.1,
      "sfx": [
       [
-       "whoosh",
-       0.0
+       "ticks",
+       0.42
       ],
       [
-       "ticks",
-       0.1
+       "stamp",
+       0.66
       ]
      ],
-     "after": 0
+     "after": 0.12,
+     "fx": [
+      [
+       "speed",
+       0,
+       560,
+       820
+      ],
+      [
+       "ring",
+       0.6,
+       540,
+       600
+      ]
+     ]
     },
     {
      "who": "sam",
-     "say": "I still can't *land one.*",
-     "shot": "wide0",
+     "say": "Still can't *land one.*",
+     "shot": "fifty",
      "sam": "sad/cam/down",
      "bot": "shock/sam",
      "after": 0.3,
@@ -292,11 +424,39 @@
      "sfx": [
       [
        "whoosh",
-       0.26
+       0.1
+      ],
+      [
+       "smash",
+       0.32
       ],
       [
        "bonk",
        0.74
+      ]
+     ],
+     "fx": [
+      [
+       "hit",
+       0.32
+      ],
+      [
+       "ring",
+       0.32,
+       540,
+       700
+      ],
+      [
+       "crack",
+       0.32,
+       540,
+       700
+      ],
+      [
+       "spark",
+       0.74,
+       330,
+       900
       ]
      ]
     },
@@ -323,6 +483,16 @@
       ],
       [
        "slam",
+       0.74
+      ]
+     ],
+     "fx": [
+      [
+       "speed",
+       0.41
+      ],
+      [
+       "hit",
        0.74
       ]
      ]
@@ -361,6 +531,12 @@
      "cut": [
       "wide",
       0.65
+     ],
+     "fx": [
+      [
+       "speed",
+       0.1
+      ]
      ]
     },
     {
@@ -376,6 +552,16 @@
       [
        "rewind",
        0.3
+      ]
+     ],
+     "fx": [
+      [
+       "glitch",
+       0.3
+      ],
+      [
+       "glitch",
+       0.6
       ]
      ]
     },
@@ -411,14 +597,22 @@
      "tag": "STEP *3* OF 4",
      "sam": "shock/bot",
      "bot": "happy/sam",
-     "after": 0
+     "after": 0,
+     "fx": [
+      [
+       "what",
+       "hot",
+       760,
+       1000
+      ]
+     ]
     },
     {
      "who": "bot",
      "say": "Claude did. From *one sentence.*",
      "shot": "wide",
      "panel": "prompt",
-     "tag": "THAT'S *ALL* YOU TYPE",
+     "tag": "@ THAT'S *ALL* YOU TYPE",
      "bot": "happy/cam",
      "sam": "shock/up",
      "after": 0.1,
@@ -466,6 +660,22 @@
        "sparkle",
        1.45
       ]
+     ],
+     "fx": [
+      [
+       "speed",
+       0.63
+      ],
+      [
+       "hit",
+       1.41
+      ],
+      [
+       "ring",
+       1.41,
+       380,
+       1200
+      ]
      ]
     },
     {
@@ -485,9 +695,24 @@
        "ding",
        0.15
       ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
      ]
     }
-   ]
+   ],
+   "student": "jun"
   },
   "race": {
    "world": "lab",
@@ -495,39 +720,77 @@
    "lines": [
     {
      "who": "bot",
-     "say": "Same numbers. *Same code.*",
-     "shot": "race",
+     "say": "*Quicksort* has one embarrassing flaw.",
+     "shot": "title",
      "bot": "smug/cam",
      "sam": "flat/up",
-     "lead": 0.1,
-     "act": "drop",
+     "lead": 0.05,
      "sfx": [
       [
-       "pop",
-       0.0
+       "swaps",
+       0
+      ],
+      [
+       "lock",
+       0.86
       ]
      ],
-     "tag": "WHICH ONE *FINISHES FIRST?*",
-     "after": 0
+     "after": 0.05,
+     "fx": [
+      [
+       "speed",
+       0,
+       540,
+       560
+      ],
+      [
+       "hit",
+       0.86
+      ],
+      [
+       "ring",
+       0.86,
+       540,
+       520
+      ],
+      [
+       "spark",
+       0.86,
+       540,
+       520
+      ]
+     ]
     },
     {
      "who": "bot",
-     "say": "Top one's shuffled. Bottom one's *already sorted.*",
+     "say": "Same numbers. Top's *shuffled.* Bottom's *already sorted.*",
      "shot": "race",
      "bot": "smug/up/point",
      "sam": "flat/up",
      "sfx": [
       [
-       "pop",
+       "slam",
        0.1
       ],
       [
        "pop",
-       1.2
+       "shuffled"
+      ],
+      [
+       "pop",
+       "already"
       ]
      ],
-     "tag": "WHICH ONE *FINISHES FIRST?*",
-     "after": 0
+     "tag": "*QUICKSORT* · 32 NUMBERS",
+     "after": 0.05,
+     "fx": [
+      [
+       "ring",
+       0.12,
+       540,
+       600
+      ]
+     ]
     },
     {
      "who": "bot",
@@ -536,7 +799,7 @@
      "bot": "happy/cam",
      "sam": "flat/up",
      "after": 0,
-     "tag": "WHICH ONE *FINISHES FIRST?*"
+     "tag": "*QUICKSORT* · WHICH FINISHES FIRST?"
     },
     {
      "who": "sam",
@@ -570,7 +833,21 @@
        0.2
       ]
      ],
-     "tag": "WHICH ONE *FINISHES FIRST?*"
+     "tag": "*QUICKSORT* · WHICH FINISHES FIRST?",
+     "fx": [
+      [
+       "speed",
+       0,
+       540,
+       600
+      ],
+      [
+       "ring",
+       0,
+       540,
+       600
+      ]
+     ]
     },
     {
      "who": "sam",
@@ -585,7 +862,15 @@
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS",
+     "fx": [
+      [
+       "what",
+       "hot",
+       860,
+       1330
+      ]
+     ]
     },
     {
      "who": "sam",
@@ -600,7 +885,7 @@
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*",
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS",
      "cut": [
       "race",
       0.6
@@ -619,7 +904,7 @@
        1.6
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
     },
     {
      "who": "bot",
@@ -634,7 +919,7 @@
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
     },
     {
      "who": "sam",
@@ -650,10 +935,22 @@
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*",
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS",
      "cut": [
       "sam0",
       1.0
+     ],
+     "fx": [
+      [
+       "hit",
+       0
+      ],
+      [
+       "ring",
+       0,
+       540,
+       600
+      ]
      ]
     },
     {
@@ -661,7 +958,7 @@
      "say": "You just learned that by *watching it.*",
      "shot": "bot",
      "panel": "algo",
-     "tag": "FROM A *REAL* LESSON",
+     "tag": "A REAL LESSON IN @ CLAUDE",
      "bot": "happy/cam",
      "sam": "happy/up",
      "after": 0.05,
@@ -674,6 +971,12 @@
      "cut": [
       "wide",
       0.8
+     ],
+     "fx": [
+      [
+       "spark",
+       "hot"
+      ]
      ]
     },
     {
@@ -693,9 +996,24 @@
        "ding",
        0.15
       ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
      ]
     }
-   ]
+   ],
+   "student": "mina"
   }
  }
 }

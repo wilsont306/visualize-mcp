@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-Ours are 19 to 22 seconds, less than half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+Ours are 19 to 24 seconds, less than half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## Captions
 
@@ -35,12 +35,16 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > Independent project, not made by Anthropic. #skateboarding #kickflip #claude
 
 **3. race**
-> Which one did you pick? 👇
+> Quicksort's one embarrassing flaw. Which one did you pick? 👇
 > Quicksort with the last number as the pivot: 120 comparisons shuffled, 496 already sorted. (Picking a random pivot avoids this.)
 > Send this to someone who's learning to code. Comment LEARN for the link.
 > Independent project, not made by Anthropic. #coding #algorithms #learntocode #claude
 
 **Order:** killed, then race two or three days later, then kickflip. Try reel 1 with the word "boring" revealed later or earlier if people leave in the first 3 seconds.
+
+## Why the openings look like this
+
+From the `virality` skill (its author's own 262 posts): the winners had a known logo and something already moving on frame 0, then something breaking or building before 3 seconds. A still card on an abstract background lost.
 
 ## Next hooks
 
@@ -52,6 +56,6 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 
 ## Before you post
 
-- Saying "Claude" in plain words is fine; keep Claude's logo and its crab character out, and keep the "not made by Anthropic" line. `docs/business/plan.md` has the trademark notes.
+- The reels show Claude's logo, by the owner's choice. `docs/business/plan.md` advises plain text only, because Anthropic has asked projects to change names that looked official, and could ask for these to come down. Keep the "not made by Anthropic" line in the caption and on the end card, and never use the logo as the product's own icon.
 - "Claude just killed learning" is a hook that the second line takes back. Keep that line within the first 3 seconds.
 - Instagram may ask you to label realistic AI media. These are cartoons with computer voices; check its current rule when you upload.

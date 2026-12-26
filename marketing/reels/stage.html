@@ -5,7 +5,7 @@
 @font-face{font-family:M;src:url(/fonts/jetbrains-mono-latin-500-normal.woff2)}
 *{box-sizing:border-box;margin:0}
 body{width:1080px;height:1920px;overflow:hidden;font:700 40px/1.2 R;color:#fff;background:#fff}
-#sky,#sky2,#gl,#ui{position:absolute;inset:0;width:1080px;height:1920px}
+#sky,#sky2,#gl,#fx,#ui{position:absolute;inset:0;width:1080px;height:1920px}
 #tag{position:absolute;top:172px;left:50%;padding:13px 28px 11px;border-radius:14px;background:#10201f;font:900 34px/1 R;letter-spacing:.03em;white-space:nowrap;transform-origin:50% 0}
 #tag b{color:#ffcf3f}
 #panel{position:absolute;left:110px;top:252px;width:860px;height:690px;display:flex;align-items:center;justify-content:center}
@@ -13,13 +13,14 @@ body{width:1080px;height:1920px;overflow:hidden;font:700 40px/1.2 R;color:#fff;b
 .card img{display:block}
 #cap{position:absolute;left:60px;right:60px;text-align:center;font:900 82px/1.04 R;letter-spacing:-.01em}
 #cap span{display:inline-block;margin:0 .11em;paint-order:stroke fill;-webkit-text-stroke:18px #10201f;color:#fff}
-#cap span.hot{color:#ffcf3f}
+#cap span.hot{color:#10201f;-webkit-text-stroke:0;background:#ffcf3f;border-radius:.16em;padding:.06em .14em 0;margin:0 .05em;box-shadow:0 .09em 0 #10201f}
 .mono{font-family:M;font-weight:500}
-.hud{position:absolute;white-space:nowrap;font:900 40px/1 R;color:#10201f}
+.hud{position:absolute;white-space:nowrap;font:900 40px/1 R;color:#fff}
 .pill{display:inline-block;border-radius:99px;padding:12px 26px 10px}
+#rays{position:absolute;left:-1000px;top:-900px;width:3080px;height:3080px;background:repeating-conic-gradient(#fff 0 9deg,transparent 9deg 20deg);-webkit-mask:radial-gradient(#000,transparent 62%)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0}
 </style>
-<div id="sky"></div><div id="sky2"></div><canvas id="gl" width="1080" height="1920"></canvas>
+<div id="sky"></div><div id="sky2"></div><div id="rays"></div><canvas id="gl" width="1080" height="1920"></canvas><canvas id="fx" width="1080" height="1920"></canvas>
 <div id="ui"><div id="hud"></div><div id="panel"></div><div id="tag"></div><div id="cap"></div><div id="flash"></div></div>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module" src="/marketing/reels/stage.js"></script>

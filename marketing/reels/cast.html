@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Pick the student</title>
+<style>@font-face{font-family:R;font-weight:900;src:url(/fonts/rubik-latin-900-normal.woff2)}
+body{margin:0;width:1920px;height:1240px;overflow:hidden;background:linear-gradient(#fdf1d8,#f7d9b0);position:relative}canvas{position:absolute;inset:0}
+.n{position:absolute;transform:translateX(-50%);font:900 58px/1 R;color:#10201f;background:#fff;border-radius:99px;padding:18px 34px 14px;bottom:40px}.n b{color:#e0502e}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { student, CAST } from './cast.js';
+const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(1920, 1240, false); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 1920 / 1240, .1, 100); c.position.set(0, 2.1, 14.5); c.lookAt(0, 1.62, 0);
+s.add(new THREE.HemisphereLight(0xffffff, 0xc9a98a, 2)); const l = new THREE.DirectionalLight(0xfff1da, 2.4); l.position.set(-3, 7, 9); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -7, right: 7, top: 6, bottom: -3 }); l.shadow.normalBias = .03; s.add(l);
+await document.fonts.load('900 40px R');
+const mood = { flat: { brow: 0, lift: .4, eye: 1, smile: .9, o: 0, lx: 0, ly: 0 }, up: { brow: -.12, lift: 1, eye: 1.12, smile: .8, o: .5, lx: 0, ly: 0 } };
+Object.keys(CAST).forEach((k, i) => { const p = student(s, k), x = (i - 1.5) * 2.2; p.g.position.x = x; p.g.scale.setScalar(1.22); p.face(mood[i % 2 ? 'up' : 'flat'], 1, 0, 0); p.head.rotation.set(0, (1.5 - i) * .1, (i % 2 ? .07 : -.05)); p.arms[0].rotation.z = -.2; p.arms[1].rotation.z = i === 1 || i === 3 ? 2.5 : .2;
+  const v = new THREE.Vector3(x, 0, 0); c.updateMatrixWorld(); v.project(c); document.body.insertAdjacentHTML('beforeend', `<div class="n" style="left:${(v.x + 1) * 960}px"><b>${i + 1}</b> ${CAST[k].name}</div>`); });
+r.render(s, c); window.seek = () => {}; window.ready = true;
+</script>

@@ -64,6 +64,13 @@ def sfx(n):
     if n == "tick3": return seq([(i * .16, .3 * tone(900 + 200 * i, .1, 40)) for i in range(4)], 1.2)
     if n == "blips": return seq([(i * .062, .07 * tone([523, 587, 659, 784, 880, 1046][int(rng.integers(6))], .06, 45)) for i in range(28)], 1.9)
     if n == "rewind": t = t_(.7); return .12 * np.sin(2 * np.pi * (900 * t - 500 * t * t)) * (1 + np.sin(2 * np.pi * 18 * t)) * np.sin(np.pi * t / .7)
+    if n == "riser": t = t_(.7); return .2 * bp(noise(.7), 700, 7000) * (t / .7) ** 5 + .06 * np.sin(2 * np.pi * (180 * t + 700 * t * t)) * (t / .7) ** 4
+    if n == "smash":  # a hit, then the pieces landing
+        t = t_(1.1); hit = .9 * np.sin(2 * np.pi * (42 * t + 12 * (1 - np.exp(-t * 20)))) * np.exp(-t * 6) + .5 * bp(noise(1.1), 200, 6000) * np.exp(-t * 14)
+        return hit + seq([(.08 + rng.random() ** 1.4 * .8, .14 * rng.random() * tone(1800 + rng.random() * 3500, .12, 40)) for i in range(40)], 1.1)
+    if n == "whip": t = t_(.2); return .3 * bp(noise(.2), 900, 7000) * np.sin(np.pi * t / .2) ** 3
+    if n == "swaps": return seq([(i * .105, .2 * tone(520 * 2 ** (i / 7), .1, 26, (1, .4))) for i in range(8)], 1.2)
+    if n == "lock": return .5 * seq([(0, sfx("stamp")), (0, .3 * tone(660, .7, 6, (1, .5, .3))), (.03, .3 * tone(990, .7, 6))], .9)
     raise KeyError(n)
 
 def music(kind, d):
@@ -87,15 +94,20 @@ cfg = json.load(open(f"{HERE}/reels.json"))
 for name, reel in cfg["reels"].items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     t, lines, clips, cues = 0.0, [], [], []
+    student = cfg["student"] or reel["student"]; voices = {"sam": cfg["students"][student], "bot": cfg["voices"]["bot"]}
     for ln in reel["lines"]:
-        a, spans = speak(ln["say"], cfg["voices"][ln["who"]]); start = t; v = start + ln.get("lead", 0.04)
+        a, spans = speak(ln["say"], {**voices[ln["who"]], **({"speed": ln["speed"]} if "speed" in ln else {})}); start = t; v = start + ln.get("lead", 0.04)
         shown = ln["say"].split(); hot = False; words = []
         for w, (s, e) in zip(shown, spans):
             hot = hot or w.startswith("*"); words.append({"w": w.replace("*", ""), "s": round(v + s, 3), "e": round(v + e, 3), "hot": hot})
             if w.endswith("*"): hot = False
-        clips.append((v, a)); cues += [(start + at if at not in ("last", "hot") else words[-1]["s"] if at == "last" else next(w["s"] for w in words if w["hot"]), n) for n, at in ln.get("sfx", [])]
+        # A time is seconds into the line, "last" or "hot" (the last word, the first in *stars*), or any word of the line.
+        when = lambda at: start + at if not isinstance(at, str) else words[-1]["s"] if at == "last" else next(w["s"] for w in words if (w["hot"] if at == "hot" else w["w"].lower().startswith(at)))
+        clips.append((v, a)); cues += [(when(at), n) for n, at in ln.get("sfx", [])]
+        if lines and lines[-1]["shot"] != ln["shot"]: cues.append((max(0, start - .08), "whip"))
+        if "cut" in ln: cues.append((start + ln["cut"][1] - .08, "whip"))
         t = v + len(a) / SR + ln.get("after", 0.06)
-        lines.append({**ln, "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
+        lines.append({**ln, "fx": [[n, round(when(at), 3), *xy] for n, at, *xy in ln.get("fx", [])], "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
     n = int(np.ceil(t * FPS)); L = int(n / FPS * SR); voice = np.zeros(L); fx = np.zeros(L)
     mouth = {w: np.zeros(n) for w in ("sam", "bot")}
     for (v, a), ln in zip(clips, lines):
@@ -104,11 +116,11 @@ for name, reel in cfg["reels"].items():
             s = int(f / FPS * SR) - i; seg = a[max(0, s):max(0, s + SR // FPS)]
             if len(seg): mouth[ln["who"]][f] = min(1, np.sqrt(np.mean(seg ** 2)) * 6)
     for at, s in cues:
-        s = sfx(s); i = int(at * SR); s = s[:max(0, L - i)]; fx[i:i + len(s)] += s
+        s = sfx(s); i = max(0, int(at * SR)); s = s[:max(0, L - i)]; fx[i:i + len(s)] += s
     env = np.convolve(np.abs(voice), np.ones(4800) / 4800, "same"); duck = 1 / (1 + 14 * env)
     bed = music(reel["music"], n / FPS); bed[:SR] *= np.linspace(.15, 1, SR) ** 2  # the hook's first word comes first
     mix = voice * 1.6 + fx * .45 + bed * .34 * duck
     mix[-4800:] *= np.linspace(1, 0, 4800); mix = np.tanh(mix * 1.15); mix = mix / np.abs(mix).max() * .93
     sf.write(f"{BUILD}/{name}.wav", mix, SR)
-    json.dump({"name": name, "world": reel["world"], "brand": cfg["brand"], "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
+    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
     print(name, f"{n / FPS:.1f}s", [f"{l['start']:.1f} {l['say'][:22]}" for l in lines])
