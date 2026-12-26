@@ -687,7 +687,7 @@ test('a more exact number than a rounded answer can be counted, where the soluti
     await press(frame);
     await frame.locator('#chips .chip').nth(2).click();
     await button(frame, 'Mine means the same').click();
-    assert.match(await now(frame).locator('.comment').innerText(), /Correct/);
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: 312 g/);
   } finally {
     await tab.close();
   }
