@@ -881,6 +881,8 @@ function headOf(pts) {
 // The last layout of each diagram, and what it was laid out for: every card of a deck may show the same one.
 const laid = new WeakMap();
 
+const FADE = 32; // px at an edge of a drawing that scrolls (CSS: .pan)
+
 // Draws a diagram block. lit: shape ids to light up; numbered: shape ids whose labels become numbers 1, 2, ... in
 // that order (a label quiz); hidden: shape ids whose labels say "?" until they may be told, in the room the words will
 // take, so that nothing moves then. Returns the drawing (svg), in the box it measures its column by, highlight(ids), which
@@ -991,14 +993,16 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     if (shown?.sideways && ids.length) uncover(ids);
   }
 
-  // A drawing wider than its column scrolls sideways, and fades at the edge while more is out of sight. The parts in play
-  // come into sight.
-  const edge = () => box.classList.toggle('more', shown?.sideways === true && box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+  // A drawing wider than its column scrolls sideways (.pan), and fades at an edge while there is more of it past that. The
+  // parts in play come into sight, clear of the fade.
+  const beyond = () => (shown?.sideways ? [pan.scrollLeft, pan.scrollWidth - pan.clientWidth - pan.scrollLeft] : [0, 0]);
+  const edge = () => beyond().forEach((px, i) => box.classList.toggle(['before', 'more'][i], px > 1));
   function uncover(ids) {
     const parts = ids.map((id) => groups.get(id)?.getBoundingClientRect()).filter(Boolean);
-    const { left, width } = box.getBoundingClientRect();
+    const { left, width } = pan.getBoundingClientRect();
     const [from, to] = [Math.min(...parts.map((r) => r.left)), Math.max(...parts.map((r) => r.right))].map((x) => x - left);
-    if (from < 0 || to > width) box.scrollLeft += to - from > width ? from : (from + to - width) / 2;
+    const [before, after] = beyond().map((px) => Math.min(px, FADE));
+    if (from < before || to > width - after) pan.scrollLeft += to - from > width - 2 * FADE ? from - FADE : (from + to - width) / 2;
   }
 
   // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width, the
@@ -1009,9 +1013,11 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   words.textContent = named.join(' ');
   const ruler = Object.assign(document.createElement('div'), { className: 'ruler' });
   ruler.append(words);
+  const pan = Object.assign(document.createElement('div'), { className: 'pan' });
   const box = Object.assign(document.createElement('div'), { className: 'drawing' });
-  box.append(svg, ruler);
-  box.addEventListener('scroll', edge, { passive: true });
+  pan.append(svg);
+  box.append(pan, ruler);
+  pan.addEventListener('scroll', edge, { passive: true });
   let drawn = '';
   let shown = null; // the layout this drawing has; laid may hold another one's by now
   const fit = () => {

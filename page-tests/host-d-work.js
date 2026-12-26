@@ -1251,19 +1251,20 @@ test("in the drawings of real lessons every label is whole, clear of the shapes'
   }
 });
 
+// Five boxes in a row that takes two ways, with names too long for a phone: it scrolls sideways there.
+const BOXES = { asked: [4, 34, 'Requirements'], planned: [56, 34, 'Specification'], built: [108, 10, 'Implementation'], tested: [108, 58, 'Documentation'], delivered: [156, 34, 'Maintenance'] };
+const JOINS = [[[44, 45], [56, 45]], [[96, 42], [108, 24]], [[96, 48], [108, 66]], [[148, 24], [156, 40]], [[148, 66], [156, 50]]];
+const WAY = {
+  type: 'diagram',
+  id: 'way',
+  title: 'The way of the work',
+  view: [200, 90],
+  shapes: [...Object.entries(BOXES).map(([id, [x, y]]) => ({ id, kind: 'rect', at: [x, y], size: [40, 22] })), ...JOINS.map((points, i) => ({ id: `to${i}`, kind: 'arrow', points }))],
+  labels: [...Object.entries(BOXES).map(([on, [, , text]]) => ({ on, text })), { on: 'to1', text: 'code', side: 'above' }, { on: 'to2', text: 'text', side: 'below' }],
+};
 test('boxes and arrows with names too long for a phone scroll sideways: the edge fades while there is more, and the step’s part comes into sight', { timeout: 60000 }, async () => {
-  const parts = { asked: [4, 34, 'Requirements'], planned: [56, 34, 'Specification'], built: [108, 10, 'Implementation'], tested: [108, 58, 'Documentation'], delivered: [156, 34, 'Maintenance'] };
-  const joins = [[[44, 45], [56, 45]], [[96, 42], [108, 24]], [[96, 48], [108, 66]], [[148, 24], [156, 40]], [[148, 66], [156, 50]]];
-  const way = {
-    type: 'diagram',
-    id: 'way',
-    title: 'The way of the work',
-    view: [200, 90],
-    shapes: [...Object.entries(parts).map(([id, [x, y]]) => ({ id, kind: 'rect', at: [x, y], size: [40, 22] })), ...joins.map((points, i) => ({ id: `to${i}`, kind: 'arrow', points }))],
-    labels: [...Object.entries(parts).map(([on, [, , text]]) => ({ on, text })), { on: 'to1', text: 'code', side: 'above' }, { on: 'to2', text: 'text', side: 'below' }],
-  };
   const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'way', items: [{ text: 'Ask.', highlight: ['asked'] }, { text: 'Hand it over.', highlight: ['delivered'] }], sources: [1] };
-  await lessonIn('quicksort', { place: 'phone', blocks: [way, steps] }, async ({ frame, card, settled }) => {
+  await lessonIn('quicksort', { place: 'phone', blocks: [WAY, steps] }, async ({ frame, card, settled }) => {
     const seen = (id) =>
       card.locator('.drawing').evaluate((box, on) => {
         const [room, part] = [box, box.querySelector(`[data-shape="${on}"]`)].map((e) => e.getBoundingClientRect());
@@ -1281,6 +1282,33 @@ test('boxes and arrows with names too long for a phone scroll sideways: the edge
     await press(frame);
     await until(() => seen('delivered'), (now) => now.part && !now.more, 'the box of the second step, at the end of the drawing');
   });
+});
+
+test('a drawing that scrolls sideways and stays over its list on a phone covers what goes by under it, where it fades out too', { timeout: 60000 }, async () => {
+  const text = 'It is a box in a row, or two of a row. '.repeat(4); // short words, so that its lines go to the edge
+  const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'way', items: Array.from({ length: 9 }, () => ({ text })), sources: [1] };
+  for (const theme of ['light', 'dark']) {
+    await lessonIn('quicksort', { place: 'phone', full: true, height: 780, theme, blocks: [WAY, steps] }, async ({ tab, frame, card, settled }) => {
+      await goTo(frame, 'walk');
+      await settled();
+      const box = card.locator('.drawing');
+      const seen = async () => ({ stuck: await box.evaluate((b) => b.classList.contains('stuck')), png: await tab.screenshot({ clip: await box.boundingBox() }) });
+      const views = [];
+      for (const y of [300, 311, 322]) {
+        await frame.evaluate((to) => scrollTo(0, to), y);
+        await settled();
+        views.push(await seen());
+      }
+      for (const { stuck, png } of views) assert.deepEqual([stuck, png.equals(views[0].png)], [true, true], `${theme}: the same picture, whatever is under it`);
+      // At either end it fades only where there is more of it.
+      const fades = () => box.evaluate((b) => ['before', 'more'].map((side) => b.classList.contains(side)));
+      assert.deepEqual(await fades(), [false, true]);
+      await box.locator('.pan').evaluate((pan) => (pan.scrollLeft = 40));
+      await until(fades, (now) => now[0] && now[1], 'a fade at both edges');
+      await box.locator('.pan').evaluate((pan) => (pan.scrollLeft = pan.scrollWidth));
+      await until(fades, (now) => now[0] && !now[1], 'a fade at the left alone');
+    });
+  }
 });
 
 // Whether the drawing of a how-to stays in view: over the list ('pinned'), beside it ('alongside'), or not.

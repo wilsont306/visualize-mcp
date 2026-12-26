@@ -872,8 +872,9 @@ stands higher in the picture than the level it has.
 - In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
   the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
   enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
-  and fades at the edge, as a table does, and the parts in play come into sight. Of a few boxes in a row, the names may
-  stand over and under them instead, each with its line.
+  and fades at either edge while there is more of it past that. The parts in play come into sight, clear of the fade. Where
+  it stays in view over a list, its ground is whole under the fade: nothing that goes by shows through. Of a few boxes in a
+  row, the names may stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.

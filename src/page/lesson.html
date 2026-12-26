@@ -705,8 +705,12 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
  * labels leave them in the column, and no more height than a picture (doodle.js, which reads the column's width, that
  * height and the text's size off the .ruler). The parts in play are in the figures' orange, and the others step back. */
 .drawing { position: relative; }
-.drawing.sideways { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; }
-.drawing.more { mask-image: linear-gradient(to left, transparent, currentColor var(--ds-s6)); }
+/* One wider than the column scrolls in it (.pan), as far as the card's rows reach, and fades at an edge while there is more
+ * past that. The box round it does not fade: its ground is whole where the list goes by under it. */
+.drawing.sideways > .pan { --before: 0px; --more: 0px; margin-inline: calc(-1 * var(--ds-s3)); padding-inline: var(--ds-s3); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent;
+  mask-image: linear-gradient(to right, transparent, currentColor var(--before), currentColor calc(100% - var(--more)), transparent); }
+.drawing.before > .pan { --before: var(--ds-s6); }
+.drawing.more > .pan { --more: var(--ds-s6); }
 .ruler { height: 0; overflow: hidden; visibility: hidden; }
 .ruler span { display: inline-block; height: var(--ds-picture); white-space: nowrap; }
 .ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
