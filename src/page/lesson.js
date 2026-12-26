@@ -2577,8 +2577,8 @@ export function start() {
     });
     const reasons = [b.because && el('p', {}, rich(b.because)), notes.length && el('ul', { className: 'reasons' }, ...notes)].filter(Boolean);
     if (!reasons.length && b.hint) reasons.push(el('p', {}, rich(b.hint)));
-    // Line by line, as after the guess: their order is what there is to explain. Of a program that prints far more, the start.
-    const [you, python] = diffRows(...[o.said, o.truth].map((text) => (text.split('\n').length > 24 ? [...text.split('\n', 24), '…'].join('\n') : text)));
+    // Line by line, as after the guess: their order is what there is to explain.
+    const [you, python] = diffRows(o.said, o.truth, 10);
     const id = `${b.id}-reason`;
     const box = el('textarea', { className: 'reason', id, rows: 2, dir: 'auto', placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
@@ -2777,10 +2777,11 @@ export function start() {
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
         // What a program prints is lines in an order.
-        const said = quoted(clip(String(o.said).trim().replace(/\s*\n\s*/g, kind === 'code' ? ' → ' : ' ').replace(/\s+/g, ' '), 80));
+        const next = FROM_RIGHT.test(o.said) ? ' ← ' : ' → ';
+        const said = quoted(clip(String(o.said).trim().replace(/\s*\n\s*/g, kind === 'code' ? next : ' ').replace(/\s+/g, ' '), 80));
         if (kind !== 'code') return o.right ? [`where I answered ${said}, right but unsure`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
         // A short one stays whole in the row.
-        const whole = (lines) => closed(lines.split(' → ').map((line) => (line.length > 16 ? line : line.replaceAll(' ', '\u00a0'))).join(' → '));
+        const whole = (lines) => closed(lines.split(next).map((line) => (line.length > 16 ? line : line.replaceAll(' ', '\u00a0'))).join(next));
         if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${whole(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
         return [`where my code printed ${printed}`, `Your code printed ${whole(printed)}`];

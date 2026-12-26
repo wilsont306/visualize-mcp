@@ -29,6 +29,7 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
   const fit = () => (ta.rows = Math.min(24, Math.max(2, ta.value.split('\n').length)));
   fit();
   ta.addEventListener('input', fit);
+  const changed = () => ta.dispatchEvent(new Event('input')); // setRangeText sends none
   let leaving = false; // Esc was pressed: the next Tab moves focus instead of indenting
   ta.addEventListener('blur', () => (leaving = false));
   ta.addEventListener('keydown', (e) => {
@@ -55,12 +56,12 @@ function editor(code, { readOnly = false, onRun, label, keys }) {
         ta.setRangeText('', lineStart, lineStart + cut, 'end');
         ta.setSelectionRange(Math.max(lineStart, a - cut), Math.max(lineStart, b - cut));
       } else ta.setRangeText('    ', a, b, 'end');
-      fit();
+      changed();
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const indent = value.slice(lineStart, a).match(/^\s*/)[0] + (/:\s*$/.test(value.slice(lineStart, a)) ? '    ' : '');
       ta.setRangeText(`\n${indent}`, a, b, 'end');
-      fit();
+      changed();
     }
   });
   return ta;
@@ -190,13 +191,13 @@ function codeLines({ btn, touch }, what, open, close) {
   let at = null; // the line the open card is about
   const button = (b, k, mark) => {
     b.setAttribute('aria-label', `Line ${k}${SAID[mark] ?? ''}`);
-    b.addEventListener('click', () => (b.getAttribute('aria-expanded') === 'true' ? close() : open(k)));
+    b.addEventListener('click', () => (at === k ? close() : open(k)));
     return b;
   };
   function on(k) {
     at = k;
     for (const line of node.children) line.classList.toggle('on', line.textContent === String(k));
-    for (const b of notes.querySelectorAll('button')) b.setAttribute('aria-expanded', String(b.textContent === String(k)));
+    for (const list of [node, notes]) for (const b of list.querySelectorAll('button')) b.setAttribute('aria-expanded', String(b.textContent === String(k)));
   }
   function draw() {
     const { count, marks, told } = what();
@@ -304,9 +305,33 @@ export function diffWords(typed, printed) {
   };
   return [runs(a, keepA), runs(b, keepB)];
 }
-// The two as rows to show, the words that differ in <mark>.
-export function diffRows(typed, printed) {
-  return diffWords(typed, printed).map((parts) => el('span', {}, ...parts.map((p) => (p.mark ? el('mark', {}, p.text) : p.text))));
+// Of two rows with more lines than most, those round the first that differs. A guess typed on fewer lines stays whole.
+const linesOf = (parts) => {
+  const lines = [[]];
+  for (const { text, mark } of parts) {
+    for (const [i, line] of text.split('\n').entries()) {
+      if (i) lines.push([]);
+      if (line) lines.at(-1).push({ text: line, mark });
+    }
+  }
+  return lines;
+};
+export function cutTo(most, rows) {
+  const all = rows.map(linesOf);
+  const longest = Math.max(...all.map((lines) => lines.length));
+  if (longest <= most) return rows;
+  const first = Math.min(longest, ...all.map((lines) => lines.findIndex((line) => line.some((part) => part.mark))).filter((i) => i >= 0));
+  const from = Math.max(0, Math.min(first - 2, longest - most));
+  const more = [{ text: '…', mark: false }];
+  return all.map((lines) => {
+    const start = lines.length > from ? from : 0;
+    const shown = [start && more, ...lines.slice(start, start + most), lines.length > start + most && more].filter(Boolean);
+    return shown.flatMap((line, i) => [i && { text: '\n', mark: false }, ...line].filter(Boolean));
+  });
+}
+// The two as rows to show, the words that differ in <mark>. most: how many lines of each at most.
+export function diffRows(typed, printed, most = Infinity) {
+  return cutTo(most, diffWords(typed, printed)).map((parts) => el('span', {}, ...(parts.length ? parts.map((p) => (p.mark ? el('mark', {}, p.text) : p.text)) : ['(nothing)'])));
 }
 
 // ctx: c (the cell: primary, gate, secondary, tell, clear, busy, setOutcome, asks, body), rich, own, icon, btn and tool
@@ -319,6 +344,7 @@ export function diffRows(typed, printed) {
 // algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
 // is a whole question, not an opening for them to finish; what happened to it shows by the button).
 const EDIT = 'Edit and run';
+const AGAIN = 'It ran again. What it printed is below.';
 export function codeBlock(b, ctx) {
   const { c, rich, own, btn, tool } = ctx;
   // Beside a button that sends to Claude, where that is in another tab (a lesson on a page of its own).
@@ -563,7 +589,7 @@ export function codeBlock(b, ctx) {
     out.classList.toggle('has-error', Boolean(res.error));
     out.textContent = told ? '' : text;
     ran = { code, text };
-    if (told) status.textContent = 'It ran again. What it printed is below.';
+    if (told) status.textContent = AGAIN;
     // The error in plain words, and its line marked.
     lastPlain = res.error && !res.timedOut ? plainError(res.error) : null;
     errLine = lastPlain?.line && lastPlain.line <= code.split('\n').length ? lastPlain.line : null;
@@ -618,7 +644,7 @@ export function codeBlock(b, ctx) {
   const short = (s) => {
     const one = String(s).trim().split('\n');
     const text = one[0].length > 28 ? `${one[0].slice(0, 26)}…` : one[0];
-    return one.length > 1 ? `${text} …` : text;
+    return text ? `\`${text}${one.length > 1 ? ' …' : ''}\`` : 'nothing';
   };
 
   // The main button while the step is still to do: its own check, or without Python the same check by Claude in the chat,
@@ -730,7 +756,7 @@ export function codeBlock(b, ctx) {
     predicted = { right, said: typed.trim(), truth: printed.trim() };
     settled = { code: start };
     once(right, predicted);
-    c.setOutcome(right ? `you said \`${short(typed)}\` · matched` : `you said \`${short(typed)}\` · Python said \`${short(printed)}\``, right ? 'ok' : 'miss');
+    c.setOutcome(right ? `you said ${short(typed)} · matched` : `you said ${short(typed)} · Python said ${short(printed)}`, right ? 'ok' : 'miss');
     ctx.tell({ block: b.id, type: 'code', task: 'predict', predicted: typed, printed: res.out, right });
     finish();
     if (typing) guess.blur(); // sent by the keyboard, which goes on to the main button
@@ -811,6 +837,7 @@ export function codeBlock(b, ctx) {
   });
   runBtn.addEventListener('click', () => (runBtn.textContent === EDIT ? edit() : run()));
   if (predicting) ed.addEventListener('input', mayRun);
+  ed.addEventListener('input', () => status.textContent === AGAIN && status.replaceChildren());
   skip.addEventListener('click', () => {
     ctx.skip?.();
     c.setOutcome('skipped', 'unsure');
@@ -836,12 +863,14 @@ export function codeBlock(b, ctx) {
   });
   reset.addEventListener('click', () => {
     ed.value = b.code;
+    // The error of the code that has gone goes with it, and so does what it printed, unless a verdict speaks of that.
+    if (ran && ran.code !== start) {
+      errLine = null;
+      if (!attempt) out.hidden = errCard.hidden = true;
+    }
     ed.dispatchEvent(new Event('input'));
     closeCard();
-    if (aside) {
-      setAside(false);
-      out.hidden = errCard.hidden = true; // of the code that has gone
-    }
+    setAside(false);
     reset.hidden = true;
     ed.focus();
   });

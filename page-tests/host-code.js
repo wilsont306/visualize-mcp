@@ -6,7 +6,7 @@
 // program prints, with real Python: its hint, the reason after it and in the review.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, now, press, primary, until, results, claude, goTo, toStep, steady, shoot, servePython } from './harness.js';
+import { useHost, openHost, now, press, primary, until, results, claude, goTo, toStep, went, steady, shoot, servePython } from './harness.js';
 
 useHost();
 
@@ -253,6 +253,10 @@ test('on touch a tap on an underlined line number opens its note, as with a mous
   assert.match(await card.locator('.line-card').innerText(), /line 4\s*person\(n - 1\)\s*It calls itself\./);
   assert.equal(await card.getByRole('group', { name: 'Line notes' }).getByRole('button', { name: 'Line 4' }).getAttribute('aria-expanded'), 'true', 'its larger button under the code is pressed too');
   await shoot(tab, frame, 'line-note-touch');
+  await four.tap();
+  await steady(frame);
+  assert.ok(await card.locator('.line-card').isHidden(), 'a second tap closes it, as on the larger button');
+  assert.equal(await four.getAttribute('aria-expanded'), 'false');
   await tab.close();
 });
 
@@ -286,8 +290,77 @@ test('as the code is changed the marks of the notes go along with their lines, a
   await code.fill('print("another program")');
   assert.deepEqual(await marked(), []);
   assert.ok(await card.locator('.line-card').isHidden(), 'its line has gone');
-  await card.getByRole('button', { name: 'Reset code' }).click();
+  const reset = card.getByRole('button', { name: 'Reset code' });
+  await reset.click();
   assert.deepEqual(await marked(), ['3', '4']);
+  // Enter and Tab alone change the code, too: the marks go along at once, and there is a number for each line.
+  await type('def person', '\n');
+  assert.deepEqual(await marked(), ['4', '5']);
+  assert.equal(await card.locator('.code-gutter .ln').count(), 8);
+  assert.ok(await reset.isVisible());
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 if n > 0: Does anybody/);
+  await code.evaluate((box) => box.setSelectionRange(box.value.indexOf('if n'), box.value.indexOf('if n')));
+  await code.focus();
+  await tab.keyboard.press('Tab');
+  assert.deepEqual(await marked(), ['5'], 'the line has changed');
+  await tab.close();
+});
+
+test('a program that prints nothing says so, after the guess and in the review; an error goes with the code it was in; of a long output the review shows the lines round the first difference; the recap’s arrow points the way the lines are read', { timeout: 240000 }, async () => {
+  const silent = { ...GUESS, id: 'silent', title: 'Nothing at all?', code: 'def hello():\n    print("hi")\n\nhello', because: 'It is named, but not called.', notes: undefined, hint: undefined };
+  const count = { ...GUESS, id: 'count', title: 'A long count', code: 'for n in range(40):\n    print("n =", n)', because: 'One line for each n.', notes: [{ line: 2, text: 'It prints once a round.' }], hint: undefined };
+  const arabic = { ...GUESS, id: 'arabic', title: 'In Arabic', code: 'print("افتح")\nprint("ادخل")', because: 'The first line comes first.', notes: undefined, hint: undefined };
+  const { tab, frame, card, seen } = await open('silent', { python: true, blocks: [silent, count, arabic] });
+  const answer = async (at, words) => {
+    await at.locator('.code-guess').fill(words);
+    await press(frame);
+    await until(() => at.locator('.band').textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
+  };
+  const rows = (at) => at.locator('.diff > span').evaluateAll((all) => all.map((e) => e.innerText));
+  const run = (at) => at.getByRole('button', { name: 'Run', exact: true }).click();
+  await answer(card, 'hi');
+  assert.deepEqual(await rows(card), ['You', 'hi', 'Python', '(nothing)']);
+  // Run again with no change, what it says of the output is there until the code is changed.
+  const again = card.getByText('It ran again. What it printed is below.');
+  await card.getByRole('button', { name: 'Edit and run' }).click();
+  await run(card);
+  await again.waitFor();
+  await shoot(tab, frame, 'prints-nothing');
+  await card.locator('.code-edit').focus();
+  await tab.keyboard.type('(');
+  assert.equal(await again.count(), 0);
+  // An error in changed code marks its line. With the lesson's own code back, the line has its note and nothing of the error.
+  await toStep(frame, 2);
+  await steady(frame);
+  assert.match(await went(frame, 'step-silent'), /^you said hi · Python said nothing ·/);
+  const second = now(frame);
+  const lines = (n) => Array.from({ length: n }, (_, i) => `n = ${i}`);
+  await answer(second, lines(39).join('\n'));
+  await second.locator('.code-edit').fill('for n in range(40):\n    print("n =", m)');
+  await run(second);
+  await second.locator('.err-card').waitFor();
+  assert.deepEqual(await second.locator('.ln.err').allTextContents(), ['2']);
+  await second.getByRole('button', { name: 'Reset code' }).click();
+  assert.deepEqual([await second.locator('.ln.err').count(), await second.locator('.ln.noted').allTextContents()], [0, ['2']]);
+  assert.ok(await second.locator('.err-card').isHidden());
+  await second.locator('.ln').nth(1).click();
+  assert.match(await second.locator('.line-card').innerText(), /It prints once a round\.\s*Ask about this line/);
+  await toStep(frame, 3);
+  await steady(frame);
+  await answer(now(frame), 'ادخل\nافتح');
+  // In the review.
+  await goTo(frame, 'silent-0-review');
+  await steady(frame);
+  assert.deepEqual(await rows(now(frame)), ['You predicted', 'hi', 'Python printed', '(nothing)']);
+  await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+  await steady(frame);
+  assert.deepEqual(await rows(now(frame)), ['You predicted', ['…', ...lines(39).slice(30)].join('\n'), 'Python printed', ['…', ...lines(40).slice(30)].join('\n')]);
+  assert.deepEqual(await now(frame).locator('.diff mark').allTextContents(), ['n = 39']);
+  await shoot(tab, frame, 'review-long-output');
+  for (const _ of [1, 2]) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+  assert.match(await now(frame).locator('.btn-row[data-step="arabic"]').innerText(), /You predicted “ادخل ← افتح”\./);
+  assert.deepEqual(seen.errors, []);
   await tab.close();
 });
 
