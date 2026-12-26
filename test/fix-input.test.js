@@ -76,6 +76,26 @@ test('a number may be typed as a fraction, but not as the sum the question sets,
   for (const [typed, q] of [['0.334', { answer: 0.33 }], ['2/5', { answer: 0.33 }], ['1/3', { answer: 0 }], ['0.334 km/h', { answer: 0.33 }], ['2/4', { answer: 2 }], ['50%', { answer: 0.5, unit: '%' }]]) assert.ok(!right(typed, q), typed);
 });
 
+test('a number with a word or a letter that makes it larger is read whole, or asked again, and never cut off after its digits', () => {
+  const whole = { '3 million': 3e6, '1.2 billion': 1.2e9, '2 thousand': 2000, '2 dozen': 24, '3 hundred thousand': 3e5, '3 and a half': 3.5, '3 and a half million': 3.5e6, '1 1/2 million': 1.5e6, '-2 Million': -2e6, '$3 million': 3e6, 'x = 3 million': 3e6 };
+  for (const [typed, value] of Object.entries(whole)) assert.equal(readNumber(typed), value, typed);
+  assert.equal(readNumber('3 million dollars', { unit: '$' }), 3e6);
+  assert.equal(readNumber('3 million people', { question: 'How many people live there?' }), 3e6);
+  for (const typed of ['5k', '5 K', '1M', '3 halves', '3 half', '3 quarters', '3 lakh', '3 Millionen', '3 bn', '3 and a bit']) assert.ok(Number.isNaN(readNumber(typed, { question: 'What is half of 7 and a bit?' })), typed);
+  // Where the word or the letter is the unit, the number is a number of those.
+  for (const [typed, q] of [
+    ['3 million', { unit: 'million' }], ['3 millions', { unit: 'million people' }], ['3', { unit: 'million' }], ['3 million', { question: 'How large is it, in millions of dollars?' }], ['3 dozen', { question: 'How many dozen eggs?' }],
+    ['3 m', { unit: 'm' }], ['3 K', { unit: 'K' }], ['3 M', { unit: 'M' }], ['3 k', { unit: 'k' }], ['3 K', { question: 'How warm is it, in K?' }], ['3 quarters', { question: 'How many quarters are left?' }],
+  ]) assert.equal(readNumber(typed, q), 3, `${typed}: ${JSON.stringify(q)}`);
+  for (const [typed, unit] of [['3 M', 'm'], ['3k', 'K'], ['3k', '$']]) assert.ok(Number.isNaN(readNumber(typed, { unit })), `${typed} for ${unit}`);
+  assert.equal(readNumber('3 million', { question: 'What is 1 million times 3?' }), 3e6);
+});
+
+test('a number in brackets, zero in letters, and a power of ten in brackets', () => {
+  const cases = { '(-3)': -3, zero: 0, 'Zero.': 0, '4 x 10^(-5)': 4e-5, '4 × 10^{-5}': 4e-5, '4 × 10^{5}': 4e5 };
+  for (const [typed, value] of Object.entries(cases)) assert.equal(readNumber(typed), value, typed);
+});
+
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {
   const same = {
     'CO₂': 'CO2|co2|CO_2|CO₂', 'C₆H₁₂O₆': 'C6H12O6', 'Ca²⁺': 'Ca2+|Ca^2+', 'SO₄²⁻': 'SO42-|SO4 2-', 'x²': 'x^2|x**2|x²', 'E = mc²': 'E=mc^2', 'cm²': 'cm2|cm^2', 'm/s²': 'm/s2', '10⁻³': '10^-3|10^(-3)', 'x₁': 'x1|x_1',
