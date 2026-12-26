@@ -5,6 +5,7 @@
 // (about), and this says what to ask about it. Below, how a message is put together: lesson text in quotes (quoted),
 // code in a fence (fenced), and the whole as Claude takes it (tidy).
 import { cleanText } from '../lesson/check.js';
+import { pieces, onOneLine } from '../lesson/lines.js';
 
 const HINT_FIRST = 'A hint first, please.';
 const HINT = 'Can you give me a hint?';
@@ -141,12 +142,17 @@ export function teachAsk({ topic, subject, got, each, next = null, alone = false
 
 // Text cut to max characters, with … where it was cut.
 export function clip(text, max) {
-  const t = String(text).trim();
+  const all = String(text).trim();
+  const t = all.length <= max ? all : onOneLine(all); // cut, code would lose its end
   return t.length <= max ? t : `${t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
 }
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
-// so nothing in it can close them and speak in the student's voice.
-export const quoted = (text) => `“${String(text).replace(/\s*\n\s*/g, ' ').replace(/[“”„‟]/g, '"').trim()}”`;
+// so nothing in it can close them and speak in the student's voice. Code with lines of its own keeps them, in a fence.
+const oneLine = (words) => words.replace(/\s*\n\s*/g, ' ').trim();
+export const quoted = (text) =>
+  `“${pieces(String(text).replace(/[“”„‟]/g, '"'))
+    .map((p) => (p.code ? `\n\`\`\`\n${p.code}\n\`\`\`\n` : oneLine(p.words)))
+    .join('')}”`;
 // Words in quotes at the end of a sentence: a full stop after them, unless they end in a mark of their own.
 export const closed = (words) => (/[.!?…]”$/.test(words) ? words : `${words}.`);
 // Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in

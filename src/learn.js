@@ -570,7 +570,7 @@ Make a lesson someone can learn from now:
 - When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea, so they do something early.
 - Ask a predict question before the block that shows its answer, not after.
-- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
+- Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it. Code in one, or in its options, goes on lines of its own, indented as it runs.
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
 - Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint" for after a miss.
 - Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a "diagram", its parts lit by "highlight", or a photo in "image". Names in the drawing that give the answer away go in "hide", the wrong options' too. No picture that only decorates, or that shows the answer. A drawing only questions use has "step": false.
