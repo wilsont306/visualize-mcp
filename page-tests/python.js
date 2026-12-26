@@ -211,7 +211,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await out().textContent(), "['fig', 'fig']\n");
 });
 
-test('a wrong prediction is "not yet", with your guess and what Python printed side by side', { timeout: 60000 }, async () => {
+test('a wrong prediction is "not yet", with your guess and what Python printed side by side', { timeout: 120000 }, async () => {
   await reach('predict-copy');
   await now().locator('.code-guess').fill('[70, 85, 90] [70, 85, 90]');
   await primary().click();
@@ -223,6 +223,18 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /This exercise comes back at the end\.$/, 'the last thing it says is that the review asks it again');
   await primary().click(); // Continue
   assert.match(await went('predict-copy'), /Python said/);
+  // A comma where print() puts a space is a mistake, and the only one marked. (In a tab of its own: the guess at this one was right above.)
+  const tab = await newTab({ viewport: { width: 900, height: 900 }, reducedMotion: 'reduce' });
+  await tab.addInitScript(`globalThis.__PYTHON_BASE__ = ${JSON.stringify(base)};`);
+  await tab.goto(`${base}lesson.html`);
+  await tab.waitForSelector('html[data-ready]');
+  await jump('predict-list', tab);
+  await now(tab).locator('.code-guess').fill('4, pear');
+  await primary(tab).click();
+  await now(tab).locator('.band').waitFor({ timeout: 90000 });
+  assert.match(await now(tab).locator('.band').textContent(), /^Not quite.*You\s*4, pear\s*Python\s*4 pear/s);
+  assert.deepEqual(await now(tab).locator('.band mark').allTextContents(), [',']);
+  await tab.close();
 });
 
 test("a change-it exercise is marked against its solution's output, with a hint, then the solution, as misses add up", { timeout: 60000 }, async () => {

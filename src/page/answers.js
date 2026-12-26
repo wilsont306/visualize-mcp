@@ -17,35 +17,26 @@ export function straighten(typed, answer) {
 // Output as it is compared: lines without trailing spaces, no blank lines at the end. A prediction is compared more
 // loosely, ignoring all spaces, since "[1,2]" and "[1, 2]" mean the same to a student, and with the curly quotes a
 // phone types as the straight ones Python printed. Capitals count: Python prints what it prints. What a student puts
-// between the values when they write them on one line (joints) counts for no more than a space, where a space or a new
-// line stands in the output.
+// between the printed lines when they write them on one line (joints) counts for no more than a space.
 export const sameOutput = (a, b) => tidyOut(a) === tidyOut(b);
 export function samePrediction(typed, out) {
   const [said, printed] = [tidyOut(straighten(typed, out)), tidyOut(out)];
   if (bareOf(said) === bareOf(printed)) return true;
-  const signs = joints(said, printed);
-  if (!signs.length) return false;
-  const values = [];
-  let from = 0;
-  for (const [start, end] of signs) {
-    values.push(bareOf(said.slice(from, start)));
+  let [rest, from] = ['', 0]; // the guess without those signs
+  for (const [start, end] of joints(said, printed)) {
+    rest += said.slice(from, start);
     from = end;
   }
-  values.push(bareOf(said.slice(from)));
-  if (values.slice(0, -1).includes('') || values.join('') !== bareOf(printed)) return false;
-  // Where the output has a gap between two values, counted without its spaces.
-  const gaps = new Set();
-  let n = 0;
-  for (const word of printed.trim().split(/\s+/)) gaps.add((n += word.length));
-  let at = 0;
-  return values.slice(0, -1).every((v) => gaps.has((at += v.length)));
+  return bareOf(rest + said.slice(from)) === bareOf(printed);
 }
 const bareOf = (s) => s.replace(/\s+/g, '');
 
-// The signs a student puts between the values of a prediction, "asked 2, asked 1", "2 → 4", "home, then stop 1": where each
-// stands in the text, [from, to], with the spaces round it. Not one inside brackets or quotes, which is a value's own, and none of a
-// kind that the output itself has between its values: there it is part of what was printed, or a mistake.
-const JOINTS = [/,/g, /;/g, /→|⇒|➔|➜|[-=]{1,3}>/g, /(?<![\p{L}\p{N}_])(?:and )?then(?![\p{L}\p{N}_])/giu];
+// The signs a student puts between the printed lines when a prediction is typed on one, "asked 2, asked 1", "2 → 4", "home, then
+// stop 1": where each stands in the text, [from, to], with the spaces round it. Not one inside brackets or quotes, which is a
+// value's own, and none of a kind that the output itself has between its values: there it is part of what was printed, or a
+// mistake. Between two values of one printed line each is a mistake: print(4, 'pear') puts a space there, and no comma. (A
+// hyphen is none of them: "3 -2" may mean minus two.)
+const JOINTS = [/[,，、]/, /[;；]/, /→|⇒|➔|➜|[-=]{0,3}>/, /[/|]/, /(?<![\p{L}\p{N}_])and(?![\p{L}\p{N}_])/iu, /(?<![\p{L}\p{N}_])then(?![\p{L}\p{N}_])/iu];
 export function joints(typed, out) {
   const outside = (text) => {
     // The same text with what is in brackets, and in quotes that hold no letter's apostrophe, blanked out.
@@ -62,7 +53,23 @@ export function joints(typed, out) {
   const mine = JOINTS.filter((sign) => printed.search(sign) < 0);
   if (!mine.length) return [];
   const all = new RegExp(`\\s*(?:(?:${mine.map((sign) => sign.source).join('|')})\\s*)+`, 'giu');
-  return [...said.matchAll(all)].map((m) => [m.index, m.index + m[0].length]);
+  // How much of the output, without its spaces, there is at the end of each of its lines.
+  const ends = new Set();
+  let length = 0;
+  for (const line of String(out).split('\n').map(bareOf)) if (line) ends.add((length += line.length));
+  if (ends.size < 2) return [];
+  // While the guess goes as the output does, a sign has to stand at such an end. After a mistake nothing tells where it stands.
+  const [text, whole] = [straighten(typed, out), bareOf(String(out))];
+  let [at, from, same] = [0, 0, true];
+  return [...said.matchAll(all)]
+    .map((m) => [m.index, m.index + m[0].length])
+    .filter(([start, end]) => {
+      const part = bareOf(text.slice(from, start));
+      same &&= whole.startsWith(part, at);
+      at += part.length;
+      from = end;
+      return !same || ends.has(at);
+    });
 }
 function tidyOut(s) {
   const lines = String(s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd());
