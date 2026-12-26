@@ -37,9 +37,9 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// or a short piece of code, kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
-// pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
-// text round it.
+// or a short piece of code, kept on one line where it fits one. plain: without its marks, for what holds plain text only: a
+// drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no
+// say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it

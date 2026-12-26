@@ -34,7 +34,7 @@ function inUse({ dyes, figures, controls }) {
   for (const [name, colour] of Object.entries(dyes)) root.style.setProperty(name, colour);
   const from = Object.fromEntries(Object.entries(dyes).map(([name, colour]) => [colour, name]));
   const probe = document.body.appendChild(document.createElement('i'));
-  for (const name of ['--ds-go', '--ds-on-go']) {
+  for (const name of ['--ds-go', '--ds-on-go', '--lit-text']) {
     probe.style.color = `var(${name})`;
     from[getComputedStyle(probe).color] = name;
   }
@@ -52,8 +52,9 @@ function inUse({ dyes, figures, controls }) {
   };
   const none = (colour) => /^rgba\(.*, 0\)$/.test(colour);
   const colour = (kind, value, e) => none(value) || add(kind, from[value] ?? value, e);
-  // A button that is off has an ink and an edge of its own (the main one is grey instead).
-  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : 'ink');
+  // A button that is off has an ink and an edge of its own (the main one is grey instead), and so has the name of the part of
+  // a drawing in play.
+  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : e.closest('.doodle .lit') ? 'lit' : 'ink');
   const plain = (e, style, props) => Object.entries(props).forEach(([prop, value]) => style[prop] === value || add('extra', `${prop} ${style[prop]}`, e));
   const page = getComputedStyle(document.body).fontFamily;
   const words = (e, style) => {
@@ -116,6 +117,7 @@ const RESULTS = ['--color-text-success', '--color-text-danger', '--color-text-wa
 const ROLES = {
   ink: ['--color-text-primary', '--color-text-secondary', '--color-text-inverse', '--ds-on-go', ...RESULTS],
   off: ['--color-text-disabled'],
+  lit: ['--lit-text'],
   edge: ['--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--color-border-secondary', '--color-border-tertiary', '--color-ring-primary', ...RESULTS],
   'off edge': ['--color-border-tertiary'],
   fill: ['--color-background-primary', '--color-background-secondary', '--color-border-secondary', '--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--ds-go', ...RESULTS],
