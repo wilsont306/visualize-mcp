@@ -30,7 +30,7 @@ Read in the publishers' own files (their web pages can't be opened from this mac
 - The ring on the ground is where the round wave in the cut meets it.
 
 ## Drawn otherwise than it is
-- Said in `simplified`: bends, slip and houses far too big; layers that begin unbroken; the slip runs along almost the whole fault, in reality along a piece of it; the step in the ground hangs over and stays sharp for a hundred years, a real one crumbles (general knowledge: a search gave pages on it, none was opened).
+- Said in `simplified`: bends, slip and houses far too big; layers that begin unbroken; the slip runs along almost the whole fault, in reality along a piece of it; the step in the ground hangs over and stays sharp for a hundred years, a real one wears away (2: "Over time, elevated blocks erode").
 - Not said, for want of room: slip and waves come one after the other in the steps, though the waves set out while it still slips (step 3 says "the moment the rock gave way there"); rock is not even, so real waves bend; the upper edge of the ground reflects them; only two rings of each kind; aftershocks.
 - The fault is a reverse fault of 45 degrees. Others are pulled apart or slide past each other sideways; the rebound is the same.
 - The colours of layers, waves and fault are only there to tell them apart.

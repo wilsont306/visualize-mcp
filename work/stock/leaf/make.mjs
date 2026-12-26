@@ -198,8 +198,8 @@ const picture = {
   simplified: 'Left out: most cells, tubes and grains. Pores and grains are too big. Each ball or cube stands for very many. All green cells make sugar; two show it here.',
   guess: {
     q: 'At sunrise water (the four balls beside them) flows into {guardL} and into its twin. Both swell. What happens to {stoma} between them?',
-    options: ['It gets narrower: the cells fill it', 'It gets wider: the cells bend apart', 'It stays as it is: only the cells grow'], answer: 1,
-    because: 'The two cells hold on to each other at both ends. When they fill up, they bend apart in the middle, like two lips opening. When they lose water they go limp, and the pore shuts again.', after: 1,
+    options: ['It gets narrower: the cells fill it', 'It gets wider: the cells part', 'It stays as it is: only the cells grow'], answer: 1,
+    because: 'The two cells lie round the pore like two lips. When they are full of water, the lips part and the pore opens. When they lose water they go limp, and the pore shuts again.', after: 1,
   },
   parts,
   stages: [

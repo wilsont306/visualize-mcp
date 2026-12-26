@@ -28,7 +28,7 @@ Read and not named to the student, of Biology 2e: 8.3 (`m66475`), only the passa
 | Hot, dry day: the pore shuts, water is saved, less sugar; a balance | 1, 3 |
 
 ## Only as a web search gave it (pages not opened)
-- **How the two cells bend apart**: threads in their walls let them grow longer, not fatter. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5640513/ and others beside it. OpenStax says that they swell and that the pore opens, and its photographs show two bowed cells joined at their ends "like lips"; it does not say why they bow. So `because` says that they bend apart, and not why.
+- **How the two cells bend apart**: threads in their walls let them grow longer, not fatter. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5640513/ and others beside it. OpenStax says that they swell and that the pore opens, and its photographs show two bowed cells joined at their ends "like lips"; it does not say why they bow. So the words say only that the two part like lips when they are full; how they bend is seen in the drawing and not explained.
 - **How much a guard cell grows**: about a quarter in volume, thicker as well as longer (measured on broad bean; quoted by a web search to the judge). Here the one on the right grows by 28% in area.
 
 ## From general knowledge, not looked up

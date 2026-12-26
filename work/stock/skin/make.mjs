@@ -36,7 +36,7 @@ const back = (l) => l.slice(0, -1).reverse().map(([x, y]) => [x === -OUT ? OUT :
 const WAY = [...HALF, ...back(HALF)];
 const iA = lead.length, iV = WAY.length - 1 - iA; // where the artery ends and the vein begins on WAY
 // The small artery and the small vein stand upright: round, and wider or narrower all the way up to where the thin capillaries begin. The big vessels in the fat are as wide as the small artery ever gets.
-const LOWER = 4.6, UPPER = 9.4, MAIN = 2.1, LOOP = 1, T = 0.3, THIN = 0.22;
+const LOWER = 4.25, UPPER = 9.4, MAIN = 2.1, LOOP = 1, T = 0.3, THIN = 0.22;
 const swell = (x, wide, bore) => {
   const low = MAIN / 2 - (bore ? T : 0), w = wide / 2 - (bore ? T : 0), neck = LOOP / 2 - (bore ? THIN : 0), a = LOWER, b = UPPER - (bore ? T : 0), foot = 0.9, head = 0.4;
   const side = [...Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [low + (w - low) * t * t * (3 - 2 * t), a + foot * t]; }), ...Array.from({ length: 6 }, (_, i) => { const q = (i / 5) * (Math.PI / 2); return [neck + (w - neck) * Math.cos(q), b - head + head * Math.sin(q)]; })];
@@ -87,7 +87,8 @@ const p = {
   v: 1, id: 'skin', checked: { on: '2026-12-26', sources: [
     { title: 'OpenStax, Anatomy and Physiology 2e: 5.3 Functions of the Integumentary System', url: 'https://openstax.org/books/anatomy-and-physiology-2e/pages/5-3-functions-of-the-integumentary-system' },
     { title: 'OpenStax, College Physics 2e: 14.6 Convection', url: 'https://openstax.org/books/college-physics-2e/pages/14-6-convection' },
-    { title: 'OpenStax, Anatomy and Physiology 2e: 5.1 Layers of the Skin', url: 'https://openstax.org/books/anatomy-and-physiology-2e/pages/5-1-layers-of-the-skin' } ] },
+    { title: 'OpenStax, Anatomy and Physiology 2e: 5.1 Layers of the Skin', url: 'https://openstax.org/books/anatomy-and-physiology-2e/pages/5-1-layers-of-the-skin' },
+    { title: 'OpenStax, Anatomy and Physiology 2e: 5.2 Accessory Structures of the Skin', url: 'https://openstax.org/books/anatomy-and-physiology-2e/pages/5-2-accessory-structures-of-the-skin' } ] },
   caption: 'A small block of skin, cut open and hugely enlarged. The top is the outside.',
   simplified: 'Not to scale: outer layers, tubes, blood cells and sweat are far too big. One loop stands for a net. Most nerves and most cells of the epidermis are left out.',
   guess: {

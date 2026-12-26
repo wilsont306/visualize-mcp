@@ -1,6 +1,6 @@
 # Skin: where it comes from
 
-## The three sources in `checked`, text read and figures looked at
+## The four sources in `checked`, text read and figures looked at
 From the publisher's own files (openstax.org itself is closed to this machine; the links are the pages a person reads), 26 December 2026:
 
 1. **OpenStax, Anatomy and Physiology 2e, 5.3 Functions of the Integumentary System**: https://openstax.org/books/anatomy-and-physiology-2e/pages/5-3-functions-of-the-integumentary-system , read at https://raw.githubusercontent.com/openstax/osbooks-anatomy-physiology/main/modules/m46064/index.cnxml with the figure 515_Thermoregulation.
@@ -12,9 +12,9 @@ From the publisher's own files (openstax.org itself is closed to this machine; t
    - "Heat from the skin is required for sweat to evaporate from the skin, but without air flow, the air becomes saturated and evaporation stops": why wet skin feels cold in the wind, and why damp air does not cool.
 3. **OpenStax, Anatomy and Physiology 2e, 5.1 Layers of the Skin**: https://openstax.org/books/anatomy-and-physiology-2e/pages/5-1-layers-of-the-skin , read at .../modules/m46060/index.cnxml with the figure 501_Structure_of_the_skin (the model of the whole drawing).
    - Epidermis without blood vessels; new cells made at its base, pushed up, flatter, full of keratin, dead; the top layer keeps microbes out and water in and is replaced in about 4 weeks. Dermis with collagen and elastin, vessels, nerves, glands. Hypodermis with fat. Blood with little oxygen is dark red.
+4. **The same book, 5.2 Accessory Structures of the Skin**: https://openstax.org/books/anatomy-and-physiology-2e/pages/5-2-accessory-structures-of-the-skin (module m46062, figures 506_Hair and 508_Eccrine_gland): follicle, root, dead shaft; the arrector pili muscle makes the hair stand up, "to trap a layer of air", goose bumps, a cat's fur; the sweat gland is coiled, its duct goes up to a pore; sweat is mostly water with some salt; the oil gland keeps the skin soft.
 
 ## Also read, not in `checked`
-- The same book, 5.2 Accessory Structures of the Skin (module m46062, figures 506_Hair and 508_Eccrine_gland): follicle, root, dead shaft; the arrector pili muscle makes the hair stand up, "to trap a layer of air", goose bumps, a cat's fur; the sweat gland is coiled, its duct goes up to a pore; sweat is mostly water with some salt; the oil gland keeps the skin soft.
 - OpenStax, College Physics 2e, 14.3 Phase Change and Latent Heat (module m42225): perspiration needs 2428 kJ/kg to evaporate, "This heat comes from the skin". High humidity hinders it.
 - OpenStax, Biology 2e, 33.3 Homeostasis (module m66613): vasodilation "brings more blood and heat to the body surface"; arrector pili and goose bumps in the cold.
 
