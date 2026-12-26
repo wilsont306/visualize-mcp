@@ -21,7 +21,7 @@ export function straighten(typed, answer) {
 export const sameOutput = (a, b) => tidyOut(a) === tidyOut(b);
 export function samePrediction(typed, out) {
   const [said, printed] = [tidyOut(straighten(typed, out)), tidyOut(out)];
-  if (bareOf(said) === bareOf(printed)) return true;
+  if (bareOf(said) === bareOf(printed) || (!printed.trim() && NOTHING.test(said))) return true;
   let [rest, from] = ['', 0]; // the guess without those signs
   for (const [start, end] of joints(said, printed)) {
     rest += said.slice(from, start);
@@ -30,6 +30,8 @@ export function samePrediction(typed, out) {
   return bareOf(rest + said.slice(from)) === bareOf(printed);
 }
 const bareOf = (s) => s.replace(/\s+/g, '');
+// What a student types for a program that prints nothing, since the box has to hold something.
+const NOTHING = /^\W*(?:(?:it )?prints )?(?:nothing(?: at all| is printed)?|no output|(?:it )?(?:doesn['’]t|does not) print anything)\W*$/i;
 
 // The signs a student puts between the printed lines when a prediction is typed on one, "asked 2, asked 1", "2 → 4", "home, then
 // stop 1": where each stands in the text, [from, to], with the spaces round it. Not one inside brackets or quotes, which is a
@@ -478,29 +480,49 @@ function rowOf(text) {
   const t = unwrapped(plain(text)).replace(/[\s.,;]+$/, '');
   const signs = BETWEEN.filter((sign) => sign.test(t));
   const items = signs.length > 1 ? [] : t.split(signs[0] ?? ' ');
-  return items.length > 2 && items.every((item) => ITEM.test(item)) ? { items, spaced: !signs.length } : null;
+  return items.length > 2 && items.every((item) => ITEM.test(item)) && !/^(?:and|or) /.test(items.at(-1)) ? { items, spaced: !signs.length } : null;
 }
-// Nor coordinates, nor what an arrow means more in than "next", nor code: range(1, 10, 2) takes no 1 10 2. So where a question has
-// code in it, or is about code, it has to ask for what comes out or in which order, and for no part of the code itself.
-const NO_ROW = /\b(?:coordinates?|implies|implications?|haskell|type signature)\b/i;
-const COMES_OUT = /\b(?:prints?|printed|outputs?|comes? out|shows?|displays?|returns?|orders?|sequence|numbers|values|lines|visit\w*|runs?|in turn)\b/i;
-const PART_OF_CODE = /\b(?:go(?:es)? (?:in|into|inside|between|here|there)|fill in|complete the|missing|replaces?|pass(?:es)? (?:to|into)|arguments?|parameters?|write (?:(?:the|a|your) )?(?:code|call|statement|query|command|rule)|(?:do|must|can|should|would) (?:you|we) (?!get\b|see\b))\b/i;
+// Nor coordinates, nor CSS, nor where the signs between the words are what is asked: a sentence with its commas. An arrow may say
+// more than "next": Int -> Int is a type.
+const NO_ROW = /\b(?:coordinates?|css|punctuat\w*|sentences?|how\b[^.?!]*\bwritten|(?<!(?:by|with) (?:a )?)commas?)\b/i;
+const NO_ARROWS = /\b(?:implies|implications?|logic|haskell|ocaml|the type of|type signature)\b/i;
+// Nor code: range(1, 10, 2) takes no 1 10 2. So where a question has code in it, or is about code, it has to ask for what comes
+// out or in which order, and for no part of the code itself.
+const COMES_OUT = /\b(?:(?<!to )(?:prints?|outputs?|shows?|displays?|returns?)|printed|comes? out|orders?|sequence|after(?:wards| (?:one|two|three|each|the|this|\d+))|(?:at|in) the end|values (?:does|will)\s+(?:\w+\s+)?(?:take|have)(?! (?:to|for|so)\b)|visit\w*|runs?|in turn)\b/i;
+const PART_OF_CODE = /\b(?:go(?:es)? (?:in|into|inside|between|after|here|there)|does\s+(?:\S+\s+){0,2}(?:need|take (?:to|for|so))|makes? (?:it|them|th\w+) (?:\w+ )?(?:print|show|return)|fill in|complete the|missing|replaces?|pass(?:es)? (?:to|into)|arguments?|parameters?|write (?:(?:the|a|your) )?(?:code|call|statement|query|command|rule)|(?:do|must|can|should|would) (?:you|we) (?!get\b|see\b))\b/i;
 const GAP = /(?<![\p{L}_])_{2,}(?![\p{L}_])|…|\.{3}/u;
+// And where the program itself puts something between its values, that is a part of what it prints: print(1, 2, 3), sep=", ",
+// " ".join(...), f"{a}, {b}". One that prints one value a line leaves it to the student.
+const QUOTED = /(?<!\p{L}\p{L})(['"])((?:(?!\1)[^\n])*)\1/gu; // not the apostrophe of "what's"
+const ONE_VALUE = /^\((?! *\*)(?:[^,'"()\n]|\([^()\n]*\)|(['"])(?:(?!\1)[^\s,;→])*\1)*\)/;
+const setsBetween = (q) =>
+  /\bjoin\(|\becho [^\s;]+ [^\s;]|\bexactly\b/i.test(q) ||
+  [...q.matchAll(QUOTED)].some(([, , text]) => /[,;→]|->|^\s+$/.test(text)) ||
+  q.split(/\b(?:print(?:ln|f)?|log)(?=\()/).slice(1).some((call) => !ONE_VALUE.test(call));
 const LENGTHS = new RegExp(SIZE, 'u'); // CSS: "10px 20px 30px"
-function asksRow({ q = '', topic = '' }) {
+function asksRow({ q = '', topic = '' }, accepted) {
   const code = q.match(/```[\s\S]*?```|`[^`]+`/g) ?? [];
   const words = q.replace(/```[\s\S]*?```|`[^`]+`/g, ' ');
-  if ([topic, words].some((t) => NO_ROW.test(t))) return false;
-  const onCode = [topic, words].some((t) => ON_CODE.test(t)) || code.some((c) => IS_CODE.test(c));
-  return !onCode || (COMES_OUT.test(words) && !PART_OF_CODE.test(words) && !GAP.test(q));
+  if ([topic, words].some((t) => NO_ROW.test(t) || (BETWEEN[2].test(accepted) && NO_ARROWS.test(t)))) return false;
+  const onCode = [topic, words].some((t) => ON_CODE.test(t)) || code.some((c) => IS_CODE.test(c) || /^`[\w-]+: /.test(c));
+  return !onCode || (COMES_OUT.test(words) && !PART_OF_CODE.test(words) && !GAP.test(q) && !setsBetween(q));
 }
-function sameRow(typed, accepted, asked) {
-  if (Math.max(typed.length, accepted.length) > LONGEST || LENGTHS.test(accepted) || !asksRow(asked)) return false;
-  const [t, a] = [typed, accepted].map(rowOf);
-  if (!t || !a || (t.spaced && a.spaced)) return false;
-  // Typed with spaces alone, an item of two words is two.
-  const due = t.spaced ? a.items.flatMap((item) => item.split(' ')) : a.items;
-  return t.items.length === due.length && t.items.every((item, k) => sameTyped(item, due[k]));
+const ONE_NUMBER = /^\d{1,3}(?:,\d{3})+$/;
+const AND = /(,.*?),? and (?=[^,]+$)/i; // "3, 6 and 12"
+// Nor where the student types the question's own words again: there it is the signs that were to be put in.
+const isAgain = (typed, { q = '' }) => !BETWEEN.some((sign) => sign.test(typed)) && plain(q).includes(plain(typed).trim());
+const sameRow = (typed, accepted, asked) => !LENGTHS.test(accepted) && !ONE_NUMBER.test(accepted) && asksRow(asked, accepted) && !isAgain(typed, asked) && haveSameItems(typed, accepted);
+function haveSameItems(typed, accepted) {
+  if (Math.max(typed.length, accepted.length) > LONGEST) return false;
+  const [mine, due] = [typed, accepted].map((text) => [text, text.replace(AND, '$1, ')].map(rowOf).filter(Boolean));
+  return mine.some((t) => due.some((a) => sameItems(t, a)));
+}
+function sameItems(t, a) {
+  if (t.spaced && a.spaced) return false;
+  // Where one has spaces alone, an item of two words is two: "10 kg, 5 kg, 2 kg" for "10 kg 5 kg 2 kg". But "3,6 12,12" is no row.
+  const inWords = t.spaced || (a.spaced && t.items.every((item) => !item.includes(' ') || /\p{L}/u.test(item)));
+  const [mine, due] = inWords ? [t, a].map(({ items }) => items.flatMap((item) => item.split(' '))) : [t.items, a.items];
+  return mine.length === due.length && mine.every((item, k) => sameTyped(item, due[k]));
 }
 
 // A typed answer to a text problem is right where it is one of those accepted, or one of them as a keyboard has it, in the
@@ -523,14 +545,17 @@ function areEach(typed, isRight) {
   });
 }
 // What the page says of a typed answer that isn't right: the reason the lesson gives for it, however it was typed, or that it has
-// a slip. '' where there is nothing to say.
+// a slip, or a row with the wrong signs in it. '' where there is nothing to say.
 export function reasonFor(typed, asked) {
   const found = [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : []), (t, a) => sameRow(t, a, asked)].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
-  return found?.why ?? (hasSlip(typed, asked) ? 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?' : '');
+  if (found?.why) return found.why;
+  if (hasSlip(typed, asked)) return 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?';
+  return asked.accept.some((accepted) => haveSameItems(typed, accepted)) ? 'These are the right ones, in the right order. Look at what stands between them.' : '';
 }
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
 // makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
-// The start of a sentence, "it is S", "It prints 6.0". Not where the question has those words: it may ask for them.
+// The start of a sentence, "it is S", "It prints 6.0". Not where the question has all that was typed:
+// there it may ask for those words.
 const FRAME = /^(?:it(?: is|['’]s)|(?:the )?(?:answer|output|result) is|(?:it )?(?:prints|returns)):? (?=\S)/i;
 // "The element hydrogen", "the list [1, 2]", "S configuration". No other kind here: "the string 6.0" is not 6.0.
 const OF_A_KIND = [/^(?:the )?element (?=\p{L}+$)/iu, /^(?:the )?list (?=\[)/i, /(?<=^(?:the )?\(?[RSEZ]\)?) (?:configuration|enantiomer|isomer)$/i];
@@ -548,7 +573,7 @@ function isInWords(typed, q, isRight, isWrong) {
     if (isWrong(t)) return false;
     if (isRight(t)) return true;
     const frame = t.match(FRAME)?.[0];
-    const less = [frame && !q.toLowerCase().includes(frame.trim().toLowerCase()) ? t.slice(frame.length) : t, ...OF_A_KIND.map((kind) => t.replace(kind, ''))];
+    const less = [frame && !q.toLowerCase().includes(t.toLowerCase()) ? t.slice(frame.length) : t, ...OF_A_KIND.map((kind) => t.replace(kind, ''))];
     for (const [word, after] of asked) {
       const rest = t.replace(new RegExp(`^(?:the )?${word}${after ? '(?: is:?)?' : ''} `, 'iu'), '');
       less.push(...[rest, after ? t.replace(new RegExp(` ${word}s?$`, 'iu'), '') : t].filter((r) => /\p{L}/u.test(r) || /^year$/i.test(word)));
@@ -730,18 +755,22 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
 }
 // Whether the last line of a worked solution says the answer, all of it, so that the page need not: "So it prints 3 6 12." does for
 // "3 6 12", and "120" does not for 12. A number has to be the last one there, which is what a sum comes to; and a word of three
-// letters or fewer the last word, since it may be in any sentence.
+// letters or fewer the last word, since it may be in any sentence. Not where the line says it is not that, or "divide by 4".
+const NOT_IT = /(?:\b(?:not|never|no longer|unlike|without|instead of|rather than)|n't)(?: \p{L}+){0,2}[ "]*$/u;
+const NO_RESULT = /\b(?:by|than|from) $/;
 export function saysAnswer(line, answer, unit = '') {
-  const [told, want] = [line, answer].map((s) => plain(s).replace(/`/g, '').trim());
+  const [told, want] = [line, answer].map((s) => plain(s).replace(/`|\*\*/g, '').trim());
   if (/^-?\d+(?:\.\d+)?$/.test(want)) {
     const words = told.split(/[\s()[\]=≈:$]+/).map((word) => word.replace(/[.,;!?]+$/, ''));
     const last = words.filter((word) => /\d/.test(word) && word !== plain(unit)).at(-1);
-    return last !== undefined && !last.includes('/') && isNear(readNumber(last, { unit }), Number(want));
+    const before = told.slice(0, told.lastIndexOf(last));
+    return last !== undefined && !last.includes('/') && isNear(readNumber(last, { unit }), Number(want)) && ![NOT_IT, NO_RESULT].some((off) => off.test(before));
   }
   const items = rowOf(want)?.items;
-  const whole = items ? items.map(escaped).join('(?: ?(?:[,;→]|[-=]+>) ?| )') : escaped(want.replace(/[\s.]+$/, ''));
+  const whole = items ? items.map(escaped).join('(?: ?(?:[,;→]|[-=]+>) ?(?:and )?| (?:and )?)') : escaped(want.replace(/[\s.]+$/, ''));
   const after = /^\p{L}{1,3}$/u.test(want) ? /[^\p{L}\p{N}]*$/u : items ? /(?![\p{L}\p{N}_]|[.'-][\p{L}\p{N}]| ?[,;→]| \d)/u : /(?![\p{L}\p{N}_]|[.,'-][\p{L}\p{N}])/u;
-  return whole !== '' && new RegExp(`(?<![\\p{L}\\p{N}_.,-]|\\d[ ,;→]{1,2})${whole}${after.source}`, 'u').test(told);
+  const at = whole ? told.search(new RegExp(`(?<![\\p{L}\\p{N}_.,-]|\\d[ ,;→]{1,2})${whole}${after.source}`, 'u')) : -1;
+  return at >= 0 && !NOT_IT.test(told.slice(0, at));
 }
 // What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
 export function countsFrom(answer, tolerance) {

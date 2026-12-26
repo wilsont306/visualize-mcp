@@ -238,6 +238,8 @@ test('the last line of a worked solution says the answer where it has all of it:
     ['The box holds 20 m^3.', 20, 'm^3'],
     ['So it is −3.', -3],
     ['It turns on the fulcrum, not on the handle.', 'Fulcrum'],
+    ['The two rows come to **28**.', 28],
+    ['So it prints 3, 6 and 12.', '3 6 12'],
     ['With `if n < 5: up(n + 1)` it ends.', '`if n < 5: up(n + 1)`'],
     ['One is left.', 'One is left.'],
     ['So the answer is no.', 'no'],
@@ -254,6 +256,13 @@ test('the last line of a worked solution says the answer where it has all of it:
     ['Two half turns.', 'turn'],
     ['Take one away.', 'One'],
     ['Read it off the question.', 2.5],
+    // It names the answer on the way, or says it is not that.
+    ['Now divide both sides by 4.', 4],
+    ['So it is more than 4.', 4],
+    ['It is not 12.', 12],
+    ['Not the fulcrum: the handle.', 'fulcrum'],
+    ['Unlike the stroma, the thylakoid holds the green.', 'stroma'],
+    ['It does not print 3 6 12.', '3 6 12'],
   ]) assert.ok(!saysAnswer(line, ...answer), `${line} does not say ${answer.join(' ')}`);
 });
 
@@ -335,6 +344,13 @@ test('three or more numbers, words or letters in a row are right with spaces, co
     ['What are the stages, in order?', 'light reactions → Calvin cycle → glycolysis', 'light reactions, Calvin cycle, glycolysis|the light reactions; the Calvin cycle; glycolysis|light reactions Calvin cycle glycolysis', 'light reactions, glycolysis, Calvin cycle'],
     ['How do the numbers stand after one pass of the loop, in Python?', '2 1 3', '2, 1, 3', '1, 2, 3'],
     ['Which ions leave, the first one first?', 'Na⁺, K⁺, Ca²⁺', 'Na+ K+ Ca2+|Na⁺ → K⁺ → Ca²⁺', 'Na+ K+ Ca+'],
+    ['Which three organs need it first?', 'heart, lungs, brain', 'heart, lungs and brain|heart, lungs, and brain', 'heart, lungs, or brain|heart, brain and lungs'],
+    ['Which three organs need it first?', 'heart, lungs, and brain', 'heart, lungs, brain|heart; lungs; brain', 'heart lungs and brain'],
+    ['What happens, in order?', 'split water → make ATP and NADPH → build sugar', 'split water, make ATP and NADPH, build sugar', 'make ATP and NADPH, split water, build sugar'],
+    ['Put the weights in order, heaviest first.', '10 kg 5 kg 2 kg', '10 kg, 5 kg, 2 kg', '10 kg, 2 kg, 5 kg|10, 5, 2'],
+    ['Write the output of an AND gate from top to bottom, as in the logic table.', '0 0 0 1', '0, 0, 0, 1', '0, 0, 1, 1'],
+    // The words "it prints" in the question do not ask for them.
+    ['Type the numbers in the order it prints them.', '3 6 12', 'It prints 3, 6, 12|It prints 3 6 12.', 'It prints 3, 12, 6'],
     // Two may be one number with a comma for its point.
     ['What does it print?', '1 5', '1 5', '1,5|1, 5|1;5'],
     ['Where is the point? Give its coordinates.', '2, 3, 5', '2,3,5', '2 3 5|2; 3; 5'],
@@ -351,9 +367,58 @@ test('three or more numbers, words or letters in a row are right with spaces, co
     ['Which fonts are in the rule?', 'Arial, Helvetica, sans-serif', 'Arial Helvetica sans-serif', 'CSS'],
     ['Which values does margin have?', '10px 20px 30px', '10px, 20px, 30px', 'CSS'],
     ['What does the type of `add` say?', 'Int -> Int -> Int', 'Int Int Int', 'Types in Haskell'],
+    ['Which three numbers does range() need to give 1, 3, 5, 7 and 9?', '1, 10, 2', '1 10 2'],
+    ['Which three numbers does `range()` take to print 1, 3, 5, 7 and 9?', '1, 10, 2', '1 10 2'],
+    ['Which three numbers make it print 1, 3, 5, 7 and 9?', '1, 10, 2', '1 10 2'],
+    ['What is `flex: 1` short for?', '1 1 0', '1, 1, 0', 'Flexbox'],
+    ['Which four numbers does padding take, clockwise from the top?', '10 20 30 40', '10, 20, 30, 40', 'CSS'],
+    ['Which columns does SELECT list to show name, age and city?', 'name, age, city', 'name age city', 'SQL'],
+    ['What does rgb() take for red? Type the three numbers.', '255, 0, 0', '255 0 0', 'CSS colours'],
+    ['What is the type of add?', 'Int -> Int -> Int', 'Int Int Int', 'OCaml functions'],
+    ['Write "if A then B, and if B then C" in symbols.', 'A → B → C', 'A, B, C', 'Logic'],
+  ]) assert.ok(!isAccepted(typed, { q, topic, accept: [accept] }), `${typed}: ${q}`);
+  // Where the signs between the words are what is asked.
+  for (const [q, accept, typed, topic = 'Better writing'] of [
+    ['Put the commas in: I bought eggs milk and bread.', 'I bought eggs, milk, and bread', 'I bought eggs milk and bread'],
+    ['Type "red white and blue" with an Oxford comma.', 'red, white, and blue', 'red white and blue'],
+    ['Type "red white and blue" with an Oxford comma.', 'red, white, and blue', 'red, white and blue'],
+    ['How is this list written correctly: red white and blue?', 'red, white, and blue', 'red, white and blue'],
+    ['Correct this sentence.', 'However, we left early, because of rain', 'However we left early because of rain'],
+    ['Correct this: However we left early because of rain.', 'However, we left early, because of rain', 'However we left early because of rain'],
+    ['Write 1234567 with commas between the thousands.', '1,234,567', '1 234 567', 'Large numbers'],
   ]) assert.ok(!isAccepted(typed, { q, topic, accept: [accept] }), `${typed}: ${q}`);
   // Nor where the lesson names it as wrong.
   assert.ok(!isAccepted('1,2,3', { topic: 'Python', q: 'What does `print(1, 2, 3)` print?', accept: ['1 2 3'], wrong: [{ answer: '1, 2, 3', why: 'print puts a space there.' }] }));
+});
+
+test('a comma for a space is a mistake where the program itself puts something between its values, and the page says where to look; where it prints a value a line, it is none', () => {
+  const asks = (code, accept) => ({ topic: 'Python for beginners', q: `What does this print?\n\`\`\`\n${code}\n\`\`\``, accept: [accept] });
+  for (const [code, accept, typed] of [
+    ['print(1, 2, 3)', '1 2 3', '1, 2, 3'],
+    ['print(*nums)', '1 2 3', '1, 2, 3'],
+    ['for n in nums:\n    print(n, end=" ")', '1 2 3', '1, 2, 3'],
+    ['print(f"{a} {b} {c}")', '1 2 3', '1, 2, 3'],
+    ['print(a + " " + b + " " + c)', 'x y z', 'x, y, z'],
+    ['print(" ".join("abc"))', 'a b c', 'a, b, c'],
+    ['print(", ".join(["a", "b", "c"]))', 'a, b, c', 'a b c'],
+    ['print(", ".join(["a", "b", "c"]))', 'a, b, c', 'a -> b -> c'],
+    ['print(1, 2, 3, sep="; ")', '1; 2; 3', '1 2 3'],
+    ['print("1, 2, 3")', '1, 2, 3', '1 2 3'],
+    ['line = f"{a}, {b}, {c}"\nprint(line)', '1, 2, 3', '1 2 3'],
+  ]) {
+    assert.ok(!isAccepted(typed, asks(code, accept)), `${typed}: ${code}`);
+    assert.equal(reasonFor(typed, asks(code, accept)), 'These are the right ones, in the right order. Look at what stands between them.', `${typed}: ${code}`);
+    assert.ok(isAccepted(accept, asks(code, accept)));
+  }
+  for (const [code, accept, typed] of [
+    ['for x in ["a", "b", "c"]:\n    print(x)', 'a b c', 'a, b, c'],
+    ["def a():\n    print('A')\n    b()\n    print('C')", 'A B C', 'A, B, C'],
+    ['for n in nums:\n    print(add(n, 2))', '3 4 5', '3, 4, 5'],
+  ]) assert.ok(isAccepted(typed, asks(code, accept)), `${typed}: ${code}`);
+  const taken = { topic: 'Loops', q: "What's next, once it's clear what `range` is? Which values does `i` take in `for i in range(3)`?", accept: ['0 1 2'] };
+  assert.ok(isAccepted('0, 1, 2', taken));
+  // Another order, or one too few, is told by neither.
+  for (const typed of ['1, 3, 2', '1, 2']) assert.equal(reasonFor(typed, asks('print(1, 2, 3)', '1 2 3')), '', typed);
 });
 
 test('the reason for a likely wrong answer is told however that is typed: on a plain keyboard, or in the singular or plural', () => {
@@ -468,6 +533,11 @@ test('a prediction on one line is right with commas, arrows or "then" between th
   assert.ok(!samePrediction('3 > 2, True', '3 > 2\nTrue 1\n'));
   assert.ok(!samePrediction('wash then dry', 'wash dry\nthen\n'));
   assert.ok(!samePrediction(',', '\n'));
+});
+
+test('a program that prints nothing is predicted in words, since the box has to hold something', () => {
+  for (const typed of ['nothing', 'Nothing.', '(nothing)', 'it prints nothing', 'Nothing is printed', 'no output', 'it doesn’t print anything']) assert.ok(samePrediction(typed, ''), typed);
+  assert.ok(!samePrediction('nothing', '0\n') && !samePrediction('hi', '') && !samePrediction('None', ''));
 });
 
 test('code that stops on a curly quote, or another character Python cannot read, says so in plain words', () => {
