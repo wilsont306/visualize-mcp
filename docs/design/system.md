@@ -487,7 +487,7 @@ Five kinds. One state set for all of them.
   in the result's colour): "Correct", "Not quite", "Correct, but you weren't sure", "Not quite, and you were sure"; the
   reason (`--ds-body`, `--ds-text`), at most two sentences, ending "This question comes back at the end." (`--ds-text-2`)
   when it does ("This problem", "This exercise");
-  for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
+  for code, the diff; one caption line with the fold ("Notes on the wrong answers") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
 - "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,

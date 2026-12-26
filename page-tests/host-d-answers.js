@@ -556,7 +556,7 @@ test('a hint, the answer and a worked solution come under what was said of the t
     await press(frame);
     await helped(['Need a hint?', 'Hint'], ['Show answer', 'The answer']);
     const line = await card.locator('.comment-more').evaluate((e) => [...e.children].map((part) => (part.querySelector('summary') ?? part)).map((part) => [part.innerText, part.getBoundingClientRect().top + part.getBoundingClientRect().height / 2]));
-    assert.deepEqual(line.map(([words]) => words), ['Why each wrong answer is wrong', 'Sources 2, 4']);
+    assert.deepEqual(line.map(([words]) => words), ['Notes on the wrong answers', 'Sources 2, 4']);
     assert.ok(Math.abs(line[0][1] - line[1][1]) <= 1, 'side by side');
     await goTo(frame, 'practice');
     await card.locator('.answer').fill('1');

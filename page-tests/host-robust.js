@@ -437,7 +437,7 @@ test('a bracket stays whole in the name of a step where that goes on to a second
       await press(frame);
       if (k === 1) await press(frame); // Try again
     }
-    await now(frame).getByText('Why each wrong answer is wrong').click();
+    await now(frame).getByText('Notes on the wrong answers').click();
     const reason = await linesOf(now(frame).locator('.comment li').first());
     assert.ok(reason.length > 2 && !reason.some((line) => line.startsWith(':')), JSON.stringify(reason));
     await frame.locator('#segs').click();
