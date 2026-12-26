@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, lessonNotes, readLesson, textTells } from '../src/lesson/check.js';
+import { LIMITS, checkLesson, lessonNotes, readLesson, textTells } from '../src/lesson/check.js';
 import { againNotes } from '../src/lesson/again.js';
+import { pieces } from '../src/lesson/lines.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
@@ -475,11 +476,19 @@ test('teach’s description says each rule for questions and reasons once', () =
     'a new case has another answer': /different right answer/g,
     'a new case fails who still has the wrong idea': /must get it wrong once more, so don't turn the case round/g,
     'a new case still offers the old mistake': /with options of its own \("hats are left over: a surplus"\), the old mistake among them/g,
+    'a new case where few answers are possible': /Where only a few answers are possible, ask what else the idea decides/g,
+    'what that example says is true: half of that oxygen ends in the sugar, half in new water': /"Where does the oxygen in the CO₂ go\?" \(into sugar and water, not the gas\)/g,
     'a new case has its reasons too': /The same mistakes are likely, so each has its reason here too/g,
+    'how long a note and a step may be': new RegExp(`One idea per note, in at most ${LIMITS.note} characters, and one action per step, in at most ${LIMITS.step}`, 'g'),
     'what is taught is asked': /Ask what you teach/g,
     'several parts are asked': /a cycle or a table always gets one/g,
     'fewer things, each asked': /teach fewer things and ask each/g,
-    'the course’s words': /Every part you teach that the course has a word for gets that word/g,
+    'what comes first when both do not fit': /The minutes go first: when they are short/g,
+    'the course’s words': /Every part, state and step you teach that the course has a word for gets that word/g,
+    'an equation names all its parts': /every part of an equation \(ADP and phosphate\)/g,
+    'where a comparison stops': /The note that makes it says in a sentence where it stops/g,
+    'how code of several lines is written': /stands between two rows of three backticks/g,
+    'where code of a word is shown': /titles, summaries and "ask" show it as code too/g,
     'a word that means something else': /means something else than it seems, say so/g,
     'a share is not a number': /A share is not a number of people/g,
     'a drawing before it is asked for': /is drawn in a block before you ask for one/g,
@@ -492,6 +501,11 @@ test('teach’s description says each rule for questions and reasons once', () =
     'likely wrong answers': /"wrong"/g,
   };
   for (const [rule, words] of Object.entries(RULES)) assert.equal(teach.description.match(words)?.length, 1, rule);
+});
+
+test('the example of code in a question, copied from teach’s description, is read as words and code with its indents', () => {
+  const q = JSON.parse(teach.description.match(/two rows of three backticks: (".*?```")\./)[1]);
+  assert.deepEqual(pieces(q), [{ words: 'What does this print?' }, { code: 'for n in [1, 2]:\n    print(n)' }]);
 });
 
 test('the schema says it at the field too, for a chat that cuts the description short', () => {
@@ -527,6 +541,6 @@ test('the schema names the fields of a second case: its question’s own but kin
 });
 
 test('the lesson format says the same', () => {
-  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "hats are left over: a surplus", the old mistake among them/, /a cycle or a table always gets one/, /what the page can mark: one answer/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
+  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "hats are left over: a surplus", the old mistake among them/, /a cycle or a table always gets one/, /what the page can mark: one answer/, /Where only a few answers are possible, ask what else the idea decides/, /\(into sugar and water, not the gas\)/, new RegExp(`A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}\\.`), /The minutes go first/, /says in a sentence where it stops/, /every part of an equation \(ADP and phosphate\)/, /between two rows of three backticks/, /its title is not shown; its `text` stands under it/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
   assert.doesNotMatch(FORMAT, /Choice problems do not take one/);
 });

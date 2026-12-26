@@ -218,7 +218,7 @@ test('research_plan names the pictures that fit the topic, with what each asks a
     assert.equal((await plan(topic)).replace(`${said}\n`, '\n'), await plan(topic, without), topic); // a server without pictures says nothing of them
   }
   // After the search it is named once more, beside the blocks to build with, with the time it takes.
-  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /a ready-made 3D picture up to three and a half/);
+  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /, and one question and one problem beside a ready-made 3D picture\.$/m);
   assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /^- a scene with the ready-made 3D picture "heart"/m);
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
 });

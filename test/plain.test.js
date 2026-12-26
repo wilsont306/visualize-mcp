@@ -136,7 +136,7 @@ test('a noun for a deed is named with a verb to say it with; the same noun for a
 });
 
 test('an everyday word is known in its forms, and a word some course teaches is not one', () => {
-  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve']) assert.ok(everyday(w), w);
+  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve', 'battery', 'batteries', 'calculators', 'receipt', 'escalator', 'trophies']) assert.ok(everyday(w), w);
   for (const w of ['atom', 'cell', 'molecule', 'electron', 'pivot', 'index', 'mutable', 'variable', 'function', 'vesicle', 'membrane', 'integral', 'photosynthesis', 'enzyme', 'recursion', 'commutator', 'velocity', 'catalyst', 'subjunctive', 'ion']) assert.ok(!everyday(w), w);
   for (const w of EVERYDAY) assert.match(w, /^[a-z]+$/, 'the list is words, in lower case');
 });
@@ -242,7 +242,7 @@ test('a word that comes too early, or a few hard sentences, are no reason to sen
   assert.match(line, /"Hydroxide" comes before what it is/);
   // One to three hard sentences are for the next lesson too: a new round is for many, and not once they have begun.
   const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief()).lines[0];
-  for (const n of [1, 3]) assert.match(some(n), /don't send it again for this.*next time write so/);
+  for (const n of [1, 3]) assert.match(some(n), /^The lesson is fine as it is: don't send it again\. .*next time write so/);
   assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
 
@@ -359,6 +359,16 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
 
 test('the lessons built here are ones the server takes', () => {
   assert.deepEqual(checkLesson(notes(...PLAIN)), []);
+});
+
+test('a word of what the research says they need to know first is theirs already; the others are not', () => {
+  const lesson = notes('Atoms hold electrons. Then an enzyme moves the electrons on, and the enzyme lets go.');
+  const research = { ...brief('An enzyme moves electrons from atom to atom.') };
+  const named = (more) => hardSentences(lesson, { ...research, ...more }).flatMap((h) => h.why).join('; ');
+  assert.match(named({}), /"electrons" comes before what it is/);
+  const known = named({ prerequisites: ['What an atom and an electron are'] });
+  assert.doesNotMatch(known, /electrons/);
+  assert.match(known, /"enzyme" comes before what it is/);
 });
 
 test('a word that names a part of the student’s own notes is theirs already', () => {

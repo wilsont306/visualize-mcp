@@ -198,15 +198,15 @@ test('with material the plan is for a lesson on exactly that: its parts, order a
       /Leave out the names of people in it, unless the topic is about them, and anything private/,
       /mistakes and wrong ideas learners have/,
       /call find_photos/,
-      /Stop when it is checked and its gaps are filled: the student is waiting\. About 1 to 3 searches are enough/,
+      /Stop when it is checked and its gaps are filled: the student is waiting\. About 1 to 3 web searches are enough; send them together when one doesn't need another's answer/,
       /Then call save_research, with source ids on every fact and mistake\./,
       /Do not invent sources or URLs: cite only what they gave you and pages you found in this conversation\./,
     ]) assert.match(text, re, kind);
     // Not also the search for a topic of its own.
     for (const line of [...PLAN.common.slice(0, 2), PLAN.extra[kind], ...PLAN[kind].slice(0, 2)]) assert.ok(!text.includes(line), `${kind}: ${line}`);
-    assert.doesNotMatch(text, /6 to 10 searches/);
+    assert.doesNotMatch(text, /6 to 10/);
     assert.equal(/Find the safety advice/.test(text), kind === 'skill', 'a skill still needs its safety advice');
-    assert.match(await plan({ kind, material: 'notes', minutes: 5 }), /They have 5 minutes: [\s\S]*About one search is enough\./);
+    assert.match(await plan({ kind, material: 'notes', minutes: 5 }), /They have 5 minutes: [\s\S]*About one web search is enough\./);
   }
   assert.equal((await call('research_plan', { topic: 'x', kind: 'concept', material: 'homework' })).refused, true, 'only the names it has');
 });
@@ -274,7 +274,7 @@ test('the reply to save_research counts what is theirs, says how the page names 
   assert.match(lines[0], /"Photosynthesis: the two stages" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
   assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\. /m);
   assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed on it, make most blocks quiz and practice, .*If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
-  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say …, but …"\), with both the part and the web page in that block's sources\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
+  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say …, but …"\), with both the part and the web page in that block's sources\. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
   // Whole, however long: what is right comes last.
   assert.deepEqual(lines.slice(at + 1, at + 3), LEAF.research.corrections.map((c) => `- ${c.text}`));
   const longest = `${'The notes say one thing and the book another. '.repeat(10)}So it is the water.`;
