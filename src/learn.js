@@ -605,11 +605,12 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 - ${LIMITS.examTopics[0]} to ${LIMITS.examTopics[1]} topics, the parts they would go back to one by one, each with 2 questions or more. Mix the topics and the kinds in the order of the questions, an easier one first.
 - Ask for what has to be worked out or told apart, on new cases, not for sentences from the lesson. After a lesson, ask what they missed there again, on a new case.
 - Each question makes sense by itself, and none gives away the answer to another.
-- Work every question out before you say what is right: "because" or "solution" comes first. Exactly one option may be right. Options are alike in length and form, and each wrong one is a mistake learners make. The page mixes their order: never name one by its place or a letter, and no "none of the above".
-- A number is typed as one plain number. One that is not whole needs a "tolerance" that takes every sound way to round it; a power of ten goes in the question ("in µM/s"), never in "unit".
+- Code goes on lines of its own in a question, option or reason, indented as it runs.
+- Work every question out before you say what is right: "because" or "solution" comes first. Exactly one option may be right: each wrong one is a mistake learners make, and false for this very case, not only badly argued. Options are alike in length and form. The page mixes their order: never name one by its place or a letter, and no "none of the above".
+- A number is typed as one plain number. One that is not whole needs a "tolerance" that takes every sound way to round it; a power of ten goes in the question ("in µM/s"), never in "unit". Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives.
 - Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br): the page shows no LaTeX.
 - Don't copy the exercises in the research's examples: change the situation, the numbers and the wording.
-- "because", "why" and "solution" are read after the test, next to the student's own answer: short, as to a bright five-year-old.
+- "because", "why" and "solution" are read after the test, next to the student's own answer: as to a bright five-year-old, in sentences of 20 words at most.
 - Don't write the questions, the answers or the topics in the chat.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing

@@ -147,13 +147,22 @@ export function readExam(given, { brief } = {}) {
 const seenLength = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
 
 // A text as the student sees it: no backticks, and one space for several.
-const looks = (t) => t.replace(/`([^`\n]+)`/g, '$1').replace(/\s+/g, ' ').trim();
+const looks = (t) => onOneLine(t).replace(/`([^`\n]+)`/g, '$1').replace(/\s+/g, ' ').trim();
+// Whether a question offers a word as one to choose: "Is it oxidation or reduction?", "copper, iron or zinc?"
+const offers = (text, word) => {
+  const w = word.trim().replace(/^(?:the|an?) /i, '').replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/\s+/g, '\\s+');
+  const lead = '(?:(?:the|an?|in|by|to|from|with) )*';
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${w}(?: or |(?:, [^,.?!]+)+,? or |(?<=, ${lead}${w}), or )|(?:[^\\s,.?!]+,? )or ${lead}${w}(?![\\p{L}\\p{N}]))`, 'iu').test(text);
+};
 // The options of a test's question that name others by their place, which the page mixes: "None of the above", "Both A and B",
 // "A only". Not where the letters are names of the question's own: two blocks A and B, or most options, as with blood groups.
-const OF_ALL = /\b(?:all|none|both|neither|any|either|each) of (?:the )?above\b|^(?:all|none|both|neither) of (?:these|the (?:other )?(?:options|answers|choices))(?: (?:is|are) (?:correct|right|true))?\.?$/i;
-const LETTERS = /^(?:(?:[Bb]oth|[Ee]ither|[Nn]either|[Oo]ptions?|[Aa]nswers?) )*\(?[A-H]\)?(?:(?:, | ?& ?| (?:and|or|nor) |, and )\(?[A-H]\)?)+(?: only)?(?: are (?:correct|right|true))?\.?$|^(?:[Oo]nly|[Jj]ust) \(?[A-H]\)?\.?$|^\(?[A-H]\)? only\.?$/;
+const OF_ALL = /\b(?:all|none|both|neither|any|either|each) (?:of )?(?:the )?above\b|^(?:all|none|both|neither) of (?:these|the (?:other )?(?:options|answers|choices))(?: (?:is|are) (?:correct|right|true))?\.?$/i;
+const LETTERS = /^(?:(?:[Bb]oth|[Ee]ither|[Nn]either|[Oo]ptions?|[Aa]nswers?) )*\(?[A-H]\)?(?:(?:, | ?& ?| (?:and|or|nor) |, and )\(?[A-H]\)?)+(?: only)?(?: (?:are|is)(?: both| all)? (?:correct|right|true))?\.?$|^(?:[Oo]nly|[Jj]ust) \(?[A-H]\)?\.?$|^\(?[A-H]\)? only\.?$/;
+// "The first two", where no other option and not the question speak of first and last things.
+const RANKED = /^(?:(?:only|both|just) )?(?:the )?(?:first|last|other) (?:one|two|three|four)(?: (?:options|answers|choices))?(?: (?:is|are)(?: both| all)? (?:correct|right|true))?\.?$/i;
 function byPlace(q) {
   const options = q.options.map(looks);
+  const ranked = options.filter((o) => RANKED.test(o));
   const lettered = options.filter((o) => LETTERS.test(o));
   const names = [q.q, ...options.filter((o) => !lettered.includes(o))].join(' \n ');
   const isName = (letter) => new RegExp(`(?<!\\p{L})${letter}(?!\\p{L})`, 'u').test(names);
@@ -161,7 +170,7 @@ function byPlace(q) {
     const named = o.match(/(?<!\p{L})[A-H](?!\p{L})/gu);
     return named.every((l) => l.charCodeAt(0) - 65 < options.length) && !named.every(isName);
   });
-  return options.find((o) => OF_ALL.test(o) || placed.includes(o));
+  return options.find((o) => OF_ALL.test(o) || placed.includes(o) || (ranked.length === 1 && ranked[0] === o && !/\b(?:first|last)\b/i.test([q.q, ...options.filter((x) => x !== o)].join(' '))));
 }
 
 // What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
@@ -1004,12 +1013,15 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
         // A percentage may stand there as the part it is: 3/8 = 0.375 for 37.5 %.
         const percent = /[%％]|\bper ?cent/i.test(`${q.unit ?? ''} ${q.q ?? ''}`);
         if (!worked.some((n) => isNear(n, Math.abs(q.answer), off) || (percent && isNear(100 * n, Math.abs(q.answer), off)))) bad(`${where}.solution`, `never comes to the answer, ${q.answer}: work it out again, and write it there in digits`);
-        // What a tolerance takes must be right: none of the wrong answers it lists, and nothing more than a tenth off. Of 0 a tenth
-        // says nothing: there it is a tenth of the largest number in the working, or 0.1.
+        // What a tolerance takes must be right: none of the wrong answers it lists, and nothing more than a tenth off, or half a
+        // step of the answer's last digit, which rounding takes ("0.4" is 0.35 to 0.45). Of 0 a tenth says nothing: there it is a
+        // tenth of the largest number in the working, or 0.1. And of a year it is centuries: there it is 10.
         const within = Math.abs(q.answer) || Math.max(0, ...worked.map(Math.abs)) || 1;
+        const isYear = Number.isInteger(q.answer) && q.answer >= 1000 && q.answer <= 2100 && !q.unit && /\b(?:what|which) year\b|\bwhen\b|\byear (?:did|was|is|does|do|were)\b/i.test(q.q);
+        const most = isYear ? 10 : Math.max(within / 10, Number.isInteger(q.answer) ? 0.5 : 10 ** -(String(q.answer).match(/\.(\d+)$/)?.[1].length ?? 0) / 2);
         const taken = (Array.isArray(q.wrong) ? q.wrong : []).find((w) => isNum(w?.answer) && isNear(w.answer, q.answer, off) && !isNear(w.answer, q.answer));
         if (taken) bad(`${where}.tolerance`, `takes ${taken.answer} for right, which is given as a wrong answer`);
-        else if (off > within / 10 + 1e-9 * within) bad(`${where}.tolerance`, `is more than a tenth of ${q.answer ? 'the answer' : 'the numbers it is worked out from'}: it takes wrong answers for right`);
+        else if (off > most + 1e-9 * within) bad(`${where}.tolerance`, `is more than ${isYear ? '10 years' : `a tenth of ${q.answer ? 'the answer' : 'the numbers it is worked out from'}`}: it takes wrong answers for right`);
         if (typeof q.unit === 'string' && /^[\s×x*·]*\d/.test(q.unit)) bad(`${where}.unit`, 'must be the unit alone: a number or a power of ten in it is part of the answer');
       }
       // A word to type that can be read in the test. Where the title or the question itself has it, that question goes. Where
@@ -1024,6 +1036,8 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
           const readIn = (texts) => answers.find((a) => texts.flat().some((t) => typeof t === 'string' && t.length <= LIMITS.line && holds(t, a)));
           for (const [text, name] of [[lesson.topic, 'the title'], [q.q, 'the question itself']]) {
             const a = readIn([text]);
+            // "Oxidation or reduction?" offers both, and tells nothing.
+            if (a && text === q.q && offers(text, a)) continue;
             if (a) return item(i, k, () => bad(`${at}.questions[${k}].accept`, `"${a}" can be read in ${name}: ask for something the test does not give away`));
           }
           asked.forEach((o, n) => {

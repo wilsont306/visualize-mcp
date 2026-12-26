@@ -119,8 +119,10 @@ const CASES = [
   ['an option for two others by their letters', 0, (q) => (q.options[0] = 'Both A and B'), /options: "Both A and B" goes by the place/, (q) => ((q.q = 'Two cups, A and B, stand in the sun. Which gets warm?'), (q.options[0] = 'Both A and B'))],
   ['a tolerance that takes a wrong answer the question lists', 1, (q) => ((q.tolerance = 1), (q.wrong = [{ answer: 17, why: 'One too few.' }])), /tolerance: takes 17 for right/, (q) => ((q.tolerance = 0.5), (q.wrong = [{ answer: 17, why: 'One too few.' }]))],
   ['a tolerance of more than a tenth', 1, (q) => (q.tolerance = 2), /tolerance: is more than a tenth of the answer/, (q) => (q.tolerance = 1.8)],
+  ['a tolerance of more than half a step of a small number’s last digit', 1, (q) => Object.assign(q, { answer: 0.4, tolerance: 0.06, solution: ['2/5 = 0.4'] }), /tolerance: is more than a tenth of the answer/, (q) => Object.assign(q, { answer: 0.4, tolerance: 0.05, solution: ['2/5 = 0.4'] })],
+  ['a year give or take a lifetime', 1, (q) => Object.assign(q, { q: 'In what year was it found?', unit: undefined, answer: 1779, tolerance: 50, solution: ['It was 1779.'] }), /tolerance: is more than 10 years/, (q) => Object.assign(q, { q: 'In what year was it found?', unit: undefined, answer: 1779, tolerance: 10, solution: ['It was 1779.'] })],
   ['a tolerance round zero as large as the numbers', 1, (q) => Object.assign(q, { answer: 0, tolerance: 2, solution: ['12 − 12 = 0'] }), /tolerance: is more than a tenth of the numbers it is worked out from/, (q) => Object.assign(q, { answer: 0, tolerance: 1, solution: ['12 − 12 = 0'] })],
-  ['a word its own question has in it', 3, (q) => (q.q = 'Is it the stroma or the grana where sugar is built?'), /accept: "stroma" can be read in the question itself/, () => {}],
+  ['a word its own question has in it', 3, (q) => (q.q = 'Sugar is built in the stroma, or so they say. Where?'), /accept: "stroma" can be read in the question itself/, (q) => (q.q = 'Is sugar built in the grana or the stroma?')],
   ['something that is no question', 0, (q, t) => (t.questions[0] = 'Why?'), /: must be an object/, () => {}],
 ];
 for (const [name, k, spoil, told, good] of CASES) {
@@ -192,11 +194,27 @@ test('of two questions of which one gives the other away, the one goes that is m
 test('which options go by the place of others', async () => {
   const taken = async (q, options) => asked(await send((t) => Object.assign(t.questions[0], { q, options, answer: 1, why: options.map((_, n) => (n === 1 ? null : 'No.')) }))).length === 10;
   const which = 'Which of them does it need most?';
-  for (const last of ['All of the above', 'None of the above.', 'None of these', 'A and C', 'Only B', 'Both (A) and (B)', 'A, B and C', 'Neither A nor B']) assert.equal(await taken(which, ['Light', 'Water', 'Air', last]), false, last);
+  for (const last of ['All of the above', 'None of the above.', 'None of these', 'A and C', 'Only B', 'Both (A) and (B)', 'A, B and C', 'Neither A nor B', 'All above', 'Options A and B are both right', 'The first two', 'Only the first one is right']) assert.equal(await taken(which, ['Light', 'Water', 'Air', last]), false, last);
   assert.ok(await taken('Which blood groups can take it?', ['A and AB', 'A and B', 'B and AB', 'A and O']));
+  assert.ok(await taken('Which are compared before the others?', ['The first two', 'The last two', 'The first and the last', 'All at once']), 'the first of the things, not of the options');
+  assert.ok(await taken('Which switches light it?', ['A and C', 'B and C', 'A and B', 'None']));
   assert.ok(await taken('Which bases pair?', ['A and T', 'A and C', 'A and G', 'C and T']));
   assert.ok(await taken(which, ['Block A', 'Block B', 'Both A and B', 'Neither A nor B']), 'the other options name them');
   assert.ok(await taken(which, ['All of the water', 'Half of the water', 'None of the water', 'Vitamin C']));
+});
+
+test('a question that offers its answer as one of two or more words gives nothing away', async () => {
+  const taken = async (q) => asked(await send((t) => Object.assign(t.questions[3], { q, accept: ['reduction', 'a reduction'], wrong: undefined }))).length === 10;
+  for (const q of ['Is it oxidation or reduction?', 'A leaf takes up electrons. Reduction or oxidation?', 'Is it reduction, oxidation or neither?', 'Which is it: a loss, a reduction, or a swap?']) assert.ok(await taken(q), q);
+  for (const q of ['It is a reduction. What is it?', 'What is a reduction called where one or two go?']) assert.equal(await taken(q), false, q);
+});
+
+test('code in a test’s question, options and reasons keeps its lines, and is measured without the rows round it', async () => {
+  const code = 'nums = [2, 4]\nfor n in nums:\n    print(n)';
+  const r = await send((t) => Object.assign(t.questions[0], { q: `What does this print?\n\n${code}`, options: ['2', '```\n2\n4\n```'], answer: 1, why: ['There is one more.', null], because: 'Each goes on a line.' }));
+  assert.equal(asked(r).length, 10, r.text);
+  assert.equal(asked(r)[0].q, `What does this print?\n\`\`\`\n${code}\n\`\`\``);
+  assert.equal(asked(r)[0].options[1], '```\n2\n4\n```');
 });
 
 test('a likely wrong answer that is right goes by itself, and fields a test has no use for are passed over', async () => {
@@ -355,7 +373,7 @@ test('the tool is “Test me”, on the lesson’s page; the reason or the worki
 
 test('the room it takes in a chat', () => {
   const size = (name) => JSON.stringify(listed(name)).length;
-  assert.ok(size('exam') <= 7000, `exam: ${size('exam')} letters`);
+  assert.ok(size('exam') <= 7200, `exam: ${size('exam')} letters`);
   assert.ok(size('teach') < 47_000, `teach: ${size('teach')} letters`);
   assert.ok(INSTRUCTIONS.length < 2048, `${INSTRUCTIONS.length}`);
   assert.match(INSTRUCTIONS, /practise, be tested or be taught something/);
