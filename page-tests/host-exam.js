@@ -841,7 +841,7 @@ test('Start over, in a short test, clears only that test, and says so; the lesso
     const whole = () => frame.locator('label.seg:has([value="whole"])').innerText();
     assert.equal(await whole(), 'Whole test');
     await frame.getByRole('button', { name: 'Start over' }).click();
-    assert.equal(await frame.locator('#restart p').innerText(), 'Clear your answers in this short test? Those in the lesson stay.');
+    assert.equal(await frame.locator('#restart p').innerText(), 'Clear this short test? The lesson’s answers stay.');
     await frame.getByRole('button', { name: 'Clear and start again' }).click();
     assert.equal(await at(frame), 'step-question-1');
     assert.equal(await frame.locator('#chips .disc').count(), 0);

@@ -955,8 +955,8 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 - A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak
   of it. Start over ends it. Open in two tabs, each keeps only what it changed, and once it is handed in, one that still
   runs no longer changes what is kept.
-- In a short test Settings say "Whole test", and Start over clears that test alone: "Clear your answers in this short test?
-  Those in the lesson stay."
+- In a short test Settings say "Whole test", and Start over clears that test alone: "Clear this short test? The
+  lesson’s answers stay."
 - A test that was refused or can't be read says so in the page's own two sentences, with no Details: what was found names
   its topics and answers, and goes to Claude alone.
 - While Claude writes one: "Writing your test", its subject, level and how many questions there are so far.

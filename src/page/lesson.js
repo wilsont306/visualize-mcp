@@ -3882,7 +3882,7 @@ export function start() {
   askFirst(false);
   $('restart').append(restart, confirm);
   restart.addEventListener('click', () => {
-    confirm.querySelector('p').textContent = lessonPage ? 'Clear your answers in this short test? Those in the lesson stay.' : 'Clear your answers and start again?';
+    confirm.querySelector('p').textContent = lessonPage ? 'Clear this short test? The lesson’s answers stay.' : 'Clear your answers and start again?';
     askFirst(true);
     keep.focus();
   });
