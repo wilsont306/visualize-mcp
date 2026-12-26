@@ -88,6 +88,8 @@ test('a number and the sign of its unit are one piece; what a number only counts
     ['It falls at 9.8 m/s² or 9.8 m s⁻², so take 8.3 J K⁻¹ mol⁻¹, 10⁻⁵ M and 500 s^-1.', ['9.8 m/s²', '9.8 m s⁻²', '8.3 J K⁻¹ mol⁻¹', '10⁻⁵ M', '500 s^-1']],
     ['After 5 minutes 3 apples fell 2 times, 3 Apples in 4 days. The pump puts 3 Na⁺ out and 2 K⁺ in, for 40 ATP.', []],
     ['A table of 2 columns, 3 gears and 5 Meters.', []],
+    ['At 60 mph or 3 rad/s, 30 psi, 400 IU/mL, 4 mEq/L, 2 hrs, 5 wt% and 2 mS, over 5 m2 or 3 cm3.', ['60 mph', '3 rad/s', '30 psi', '400 IU/mL', '4 mEq/L', '2 hrs', '5 wt%', '2 mS', '5 m2', '3 cm3']],
+    ['It has 0.000000000000000000160 C.', []], // no line ends within so long a number, and the unit may stand on the next
   ]) assert.deepEqual(pieces(text), says, text);
   assert.deepEqual(formulas('With k = 8.3 J K⁻¹ mol⁻¹ here'), ['With ', ['k', '= 8.3 J K⁻¹ mol⁻¹'], ' here'], 'nor does a formula end within a unit');
 });
