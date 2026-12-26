@@ -569,10 +569,11 @@ Five kinds. One state set for all of them.
   so that one card has no two buttons of that name. The line is a link
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
-- In a foot that lies over text of the step it is "More below" (`--ds-text`/600) with a 16px arrow down: a press brings up
-  the next view of the text, less a few lines to go on from. Once the end of the text has been in sight it is "Next" again,
-  and stays so when the student goes back up; a comment that comes later is more to read. The sources and a photo's
-  credit don't count. Only the words in the slot change: the main button, Enter and the keyboard's place are as they were, and nothing is said aloud.
+- In a foot that lies over text of the step it is "More below" (`--ds-text`/600) with a 16px arrow down: a press brings
+  up the next view of the text, less a few lines to go on from. Once the end of the text has been in sight it is "Next"
+  again, and stays so when the student goes back up; a comment that comes later is more to read. The sources and a
+  photo's credit don't count. Only the words in the slot change: the main button, Enter and the keyboard's place are as
+  they were, and nothing is said aloud.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
 - To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not
