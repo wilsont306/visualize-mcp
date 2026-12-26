@@ -232,7 +232,7 @@ test('while a test runs, nothing says a topic, a source, a reason or a right ans
       await press(frame);
     }
     assert.equal(await frame.locator('#ask-btn').isVisible(), false);
-    const all = seen.context.join('\n');
+    const all = seen.context.join('\n').replaceAll(given.exam.args.research, ''); // the research's id is digits by chance
     assert.doesNotMatch(all, /stroma|18|Counting with|Which of these/i);
     assert.deepEqual(told(seen), { test: 'Photosynthesis', level: 'first year of biology at school', research: given.exam.args.research, handedIn: false, answered: '10 of 10', step: 'hand in' });
     await button(frame, 'Hand in').click();
