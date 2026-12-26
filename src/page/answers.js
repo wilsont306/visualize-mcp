@@ -419,16 +419,29 @@ function divided(t, question) {
 // and so does "1 hour and a half".
 const COUNT = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand';
 const MORE = new RegExp(`^[ -]*(?:(?:and|or|to|point|dot|comma|times|by|over|plus|minus) )?(?:${COUNT})s?(?!\\p{L})|\\b(?:below|under|minus) zero\\b|^below$|\\band a (?:half|quarter|third)\\b`, 'iu');
-// "zero" is 0 alone, with a unit, or with the question's own words: "zero eggs". In "zero point five" and "zero or one" it isn't.
-function zeroed(t, unit, question) {
-  const rest = t.match(/^zero(?!\p{L})[\s.,;:!?]*(.*?)[\s.,;:!?]*$/iu)?.[1];
-  if (rest === undefined) return t;
+// A number in words, up to 999: "four", "forty-two", "a hundred", "two hundred and ten". It is one alone, with a unit, with the
+// question's own words ("five eggs"), or before what inFull reads ("two million", "four and a half"). With any other word it stays as
+// it is, which has the box ask again: "zero point five", "zero or one", "two in three".
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const IN_WORDS = new RegExp(`^(?:(an?|${ONES.slice(1, 10).join('|')}) hundred(?!\\p{L})(?: and(?= ))?)?(?: ?(?:(${TENS.join('|')})(?:[ -](${ONES.slice(1, 10).join('|')}))?|(${ONES.join('|')}))(?!\\p{L}))?`, 'iu');
+function inDigits(t, unit, question) {
+  const [all, hundreds, tens, ones, one] = t.match(IN_WORDS).map((w, k) => (k ? w?.toLowerCase() : w));
+  if (!all || / and$/i.test(all)) return t;
+  const n = 100 * (/^an?$/.test(hundreds ?? '') ? 1 : ONES.indexOf(hundreds ?? 'zero')) + (tens ? 10 * TENS.indexOf(tens) + 20 : 0) + ONES.indexOf(ones ?? one ?? 'zero');
+  const rest = t.slice(all.length).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
   const words = rest.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const known = `${unit} ${question}`.toLowerCase();
-  const isKnown = (w) => !/\p{N}|^(?:or|to|and|point|dot|comma)$/u.test(w) && new RegExp(`(?<!\\p{L})${w.replace(/(?<=\p{L}{2})s$/u, '')}`, 'u').test(known);
-  const fits = !rest || unitOf(rest) !== null || rest === unit || rest === 'of them' || (words.length > 0 && !MORE.test(rest) && words.every(isKnown));
-  return fits ? `0 ${rest}`.trim() : t;
+  const isKnown = (w) => !/\p{N}|^(?:or|to|and|in|of|out|point|dot|comma|less|more|times|half|third|quarter)$/u.test(w) && !IN_WORDS.exec(w)[0] && new RegExp(`(?<!\\p{L})${w.replace(/(?<=\p{L}{2})s$/u, '')}`, 'u').test(known);
+  const fits = !rest || unitOf(rest) !== null || rest === unit || rest === 'of them' || (n > 0 && GOES_ON.test(rest)) || (words.length > 0 && !MORE.test(rest) && words.every(isKnown));
+  return fits ? `${n} ${rest}`.trim() : t;
 }
+// "f(3) = 9" is 9, where the question asks for f(3).
+function asked(t, question) {
+  const [all, name] = t.match(/^(\p{L}\(-?[\d.]+\)) ?= ?(?=-?\d)/u) ?? [];
+  return all && question.includes(name) ? t.slice(all.length) : t;
+}
+const GOES_ON = /^(?:and a half|(?:dozen|thousand|million|billion|trillion)s?)(?!\p{L})/iu;
 // "(-3)" is -3, and "10^(-5)" and "10^{-5}" are 10^-5.
 const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/\^(?:\(([-+]?\d+)\)|\{([-+]?\d+)\})/g, '^$1$2');
 // "3 and a half" is 3.5, and "3 million" 3000000. But where the unit has that word, or the question asks "in millions", it is
@@ -463,18 +476,22 @@ const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.mat
 // unit the page knows change nothing ("20 comparisons"), but those that make it another number do ("3 halves"), and so does a
 // sign or a lone letter: "5x" is not 5, and "5k" neither.
 export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = inFull(divided(zeroed(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
+  const typed = inFull(divided(inDigits(asked(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), question), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
   const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
+    // "8 units²", and what the question itself calls by a name with a number in it: "4 G3P".
+    if (/^(?:square |cubic )?units?(?:\^[23])?$/i.test(thing) || (/^\p{L}+\d[\p{L}\d]*$/u.test(thing) && lowered(thing).length > 2 && ` ${lowered(question)} `.match(/[\p{L}\d]+/gu)?.includes(lowered(thing)))) continue;
     const own = unitOf(thing);
     if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return NaN;
     if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
   }
   return Number(`${sign.trim()}${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);
 }
+// CO₂ and CO2 are one name.
+const lowered = (t) => t.replace(/[₀-₋]/g, (c) => SMALL[c]);
 // The digits of a number as a computer writes them: no spaces or commas between thousands, and a point for a decimal comma.
 const ungrouped = (digits) => digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits) ? '' : '.');
 // Every number a text names, whatever its sign: with its power of ten, a fraction as what it comes to, and a percentage also as

@@ -414,7 +414,7 @@ test('a number box takes one number, with its own unit or none; anything else is
   const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
   try {
     const why = () => now(frame).locator('.acts').innerText();
-    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type one number, like 2.5'], ['5 × 4', 'Type one number, like 2.5'], ['twenty', 'Type one number, like 2.5'], ['20k', 'Type one number, like 2.5']]) {
+    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type one number, like 2.5'], ['5 × 4', 'Type one number, like 2.5'], ['twenty or so', 'Type one number, like 2.5'], ['20k', 'Type one number, like 2.5']]) {
       await now(frame).locator('.answer').fill(typed);
       assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
       assert.ok((await why()).includes(says), typed);

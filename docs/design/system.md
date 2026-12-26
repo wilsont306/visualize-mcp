@@ -438,8 +438,8 @@ Five kinds. One state set for all of them.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first". A number box takes no first number out of a text. "3 million"
-  and "3 and a half" it reads whole. Where it can't read all of it as one number ("20 or 21", "5k", "twenty") it says "Type
-  one number, like 2.5", and with another unit than the one asked for "Type just the number". That is no try.
+  and "3 and a half" it reads whole, and "four" or "two hundred and ten". Where it can't read all of it as one number ("20 or
+  21", "5k", "four point five") it says "Type one number, like 2.5", and with another unit than the one asked for "Type just the number". That is no try.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced

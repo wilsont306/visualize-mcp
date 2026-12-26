@@ -105,6 +105,20 @@ test('a number that goes on in words is asked again, and zero is 0 only by itsel
   for (const typed of ['3 comparisons in one pass', '3 eggs', '3 under the lamp', '3 total']) assert.equal(readNumber(typed, eggs), 3, typed);
 });
 
+test('a number in words is read where that is all there is, or with what is asked for', () => {
+  const q = { question: 'How many comparisons does it take?' };
+  const reads = { four: 4, 'Forty-two.': 42, 'forty two': 42, nineteen: 19, 'a hundred': 100, 'two hundred and ten': 210, 'one hundred twenty': 120, 'five comparisons': 5, 'ten kg': 10, 'two million': 2e6, 'four and a half': 4.5 };
+  for (const [typed, n] of Object.entries(reads)) assert.equal(readNumber(typed, q), n, typed);
+  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'minus five', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
+    assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+});
+
+test('what the question itself has beside a number changes nothing: units², a name with a number in it, f(3) =', () => {
+  const leaf = { question: 'How many G3P leave for 3 CO₂? And f(3)?' };
+  for (const [typed, n] of [['4 G3P', 4], ['4 CO2', 4], ['8 units²', 8], ['f(3) = 9', 9]]) assert.equal(readNumber(typed, leaf), n, typed);
+  for (const typed of ['4 G4P', '4 x2', 'f(2) = 9']) assert.ok(Number.isNaN(readNumber(typed, leaf)), typed);
+});
+
 test('K is kelvin where a temperature is asked for, and B a byte where bytes are', () => {
   for (const q of [{ unit: 'K' }, { unit: 'kelvin' }, { question: 'How warm is it, in kelvin?' }, { question: 'What is the temperature of the gas?' }, { question: 'How hot is it?' }]) assert.equal(readNumber('300 K', q), 300, JSON.stringify(q));
   for (const q of [{ unit: 'bytes' }, { question: 'How many bytes is it?' }]) assert.equal(readNumber('16 B', q), 16, JSON.stringify(q));
