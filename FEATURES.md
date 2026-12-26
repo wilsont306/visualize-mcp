@@ -92,7 +92,7 @@ Tests: `page-tests/host-skill.js`, "the 3D move plays beside its steps" and "Try
 
 You see a page as in a textbook, with letters on its parts, and answer the question beside it. When you check, the page turns into the thing itself, cut open, and that shows the answer before the page says how it went. Then the picture's own steps go on. A switch goes back to the page, and a press on a part goes near it.
 
-There are eighteen: an animal cell, a battery, a cone, an ear, an earthquake fault, an eye, a geyser, a heart, the layers of the Earth, a leaf, a lock, lungs, a plant cell, a Roman bath, skin, a speaker, a tooth and a volcano. Claude is told of those that may fit the topic, and takes one by its name. Their words are in English.
+There are nineteen: an animal cell, a battery, a car engine, a cone, an ear, an earthquake fault, an eye, a geyser, a heart, the layers of the Earth, a leaf, a lock, lungs, a plant cell, a Roman bath, skin, a speaker, a tooth and a volcano. Claude is told of those that may fit the topic, and takes one by its name. Their words are in English.
 
 Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before the page says it", "the thing grows out of the page it was, and back into it" and "from the 3D on a press on a part goes near it"; `test/scene-stock.test.js`, "research_plan names the pictures that fit the topic" and "a lesson with each picture by its name builds"
 

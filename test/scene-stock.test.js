@@ -53,7 +53,7 @@ test('every ready-made picture passes the check, has the name of its file, words
     assert.deepEqual(cleanLesson(lessonWith(picture)), lessonWith(picture), `${name}: nothing in its texts that a reader can’t see`);
     assert.ok(FORMAT.includes(`\`${name}\``), `docs/lesson-format.md lists ${name}`);
   }
-  for (const name of ['heart', 'eye', 'volcano', 'battery', 'ear', 'animal-cell', 'lungs', 'tooth', 'skin', 'leaf', 'earth-layers', 'earthquake-fault']) assert.ok(PICTURES[name].checked.sources.length >= 2, `${name} says what it was checked against`);
+  for (const name of ['heart', 'eye', 'volcano', 'battery', 'ear', 'animal-cell', 'lungs', 'tooth', 'skin', 'leaf', 'earth-layers', 'earthquake-fault', 'car-engine']) assert.ok(PICTURES[name].checked.sources.length >= 2, `${name} says what it was checked against`);
 });
 
 test('every ready-made picture is drawn at three widths and at every step, on the page and in 3D, with its names clear of each other', () => {
@@ -201,7 +201,7 @@ test('what a picture says it was checked against are pages to read, and none tha
 });
 
 test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it says that none does', async () => {
-  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start' };
+  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start', 'car-engine': 'How a car engine works' };
   assert.deepEqual(Object.keys(topics).sort(), NAMES);
   for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
   const heart = await plan(topics.heart);
@@ -260,6 +260,7 @@ test('a topic finds its picture in the words that people use, and not where they
     heart: ['Blood pressure', 'Arteries and veins', 'What is a heartbeat', 'The heart’s valves'],
     cone: ['Volumes of cones and cylinders', 'Volume of solids'],
     speaker: ['How do headphones work', 'How a speaker works'],
+    'car-engine': ['Four-stroke engines', 'The internal combustion engine', 'What a spark plug does', 'Pistons and crankshafts', 'How engines work', 'The Otto cycle'],
     skin: ['Why do we sweat', 'The epidermis and the dermis', 'How the body keeps its temperature: thermoregulation', 'Goosebumps'],
     leaf: ['Photosynthesis', 'Stomata', 'Transpiration', 'Gas exchange in leaves', 'Gas exchange in plants', 'Photosynthesis and respiration', 'Why are leaves green'],
     'earth-layers': ['Earth’s interior', 'What is inside the Earth', 'Plate tectonics', 'Continental drift', 'Why the Earth’s core is hot'],
@@ -267,7 +268,7 @@ test('a topic finds its picture in the words that people use, and not where they
   };
   for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
   for (const topic of ['Plant and animal cells', 'Eukaryotic cells', 'Organelles']) assert.deepEqual(fitting(topic), ['animal-cell', 'plant-cell'], topic);
-  for (const topic of ['Respiration in plants', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+  for (const topic of ['Respiration in plants', 'How search engines work', 'Steam engines', 'How a jet engine works', 'Diesel engines', 'Engineering ethics', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
 });
 
 test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {
