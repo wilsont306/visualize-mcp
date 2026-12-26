@@ -15,7 +15,7 @@
 import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
-import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, readExam, LIMITS } from './lesson/check.js';
+import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, readExam, roundedFrom, LIMITS } from './lesson/check.js';
 import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, examFields, examTaken, sources, text, UNCITED } from './lesson/schema.js';
 import { fitsNote, isFew, OWN, SHORTEST, TEN, timeNote } from './lesson/time.js';
@@ -325,7 +325,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       `Research plan for a test on "${topic}" (${kind})${material ? `, from the student's own ${material}` : ''}.`,
       "If you saved research on it in this chat, don't search again: call exam with it.",
       'Before you search, write the student one or two sentences: that a test is coming in a few minutes, and to write down meanwhile, without looking, all they remember about it.',
-      ...(minutes ? [`They have ${plural(minutes, 'minute')}: make it ${Math.min(10, Math.max(LIMITS.exam[0], minutes))} questions.`] : []),
+      ...(minutes ? [`They have ${plural(minutes, 'minute')}: make it ${Math.min(LIMITS.exam[1], Math.max(LIMITS.exam[0], minutes))} questions.`] : []),
       '',
       ...steps.map((s, i) => `${i + 1}. ${s}`),
       `Stop with the facts and the mistakes in hand: the student is waiting. About ${material ? '1 to 3' : '4'} searches are enough; send several at once.`,
@@ -588,12 +588,18 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const used = new Set([...topics, ...corrections].flatMap((x) => x.sources));
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.has(s.id)), references: [], safety: [], ...(corrections.length ? { corrections: corrections.map(({ text, sources }) => ({ text, sources })) } : {}) });
     const file = await fileOf({ brief: shown, lesson, media: {} });
+    // By their number on the page, which is what the student says.
+    const rounded = questions.flatMap((q, k) => {
+      const from = q.kind === 'number' && roundedFrom(q);
+      return from ? [`- Question ${k + 1}: ${q.answer}, and its solution has ${from.n}`] : [];
+    });
     const lines = [
       `Test: ${lesson.topic} (from research ${research}): ${plural(questions.length, 'question')} on ${topics.map((t) => `"${t.name}"`).join(', ')}`,
       ...(file ? [`File: ${file}`] : []),
       ...(leftOut.length ? ["Left out, by their place in what you sent: the student has the others in front of them, so don't send it again.", ...leftOut.map((p) => `- ${ofExam(p)}`)] : []),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).map(ofExam).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}.`] : []),
       ...plainNotes(lesson, brief, { test: true }).lines.map(ofExam),
+      ...(rounded.length ? ["Of these the answer looks rounded, and the page marks a more exact one wrong. If it is rounded, tell them after the test that the more exact one is right too, and next time give a \"tolerance\":", ...rounded] : []),
       `The student takes it now, on the page: one question at a time, no help, all marked when they hand it in. ${EXAM_RULE}${corrections.length ? ' Tell them now that some lines in what they gave you need changing and that the results will say which. Until then, don\'t say which.' : ''} If they can't see the page, ask them the questions here, one at a time, and mark them all at the end${corrections.length ? ', then say what to change in what they gave you' : ''}.`,
       'Once it is handed in, the page keeps how each topic went and what they missed in its summary, which some chats send with the next message and others (Claude among them) let you read through a tool call: use it when they ask what to go over. "Teach me" on a topic comes to you as a message: call teach with the same research and a lesson of 3 or 4 blocks on that one topic, whatever teach\'s text says, starting from what they got wrong and ending with two new questions on it.',
     ];
@@ -673,7 +679,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 - Each question gives every fact it needs, says nothing untrue, also where a school book simplifies, and gives away no other's answer. Code, runs and small tables go on lines of their own.
 - What their own notes get wrong (the research's "corrections"): ask about each that is on the test's topics, and name it in "because" or "solution" ("Your notes say …, but …"). The results list them all.
 - Work every question out before you say what is right. Exactly one option may be right: each wrong one is a mistake learners make, and false for this very case, not only badly argued. The page mixes the options: never name one by its place or a letter, and no "none of the above".
-- A number is typed as one plain number. A "tolerance" takes every sound way to round it; a power of ten goes in the question ("in µM/s"). Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives. Where a sign matters, the question says which is meant.
+- A number is typed as one plain number. A "tolerance" takes every way to round it; a power of ten goes in the question ("in µM/s"). Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives. Where a sign matters, the question says which is meant.
 - Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br), not LaTeX.
 - Don't copy the exercises in the research's examples: change the situation, the numbers and the wording.
 - "because", "why" and "solution" are read after the test, next to the student's own answer: as to a bright five-year-old, in sentences of 20 words at most.

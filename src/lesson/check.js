@@ -126,6 +126,29 @@ export function checkLesson(lesson, { brief, pictures = true, wrongPicture } = {
   return findProblems(lesson, { brief, pictures, wrongPicture }).map(say);
 }
 
+// Whether a whole number that is the answer to a question of a test looks rounded: 67 % where its solution has 66.7. Without a
+// tolerance the more exact answer would be marked wrong. { n, sure }: n, the number it was rounded from; sure, where the
+// solution writes it so ("66.7 ≈ 67"). Else it may be a step on the way that only happens to round to it ("3.2 − 0.2 = 3"),
+// so that is remarked on, and no question goes for it. Null for none, or where the question asks for a whole number.
+export function roundedFrom({ q, unit = '', answer, tolerance, solution }) {
+  if (tolerance || !answer || !Number.isInteger(answer) || typeof q !== 'string' || !Array.isArray(solution) || /\b(?:round(?:ed)?|nearest|whole|integer)\b/i.test(q)) return null;
+  const own = Math.abs(answer);
+  const percent = /[%％]|\bper ?cent/i.test(`${unit} ${q}`);
+  const given = numbersIn(q);
+  const roundsTo = (n) => [n, ...(percent ? [100 * n] : [])].some((x) => !isNear(x, Math.round(x)) && Math.round(x) === own);
+  const lines = solution.filter((line) => typeof line === 'string' && line.length <= LIMITS.line);
+  for (const line of /\bhow many\b/i.test(q) ? [] : lines) {
+    for (const [, before, after] of line.matchAll(ROUNDED)) {
+      const [n] = numbersIn(before);
+      if (numbersIn(after)[0] === own && roundsTo(n)) return { n: Number(n.toPrecision(4)), sure: true };
+    }
+  }
+  const n = lines.flatMap(numbersIn).find((x) => roundsTo(x) && !given.includes(x));
+  return n === undefined ? null : { n: Number(n.toPrecision(4)), sure: false };
+}
+// A number, what says that it is rounded, and what it is rounded to, with no other number between.
+const ROUNDED = /(\d+ ?\/ ?\d+|\d[\d.,]*)(?![\d.,])[^\d≈]{0,24}?(?:≈|≃|\\approx\b|(?<!\p{L})(?:rounded(?: (?:up|down|off))?(?: to)?|rounds (?:up |down )?to|about|roughly|approximately|nearly|almost))[^\d]{0,4}(\d[\d.,]*)/giu;
+
 // A test the exam tool was given, as a lesson of one block: { lesson, leftOut, problems }. A field a question has no use for
 // (a hint) is passed over, and a likely wrong answer that is none goes by itself. A question that breaks a rule is left out,
 // and with the last one on it a topic; the rest is the test, while four questions and half of them remain. Written all over
@@ -1037,6 +1060,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       function sureNumber(where, q) {
         if (!isNum(q.answer)) return;
         if (!Number.isInteger(q.answer) && q.tolerance === undefined) bad(`${where}.tolerance`, 'must say how far off an answer may be: this one is not a whole number');
+        const from = roundedFrom(q);
+        if (from?.sure) bad(`${where}.tolerance`, `must say how far off an answer may be: ${q.answer} is rounded from ${from.n}, and who types that is right`);
         const worked = (Array.isArray(q.solution) ? q.solution : []).flatMap((line) => (typeof line === 'string' && line.length <= LIMITS.line ? numbersIn(line) : []));
         const off = isNum(q.tolerance) ? q.tolerance : 0;
         // A percentage may stand there as the part it is: 3/8 = 0.375 for 37.5 %.

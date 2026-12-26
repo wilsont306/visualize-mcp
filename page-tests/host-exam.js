@@ -452,10 +452,11 @@ test('the results have the weakest topic first, then what is known; each answer 
 
 test('what the student’s own notes get wrong stands on the results, whatever was missed, and nowhere before', { timeout: 120000 }, async () => {
   const changes = (frame) => frame.locator('#step-results .to-change > li').evaluateAll((rows) => rows.map((li) => [...li.children].map((p) => p.textContent)));
-  const [oxygen, night] = given.exam.result.structuredContent.brief.corrections;
+  const [oxygen] = given.exam.result.structuredContent.brief.corrections;
+  const night = { text: 'Your notes say the Calvin cycle runs at night. But it stops soon after the light goes off.', sources: [3, 6] };
   const LIST = [[oxygen.text, 'Your notes, Light reactions · Source 7'], [night.text, 'Your notes, Calvin cycle · Source 6']];
   for (const right of [true, false]) {
-    const { tab, frame, seen } = await show('exam');
+    const { tab, frame, seen } = await show('exam', { change: (data) => data.brief.corrections.push(night) });
     try {
       const none = async (when) => {
         const page = await everything(frame);
@@ -484,7 +485,7 @@ test('what the student’s own notes get wrong stands on the results, whatever w
     await press(page);
     await again();
     assert.equal(await at(page), 'step-results');
-    assert.deepEqual(await changes(page), LIST);
+    assert.deepEqual(await changes(page), LIST.slice(0, 1));
   } finally {
     await close();
   }
@@ -645,6 +646,33 @@ test('Mine means the same is there only for what may mean the same: of a number 
     } finally {
       await tab.close();
     }
+  }
+});
+
+test('a very large answer and what counts for it are shown with a power of ten, and a slip by a thousand can’t be counted', { timeout: 60000 }, async () => {
+  const change = ({ lesson }) => {
+    const { questions } = lesson.blocks[0];
+    Object.assign(questions[1], { answer: 6.02e23, tolerance: 1e21, wrong: undefined });
+    Object.assign(questions[6], { q: 'How many mL are 0.125 L?', answer: 125, tolerance: undefined, unit: 'mL', wrong: undefined });
+  };
+  const { tab, frame } = await show('exam', { change });
+  try {
+    await press(frame);
+    for (const [n, typed] of [[2, '5 × 10^23'], [7, '0.125']]) {
+      await toStep(frame, n);
+      await now(frame).locator('.answer').fill(typed);
+    }
+    await toStep(frame, -1);
+    await press(frame);
+    await frame.locator('#chips .chip').nth(2).click();
+    const text = await now(frame).locator('.comment').innerText();
+    assert.match(text, /The answer: 6\.02 × 10²³\s+Anything from 6\.01 × 10²³ to 6\.03 × 10²³ counts\./);
+    assert.doesNotMatch(await everything(frame), /\de\+\d/);
+    await frame.locator('#chips .chip').nth(7).click();
+    assert.match(await now(frame).locator('.comment').innerText(), /Not quite\s+The answer: 125 mL/);
+    assert.equal(await button(frame, 'Mine means the same').isVisible(), false);
+  } finally {
+    await tab.close();
   }
 });
 

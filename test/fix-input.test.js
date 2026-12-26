@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, readsAnother, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, readsAnother, isNear, shownNumber, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -246,7 +246,19 @@ test('a share typed in its other form counts, and the page says how it read it; 
 });
 
 test('what still counts as a rounded answer is said from the least to the most, in as many decimals as the lesson has', () => {
-  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4'], [0.047, 0.0006, '0.0464 to 0.0476'], [4.5e-7, 1e-8, '4.4e-7 to 4.6e-7']]) assert.equal(countsFrom(answer, tolerance), says);
+  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4'], [0.047, 0.0006, '0.0464 to 0.0476'], [4.5e-7, 1e-8, '4.4 × 10⁻⁷ to 4.6 × 10⁻⁷'], [6.02e23, 1e21, '6.01 × 10²³ to 6.03 × 10²³']]) assert.equal(countsFrom(answer, tolerance), says);
+});
+
+test('a number too long to write out is shown with its power of ten, and can be typed so', () => {
+  for (const [n, says] of [[6.02e23, '6.02 × 10²³'], [-4.5e-10, '-4.5 × 10⁻¹⁰'], [1e21, '1 × 10²¹'], [1250000, '1250000'], [0.047, '0.047'], [-5, '-5']]) {
+    assert.equal(shownNumber(n), says);
+    assert.equal(readNumber(says), n);
+  }
+});
+
+test('how near a number has to be goes by its size: 0 is not a very small one', () => {
+  for (const [x, answer, tolerance] of [[0, 4.5e-10], [0, 1e-12], [1e-10, 0], [4.6e-10, 4.5e-10], [4.7e-10, 4.5e-10, 1e-11], [0.051, 0, 0.05], [2.51, 2.5]]) assert.equal(isNear(x, answer, tolerance), false, `${x} for ${answer}`);
+  for (const [x, answer, tolerance] of [[0, 0], [-0, 0], [0.05, 0, 0.05], [4.5e-10, 4.5e-10], [4.6e-10, 4.5e-10, 1e-11], [0.1 + 0.2, 0.3], [0.35, 0.4, 0.05], [0.3, 0.2, 0.1], [1.1, 1, 0.1], [6.02e23, 6.02e23], [1e9 + 0.5, 1e9]]) assert.equal(isNear(x, answer, tolerance), true, `${x} for ${answer}`);
 });
 
 test('a number marked wrong may be the right one only in another way to write it, never for being near', () => {
@@ -254,7 +266,8 @@ test('a number marked wrong may be the right one only in another way to write it
   const share = { q: 'What percentage is faulty?', answer: 0.5, unit: '%' };
   for (const [typed, q] of [['1.250', { answer: 1250 }], ['7,270', { answer: 7.27, tolerance: 0.05, unit: 'g' }], ['0.005', share], ['1.5', { ...share, answer: 150 }], ['0.5', { q: 'What is the chance?', answer: 0.005 }]]) assert.equal(may(typed, q), true, `${typed} for ${q.answer}`);
   for (const [typed, q] of [
-    ['324', { answer: 312 }], ['313', { answer: 312 }], ['55.2', { answer: 55.8, tolerance: 0.1 }], ['1.260', { answer: 1250 }], ['1250', { answer: 1.25 }], ['-5', { answer: 5 }], ['50', { answer: 0.5 }],
+    ['324', { answer: 312 }], ['313', { answer: 312 }], ['55.2', { answer: 55.8, tolerance: 0.1 }], ['1.260', { answer: 1250 }], ['1250', { answer: 1.25 }],
+    ['0.125', { answer: 125 }], ['0.125', { q: 'How many mL are 0.125 L?', answer: 125, unit: 'mL' }], ['2,500', { q: 'A bag has 2,500 g. How many kg is that?', answer: 2.5, unit: 'kg' }], ['2.500', { q: 'A bag has 2.5 kg. How many g is that?', answer: 2500, unit: 'g' }], ['-5', { answer: 5 }], ['50', { answer: 0.5 }],
     ['0.005', { ...share, wrong: [{ answer: 0.005, why: 'That is the share.' }] }], ['0.005', { ...share, q: 'Write 0.005 as a percentage. What percentage is it?' }], ['0.005 %', share], ['0', { ...share, answer: 0 }],
   ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
 });

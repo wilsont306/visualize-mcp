@@ -568,7 +568,8 @@ export function numbersIn(text) {
   return found;
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
-export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+// The slack is for the computer's own rounding, and goes by the size of the answer: 0 is not 4.5e-10.
+export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * (Math.abs(answer) + tolerance);
 // Whether the question's own words say that it asks how much is lost, given off or fallen by: then 5 and -5 are the same answer.
 // Not where the sign says something: a change, a charge, or what is left. "To what temperature does it fall?" asks for no loss.
 const LOSS = /(?:los(?:e|es|t|ing)|giv(?:e|es|en|ing) (?:off|out)|releas(?:e|es|ed|ing)|fall(?:s|en)?|fell|drop(?:ped)?|decreas(?:e|es|ed)|shrinks?)/.source;
@@ -615,23 +616,28 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
 }
 // Whether a number marked wrong is the right one in another way to write it, which the page can't tell from another number: so
 // the student says what they meant. A point where others put a comma ("1.250" for 1250), or a share in its other form where
-// the two could be mixed up ("0.005" for 0.5 %). A number that is only close is another number.
+// the two could be mixed up ("0.005" for 0.5 %). A number that is only close is another number, and so is one the question
+// gives, or one with nothing but zeros before the point: 0.125 for 125 is a slip by a thousand.
 export function readsAnother(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [] }) {
-  if (/^\D*\d{1,3}[.,]\d{3}\D*$/.test(typed) && isNear(given * (/,/.test(typed) ? 0.001 : 1000), answer, tolerance)) return true;
+  const size = Math.abs(given);
+  const ways = (q.match(/\d[\d.,]*/g) ?? []).flatMap((n) => [Number(n.replace(/[.,]$/, '').replace(',', '.')), ...numbersIn(n)]);
+  if ([...ways, ...numbersIn(q)].includes(size)) return false;
+  if (/^\D*[1-9]\d{0,2}[.,]\d{3}\D*$/.test(typed) && isNear(given * (/,/.test(typed) ? 0.001 : 1000), answer, tolerance)) return true;
   const due = unit ? unitOf(unit) : askedIn(q);
   const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
   if (PERCENT.test(typed) || !(percent || (!unit && due === null && asksShare(q)))) return false;
   const times = percent ? 100 : 0.01;
-  const isGiven = (q.match(/\d*[.,]?\d+/g) ?? []).some((n) => Number(n.replace(',', '.')) === Math.abs(given));
-  return answer !== 0 && isNear(given * times, answer, tolerance) && !isGiven && !wrong.some((w) => isNear(given, w.answer, tolerance / times));
+  return answer !== 0 && isNear(given * times, answer, tolerance) && !wrong.some((w) => isNear(given, w.answer, tolerance / times));
 }
+// A number as people write it: 6.02 × 10²³ where a computer has 6.02e+23.
+export const shownNumber = (n) => String(n).replace(/e\+?(-?)(\d+)$/, (_, sign, power) => ` × 10${sign && '⁻'}${[...power].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')}`);
 // What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
 export function countsFrom(answer, tolerance) {
   const places = Math.max(...[answer, tolerance].map((n) => {
     const [digits, power = 0] = String(n).split('e');
     return Math.max(0, (digits.split('.')[1] ?? '').length - power);
   }));
-  return [answer - tolerance, answer + tolerance].map((n) => Number(n.toFixed(places))).join(' to ');
+  return [answer - tolerance, answer + tolerance].map((n) => shownNumber(Number(Number(n.toPrecision(15)).toFixed(Math.min(100, places))))).join(' to ');
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;

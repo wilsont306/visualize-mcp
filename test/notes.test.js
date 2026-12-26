@@ -123,7 +123,7 @@ test('what their material gets wrong is put right by a web page: each correction
   const says = (change) => checked(LEAF.research, (b) => change(b.corrections));
   assert.deepEqual(LEAF.research.corrections[0].sources, [2, 7]);
   assert.deepEqual(says((c) => (c[0].sources = [2])), [`corrections[0].sources: ${both}`], 'their part alone');
-  assert.deepEqual(says((c) => (c[1].sources = [5, 6])), [`corrections[1].sources: ${both}`], 'web pages alone');
+  assert.deepEqual(says((c) => (c[0].sources = [5, 6])), [`corrections[0].sources: ${both}`], 'web pages alone');
   assert.ok(says((c) => (c[0].sources = [2, 99])).includes(`corrections[0].sources: ${both}`), 'a source that is not there shows nothing');
   assert.deepEqual(says((c) => (c[0].text = '')), ['corrections[0].text: must be some text']);
   assert.deepEqual(says((c) => c.splice(0)), []);
@@ -192,7 +192,7 @@ test('with material the plan is for a lesson on exactly that: its parts, order a
       /more than one lesson: take the part they ask about, else the first that stands on its own, say which it is, and offer the next/,
       /check them on 2 good web pages .*; more only where something looks wrong/,
       /fewer than half of the facts come from it, .* it takes 3 web pages from 2 websites, as any topic does/,
-      /"corrections" what it gets wrong, leaves unclear, or leaves out though one needs it, each citing its part and the web page that shows what is right/,
+      /"corrections" what it gets wrong, or leaves out though one needs it, and what is right: to the student, in short plain sentences, each citing its part and the web page that shows it\. The facts hold only what is true, and answer what it leaves open or unclear\./,
       /questions and exercises go in "examples"\. .*ask ones like them, never the same/,
       /A sheet they have to hand in is theirs to do: no finished answers to it, on the page or in the chat/,
       /Leave out the names of people in it, unless the topic is about them, and anything private/,
@@ -260,7 +260,7 @@ test('the tools and their fields say what is the student’s own, and what is no
   assert.match(part.description, /In place of url, for the student's own material: where in it, e\.g\. "page 3"/);
   assert.ok(!url.description.includes('student'));
   for (const field of ['url', 'part']) assert.ok(!sources.items.required.includes(field), `${field} may be left out`);
-  assert.match(corrections.description, /gets wrong, leaves unclear, or leaves out .*Each cites its part and the web page that shows it/);
+  assert.match(corrections.description, /gets wrong, or leaves out .* Not what it only leaves open: the facts answer that\. The student reads each word for word on a test's results: written to them, in short plain sentences without LaTeX .*Each cites its part and the web page that shows it/);
   assert.ok(!save.inputSchema.required.includes('corrections'));
   const { messages } = await client.getPrompt({ name: 'learn', arguments: { topic: 'tides' } });
   assert.match(messages[0].content.text, /Call research_plan .*If they gave you material of their own to learn from, name it too\./);
@@ -276,7 +276,7 @@ test('the reply to save_research counts what is theirs, says how the page names 
   assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed or tested on it, call exam\. If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
   const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say …, but …"\), with both the part and the web page in that block's sources\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
   // Whole, however long: what is right comes last.
-  assert.deepEqual(lines.slice(at + 1, at + 3), LEAF.research.corrections.map((c) => `- ${c.text}`));
+  assert.deepEqual(lines.slice(at + 1, at + 1 + LEAF.research.corrections.length), LEAF.research.corrections.map((c) => `- ${c.text}`));
   const longest = `${'The notes say one thing and the book another. '.repeat(10)}So it is the water.`;
   assert.ok(longest.length > 450 && longest.length <= 500);
   const long = await saved(changed(LEAF.research, (b) => (b.corrections[0].text = longest)));
@@ -361,12 +361,12 @@ test('the reply to teach names the parts no block cites and what no block puts r
   assert.match(text, /^No block cites their notes, Light reactions \("The first stage"\); their notes, Exam \("What the exam asks"\)\. If the lesson leaves that out, say so in the chat, and offer it as the next one\.$/m);
   const lines = text.split('\n');
   const at = lines.indexOf('No block cites both the part and the web page of these, so tell the student in the chat:');
-  assert.match(lines[at + 1], /^- The notes say the oxygen comes from the CO₂\./);
+  assert.match(lines[at + 1], /^- Your notes say the oxygen comes from the CO₂\./);
   assert.doesNotMatch(lines[at + 2] ?? '', /^- /, 'the other one is cited with its page');
   // The part in one block and the page in another do not put it right.
   const apart = await teach((l) => l.blocks.forEach((b) => (b.sources = b.id === 'big' ? [1, 7] : b.sources.filter((s) => s !== 7))));
   assert.doesNotMatch(apart, /^No block cites their notes/m);
-  assert.match(apart, /^No block cites both the part and the web page of these, .*\n- The notes say the oxygen comes from the CO₂\./m);
+  assert.match(apart, /^No block cites both the part and the web page of these, .*\n- Your notes say the oxygen comes from the CO₂\./m);
 });
 
 test('where several sources are from one page, the reply to teach says which of them no block cites', async () => {
@@ -420,6 +420,11 @@ test('the example is on exactly its page of notes: their headings, the mistake p
   const [wrong] = research.corrections;
   const right = lesson.blocks.filter((b) => wrong.sources.every((id) => b.sources.includes(id)));
   assert.match(JSON.stringify(right), /Your notes say it comes from the CO₂\. That one line needs changing\./);
+  // Written to the student. What the notes only ask is no line to change: the facts answer it, and the lesson does.
+  assert.ok(research.corrections.every((c) => /^Your notes say /.test(c.text)));
+  assert.match(PAGE, /stops soon after the light goes off, why\?\?/);
+  assert.ok(research.facts.some((f) => /stops soon after the light goes off/.test(f.text) && f.sources.includes(3)));
+  assert.match(JSON.stringify(lesson.blocks), /Your notes ask why the Calvin cycle stops soon/);
   // What the exam asks is asked, and not by last year's question.
   assert.ok(lesson.blocks.filter((b) => b.type === 'quiz').some((b) => b.sources.includes(4)));
   assert.ok(PAGE.includes(research.examples[0].text));

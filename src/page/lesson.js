@@ -30,7 +30,7 @@ import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { formulas } from './formula.js';
-import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, readsAnother, otherForm, countsFrom, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, readsAnother, otherForm, countsFrom, shownNumber, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1675,7 +1675,7 @@ export function start() {
   function typedView(q) {
     const field = asTyped(el('input', { type: 'text', className: 'answer', autocomplete: 'off', inputMode: 'text', id: `answer-${Math.random().toString(36).slice(2, 8)}` }));
     const number = q.kind === 'number';
-    const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
+    const answer = number ? `${shownNumber(q.answer)}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
     // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
     // by the same rule (lesson/check.js).
@@ -1980,7 +1980,7 @@ export function start() {
   // A name the one in play leaves open is open here too.
   function earlier(b, j, { diagram, hide = [] } = b.problems[j]) {
     if (!j) return [];
-    const answerOf = (q) => (q.kind === 'number' ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer]);
+    const answerOf = (q) => (q.kind === 'number' ? `${shownNumber(q.answer)}${q.unit ? ` ${q.unit}` : ''}` : q.kind === 'text' ? q.accept[0] : q.options[q.answer]);
     const keys = itemKeys(b);
     const lines = b.problems.slice(0, j).map((q, k) => {
       const told = outcomes.has(keys[k]);
