@@ -363,6 +363,8 @@ Five kinds. One state set for all of them.
   tool pressed (`aria-expanded`).
 - The current step's mark shows if it is a result, or if the student was there before: a step just opened is not read yet.
 - In the reader's own colours a result's disc is filled in their text's colour, and the ring of a step done is not.
+- In a test, until it is handed in: an 8px dot beside a question with an answer, and the ? disc where Not sure is ticked;
+  no mark says right or wrong. Then each has its result, and one left open an 8px ring in `--ds-control`.
 - Review is one row however many cards it has. Once they are gone over, it has the mark of the one that went least well.
 - The numbers' column, and the rail with it, grows with the text size.
 - One Tab stop; arrows, Home and End move inside it.
@@ -388,7 +390,7 @@ Five kinds. One state set for all of them.
 
 - Anatomy: one button (the running head over the track) that opens Contents; then Ask, Full screen, Settings.
 - Sizes: all 44 tall. Track: one slot per step, 4px apart: a 16px disc with a 10px ✓, ✗ or ?, filled as in the rail; an
-  8px ring in `--ds-control` for not tried; the current step a 16px disc in `--ds-text` with its number. When the slots
+  8px ring in `--ds-control` for not tried or, in a test, left open; an 8px dot for a question of a test with an answer; the current step a 16px disc in `--ds-text` with its number. When the slots
   don't fit, those around the current step show, with "+N" at each cut end.
 - In the side panel and full screen it stays at the top of the view.
 - Must not: rely on colour alone (each slot has a shape); be sticky inline (the chat scrolls, not the page).
@@ -895,7 +897,7 @@ stands higher in the picture than the level it has.
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
   marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not tried yet": ruled rows (number, name, what you
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
-  "Answer the 1 you left", or "Practise more").
+  "Answer the 1 you left"), then as in "The foot of the last card" below.
 - 16px between the parts. From 600px the two folds share a line.
 - The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
   does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
@@ -911,6 +913,48 @@ stands higher in the picture than the level it has.
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.
 - Must not: lead with the score, set a number larger than the heading, or fold the explain prompt.
+
+### The foot of the last card
+
+One function has the rule (`src/page/foot.js`). The first row that fits counts:
+
+| Where the lesson stands | Main button | Beside it |
+|---|---|---|
+| Something is left to do | The way there | none |
+| It is a skill of the hands or the body | Practise more | none |
+| Nothing was missed, and it has a short test not taken yet | Test me | Practise more |
+| Anything else | Practise more | Test me |
+
+- Beside a main "Test me" its size ("8 questions · about 5 min"). Beside a main "Practise more", after a miss, "On what you
+  missed", only where it stands on the buttons' own line (600px and up).
+- Must not: show a third button.
+
+### A test
+
+- Opening card, of a test from Claude: eyebrow "Test"; the subject at `--ds-head`; "10 questions · about 8 min · level"; one
+  short paragraph on the rules; foot: "Start". The topics are not named. A short test opens on its first question, with
+  the rules in one line over it.
+- Question: "Question 3 of 10", the last part in `--ds-text-2` at 400; the question and its answers as on any step; under
+  them one tick, "Not sure". Foot: "Back" and "Next" ("Finish" on the last). A question can be skipped; Next waits only
+  while a number box holds what the page can't read as one number.
+- What is chosen is marked in `--ds-text`, not in a result's colour.
+- Hand in: "9 of 10 answered"; under it the ones not answered and not sure, each a small button that goes there; foot:
+  "Back" and "Hand in".
+- Ask is not there until the test is handed in.
+- Results: heading "Results" ("All 10 correct"); the count in one caption line; then the topics, weakest first, in ruled
+  rows: name; its questions' marks, in their order, 16px, a ring for one left open; how many are right and at most one
+  thing more ("2 of 2 correct, 1 left open": left open before not sure). A screen reader hears all of it. At the end
+  of the row "Teach me", or in a short test the step to go back to ("Step 4"). Topics known come last, without a button.
+- Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does
+  not fit on one line). In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
+- Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
+  or working. "You left this one open" has the ring in the place of a disc. Typed and missed, there is "Mine means the
+  same", which counts it as correct. Foot: "Results" and "Next"; on the last "Back to the results".
+- A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak
+  of it. Start over ends it.
+- While Claude writes one: "Writing your test", its subject, level and how many questions there are so far.
+- Must not: say right or wrong, or name a topic, before it is handed in; call a question left open wrong; lead with a
+  percentage or a grade.
 
 ### States that are not steps
 

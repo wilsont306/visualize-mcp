@@ -1,6 +1,6 @@
 # Research and lesson format
 
-The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field, with how long each text and list may be: the same numbers the rules use. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json), [`examples/quicksort.json`](examples/quicksort.json) and [`examples/python-basics.json`](examples/python-basics.json), each `{ research, lesson }`. [`examples/photosynthesis-notes.json`](examples/photosynthesis-notes.json) is one on a student's own notes, [this page](examples/photosynthesis-notes.txt).
+The model writes both; the server only checks them. The rules are in `src/research/brief.js` and `src/lesson/check.js`, and the tools' input schemas in `src/lesson/schema.js` describe every field, with how long each text and list may be: the same numbers the rules use. Worked examples: [`examples/balisong-y2k.json`](examples/balisong-y2k.json), [`examples/quicksort.json`](examples/quicksort.json) and [`examples/python-basics.json`](examples/python-basics.json), each `{ research, lesson }`. [`examples/photosynthesis-notes.json`](examples/photosynthesis-notes.json) is one on a student's own notes, [this page](examples/photosynthesis-notes.txt), and [`examples/photosynthesis-test.json`](examples/photosynthesis-test.json) is a test on the same notes, as `exam` takes it.
 
 ## Research brief (`save_research`)
 
@@ -135,6 +135,23 @@ In any text, code written in backticks, like `` `len(x)` ``, is shown as code. T
     - How it looks: `tone` (white, cream, straw, rose, red, sky, blue, green, violet, grey), `print` (a word on it, 12) and `hide` (not there at first: `true`, or the side it comes in from: `left`, `right`, `above`, `below`).
   - `stages`, at most 6: `{ do, then, say?, show?, hide?, change?, lit? }`. `do` is the button (40), `then` what happens (60) and `say` why (200). `show` and `hide` name parts, `change` gives parts a new `at`, `x`, `size`, `points`, `level`, `deep`, `tone` or `print`, and `lit` names the parts to mark (without it, those that change). An outline can get more points or fewer: it becomes the other. A change stays for the stages after it.
   - `checkScene` in `src/scene/check.js` says what is wrong with a picture and how to put it right. First it reads the words and numbers (`checkWords` in `src/scene/words.js`): that much the page does; `teach` refuses a lesson with a scene for now. Then it lays the picture out as a narrow phone would show it and looks at it: for parts that can't be seen, are left in the air or run into each other, for names that have no place, and for stages that change nothing.
+
+## Test (`exam`)
+
+`{ research, title, level, topics, questions }`. The student answers all of it without help, hands it in, and only then sees what was right, why, and what to go over. Nothing asks how sure they are: they can tick **Not sure**.
+
+- `title` (at most 120 characters) and `level` (80), for example "first course in organic chemistry", show before the test, so the title gives no answer away.
+- `topics`: 2 to 5 of `{ name, sources: [ids] }`, the name at most 80 characters. The results are told by topic, and a short lesson can follow on one. The names don't show before.
+- `questions`: 4 to 20, each with `topic`, the name of one word for word, `kind` and `q`:
+  - **choice** `{ because, options, answer, why }`: as in a quiz. `why` has one entry for each option: what is wrong with it, null for the right one.
+  - **order** `{ because, items }`: the items in the right order.
+  - **number** `{ solution, answer, tolerance?, unit?, wrong? }`: `solution` is the working, a line per step. An answer that is not a whole number needs a `tolerance`. A number must come out somewhere in its own `solution`, and its `unit` holds no number.
+  - **text** `{ solution, accept, wrong? }`: an accepted answer of four letters or more may not be read in the title or in another question.
+- On top of a quiz's and a practice problem's own rules: of the questions with options, at most half may have a right answer that is longer than all the others by more than a tenth.
+- A question that breaks a rule is left out, and a topic with its last one. A `wrong` answer that breaks one goes by itself. While at least four questions and half of them are left, that is the test, and the model is told what went. Otherwise it is refused whole.
+- Hints, second tries, pictures and new cases (`again`) have no place in it.
+
+**The short test at a lesson's end** needs nothing written for it. It asks the new cases (`again`) that the review has not used, one step after another in turn, 8 at most. A lesson with fewer than 4 of them, a practice set and a skill have none.
 
 ## What is computed
 
