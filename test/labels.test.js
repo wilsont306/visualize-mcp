@@ -98,7 +98,7 @@ function assertOffArrows(b, L, where) {
 const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
 const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
 const diagrams = async (name) => (await read(`../docs/examples/${name}.json`)).lesson.blocks.filter((x) => x.type === 'diagram');
-// The drawings of five lessons that Claude wrote (salt to pyramid), and everyday ones.
+// The drawings of lessons that Claude wrote (salt to pyramid, the graphs, the chloroplast, osmosis), and everyday ones.
 const drawings = await read('drawings.json');
 
 // The diagram from a real lesson: the parameters box sits inside the body box, so its label, asked for above, landed
@@ -155,8 +155,9 @@ test('in every column the labels of the example lessons keep their size, and are
 });
 
 // The shapes keep nine tenths of the size they would have with no labels, but where names stand beside a drawing as wide
-// as the column: five names by five rows, seven names of two words by two rows of boxes, the name of a lane, and a graph with names all round it.
-const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85, price: 0.85, 'price-shift': 0.75 };
+// as the column: five names by five rows, seven names of two words by two rows of boxes, the name of a lane, a graph with names all round it,
+// and eleven names in and round one shape.
+const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85, price: 0.85, 'price-shift': 0.75, chloroplast: 0.85 };
 test('in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big', () => {
   for (const b of drawings) {
     for (const [width, height] of [...[294, 309, 324, 475].flatMap((w) => [[w, CHAT], [w, HIGH]]), [572, CHAT]]) {
@@ -340,6 +341,56 @@ test('the line of a name ends where only its own shape is', () => {
   }
 });
 
+// A chloroplast is all of it: a line that ends in its middle, between its parts, would name the gap there.
+test('the name of a shape that holds others stands outside it, and its line ends on its outline, with no dot', () => {
+  const plastid = drawings.find((b) => b.id === 'chloroplast');
+  for (const [b, on] of [[plastid, 'chloroplast'], [FUNCTION_CALL, 'body']]) {
+    for (const width of [...COLUMNS, 431, 480, 830]) {
+      for (const numbered of [[], b.labels.map((l) => l.on).filter((id) => id !== on)]) {
+        const where = `${b.id} at ${width}px${numbered.length ? ', the others as numbers' : ''}`;
+        const L = fitLabels(b, { width, height: HIGH, numbered });
+        assertClear(L, where);
+        const name = L.labels.find((l) => l.on === on);
+        const end = name.leader[1];
+        assert.ok(gap([...end, ...end], outlines(L).get(on)) < 1, `${where}: the line of "${name.text}" ends at ${end}`);
+        assert.ok(!inside(middle(name.box), L.ideal.get(on)), `${where}: "${name.text}" stands outside`);
+        assert.equal(name.dot, false, where);
+        for (const l of L.labels) assert.equal(l.dot, Boolean(l.leader) && gap([...l.leader[1], ...l.leader[1]], outlines(L).get(l.on)) >= 1, `${where}: a dot is in its shape, "${l.text}"`);
+      }
+    }
+  }
+});
+
+// Names stand with what they name: an arrow's words at the arrow, and what is in a shape has its name in there too, where
+// there is room for it.
+test('names of what is in a shape stand in it, an arrow’s words at their arrow', () => {
+  const plastid = drawings.find((b) => b.id === 'chloroplast');
+  const names = (L, wrong) => L.labels.filter(wrong).map((l) => l.text);
+  // On a phone there is no room for all of them between the discs and the cycle.
+  for (const [width, most] of [[324, 3], [408, 1], [431, 1], [437, 1], [475, 0], [480, 0], [572, 0], [830, 0]]) {
+    for (const height of [CHAT, HIGH]) {
+      const where = `${width} by ${height}`;
+      const L = fitLabels(plastid, { width, height });
+      assertClear(L, where);
+      assertOffArrows(plastid, L, where);
+      const parts = ['disc1', 'calvin', 'full', 'empty', 'stroma'];
+      const out = names(L, (l) => parts.includes(l.on) && !inside(middle(l.box), L.ideal.get('chloroplast')));
+      assert.ok(out.length <= most, `${where}: ${out} outside`);
+      const away = names(L, (l) => !L.forms.get(l.on).closed && l.leader);
+      assert.ok(away.length <= (width === 324 ? 1 : 0), `${where}: ${away} away from their arrow`);
+      assert.ok(L.labels.find((l) => l.on === 'full').leader === null, `${where}: "ATP, NADPH" is at its arrow`);
+      const lines = L.labels.filter((l) => l.leader).map((l) => l.leader);
+      const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      const cross = ([a, b], [c, d]) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+      assert.ok(!lines.some((p, i) => lines.slice(0, i).some((q) => cross(p, q))), `${where}: no two lines cross`);
+      // An arrow from one room to the other has its words by it, in either: "much water" is no name of the fuller room.
+      const water = fitLabels(drawings.find((b) => b.id === 'osmosis'), { width, height });
+      assertClear(water, `osmosis at ${where}`);
+      assert.deepEqual(names(water, (l) => !water.forms.get(l.on).closed && l.leader), [], `osmosis at ${where}`);
+    }
+  }
+});
+
 test('a name over a curve is clear of the bulge between its points', () => {
   const hill = {
     view: [100, 40],
@@ -470,7 +521,7 @@ test('the biggest drawing a lesson may hold is laid out in so many comparisons, 
   for (const b of drawings) {
     for (const width of COLUMNS) {
       const { compared } = fitLabels(b, { width, height: CHAT });
-      assert.ok(compared < 100000, `${b.id} at ${width}px: ${compared} comparisons`);
+      assert.ok(compared < (b.id === 'chloroplast' ? 130000 : 100000), `${b.id} at ${width}px: ${compared} comparisons`); // eleven names, for the most part in one shape
     }
   }
 });
