@@ -1498,7 +1498,7 @@ test('the number of a stage whose press lights its part of the drawing is in the
   const cycle = (id, stages) => ({ type: 'cycle', id, title: 'One after another', loop: true, stages: stages.map((more, i) => ({ name: `Part ${i + 1}`, text, ...more })), sources: [1] });
   const quiz = { type: 'quiz', id: 'ask', title: 'Which is it?', questions: [{ kind: 'choice', q: 'Which comes first?', options: ['Asked', 'Built'], answer: 0, why: [null, 'It is the last.'] }, { kind: 'label', q: 'Put the names back.', diagram: 'way', targets: ['asked', 'built'] }], sources: [1] };
   const blocks = [WAY, cycle('lit', [{ diagram: 'way', highlight: ['asked'] }, {}, { diagram: 'way', highlight: ['built'] }]), cycle('told', [{}, {}, {}]), quiz];
-  await lessonIn('quicksort', { place: 'full', blocks }, async ({ frame, card }) => {
+  await lessonIn('quicksort', { place: 'full', blocks }, async ({ tab, frame, card }) => {
     const looks = (sel) =>
       card.locator(sel).evaluateAll((all) =>
         all.map((e) => {
@@ -1514,6 +1514,11 @@ test('the number of a stage whose press lights its part of the drawing is in the
     assert.deepEqual(await looks('.stage-card .n'), [ring, plain, ring]);
     await card.locator('.stage-card').nth(2).click();
     assert.deepEqual(await looks('.stage-card .n'), [ring, plain, filled], 'a stage pressed');
+    // In the reader's own colours it is in their highlight, as the main button is.
+    await tab.emulateMedia({ forcedColors: 'active' });
+    const fills = () => Promise.all([card.locator('.stage-card .n').nth(2), primary(frame)].map((e) => e.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color])));
+    await until(fills, ([ring, main]) => isDeepStrictEqual(ring, main), 'the ring of a stage pressed in their highlight');
+    await tab.emulateMedia({ forcedColors: 'none' });
     await card.locator('.stage-card').nth(1).click();
     assert.deepEqual([await looks('.stage-card .n'), await card.locator('.shape.lit, .drawing.dim').count()], [[ring, plain, ring], 0], 'one that lights nothing puts the light out');
     await goTo(frame, 'told');

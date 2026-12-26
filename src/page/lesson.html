@@ -627,7 +627,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* Picked, a row's ring is filled and the row has the rule at its side; once checked, the ring is the mark and the rule
  * takes the result's colour. A typed answer has them too, its mark at the end of its box. */
 .opt:has(input:checked)::before, :is(.answers > *, .typed):is(.right, .wrong, .unsure)::before { content: ''; position: absolute; inset-block: 0; left: 0; border-left: var(--ds-rule) solid var(--of, var(--ds-text)); }
-:is(.opt:has(input:checked) .key:not(:has(.disc)), .stage-card[aria-pressed="true"] .key) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
+.opt:has(input:checked) .key:not(:has(.disc)), .stage-card[aria-pressed="true"] .key { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
 .answers .key:has(.disc) { border: 0; background: none; }
 /* With nothing said under the answers yet, the foot's rule ends the list too: one line, not two close together. */
 .body:has(+ .band[hidden] + .foot:empty) .answers > :last-child { border-bottom-color: transparent; }
