@@ -290,7 +290,7 @@ test('every step has one heading, its number and a name for what it is about, wi
   }
 });
 
-test('a review card says which of them it is, over the number and name of the step its question came from', { timeout: 60000 }, async () => {
+test('a review card says which of them it is, over the number of the step its question came from and that step’s name, but over another case no name of the first', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -304,10 +304,13 @@ test('a review card says which of them it is, over the number and name of the st
     const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: blocks[quiz].title });
+    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: 'The same idea, another case' });
     await skip();
     assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: blocks[practice].title });
+    assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: 'The same idea, another case' });
+    await skip();
+    assert.equal(await at(frame), `step-${blocks[practice].id}-1-review`);
+    assert.deepEqual(await heading(frame), { over: 'Review 3 of 3', n: String(practice + 1), name: blocks[practice].title }, 'the question itself again');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

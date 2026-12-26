@@ -775,10 +775,10 @@ test('a review card says in one line what the student said, in quotes, then asks
         assert.deepEqual(small, ['14px', true, 0, 1], 'a caption of one line, with no code in it');
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
       };
-      const [quiz, practice] = ['quiz', 'practice'].map((type) => blockOf('quicksort', type).title);
-      assert.deepEqual(await look(LETTERS), [`Review 1 of 2 · Predict 3 ${quiz}`, 'You said “8”. Try it on a new case.']);
+      // Over a new case, the step's number and no name of the first case.
+      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 · Predict 3 The same idea, another case', 'You said “8”. Try it on a new case.']);
       await goTo(frame, 'practice-0-review');
-      assert.deepEqual(await look(['field']), [`Review 2 of 2 5 ${practice}`, 'You said “14”. Try it on a new case.']);
+      assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'You said “14”. Try it on a new case.']);
     });
   }
 });

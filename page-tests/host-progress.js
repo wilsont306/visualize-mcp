@@ -373,7 +373,7 @@ test('a review card says what happened last time, on every round, and has a ques
       assert.equal(await was(), 'You skipped this. Try it now.');
       await now(frame).locator('.answer').fill(String(p.answer ?? p.accept[0]));
       await press(frame);
-      assert.equal(await nextLine(frame), i ? `Next ${quiz.title}` : `Next ${practice.title} (problem 2)`, 'the next one’s name');
+      assert.equal(await nextLine(frame), i ? 'Next The same idea, another case' : `Next ${practice.title} (problem 2)`, 'the next one’s name');
       await press(frame);
     }
     assert.equal(await was(), 'You guessed this one right. Try it on a new case.');

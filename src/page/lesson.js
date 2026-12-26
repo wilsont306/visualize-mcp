@@ -2505,9 +2505,11 @@ export function start() {
     cardsMade.set(key, round);
     // Named after its step, with its number in brackets where that has several: "Sorted input: faster or slower? (question 2)".
     const which = itemKeys(b).length > 1 ? ` (${kind === 'quiz' ? 'question' : 'problem'} ${i + 1})` : '';
-    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea.
+    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea. That name
+    // may tell of the step's own case ("A new case: rubisco is blocked"), so over another case it is only the number.
     const from = blockSteps().find((s) => s.block === b);
-    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, heading: from.title, label: from.label, acts: true });
+    const other = variantOf(q) ? 'The same idea, another case' : null;
+    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: other ?? `${titleOf(b)}${which}`, heading: other ?? from.title, label: from.label, acts: true });
     step.key = key;
     step.of = b; // the block it came from
     step.build = () => {

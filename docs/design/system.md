@@ -944,10 +944,10 @@ stands higher in the picture than the level it has.
 
 ### The review card
 
-- Eyebrow "↻ Review 1 of 2"; the original step's numbered heading; one caption line: You said "about the same". Try it on
-  a new case.; then the question as on any question step. In the rail, all review cards are one "Review" row with a
-  count.
-- The caption line's other words: "You guessed this one right. Try it on a new case.", "You skipped this. Try it on a new
+- Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
+  true of, "The same idea, another case"; one caption line: You said "about the same". Try it on a new case.; then the
+  question as on any question step. In the rail, all review cards are one "Review" row with a count.
+- The caption line's other words: "You got this one right, but weren't sure. Try it on a new case.", "You skipped this. Try it on a new
   case."; with no new case, "Try it again.", "Now show you know it.", "Try it now."
 - Must not: show the earlier answer in a code chip, or add a row per review card.
 
