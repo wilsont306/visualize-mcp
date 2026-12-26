@@ -1020,6 +1020,55 @@ test('the same test in two tabs: one that changed nothing writes nothing, each k
   }
 });
 
+test('opened again on an answer, a test takes Mine means the same and Undo there, and the results are right when they come', { timeout: 60000 }, async () => {
+  const { page, again, errors, close } = await alone('exam');
+  try {
+    await press(page);
+    await take(page, QUESTIONS, (i) => i !== 3);
+    await press(page); // Hand in
+    await press(page); // See the answer
+    // The browser is at that answer, as it is where a word of their own was the last thing kept.
+    await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace(/"at":\d+/, '"at":4')), KEPT);
+    await again();
+    assert.equal(await at(page), 'step-question-4');
+    await button(page, 'Mine means the same').click();
+    assert.equal((await keptIn(page))[0].counted[3], true);
+    assert.match(await page.locator('#chips .chip').nth(4).evaluate((chip) => chip.querySelector('.disc').className), /right/);
+    await button(page, 'Undo').click();
+    assert.equal((await keptIn(page))[0].counted[3], false);
+    await button(page, 'Mine means the same').click();
+    await toStep(page, -1);
+    assert.equal((await results(page)).score, '9 of 10 correct · 1 counted by you');
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test('started over in one tab, a test’s new answers stay, whatever is counted in the other, where the old one is handed in', { timeout: 60000 }, async () => {
+  const { page: a, tab, errors, close } = await alone('exam');
+  try {
+    await press(a);
+    await take(a, QUESTIONS, (i) => i !== 3);
+    await press(a);
+    await press(a); // See the answer
+    const b = await tab();
+    await b.page.locator('#settings-btn').click();
+    await b.page.getByRole('button', { name: 'Start over' }).click();
+    await b.page.getByRole('button', { name: 'Clear and start again' }).click();
+    await button(a, 'Mine means the same').click();
+    assert.equal(await keptIn(a), null, 'the old one doesn’t come back');
+    await press(b.page);
+    await give(now(b.page), QUESTIONS[0]);
+    const before = JSON.stringify(await keptIn(a));
+    await button(a, 'Undo').click();
+    assert.equal(JSON.stringify(await keptIn(a)), before);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 test('Start, in a second tab opened before the first had an answer, wipes none of them', { timeout: 60000 }, async () => {
   const { page: a, tab, close } = await alone('exam');
   try {

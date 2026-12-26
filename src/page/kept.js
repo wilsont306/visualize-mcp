@@ -46,8 +46,11 @@ export function keepTest(id, at, given, { was, wrote }, questions, cards) {
   const kept = keptTest(id, questions, cards);
   if (same && !(kept && kept.at !== at && kept.done === given.done && GIVEN.every((part) => alike(kept[part], given[part])))) return false;
   if (kept?.done && !given.done) return false; // handed in, in the other tab: that stays
+  // This tab's was handed in before, and what is kept is no longer that one: the other tab started over. Its new test stays, and
+  // the old one doesn't come back where there is none yet.
+  if (given.done && was.done && !(kept?.done && alike(kept.answers, given.answers))) return false;
   // Handed in just now, it is kept as this tab shows it. Otherwise what the other tab changed stays beside it.
-  const beside = kept && (given.done ? was.done && kept.done && alike(kept.answers, given.answers) : true);
+  const beside = kept && (!given.done || was.done);
   const all = Object.fromEntries(GIVEN.map((part) => [part, given[part].map((v, i) => (beside && alike(v, was[part][i]) ? kept[part][i] : v))]));
   const others = entries().filter((x) => x.id !== id);
   const any = given.done || all.answers.some((v) => v !== null) || all.unsure.includes(true);

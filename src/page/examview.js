@@ -175,7 +175,7 @@ export function examSteps({ questions, topics }, kit) {
       v.mark(marked(i));
       c.clear();
       explain({ c, v }, i, q)?.focus({ preventScroll: true });
-      for (const step of [cards[i], last]) step.refresh();
+      for (const step of [cards[i], last]) step.refresh?.(); // the results may not have been drawn yet: a page opened again on a question
       progress();
       tell({ type: 'test', handedIn: true });
       say(t.counted[i] ? 'Counted as correct.' : 'Not counted as correct any more.');
