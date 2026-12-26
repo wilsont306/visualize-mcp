@@ -68,5 +68,9 @@ test('teach says so when steps speak of a line by its number with no code to see
   const bare = (s) => (delete s.code, s.items.forEach((i) => delete i.lines));
   assert.deepEqual(unseen(walked(bare)), ['"walk" speaks of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.']);
   assert.deepEqual(unseen(walked((s) => (bare(s), (s.items[1].text = 'Draw 3 lines.')))), [], 'a number of lines is no line');
+  const alone = walked(bare);
+  alone.blocks = alone.blocks.filter((b) => b.type !== 'code');
+  alone.blocks.find((b) => b.id === 'walk').items[0].text = 'Open `app.js` and go to line 3.';
+  assert.deepEqual(unseen(alone), [], 'a lesson with no code block has none to name');
   assert.deepEqual(unseen(walked(undefined, guess)), ['"walk" goes through code before the student has guessed what it prints. Next time put the steps after the guess.']);
 });

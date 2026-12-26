@@ -131,9 +131,9 @@ export function lessonNotes(lesson) {
   // Code: the reason after a guess at what it prints, and the steps that go through a program.
   const silent = lesson.blocks.filter((b) => b.type === 'code' && b.task === 'predict' && b.because === undefined).map((b) => `"${b.id}"`);
   if (silent.length) notes.push(`No "because" on ${silent.join(', ')}. Next time say why the code prints this, in this order: the page shows it after the guess and in the review, before the notes on single lines.`);
-  const coded = lesson.blocks.some((b) => b.type === 'code');
+  const coded = lesson.blocks.some((b) => b.type === 'code'); // a lesson with none has no block to name
   const byNumber = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && namesLine(t));
-  const unseen = lesson.blocks.filter((b) => b.type === 'steps' && !b.code && b.items.some((s) => byNumber(s) && (coded || s.text.includes('`')))).map((b) => `"${b.id}"`);
+  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(byNumber)).map((b) => `"${b.id}"`);
   if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
   const early = lesson.blocks.flatMap((b, i) => (b.type === 'steps' && b.code && lesson.blocks.slice(i).some((x) => x.id === b.code && x.task === 'predict') ? [`"${b.id}"`] : []));
   if (early.length) notes.push(`${early.join(', ')} ${early.length === 1 ? 'goes' : 'go'} through code before the student has guessed what it prints. Next time put the steps after the guess.`);
