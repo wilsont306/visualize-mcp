@@ -1,5 +1,5 @@
 // Beside a page of a biology book: the way out of a cell, and a protein that one pulls along it. The sentence of the page that tells of the place where it is gets marked.
-import { INK, clamp, el, g, mix, n1, play, sheet, smooth } from './draw.js';
+import { INK, button, clamp, el, g, mix, n1, play, sheet, smooth } from './draw.js';
 
 const WIDE = 1120, HIGH = 560, MORE = 120, EXIT = 286, WALL = 882;             // the drawing, how much more of it there is above and below for a higher window, and in it where the way out goes through the cell's skin
 const AT = [0, .17, .41, .66, 1], TILL = [.085, .285, .535, .82];  // where each stop is on the way, and where the next one begins
@@ -38,7 +38,7 @@ function cell() {
 }
 
 export function way(root) {
-  const svg = root.querySelector('.drawing svg'), range = root.querySelector('input[type=range]'), stops = [...root.querySelectorAll('.stops button')], lines = [...root.querySelectorAll('[data-stop]')], text = root.querySelector('.passage'), out = root.querySelector('.out');
+  const svg = root.querySelector('.drawing svg'), range = root.querySelector('input[type=range]'), stops = [...root.querySelectorAll('.stops li > *')].map((stop) => button(stop)), lines = [...root.querySelectorAll('[data-stop]')], text = root.querySelector('.passage'), out = root.querySelector('.out');
   const world = g({}), narrow = matchMedia('(max-width: 700px)');
 
   // the cell's skin: two rows of heads with tails between them; where the way goes through, it opens
@@ -57,7 +57,7 @@ export function way(root) {
   const grip = g({ class: 'grip' }, el('path', { d: 'M0 -26V-13', stroke: INK, 'stroke-width': 2 }), el('rect', { x: -27, y: -14, width: 54, height: 36, rx: 8, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.8 }), el('path', { d: 'M-7 -3L-13 4L-7 11M7 -3L13 4L7 11', fill: 'none', stroke: INK, 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   const plate = g({ class: 'plate-pull', transform: 'translate(40 -14)' }, el('path', { d: 'M0 18L9 10V26Z', fill: INK }), el('rect', { x: 8, y: 0, width: 116, height: 36, rx: 7, fill: '#fff', stroke: INK, 'stroke-width': 1.6 }), el('text', { x: 66, y: 24.500, 'text-anchor': 'middle' }, 'Pull it out')); grip.append(plate);
   const protein = g({ class: 'protein' }, el('circle', { r: 62, cy: 14, fill: '#fff', opacity: 0 }), chain, ...beads, ...tags, grip);
-  world.append(cell(), track, skin, bag, protein); svg.append(world);
+  world.append(cell(), track, skin, bag, protein); svg.replaceChildren(world);
 
   let u = 0, stop = -1, going = () => {}, large = 1;   // `large`: how much larger the handle is drawn, so that it is as large under a hand in every window
   const ring = (x, y, r, a) => (a < .02 ? `M${n1(x + r)} ${n1(y)}A${r} ${r} 0 1 1 ${n1(x + r - .1)} ${n1(y - .1)}` : `M${n1(x + r * Math.cos(a))} ${n1(y + r * Math.sin(a))}A${r} ${r} 0 ${a < Math.PI / 2 ? 1 : 0} 1 ${n1(x + r * Math.cos(a))} ${n1(y - r * Math.sin(a))}`);

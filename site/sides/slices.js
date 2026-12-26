@@ -1,5 +1,5 @@
 // Beside the definition of the integral: the area under y = x² from 0 to 6, in slices that one cuts finer. What each piece of the formula is, one sees by pressing it. The numbers are worked out here, as in the lesson.
-import { INK, el, g, mix, n1, play, smooth } from './draw.js';
+import { INK, button, calm, el, g, mix, n1, play, smooth } from './draw.js';
 
 const X = 8, Y = 420, WIDE = 700, HIGH = 380, LAST = 3072, DRAWN = 192, f = (x) => x * x;
 const sx = (x) => X + x / 6 * WIDE, sy = (y) => Y - y / 36 * HIGH, on = (v) => X + (v - 47) / (97 - 47) * WIDE, LINE = 540;   // the graph, and under it the line on which the two sums come together
@@ -7,7 +7,7 @@ const sum = (n, high) => { const w = 6 / n; let all = 0; for (let i = 0; i < n; 
 const digits = (v) => (Math.abs(v - Math.round(v)) < .004 ? `${Math.round(v)}` : v.toFixed(2)), count = (n) => n.toLocaleString('en-US');
 
 export function slices(root) {
-  const svg = root.querySelector('.graph svg'), cut = root.querySelector('.cut'), many = root.querySelector('.many'), note = root.querySelector('.note'), pieces = [...root.querySelectorAll('[data-piece]')], newton = root.querySelector('.newton');
+  const svg = root.querySelector('.graph svg'), cut = root.querySelector('.cut'), many = root.querySelector('.many'), note = root.querySelector('.note'), pieces = [...root.querySelectorAll('[data-piece]')].map((piece) => button(piece, { 'aria-pressed': false })), newton = root.querySelector('.newton');
   let n = 6, stop = () => {};
   const text = (x, y, words, props) => el('text', { x, y, ...props }, words), path = (props) => el('path', { stroke: INK, 'stroke-linejoin': 'round', ...props });
   const gaps = path({ class: 'high', fill: '#f7c3b6' }), low = path({ class: 'low', fill: '#a9c0ee' }), under = path({ class: 'under', fill: '#ffe98a', opacity: 0, stroke: 'none' }), lit = g({ class: 'lit' });
@@ -15,7 +15,7 @@ export function slices(root) {
   const curve = el('path', { d, fill: 'none', stroke: INK, 'stroke-width': 3.4, 'stroke-linecap': 'round' }), ticks = g({ class: 'ticks' }); for (let i = 0; i <= 6; i++) ticks.append(text(sx(i), Y + 26, i, { 'text-anchor': 'middle' }));
   const mark = (v, name) => g({ class: name }, el('path', { d: 'M0 -13V13', stroke: INK, 'stroke-width': 2.500 }), text(name === 'low-mark' ? -9 : 9, -26, '', { class: 'sum' }), text(name === 'low-mark' ? -9 : 9, 40, name === 'low-mark' ? 'too little' : 'too much', { class: 'word' })), a = mark(55, 'low-mark'), b = mark(91, 'high-mark'), between = el('path', { stroke: '#ffdc5e', 'stroke-width': 12 });
   a.children[1].setAttribute('text-anchor', 'end'); a.children[2].setAttribute('text-anchor', 'end');
-  svg.append(gaps, low, under, el('path', { d: `M${X} ${Y - HIGH - 14}V${Y}H${X + WIDE + 14}`, fill: 'none', stroke: INK, 'stroke-width': 1.8 }), curve, ticks, text(sx(6) - 14, sy(36) - 14, 'y = x²', { class: 'law', 'text-anchor': 'end' }), lit, between, el('path', { d: `M${X} ${LINE}H${X + WIDE}`, stroke: INK, 'stroke-width': 1.8 }), a, b);
+  svg.replaceChildren(gaps, low, under, el('path', { d: `M${X} ${Y - HIGH - 14}V${Y}H${X + WIDE + 14}`, fill: 'none', stroke: INK, 'stroke-width': 1.8 }), curve, ticks, text(sx(6) - 14, sy(36) - 14, 'y = x²', { class: 'law', 'text-anchor': 'end' }), lit, between, el('path', { d: `M${X} ${LINE}H${X + WIDE}`, stroke: INK, 'stroke-width': 1.8 }), a, b);
 
   // `t`: how far every slice of `m` has come on its way to being two
   function draw(m, t) {
@@ -47,12 +47,16 @@ export function slices(root) {
   }
   function halve(which = null) {
     stop(); lit.replaceChildren();   // a quick hand does not have to wait
-    press(which); newton.classList.remove('open'); newton.querySelector('.num').setAttribute('aria-expanded', false);
+    press(which); if (newton.classList.contains('open')) newton.querySelector('.num').click();
     if (n >= LAST) { n = 6; draw(n, 0); show(); say(words('Blue fits under the curve. Red sticks out over it.')); return; }
     const m = n; n *= 2; show(); if (n === LAST) say(words('However thin you cut, 72 stays inside.')); else if (which === 'cut') say(strong('Cut, and cut again. '), words('Every slice in two, without end.')); else say(words('Blue fits under the curve. Red sticks out over it.'));
     stop = play(m < 48 ? 620 : 380, (t) => draw(m, smooth(t) || .0001), () => { draw(n, 0); if (n === LAST) press('area'); });
   }
-  cut.addEventListener('click', () => halve()); for (const p of pieces) p.addEventListener('click', () => (p.dataset.piece === 'cut' ? halve('cut') : light(p.dataset.piece)));
-  newton.querySelector('.num').addEventListener('click', (e) => { const open = newton.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', open); });
+  // Where the graph stands under the formula, the piece one pressed and what lights up for it are in the window together: the page moves no more than that takes.
+  function together(piece) {
+    const bar = document.querySelector('.top').offsetHeight + 10, over = piece.getBoundingClientRect().top - bar, under = (low) => low + 10 - innerHeight, graph = svg.getBoundingClientRect(), foot = graph.top + Y / svg.viewBox.baseVal.height * graph.height;
+    const by = [graph.bottom, foot].map(under).find((by) => by <= over) ?? over; if (by > 0) scrollBy({ top: by, behavior: calm.matches ? 'instant' : 'smooth' });
+  }
+  cut.addEventListener('click', () => halve()); for (const p of pieces) p.addEventListener('click', () => { if (p.dataset.piece === 'cut') halve('cut'); else light(p.dataset.piece); together(p); });
   draw(n, 0); show();
 }

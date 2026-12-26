@@ -12,13 +12,8 @@ function tell(subject) {
   if (subject === shown) return;
   if (frames[shown] && !frames[shown].runs) drop(shown); // one that is still on its way is given up
   const lesson = LESSONS[subject]; shown = subject; cue('start');
-  for (const name of ['ask', 'sources', 'sites', 'steps', 'minutes', 'size']) fact(name).textContent = lesson[name];
-  fact('more').textContent = lesson.sources - lesson.read.length;
-  for (const [i, link] of fact('read').querySelectorAll('a').entries()) {
-    const source = lesson.read[i]; link.parentElement.hidden = !source;
-    if (source) Object.assign(link, { href: source.url, title: source.title, textContent: source.title });
-  }
-  for (const name of ['ask', 'read']) fact(name).replaceWith(fact(name).cloneNode(true)); // new ones, so they come in as the first did
+  for (const name of ['ask', 'steps', 'minutes']) fact(name).textContent = lesson[name];
+  fact('ask').replaceWith(fact('ask').cloneNode(true)); // a new one, so it comes in as the first did
   const [source, image] = first.querySelector('picture').children; source.srcset = lesson.small; image.src = lesson.picture; image.alt = `The first step of the lesson “${lesson.title}”`;
   for (const link of starts) link.href = `${lesson.page}#go`;
   alone.href = lesson.page;
@@ -97,6 +92,8 @@ function follow(frame) {
   });
 }
 for (const link of starts) link.addEventListener('click', start);
+// One further up goes to its own lesson: it starts here, or is shown if it runs already.
+for (const link of document.querySelectorAll('.sides [data-start]')) link.addEventListener('click', (e) => { if (!phone.matches && !(e.ctrlKey || e.metaKey || e.shiftKey)) { tell(link.dataset.start); if (frames[shown]) box.scrollIntoView({ behavior: 'instant' }); } start(e); });
 
 /* ---- All of them: a row of its own, and the first screen's row brings this one along ---- */
 const which = part.querySelector('.which'), tabs = [...document.querySelectorAll('.subjects [data-subject]')].filter((tab) => LESSONS[tab.dataset.subject]);

@@ -3,10 +3,8 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { transform } from 'esbuild';
 import sharp from 'sharp';
-import { domainOf } from '../../src/research/brief.js';
 import { chromium, serve, SITE } from './serve.mjs';
 
 // The subject of the first screen, its lesson, and the words that ask for it
@@ -19,7 +17,7 @@ const LESSONS = [
 ];
 const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
 const WIKIMEDIA = 6000; // one request to its servers in so many milliseconds
-const PYTHON = { version: '314.0.8', weighs: 'about 6 MB' }; // Pyodide, gzipped: what a lesson that runs some Python fetches of it as it opens
+const PYTHON = '314.0.8'; // Pyodide, which a lesson that runs some Python fetches as it opens
 const [from, shelf] = process.argv.slice(2).map((folder) => resolve(folder)), to = join(SITE, 'lessons');
 
 const between = (text, start, end) => { const at = text.indexOf(start); if (at < 0) throw new Error(`no ${start} in the lesson`); return text.slice(at + start.length, text.indexOf(end, at + start.length)); };
@@ -81,8 +79,8 @@ await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site.
 /* ---- A page for each ---- */
 const home = await readFile(join(SITE, 'index.html'), 'utf8'), book = between(home, '<symbol id="i-book-open" viewBox="0 0 24 24">', '</symbol>');
 // Python, where a lesson runs some, comes from its own address. Nothing else leaves the site.
-const cdn = `https://cdn.jsdelivr.net/npm/pyodide@${PYTHON.version}/`, runsSome = (data) => data.lesson.blocks.some((block) => block.type === 'code');
-if (!script.includes(`VERSION = '${PYTHON.version}'`)) throw new Error('The lessons run another version of Python: weigh that one, and write it down at the top.');
+const cdn = `https://cdn.jsdelivr.net/npm/pyodide@${PYTHON}/`, runsSome = (data) => data.lesson.blocks.some((block) => block.type === 'code');
+if (!script.includes(`VERSION = '${PYTHON}'`)) throw new Error('The lessons run another version of Python: write that one down at the top.');
 for (const { name, data } of found) {
   const runs = runsSome(data);
   const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${cdn}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${cdn}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
@@ -128,11 +126,8 @@ for (const { subject, name, ask, data } of found) {
     says ??= await lesson.evaluate(() => document.querySelector('.plan-h').textContent);
     await webp(await page.screenshot(), `${name}${end}.webp`); await page.close();
   }
-  const { sources } = data.brief, siteOf = ({ url }) => domainOf(url), sites = [...new Set(sources.map(siteOf))], read = sources.filter(({ type }) => type !== 'docs');
-  const sent = await Promise.all(['lesson.css', 'lesson.js', 'around.css', 'around.js', `${name}.html`, `${name}-words.js`].map(async (file) => gzipSync(await readFile(join(to, file)), { level: 9 }).length)), pictures = await Promise.all(Object.values(data.media).map(async ({ src }) => (await readFile(join(to, src))).length));
   facts[subject] = {
-    page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, sources: sources.length, sites: sites.length,
-    read: sites.map((host) => read.find((one) => siteOf(one) === host)).filter(Boolean).slice(0, 3).map(({ title, url }) => ({ title, url })), steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]), size: `${([...sent, ...pictures].reduce((a, b) => a + b) / 1e6).toFixed(1)} MB${runsSome(data) ? `, and ${PYTHON.weighs} to run Python` : ''}`,
+    page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]),
   };
 }
 await writeFile(join(to, 'lessons.js'), `// The lessons on this site, by the subject of the first screen. Made by site/tools/lessons.mjs out of the lessons themselves.\nexport default ${JSON.stringify(facts, null, 2)};\n`);
@@ -141,7 +136,6 @@ await browser.close(); site.close();
 /* ---- The home page opens with the first of them: its facts stand in the markup, for a browser without scripts ---- */
 const [begins] = Object.values(facts); let says = home;
 const put = (name, inside) => { const old = says; says = says.replace(new RegExp(`(<(\\w+)[^>]*\\sdata-fact="${name}"[^>]*>).*?(</\\2>)`, 's'), (_, open, tag, close) => open + inside + close); if (old === says && !old.includes(inside)) throw new Error(`index.html has no place for ${name}`); };
-for (const name of ['ask', 'sources', 'sites', 'steps', 'minutes', 'size']) put(name, escaped(String(begins[name])));
-put('read', `\n${begins.read.map(({ title, url }) => `            <li><i class="leaf"></i><a href="${escaped(url)}" title="${escaped(title)}" target="_blank" rel="noopener">${escaped(title)}</a></li>\n`).join('')}            <li>and <span data-fact="more">${begins.sources - begins.read.length}</span> more</li>\n          `);
+for (const name of ['ask', 'steps', 'minutes']) put(name, escaped(String(begins[name])));
 says = says.replace(/(alt="The first step of the lesson “)[^”]*/, (_, before) => before + escaped(begins.title));
 await writeFile(join(SITE, 'index.html'), says);

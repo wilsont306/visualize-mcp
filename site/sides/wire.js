@@ -1,5 +1,5 @@
 // A test paper about a wire between two poles: one ticks an answer and gets a cross, as in school. The sheet is folded, and one opens it: there is the same answer again, and the wire hangs there to be tried out. Further down the wire comes back in a new case.
-import { INK, calm, el, g, mix, n1, play, sheet, smooth } from './draw.js';
+import { INK, button, calm, el, g, mix, n1, play, sheet, smooth } from './draw.js';
 
 /* ---- The wire on its battery, between the poles: across is x, up and down y, and into the page z ---- */
 const TINT = {
@@ -21,7 +21,7 @@ export function rig(svg, tone) {
   const battery = g({}, line(part(-.02, 1.02), INK, 47), line(part(0, 1), c.cell[1], 43.5), line(part(.68, 1), c.cell[0], 43.5), line(part(1.02, 1.07), INK, 19), line(part(1.02, 1.055), c.wire, 15), line(part(0, 1), '#fff', 9), line(part(0, 1), INK, 47, 'butt'));
   battery.lastChild.setAttribute('opacity', 0); battery.children[5].setAttribute('opacity', .28); battery.children[5].setAttribute('transform', 'translate(-7 -11)');
   const sign = (t, a) => el('text', { x: n1(mix(x0, x1, a)), y: n1(mix(y0, y1, a) + 9), class: 'sign', 'text-anchor': 'middle' }, t); battery.append(sign('−', .14), sign('+', .84)); if (print) battery.classList.add('dark');
-  const back = g({}), bar = g({}), front = g({}), push = g({ class: 'push' }), lever = g({}); svg.append(shadow, back, under, bar, over, front, battery, lever, push);
+  const back = g({}), bar = g({}), front = g({}), push = g({ class: 'push' }), lever = g({}); svg.replaceChildren(shadow, back, under, bar, over, front, battery, lever, push);
   const arrow = (a, b, at) => { const [ax, ay] = a, [bx, by] = b, l = Math.hypot(bx - ax, by - ay), [u, v] = [(bx - ax) / l, (by - ay) / l], [x, y] = [mix(ax, bx, at), mix(ay, by, at)], q = (f, s) => `${n1(x + u * f - v * s)} ${n1(y + v * f + u * s)}`; return el('path', { d: `M${q(11, 0)}L${q(-8, 9)}L${q(-8, -9)}Z`, fill: '#ffdc5e', stroke: INK, 'stroke-width': 1.5, 'stroke-linejoin': 'round', class: 'runs' }); };
   let turn = 0, on = false;
   function put(angle, live = on) {
@@ -47,18 +47,18 @@ const AGAIN = [
 ];
 
 export function paper(root, later) {
-  const answers = [...root.querySelectorAll('.answers button')], mark = root.querySelector('.mark'), leaf = root.querySelector('.leaflet'), back = root.querySelector('.inside'), opens = root.querySelector('.opens'), on = root.querySelector('.switch'), said = root.querySelector('.your'), heard = document.querySelector('#heard');
-  rig(root.querySelector('.printed'), 'print'); const live = rig(root.querySelector('.alive'), 'alive'); let given = null, open = false;
+  const answers = [...root.querySelectorAll('.answers li > *')].map((answer) => button(answer, { 'aria-pressed': false })), mark = root.querySelector('.mark'), leaf = root.querySelector('.leaflet'), back = root.querySelector('.inside'), opens = root.querySelector('.opens'), on = root.querySelector('.switch'), said = root.querySelector('.your'), heard = document.querySelector('#heard');
+  rig(root.querySelector('.printed'), 'print'); const live = rig(root.querySelector('.alive'), 'alive'); let open = false; back.inert = true;
   const fill = (i) => { const { right, but, then } = SAYS[i]; root.querySelector('.tells').textContent = then ?? SAYS[1].right; said.textContent = answers[i].querySelector('span').textContent; back.querySelector('.was').textContent = right; back.querySelector('.misses').textContent = but; };
   const pen = { yes: 'M8 34C14 40 18 46 22 54C30 34 44 16 62 4', no: 'M10 8C24 20 42 38 58 54M56 6C42 22 24 40 8 56' };
   function give(i) {
-    given = i; const { well } = SAYS[i]; for (const [k, b] of answers.entries()) b.setAttribute('aria-pressed', k === i);
+    const { well } = SAYS[i]; for (const [k, b] of answers.entries()) b.setAttribute('aria-pressed', k === i);
     const red = answers[i].querySelector('.pen path'); for (const b of answers) b.querySelector('.pen path').setAttribute('d', ''); red.setAttribute('d', well ? pen.yes : pen.no); mark.textContent = well ? '1' : '0';
     if (!calm.matches) red.animate({ strokeDashoffset: [1, 0] }, { duration: 420, delay: 260, fill: 'backwards', easing: 'ease-out' }); heard.textContent = well ? 'Right. 1 of 1.' : 'Wrong. 0 of 1.';
     leaf.classList.add('graded'); opens.hidden = open; if (open) { live.set(false); on.textContent = 'Switch it on'; root.classList.remove('tried'); back.animate(calm.matches ? {} : { opacity: [.2, 1] }, { duration: 320 }); } fill(i); later(i, answers[i].querySelector('span').textContent, well);
   }
   for (const [i, b] of answers.entries()) b.addEventListener('click', () => give(i));
-  opens.addEventListener('click', () => { open = true; opens.hidden = true; back.hidden = false; back.inert = false; void back.offsetWidth; leaf.classList.add('open'); on.focus({ preventScroll: true }); if (matchMedia('(max-width: 1000px)').matches) scrollTo({ top: leaf.getBoundingClientRect().top + scrollY + back.offsetTop - 170, behavior: calm.matches ? 'instant' : 'smooth' }); });   // on a narrow window it unfolds downward: the cross stays in sight over it
+  opens.addEventListener('click', () => { open = true; opens.hidden = true; back.inert = false; void back.offsetWidth; leaf.classList.add('open'); on.focus({ preventScroll: true }); if (matchMedia('(max-width: 1000px)').matches) scrollTo({ top: leaf.getBoundingClientRect().top + scrollY + back.offsetTop - 170, behavior: calm.matches ? 'instant' : 'smooth' }); });   // on a narrow window it unfolds downward: the cross stays in sight over it
   on.addEventListener('click', () => { live.set(!live.on); on.textContent = live.on ? 'Switch it off' : 'Switch it on'; root.classList.toggle('tried', live.on); });
 }
 

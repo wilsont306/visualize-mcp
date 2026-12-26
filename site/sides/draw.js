@@ -23,3 +23,8 @@ export function play(long, step, then) {
   let id = requestAnimationFrame(function first(start) { id = requestAnimationFrame(function next(now) { const t = Math.min(1, (now - start) / long); step(t); if (t < 1) id = requestAnimationFrame(next); else then?.(); }); });
   return () => cancelAnimationFrame(id);
 }
+// What can be pressed is plain words in the page, and becomes a button here: without scripts nothing looks as if it could be.
+export function button(of, props = {}) {
+  const b = document.createElement('button'); b.type = 'button'; for (const { name, value } of of.attributes) if (name !== 'role') b.setAttribute(name, value); for (const k in props) b.setAttribute(k, props[k]);
+  b.append(...of.childNodes); of.replaceWith(b); return b;
+}

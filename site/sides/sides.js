@@ -1,12 +1,18 @@
-// The pages below the first screen, each beside the same thing one can move. Every one is drawn when it is nearly in sight, and nothing in them moves unless a visitor moves it.
+// The pages below the first screen, each beside the same thing one can move. How each looks before anyone touches it stands in index.html (tools/sides.mjs), so nothing is missing however fast one gets there; here it is drawn again, ready to be moved. Nothing in it moves unless a visitor moves it.
+import { button } from './draw.js';
 import { way } from './way.js';
 import { again, paper } from './wire.js';
 import { slices } from './slices.js';
 
-const once = (root, make) => { if (!root) return; const watch = new IntersectionObserver(([{ isIntersecting }]) => { if (!isIntersecting) return; watch.disconnect(); make(root); root.classList.add('made'); }, { rootMargin: '900px 0px' }); watch.observe(root); };
-const back = document.querySelector('.again'), later = again(back);
-once(document.querySelector('.spread'), way);
-const drawing = document.querySelector('.drawing'), sight = new IntersectionObserver(([{ isIntersecting }]) => { if (isIntersecting) { sight.disconnect(); drawing.closest('.spread').classList.add('seen'); } }, { threshold: .6 }); sight.observe(drawing);   // then its handle lights up once
-once(document.querySelector('.test'), (root) => paper(root, later));
-once(document.querySelector('.definite'), slices);
-for (const num of document.querySelectorAll('.spread .num')) num.addEventListener('click', () => num.setAttribute('aria-expanded', num.parentElement.classList.toggle('open')));
+const [spread, test, wire, definite] = ['.spread', '.test', '.again', '.definite'].map((one) => document.querySelector(one));
+way(spread); paper(test, again(wire)); slices(definite);
+
+// A small number opens the source it stands for, and puts it away again.
+for (const [of, within] of [[spread.querySelector('.num'), '.out'], [definite.querySelector('.num'), '.newton']]) {
+  const num = button(of, { 'aria-expanded': false, 'aria-label': `Source ${of.textContent}` }), leaf = num.closest(within);
+  const set = (open) => { leaf.classList.toggle('open', open); num.setAttribute('aria-expanded', open); };
+  num.addEventListener('click', () => set(!leaf.classList.contains('open')));
+  leaf.addEventListener('keydown', (e) => { if (e.key === 'Escape' && leaf.classList.contains('open')) { set(false); num.focus(); } });
+}
+// The handle lights up once, when its drawing is in sight.
+const drawing = spread.querySelector('.drawing'), sight = new IntersectionObserver(([{ isIntersecting }]) => { if (isIntersecting) { sight.disconnect(); spread.classList.add('seen'); } }, { threshold: .6 }); sight.observe(drawing);
