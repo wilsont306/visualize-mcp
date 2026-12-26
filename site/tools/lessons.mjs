@@ -32,6 +32,18 @@ for (const one of LESSONS) {
   found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
 }
 for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
+// Only a chat can answer these. On the site there is none, so each gets a name that around.css hides, or says what is left without it.
+const FOR_CHAT = [
+  ["className: 'ask',", "className: 'ask for-chat',"],
+  ["className: 'explain-back' }", "className: 'explain-back for-chat' }"],
+  ["btn('Ask about this line', 'quiet')", "btn('Ask about this line', 'quiet for-chat')"],
+  ["btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet')", "btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet for-chat')"],
+  ["btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet')", "btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet for-chat')"],
+  ["btn('Ask the tutor to check it', 'quiet')", "btn('Ask the tutor to check it', 'quiet for-chat')"],
+  ["btn('More practice', 'quiet')", "btn('More practice', 'quiet for-chat')"],
+  ['from these sources. Ask if something looks wrong.', 'from these sources.'],
+];
+const onShow = (script) => FOR_CHAT.reduce((code, [from, to]) => { if (!code.includes(from)) throw new Error(`The lesson page no longer has ${from}: see what in it needs a chat.`); return code.replaceAll(from, to); }, script);
 const WRITING = 'Claude is writing your lesson…'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
 if (!found[0].body.includes(WRITING)) throw new Error(`The lesson page no longer says “${WRITING}”: see what it says while it loads.`);
 
@@ -41,7 +53,7 @@ const [{ html, style, body, script }] = found, names = [...new Set([...script.ma
 // Names stay as they are: the page hands the functions that run Python to a worker as text, by name
 const small = async (code, loader) => (await transform(code, { loader, minifyWhitespace: true, minifySyntax: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
 await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
-await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
+await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${onShow(script)}`, 'js')}`);
 execFileSync('node', [join(SITE, 'tools/vendor.mjs')], { stdio: 'inherit' }); // the site's three.js has only the names that are used somewhere: now those of these lessons too
 
 /* ---- The photos, kept with the site ---- */
@@ -91,7 +103,7 @@ for (const { name, data } of found) {
 <body>
 <header class="around">
   <a class="around-home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true">${book}</svg>learn</a>
-  <p>A real lesson, made by learn. “Ask” and “More practice” are for your own chat.</p>
+  <p>A real lesson, made by learn.</p>
   <a class="around-get" href="../#install">Get learn</a>
 </header>
 <p class="around-off">This lesson did not load. It needs scripts, and a connection. <a href="${name}.html">Try again</a> <a href="../">Back to the page</a></p>

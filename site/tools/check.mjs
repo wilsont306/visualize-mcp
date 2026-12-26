@@ -563,7 +563,7 @@ const lessons = () => {
     await page.route('**/lessons/lesson.js', async (route) => { await held; await route.abort(); });
     await page.reload({ waitUntil: 'commit' });
     await page.locator('#msg').waitFor();
-    assert.match(await page.locator('body').innerText(), new RegExp(`for your own chat\\.\\s+Get learn\\s+${LOADS}$`));
+    assert.match(await page.locator('body').innerText(), new RegExp(`made by learn\\.\\s+Get learn\\s+${LOADS}$`));
     fail();
     await page.getByText('This lesson did not load.').waitFor();
     assert.equal(await page.getByText(LOADS).isVisible(), false);
@@ -582,17 +582,20 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = (came) => { if (!came.whole || came.spare > 31) wrong.add(came); };
+      const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = async (came) => {
+        if (!came.whole || came.spare > 31) wrong.add(came);
+        for (const words of await running(page).locator('body').evaluate((body) => body.innerText.match(/.*(?:\bAsk\b|\btutor\b|\bchat\b|More practice|own words).*/g) ?? [])) wrong.add(`needs a chat: ${words}`); // there is none here
+      };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
         assert.ok(n < 99, `it does not get on from “${came.words}”`);
-        look(came);
+        await look(came);
         const high = highs[n % highs.length];
-        if (n % 2 && await pressFirst(page, '.opt:has(:enabled)', high) && await pressFirst(page, main, high)) look(await cameUp(page, '.band')); // every other one is answered, the rest are skipped
+        if (n % 2 && await pressFirst(page, '.opt:has(:enabled)', high) && await pressFirst(page, main, high)) await look(await cameUp(page, '.band')); // every other one is answered, the rest are skipped
         assert.ok(await pressFirst(page, main, high) || await pressFirst(page, '.acts button', high), `nothing leads on from “${came.words}”`);
         came = await cameUp(page, 'h2, .q') ?? came;
       }
-      look(came);
+      await look(came);
       assert.deepEqual([...wrong], []);
     });
   }
@@ -696,7 +699,7 @@ const lessons = () => {
     }
     await page.locator('.which [data-lesson=biology]').click();
     await goTo(page, 'Step 4'); // one that is higher than the picture of the lesson
-    for (const name of ['Settings', 'Ask']) await opensAndCloses(running(page).getByRole('button', { name }).first(), name);
+    await opensAndCloses(running(page).getByRole('button', { name: 'Settings' }), 'Settings');
   });
 
   check('the space bar turns the page from inside a lesson too, and still presses what it is on', { reducedMotion: 'reduce' }, async (page) => {
@@ -708,8 +711,8 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
-    const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), ask = step.getByRole('button', { name: 'Ask' });
-    for (const [one, says] of [[choice, () => choice.isChecked()], [ask, async () => await ask.getAttribute('aria-expanded') === 'true']]) {
+    const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
+    for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
       const at = await page.evaluate(stands, 3);
       assert.equal(await says(), false);

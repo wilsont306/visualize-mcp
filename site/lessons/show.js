@@ -26,7 +26,7 @@ function tell(subject) {
   for (const [name, frame] of Object.entries(frames)) frame.hidden = name !== subject;
   settle();
 }
-// Before a lesson runs there is its picture, and the button that starts it in the margin; while it runs, what is for one's own chat.
+// Before a lesson runs there is its picture, and the button that starts it in the margin; while it runs, the way to get learn and to its own page.
 function settle() {
   const frame = frames[shown], runs = Boolean(frame?.runs);
   first.hidden = part.querySelector('.go').hidden = runs; part.querySelector('.own').hidden = !runs; box.style.height = runs ? `${frame.tall}px` : '';
