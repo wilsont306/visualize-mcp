@@ -9,7 +9,7 @@ import { letters } from '../hero/letters.js';
 const OUT = join(dirname(dirname(fileURLToPath(import.meta.url))), 'hero/margins'), TALL = 940, WIDE = 900, IN = 140;
 const { PI, cos, sin, hypot, sqrt, abs, max, min, atan2 } = Math, rad = (d) => d * PI / 180, mix = (a, b, k) => a + (b - a) * k, range = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 
-/* ---- One pen for all of it: three inks, five tints ---- */
+/* ---- One pen for all of it: three inks and a few tints ---- */
 const INK = '#4f649d', LINE = '#8093c4', FINE = '#aebbdd', PAPER = '#fcfdff';
 const TINT = { sky: '#f3f7fe', blue: '#e4ecfb', deep: '#d2def6', green: '#e0f0ec', coral: '#fae3dd', ochre: '#fcedd6', violet: '#eae8f7', yellow: '#ffe98a' }, COPPER = ['#fcedd6', '#f1d8b3'];
 const r1 = (v) => { const s = String(Math.round(v * 10) / 10); return s.replace(/^(-?)0\./, '$1.'); };
@@ -69,7 +69,7 @@ function dna(p, way, { r = 84, turn = r * 3.4, groove = rad(142), tall = 31, til
       const n = Math.ceil((b - a) / 5), side = (v) => range(n + 1, (i) => { const s = mix(a, b, i / n), t = strand(from, s); return put(s + v * tall / 2, r * cos(t), r * sin(t)); });
       p.shape([...side(-1), ...side(1).reverse()], { fill: front ? TINT.sky : TINT.deep, wide: 1.5 });
       // shading where the ribbon turns away
-      const marks = []; for (let t = h * PI; t < (h + 1) * PI; t += rad(4.5)) { const edge = min(t - h * PI, (h + 1) * PI - t); if (edge > rad(front ? 40 : 58) || edge < rad(6)) continue; const s = (t - from) / k; if (s < a || s > b) continue; const l = (front ? .5 : .5) * (1 - edge / rad(front ? 52 : 80)); marks.push([put(s - tall * .5, r * cos(t), r * sin(t)), put(s - tall * (.5 - l * 1.6), r * cos(t), r * sin(t))]); }
+      const marks = []; for (let t = h * PI; t < (h + 1) * PI; t += rad(4.5)) { const edge = min(t - h * PI, (h + 1) * PI - t); if (edge > rad(front ? 40 : 58) || edge < rad(6)) continue; const s = (t - from) / k; if (s < a || s > b) continue; const l = .5 * (1 - edge / rad(front ? 52 : 80)); marks.push([put(s - tall * .5, r * cos(t), r * sin(t)), put(s - tall * (.5 - l * 1.6), r * cos(t), r * sin(t))]); }
       if (marks.length) p.lines(marks, { ink: front ? FINE : LINE, wide: .9 });
     }
   };
@@ -95,7 +95,7 @@ function membrane(p, way, { from = 0, to = way.long, proteins = [], sugar = [], 
     if (kind === 'channel') {   // cut through its pore, which is narrow in the middle
       const pore = (v) => 4.6 + 9 * (abs(v) / 50) ** 1.8, soft = (v) => Math.sign(v) * abs(v) ** .5;
       for (const side of [-1, 1]) p.shape(range(56, (i) => { const t = i / 56 * 2 * PI, y = soft(sin(t)) * 50, k = (soft(cos(t)) + 1) / 2; return way.off(s + side * mix(pore(y), h, k), y); }), { fill: TINT.ochre, wide: 1.4 });
-      p.dots([-74, -58, -30, -4, 24, 58, 76].filter((v) => scale === 1 || abs(v) < 55).map((v, i) => way.off(s + [5, -4, 1, 0, -1, 5, -6][i], v)), 4, { fill: TINT.coral, wide: 1.1 }); }
+      p.dots([-74, -58, -30, -4, 24, 58, 76].filter((v) => scale === 1 || abs(v) < 55).map((v) => way.off(s + { [-74]: 5, [-58]: -4, [-30]: 1, [-4]: 0, 24: -1, 58: 5, 76: -6 }[v], v)), 4, { fill: TINT.coral, wide: 1.1 }); }
     else { p.shape(lobe(0, h, 47, 44, .1), { fill: kind === 'green' ? TINT.green : TINT.violet, wide: 1.4 }); p.lines([-.45, .05, .5].map((c) => range(15, (i) => way.off(s + h * c + sin(i * 1.35) * 2.6, -34 + i * 5))), { ink: LINE, wide: 1 }); }
   }
   // Sugars on the outside only
@@ -110,20 +110,21 @@ function mitochondrion(p, { x, y, long = 500, wide = 226, turn = -26, bend = 115
   const edge = 19, r = wide / 2 - edge, l = long / 2 - wide / 2, pitch = 76, w = 7.5, folds = []; let side = 1;
   for (let u = -l - r * .36; u <= l + r * .45; u += pitch / 2, side = -side) folds.push({ u, side });
   const high = (u) => { const o = abs(u) - l; return o <= 0 ? r : r * sqrt(max(0, 1 - (o / (r * 1.04)) ** 2)); };
+  const tip = l + r * 1.04, far = (u) => (abs(u) <= l ? u : Math.sign(u) * (l + r * Math.asin(min(1, (abs(u) - l) / (r * 1.04))))), near = (s) => (abs(s) <= l ? s : Math.sign(s) * (l + r * 1.04 * sin((abs(s) - l) / r)));   // how far along the wall a place is, and back: round the ends in even steps too
   const wall = (side) => {   // along one side, from its left to its right
-    const all = []; let u = -l - r * 1.04; const run = (to) => { const n = max(2, Math.ceil((to - u) / (min(abs(to), abs(u)) > l + r * .3 ? 3 : 8))), from = u; for (let i = 0; i < n; i++) { const v = mix(from, to, i / n); all.push({ q: [v, side * high(v)] }); } u = to; };
+    const all = []; let u = -tip; const run = (to) => { const [a, b] = [far(u), far(to)], n = max(2, Math.ceil((b - a) / 8)); for (let i = 0; i < n; i++) { const v = near(mix(a, b, i / n)); all.push({ q: [v, side * high(v)] }); } u = to; };
     for (const [i, f] of folds.filter((f) => f.side === side).entries()) {
-      const deep = min(high(f.u) * 1.5, high(f.u) + 56) * (i % 2 ? .9 : 1), lean = 4 * sin(i * 2.1); run(f.u - w - 5); const top = high(f.u), [before, after] = [high(f.u - w - 5), high(f.u + w + 5)], far = side * (top - deep), n = 9, fold = (k) => f.u + lean * sin(k * PI) + 2.2 * sin(k * 7 + i);
+      const deep = min(high(f.u) * 1.5, high(f.u) + 56) * (i % 2 ? .9 : 1), lean = 4 * sin(i * 2.1); run(f.u - w - 5); const top = high(f.u), [before, after] = [high(f.u - w - 5), high(f.u + w + 5)], reach = side * (top - deep), n = 9, fold = (k) => f.u + lean * sin(k * PI) + 2.2 * sin(k * 7 + i);
       for (let j = 0; j <= 3; j++) { const t = j / 3 * PI / 2; all.push({ q: [f.u - w - 5 + 5 * sin(t), side * (before - 6 * (1 - cos(t)))] }); }
-      for (let j = 1; j <= n; j++) { const k = j / n; all.push({ q: [fold(k) - w * (.62 + .38 * min(1, k * 2.4)), mix(side * top, far, .06 + k * .86)], knob: j > 1 }); }
-      for (let j = 1; j < 8; j++) { const t = j / 8 * PI; all.push({ q: [fold(1) - w * cos(t), mix(side * top, far, .92) - side * w * 1.15 * sin(t)], knob: j === 2 || j === 6 }); }
-      for (let j = n; j >= 1; j--) { const k = j / n; all.push({ q: [fold(k) + w * (.62 + .38 * min(1, k * 2.4)), mix(side * top, far, .06 + k * .86)], knob: j > 1 }); }
+      for (let j = 1; j <= n; j++) { const k = j / n; all.push({ q: [fold(k) - w * (.62 + .38 * min(1, k * 2.4)), mix(side * top, reach, .06 + k * .86)], knob: j > 1 }); }
+      for (let j = 1; j < 8; j++) { const t = j / 8 * PI; all.push({ q: [fold(1) - w * cos(t), mix(side * top, reach, .92) - side * w * 1.15 * sin(t)], knob: j === 2 || j === 6 }); }
+      for (let j = n; j >= 1; j--) { const k = j / n; all.push({ q: [fold(k) + w * (.62 + .38 * min(1, k * 2.4)), mix(side * top, reach, .06 + k * .86)], knob: j > 1 }); }
       for (let j = 3; j >= 0; j--) { const t = j / 3 * PI / 2; all.push({ q: [f.u + w + 5 - 5 * sin(t), side * (after - 6 * (1 - cos(t)))] }); }
       u = f.u + w + 5;
     }
-    run(l + r * 1.04); return all;
+    run(tip); return all;
   };
-  const upper = wall(-1), lower = wall(1).reverse(), all = [...upper, ...lower], line = all.map(({ q }) => put(q));
+  const upper = wall(-1), lower = wall(1).slice(1).reverse(), all = [...upper, { q: [tip, 0] }, ...lower], line = all.map(({ q }) => put(q));
   p.d(softly(line, true), { fill: TINT.green, ink: 'none' }).double(line, { closed: true, soft: true, fill: PAPER, apart: 3 });
   // ATP synthase, on the side of the matrix
   const stalks = [], knobs = []; all.forEach(({ knob }, i) => { if (!knob) return; const [a, b] = [line[i - 1], line[i + 1]], s = hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / s, (b[0] - a[0]) / s]; stalks.push([line[i], [line[i][0] + n[0] * 5.4, line[i][1] + n[1] * 5.4]]); knobs.push([line[i][0] + n[0] * 6.6, line[i][1] + n[1] * 6.6]); });
@@ -142,7 +143,7 @@ const biology = {
 const VALUES = [2, 5, 8, 11, 13, 17, 19, 23, 26, 31, 34, 38, 42, 47, 51, 58, 63, 69, 74, 80];
 const TREE = [12, [7, [3, [1, [0], [2]], [5, [4], [6]]], [9, [8], [11, [10]]]], [19, [15, [13, null, [14]], [17, [16], [18]]]]];   // places in the row: what is smaller goes left, what is larger right
 function tree(p) {
-  const step = 30.5, x = (i) => -44 - step * (19 - i), y = (d) => 74 + 122 * d, r = 21.5, row = 700, nodes = [], edges = [], drops = [], path = new Set(), want = 14;
+  const step = 30.5, x = (i) => -44 - step * (19 - i), y = (d) => 74 + 122 * d, r = 21.5, row = 700, nodes = [], edges = [], path = new Set(), want = 14;
   const walk = ([i, left, right], d, from) => { nodes.push({ i, d }); if (from) edges.push({ from, to: { i, d } }); const child = [left, right]; for (const c of child) if (c) walk(c, d + 1, { i, d }); };
   walk(TREE, 0); const parent = new Map(edges.map(({ from, to }) => [to.i, from.i])); for (let i = want; i !== undefined; i = parent.get(i)) path.add(i);
   p.lines(nodes.map(({ i, d }) => [[x(i), y(d) + r], [x(i), row]]), { ink: FINE, wide: 1.1, dash: '3 5' });
@@ -186,9 +187,9 @@ function benzene(p, cx, cy, R = 122) {
   const bonds = (ks) => { const l = ks.map((k) => way([on(k, R), on((k + 1) % 6, R)])).join(''); p.d(l, { wide: 9 }).d(l, { ink: TINT.blue, wide: 6 }); };
   bonds(back);
   for (const k of order) {
+    if (k === order[2]) bonds(front);
     const c = on(k, R), h = on(k, R + 74), behind = sin(turn + k * PI / 3) < 0, stick = () => { const l = way([c, h]); p.d(l, { wide: 7 }).d(l, { ink: PAPER, wide: 4.2 }); p.shape(round(...h, 11), { wide: 1.5 }); p.line(round(...h, 7.4, 7.4, 0, rad(20), rad(100)), { ink: LINE, wide: 1 }); };
     if (behind) stick(); for (const [s, fill] of [[-1, TINT.coral], [1, TINT.blue]]) { p.shape(lobe(c, s), { fill, wide: 1.5 }); p.lines([.62, .78, .9].map((q) => lobe(c, s).slice(6, 19).map(([x, y]) => [c[0] + (x - c[0]) * q, y])), { ink: LINE, wide: .9 }); }
-    if (k === order[3]) bonds(front);
     if (!behind) stick(); p.shape(round(...c, 15), { fill: TINT.deep, wide: 1.7 }); p.lines([11.5, 8].map((q) => round(...c, q, q, 0, rad(15), rad(110))), { ink: LINE, wide: 1 });
   }
   for (const s of [-1, 1]) joins(s, front);
@@ -203,15 +204,18 @@ function distillation(p) {
   const g = 3.6, t = Math.asin(neck / R), wall = (r, n) => [...range(61, (i) => { const b = -PI / 2 + t + (2 * PI - 2 * t) * i / 60; return [fx + r * cos(b), fy + r * sin(b)]; }), [fx - n, 330], [fx + n, 330]];
   p.shape(wall(R, neck), { fill: PAPER, wide: 1.8 }); const level = fy + 12, lq = R - g - 1.5, b = Math.asin((level - fy) / lq); p.shape(range(41, (i) => { const c = b + (PI - 2 * b) * i / 40; return [fx + lq * cos(c), fy + lq * sin(c)]; }), { fill: TINT.deep, ink: 'none' }); p.shape(round(fx, level, lq * cos(b), 11), { fill: TINT.blue, wide: 1.3 });
   p.line(wall(R - g - 1.5, neck - g).slice(0, 61), { ink: LINE, wide: 1 }); p.dots([[-34, 34], [-18, 46], [4, 40], [22, 50], [38, 30], [-6, 26], [16, 22], [-30, 20], [-46, 22], [30, 14]].map(([x, y]) => [fx + x, level + y]), 3.6, { fill: PAPER, ink: LINE, wide: 1 }); p.dots([[-10, 62], [2, 64], [13, 61]].map(([x, y]) => [fx + x, level + y]), 3, { fill: TINT.ochre, wide: 1 }); p.lines([[-1, 24], [-1, 36]].map(([s, d]) => round(fx, fy, R - d + 8, R - d + 8, 0, rad(198), rad(236))), { ink: LINE, wide: 1.1 });
-  const rim = range(41, (i) => { const c = rad(8) + rad(164) * i / 40; return [fx + (R + 9) * cos(c), fy + (R + 9) * sin(c)]; }); p.shape([[fx + 108, rim[0][1]], ...rim, [fx - 108, rim[0][1]], [fx - 100, 700], [fx + 100, 700]], { fill: TINT.ochre, wide: 1.6 }); p.lines(range(17, (i) => { const c = rad(16 + i * 9.25), q = [fx + (R + 9) * cos(c), fy + (R + 9) * sin(c)]; return [[q[0], q[1] + 5], [q[0] * 1 + 0, min(694, q[1] + 26)]]; }), { ink: LINE, wide: 1 });
+  const rim = range(41, (i) => { const c = rad(8) + rad(164) * i / 40; return [fx + (R + 9) * cos(c), fy + (R + 9) * sin(c)]; }); p.shape([[fx + 108, rim[0][1]], ...rim, [fx - 108, rim[0][1]], [fx - 100, 700], [fx + 100, 700]], { fill: TINT.ochre, wide: 1.6 }); p.lines(range(17, (i) => { const c = rad(16 + i * 9.25), q = [fx + (R + 9) * cos(c), fy + (R + 9) * sin(c)]; return [[q[0], q[1] + 5], [q[0], min(694, q[1] + 26)]]; }), { ink: LINE, wide: 1 });
   // joint, thermometer
   const joint = (x0, x1, y0, y1) => { p.shape([[fx - x0, y0], [fx + x0, y0], [fx + x1, y1], [fx - x1, y1]], { fill: TINT.sky, wide: 1.5 }); p.lines(range(5, (i) => { const y = mix(y0, y1, (i + 1) / 6), w = mix(x0, x1, (i + 1) / 6); return [[fx - w, y], [fx + w, y]]; }), { ink: FINE, wide: .9 }); };
   // condenser: the vapour's tube, and round it the jacket, with water in below and out above
   const start = [fx + neck - 2, side], tube = (d0, d1, q, use) => p.shape([along(start, d0, -q), along(start, d1, -q), along(start, d1, q), along(start, d0, q)], use);
   tube(-6, 470, 9.5, { wide: 1.6 }); p.shape([[fx - neck + .9, side - 26], [fx + neck - .9, side - 26], [fx + neck - .9, side + 34], [fx - neck + .9, side + 34]], { ink: 'none' });
-  const hose = (d, s) => { const q = along(start, d, 27 * s), e = along(start, d, 58 * s); p.shape([along(start, d - 7, 26 * s), along(start, d - 7, 56 * s), along(start, d + 7, 56 * s), along(start, d + 7, 26 * s)], { fill: PAPER, wide: 1.5 }); p.lines([36, 43, 50].map((v) => [along(start, d - 8.5, v * s), along(start, d + 8.5, v * s)]), { ink: INK, wide: 1.6 }); return [q, e]; };
+  const hose = (d, s) => { p.shape([along(start, d - 7, 26 * s), along(start, d - 7, 56 * s), along(start, d + 7, 56 * s), along(start, d + 7, 26 * s)], { fill: PAPER, wide: 1.5 }); p.lines([36, 43, 50].map((v) => [along(start, d - 8.5, v * s), along(start, d + 8.5, v * s)]), { ink: INK, wide: 1.6 }); };
   hose(118, -1); hose(372, 1); p.shape([along(start, 78, -9.5), along(start, 96, -27), along(start, 394, -27), along(start, 412, -9.5), along(start, 412, 9.5), along(start, 394, 27), along(start, 96, 27), along(start, 78, 9.5)], { fill: TINT.deep, wide: 1.7 }); tube(78, 412, 9.5, { fill: PAPER, wide: 1.4 }); p.lines([[100, 390, -22], [100, 200, 21], [230, 300, 21]].map(([u, v, q]) => [along(start, u, q), along(start, v, q)]), { ink: LINE, wide: 1.1 }); p.lines([[[60, -5.6], [440, -5.6]]].map((l) => l.map(([d, q]) => along(start, d, q))), { ink: FINE, wide: 1 });
   p.dots([[130, 5], [171, 5.5], [214, 5], [262, 5.5], [306, 5], [353, 5.5], [396, 5]].map(([d, q]) => along(start, d, q)), 3, { fill: TINT.blue, ink: LINE, wide: 1 });
+  // what comes over drops into an open flask
+  const drop = along(start, 470, 9.5), bx = drop[0] + 4, by = 748, glass = [[bx - 17, 612], [bx - 17, 652], [bx - 66, by - 12], [bx - 58, by], [bx + 58, by], [bx + 66, by - 12], [bx + 17, 652], [bx + 17, 612]], low = by - 34, out = (y) => mix(17, 66, (y - 652) / (by - 12 - 652)) - 3;
+  p.shape(glass, { wide: 1.7 }); p.shape([[bx - out(low), low], [bx - 62, by - 13], [bx - 56, by - 3], [bx + 56, by - 3], [bx + 62, by - 13], [bx + out(low), low]], { fill: TINT.deep, ink: 'none' }); p.shape(round(bx, low, out(low), 6), { fill: TINT.blue, wide: 1.2 }); p.shape(round(bx, 612, 20, 5), { wide: 1.6 }); p.dots([[drop[0] + 1, 593], [bx, 668]], 3.4, { fill: TINT.blue, ink: LINE, wide: 1 });
   tube(30, 62, 14, { fill: TINT.sky, wide: 1.5 }); p.lines(range(4, (i) => [along(start, 36 + i * 6.6, -14), along(start, 36 + i * 6.6, 14)]), { ink: FINE, wide: .9 });
   joint(24, 22, 474, 510); joint(24, 21, 300, 334); for (const s of [-1, 1]) p.shape([[fx + s * 19, 446], [fx + s * 28, 446], [fx + s * 28, 472], [fx + s * 19, 472]], { fill: TINT.blue, wide: 1.4 }); p.shape([[fx - 28, 456], [fx + 28, 456], [fx + 28, 463], [fx - 28, 463]], { fill: TINT.blue, wide: 1.4 });
   p.shape([[fx - 5, 150], [fx + 5, 150], [fx + 5, side - 8], [fx - 5, side - 8]], { wide: 1.4 }); p.shape([[fx - 1.5, 268], [fx + 1.5, 268], [fx + 1.5, side], [fx - 1.5, side]], { fill: '#e79486', ink: 'none' }); p.lines(range(14, (i) => [[fx + 5, 164 + i * 9], [fx + (i % 5 === 2 ? -3 : 0), 164 + i * 9]]), { ink: INK, wide: 1 }); p.shape(round(fx, 150, 5, 3), { wide: 1.4 }); p.shape(round(fx, side + 2, 6.4, 12), { fill: '#e79486', wide: 1.4 }); p.shape([[fx - 17, 288], [fx + 17, 288], [fx + 14, 304], [fx - 14, 304]], { fill: TINT.ochre, wide: 1.5 });
@@ -227,17 +231,18 @@ function wave(p) {
   p.lines([[[cx - r, cy], [cx - r, y(end) + 20]], [[cx + r, cy], [cx + r, y(end) + 20]]], { ink: FINE, wide: 1.2, dash: '3 5' });
   p.shape(round(cx, cy, r), { fill: PAPER, wide: 2 }); p.lines([[[cx - r - 26, cy], [cx + r + 26, cy]], [[cx, cy - r - 24], [cx, cy + r + 24]]], { ink: LINE, wide: 1.2 });
   p.lines(range(n, (i) => { const a = i * 2 * PI / n; return [[cx + (r - (i % 6 ? 7 : 12)) * cos(a), cy + (r - (i % 6 ? 7 : 12)) * sin(a)], [cx + r * cos(a), cy + r * sin(a)]]; }), { wide: 1.2 });
-  const t = 2 * PI * 41 / 360 * 1, q = [cx + r * cos(t), cy - r * sin(t)]; p.shape([[cx, cy], [q[0], cy], q], { fill: TINT.ochre, wide: 1.6 }); p.shape([[cx, cy], ...round(cx, cy, 34, 34, 0, 0, -t)], { fill: TINT.yellow, wide: 1.4 }); p.lines([[[q[0] - 11, cy], [q[0] - 11, cy - 11], [q[0], cy - 11]]], { wide: 1.2 }); p.line([[cx, cy], q], { wide: 2.4 });
+  const t = 2 * PI * 41 / 360, q = [cx + r * cos(t), cy - r * sin(t)]; p.shape([[cx, cy], [q[0], cy], q], { fill: TINT.ochre, wide: 1.6 }); p.shape([[cx, cy], ...round(cx, cy, 34, 34, 0, 0, -t)], { fill: TINT.yellow, wide: 1.4 }); p.lines([[[q[0] - 11, cy], [q[0] - 11, cy - 11], [q[0], cy - 11]]], { wide: 1.2 }); p.line([[cx, cy], q], { wide: 2.4 });
   p.line([[q[0], q[1]], [q[0], y(t)]], { wide: 1.4, dash: '4 5' }); p.line([[cx, top - 14], [cx, y(end) + 34]], { ink: INK, wide: 1.4 }); p.line(range(171, (i) => { const t = end * i / 170; return [x(t), y(t)]; }), { wide: 2.6 }); p.dots([q, [q[0], y(t)]], 6.5, { fill: TINT.yellow, wide: 1.8 });
 }
 function mesh(p, { x: cx, y: cy, f, size, n, unit, high, turn, rise, up, down, level }) {
   const c = cos(turn), s = sin(turn), cr = cos(rise), sr = sin(rise), put = (a, b, z) => [cx + (a * c - b * s) * unit, cy + ((a * s + b * c) * sr) * unit - z * high * cr], q = (i) => (i / n * 2 - 1) * size, all = [];
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const at = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [q(a), q(b), f(q(a), q(b))]), m = [0, 1, 2].map((k) => at.reduce((v, w) => v + w[k], 0) / 4); all.push({ at: at.map((v) => put(...v)), deep: m[0] * s + m[1] * c, z: m[2], over: area(at.map((v) => put(...v))) }); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const at = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [q(a), q(b), f(q(a), q(b))]), m = [0, 1, 2].map((k) => at.reduce((v, w) => v + w[k], 0) / 4), halves = i === j ? [[0, 1, 2], [0, 2, 3]] : i + j === n - 1 ? [[1, 2, 3], [1, 3, 0]] : [[0, 1, 2, 3]];
+    all.push({ at: at.map((v) => put(...v)), deep: m[0] * s + m[1] * c, over: area(at.map((v) => put(...v))), sides: halves.map((h) => ({ at: h.map((k) => put(...at[k])), z: h.reduce((v, k) => v + at[k][2], 0) })) }); }   // where the middle height goes through a square, each half has its own side
   const base = -1.35; p.shape([[-size, -size], [size, -size], [size, size], [-size, size]].map(([a, b]) => put(a, b, base)), { fill: PAPER, wide: 1.3 }); p.lines(range(n - 1, (i) => [put(q(i + 1), -size, base), put(q(i + 1), size, base)]).concat(range(n - 1, (i) => [put(-size, q(i + 1), base), put(size, q(i + 1), base)])), { ink: FINE, wide: .9 });
   p.lines([[-size, -size], [size, -size], [size, size], [-size, size]].map(([a, b]) => [put(a, b, base), put(a, b, f(a, b))]), { ink: LINE, wide: 1.2, dash: '3 5' });
-  for (const { at, z, over } of all.sort((a, b) => a.deep - b.deep)) p.shape(at, { fill: over < 0 ? TINT.deep : z > 0 ? up(z) : down(z), wide: 1.05 });
+  for (const { at, over, sides } of all.sort((a, b) => a.deep - b.deep)) { if (over < 0) p.shape(at, { fill: TINT.deep, ink: 'none' }); else for (const { at, z } of sides) p.shape(at, { fill: z > 0 ? up(z) : down(z), ink: 'none' }); p.shape(at, { fill: 'none', wide: 1.05 }); }
   p.lines(level.map((l) => l.map(([a, b]) => put(a, b, f(a, b)))), { wide: 2 });   // where it is as high as its middle: two straight lines
-  const rim = range(n + 1, q); for (const l of [rim.map((v) => put(v, size, f(v, size))), rim.map((v) => put(size, v, f(size, v))), rim.map((v) => put(-size, v, f(-size, v)))]) p.line(l, { wide: 2 });
+  const rim = range(n + 1, q); for (const l of [rim.map((v) => put(v, size, f(v, size))), rim.map((v) => put(size, v, f(size, v))), rim.map((v) => put(-size, v, f(-size, v))), rim.filter((v) => v >= 0).map((v) => put(v, -size, f(v, -size)))]) p.line(l, { wide: 2 });   // of the edge at the back what stands out behind the fold
 }
 const area = (l) => l.reduce((s, [x, y], i) => { const [a, b] = l.at(i - 1); return s + a * y - x * b; }, 0);
 function icosahedron(p, cx, cy, R) {
@@ -245,19 +250,19 @@ function icosahedron(p, cx, cy, R) {
   for (let a = 0; a < 12; a++) for (let b = a + 1; b < 12; b++) for (let c = b + 1; c < 12; c++) if (near(v[a], v[b]) && near(v[b], v[c]) && near(v[a], v[c])) faces.push([a, b, c]);
   const on = (i) => [cx + v[i][0], cy - v[i][1]], front = faces.filter((f) => f.reduce((s, i) => s + v[i][2], 0) > 0), light = (f) => { const m = [0, 1, 2].map((k) => f.reduce((s, i) => s + v[i][k], 0)), l = hypot(...m); return (m[0] * -.4 + m[1] * .75 + m[2] * .53) / l; };
   for (const f of front) p.shape(f.map(on), { fill: light(f) > .72 ? PAPER : light(f) > .35 ? TINT.sky : light(f) > .05 ? TINT.blue : TINT.deep, wide: 1.8 });
-  const seen = new Set(front.flat()), hidden = []; for (let a = 0; a < 12; a++) for (let b = a + 1; b < 12; b++) if (near(v[a], v[b]) && !front.some((f) => f.includes(a) && f.includes(b))) hidden.push([on(a), on(b)]); p.lines(hidden, { ink: LINE, wide: 1.1, dash: '3 5' }); return seen;
+  const hidden = []; for (let a = 0; a < 12; a++) for (let b = a + 1; b < 12; b++) if (near(v[a], v[b]) && !front.some((f) => f.includes(a) && f.includes(b))) hidden.push([on(a), on(b)]); p.lines(hidden, { ink: LINE, wide: 1.1, dash: '3 5' });
 }
 const maths = {
   left: wave,
   right(p) {
     icosahedron(p, 92, 150, 104);
-    mesh(p, { x: 300, y: 560, f: (x, y) => x * x - y * y, size: 1, n: 14, unit: 176, high: 128, turn: rad(33), rise: rad(33), up: () => TINT.blue, down: () => TINT.green, level: [[[-1, -1], [1, 1]], [[-1, 1], [1, -1]]] });
+    mesh(p, { x: 300, y: 560, f: (x, y) => x * x - y * y, size: 1, n: 14, unit: 176, high: 128, turn: rad(33), rise: rad(33), up: () => TINT.blue, down: () => TINT.green, level: [[[-1, -1], [1, 1]], [[-1, 1], [.33, -.33]], [[.46, -.46], [1, -1]]] });   // between .33 and .46 the fold in front hides it
   },
 };
 
 /* ---- Physics: the field of a coil; a pendulum, and a wave of light ---- */
 const FADES = '<linearGradient id="g"><stop offset=".84" stop-color="#fff"/><stop offset=".935"/></linearGradient><mask id="fades" maskUnits="userSpaceOnUse" x="-760" y="0" width="900" height="940"><path fill="url(#g)" d="M-760 0h900v940h-900z"/></mask>';   // before the lines of the field come to the words
-function agm(m) { let a = 1, g = sqrt(1 - m), c2 = m, s = m / 2, k = .5; while (abs(a - g) > 1e-12) { const an = (a + g) / 2, c = (a - g) / 2; g = sqrt(a * g); a = an; k *= 2; s += k * c * c; } const K = PI / (2 * a); return [K, K * (1 - s)]; }   // both complete elliptic integrals
+function agm(m) { let a = 1, g = sqrt(1 - m), s = m / 2, k = .5; while (abs(a - g) > 1e-12) { const an = (a + g) / 2, c = (a - g) / 2; g = sqrt(a * g); a = an; k *= 2; s += k * c * c; } const K = PI / (2 * a); return [K, K * (1 - s)]; }   // both complete elliptic integrals
 function ring(R, r, z) {   // the field of one ring of wire with a current, beside its axis and along it
   const a2 = (R + r) ** 2 + z * z, b2 = (R - r) ** 2 + z * z, [K, E] = agm(4 * R * r / a2), q = 1 / sqrt(a2); return [r < 1e-6 ? 0 : z * q / r * (-K + (R * R + r * r + z * z) / b2 * E), q * (K + (R * R - r * r - z * z) / b2 * E)];
 }
@@ -265,7 +270,8 @@ function coil(p) {
   const cx = -196, cy = 420, R = 74, turns = 12, gap = 27.5, half = (turns - 1) / 2 * gap, a = rad(9), put = (r, z) => [cx + r * cos(a) + z * sin(a), cy + r * sin(a) - z * cos(a)];
   const B = (r, z) => { const s = Math.sign(r) || 1; let br = 0, bz = 0; for (let i = 0; i < turns; i++) { const [x, y] = ring(R, abs(r) + 1e-5, z + half - i * gap); br += x; bz += y; } const l = hypot(br, bz); return [s * br / l, bz / l]; };
   const trace = (r0) => { let q = [r0, 0]; const l = [q], h = 5; for (let i = 0; i < 900; i++) { const k1 = B(...q), m = [q[0] + k1[0] * h / 2, q[1] + k1[1] * h / 2], k2 = B(...m); q = [q[0] + k2[0] * h, q[1] + k2[1] * h]; l.push(q); if (abs(q[0]) > 900 || abs(q[1]) > 900) break; if (i > 20 && abs(q[0]) > R && q[1] <= 0) { q[1] = 0; break; } } return l; };
-  const flux = [.16, .36, .55, .72, .88], lines = []; for (const s of [-1, 1]) for (const k of flux) lines.push(trace(s * R * k)); lines.push(trace(0));
+  // where the lines begin, at the left and at the right: chosen so that each goes out between two turns or past the last one, not through the copper. At the left the wire is half a turn lower
+  const lines = [-.16, -.38, -.61, -.84, .16, .36, .55, .72, .875, 0].map((k) => trace(R * k));
   const both = lines.map((l) => { const up = l, down = l.slice(1).map(([r, z]) => [r, -z]).reverse(); return [...down, ...up]; });   // the lower half is the upper one's mirror image
   // the wire, wound round it: its far halves, the lines inside, its near halves. Where the field goes up, the current goes to the right in front
   const wire = 7.6, z = (t) => -half - gap + t / (2 * PI) * gap, turnAt = (t) => { const [x, y] = put(R * cos(t), z(t)); return [x, y + 20 * sin(t)]; }, part = (from, to) => way(range(25, (i) => turnAt(mix(from, to, i / 24)))), tube = (d, fill) => p.d(d, { wide: 2 * wire }).d(d, { ink: fill, wide: 2 * wire - 3.2 });
@@ -274,7 +280,7 @@ function coil(p) {
   for (const l of lines) { const mark = (i) => { const [x, y] = put(...l[i]), [u, v] = put(...l[i + 1]); p.head([x, y], atan2(v - y, u - x), 13); }; const i = l.findIndex(([, z]) => z > half + 62), j = l.findIndex(([r, z], i) => i > 40 && z < 60 && abs(r) > R); if (i > 0) mark(i); if (j > 0) mark(min(j, l.length - 2)); }
   p.open('</g>');
   for (const [[x, y], s] of [[low, 1], [high, -1]]) tube(`M${r1(x)} ${r1(y)}q0 ${20 * s} -34 ${22 * s}h-560`, COPPER[0]);
-  for (let i = 1; i <= turns; i++) { tube(part(2 * i * PI, (2 * i + 1) * PI), COPPER[0]); if (i % 2) continue; const t = (2 * i + .5) * PI, [x, y] = turnAt(t - .1), [u, v] = turnAt(t - .3); p.head([x + 4, y], atan2(y - turnAt(t + .1)[1], x - turnAt(t + .1)[0]), 11); }
+  for (let i = 1; i <= turns; i++) { tube(part(2 * i * PI + .1, (2 * i + 1) * PI), COPPER[0]); if (i % 2) continue; const t = (2 * i + .5) * PI, [x, y] = turnAt(t - .1), [u, v] = turnAt(t - .3); p.head([x + 4, y], atan2(y - turnAt(t + .1)[1], x - turnAt(t + .1)[0]), 11); }
 }
 function pendulum(p, x, long) {   // seen at equal times from one side to the other: slow at the ends, fast in the middle
   const wide = rad(31), n = 10, at = (i) => { const a = wide * cos(PI * i / n); return [x + long * sin(a), 7 + long * cos(a)]; }, all = range(n + 1, at);
@@ -285,24 +291,24 @@ function pendulum(p, x, long) {   // seen at equal times from one side to the ot
 }
 function light(p, [x, y], { length = 304, high = 118, from = 0, to = 2.2 } = {}) {
   // The electric field upright, the magnetic one level, both strong and weak at the same places; where the electric one points up, the magnetic one points to the reader, and so the wave goes to the right
-  const k = [cos(rad(-20)), sin(rad(-20))], up = [0, -1], out = [-.56, .5], on = (s, v = 0, d = up) => [x + k[0] * s * length + d[0] * v * high, y + k[1] * s * length + d[1] * v * high], lobe = (i, d) => { const a = max(from, i / 2), b = min(to, (i + 1) / 2); return range(31, (j) => { const s = mix(a, b, j / 30); return on(s, sin(2 * PI * s), d); }); }, all = range(Math.ceil(to * 2)).filter((i) => i / 2 < to);
+  const k = [cos(rad(-20)), sin(rad(-20))], up = [0, -1], out = [.72, .353], on = (s, v = 0, d = up) => [x + k[0] * s * length + d[0] * v * high, y + k[1] * s * length + d[1] * v * high], lobe = (i, d) => { const a = max(from, i / 2), b = min(to, (i + 1) / 2); return range(31, (j) => { const s = mix(a, b, j / 30); return on(s, sin(2 * PI * s), d); }); }, all = range(Math.ceil(to * 2)).filter((i) => i / 2 < to);
   const draw = (i, d, fill) => { const l = lobe(i, d); p.shape([on(max(from, i / 2)), ...l, on(min(to, (i + 1) / 2))], { fill, ink: 'none' }); const s = range(9, (j) => i / 2 + (j + 1) / 20).filter((s) => s < to); p.lines(s.map((s) => [on(s), on(s, sin(2 * PI * s), d)]), { ink: LINE, wide: 1.2 }); for (const q of s) { const v = sin(2 * PI * q), [a, b] = [on(q), on(q, v, d)]; if (abs(v) > .5) p.head(b, atan2(b[1] - a[1], b[0] - a[0]), 9); } p.line(l, { wide: 2 }); };
   const near = (i) => i % 2 === 0; for (const i of all) if (!near(i)) draw(i, out, TINT.blue); for (const i of all) draw(i, up, TINT.coral); p.line([on(-.12), on(to + .16)], { wide: 1.8 }); for (const i of all) if (near(i)) draw(i, out, TINT.blue); p.head(on(to + .2), atan2(k[1], k[0]), 14);
 }
-const physics = { left: coil, right(p) { pendulum(p, 92, 222); light(p, [66, 700]); } };
+const physics = { left: coil, right(p) { pendulum(p, 92, 222); light(p, [66, 700], { to: 2 }); } };
 
 /* ---- For windows without margins: one piece in a strip under the subjects, 900 wide and 84 high, its middle in the middle ---- */
 const feet = {
   biology: (p) => membrane(p, curve([[-60, 46], [225, 40], [450, 46], [675, 52], [960, 46]]), { proteins: [{ s: 372, half: 28, kind: 'channel' }, { s: 610, half: 18, kind: 'violet' }, { s: 170, half: 20, kind: 'green' }, { s: 850, half: 20, kind: 'green' }], scale: .74 }),
   cs(p) {   // looking for 47 in the row: always the middle of what is left
-    const step = 30.5, x = (i) => 450 + (i - 11.5) * step, row = 40, hops = []; let lo = 0, hi = 19, was = null; for (let i; lo <= hi;) { i = (lo + hi) >> 1; if (was !== null) hops.push([was, i]); was = i; if (VALUES[i] === 47) break; if (VALUES[i] < 47) lo = i + 1; else hi = i - 1; }
+    const step = 30.5, x = (i) => 450 + (i - 9.5) * step, row = 40, hops = []; let lo = 0, hi = 19, was = null; for (let i; lo <= hi;) { i = (lo + hi) >> 1; if (was !== null) hops.push([was, i]); was = i; if (VALUES[i] === 47) break; if (VALUES[i] < 47) lo = i + 1; else hi = i - 1; }
     const strip = [[x(0) - step / 2, row], [x(19) + step / 2, row], [x(19) + step / 2, row + 32], [x(0) - step / 2, row + 32]]; p.solid(strip, 8, { steps: 2 }); VALUES.forEach((v, i) => { p.shape([[x(i) - step / 2, row], [x(i) + step / 2, row], [x(i) + step / 2, row + 32], [x(i) - step / 2, row + 32]], { fill: v === 47 ? TINT.yellow : hops.some((h) => h.includes(i)) ? TINT.blue : PAPER }); p.say(String(v), x(i), row + 16, 18); });
     for (const [a, b] of hops) { const w = abs(x(b) - x(a)) / 2, h = 9 + abs(b - a) * 4.6; p.line(round((x(a) + x(b)) / 2, row - 3, w, h, 0, PI, 2 * PI), { wide: 1.6 }); p.head([x(b), row - 1], PI / 2, 8); }
   },
   chemistry(p) {   // beta-carotene, which makes carrots orange: eleven double bonds, one after the other
-    const l = 25, w = l * cos(rad(30)), h = l / 2, n = 18, at = (i) => [450 + (i - (n - 1) / 2) * w, 42 + (i % 2 ? -h / 2 : h / 2)], bonds = [], two = [], mid = (a, b, s) => { const d = hypot(b[0] - a[0], b[1] - a[1]), q = [-(b[1] - a[1]) / d * 5 * s, (b[0] - a[0]) / d * 5 * s]; return [[mix(a[0], b[0], .12) + q[0], mix(a[1], b[1], .12) + q[1]], [mix(a[0], b[0], .88) + q[0], mix(a[1], b[1], .88) + q[1]]]; };
+    const l = 22.5, w = l * cos(rad(30)), h = l / 2, n = 18, at = (i) => [450 + (i - (n - 1) / 2) * w, 42 + (i % 2 ? -h / 2 : h / 2)], bonds = [], two = [], mid = (a, b, s) => { const d = hypot(b[0] - a[0], b[1] - a[1]), q = [-(b[1] - a[1]) / d * 5 * s, (b[0] - a[0]) / d * 5 * s]; return [[mix(a[0], b[0], .12) + q[0], mix(a[1], b[1], .12) + q[1]], [mix(a[0], b[0], .88) + q[0], mix(a[1], b[1], .88) + q[1]]]; };
     for (let i = 0; i < n - 1; i++) { bonds.push([at(i), at(i + 1)]); if (i % 2 === 0) two.push(mid(at(i), at(i + 1), 1)); } for (const i of [2, 6, 11, 15]) { const [x, y] = at(i); bonds.push([[x, y], [x, y + (i % 2 ? -l : l)]]); }
-    for (const s of [-1, 1]) { const turn = ([x, y]) => (s < 0 ? [x, y] : [900 - x, 84 - y]), c6 = [at(0)[0] - w, at(0)[1] - h], c = [c6[0] - w, c6[1] + h], v = [-30, 30, 90, 150, 210, 270].map((a) => [c[0] + l * cos(rad(a)), c[1] + l * sin(rad(a))]); bonds.push([turn(at(0)), turn(v[0])], ...v.map((q, i) => [turn(q), turn(v[(i + 1) % 6])])); two.push(mid(turn(v[0]), turn(v[5]), -1)); const me = (q, a) => bonds.push([turn(q), turn([q[0] + l * .9 * cos(rad(a)), q[1] + l * .9 * sin(rad(a))])]); me(v[1], 60); me(v[1], 0); me(v[5], 270); }
+    for (const s of [-1, 1]) { const turn = ([x, y]) => (s < 0 ? [x, y] : [900 - x, 84 - y]), c6 = [at(0)[0] - w, at(0)[1] - h], c = [c6[0] - w, c6[1] - h], v = [30, 90, 150, 210, 270, 330].map((a) => [c[0] + l * cos(rad(a)), c[1] + l * sin(rad(a))]); bonds.push([turn(at(0)), turn(v[0])], ...v.map((q, i) => [turn(q), turn(v[(i + 1) % 6])])); two.push(mid(turn(v[0]), turn(v[5]), -1)); const me = (q, a) => bonds.push([turn(q), turn([q[0] + l * .9 * cos(rad(a)), q[1] + l * .9 * sin(rad(a))])]); me(v[1], 60); me(v[1], 120); me(v[5], 330); }
     p.lines([...bonds, ...two], { wide: 2.4, cap: 'round' });
   },
   maths(p) { const y = (x) => 42 - 32 * sin((x - 450) / 224 * 2 * PI); p.shape([[0, 42], ...range(226, (i) => [i * 4, y(i * 4)]), [900, 42]], { fill: TINT.blue, ink: 'none' }).lines(range(95, (i) => [[2 + i * 224 / 24 + 1.33, 42], [2 + i * 224 / 24 + 1.33, y(2 + i * 224 / 24 + 1.33)]]), { ink: LINE, wide: 1.1 }).line([[0, 42], [900, 42]], { wide: 1.3 }).line(range(226, (i) => [i * 4, y(i * 4)]), { wide: 2.4 }); },

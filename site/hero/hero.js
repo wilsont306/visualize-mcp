@@ -6,8 +6,8 @@ const box = document.querySelector('.hero-card'), row = document.querySelector('
 const ask = (words) => { if (question.textContent === words) return; question.textContent = words; question.animate({ opacity: [0, 1] }, { duration: 320, easing: 'ease-out' }); };
 
 /* ---- What is drawn at the sides of the box (hero.css, “The margins”) goes with the chosen subject. Once there is time the others come too ---- */
-let drawn = false;
-const ahead = () => { if (drawn) return; drawn = true; for (const { dataset } of tabs) for (const part of matchMedia('(max-width: 1180px)').matches ? ['foot'] : ['left', 'right']) new Image().src = new URL(`margins/${dataset.subject}-${part}.svg`, import.meta.url); };
+const PARTS = { sides: ['left', 'right'], foot: ['foot'] }, kept = new Map();   // held on to, or the browser lets them go and has to ask again
+const ahead = () => { for (const part of PARTS[getComputedStyle(box.parentElement).getPropertyValue('--where').trim()] ?? []) for (const { dataset: { subject } } of tabs) { const file = `margins/${subject}-${part}.svg`; if (!kept.has(file)) { kept.set(file, new Image()); kept.get(file).src = new URL(file, import.meta.url); } } };
 
 /* ---- One frame for each subject, with its page, and in the open one the 3D at the right of the line. There is only ever one of those: it is made when its subject is asked for, and gone when another one is ---- */
 let chosen = 'biology', live = null, lost = false, seen = false, times = 0;   // `lost`: the 3D has not come; then the page of the book stays, and the button of its subject tries again
@@ -29,4 +29,5 @@ const fit = () => live?.resize(), sharpen = () => matchMedia(`(resolution: ${dev
 new ResizeObserver(fit).observe(box); sharpen();
 new IntersectionObserver((all) => { seen = all.at(-1).intersectionRatio > .3; run(); }, { threshold: [0, .3, .31] }).observe(box); document.addEventListener('visibilitychange', run);
 small.addEventListener('change', () => show(chosen, live?.at));   // on a small screen it is another picture; a story goes on in it where it was
+addEventListener('resize', () => { if (document.documentElement.dataset.ready) ahead(); });   // a wider window shows others
 row.classList.add('live'); show(chosen);
