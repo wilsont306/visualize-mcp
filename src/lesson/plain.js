@@ -307,8 +307,9 @@ function readThrough(lesson, brief = {}) {
     }
   }
   const keys = (...all) => new Set(all.flatMap((one) => one.words.map((w) => w.key)));
-  // The words of the topic, and of what the student's own material is about, are theirs already.
-  const topic = keys(...[lesson.topic, ...(brief.sources ?? []).filter(isOwn).map((s) => s.title)].flatMap(sentences));
+  // The words of the topic, of what the student's own material is about, and of what the research says they need to know
+  // first, are theirs already.
+  const topic = keys(...[lesson.topic, ...(brief.sources ?? []).filter(isOwn).map((s) => s.title), ...(brief.prerequisites ?? [])].flatMap(sentences));
   let researched;
   const inResearch = (key) => (researched ??= keys(read(JSON.stringify(RESEARCHED.map((k) => brief[k] ?? '')).replace(/\\[nrt]/g, ' '), known))).has(key);
   const lookUp = new Map(); // whether somebody may have to look a word up
@@ -352,21 +353,24 @@ function readThrough(lesson, brief = {}) {
 
 // The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
 // what they have done, so it is asked for only when MANY sentences are hard; a word that comes too early is no reason for
-// one either: the model can say what it is in the chat.
+// one either: the model can say what it is in the chat. again: the lesson is to be sent again (in: for another reason, so
+// these are mended in the same go; out: whether it is now).
 const MANY = 4;
-export function plainNotes(lesson, brief) {
+export function plainNotes(lesson, brief, { again = false } = {}) {
   const { found: hard, sought } = readThrough(lesson, brief);
-  if (!hard.length) return { lines: [], fine: sought && `no sentence was found ${sought}` };
+  if (!hard.length) return { lines: [], again, fine: sought && `no sentence was found ${sought}` };
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
   const lines = [
-    heavy >= MANY
+    again
+      ? "In the same go, say these as to a bright five-year-old, just as true and shorter, where you keep them. What can't be said more simply may stay:"
+      : heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
-      ? `The lesson is fine as it is: don't send it again for this. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`
-      : `The lesson is fine as it is: don't send it again for this. ${hard.length === 1 ? 'A word' : 'Some words'} may come before the student knows what ${hard.length === 1 ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
+      ? `The lesson is fine as it is: don't send it again. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`
+      : `The lesson is fine as it is: don't send it again. ${one ? 'A word' : 'Some words'} may come before the student knows what ${one ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),
   ];
-  return { lines, fine: null };
+  return { lines, again: again || heavy >= MANY, fine: null };
 }

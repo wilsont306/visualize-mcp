@@ -115,6 +115,24 @@ test('a concept’s plan asks what it is and how its parts relate, and for small
   assert.match(text, /topic is code \(a language, SQL, a library\).*small programs that run as they are, what each prints, and the errors beginners meet/);
 });
 
+test('a topic of programming: which kind it is, and that code belongs in its lesson', async () => {
+  const { tools } = await client.listTools();
+  const kinds = ['research_plan', 'save_research'].map((name) => tools.find((t) => t.name === name).inputSchema.properties.kind.description);
+  assert.match(kinds[0], /algorithm: a procedure a computer runs, such as quicksort; concept: anything else to understand, programming too \(recursion, a language\)/);
+  assert.equal(kinds[1], kinds[0], 'in the same words');
+  const { text } = await call('save_research', { ...without(BALI.research, 'references'), kind: 'concept', topic: 'Recursion in Python' });
+  assert.match(text, /^- code, when the topic is programming: a program whose output they predict, then one they change$/m);
+  // How a guess is marked stands at the task.
+  const teach = tools.find((t) => t.name === 'teach').inputSchema.properties.lesson.properties.blocks.items.oneOf;
+  assert.match(teach.find((b) => b.properties.type.const === 'code').properties.task.description, /predict: the student types what the code prints, a line for each line it prints, and the page marks it/);
+});
+
+test('the plan for a concept asks for the course’s own words, which the lesson then has', async () => {
+  assert.match(await plan('concept'), /the course's own word for each part, state and step \("proton gradient"\): a test asks for it/);
+  const { facts } = (await client.listTools()).tools.find((t) => t.name === 'save_research').inputSchema.properties;
+  assert.match(facts.description, /with the course's own word for each part, state and step/);
+});
+
 test('research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many', async () => {
   for (const kind of KINDS) {
     const short = await plan(kind, { minutes: 5 });
@@ -122,16 +140,16 @@ test('research_plan takes the minutes the student has: a small part for a few, a
     assert.match(short, /[Aa]bout 4 searches are enough/);
     assert.doesNotMatch(short, /6 to 10 searches/);
     const long = await plan(kind, { minutes: 20 });
-    assert.match(long, /They have 20 minutes: .*about ten minutes, then the next part/);
+    assert.match(long, /They have 20 minutes: make a lesson of 12 minutes at most, then the next part\./);
     assert.match(long, /[Aa]bout 6 to 10 searches are enough/);
-    // From 8 to 14 minutes a lesson fits as it is: the plan only passes the minutes on.
-    for (const minutes of [8, 14]) assert.equal((await plan(kind, { minutes })).replace(`\nGive save_research "minutes": ${minutes}.\n`, '\n'), await plan(kind), `${minutes} minutes`);
+    // From 8 to 16 minutes a lesson fits as it is: the plan only passes the minutes on.
+    for (const minutes of [8, 16]) assert.equal((await plan(kind, { minutes })).replace(`\nGive save_research "minutes": ${minutes}.\n`, '\n'), await plan(kind), `${minutes} minutes`);
   }
   // A lesson on their own material takes fifteen as it is.
   for (const minutes of [10, 15]) assert.doesNotMatch(await plan('concept', { minutes, material: 'notes' }), /They have/);
-  assert.match(await plan('concept', { minutes: 20, material: 'notes' }), /They have 20 minutes: make a lesson of about fifteen minutes, then the next part\./);
+  assert.match(await plan('concept', { minutes: 20, material: 'notes' }), /They have 20 minutes: make a lesson of 15 minutes at most, then the next part\./);
   assert.match(await plan('skill', { minutes: 7 }), /3 or 4 blocks/);
-  assert.match(await plan('skill', { minutes: 15 }), /about ten minutes, then the next part/);
+  assert.match(await plan('skill', { minutes: 17 }), /12 minutes at most, then the next part/);
   assert.match(await plan('skill', { minutes: 1 }), /They have 1 minute: /);
   for (const minutes of [0, 4.5, '5']) assert.equal((await call('research_plan', { topic: 'x', kind: 'skill', minutes })).refused, true, `${JSON.stringify(minutes)} is not a number of minutes`);
 });
@@ -288,6 +306,7 @@ test('the reply to save_research names each saved mistake on a line of its own, 
   const lines = text.split('\n');
   const from = lines.findIndex((l) => /Deal with each of these mistakes once/.test(l));
   assert.match(lines[from], /in a wrong option, a step's mistake line or a note/);
+  assert.match(lines[from], /The minutes go first: take the ones nearest the goal, and offer in the chat what you leave out:$/);
   const named = lines.slice(from + 1, from + 4);
   assert.equal(named[0], '- It does not matter which way the first small loop is twisted.');
   assert.equal(named[1], `- ${ROPE.misconceptions[1].text}`, 'a long one whole: what is true comes last');

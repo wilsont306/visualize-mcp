@@ -121,10 +121,10 @@ export function secondsOf(lesson, clips = []) {
 const SAID = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 120];
 export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1) ?? SAID.at(-1);
 
-// What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
-// the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
-export const TEN = 10;
-// One on the student's own material covers all of it, in its order: two halves would teach it worse than five more minutes.
+// The most minutes a lesson may take, as the page says them (minutesSaid): one number, which the plan, save_research and
+// teach's text ask for and teach holds a lesson to.
+export const USUAL = 12;
+// One on the student's own material covers all of it, in its order: two halves would teach it worse than three more minutes.
 export const OWN = 15;
 // One who says they have longer may have it, up to LONGEST: no one takes in more in one go.
 const LONGEST = 25;
@@ -132,33 +132,36 @@ const LONGEST = 25;
 export const SHORTEST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
-// How many minutes a lesson from this research may take (most), and what they are, in words (named).
-function room({ minutes, sources = [] }) {
-  const few = isFew(minutes);
-  const usual = sources.some((s) => !s.url) ? OWN : TEN; // what the student gave has no address
-  const most = few ? Math.max(minutes, SHORTEST) : Math.max(usual, Math.min(minutes ?? 0, LONGEST));
-  const named = most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`;
-  return { most, named };
+// Whether a lesson that takes so many seconds will do for this research (fits), and the most minutes one may take, in words.
+// Where the student said how long they have (minutes), a quarter more is near enough: a new round would cost them more
+// than it saves, so they are told.
+function room(seconds, { minutes, sources = [] }) {
+  const own = sources.some((s) => !s.url); // what the student gave has no address
+  const usual = own ? OWN : USUAL;
+  const said = minutesSaid(seconds);
+  if (minutes <= LONGEST) return { fits: seconds <= Math.max(minutes, SHORTEST) * 60 * 1.25 && (minutes > usual || said <= usual), most: `${minutes} they have` };
+  if (minutes) return { fits: said <= LONGEST, most: `${LONGEST} a lesson can hold` };
+  return { fits: said <= usual, most: `${usual} ${own ? 'one on their own material' : 'a lesson'} may take` };
 }
+
+// What teach tells the model about a lesson that takes too long: how long, and where the time goes, for it to cut. null for
+// one that fits.
 export function timeNote(lesson, brief = {}) {
   const { all, steps } = secondsOf(lesson, brief.references);
-  const { most, named } = room(brief);
-  if (all <= most * 60 * 1.25) return null; // about as long is near enough
+  const { fits, most } = room(all, brief);
+  if (fits) return null;
   const longest = lesson.blocks
     .filter(isStep)
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
-  return `It takes about ${minutesSaid(all)} min, more than the ${named}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+  return `It takes about ${minutesSaid(all)} min, more than the ${most}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
 }
 
 // What it says of one that fits: that it was checked, how long the page says it takes, and what its sentences were found to
-// be (fine, from plainNotes; null for nothing). About as long is near enough for the lesson, but the page shows the number:
-// a student who has less is told, and a model that was told less hears that it may stay.
-export function fitsNote(lesson, brief = {}, fine = null) {
-  const said = minutesSaid(secondsOf(lesson, brief.references).all);
-  const { most, named } = room(brief);
-  const more = said > brief.minutes ? ` That is more than the ${brief.minutes} they have: tell them in the chat.` : said - most > 2 ? ` That is about ${said - most} more than the ${named}, which is near enough.` : '';
-  return `Checked: the page says it takes about ${said} min${fine ? `, and ${fine}` : ''}.${more}`;
+// be (fine, from plainNotes; null for nothing). A student who said they have less is told.
+export function fitsNote(lesson, { minutes, references } = {}, fine = null) {
+  const said = minutesSaid(secondsOf(lesson, references).all);
+  return `Checked: the page says it takes about ${said} min${fine ? `, and ${fine}` : ''}.${said > minutes ? ` That is more than the ${minutes} they have: tell them in the chat.` : ''}`;
 }

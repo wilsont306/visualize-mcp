@@ -556,7 +556,10 @@ test('a drawing only a question shows is no step of a lesson, and still one of t
   const drawing = (k) => base('diagram', { id: `d${k}`, step: false });
   const lesson = lessonOf(...Array.from({ length: 8 }, (_, k) => base('note', { id: `n${k}` })), ...Array.from({ length: LIMITS.blocks - 7 }, (_, k) => drawing(k)));
   assert.equal(check(lesson)[0], `blocks: must have 1 to ${LIMITS.blocks} entries, not ${LIMITS.blocks + 1}`);
-  assert.match(teach.description, /in 4 to 8 blocks, .*\(a diagram with "step": false is not counted\)/);
+  assert.match(teach.description, /in 4 to 8 blocks \(a diagram with "step": false is not counted\)/);
+  // What such a drawing shows where it is used, said once: the page puts its text there, and no title.
+  assert.equal(kinds().find((b) => b.properties.type.const === 'diagram').properties.step.description, 'false: no step of its own. It shows, with its text under it and without its title, only where a question, step, stage or card names it');
+  assert.equal(teach.description.match(/"step": false/g).length, 1);
   assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
 });
 

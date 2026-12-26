@@ -102,7 +102,7 @@ test('when Commons cannot be reached, named photos are shown unchecked and searc
   const { lesson } = await example('balisong-y2k');
   const { media, problems, notes } = await findPhotos(withPhotos(lesson), { fetch: commons({ status: 429 }).fetch });
   assert.deepEqual(problems, []);
-  assert.match(notes.join(), /was too busy \(it answered 429\)/);
+  assert.match(notes.join(), /^Wikimedia Commons was too busy, so the named photos are shown unchecked/);
   assert.deepEqual(Object.keys(media), ['lesson']);
   assert.equal(media.lesson.src, filePath('Balisong closed.jpg'));
   assert.equal(media.lesson.unchecked, true);
@@ -136,7 +136,7 @@ test('teach sends the photos to the page with the lesson, and refuses a file tha
   assert.match(taught.content[0].text, /Photos from Wikimedia Commons: "Balisong closed\.jpg", "Balisong opening\.jpg" \(found for "balisong basic opening"\)/);
 
   const plain = await client.callTool({ name: 'teach', arguments: { research: id, lesson } });
-  assert.match(plain.content[0].text, /No photos\. A photo of the goal/, 'a lesson without photos is told they help');
+  assert.match(plain.content[0].text, /No photos\. Next time give the goal an "image"/, 'a lesson without photos is told they help');
 
   const missing = await client.callTool({ name: 'teach', arguments: { research: id, lesson: { ...lesson, image: { file: 'Nothing here.jpg', alt: 'x' } } } });
   assert.equal(missing.isError, true);
@@ -194,14 +194,15 @@ test('no question to Commons goes on past the time a call has, however many phot
     setTimeout(done, 300);
   }).then(() => stub.fetch(url, init));
   const began = Date.now();
-  const { media, problems, notes } = await findPhotos(long, { fetch: slow });
+  const said = [];
+  const { media, problems, notes } = await findPhotos(long, { fetch: slow, log: (message) => said.push(message) });
   const took = Date.now() - began;
   assert.ok(took < 1500 + 150, `${took} ms`);
   assert.deepEqual(problems, []);
   assert.equal(media.lesson.author, 'Jane & Co');
-  const left = notes.filter((n) => /the search on Wikimedia Commons failed \(.*\), so it is left out/.test(n));
+  const left = notes.filter((n) => /the search on Wikimedia Commons failed, so it is left out/.test(n));
   assert.ok(left.length > 3 && Object.keys(media).length + left.length === 9, 'and each photo it had no time for is noted');
-  assert.match(left.at(-1), /no time was left to ask/);
+  assert.match(said.at(-1), /no time was left to ask/, 'why is for the log');
 });
 
 test('a wait that would keep the student too long, or that Commons does not name, is not taken', async () => {
