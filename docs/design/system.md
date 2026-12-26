@@ -63,7 +63,8 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
 - `--ds-typed` is `--ds-code` in a box the student types in: 16px or more on touch, since an iPhone zooms in on a box with
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
-  height of its line.
+  height of its line. Up to 16 letters of it ("n == 0") stay on one line where they fit one, with what touches them;
+  longer code goes on to the next line as words do.
 - A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
   before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that

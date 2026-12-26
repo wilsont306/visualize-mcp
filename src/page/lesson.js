@@ -37,12 +37,14 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
+// or a short piece of code, kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
 // pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
 // text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
+const SHORT = 16; // letters of code that are read at a glance, "n == 0", so not in two pieces at the end of a line
+const BREAKS = /\S[\s/|?!}-]+\S/; // where a browser would break it
 function rich(text) {
   const frag = document.createDocumentFragment();
   // Code with lines of its own, in an option or in what is said of the answer: a block that keeps them, and folds long ones.
@@ -56,11 +58,12 @@ function rich(text) {
     frag.append(...formulas(words).flatMap((x) => (typeof x === 'string' ? held(x) : el('span', { className: 'formula' }, ...boxes(x)))));
     if (!code) continue;
     const [whole] = formulas(code, { code: true });
-    if (typeof whole === 'string') frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
+    const parts = typeof whole !== 'string' ? boxes(whole) : code.length <= SHORT && BREAKS.test(code) ? [code] : null;
+    if (!parts) frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
     else {
-      // What touches it is in its box: a full stop after a formula of two lines stands at the end of the second.
+      // A box, with what touches it: a full stop after a formula of two lines stands at the end of the second.
       const dir = FROM_RIGHT.test(String(text).replace(CODE, '')) ? 'rtl' : 'ltr';
-      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...boxes(whole)), after));
+      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...parts), after));
     }
   }
   return frag;

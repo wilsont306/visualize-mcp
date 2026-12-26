@@ -407,6 +407,32 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
   }
 });
 
+test('a short piece of code in a sentence is on one line, with the full stop after it; a longer one goes on to the next line', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const [SHORT, LONG] = [['n == 0', 'no more dolls', 'if n > 0:', 'a/b', 'x if x else None'], 'print("no more dolls are left")'];
+    const text = `In \`doll(0)\`, ${SHORT.map((code) => `it reads \`${code}\`, or \`${code}\`.`).join(' Now ')} The last line is \`${LONG}\`, and one step out it is \`${LONG}\` again.`;
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [{ type: 'note', id: 'codes', title: 'Code in a sentence', text, sources: [1] }] } } });
+    await opened(frame);
+    await jump(frame, 'codes');
+    let broken = 0;
+    for (const width of [760, 430, 412, 390, 375, 360, 345, 330, 320]) {
+      await setWidth(tab, frame, width);
+      const lines = await linesOf(now(frame).locator('.body'));
+      const said = `${width}px: ${JSON.stringify(lines)}`;
+      const count = (words) => lines.filter((line) => line.includes(words)).length;
+      for (const code of SHORT) assert.ok(count(`${code},`) >= 1 && count(`${code}.`) >= 1, `“${code}” is whole at ${said}`);
+      if (count(LONG) < 2) broken += 1;
+      assert.equal(await spillPast(now(frame).locator('.cell')), 0, `inside the card at ${width}px`);
+    }
+    assert.ok(broken > 2, `the long one fills the line and goes on: ${broken}`);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a bracket stays whole in the name of a step where that goes on to a second line, on the opening card, in Contents and in the recap; and the colon after a wrong answer stands at its end', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
