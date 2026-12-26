@@ -314,7 +314,7 @@ const UNLIKE = 12; // of two shapes of a size, one with its label in it and one 
 const ASKEW = 0.4; // each px a line runs aslant, or a label stands aside of its line
 const OUTSIDE = 60; // the name of a box with arrows, outside it
 const SHRUNK = 240; // a drawing that is shown smaller for the names in its boxes
-const SIDEWAYS = 200; // a drawing of boxes and arrows twice as wide as its column
+const SIDEWAYS = 300; // a drawing of boxes and arrows wider than its column, to scroll
 const HIGHER = 1; // each px the drawing is taller than a picture
 const SMALL = 1100; // the shapes at half the size they would have with no labels
 // How much looking a drawing gets: past so many times that a label's place was held against another label or a shape, the
@@ -738,7 +738,7 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
   // their boxes in the column.
   const by = WIDER.find((v) => fit(v * width) >= most);
   const wide = at(by * width);
-  return at(width, wide.cost + (by > SHOWN_SMALLER ? SIDEWAYS * by : SHRUNK)) ?? { ...wide, by, sideways: by > SHOWN_SMALLER };
+  return at(width, wide.cost + (by > SHOWN_SMALLER ? SIDEWAYS : SHRUNK)) ?? { ...wide, by, sideways: by > SHOWN_SMALLER };
 }
 const nameIn = (plan, n) => {
   const part = plan.parts.find((p) => p.id === n.on);
