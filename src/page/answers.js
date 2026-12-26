@@ -728,6 +728,21 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
   const as = Number((given * times).toFixed(Math.max(places(answer), said.includes('/') ? 0 : places(given) + (percent ? -2 : 2))));
   return percent ? `${said} is ${as} %.` : `${said} % is ${as}.`;
 }
+// Whether the last line of a worked solution says the answer, all of it, so that the page need not: "So it prints 3 6 12." does for
+// "3 6 12", and "120" does not for 12. A number has to be the last one there, which is what a sum comes to; and a word of three
+// letters or fewer the last word, since it may be in any sentence.
+export function saysAnswer(line, answer, unit = '') {
+  const [told, want] = [line, answer].map((s) => plain(s).replace(/`/g, '').trim());
+  if (/^-?\d+(?:\.\d+)?$/.test(want)) {
+    const words = told.split(/[\s()[\]=≈:$]+/).map((word) => word.replace(/[.,;!?]+$/, ''));
+    const last = words.filter((word) => /\d/.test(word) && word !== plain(unit)).at(-1);
+    return last !== undefined && !last.includes('/') && isNear(readNumber(last, { unit }), Number(want));
+  }
+  const items = rowOf(want)?.items;
+  const whole = items ? items.map(escaped).join('(?: ?(?:[,;→]|[-=]+>) ?| )') : escaped(want.replace(/[\s.]+$/, ''));
+  const after = /^\p{L}{1,3}$/u.test(want) ? /[^\p{L}\p{N}]*$/u : items ? /(?![\p{L}\p{N}_]|[.'-][\p{L}\p{N}]| ?[,;→]| \d)/u : /(?![\p{L}\p{N}_]|[.,'-][\p{L}\p{N}])/u;
+  return whole !== '' && new RegExp(`(?<![\\p{L}\\p{N}_.,-]|\\d[ ,;→]{1,2})${whole}${after.source}`, 'u').test(told);
+}
 // What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
 export function countsFrom(answer, tolerance) {
   const places = Math.max(...[answer, tolerance].map((n) => String(n).match(/\.(\d+)$/)?.[1].length ?? 0));

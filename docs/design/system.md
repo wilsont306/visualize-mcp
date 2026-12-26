@@ -512,7 +512,7 @@ Five kinds. One state set for all of them.
   the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones. "44" is 0.44 only where a chance,
   a share or the like is what the problem asks for, not a ratio or a number of days.
 - The answer is said alone, never with "±", which reads as a margin of error. After a near miss, what counts goes with it:
-  "Anything from 43.5 to 44.9 counts."
+  "Anything from 43.5 to 44.9 counts." Under a worked solution whose last line has it already it is not said again.
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
   place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes. In a drawing's names that row
   has a bulb, not a ✓, and the count ("2 of 3 right") leaves it out.

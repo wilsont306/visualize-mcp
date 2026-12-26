@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, hasOtherUnit, isRightNumber, holdsOne, countOnly, isAccepted, reasonFor, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
+import { readNumber, hasOtherUnit, isRightNumber, holdsOne, countOnly, isAccepted, reasonFor, sameText, straighten, samePrediction, otherForm, countsFrom, saysAnswer } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -225,6 +225,36 @@ test('a share typed in its other form counts, and the page says how it read it; 
 
 test('what still counts as a rounded answer is said from the least to the most, in as many decimals as the lesson has', () => {
   for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4']]) assert.equal(countsFrom(answer, tolerance), says);
+});
+
+test('the last line of a worked solution says the answer where it has all of it: a number as the last one there, a row in its order, a short word at the end', () => {
+  for (const [line, ...answer] of [
+    ['So the program prints 3 6 12 12 6 3.', '3 6 12 12 6 3'],
+    ['So the program prints `3, 6, 12, 12, 6, 3`.', '3 6 12 12 6 3'],
+    ['7 + 6 + 5 = 28.', 28, 'comparisons'],
+    ['One each: 4.', '4'],
+    ['44.2% of them.', 44.2, '%'],
+    ['That is 1,200 g.', 1200, 'g'],
+    ['The box holds 20 m^3.', 20, 'm^3'],
+    ['So it is −3.', -3],
+    ['It turns on the fulcrum, not on the handle.', 'Fulcrum'],
+    ['With `if n < 5: up(n + 1)` it ends.', '`if n < 5: up(n + 1)`'],
+    ['One is left.', 'One is left.'],
+    ['So the answer is no.', 'no'],
+  ]) assert.ok(saysAnswer(line, ...answer), `${line} says ${answer.join(' ')}`);
+  for (const [line, ...answer] of [
+    ['It prints 120.', 12],
+    ['It is 1.2.', 2],
+    ['It is −12.', 12],
+    ['It is 1/2.', 0.5],
+    ['Take 12, then count down from it to 3.', 12],
+    ['It prints 3 6 12 12 6 3.', '3 6 12'],
+    ['It prints 3 12 6.', '3 6 12'],
+    ['There is no force on it.', 'no'],
+    ['Two half turns.', 'turn'],
+    ['Take one away.', 'One'],
+    ['Read it off the question.', 2.5],
+  ]) assert.ok(!saysAnswer(line, ...answer), `${line} does not say ${answer.join(' ')}`);
 });
 
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {

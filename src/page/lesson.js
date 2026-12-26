@@ -27,7 +27,7 @@ import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
 import { formulas, MEASURE } from './formula.js';
-import { isAccepted, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { isAccepted, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, saysAnswer, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1633,6 +1633,7 @@ export function start() {
         const near = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         return { right, said, truth: answer, why, note, counts: near ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '' };
       },
+      says: (line) => saysAnswer(line, number ? q.answer : answer, q.unit),
       mark: typed.mark,
       reveal: () => {},
       reset: typed.reset,
@@ -1798,7 +1799,9 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('solution', 'Worked solution', workedSteps(), sentences(ended(`The answer is ${last.truth}`), last.counts), ...settled());
+      const end = solution.at(-1);
+      const said = v.says?.(end) ?? saysAnswer(end, last.truth);
+      c.tell('solution', 'Worked solution', workedSteps(), sentences(!said && ended(`The answer is ${last.truth}`), last.counts), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
