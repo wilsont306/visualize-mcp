@@ -204,6 +204,27 @@ test('Ask Claude to remind me sends the day, the hour, the time zone and the wor
   });
 });
 
+test('a message that may not have gone stands under its line to copy; the next message takes the box, and the line says what still holds', { timeout: 90000 }, async () => {
+  await on(toEnd(), async ({ frame, bridge, seen }) => {
+    const sending = bridge.onmessage;
+    bridge.onmessage = async () => ({ isError: true });
+    await press(frame);
+    await row(frame, 'claude').click();
+    await until(() => says(frame), (t) => t === 'If it didn’t reach the chat, you can copy it from here.', 'the line');
+    assert.match(await ways(frame).locator('#copy-text').inputValue(), /Europe\/Paris/, 'the words are right under it');
+    bridge.onmessage = sending;
+    await button(frame, 'Practise more').click();
+    await until(() => seen.messages.length, (n) => n === 1, 'the next message');
+    assert.equal(await says(frame), 'It may not have reached the chat.');
+    assert.equal(await ways(frame).locator('#tutor').count(), 0, 'the box is with the next message');
+    assert.equal(await frame.locator('#tutor').isVisible(), true);
+    // The list opened over that line takes it away, and the box of the other message stays where it is.
+    await press(frame);
+    assert.equal(await ways(frame).locator('.said').count(), 0);
+    assert.equal(await frame.locator('#tutor').isVisible(), true);
+  });
+});
+
 test('on the student’s own computer the words name it, and no link opens Claude, as only it has the research', { timeout: 90000 }, async () => {
   await on(toEnd({ own: true }), async ({ frame, seen }) => {
     await press(frame);

@@ -351,6 +351,13 @@ test('a lesson breaking the rules is refused with every problem listed', async (
   assert.match(r.text, /input/);
 });
 
+test('a lesson gets a ready-made picture by its name', async () => {
+  const { data } = await call('save_research', QUICK.research);
+  const { refused, text, data: taught } = await call('teach', { research: data.research, lesson: { topic: 'The heart', goal: 'Say how blood moves.', blocks: [{ type: 'scene', id: 'heart', title: 'The heart', picture: 'heart' }] } });
+  assert.equal(refused, false, text);
+  assert.equal(taught.lesson.blocks[0].picture.id, 'heart');
+});
+
 test('a Worker is given its pages’ addresses, and works none out at a request', async (t) => {
   const html = '<html data-modes="inline fullscreen">';
   const addresses = await pageAddresses(html);

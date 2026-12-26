@@ -7,7 +7,7 @@ import { openings, opensInto } from './open.js';
 import { flatWho } from './raster.js';
 import { bounds, inside } from './shape.js';
 import { scaled } from './view.js';
-import { and, isTable, late } from './words.js';
+import { STOCK, and, isTable, late } from './words.js';
 
 const L = LIMITS;
 
@@ -19,7 +19,7 @@ function sorted(parts) {
   const out = [];
   const put = (p, way) => {
     if (out.includes(p) || way.includes(p)) return;
-    for (const id of ['in', 'on', 'under', 'with'].flatMap((k) => list(p[k]))) for (const q of parts) if (q.id === bare(id)) put(q, [...way, p]);
+    for (const id of [...['in', 'on', 'under', 'with', 'along'].flatMap((k) => list(p[k])), ...list(p.row?.round)]) for (const q of parts) if (q.id === bare(id)) put(q, [...way, p]);
     out.push(p);
   };
   parts.forEach((p) => put(p, []));
@@ -42,10 +42,10 @@ function indoors(m) {
 }
 /**
  * Checked, and first put right where there is only one way to do it: a refusal would cost the author a try, only to tell him just that.
- * scene: the picture as it is then. did: what was done, in words for the author. The rest as from checkScene.
+ * scene: the picture as it is then. did: what was done, in words for the author. The rest as from checkScene, and how as it is there.
  */
-export function mended(given) {
-  if (!isTable(given) || ![given.parts, given.stages ?? []].every((l) => Array.isArray(l) && l.length <= 2 * L.parts && l.every(isTable))) return { scene: given, did: [], ...checkScene(given) };
+export function mended(given, how) {
+  if (!isTable(given) || ![given.parts, given.stages ?? []].every((l) => Array.isArray(l) && l.length <= 2 * (how?.stock ? STOCK : L).parts && l.every(isTable))) return { scene: given, did: [], ...checkScene(given, how) };
   const did = [];
   /** Its texts with the names themselves: only the guess has letters. */
   const spelled = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, text]) => [k, !keys.includes(k) || typeof text !== 'string' ? text : text.replace(/\{([^{}]*)\}/g, (all, id) => {
@@ -75,7 +75,7 @@ export function mended(given) {
     scene.parts = scene.parts.map((p) => (quiet.includes(p) ? plain(p) : p));
     did.push(`${named.length} parts have a name, and at most ${L.named[1]} can. No text speaks of ${and(quiet.map((p) => p.name))}, so ${quiet.length > 1 ? 'they have' : 'it has'} none now.`);
   }
-  let now = checkScene(scene);
+  let now = checkScene(scene, how);
   const inner = now.m ? indoors(now.m) : new Map();
   if (inner.size) {
     scene = { ...scene, parts: sorted(scene.parts.map((p) => (inner.has(p.id) ? { ...p, in: [inner.get(p.id)[0], ...list(p.in)] } : p))) };
@@ -83,14 +83,14 @@ export function mended(given) {
       const under = scene.parts.find((p) => p.id === id).under !== undefined;
       did.push(`${id} has its place in ${room}, so it was given in: "${room}" and ${under ? 'hangs there, not below' : 'stands there, not on top of'} ${thing}.`);
     }
-    now = checkScene(scene);
+    now = checkScene(scene, how);
   }
   for (let tries = 0; now.sunk?.size && tries < 4; tries++) {
     // The smaller one is in the larger one; if that doesn't do it, the other way round: a long tube ends in its small valve.
     const turned = new Map([...now.sunk].map(([id, how]) => (how.on ? [id, how] : [how.in, { ...how, in: id }])));
     const tried = (sunk) => {
       const next = { ...scene, parts: sorted(scene.parts.map((p) => (sunk.has(p.id) ? { ...p, in: [...list(p.in), sunk.get(p.id).in] } : p))) };
-      const then = checkScene(next);
+      const then = checkScene(next, how);
       return then.problems.length < now.problems.length && { sunk, next, then };
     };
     const done = tried(now.sunk) || tried(turned);
@@ -107,7 +107,7 @@ export function mended(given) {
   for (const p of scene.parts) if (p.cut !== undefined) whole.delete(p.id);
   if (whole.size) {
     const next = { ...scene, parts: scene.parts.map((p) => (whole.has(p.id) ? { ...p, cut: true } : p)) };
-    const then = checkScene(next);
+    const then = checkScene(next, how);
     if (then.problems.length <= now.problems.length && then.hides.size < now.hides.size) {
       for (const [k, { id, when }] of whole) did.push(`${k} is round, and whole it would hide ${id} in 3D${when}. So it has cut: true now. If it should stay whole, give ${id} more room.`);
       [scene, now] = [next, then];
@@ -118,7 +118,7 @@ export function mended(given) {
   const lost = new Map([...(now.tiny ?? [])].filter(([id]) => !told.includes(`{${id}}`)));
   for (const [way, done] of lost.size ? [[({ name, ...p }) => ({ ...p, small: name }), 'its name shows only from near'], [plain, 'its name was taken away']] : []) {
     const next = { ...scene, parts: scene.parts.map((p) => (lost.has(p.id) ? way(p) : p)) };
-    const then = checkScene(next);
+    const then = checkScene(next, how);
     if (then.problems.length >= now.problems.length) continue;
     for (const [id, { why, help }] of lost) did.push(`${id} ${why}, so ${done}. If the student needs it, ${help}`);
     [scene, now] = [next, then];
@@ -127,7 +127,7 @@ export function mended(given) {
   if (now.unseen?.size) {
     const { unseen } = now;
     scene = { ...scene, guess: inWords(scene.guess, (p) => unseen.has(p.id), "can't be seen on the page") };
-    now = checkScene(scene);
+    now = checkScene(scene, how);
   }
   return { ...now, scene, did: [...new Set(did)] };
 }
@@ -195,7 +195,8 @@ export function understood(m) {
     if (inked(g)) return g.shape === 'line' ? 'a dashed line' : 'an arrow';
     if (g.shape === 'fill') return `a liquid in ${g.home.id}, up to ${short(g.level ?? 1)} of its height`;
     if (g.way === 'stand' && g.shape === 'oval' && Math.abs(g.w - g.h) < 0.05 * g.w) return 'a ball';
-    return { coil: 'a spring', pipe: 'a round pipe', stand: `round, standing${own(g)}`, lie: `round, lying${own(g)}` }[g.way] ?? `straight, goes ${u(g.far)} back${slot(g)}`;
+    const sides = g.sides ? ` with ${g.sides} flat sides` : '';
+    return { coil: 'a spring', pipe: 'a round pipe', stand: `round${sides}, standing${own(g)}`, lie: `round${sides}, lying${own(g)}`, all: `round on every side, like a bag, ${u(g.far)} deep` }[g.way] ?? `straight, goes ${u(g.far)} back${slot(g)}`;
   };
   // Drawn on one side only, a ring round the middle of something (the iris of an eye) becomes a roller of its own.
   const own = (g) =>
@@ -213,10 +214,12 @@ export function understood(m) {
   const rests = (g, q, inner, outer) => q && ways.size && m.scene.parts.some((s) => s.empty && list(s.in).some((id) => bare(id) === q.id)) && (roomIn(q, g.home) ? `${inner} in ${roomIn(q, g.home).id}` : `${outer} ${q.id}`);
   return m.scene.parts.map((p) => {
     const g = first.get(p.id);
-    const bulges = !g.cut && !g.empty && ['stand', 'lie', 'pipe'].includes(g.way);
+    const bulges = !g.cut && !g.empty && ['stand', 'lie', 'all', 'pipe'].includes(g.way);
     const more = [
       g.empty && `a space in ${and(list(p.in))}`,
-      p.row && `${copies(p)} of them`,
+      p.row && `${copies(p)} of them${p.row.round ? ` in a circle round ${p.row.round}` : ''}`,
+      p.along && `along ${p.along}`,
+      p.back && 'behind the cut',
       ways.has(p.id) && (ways.get(p.id) ? `opens ${ways.get(p.id)}` : 'closed all round'),
       g.shape !== 'fill' && (g.cut ? 'cut open' : bulges && 'whole: it bulges out of the page'),
       floats(g) && `floats in ${g.home.id}`,

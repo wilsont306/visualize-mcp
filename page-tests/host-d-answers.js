@@ -1,7 +1,7 @@
 // A question and what it says back, measured against docs/design/system.md (section 4: Answer options, How sure, The
 // comment, Ask's list, The review card): every kind of question in every state a student meets, on a phone, in Claude's
 // side panel, in a chat and in full screen, in Claude's dark and light looks. What the numbers cannot say, the
-// pictures show: SHOTS=/tmp/shots saves a sheet of the states in each look and in greys, the missed question and
+// pictures show: SHOTS=<a folder> saves a sheet of the states in each look and in greys, the missed question and
 // Ask's list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -208,7 +208,7 @@ function drawn({ phone, least, k: scale = 1 }) {
     }
     // Where it says it comes back, that is the last thing it says.
     const said = [...comment.querySelectorAll(':scope > p')].map((p) => p.innerText.trim()).join(' ');
-    if (/It comes back at the end\.(?!$)/.test(said)) off.push(`${what} goes on after "It comes back at the end."`);
+    if (/comes back at the end\.(?!$)/.test(said)) off.push(`${what} goes on after "This … comes back at the end."`);
     return `${head.textContent} (${colour})`;
   });
   if ((card.innerText.match(/Not quite/g) ?? []).length > 1) off.push('"Not quite" is there twice');

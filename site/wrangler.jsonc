@@ -1,7 +1,9 @@
-// The website, served by Cloudflare as static files: npm run deploy:site
+// The website as a Worker, at one of its two addresses: npm run deploy:site (tools/deploy.mjs)
+// What goes up is the script that tools/pack.mjs makes of this folder, just as it is. The other address, on Cloudflare Pages, gets the same script and the same date.
 // (The MCP server itself is the Worker in ../wrangler.toml.)
 {
   "name": "visualize-mcp",
+  "main": "../site-packed/script/_worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "." }
+  "no_bundle": true
 }

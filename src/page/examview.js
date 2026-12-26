@@ -194,6 +194,7 @@ export function examSteps({ questions, topics }, kit) {
       { ok: 'right', miss: 'wrong', decide: 'unsure', unsure: 'unsure', open: 'open' }[state],
       t.counted[i] ? 'Counted as correct' : { ok: 'Correct', miss: 'Not quite', decide: 'Does yours mean the same?', unsure: 'Correct, but you weren’t sure', open: 'You left this one open' }[state],
       state !== 'miss' ? null : q.kind === 'order' ? `${t.answers[i].filter((item, k) => item === k).length} of ${q.items.length} in the right place.` : r.why,
+      r.note, // how a share in its other form was read
       answer,
       r.may ? mine : null, // right under what it is to be held against
       r.because ? c.reason(r.because, { lead: 'Why:' }) : null,
@@ -315,6 +316,8 @@ export function examSteps({ questions, topics }, kit) {
     questions.forEach((q, i) => {
       kit.build(cards[i]);
       const r = cards[i].v.grade();
+      // Here the answer says how near is near enough, for every number: a test has no second try that it would help.
+      if (q.kind === 'number' && q.tolerance) r.truth += ` (± ${q.tolerance})`;
       results[i] = { ...(given(i) ? r : { said: null, truth: r.truth, why: '', right: false }), because: q.because ?? null };
       t.counted[i] &&= !results[i].right && Boolean(results[i].near);
     });

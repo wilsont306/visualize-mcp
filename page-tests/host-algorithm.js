@@ -179,7 +179,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     await field.fill(wrong.join(', '));
     await press(frame);
     const band = card(frame).locator('.band');
-    assert.match(await band.textContent(), /^Not quite.* It comes back at the end\.$/, 'what is right about it, and that it is asked again');
+    assert.match(await band.textContent(), /^Not quite.* This problem comes back at the end\.$/, 'what is right about it, and that it is asked again');
     assert.ok(!(await band.textContent()).includes(answer.join(', ')), 'the answer is not shown after one miss');
     assert.equal(await label(frame), 'Try again');
     assert.equal(await practice.locator('.typed.wrong .disc.wrong').count(), 1, 'its mark is at the end of the answer box');
@@ -240,8 +240,8 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.equal((await recapOf(frame)).tally, '1 put right in the review 3 not tried');
-    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 put right in review/);
+    assert.equal((await recapOf(frame)).tally, '1 answered right in the review 3 not tried');
+    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 right in review/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

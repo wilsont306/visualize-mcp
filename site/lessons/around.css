@@ -1,0 +1,28 @@
+/* What stands around a lesson on this site: its type, which a chat gives it too, and the bar over it when it is open on a page of its own. */
+@font-face { font-family: Figtree; src: url(../fonts/figtree-latin-wght-normal.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+:root { --font-sans: Figtree, system-ui, 'Segoe UI', Roboto, sans-serif; }
+
+.around { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 28px; padding: 8px 20px; border-bottom: 1px solid #1d2433; background: #fcfdff; color: #565b66; font: 420 15px/1.45 var(--font-sans); }
+.around p { flex: 1; max-width: none; margin: 0; }
+.around a { display: flex; align-items: center; height: 44px; color: #1d2433; text-decoration: none; }
+.around :focus-visible { outline: 2px solid #2b4a8b; outline-offset: 3px; }
+.around-home { gap: 9px; font-size: 20px; font-weight: 620; letter-spacing: -.01em; }
+.around-home svg { width: 23px; height: 23px; fill: none; stroke: #2b4a8b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.around .around-get { padding: 0 16px; border-radius: 8px; background: #1d2433; color: #fff; font-weight: 560; }
+.around .around-get:hover { background: #2c3548; }
+/* What the page says where no script runs, or one did not come; otherwise the lesson (around.js). */
+.around-off { margin: 40px 20px; font: 420 17px/1.5 var(--font-sans); }
+.around-off a { margin-left: 10px; white-space: nowrap; }
+:root:not(.scripted) .nb, .scripted .around-off { display: none; }
+@media (max-width: 640px) {
+  .around { padding: 8px 14px 10px; }
+  .around p { order: 1; flex: none; width: 100%; }
+  .around-home { margin-right: auto; }
+}
+
+/* In the frame on the home page there is no bar, and the page is only as high as its step (show.js gives the frame that height). */
+.framed .around { display: none; }
+.framed .nb[data-outline]:not(.hugged) { min-height: 0; }
+
+/* What only a chat can answer is not in a lesson on show (tools/lessons.mjs gives it this name). */
+.for-chat { display: none !important; }

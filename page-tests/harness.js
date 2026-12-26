@@ -36,7 +36,7 @@ export const HOST = 'https://host.test/';
 // A 1×1 PNG, to answer image requests with.
 export const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', 'base64');
 export const FRAME = 'https://sandbox.test/lesson.html';
-// SHOTS=/tmp/shots npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
+// SHOTS=<a folder of your own> npm run test:host also saves screenshots of what some tests see there, at twice the pixels.
 export const SHOTS = process.env.SHOTS;
 
 // The host page: one sandboxed frame, this wide. What the frame posts goes to Node; Node's messages go in with

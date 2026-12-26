@@ -184,7 +184,8 @@ function pause(res) {
   return res.status === 429 || res.status === 503 ? Math.max(ms, 0) : NaN;
 }
 // What went wrong with Commons, in words: one that answers that it has too much to do was reached.
-export const trouble = (err) => `${err.busy || err.status === 429 || err.status === 503 ? 'was too busy' : 'could not be reached'} (${err.message})`;
+export const isBusy = (err) => Boolean(err.busy) || err.status === 429 || err.status === 503;
+export const trouble = (err) => `${isBusy(err) ? 'was too busy' : 'could not be reached'} (${err.message})`;
 async function ask(params, by) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
@@ -298,7 +299,7 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
 // Photos to choose from, for up to three searches, or for up to six exact file names. Returns { photos, notes }: each
 // photo is { file, says, width, height, moves, author, license, searched, picture, without }, where moves is true for a
 // GIF, searched is the words that found it, picture is its small copy, and without says why there is none; notes say
-// which names and which searches gave nothing. Throws when Commons could not be reached at all.
+// which names and which searches gave nothing, and busy is true when Commons had too much to do for one. Throws when Commons could not be reached at all.
 // store: where what was looked up is kept (keep, below).
 export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
   const by = asker(fetchImpl);
@@ -362,7 +363,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
     photo.picture = null;
     photo.without = 'it is too big to send with the others; give its name in "files" to see it on its own';
   }
-  return { photos, notes };
+  return { photos, notes, busy: Boolean(failed) && isBusy(failed) };
 }
 
 // ---- When the lesson is taught -----------------------------------------------------------------------------------------

@@ -98,11 +98,13 @@ function ordered(pieces) {
   }
   return out;
 }
-/** Whose part is in each dot of the cut (0: nobody's). A space opens only what it is in, and a liquid takes only what is open: no solid part is ever lost under them, and outside its walls a space is nothing. */
-export function flatWho(pieces, v, out = new Uint8Array(v.W * v.H)) {
-  for (const i of order(pieces)) {
+/** Whose part is in each dot of the page (0: nobody's): of the cut, and before that what lies behind it and shows beside it; cut: of the cut alone. A space opens only what it is in, and a liquid takes only what is open: no solid part is ever lost under them, and outside its walls a space is nothing. */
+export function flatWho(pieces, v, out = new Uint8Array(v.W * v.H), cut = false) {
+  const deep = (g) => (g.path?.rear ? g.path : g).back; // what goes along a line is on it all the way, however it bends
+  const first = cut ? [] : pieces.flatMap((g, i) => (g.rear ? [i] : [])).sort((a, b) => deep(pieces[b]) - deep(pieces[a]));
+  for (const i of [...first, ...order(pieces).filter((i) => !pieces[i].back)]) {
     const g = pieces[i];
-    if (!present(g) || g.back || inked(g)) continue;
+    if (!present(g) || inked(g)) continue;
     const soft = g.empty || g.shape === 'fill';
     const free = soft && Uint8Array.from([!g.empty, ...pieces.map((q) => q.empty || (g.empty ? isIn(g, q) : q.shape === 'fill'))]);
     for (const l of g.loops)

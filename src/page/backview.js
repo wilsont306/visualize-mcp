@@ -35,7 +35,7 @@ const WAYS = {
  * c: the card. kit: the page's own parts, and host(); takesText(capability); given(), what comeback.js makes the words from,
  * or null where there is nothing to come back for, or no way; days(), after how many; changed(), as the card's foot has to be
  * drawn again; show(part), to bring it into view, and sent(part), once a message went; held(list, open), whether this list is
- * the open one; and box(), the page's box for what became of a message (post), with free(node), before it goes with its node.
+ * the open one; and box(), the page's box for what became of a message (post), with free(node), before a part it stands in goes.
  * Gives offers(): whether there is a way here and none went through or is on its way to the chat; label() and press() for the
  * button that offers them; isOpen(), first() and close() for the list; and sync(), before the foot is drawn, as what was
  * missed may have changed.
@@ -170,7 +170,7 @@ export function waysBack(c, kit) {
     then();
     redraw(); // the foot changes at once, and back if it did not go
     c.refocus();
-    const ok = await post([{ type: 'text', text: askClaude(words, one.when) }], mine, { dropped: () => node.isConnected && !node.contains(mine) });
+    const ok = await post([{ type: 'text', text: askClaude(words, one.when) }], mine, { dropped: () => node.isConnected && !node.contains(mine), bare: 'It may not have reached the chat.' });
     one.state = ok ? 'done' : ok === null ? 'idle' : 'failed';
     if (ok) {
       if (!mine.isConnected) mine.textContent = 'Check the chat: send it there if Claude asks.'; // post wrote it on the page they are on

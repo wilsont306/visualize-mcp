@@ -107,6 +107,35 @@ test('several things of theirs go by their own names, each page once, together o
   });
 });
 
+test('the list of sources says once, in the student’s words, of which web pages only a search extract was read', { timeout: 120000 }, async () => {
+  const { args, result } = results['photosynthesis-notes'];
+  const { brief, lesson } = result.structuredContent;
+  const SAYS = (what) => `Written by the AI from these sources.${what && ` Of ${what} it read only the parts that a search shows.`} Ask if something looks wrong.`;
+  const own = brief.sources.filter((s) => !s.url);
+  const web = (id, extract) => ({ id, title: `Page ${id}`, url: `https://example.org/${id}`, type: 'article', note: 'What it says.', ...(extract === undefined ? {} : { extract }) });
+  const pages = (extracts, last = 0) => [...own, ...Array.from({ length: last || Math.max(...extracts) }, (_, k) => web(k + 5, extracts.includes(k + 5) || undefined))];
+  for (const [name, sources, what] of [
+    ['as the example has them', brief.sources, 'the web pages'],
+    ['none', pages([], 3), ''],
+    ['one, and one that says it is none', [...own, web(5, false), web(6, true)], 'source 6'],
+    ['some', pages([5, 6, 7, 9, 10], 8), 'sources 5 to 7, 9 and 10'],
+    // What a ready-made picture was checked against joins the list with no word on how it was read.
+    ['all that the lesson was made from', [...pages([5, 6, 7, 8], 4), { ...web(9), note: 'The 3D picture was checked against it.' }], 'sources 5 to 8'],
+  ]) {
+    const [note] = lesson.blocks;
+    results.extracts = { args, result: { ...result, structuredContent: { ...result.structuredContent, brief: { ...brief, sources }, lesson: { ...lesson, blocks: [note, { ...note, id: 'second' }] } } } };
+    await lessonIn([390, 'light'], 'extracts', async ({ frame }) => {
+      await press(frame);
+      await goTo(frame, 'recap');
+      const list = now(frame).locator('.srcs');
+      await list.locator('summary').click();
+      assert.equal(await list.locator('.small-note').textContent(), SAYS(what), name);
+      assert.equal((await list.innerText()).match(/only the parts/g)?.length ?? 0, what ? 1 : 0, name);
+      assert.doesNotMatch(await list.innerText(), /extract/, name);
+    });
+  }
+});
+
 test('practice from the same research says it too', { timeout: 60000 }, async () => {
   const args = {
     research: results['photosynthesis-notes'].args.research,

@@ -6,7 +6,7 @@
 // anything. Misses come back in the review, as a new case where the lesson gives one (`again`).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, toStep, client, toQuestions, onward, went, steady, checkAs, recapOf } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, at, toStep, client, toQuestions, onward, went, steady, checkAs, recapOf, nextLine } from './harness.js';
 
 useHost();
 
@@ -73,7 +73,7 @@ test('walking on by the steps down the side and answering nothing leaves every c
       // The checks are listed as not tried yet, the first three with a way back to each.
       const checks = lesson.blocks.map((b, k) => [b, k + 1]).filter(([b]) => ACTS.has(b.type));
       const first = checks.slice(0, 3).map(([b, n]) => `${n}. ${b.title}`);
-      assert.deepEqual(lists, { 'Not tried yet': checks.length > 3 ? [...first, `and ${checks.length - 3} more`] : first });
+      assert.deepEqual(lists, { 'Not done yet': checks.length > 3 ? [...first, `and ${checks.length - 3} more`] : first });
       assert.deepEqual(await now(frame).locator('.look-again .btn-row').evaluateAll((rows) => rows.map((r) => r.title)), checks.slice(0, 3).map(([, n]) => `Go to step ${n}`));
       // What was left can still be answered: the primary goes to the first check with a question open.
       assert.equal(await label(frame), `Answer the ${items(lesson)} you left`);
@@ -209,7 +209,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
       tally: '1 correct 1 not quite 2 not tried',
       lists: {
         'Go over these': [`${name(quiz.id)} | You said “${q.options[wrong]}”. | Not quite`],
-        'Not tried yet': [name(lesson.blocks[1].id), `${name(practice.id)} | 1 of 2 tried · 1 right first time`, name(lesson.blocks[0].id), 'and 1 more'],
+        'Not done yet': [name(lesson.blocks[1].id), `${name(practice.id)} | 1 of 2 tried · 1 right first time`, name(lesson.blocks[0].id), 'and 1 more'],
       },
       main: 'Review the 1',
     });
@@ -276,7 +276,7 @@ test('a lesson with nothing to answer has no count of answers in its recap', { t
   }
 });
 
-test('a missed question with a new case (again) gets that case in the review; without one the same question comes back; either way it is put right in review', { timeout: 90000 }, async () => {
+test('a missed question with a new case (again) gets that case in the review; without one the same question comes back; either way it is right in review', { timeout: 90000 }, async () => {
   const lesson = structuredClone(lessonOf('quicksort'));
   const quiz = lesson.blocks.find((b) => b.type === 'quiz');
   const q = quiz.questions[0];
@@ -331,14 +331,72 @@ test('a missed question with a new case (again) gets that case in the review; wi
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
 
-    // A new case answered right and the same question again both count as put right in the review.
+    // A new case answered right and the same question again both count as answered right in the review.
     assert.equal(await at(frame), 'step-recap');
-    assert.equal((await recapOf(frame)).tally, '3 put right in the review 1 not tried');
-    assert.match(await went(frame, 'step-practice'), /2 put right in review/);
-    // Put right in the review, the steps are amber: not wrong any more, not right first time either.
+    assert.equal((await recapOf(frame)).tally, '3 answered right in the review 1 not tried');
+    assert.match(await went(frame, 'step-practice'), /2 right in review/);
+    // Nothing is open there any more: the steps are marked right, and their words say when.
     const marks = (await bar(frame)).map((c) => c.mark);
-    assert.deepEqual([marks[3], marks[5]], ['unsure', 'unsure'], 'the quiz and the practice');
+    assert.deepEqual([marks[3], marks[5]], ['right', 'right'], 'the quiz and the practice');
+    for (const n of [3, 5]) assert.match(await chip(frame, n).getAttribute('aria-label'), /, right in review$/);
     await until(() => seen.context, (c) => c.some((t) => /"variant":true/.test(t)), 'the new case in the context');
+    assert.deepEqual(errors(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a review card says what happened last time, on every round, and has a question’s number only where its step has several', { timeout: 90000 }, async () => {
+  const lesson = structuredClone(lessonOf('quicksort'));
+  const quiz = lesson.blocks.find((b) => b.type === 'quiz');
+  const practice = lesson.blocks.find((b) => b.type === 'practice');
+  lesson.blocks = [practice, quiz];
+  for (const p of practice.problems) delete p.again;
+  const [{ again, options, answer }] = quiz.questions;
+  const wrong = again.options.find((_, i) => i !== again.answer);
+  const { tab, frame, seen } = await show('quicksort', lesson);
+  try {
+    const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    const was = () => now(frame).locator('.was').textContent();
+    const pick = async (text) => {
+      await now(frame).locator('.opt', { hasText: text }).first().click();
+      await checkAs(frame, 'Think so');
+    };
+    await press(frame);
+    for (const _ of practice.problems) await skip();
+    // Guessed right, so it comes back, on its new case.
+    await now(frame).locator('.opt', { hasText: options[answer] }).click();
+    await checkAs(frame, 'Not sure');
+    await skip();
+    await press(frame);
+    for (const [i, p] of practice.problems.entries()) {
+      assert.equal(await was(), 'You skipped this. Try it now.');
+      await now(frame).locator('.answer').fill(String(p.answer ?? p.accept[0]));
+      await press(frame);
+      assert.equal(await nextLine(frame), i ? `Next ${quiz.title}` : `Next ${practice.title} (problem 2)`, 'the next one’s name');
+      await press(frame);
+    }
+    assert.equal(await was(), 'You guessed this one right. Try it on a new case.');
+    await pick(wrong);
+    await press(frame); // Try again
+    await now(frame).locator('.opt', { hasText: wrong }).first().click();
+    await press(frame); // the answer is shown
+    await press(frame);
+    assert.equal(await at(frame), 'step-recap');
+    assert.equal((await recapOf(frame)).tally, '1 not quite 2 answered right in the review');
+    // Gone over once more, it is that same case: not a new one, nor guessed right last time.
+    const once = async () => {
+      await now(frame).locator('.look-again button', { hasText: quiz.title }).click();
+      assert.equal(await now(frame).locator('.q').textContent(), again.q);
+      return was();
+    };
+    assert.equal(await once(), `You said “${wrong}”. Try it again.`);
+    await skip();
+    assert.equal(await at(frame), 'step-recap');
+    assert.equal(await once(), 'You skipped this in the review. Try it now.');
+    await pick(again.options[again.answer]);
+    await press(frame);
+    assert.equal((await recapOf(frame)).tally, '1 correct 2 answered right in the review', 'a guess that was right both times');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -384,10 +442,10 @@ test('in the whole lesson view, an answer updates the marks and the recap at onc
     await review.locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await checkAs(frame, 'Think so', review);
     assert.match(await review.locator('.band').textContent(), /^Correct/);
-    // Put right in the review (on its new case): the recap and the quiz's mark follow.
+    // Right in the review (on its new case): the recap and the quiz's mark follow.
     const after = await recapOf(frame);
-    assert.equal(after.tally, '1 put right in the review 3 not tried');
-    assert.equal((await bar(frame))[3].mark, 'unsure');
+    assert.equal(after.tally, '1 answered right in the review 3 not tried');
+    assert.equal((await bar(frame))[3].mark, 'right');
     assert.equal(after.main, 'Answer the 3 you left', 'the two problems and the algorithm practice');
     assert.deepEqual(errors(seen), []);
   } finally {

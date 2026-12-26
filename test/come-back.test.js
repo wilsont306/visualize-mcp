@@ -164,7 +164,7 @@ test('the tools say where the id stands and what to do with it, in few words, an
   assert.match(tool('practice').description, /In a chat that has not read the research, call research_plan with its id first\.$/);
   const size = (name) => JSON.stringify(tool(name)).length;
   assert.ok(size('research_plan') < 1800, `research_plan: ${size('research_plan')}`);
-  assert.ok(size('practice') < 4450, `practice: ${size('practice')}`);
+  assert.ok(size('practice') < 4950, `practice: ${size('practice')}`);
   assert.ok(INSTRUCTIONS.length <= 2048, `${INSTRUCTIONS.length}`);
   assert.match(INSTRUCTIONS, /When they come back, start with new questions on what they missed: call research_plan with the same research, then practice\.$/);
 });

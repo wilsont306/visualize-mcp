@@ -1,22 +1,24 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
-// docs/examples/scenes: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
-// cone, whose last step does. SHOTS=/tmp/shots saves what a student sees of them.
+// src/pictures: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
+// cone, whose last step does. SHOTS=<a folder of your own> saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { useHost, load, openHost, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
+import { useHost, load, openHost, results, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
 import { letters } from '../src/scene/names.js';
+import { asSentence } from '../src/scene/sentence.js';
 import { LOOKS } from '../src/scene/look.js';
 
 useHost(['quicksort']);
 
-// All that are in docs/examples/scenes, for what has to fit into a window.
+// Six of them, for what has to fit into a window.
 const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
+const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8')); // the most names, so the most work
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
-const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, await load(`scenes/${name}`)])));
+const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))])));
 const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 
@@ -76,7 +78,7 @@ function onCard() {
       const [key, ...rest] = [...row.children].filter((part) => !part.matches('input'));
       return `${key.firstElementChild ? sign(key.firstElementChild) : read(key)}: ${rest.map(read).filter(Boolean).join(' ')}`;
     }),
-    caption: read(cell.querySelector('.q ~ .caption')),
+    caption: read(cell.querySelector('.scene ~ .caption, .foot > .caption')),
     letters: all('.letter', scene).map((letter) => letter.textContent).sort().join(''),
     names: all('.scene-name', scene).map(read).sort(),
     lit: all('[data-lit="true"] .letter, .scene-name[data-lit="true"]', scene).map((name) => name.textContent.replace('\n', ' ')).sort(),
@@ -97,8 +99,9 @@ async function at(frame, stage) {
   return look(frame);
 }
 
-// What a picture's texts and names are on the card, before the answer (lettered) and after it (named), and in the chat
-// (plain); and which parts are there at a stage, by letter, by name and as the list under a narrow picture has them.
+// What a picture's texts and names are on the card, before the answer (lettered) and after it (named; bare without the
+// letters), and in the chat and the lists, as a sentence has them (plain); and which parts are there at a stage, by
+// letter, by name and as the list under a narrow picture has them.
 function wordsOf(name) {
   const picture = PICTURES[name];
   const m = model(picture);
@@ -109,7 +112,8 @@ function wordsOf(name) {
   return {
     lettered: (text) => put(text, (letter) => `(${letter})`),
     named: (text) => put(text, (letter, part) => `(${letter}) ${part}`),
-    plain: (text) => put(text, (_, part) => part),
+    bare: (text) => put(text, (_, part) => part),
+    plain: (text) => asSentence(text, names),
     letters: (stage) => there(stage).map(([, letter]) => letter).sort().join(''),
     names: (stage) => there(stage).map(([id]) => names.get(id)).sort(),
     list: (stage) => there(stage).map(([id, letter]) => `(${letter}) ${names.get(id)}`),
@@ -199,7 +203,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     const state = await at(frame, stage);
     is(state, { question: words.named(guess.q), answers: given, caption: pressable, ...parts(stage), side: '3D', told: [then, more].filter(Boolean).join(' '), said: [], buttons: [stages[stage].do], off: '' }, `step ${stage}, before the proof`);
     assert.deepEqual(await marks(frame), before, 'nothing on the page is marked yet');
-    assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
+    assert.ok(!(await now(frame).textContent()).includes(words.bare(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
     await new Promise((done) => setTimeout(done, 450)); // a press of its own, not the second of two
@@ -214,7 +218,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   const proved = await at(frame, proof);
   const on = review || proof === stages.length ? 'Continue' : stages[proof].do;
   const why = words.named(guess.because);
-  const back = review || way === 'right' ? '' : ' It comes back at the end.';
+  const back = review || way === 'right' ? '' : ' This question comes back at the end.';
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
   is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), side: '3D', told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
@@ -286,7 +290,7 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
         await nameOf(frame, part.id).click();
         assert.equal((await rests(frame, true)).near, slipOf(name, part.id));
         await press(frame);
-        assert.match(await went(frame, `step-${name}`), / · 1 put right in review$/);
+        assert.match(await went(frame, `step-${name}`), / · 1 right in review$/);
       }
     });
     if (SHOTS) await saveSheet(width < 600 ? `scene-phone-${theme}` : `scene-${theme}`, [...shots.values()], width < 600 ? width : 560);
@@ -429,15 +433,16 @@ for (const slow of [1, 4]) {
   });
 }
 
+// In the page: that all of these are in view, over the foot, or what of them is not.
+const hidden = (frame, parts) =>
+  now(frame).locator('.cell').evaluate((cell, parts) => {
+    const foot = cell.querySelector(':scope > .acts').getBoundingClientRect().top;
+    return [...cell.querySelectorAll(parts)].filter((part) => part.checkVisibility()).map((part) => [part.className, part.getBoundingClientRect()]).filter(([, { top, bottom }]) => top < 0 || bottom > foot).map(([name, { top, bottom }]) => `${name}, ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(foot)}`);
+  }, parts);
+
 for (const [width, high] of [[1280, 700], [620, 700]]) {
   test(`in a low window every answer can be seen with the question, and what each step did with the picture: ${width} by ${high}`, { timeout: 120000 }, async () => {
     await lessonIn({ width, high, full: true, blocks: EVERY.map((name) => block(name)) }, async ({ tab, frame, setContext }) => {
-      // In the page: that all of these are in view, over the foot, or what of them is not.
-      const hidden = (parts) =>
-        now(frame).locator('.cell').evaluate((cell, parts) => {
-          const foot = cell.querySelector(':scope > .acts').getBoundingClientRect().top;
-          return [...cell.querySelectorAll(parts)].filter((part) => part.checkVisibility()).map((part) => [part.className, part.getBoundingClientRect()]).filter(([, { top, bottom }]) => top < 0 || bottom > foot).map(([name, { top, bottom }]) => `${name}, ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(foot)}`);
-        }, parts);
       const sheet = [];
       const keep = async (name, state) => SHOTS && ['lock', 'geyser'].includes(name) && sheet.push([{ name: `${name}, ${state}`, png: await tab.screenshot() }]);
       for (const name of EVERY) {
@@ -446,7 +451,7 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
         const asked = await at(frame, 0);
         await steady(frame);
         assert.equal(asked.answers.length, guess.options.length);
-        assert.deepEqual(await hidden('.q, .scene, .opt'), [], `${name}: the question, the picture and every answer`);
+        assert.deepEqual(await hidden(frame, '.q, .scene, .opt'), [], `${name}: the question, the picture and every answer`);
         await keep(name, 'question');
         await now(frame).locator('.opt').last().click();
         const [sure, go] = await Promise.all([now(frame).locator('.sure'), primary(frame)].map((part) => part.boundingBox()));
@@ -457,7 +462,7 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
           await press(frame);
           assert.ok((await at(frame, stage)).told, `${name}, step ${stage} says what it did`);
           await steady(frame);
-          assert.deepEqual(await hidden('.scene, .scene-told'), [], `${name}, step ${stage}: the picture and what the step did`);
+          assert.deepEqual(await hidden(frame, '.scene, .scene-told'), [], `${name}, step ${stage}: the picture and what the step did`);
           if (stage === guess.after) await keep(name, 'proof');
         }
         const { fits, inside, apart } = await drawing(frame);
@@ -475,15 +480,90 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
   });
 }
 
+// The heart has four answers and the most names.
+const heart = { ...block('heart'), title: 'Look inside', picture: HEART };
+test('at 1280 by 800 all four answers are in sight with the picture, also in the review; in a lower window the rule over the buttons says how many are still under it', { timeout: 90000 }, async () => {
+  await lessonIn({ width: 1280, high: 800, full: true, blocks: [heart] }, async ({ tab, frame, setContext }) => {
+    const below = () => now(frame).locator('.acts').evaluate((acts) => (getComputedStyle(acts, '::after').content === 'none' ? '' : acts.dataset.below));
+    await at(frame, 0);
+    await steady(frame);
+    assert.deepEqual([await hidden(frame, '.q, .scene, .opt'), await below()], [[], ''], 'the question');
+    await now(frame).locator('.opt').first().click(); // the wrong one
+    await checkAs(frame, 'Think so');
+    for (let stage = 0; stage < HEART.stages.length; stage++) {
+      await at(frame, stage);
+      await press(frame);
+    }
+    await at(frame, HEART.stages.length);
+    await goTo(frame, 'heart-0-review');
+    await at(frame, 0);
+    await steady(frame);
+    assert.deepEqual([await hidden(frame, '.q, .scene, .opt'), await below()], [[], ''], 'the review');
+    await tab.setViewportSize({ width: 1280, height: 620 });
+    setContext({ displayMode: 'fullscreen' });
+    const said = await until(below, Boolean, 'the rule to say that there is more');
+    const [, n] = said.match(/^(\d) more answers? below$/);
+    assert.ok(Number(n) === (await hidden(frame, '.opt')).length || Number(n) === (await hidden(frame, '.opt')).length - 1, `${said}: one that is in sight for more than half counts as in sight`);
+    await now(frame).locator('.opt').last().scrollIntoViewIfNeeded();
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await until(below, (left) => !left, 'nothing to be said once all of them are in sight');
+    assert.deepEqual(await hidden(frame, '.opt'), []);
+  });
+});
+
+test('in a low window on a phone the answer just picked is whole over the foot, which grows by “How sure?”, and clear of what that says is still below', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 390, high: 640, full: true, blocks: [heart] }, async ({ frame }) => {
+    await at(frame, 0);
+    await steady(frame);
+    const row = now(frame).locator('.opt').first();
+    // It is in sight as it is picked, down to the foot as that is before.
+    await row.evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - e.closest('.cell').querySelector('.acts').getBoundingClientRect().top + 2));
+    await steady(frame);
+    const foot = () => now(frame).locator('.acts').evaluate((acts) => acts.offsetHeight);
+    const before = await foot();
+    await row.locator('input').evaluate((radio) => radio.click());
+    await now(frame).locator('.acts .sure').waitFor();
+    await steady(frame);
+    assert.ok((await foot()) > before + 10, 'the foot is higher now');
+    const [words, sign, of, end] = await row.evaluate((e) => {
+      const acts = e.closest('.cell').querySelector('.acts');
+      const rule = acts.getBoundingClientRect().top;
+      return [e.children[2].getBoundingClientRect().bottom, rule - parseFloat(getComputedStyle(acts, '::after').height) / 2, e.getBoundingClientRect().bottom, rule];
+    });
+    assert.ok(of <= end, `the row ends at ${of}, the foot begins at ${end}`);
+    assert.ok(words <= sign, `its words end at ${words}, the sign begins at ${sign}`);
+  });
+});
+
+test('on a phone how the answer went and why, and later what each step did, are in sight with the picture over the button that goes on: the names come after them', { timeout: 90000 }, async () => {
+  await lessonIn({ width: 390, high: 844, full: true, blocks: [heart] }, async ({ frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').nth(HEART.guess.answer).click();
+    await checkAs(frame, 'Think so');
+    for (let stage = 0; stage <= HEART.stages.length; stage++) {
+      const { told, list } = await at(frame, stage);
+      await steady(frame);
+      if (stage) {
+        assert.ok(told, `step ${stage} says what it did`);
+        assert.deepEqual(await hidden(frame, `.scene, .scene-told, .band > .comment > p`), [], `step ${stage}`);
+      }
+      assert.ok(list.length > 4, 'the names are there too');
+      const order = await now(frame).locator('.cell').evaluate((cell) => ['.scene', '.scene-told', '.scene-list', '.foot > .caption'].map((part) => cell.querySelector(part)).filter((part) => part?.checkVisibility()).map((part) => part.getBoundingClientRect().top));
+      assert.deepEqual(order, order.toSorted((a, b) => a - b), `step ${stage}: the picture, what the step did, the names, what is simplified`);
+      if (stage < HEART.stages.length) await press(frame);
+    }
+  });
+});
+
 // ---- For a screen reader ---------------------------------------------------------------------------------------------------
 test('a screen reader hears the question with the names of the parts, then what is in 3D, what each step did, and how the answer went, in that order', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
     await at(frame, 0);
     const { guess, caption, simplified, stages } = PICTURES.lock;
-    const { plain } = wordsOf('lock');
+    const { bare } = wordsOf('lock');
     const answers = now(frame).getByRole('radiogroup', { name: guess.q, exact: true });
     assert.equal(await answers.evaluate((group) => document.getElementById(group.getAttribute('aria-describedby')).textContent), caption, 'the caption is read with the answers');
-    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: plain(option), exact: true }).count(), 1, `an answer is read as “${plain(option)}”`);
+    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: bare(option), exact: true }).count(), 1, `an answer is read as “${bare(option)}”`);
     const read = await now(frame).locator('.body').ariaSnapshot();
     assert.doesNotMatch(read, /img|text: [A-F]\b|Textbook|3D/, 'the drawing and its letters are not read, and nothing says yet that it can be seen in 3D');
 
@@ -500,7 +580,7 @@ test('a screen reader hears the question with the names of the parts, then what 
     await press(frame);
     await at(frame, 2);
     const heard = (await frame.evaluate(() => window.__heard)).join(' ');
-    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${plain(guess.because)}`, stages[1].then, stages[1].say];
+    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${bare(guess.because)}`, stages[1].then, stages[1].say];
     let from = 0;
     for (const words of order) {
       const place = heard.indexOf(words, from);
@@ -641,7 +721,7 @@ test('an answer that is left before its proof counts as it was given, says nothi
     assert.deepEqual([state.answers, state.told, state.said, state.buttons, state.side], [
       [`right: ${named(guess.options[0])} Answer`, `wrong: ${named(guess.options[1])}`],
       stages[0].then,
-      [`Not quite Why: ${named(guess.because)} It comes back at the end. Source 1`],
+      [`Not quite Why: ${named(guess.because)} This question comes back at the end. Source 1`],
       [stages[1].do],
       '3D',
     ]);
@@ -686,7 +766,15 @@ test('Settings, opened while the page turns into the 3D that is itself the proof
     await now(frame).locator('.opt').first().click();
     const before = await marks(frame);
     await checkAs(frame, 'Think so');
-    await frame.locator('#settings-btn').click();
+    // Pressed from inside the page: on a busy machine a press from out here can come when the change is over.
+    assert.equal(
+      await frame.evaluate(() => {
+        document.getElementById('settings-btn').click();
+        return document.querySelector('.step[data-state="now"] .scene').dataset.side ?? null;
+      }),
+      null,
+      'it is on its way',
+    );
     await until(() => frame.evaluate(() => document.querySelector('.step[data-state="now"] .scene').dataset.side), (side) => side === 'solid', 'the thing to stand in 3D');
     await steady(frame);
     assert.deepEqual(await marks(frame), before, 'nothing is marked yet');
@@ -765,7 +853,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       const settle = async (stage) => {
         await until(
           async () => {
-            await frames(1);
+            await frames(4); // all four are run; one at a time, a busy machine needs longer than this waits
             return scene.evaluate(({ dataset }) => [dataset.side, dataset.sharp, dataset.moving].join());
           },
           (state) => /^(page|solid),\d,$/.test(state) && state.includes(`,${stage},`),
@@ -1252,9 +1340,12 @@ for (const width of [717, 390]) {
         assert.equal(await focused(), name);
         await tab.keyboard.press('Tab');
       }
-      // The switch is one stop: it comes after the names on the picture, and before those under it.
+      // The switch is one stop: it comes after the names on the picture. Those under it come after how the answer went, with its
+      // source.
       if (await names.first().evaluate((name) => !name.matches('.scene-name'))) {
         await names.first().focus();
+        await tab.keyboard.press('Shift+Tab');
+        assert.ok(await frame.evaluate(() => document.activeElement.matches('.comment .cites a')), 'the source of how it went');
         await tab.keyboard.press('Shift+Tab');
       }
       assert.ok(await frame.evaluate(() => document.activeElement.matches('.scene-sides input:checked')), 'then the switch');
@@ -1383,6 +1474,269 @@ test('a name that only the page or only the 3D can point at shows on that side a
     assert.deepEqual((await turnTo(frame, 'Textbook')).names, ['Ball', 'Coin']);
     assert.deepEqual((await turnTo(frame, '3D')).names, ['Ball']);
     assert.deepEqual(await now(frame).locator('.mark[data-id="coin"]').evaluate((mark) => [...mark.querySelectorAll('path, circle')].map((e) => getComputedStyle(e).visibility)), ['hidden', 'hidden', 'hidden'], 'nor is there a line to it');
+  });
+});
+
+test('a sign on a part is light on the dark page and dark on the colours of the 3D', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [10, 10], tone: 'grey', print: '2+' }];
+  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Is {ion} round?', options: ['Yes', 'No'], answer: 0, because: 'It is a ball.' }, parts };
+  await lessonIn({ theme: 'dark', blocks: [block('lock', { picture })] }, async ({ frame }) => {
+    const light = () => now(frame).locator('.scene-prints text').evaluateAll((all) => all.filter((t) => t.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((t) => [t.textContent, Number(getComputedStyle(t).fill.match(/\d+/)[0]) > 128]));
+    await until(light, (signs) => signs.length, 'the sign on the page');
+    assert.deepEqual(await light(), [['2+', true]], 'on the page of the question');
+    await answered(frame);
+    assert.deepEqual(await light(), [['2+', false]], 'in 3D');
+    await turnTo(frame, 'Textbook');
+    assert.deepEqual(await light(), [['2+', true]], 'on the page again');
+  });
+});
+
+test('the page of a textbook is there before its letters are: they take longer', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [note('before'), block('lock')] }, async ({ frame }) => {
+    // Whether the letters were there when something was first drawn on the page.
+    await frame.evaluate(() => {
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+        const scene = this.canvas.closest('.scene');
+        if (scene) window.lettersFirst ??= scene.dataset.moving === undefined;
+        return put.apply(this, all);
+      };
+    });
+    await primary(frame).click();
+    assert.equal(await until(() => frame.evaluate(() => window.lettersFirst), (first) => first !== undefined, 'the page to be drawn'), false);
+    await until(() => now(frame).locator('.scene').evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the letters and all the rest');
+  });
+});
+
+for (const width of [null, 420]) {
+  test(`the letters have their places before the student comes to the picture${width ? ', at a new width too' : ''}`, { timeout: 90000 }, async () => {
+    await lessonIn({ blocks: [note('before'), { id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ tab, frame }) => {
+      // Long work goes on in pieces, with a pause after each: once there are no more, all is done that is done ahead.
+      await frame.evaluate(() => {
+        const Channel = MessageChannel;
+        window.pauses = 0;
+        window.last = performance.now();
+        window.MessageChannel = function () {
+          window.pauses++;
+          window.last = performance.now();
+          return new Channel();
+        };
+      });
+      await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
+      if (width) {
+        await setWidth(tab, frame, width);
+        const before = await frame.evaluate(() => window.pauses);
+        await until(() => frame.evaluate(() => window.pauses), (n) => n > before + 5, 'the work for the new width', 20000);
+        await until(() => frame.evaluate(() => performance.now() - window.last), (quiet) => quiet > 1500, 'nothing more to do ahead', 60000);
+      }
+      const between = frame.evaluate(
+        () =>
+          new Promise((over) => {
+            const put = CanvasRenderingContext2D.prototype.putImageData;
+            let from = null;
+            CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+              const scene = this.canvas.closest('.scene');
+              if (scene && from === null) {
+                from = window.pauses;
+                new MutationObserver(() => scene.dataset.moving === undefined && over(window.pauses - from)).observe(scene, { attributes: true });
+              }
+              return put.apply(this, all);
+            };
+          }),
+      );
+      await primary(frame).click();
+      const pieces = await between;
+      assert.ok(pieces <= 5, `after the drawing the letters took ${pieces} pieces of work more`);
+    });
+  });
+}
+
+test('back on the page before the letters are there, the student gets the page first', { timeout: 90000 }, async () => {
+  await lessonIn({ blocks: [{ id: 'heart', type: 'scene', title: 'A guess', picture: HEART, sources: [1] }] }, async ({ tab, frame }) => {
+    const scene = now(frame).locator('.scene');
+    const data = () => scene.evaluate(({ dataset }) => ({ ...dataset }));
+    await until(data, (d) => d.sharp === '0', 'the picture', 30000);
+    await now(frame).locator('.opt').first().click();
+    await primary(frame).click();
+    await until(data, (d) => d.side === 'solid' && d.sharp !== undefined && d.moving === undefined && d.turning === undefined, 'the 3D', 30000);
+    await scene.locator('.scene-sides .seg').first().click();
+    await until(data, (d) => d.side === 'page' && d.moving === undefined, 'the page again', 30000);
+    await scene.locator('.scene-name').first().click();
+    await until(data, (d) => d.near === 'sharp', 'the part from near', 30000);
+    // At another width all is drawn again. As soon as that has begun, the student goes back.
+    await scene.evaluate((node) => {
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      window.sides = [];
+      window.early = null;
+      const [page, solid] = node.querySelectorAll('.scene-world:not(.scene-close) .scene-drawn > canvas');
+      CanvasRenderingContext2D.prototype.putImageData = function (...all) {
+        if (this.canvas === page) window.sides.push('page');
+        if (this.canvas === solid) window.sides.push('solid');
+        if (window.early === null && window.sides.length) {
+          window.early = node.dataset.moving !== undefined;
+          node.querySelector('.scene-back').click();
+        }
+        return put.apply(this, all);
+      };
+    });
+    await setWidth(tab, frame, 640);
+    await until(data, (d) => d.sharp !== undefined && d.near === undefined && d.moving === undefined, 'all of it at the new width', 40000);
+    const { sides, early } = await frame.evaluate(() => ({ sides: window.sides, early: window.early }));
+    assert.equal(early, true, 'the letters were there already');
+    assert.deepEqual(sides, ['solid', 'page', 'solid']); // a rough 3D, begun while the student was near; then what they see
+  });
+});
+
+/** From now on: how many pictures are drawn while the picture card has this mark, and how many different ones are shown. A picture is
+ *  begun with an empty sheet of dots. Counts work and not time, so a busy machine changes nothing. */
+const drawnWhile = (scene, mark) =>
+  scene.evaluate((node, mark) => {
+    const [Dots, put] = [Uint8ClampedArray, CanvasRenderingContext2D.prototype.putImageData];
+    window.seen = { drawn: 0, shown: new Set() };
+    window.Uint8ClampedArray = class extends Dots {
+      constructor(...from) {
+        super(...from);
+        if (node.dataset[mark] && typeof from[0] === 'number') window.seen.drawn++;
+      }
+    };
+    CanvasRenderingContext2D.prototype.putImageData = function (image, ...at) {
+      if (node.dataset[mark]) window.seen.shown.add(image.data.reduce((sum, c, i) => (i % 97 ? sum : sum + c), 0));
+      return put.call(this, image, ...at);
+    };
+  }, mark);
+const slowed = async (tab) => (await tab.context().newCDPSession(tab)).send('Emulation.setCPUThrottlingRate', { rate: 12 });
+
+test('on a slow device the next step is drawn ahead, so that it moves all the same when it is asked for', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.ahead), (ahead) => ahead === '0', 'the next step to be drawn ahead', 60000);
+    await drawnWhile(scene, 'stepping');
+    await primary(frame).click();
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '1', 'the step to be over', 60000);
+    const { drawn, shown } = await frame.evaluate(() => ({ drawn: window.seen.drawn, shown: window.seen.shown.size }));
+    assert.ok(!drawn && shown > 1, `on the way ${drawn} pictures were drawn and ${shown} shown`);
+  });
+});
+
+test('on a slow device the thing grows out of the page in pictures that were drawn while the student read the question', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await at(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.grows), (grows) => grows === '0', 'the change to be drawn ahead', 60000);
+    await drawnWhile(scene, 'turning');
+    await now(frame).locator('.opt').first().click();
+    await checkAs(frame, 'Think so');
+    await until(() => scene.evaluate(({ dataset }) => dataset.side), (side) => side === 'solid', 'the thing to stand there', 60000);
+    const { drawn, shown } = await frame.evaluate(() => ({ drawn: window.seen.drawn, shown: window.seen.shown.size }));
+    assert.ok(!drawn && shown > 1, `on the way ${drawn} pictures were drawn and ${shown} shown`);
+  });
+});
+
+/** From now on: the empty sheets for a frame of a movement or a rough drawing, all of one size, that are begun in the picture card. */
+const roughOnes = (scene) =>
+  scene.evaluate((node) => {
+    const Dots = Uint8ClampedArray;
+    window.rough = 0;
+    window.Uint8ClampedArray = class extends Dots {
+      constructor(...from) {
+        super(...from);
+        if (from[0] === node.clientWidth * node.clientHeight * 4) window.rough++;
+      }
+    };
+  });
+const roughSoFar = (frame) => frame.evaluate(() => window.rough);
+
+test('a step that is pressed as soon as the picture is sharp does not wait for frames that are drawn ahead', { timeout: 90000 }, async () => {
+  const battery = JSON.parse(await readFile(new URL('../src/pictures/battery.json', import.meta.url), 'utf8'));
+  await lessonIn({ moves: true, blocks: [block('battery', { picture: battery })] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    // The second step is pressed in the moment in which the first is sharp: the change to the other side is being got ready then.
+    const between = await scene.evaluate(async (node) => {
+      const button = node.closest('.step').querySelector('[data-primary]');
+      const sharp = (stage) => new Promise((go) => new MutationObserver((_, it) => node.dataset.sharp === stage && (it.disconnect(), go())).observe(node, { attributes: true }));
+      const one = sharp('1');
+      button.click();
+      await one;
+      const [from, two] = [window.rough, sharp('2')];
+      button.click();
+      await two;
+      return window.rough - from;
+    });
+    assert.ok(between <= 4, `${between} rough pictures were drawn before the step was there: its first frame, itself, and two of the change that was being got ready`);
+  });
+});
+
+test('what is drawn ahead stands still while the student goes near a part', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    await until(() => roughSoFar(frame), (n) => n > 1, 'frames to be drawn ahead', 60000);
+    const between = await scene.evaluate(async (node) => {
+      const from = window.rough;
+      const there = new Promise((go) => new MutationObserver((_, it) => node.dataset.near === 'sharp' && (it.disconnect(), go())).observe(node, { attributes: true }));
+      node.querySelector('.scene-name').click();
+      await there;
+      return window.rough - from;
+    });
+    assert.ok(between <= 2, `${between} frames were drawn ahead meanwhile`);
+  });
+});
+
+test('where a frame turns out to be quick the step is drawn as it is shown, not played from the few frames there are', { timeout: 90000 }, async () => {
+  await lessonIn({ moves: true, blocks: [block('lock')] }, async ({ tab, frame }) => {
+    await answered(frame, 0);
+    await slowed(tab);
+    const scene = now(frame).locator('.scene');
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '0', 'the thing to be sharp', 60000);
+    await roughOnes(scene);
+    // From the sixth frame on the clock stands still: it takes no time.
+    await until(() => roughSoFar(frame), (n) => n > 5, 'six frames to be drawn ahead', 60000);
+    await frame.evaluate(() => {
+      const [clock, still] = [performance.now.bind(performance), performance.now()];
+      performance.now = () => still;
+      window.goOn = () => (performance.now = clock);
+    });
+    await tab.waitForTimeout(4000);
+    await frame.evaluate(() => window.goOn());
+    await drawnWhile(scene, 'stepping');
+    await primary(frame).click();
+    await until(() => scene.evaluate(({ dataset }) => dataset.sharp), (stage) => stage === '1', 'the step to be over', 60000);
+    assert.ok((await frame.evaluate(() => window.seen.drawn)) > 0, 'the step was played from the frames drawn ahead');
+  });
+});
+
+test('while a step moves its parts no sign and no arrow stays behind, and at rest each is on its part again', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'ion', name: 'Ion', shape: 'oval', at: [0, 5], size: [6, 6], tone: 'grey', print: '2+' }, { id: 'ground', name: 'Ground', shape: 'box', at: [10, 1], size: [30, 1], tone: 'straw' }, { id: 'way', name: 'Way', shape: 'arrow', points: [[4, 10], [12, 10]] }];
+  const picture = { v: 1, id: 'ion', caption: 'An ion.', guess: { q: 'Where does {ion} go?', options: ['Right', 'Left'], answer: 0, because: 'It goes right.', after: 1 }, parts, stages: [{ do: 'Let it go', then: 'It goes right', hide: ['way'], change: { ion: { at: [20, 5] } } }] };
+  await lessonIn({ moves: true, blocks: [block('lock', { picture })] }, async ({ frame }) => {
+    await answered(frame);
+    const scene = now(frame).locator('.scene');
+    const place = () => scene.evaluate((it) => [...it.querySelectorAll('.scene-prints text')].filter((t) => t.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((t) => Math.round(t.getBoundingClientRect().x)));
+    const [before] = await place();
+    assert.equal(await scene.locator('.run:not(.under)').count(), 1, 'the arrow is there at first');
+    await scene.evaluate((it) => {
+      const seen = (window.signs = []);
+      const look = () => {
+        if (it.dataset.stepping) seen.push([...it.querySelectorAll('.scene-prints, .run, .head')].some((p) => Number(getComputedStyle(p).opacity) > 0));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await primary(frame).click();
+    const [after] = await until(place, (places) => places.length && places[0] !== before, 'the sign at its new place');
+    assert.ok(after > before + 50, 'it has gone along');
+    const seen = await frame.evaluate(() => window.signs);
+    assert.ok(seen.length > 1 && !seen.includes(true), `a sign or an arrow showed in ${seen.filter(Boolean).length} of ${seen.length} frames of the way`);
   });
 });
 
@@ -1674,7 +2028,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     // the verdict comes all the same.
     const { guess } = PICTURES.lock;
     const lock = wordsOf('lock');
-    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} It comes back at the end. Source 1`] };
+    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
     for (const [n, id, what] of [[2, 'grows', 'while it grows'], [3, 'lock', 'before the proof']]) {
       await at(frame, 0);
       await now(frame).locator('.opt').nth(1).click();
@@ -1767,7 +2121,47 @@ test('in the whole lesson each picture has its own answer, and is drawn once the
   });
 });
 
-test('what the student asks about a picture has the parts by name', { timeout: 60000 }, async () => {
+test('while the server puts the picture in, the card lists its step with the others', { timeout: 60000 }, async () => {
+  const host = await openHost({}, claude('light'));
+  try {
+    const { args } = results.quicksort;
+    await host.bridge.sendToolInput({ arguments: { ...args, lesson: { ...args.lesson, blocks: [note('before'), { ...block('lock'), sources: undefined, picture: 'lock' }, note('after')] } } });
+    await until(() => host.frame.locator('#wait-size').textContent(), (line) => line.startsWith('3 steps'), 'the size of the lesson');
+    assert.deepEqual(await host.frame.locator('#wait-plan > li').allTextContents(), ['1Note before', `2${TITLES.lock}`, '3Note after']);
+  } finally {
+    await host.tab.close();
+  }
+});
+
+test('a picture is built while the student is on a card before it, so that the press that opens it has none of that to do', { timeout: 60000 }, async () => {
+  await lessonIn({ blocks: [note('before'), block('roman-bath')] }, async ({ frame }) => {
+    // How much is worked out is seen by how often the page asks for a distance: a slow machine doesn't change that.
+    await frame.evaluate(() => {
+      const { hypot } = Math;
+      window.asked = 0;
+      Math.hypot = (...sides) => {
+        window.asked++;
+        return hypot(...sides);
+      };
+    });
+    const rest = () => frame.evaluate(async () => {
+      const before = window.asked;
+      await new Promise((go) => setTimeout(go, 500));
+      return window.asked - before;
+    });
+    await until(rest, (more) => more === 0, 'the picture to be built');
+    const pressed = await frame.evaluate(() => {
+      const before = window.asked;
+      document.querySelector('.step[data-state="now"] [data-primary]').click();
+      return window.asked - before;
+    });
+    assert.equal(await now(frame).getAttribute('id'), 'step-roman-bath');
+    assert.ok(pressed < 200, `the press asked for ${pressed} distances`);
+    assert.deepEqual((await at(frame, 0)).letters, wordsOf('roman-bath').letters(0));
+  });
+});
+
+test('what the student asks about a picture, and what the recap says of their answer, have the parts by name, as a sentence does', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ frame, seen }) => {
     const { guess } = PICTURES.lock;
     const { plain } = wordsOf('lock');
@@ -1782,6 +2176,9 @@ test('what the student asks about a picture has the parts by name', { timeout: 6
     const [message] = await until(() => seen.messages, (all) => all.length === 1, 'the question to reach the chat');
     for (const words of [guess.q, guess.options[1]]) assert.ok(message.includes(plain(words)), `“${plain(words)}” is in what is asked: ${message}`);
     assert.doesNotMatch(message, /[{}]|\([A-F]\)/);
+    assert.equal(plain(guess.options[1]), 'The plug turns, but with force');
+    await goTo(frame, 'recap');
+    assert.match(await now(frame).innerText(), /You said “The plug turns, but with force”\./);
   });
 });
 
