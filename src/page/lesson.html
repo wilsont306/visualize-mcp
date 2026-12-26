@@ -164,6 +164,17 @@ a { color: inherit; text-underline-offset: var(--ds-s1); }
 /* Code in a line of text leaves the line's height alone (its own is less). In small text and in headings it takes the
  * text's size too. */
 code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
+/* A formula (lesson.js, rich): boxes in a box, so a line breaks round it, then before its "=", then before a "+" or a "×",
+ * and in a bracket last. One of several lines has its first on the line it stands in, beside the point or the number of a
+ * list, and in code each of them has its ground. A line under or through the words goes on in the boxes. In a name on one
+ * line, which is cut where it does not fit, a formula is words like the others. */
+.formula, .formula span:not(.held) { display: inline-block; max-width: 100%; }
+.formula { vertical-align: top; }
+.formula code { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.held, .formula, .formula * { text-decoration: inherit; }
+.held { white-space: nowrap; }
+.held > .formula { max-width: calc(100% - var(--ds-s4)); white-space: normal; }
+:is(#title, .t, .s, .next b) :is(.formula, .formula span) { display: inline; white-space: inherit; }
 /* What the lesson says starts, and reads, in its own direction, a paragraph at a time: in a right-to-left script from the
  * right. An answer in code reads from the left. */
 :is(h1, h2, h3, p, li, th, td, figcaption, .words, .item), :is(figcaption, .btn-row, .opt) > span, .btn-row > span > :is(b, .name, .text, .caption) { unicode-bidi: plaintext; }
@@ -780,17 +791,26 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 /* ---- Side by side: a table ------------------------------------------------------------------------------------------ */
 /* Ruled, with no box: the rules reach into the card's margins, as a list's rows do, so the first column's words are on
  * the text edge. One wider than the card scrolls sideways under its first column, which is held on a ground of its own,
- * and fades at the edge while more is out of sight (lesson.js, tableBox). No column is so narrow that a few words break
- * a line each. */
+ * and fades at the edge while more is out of sight, with a line over it that says so (lesson.js, tableBox). No column is so
+ * narrow that a few words break a line each, and one of a word or two a cell is no wider than those (.short). */
 .table-scroll { margin-inline: calc(-1 * var(--ds-s3)); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; }
 .table-scroll.more { mask-image: linear-gradient(to left, transparent, currentColor var(--ds-s6)); }
 table { --cell: var(--ds-s3); width: 100%; border-collapse: collapse; border-top: var(--ds-line) solid var(--ds-hair); font: var(--ds-regular) var(--ds-body) var(--font-ui); }
-:is(th, td) { min-width: calc(var(--ds-measure) / 5); padding: var(--ds-s2) var(--cell); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
+:is(th, td) { min-width: var(--narrowest, calc(var(--ds-measure) / 5)); padding: var(--ds-s2) var(--cell); border-bottom: var(--ds-line) solid var(--ds-hair); text-align: start; vertical-align: top; }
 thead th { font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 tbody th { font-weight: var(--ds-strong); }
 :is(thead, tbody) :first-child:is(th, td) { min-width: 0; padding-left: var(--ds-s3); }
+.short { min-width: 0; }
+td.short, td.short .formula { white-space: nowrap; }
 .wide :first-child:is(th, td) { position: sticky; left: 0; background: var(--ds-surface); }
-/* In the narrowest frames a table of two things fits without scrolling: closer cells, in the captions' size. */
+/* On a phone a table of three things or more has closer cells and narrower columns, the names' too, while it fits so; one that
+ * scrolls has the room for its columns again. In the narrowest frames a table of two things fits without scrolling: closer
+ * cells, in the captions' size. */
+@media not all and (min-width: 600px) {
+  .many { --cell: var(--ds-s2); }
+  .many:not(.wide > *) { --narrowest: calc(var(--ds-measure) / 6.5); }
+  .many :first-child:is(th, td):not(.short) { min-width: var(--narrowest, calc(var(--ds-measure) / 5)); }
+}
 @media not all and (min-width: 360px) { table { --cell: var(--ds-s2); font: var(--ds-regular) var(--ds-cap) var(--font-ui); } }
 
 /* ---- Flashcards ----------------------------------------------------------------------------------------------------- */

@@ -77,7 +77,7 @@ const note = async (frame) => ((await frame.locator('#tutor-note').isVisible()) 
 // Taps a question in the open list and gives the one message it sent.
 async function tap(frame, seen, words) {
   const before = seen.messages.length;
-  await list(frame).getByRole('button', { name: words, exact: true }).click();
+  await list(frame).getByText(words, { exact: true }).click(); // the question as it reads; a formula in it is a box of its own
   await until(() => note(frame), (t) => t === CHECK, `the note after “${words}”`);
   assert.equal(seen.messages.length, before + 1, 'one tap, one message');
   assert.ok(await list(frame).isHidden(), 'the list closes');
