@@ -406,12 +406,24 @@ export function sameTyped(typed, accepted) {
 
 // ---- One word in another form, or with a slip in it ----
 // Both only where the words are what is asked: in a question in English that is not about a language, a spelling or code.
-// topic: the lesson's.
+// topic: the lesson's. onWords: whether the lesson has code or a language in it anywhere (isOnWords).
 const IN_ENGLISH = /\b(?:the|what|which|who|where|when|why|how|does)\b/i;
-const ON_WORDS = /`|_{2}|…|\.{3}|\b(?:spell\w*|spelt|plurals?|singular|grammar|vocabulary|nouns?|verbs?|adjectives?|adverbs?|pronouns?|articles?|tenses?|conjugat\w*|declension|suffix\w*|prefix\w*|syllables?|rhymes?|translat\w*|words? for|(?:do|would) (?:you|we|they) say|written|blanks?|gaps?|complete the|english|spanish|french|german|italian|portuguese|dutch|latin|greek|russian|polish|czech|swedish|danish|norwegian|finnish|turkish|arabic|hebrew|hindi|chinese|japanese|korean)\b/i;
-const ON_CODE = /\b(?:code|coding|program(?:s|ming)?|syntax|keywords?|css|html|sql|python|java|javascript|typescript|bash|shell|git|json|regex|rust|ruby|php|swift|kotlin|linux|command line)\b|\bc(?:\+\+|#)/i;
+const LANGUAGE = 'english|spanish|french|german|italian|portuguese|dutch|polish|czech|swedish|danish|norwegian|finnish|turkish|arabic|hebrew|hindi|chinese|japanese|korean|russian|catalan|galician|basque|romanian|hungarian|bulgarian|serbian|croatian|slovak|slovenian|ukrainian|icelandic|irish|welsh|gaelic|afrikaans|albanian|armenian|georgian|persian|farsi|urdu|bengali|punjabi|tamil|thai|vietnamese|indonesian|malay|tagalog|filipino|swahili|zulu|yoruba|mandarin|cantonese|yiddish';
+const ON_WORDS = new RegExp(`\`|_{2}|…|\\.{3}|\\b(?:spell\\w*|spelt|plurals?|singular|grammar|vocabulary|nouns?|verbs?|adjectives?|adverbs?|pronouns?|articles?|tenses?|conjugat\\w*|declension|suffix\\w*|prefix\\w*|syllables?|rhymes?|translat\\w*|words? for|(?:do|would) (?:you|we|they) say|written|blanks?|gaps?|complete the|latin|greek|sanskrit|esperanto|${LANGUAGE})\\b`, 'i');
+const ON_CODE = /\b(?:code|coding|program(?:s|ming)?|syntax|keywords?|css|html|sql|python|java|javascript|typescript|bash|shell|git|json|regex|rust|ruby|php|swift|kotlin|linux|command line|modules?|librar(?:y|ies)|packages?|decorators?|import \w+ from|(?:method|function)s?(?=[^.?!]*\b(?:strings?|lists?|arrays?|objects?|class|dictionar(?:y|ies))\b))\b|\bc(?:\+\+|#)/i;
 const IS_CODE = /[[\]{}<>=_$#\\]|\w[.(]\w|\w\(\)/;
-const asksWords = ({ accept, q = '', topic = '' }) => IN_ENGLISH.test(q) && ![topic, q].some((t) => ON_WORDS.test(t) || ON_CODE.test(t)) && !accept.some((a) => IS_CODE.test(a));
+// The word a plural stands after in the languages that write one with an s as English does: "les croissants", "dos cervezas". Their
+// lesson may name a town and no language, and there the s is what the student has to know.
+const NOT_ENGLISH = /^(?:l[ao]s|les?|els?|as|os|des|du|une?|un[ao]s?|uns|umas|mes|tes|ses|nos|mis|tus|sus|ces|aux|deux|trois|quatre|cinq|sept|huit|neuf|dos|dues|tres|três|cuatro|cinco|seis|siete|ocho|nueve|diez|dois|duas|quatro|sete|oito|nove|dez|doi|două|die|zwei|drei|twee|drie|vier|vijf|much[ao]s|muit[ao]s|quelques|plusieurs) /i;
+const asksWords = ({ accept, q = '', topic = '', onWords = false }) => !onWords && IN_ENGLISH.test(q) && ![topic, q].some((t) => ON_WORDS.test(t) || ON_CODE.test(t)) && !accept.some((a) => IS_CODE.test(a) || NOT_ENGLISH.test(a));
+// Whether a lesson is on code or a language, by all there is in it: a program, a call in its text ("`len(x)`"), or words "in French".
+// "At the bakery in Paris" says so in its first note, where its topic and its questions may not.
+const IN_LANGUAGE = new RegExp(`\\b(?:in|into|speaks?|speaking|learn) (?:${LANGUAGE})\\b|\\b(?:${LANGUAGE}) (?:words?|nouns?|verbs?|adjectives?|phrases?|sentences?|speakers?|grammar|plurals?|articles?)\\b`, 'i');
+const CALL = /^(?:import|from|def|return|print|const) |[a-z]\.[a-z]+\(|(?<!\p{L})(?!sin|cos|tan|log|exp|max|min|var|cov|lim|det)[a-z]{3,}\(/u; // but "log(x)" is maths
+export function isOnWords({ blocks }) {
+  const text = JSON.stringify(blocks);
+  return blocks.some((block) => block.type === 'code') || text.includes('```') || [...text.matchAll(/`([^`]+)`/g)].some(([, code]) => CALL.test(code)) || IN_LANGUAGE.test(text);
+}
 // The words of an answer without its article, in the capitals they were written in.
 const wordsOf = (s) => {
   const t = bare(String(s).replace(/\s+/g, ' '));
@@ -423,17 +435,19 @@ const oddWord = (t, a) => {
   return odd.length === 1 ? odd[0] : -1;
 };
 // "glial cell" for "glial cells", "chromatid" for "chromatids": an s or es more or less on what is named, the last word or the
-// one before "of", of four letters there or of eight alone. Not on another ("goods train"), nor on a name, "Dias", nor where the
-// s is no English plural: "statistics", "analysis", "species", "mitochondrias". And not where the question has both forms, "one
-// chromatid or two chromatids". q: the question.
-const PLURAL = [/(?<![aiouszx]|[cs]h|ic|ie)s$/, /(?<=ss|us|x|[cs]h|o)es$/];
+// one before "of", of four letters there or of seven alone. Not on another ("goods train"), nor on a name, "Dias", nor where the
+// s is no English plural, "statistics", "analysis", "species", "mitochondrias", or the word is none without it, "hypotheses" and
+// "diabetes". And not where the question has both forms, "one chromatid or two chromatids". q: the question.
+// With an s some are another thing: damages are money, armed forces an army, and premises a house.
+const TWO_THINGS = /(?:^| )(?:damage|mean|custom|work|premise|spectacle|(?:reading|safety) glass|(?:armed|security|special) force)$/;
+const PLURAL = [/(?<![aiouszx]|[cs]h|ic|ie|cep|yse|these|[^dlp]ose|emphase|tase|diabete|isoscele)s$/, /(?<=ss|us|x|[cs]h|o)es$/];
 export function sameButPlural(typed, accepted, q = '') {
   const [t, a] = [typed, accepted].map(wordsOf);
   const k = oddWord(t, a);
   if (k < 0 || !(k === a.length - 1 || /^(?:of|in|on|to|for|from|with|by|at|between)$/i.test(a[k + 1]))) return false;
   if (![t[k], a[k]].every((w) => /^[a-z]+$/i.test(w)) || a[k] !== a[k].toLowerCase()) return false;
   const [one, many] = [t[k].toLowerCase(), a[k]].sort((x, y) => x.length - y.length);
-  if (one.length < (a.length > 1 ? 4 : 8) || [one, many].every((w) => new RegExp(`\\b${w}\\b`, 'i').test(q))) return false;
+  if (TWO_THINGS.test([...a.slice(0, k), one].join(' ')) || one.length < (a.length > 1 ? 4 : 7) || [one, many].every((w) => new RegExp(`\\b${w}\\b`, 'i').test(q))) return false;
   return PLURAL.some((s) => s.test(many) && many.replace(s, '') === one);
 }
 // How many letters are typed wrong, left out, put in or changed round between two words, three at most.
@@ -450,8 +464,9 @@ function slips(t, a) {
   }
   return Math.min(3, last[a.length]);
 }
-// Two names that differ in these alone are two things: "hypotonic" and "hypertonic", "sulfite" and "sulfate".
-const TWINS = [/^(?:hyper|hypo|inter|intra|endo|ecto|exo|ex|im|in|un|de|re|ab|ad|af|ef|e)/, /(?:ate|ite|ide|ine|ane|ene|yne|ose|ase|one|ol)$/];
+// Two names that differ in these alone are two things: "hypotonic" and "hypertonic", "sulfites" and "sulfates", "variance" and
+// "variable".
+const TWINS = [/^(?:hyper|hypo|inter|intra|endo|ecto|exo|ex|im|in|un|de|re|ab|ad|af|ef|e)/, /(?:ate|ite|ide|ine|ane|ene|yne|ose|ase|one|ol|nce|nt|ble)s?$/];
 const areTwins = (t, a) => TWINS.some((part) => part.test(t) && part.test(a) && t.replace(part, '') === a.replace(part, ''));
 // Whether an answer that isn't right has a slip of spelling: one long word in it is a letter or two off an accepted one, and off
 // nothing else the student may have meant, a wrong answer the lesson names or a word of the question.
@@ -619,12 +634,15 @@ const isOwn = (letter, unit, question) => (letter === 'K' && KELVIN.test(`${unit
 const PART = /^(?:and an?|an? (?:half|third|quarter)|squared|cubed|to the|(?:mi(?:cro|lli)|nano|pico|centi|mega|giga|tera)|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
 const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.match(PART)[0], unit, question);
 // What says no more than the number does, before it: "about 500"; "±0.047" where a margin of error is asked for; and "at most 500"
-// or "max. 500" where the question asks for the most there can be, as "at least 5" for the least.
+// or "max. 500" where the question asks for the most there can be, as "at least 5" for the least. Not where it says "at most" of
+// something else, an amount it gives: "the smallest sample that keeps the error at most 0.03".
 const ABOUT = /^(?:about|around|approximately|approx\.?|roughly|circa|ca\.) (?=\S)/i;
+const asksForThe = (end, most) =>
+  new RegExp(`\\bat (?:the )?${end}\\b,?(?! ?(?:[-−\\p{Sc}]? ?\\d|(?:an?|the|this|that|half|twice|${COUNT})(?!\\p{L})))|${ASKS_FOR}(?:${most}|${end}(?= (?:that|he|she|it|you|we|they|an?|the|one|any)(?!\\p{L})|\\?))(?!\\p{L}| common)`, 'iu');
 const HEDGES = [
   [/^(?:±|\+ ?\/? ?-) ?(?=[\d.,])/, asksFirstFor(/margins? of error|error margins?|uncertainty/)],
-  [/^(?:at (?:the )?most|max(?:imum|\.)?|up to|no more than|≤|<=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, /\b(?:at (?:the )?most|max(?:imum|imal)?|most|highest|largest|greatest|upper|up to)\b/i],
-  [/^(?:at (?:the )?least|min(?:imum|\.)?|no (?:fewer|less) than|≥|>=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, /\b(?:at (?:the )?least|min(?:imum|imal)?|least|lowest|smallest|fewest|lower)\b/i],
+  [/^(?:at (?:the )?most|max(?:imum|\.)?|up to|no more than|≤|<=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, asksForThe('most', 'max(?:imum|imal)?|highest|largest|greatest')],
+  [/^(?:at (?:the )?least|min(?:imum|\.)?|no (?:fewer|less) than|≥|>=) ?(?=[-\p{Sc}]? ?[\d.,])/iu, asksForThe('least', 'min(?:imum|imal)?|lowest|smallest|fewest')],
 ];
 const unhedged = (t, question) => HEDGES.reduce((rest, [says, asks]) => (asks.test(question) ? rest.replace(says, '') : rest), t.replace(ABOUT, ''));
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
@@ -646,10 +664,12 @@ function read(text, unit, question) {
   const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOrRate(unit) : askedIn(question, unitOrRate);
   for (const thing of things) {
-    const own = unitOrRate(thing);
     if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return none;
-    if (own === null && /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit) return none;
-    if (own !== null && due !== null && !isSameUnit(own, due)) return { ...none, otherUnit: true };
+    const own = unitOrRate(thing);
+    // Beside a unit the page does not know, "s⁻¹" may be another one.
+    const known = own !== null && !(due === null && unit && /-\d$/.test(raised(thing)));
+    if (!known && /[\d+*^=<>√]|^\p{L}$/u.test(thing) && raised(thing) !== raised(unit).trim()) return none;
+    if (own !== null && due !== null && !willDo(own, due, thing, unit, question)) return { ...none, otherUnit: true };
   }
   return { number: Number(`${sign.trim()}${value}${ten === undefined ? e : `e${ten}`}`) };
 }
@@ -661,7 +681,7 @@ const PERCENT = /[%％٪]|\bper ?cent\b/i;
 // of one digit is not taken for a rounded one: 1/9 is not 0.1.
 export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
   if (isNear(given, answer, tolerance)) return true;
-  if (PERCENT.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
+  if (PERCENT.test(typed)) return !PERCENT.test(unit) && askedIn(q) !== '%' && isNear(given / 100, answer, tolerance);
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
   return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
 }
@@ -705,16 +725,16 @@ export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).lengt
 // one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)
 const [NAMED, SIGNED] = [new Map(), new Map()];
 {
-  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt', M: 'molar' };
+  const sized = { m: 'metre meter', g: 'gram gramme', L: 'litre liter', s: 'second sec', N: 'newton', J: 'joule', W: 'watt', V: 'volt', A: 'ampere amp', Ω: 'ohm', Hz: 'hertz', Pa: 'pascal', mol: 'mole', B: 'byte', cal: 'calorie', eV: 'electronvolt', M: 'molar', S: 'siemens' };
   const sizes = { '': '', k: 'kilo', c: 'centi', d: 'deci', m: 'milli', μ: 'micro', n: 'nano', p: 'pico', M: 'mega', G: 'giga', T: 'tera' };
   for (const [sign, names] of Object.entries(sized)) {
     for (const [size, prefix] of Object.entries(sizes)) {
-      if ((sign === 'B' && !'kMGT'.includes(size)) || (sign === 'M' && !'mμnp'.includes(size))) continue; // no thousandth of a byte
+      if ((sign === 'B' && !'kMGT'.includes(size)) || (sign === 'M' && !'mμnp'.includes(size)) || (sign === 'S' && !/[mμnp]/.test(size))) continue; // no thousandth of a byte, and "5 S" are seconds
       SIGNED.set(size + sign, size + sign);
       for (const name of names.split(' ')) NAMED.set(prefix + name, size + sign);
     }
   }
-  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', μg: 'mcg', 'mi/h': 'mph', 'km/h': 'kmh kph' };
+  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', '‰': 'permille', pp: 'pp', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', μg: 'mcg', 'mi/h': 'mph', 'km/h': 'kmh kph' };
   for (const [sign, names] of Object.entries(others)) {
     SIGNED.set(sign, sign);
     for (const name of names.split(' ')) NAMED.set(name, sign);
@@ -727,46 +747,95 @@ const LOOSE = new Map([...SIGNED].reverse().map(([sign, own]) => [sign.toLowerCa
 const UP = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6, '⁷': 7, '⁸': 8, '⁹': 9, '⁻': '-', '⁺': '+' };
 const raised = (t) => t.replace(/[⁰¹²³⁴-⁹⁺⁻]+/gu, (all) => `^${[...all].map((c) => UP[c]).join('')}`);
 const wordSign = (w) => SIGNED.get(w) ?? NAMED.get(w.toLowerCase()) ?? (w.length > 2 && /s$/i.test(w) ? NAMED.get(w.slice(0, -1).toLowerCase()) ?? SIGNED.get(w.slice(0, -1)) ?? LOOSE.get(w.slice(0, -1).toLowerCase()) : undefined) ?? LOOSE.get(w.toLowerCase());
-// A unit in that one form, or null where the text is not all units the page knows.
-function unitOf(text) {
+// A unit in one form, by what is above its line and what is below: "J/(mol·K)", "J K⁻¹ mol⁻¹" and "J per mol per K" are all "J/K/mol".
+// Null where the text is not all units the page knows. rate: words of other things may stand in it, "action potentials per
+// second" is "/s" and "g of protein a day" "g/d", but null where it is no rate.
+function unitOf(text, rate = false) {
+  const powers = powersIn(text, rate);
+  const unit = powers && inOneForm(powers);
+  return unit && (!rate || unit.includes('/')) ? unit : null;
+}
+function inOneForm(powers) {
+  const [above, below] = [1, -1].map((side) => [...powers].filter(([, n]) => n * side > 0).map(([sign, n]) => `${sign}${n * side > 1 ? n * side : ''}`).sort());
+  return [above.join('·'), ...below].join('/');
+}
+// Each of its signs with its power, "m" 1 and "s" -2 for m/s².
+function powersIn(text, rate) {
   const t = raised(text)
     .replace(/\$([^$]*)\$/g, '$1')
     .replace(/\\(?:text|mathrm|mathsf|operatorname)\b/g, '')
     .replace(/\^?\{?\\circ\}?|º/g, '°')
     .replace(/\\mu\b|µ|(?<!\p{L})u(?=(?:[mgLlsMAVN]|mol)(?!\p{L}))/gu, 'μ')
     .replace(/\\Omega\b/g, 'Ω')
-    .replace(/\\cdot\b|[·⋅*]/g, ' ')
-    .replace(/[`{}\\^]/g, '')
-    .replace(/per cent/gi, 'percent')
+    .replace(/\\cdot\b|[·⋅*)]/g, ' ')
+    .replace(/[`{}\\^(]/g, '')
+    .replace(/per (cent|mille)\b/gi, 'per$1')
+    .replace(/percentage points?/gi, 'pp')
     .replace(/\b(cubic|cu|square|sq)\.? (\p{L}+)/giu, (_, how, w) => `${w}${/^c/i.test(how) ? 3 : 2}`)
     .replace(/ (squared|cubed)\b/gi, (_, how) => (/^c/i.test(how) ? 3 : 2))
-    .replace(/ (?:per|an?) | ?\/ ?/gi, '/')
+    .replace(/(?:^| )(?:[Pp]er|(?:in )?(?:an?|each|every)|in one) | ?\/ ?/g, '/')
+    .replace(/(?<=[\p{L}\d])\.(?=\p{L})/gu, ' ') // "J.K⁻¹"
     .replace(/^m ?s(?=-\d$)/, 'm s') // "ms⁻¹" after a number is a speed
-    .replace(/ (\p{L}+)-(\d)$/u, (_, w, n) => `/${w}${n === '1' ? '' : n}`)
+    .replace(/^1(?=\/)/, '')
     .trim();
-  if (!t) return null;
-  let known = true;
-  const signs = t.replace(/[\p{L}μΩ]+(?=\d?(?:[\s/.]|$))|[^\s/\d.]+/gu, (w) => wordSign(w.replace(/^°(?=\p{L})/u, '')) ?? ((known = false), w));
-  if (!known || !/^[^\s\d/]+\d?(?:[ /]+[^\s\d/]+\d?)*$/u.test(signs)) return null;
-  return signs.replace(/° ?°/g, '°').replace(/ +/g, '·');
+  const powers = new Map();
+  for (const [k, part] of t.split('/').entries()) {
+    const words = part.match(/[^\s\d-]+(?:-\d|\d?(?=\s|$))/g) ?? [];
+    if (words.join('') !== part.replace(/\s/g, '')) return null;
+    let known = true;
+    for (const word of words) {
+      const [, name, power = 1] = word.match(/^(.*?)(-?\d)?$/);
+      const sign = wordSign(name.replace(/^°(?=\p{L})/u, ''));
+      if (!sign && !rate) return null;
+      known &&= Boolean(sign);
+      if (!sign || !(known || power < 0)) continue;
+      for (const [i, one] of sign.split('/').entries()) powers.set(one, (powers.get(one) ?? 0) + (k || i ? -Math.abs(power) : +power));
+    }
+  }
+  if (powers.has('°C') || powers.has('°F')) powers.delete('°'); // "degrees Celsius"
+  return powers;
 }
-// What things are counted by: "/s" for "action potentials per second", "a second" and "s⁻¹". Null where it is no unit the page
-// knows.
-function rateOf(text) {
-  const t = raised(text).trim();
-  const by = t.match(/(?:\/ ?|(?<!\p{L})(?:per|an?|each|every) )(\p{L}+)$/u)?.[1] ?? t.match(/(?:^| )(\p{L}+)\^?-1$/u)?.[1];
-  const unit = by ? unitOf(by) : null;
-  return unit && `/${unit}`;
+// The same with a litre as the cubic decimetre it is, and a molar as a mole in one: "mol/L" is M, and "g/mL" g/cm³.
+const MADE_OF = { L: { dm: 3 }, mL: { cm: 3 }, μL: { mm: 3 }, ...Object.fromEntries(['', 'm', 'μ', 'n', 'p'].map((size) => [`${size}M`, { [`${size}mol`]: 1, dm: -3 }])) };
+function inBase(unit) {
+  const powers = new Map();
+  for (const [k, part] of unit.split('/').entries()) {
+    for (const word of part.split('·').filter(Boolean)) {
+      const [, sign, n = 1] = word.match(/^(.*?)(\d*)$/).map((s) => s || undefined);
+      for (const [own, times] of Object.entries(MADE_OF[sign] ?? { [sign]: 1 })) powers.set(own, (powers.get(own) ?? 0) + (k ? -n : +n) * times);
+    }
+  }
+  return inOneForm(powers);
 }
-const unitOrRate = (text) => (/^an? /i.test(text) ? null : unitOf(text)) ?? rateOf(text); // in "a second" there are no amperes
-// The unit typed may say less than the one asked for, "20 degrees" for °C or "20 per second" for m/s, but nothing else.
-const isSameUnit = (own, due) => own === due || (own === '°' && due.startsWith('°')) || (own.startsWith('/') && due.endsWith(own)) || [own, due].sort().join(' ') === '/s Hz';
+const unitOrRate = (text) => unitOf(text) ?? unitOf(text, true);
+// The unit typed may say less than the one asked for, "20 degrees" for °C, "$20" for $ per month or "20 per second" for m/s, but
+// nothing else. As a sign, "20 s⁻¹" or "20 1/s" says all of it, and is no speed; nor will "per second" do for M⁻¹ s⁻¹.
+const isSameUnit = (own, due, typed) =>
+  inBase(own) === inBase(due) ||
+  [own, due].sort().join(' ') === '/s Hz' ||
+  (/^(?:\p{Sc}|%)\//u.test(due) && due.split('/')[0] === own) ||
+  (/^°[CF]/.test(due) && own.replace(/^°(?![CF])/, due.slice(0, 2)) === due) ||
+  (due.indexOf('/') > 0 && own === due.slice(due.indexOf('/')) && !/-\d$|^1 ?\//.test(raised(typed)));
+// A rate the question asks for in its own words: "How many litres does the tap lose per hour?", "What does one week cost at $5 a
+// day?" (the $5 are for a day, so that is no rate it asks for).
+const RATE_ASKED = new RegExp(`${ASKS.source}(?:[^.?!]|\\.(?=\\d))*?(?<!\\d\\S*(?: (?:cubic |square )?\\p{L}+)? )\\b((?:in|for|after|over|during|within) )?(per|an?|each|every|one) (?:(?:full|whole|single|working|school|average|normal) )?(second(?! (?!(?:do|does|is|are|can|will|at|in|if|when|with|on|by)\\b)\\p{L})|minute|hour|day|week|month|year)\\b`, 'iu');
+// Whether a unit that was typed will do for the one asked for. With the question's own rate it says the same, "$120 an hour" where
+// that asks how much it is in an hour; and so it does without it, "30 minutes" for minutes a day, or "60 g" for g of protein a
+// day. But "How many metres does it fall in one second?" asks for no m/s, nor "How many metres per second?" for metres.
+function willDo(own, due, typed, unit, question) {
+  if (isSameUnit(own, due, typed) || (unit && unitOf(unit) === null && own === due.split('/')[0])) return true;
+  const [, within, each, by] = question.match(RATE_ASKED) ?? [];
+  if (!by) return false;
+  const rate = `/${unitOf(by)}`;
+  if (due.includes('/')) return !unit && !within && !/^(?:per|one)$/i.test(each) && due === own + rate;
+  return own === rate || (own === due + rate && ((!within && !/^one$/i.test(each)) || /^\p{Sc}/u.test(due) || /(?:^| )(?:an?|each|every|one) \p{L}+$/u.test(typed)));
+}
 // The unit a question asks for, by its words after "how many" or "in": the longest run of them that is one. Null for none.
 function askedIn(question, isOne = unitOf) {
   let found = null;
   for (const { index, 0: lead } of question.matchAll(/\b(?:how many|in) /gi)) {
     const words = question.slice(index + lead.length).split(/\s+/).slice(0, 4).map((w) => w.replace(/[?.,;:!)]+$/, ''));
-    if (/^(?:an?|the|in)$/i.test(words[0])) continue;
+    if (/^(?:an?|the|in|each|every)$/i.test(words[0])) continue;
     for (let n = words.length; n > 0; n--) {
       // "How many days in a week?" asks for days, and not for days times inches.
       if (words.slice(1, n).some((w, k) => /^in$/i.test(w) && !/^(?:cubic|cu|square|sq|per)\.?$/i.test(words[k]))) continue;

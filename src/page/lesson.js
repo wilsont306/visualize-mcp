@@ -27,7 +27,7 @@ import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
 import { formulas, MEASURE } from './formula.js';
-import { isAccepted, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { isAccepted, isOnWords, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -187,6 +187,7 @@ export function start() {
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
+  let onWords = false; // whether it has code or a language in it, whose words are typed as they are
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
@@ -1606,7 +1607,7 @@ export function start() {
     const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
     const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
-    const words = { ...q, topic: lesson.topic };
+    const words = { ...q, topic: lesson.topic, onWords };
     const v = {
       q: q.q,
       kind: '',
@@ -4547,6 +4548,7 @@ export function start() {
     lesson.blocks = lesson.blocks.map((b) => (b.type === 'scene' ? asQuestion(b) : b));
     brief = cleanBrief(given.brief);
     seed = lesson.topic;
+    onWords = isOnWords(lesson);
     // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.
     for (const b of [...lesson.blocks, ...(lesson.drawings ?? [])]) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
     showHeading(lesson.topic);
