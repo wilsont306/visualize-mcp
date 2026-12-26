@@ -369,7 +369,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
-      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. In "keyPoints", say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
+      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
       ...(exercise ? [`Close "keyPoints" with an exercise of their own to try next, unsolved ("Now try the question in your ${ownName(exercise.type, [exercise.part])}").`] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
@@ -532,13 +532,13 @@ The page opens on the goal, its photo and every step's title, with "Start" and "
 Write what teaches as for a bright five-year-old: notes, steps, captions, hints, every why and because, solutions, summaries and key points. What asks (questions, options, problems, code) stays at the level of the course, in its words. In what teaches:
 - Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. Then say what happens, then why.
 - One idea a sentence, about twelve words. Say who does what: "the magnet pushes the wire", not "a force acts on the conductor".
-- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it. Every part you teach that the course has a word for gets that word, also where everyday words would do ("the two ways out: books call them the semilunar valves"). Where a word means something else than it seems, say so.
+- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it. Every part you teach that the course has a word for gets that word, also where everyday words would do ("the two ways out: books call them the semilunar valves"). Where a word means something else than it seems, say so ("the dark reactions run by day").
 - True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Where it would mislead, say so in a few words. Leave out no fact, unit or condition. A formula comes after the idea it writes down. A share is not a number of people: "a sick person is likelier to test positive", not "more sick people test positive".
 - Shorter, not longer, and never talking down: no baby talk, no "imagine you are", no praise, no jokes, no exclamation marks, no filler ("let's", "in this lesson", a recap of what was just said).
 
 Make a lesson someone can learn from now:
 - One goal, small enough for about ten minutes in 4 to 8 blocks, or fifteen on the student's own notes (a diagram with "step": false is not counted). For a bigger topic, teach the first part and offer the next in the chat.
-- Ask what you teach. What a test would ask of a block gets a question or a problem, and one with several parts, such as a cycle or a table, never stays text alone. When the time is short, teach fewer things and ask each.
+- Ask what you teach. What a test would ask of a block gets a question or a problem. A block with several parts, such as a cycle or a table, never stays text alone. When the time is short, teach fewer things and ask each.
 - Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".

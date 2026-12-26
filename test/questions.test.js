@@ -473,7 +473,7 @@ test('the schema says it at the field too, for a chat that cuts the description 
     assert.match(q.why.description, /before a second try.*null for the right one/);
     assert.match(q.again.description, /by itself.*a different right answer, which was no wrong option of the first case/);
     // The page shows a second case with its own fields and nothing of the first's.
-    assert.match(q.again.description, /It takes nothing over: a diagram, reveal or hint it needs is its own/);
+    assert.match(q.again.description, /It takes nothing over: a drawing or hint it needs is its own/);
   }
   for (const { properties: q } of quizzes.filter((k) => k.properties.options)) assert.match(q.because.description, /^The rule /);
   assert.match(quizzes.find((k) => k.properties.items).properties.items.description, /on its own/);

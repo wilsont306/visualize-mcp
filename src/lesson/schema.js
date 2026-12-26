@@ -114,9 +114,9 @@ const picture = {
 };
 const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));
 // A question or problem of a kind, with its fields, and "again": a new case, which the review asks in its place. It has the
-// same fields but kind, and check.js reads them as it reads the question's own, so the model is given their names there and
-// what each is only once. told: what to put there, short after the first (NEW_CASE).
-const NEW_CASE = 'The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer, which was no wrong option of the first case. It takes nothing over: a diagram, reveal or hint it needs is its own';
+// same fields but kind, and check.js reads them as it reads the question's own, so the model is given their names there, and
+// what each one is only once. told: what to put there, short after the first (NEW_CASE).
+const NEW_CASE = 'The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer, which was no wrong option of the first case. It takes nothing over: a drawing or hint it needs is its own';
 const asks = (kind, fields, told = 'A new case, for the review: the same without kind and again') => {
   const names = Object.keys(fields);
   const again = { description: told, properties: Object.fromEntries(names.map((k) => [k, {}])), required: names.filter((k) => !fields[k].safeParse(undefined).success) };
