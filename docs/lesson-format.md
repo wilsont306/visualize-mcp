@@ -152,6 +152,9 @@ Code with lines of its own in a quiz question or practice problem (its `q`, opti
 - On top of a quiz's and a practice problem's own rules: of the questions with options, at most half may have a right answer that is longer than all the others by more than a tenth and by ten letters or more. Options, and the items of an order question, must look different on the page: backticks and spaces make no difference, capitals do.
 - A question that breaks a rule is left out, and a topic with its last one. A `wrong` answer that breaks one goes by itself. While at least four questions and half of them are left, that is the test, and the model is told what went. Otherwise it is refused whole, and the page tells the student only that it isn't ready.
 - A typed word that is marked wrong, or a number within a twentieth of the answer, the student may count as right, unless it is one of the `wrong` answers. The results count those apart, and so does what Claude reads.
+- A typed text that holds an accepted answer whole, with other words ("stroma fluid"), or alone in brackets, isn't marked wrong: the page shows the answer and asks the student whether theirs means the same. Until they say so it isn't counted as right (`toDecide`, in what Claude reads). With "not", "or", "and" or a `wrong` answer beside it, it is wrong.
+- Where a number question's own words ask how much is lost, given off or fallen by, the answer is right with a minus or without. Everywhere else the sign counts, so the question says which is meant.
+- A test's question keeps its line breaks, for the runs of an experiment or a small table. Empty lines go.
 - Hints, second tries, pictures and new cases (`again`) have no place in it.
 
 **The short test at a lesson's end** needs nothing written for it. It asks the new cases (`again`) that the review has not used, one step after another in turn, 8 at most. A lesson with fewer than 4 of them, a practice set and a skill have none.

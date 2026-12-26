@@ -346,9 +346,13 @@ export function sameTyped(typed, accepted) {
 // where the lesson names it as a wrong one. So is one of them in a few words that say nothing more. q: the question.
 export function isAccepted(typed, { accept, wrong = [], q = '' }) {
   const isWrong = (t) => wrong.some((w) => sameText(t, w.answer));
-  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a)));
+  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || sameJoined(t, a)));
   return isRight(typed) || isInWords(String(typed), q, isRight, isWrong);
 }
+// In a name of some words it is all one whether two of them have a hyphen, a slash or a space between: "ribulose bisphosphate
+// carboxylase/oxygenase". Not in one word alone, which may be a path, nor after "non", nor in code.
+const JOINS = /(?<=\p{L}{4}) ?[-/] ?(?=\p{L}{4})/gu;
+const sameJoined = (t, a) => /\p{L}{4} \p{L}/u.test(a) && !SHELL.test(a) && [t, a].every((s) => /^[\p{L}\p{N} ,'’()/-]+$/u.test(s)) && sameText(t.replace(JOINS, ' '), a.replace(JOINS, ' '));
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
 // makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
 // The start of a sentence, "it is S", "It prints 6.0". Not where the question has those words: it may ask for them.
@@ -381,6 +385,25 @@ function isInWords(typed, q, isRight, isWrong) {
   }
   return false;
 }
+
+// Whether a typed answer that is not right as it stands holds a right one: 'maybe' where an accepted answer is in it whole, with
+// words the page can't judge, "stroma fluid"; 'denied' where one of them turns it down or sets another beside it, "not the
+// stroma", "stroma and thylakoid"; '' where there is none in it. A test leaves a maybe to the student.
+// A right one alone in brackets or after the last "=" is what the rest comes to, so that may speak of a wrong one, but not be
+// one: "the fluid around the thylakoids (stroma)", "l + t = lt".
+const DENIES = /(?<!\p{L})(?:not?|non|never|neither|nor|none|or|and|but|without|except|rather|instead|versus|vs|cannot|isnt|nicht|kein\p{L}*|oder|und|ohne|ou|et|pas|sans|sin|ni)(?!\p{L})|n['’]t(?!\p{L})|[&+](?!.*=)|≠/iu;
+export function holdsRight(typed, { accept, wrong = [] }) {
+  const spread = (s) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const said = String(typed).slice(0, LONGEST);
+  const end = [...said.matchAll(/\(([^()]+)\)|=([^=]+)$/g)].find(([, inside, after]) => accept.some((a) => sameText(inside ?? after, a)));
+  const whole = accept.filter((a) => (a.match(/\p{L}/gu) ?? []).length > 1 && spread(said).includes(spread(a))).sort((a, b) => b.length - a.length)[0];
+  if (!end && whole === undefined) return '';
+  // What stands round it, with the signs there are; and where its words are parted otherwise there, all of it.
+  const around = end ? said.replace(end[0], () => (end[1] ? ' ' : ' =')) : said.replace(new RegExp(escaped(whole), 'iu'), ' ');
+  const has = (w) => (end ? sameText(around.replace(/=$/, '').trim(), w) : spread(around).includes(spread(w)));
+  return DENIES.test(around) || wrong.some((w) => letterful(w.answer) && has(w.answer)) ? 'denied' : 'maybe';
+}
+const letterful = (s) => /[\p{L}\p{N}]/u.test(s);
 
 // ---- The look of a question's options ----
 // Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
@@ -481,7 +504,7 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   const typed = inFull(divided(inDigits(asked(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), question), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
-  const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
+  const things = [before + money, withoutFormula(after)].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
     // "8 units²", and what the question itself calls by a name with a number in it: "4 G3P".
@@ -492,6 +515,10 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   }
   return Number(`${sign.trim()}${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);
 }
+// "18 O2", "18 molecules of O2": a formula after a number is the name of what is counted, and its digits no second number.
+const ELEMENT = 'A[cglrstu]|B[aeir]?|C[adelorsu]?|F[er]?|G[ade]|H[efg]?|I[nr]?|Kr?|L[ai]|M[gno]|N[aei]?|Os?|P[bdt]?|R[abn]|S[bceinr]?|T[hi]|U|V|W|Xe|Y|Z[nr]';
+const FORMULA = new RegExp(`^((?: ?\\p{L}+)*?)(?:^| )(?:of )?(?=\\p{L}*\\d)(?:(?:${ELEMENT})\\d{0,2}){1,8}[+-]?$`, 'u');
+const withoutFormula = (t) => lowered(t).trim().replace(FORMULA, '$1');
 // CO₂ and CO2 are one name.
 const lowered = (t) => t.replace(/[₀-₋]/g, (c) => SMALL[c]);
 // The digits of a number as a computer writes them: no spaces or commas between thousands, and a point for a decimal comma.
@@ -514,11 +541,17 @@ export function numbersIn(text) {
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
 export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+// Whether the question's own words say that it asks how much is lost, given off or fallen by: then 5 and -5 are the same answer.
+// Not where the sign says something: a change, a charge, or what is left. "To what temperature does it fall?" asks for no loss.
+const LOSS = /(?:los(?:e|es|t|ing)|giv(?:e|es|en|ing) (?:off|out)|releas(?:e|es|ed|ing)|fall(?:s|en)?|fell|drop(?:ped)?|decreas(?:e|es|ed)|shrinks?)/.source;
+const HOW_MUCH = new RegExp(`(?<!\\bto )\\bhow (?:much|many)\\b(?:(?!\\b(?:left|remain\\w*|after|when|while|if|once|before|until|that|which|gain\\w*|have|has)\\b)[^.?!,;:])*?\\b${LOSS}\\b(?! to\\b)|\\b(?:loses?|falls?|drops?|decreases?|shrinks?) by how (?:much|many)\\b`, 'i');
+const saysLoss = (q) => HOW_MUCH.test(q) && !/[Δ∆]|\b(?:chang\w*|charges?|sign|minus|negative|net)\b/i.test(q);
 // Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
-// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
+// asked for, "50 %" for 0.5, as a loss with a minus or without, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
 // of one digit is not taken for a rounded one: 1/9 is not 0.1.
-export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
+export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '', wrong = [] }) {
   if (isNear(given, answer, tolerance)) return true;
+  if (saysLoss(q) && isNear(-given, answer, tolerance) && !wrong.some((w) => isNear(given, w.answer))) return true;
   if (/[%％٪]|\bper ?cent\b/i.test(typed)) return ![unitOf(unit), askedIn(q)].includes('%') && isNear(given / 100, answer, tolerance);
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
   return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);

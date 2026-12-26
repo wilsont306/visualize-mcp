@@ -217,6 +217,24 @@ test('code in a test’s question, options and reasons keeps its lines, and is m
   assert.equal(asked(r)[0].options[1], '```\n2\n4\n```');
 });
 
+test('how much is lost has one answer, with a minus or without, so in a test the other sign is no wrong one', async () => {
+  const lose = (q) => (t) => Object.assign(t.questions.find((x) => x.kind === 'number'), { q, answer: 5, unit: 'kJ', tolerance: undefined, solution: ['8 − 3 = 5'], wrong: [{ answer: -5, why: 'The sign is the other way.' }] });
+  const wrong = async (q) => asked(await send(lose(q))).find((x) => x.kind === 'number').wrong;
+  assert.equal(await wrong('How many kJ does the water lose?'), undefined);
+  assert.equal((await wrong('What is the change in heat, in kJ?'))?.length, 1);
+});
+
+test('a test’s question keeps the lines it is set out in; a lesson’s is on one line, and so is all else', async () => {
+  const runs = 'Two runs at one temperature:\n0.10 M, 0.10 M: 2.0\n0.20 M, 0.10 M: 4.0\nWhich fits?';
+  const r = await send((t) => Object.assign(t.questions[0], { q: runs.replace('\n', '\n\n  '), because: 'So\nit is.' }));
+  assert.equal(asked(r)[0].q, runs, r.text);
+  assert.equal(asked(r)[0].because, 'So it is.');
+  const read = readLesson(r.data.lesson, { brief: r.data.brief }).lesson;
+  assert.deepEqual(read.blocks[0].questions, asked(r), 'the page reads it the same');
+  const quiz = readLesson({ ...QUICK.lesson, blocks: QUICK.lesson.blocks.map((b) => (b.type === 'quiz' ? { ...b, questions: b.questions.map((q) => ({ ...q, q: 'One\ntwo?' })) } : b)) }, { brief: QUICK.research }).lesson;
+  assert.equal(quiz.blocks.find((b) => b.type === 'quiz').questions[0].q, 'One two?');
+});
+
 test('a likely wrong answer that is right goes by itself, and fields a test has no use for are passed over', async () => {
   const r = await send((t) => {
     t.questions[1].wrong = [{ answer: 18, why: 'No.' }];

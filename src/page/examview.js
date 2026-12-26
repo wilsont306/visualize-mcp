@@ -26,16 +26,17 @@ export function examSteps({ questions, topics }, kit) {
   const given = (i) => t.answers[i] !== null;
   const results = []; // once it is handed in, for each question as the page marks it: { right, said, truth, why, near, because }
   const right = (i) => results[i].right || t.counted[i];
-  // 'ok', 'miss', 'unsure' (right, but they said not sure) or 'open' (not answered).
-  const stateOf = (i) => (!given(i) ? 'open' : !right(i) ? 'miss' : t.unsure[i] ? 'unsure' : 'ok');
+  // 'ok', 'miss', 'decide' (a right answer is in it, with words the page can't judge: the student says whether it means the same),
+  // 'unsure' (right, but they said not sure) or 'open' (not answered).
+  const stateOf = (i) => (!given(i) ? 'open' : !right(i) ? (results[i].may ? 'decide' : 'miss') : t.unsure[i] ? 'unsure' : 'ok');
   const toSee = () => all.filter((i) => stateOf(i) !== 'ok');
   const count = (list) => {
     const of = (state) => list.filter((i) => stateOf(i) === state).length;
-    return { right: list.filter((i) => results[i].right).length, counted: list.filter((i) => t.counted[i]).length, tried: list.length - of('open'), open: of('open'), unsure: of('unsure') };
+    return { right: list.filter((i) => results[i].right).length, counted: list.filter((i) => t.counted[i]).length, decide: of('decide'), tried: list.length - of('open'), open: of('open'), unsure: of('unsure') };
   };
   // In words: how many are right of the ones they answered, and apart from those how many they counted as right themselves.
   // What was left open is not called wrong. you: who counted, by who says it.
-  const told = ({ right, counted, tried, open, unsure }, you = 'you') => [tried && `${right} of ${tried} correct`, counted && `${counted} counted by ${you}`, open && `${open} left open`, unsure && `${unsure} not sure`].filter(Boolean);
+  const told = ({ right, counted, decide, tried, open, unsure }, you = 'you') => [tried && `${right} of ${tried} correct`, counted && `${counted} counted by ${you}`, decide && `${decide} to decide`, open && `${open} left open`, unsure && `${unsure} not sure`].filter(Boolean);
   // The same where it shows: a line ends between two of them, not inside one.
   const shown = (words, between) => words.map((some) => some.replaceAll(' ', '\u00a0')).join(between);
   // Beside a topic's marks, which show each of its questions: how many are right, and at most one thing more. All of it is there
@@ -48,7 +49,7 @@ export function examSteps({ questions, topics }, kit) {
     topics
       .map((topic, k) => {
         const c = count(topic.of);
-        const marks = topic.of.map(stateOf).map((state) => (state === 'open' ? 'todo' : state));
+        const marks = topic.of.map(stateOf).map((state) => ({ open: 'todo', decide: 'unsure' }[state] ?? state));
         return { ...topic, k, ...c, marks, knows: c.right + c.counted === topic.of.length && !c.unsure, ahead: c.open > 0 && c.right + c.counted === c.tried && !c.unsure };
       })
       .sort((x, y) => x.knows - y.knows || share(x) - share(y) || y.unsure - x.unsure || y.tried - x.tried || x.k - y.k);
@@ -84,7 +85,7 @@ export function examSteps({ questions, topics }, kit) {
     // Until it is handed in an answer has no mark, only a dot.
     step.went = () => {
       if (!t.done) return t.unsure[i] ? { mark: 'unsure', word: 'not sure' } : given(i) ? { mark: 'given', word: 'answered' } : { mark: null, word: 'not answered' };
-      return { ok: { mark: 'right', word: 'correct' }, miss: { mark: 'wrong', word: 'not quite' }, unsure: { mark: 'unsure', word: 'not sure' }, open: { mark: 'open', word: 'left open' } }[stateOf(i)];
+      return { ok: { mark: 'right', word: 'correct' }, miss: { mark: 'wrong', word: 'not quite' }, decide: { mark: 'unsure', word: 'you decide' }, unsure: { mark: 'unsure', word: 'not sure' }, open: { mark: 'open', word: 'left open' } }[stateOf(i)];
     };
     step.build = () => {
       const { c } = step;
@@ -136,6 +137,12 @@ export function examSteps({ questions, topics }, kit) {
       };
       c.asks = () => {
         const r = results[i];
+        if (stateOf(i) === 'decide') {
+          return {
+            about: `Question ${i + 1} of ${n}: ${quoted(q.q)} I answered ${closed(quoted(clip(r.said, 200)))} The page can’t tell if that means the same as its answer, ${closed(quoted(clip(r.truth, 200)))}`,
+            list: [['Does my answer mean the same?', 'Check it against the sources and tell me plainly.'], 'Why is that the right answer?', 'Can you ask me another one like this?'],
+          };
+        }
         const about = checkAsks(`Question ${i + 1} of ${n}: ${quoted(q.q)}`, given(i) ? r : null, true);
         return {
           about: given(i) ? sentences(about.about, t.counted[i] ? 'I counted it as right myself, because I think it means the same.' : '') : `Question ${i + 1} of ${n}: ${quoted(q.q)} I left it open. The answer was ${closed(quoted(clip(r.truth, 200)))}`,
@@ -159,7 +166,7 @@ export function examSteps({ questions, topics }, kit) {
     v.look?.tell?.();
     explain({ c, v }, i, q);
   }
-  const marked = (i) => ({ ...results[i], right: right(i), sure: stateOf(i) === 'unsure' ? 'guess' : null });
+  const marked = (i) => ({ ...results[i], right: right(i), decide: stateOf(i) === 'decide', sure: stateOf(i) === 'unsure' ? 'guess' : null });
   function explain({ c, v }, i, q) {
     const r = results[i];
     const state = stateOf(i);
@@ -169,7 +176,7 @@ export function examSteps({ questions, topics }, kit) {
     const steps = q.solution ? el('ol', {}, ...q.solution.map((line) => el('li', {}, rich(line)))) : null;
     // What a page reads of a word or a number can fall short of what was meant, and the student knows what they meant. Not where
     // it can't mean the same (near, by the question's view). They can take it back.
-    const mine = t.counted[i] ? btn('Undo', 'compact') : state === 'miss' && r.near ? btn('Mine means the same', 'compact') : null;
+    const mine = t.counted[i] ? btn('Undo', 'compact') : (state === 'miss' && r.near) || state === 'decide' ? btn('Mine means the same', 'compact') : null;
     if (mine) on(mine, () => {
       t.counted[i] = !t.counted[i];
       v.mark(marked(i));
@@ -183,14 +190,15 @@ export function examSteps({ questions, topics }, kit) {
     // It is there as its card opens, which has its heading read and its top in view: nothing here moves the page.
     c.leaving = true;
     c.tell(
-      { ok: 'right', miss: 'wrong', unsure: 'unsure', open: 'open' }[state],
-      t.counted[i] ? 'Counted as correct' : { ok: 'Correct', miss: 'Not quite', unsure: 'Correct, but you weren’t sure', open: 'You left this one open' }[state],
+      { ok: 'right', miss: 'wrong', decide: 'unsure', unsure: 'unsure', open: 'open' }[state],
+      t.counted[i] ? 'Counted as correct' : { ok: 'Correct', miss: 'Not quite', decide: 'Does yours mean the same?', unsure: 'Correct, but you weren’t sure', open: 'You left this one open' }[state],
       state !== 'miss' ? null : q.kind === 'order' ? `${t.answers[i].filter((item, k) => item === k).length} of ${q.items.length} in the right place.` : r.why,
       answer,
+      r.may ? mine : null, // right under what it is to be held against
       r.because ? c.reason(r.because, { lead: 'Why:' }) : null,
       steps,
       v.figure?.(),
-      mine,
+      r.may ? null : mine,
       c.more([v.fold?.()], kit.sources(i)),
     );
     c.leaving = false;
@@ -335,12 +343,14 @@ export function examSteps({ questions, topics }, kit) {
     snapshot() {
       if (!t.done) return { handedIn: false, answered: `${all.filter(given).length} of ${n}` };
       const numbers = (list) => list.map((i) => i + 1);
-      const [unsure, open, counted] = [all.filter((i) => stateOf(i) === 'unsure'), all.filter((i) => stateOf(i) === 'open'), all.filter((i) => t.counted[i])];
+      const [decide, unsure, open, counted] = [all.filter((i) => stateOf(i) === 'decide'), all.filter((i) => stateOf(i) === 'unsure'), all.filter((i) => stateOf(i) === 'open'), all.filter((i) => t.counted[i])];
       return {
         handedIn: true,
         results: told(count(all), 'the student').join(', '),
         [short ? 'steps' : 'topics']: byTopic().map((x) => `${x.name}: ${told(x, 'the student').join(', ')}`),
         missed: all.filter((i) => stateOf(i) === 'miss').map((i) => ({ question: i + 1, topic: topicOf(i).name, q: questions[i].q, said: results[i].said, answer: results[i].truth })),
+        // A right answer stands in these, with more words: whether they mean the same the student has not said yet.
+        ...(decide.length ? { toDecide: decide.map((i) => ({ question: i + 1, said: results[i].said, answer: results[i].truth })) } : {}),
         ...(unsure.length ? { notSure: numbers(unsure) } : {}),
         ...(open.length ? { leftOpen: numbers(open) } : {}),
         // Marked wrong by the page, and right by the student's own word: worth a look.

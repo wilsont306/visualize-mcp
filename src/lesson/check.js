@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
-import { sameText, isNear, numbersIn } from '../page/answers.js';
+import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { checkWords } from '../scene/words.js';
 import { keepCode, onOneLine } from './lines.js';
 
@@ -366,22 +366,23 @@ export function cleanText(text) {
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
-// of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of the questions that do,
+// without their empty ones; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 // But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
 // (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why)$/;
-function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
+function cleanAll(v, where, { lines = new Set(), inLines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
     if (lines.has(where)) return kept;
-    return MAY_HOLD_CODE.test(where) ? keepCode(kept) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    return MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
-  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
-  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, skip, found })]));
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, inLines, skip, found }));
+  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, inLines, skip, found })]));
   return v;
 }
 
@@ -390,14 +391,16 @@ function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
 // where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
 export function cleanLesson(lesson, found = []) {
   if (!isTable(lesson)) return lesson;
-  const lines = new Set();
+  const [lines, inLines] = [new Set(), new Set()];
   (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
     if (b?.type === 'note') lines.add(`blocks[${i}].text`);
+    // A test's question may set out its facts line by line: the runs of an experiment, a small table.
+    if (b?.type === 'exam' && Array.isArray(b.questions)) b.questions.forEach((_, k) => inLines.add(`blocks[${i}].questions[${k}].q`));
     if (b?.type !== 'code') return;
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, found });
+  return cleanAll(lesson, '', { lines, inLines, found });
 }
 
 // The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
@@ -803,8 +806,10 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
       const right = answer(`${where}.answer`, q.answer) ? [q.answer] : [];
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
-      // As the page marks a number (typedView, in page/lesson.js).
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) }));
+      // As the page marks a number (typedView, in page/lesson.js). In a test a loss with a minus is right (answers.js), so there it
+      // is no wrong answer either; a lesson that names it as one keeps its word.
+      const lost = (a, b) => lesson.blocks[unit.block]?.type === 'exam' && typeof q.q === 'string' && right.includes(b) && isRightNumber(String(a), a, { answer: b, tolerance: q.tolerance, q: q.q });
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) || lost(a, b) }));
     }
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);

@@ -952,7 +952,10 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 - Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
   or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
   the same", which counts it as correct, with "Undo" in its place to take it back; so has a number no further than a
-  twentieth off. A mistake the question names has it not. The page's count and the student's stay apart: "6 of 9 correct ·
+  twentieth off. A mistake the question names has it not, nor has a word that turns the right one down or sets another
+  beside it ("not the stroma"). Where a right answer stands whole in what was typed ("stroma fluid"), the page doesn't call
+  it wrong: the "?" disc, "Does yours mean the same?", "The answer: stroma", and right under it "Mine means the same", before
+  the reason. Until it is pressed it isn't counted as correct, and the results say "1 to decide". The page's count and the student's stay apart: "6 of 9 correct ·
   1 counted by you". Foot: "Results" and "Next"; on the last "Back to the results", also once that one was counted.
 - A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak
   of it. Start over ends it. Open in two tabs, each keeps only what it changed, and once it is handed in, one that still

@@ -28,7 +28,7 @@ import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, isAccepted, readNumber, isNear, isRightNumber, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -60,12 +60,14 @@ function rich(text) {
   return frag;
 }
 const hasBlock = (text) => String(text).includes('```\n');
+// A test's question may keep its lines (lesson/check.js).
+const inLines = (text, name = '') => ({ className: `${name}${String(text).includes('\n') ? 'in-lines' : ''}`.trim() });
 // A question, over its answers: a paragraph, or where it holds code with lines of its own, its words and that code as any
 // other program to read.
 const asked = (text, props = {}) =>
   hasBlock(text)
-    ? el('div', { className: 'q', ...props }, ...pieces(text).map((p) => (p.code ? codeShown(p.code, null) : el('p', {}, rich(p.words)))))
-    : el('p', { className: 'q', ...props }, rich(text));
+    ? el('div', { className: 'q', ...props }, ...pieces(text).map((p) => (p.code ? codeShown(p.code, null) : el('p', inLines(p.words), rich(p.words)))))
+    : el('p', { ...inLines(text, 'q '), ...props }, rich(text));
 const plain = (text) => onOneLine(String(text)).replace(CODE, '$1');
 // The same text after words of the page's own ("Tip: "), where it keeps its own direction.
 const own = (text) => el('bdi', {}, rich(text));
@@ -1613,7 +1615,9 @@ export function start() {
         // near: marked wrong, but it may mean the same, so in a test the student may count it as right (examview.js). Not a
         // mistake the question names, and of a number only one close by: rounded otherwise, perhaps.
         const near = !right && !why && (!number || Math.abs(given - q.answer) <= 0.05 * Math.abs(q.answer));
-        return { right, said, truth: answer, why, near };
+        // And where the right one stands in it, with words the page can't judge, a test asks the student (may).
+        const holding = right || number ? '' : holdsRight(said, q);
+        return { right, said, truth: answer, why, near: near && holding !== 'denied', may: !why && holding === 'maybe' };
       },
       mark: typed.mark,
       reveal: () => {},
@@ -2717,7 +2721,7 @@ export function start() {
           return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}${ALONE && q ? ` (${quoted(clip(q.q, 160))})` : ''}`;
         };
         const first = missedFirst().map((item) => `${where(item)}, ${didWith(item)[0]}${reviewed.get(item.key)?.right === false ? ', and missed again in the review' : ''}`);
-        const then = (shortTest?.exam.missed() ?? []).map(({ i, state, said }) => `${where(shortTest.list[i])}, on a new case, ${state === 'open' ? 'which I left open' : `where I ${state === 'unsure' ? 'was not sure of' : 'answered'} ${quoted(clip(said, 80))}`}`);
+        const then = (shortTest?.exam.missed() ?? []).map(({ i, state, said }) => `${where(shortTest.list[i])}, on a new case, ${state === 'open' ? 'which I left open' : `where I ${state === 'unsure' ? 'was not sure of' : 'answered'} ${quoted(clip(said, 80))}${state === 'decide' ? ', which may mean the same as the answer' : ''}`}`);
         const each = [...first.slice(0, 4), ...then.slice(0, 4)];
         const more = first.length + then.length - each.length;
         return [...each, more ? `and ${more} more` : ''].filter(Boolean).join('; ');

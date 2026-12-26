@@ -6,6 +6,7 @@
 // The rows, with what stands between them. A name after the first ("```python") is left out.
 const FENCE = /```[\w+#-]*[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```(?!`)[^\S\n]*/;
 const fence = (code) => `\`\`\`\n${code}\n\`\`\``;
+const oneBreak = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
 const flat = (text) => text.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
 const indentOf = (line) => line.match(/^\s*/)[0].length;
 
@@ -82,29 +83,31 @@ export const pieces = (text) =>
     .map((part, i) => (i % 2 ? { code: part } : { words: part.trim() }))
     .filter((p) => p.code || p.words);
 
-// The text on one line, but for the code in it, which keeps its lines in rows of its own. Done again it changes nothing.
+// The text on one line, but for the code in it, which keeps its lines in rows of its own. lines: the words keep theirs, too.
+// Done again it changes nothing.
 const LONGEST = 5000; // no text of a question may be so long, so none longer is searched
-export function keepCode(text) {
-  if (!text.includes('\n') || text.length > LONGEST) return flat(text);
+export function keepCode(text, lines = false) {
+  const put = lines ? oneBreak : flat;
+  if (!text.includes('\n') || text.length > LONGEST) return put(text);
   const out = [];
   let found = false;
   const add = (code) => {
     if (code) out.push(fence(code));
     found ||= Boolean(code);
   };
-  const say = (words) => words.trim() && out.push(flat(words).trim());
+  const say = (words) => words.trim() && out.push(put(words).trim());
   text.split(FENCE).forEach((part, i) => {
     if (i % 2) return add(trimmed(part.split('\n')));
-    const lines = part.split('\n');
+    const rows = part.split('\n');
     let from = 0;
-    for (const [first, after] of codeIn(lines)) {
-      say(lines.slice(from, first).join('\n'));
-      add(trimmed(lines.slice(first, after)));
+    for (const [first, after] of codeIn(rows)) {
+      say(rows.slice(from, first).join('\n'));
+      add(trimmed(rows.slice(first, after)));
       from = after;
     }
-    say(lines.slice(from).join('\n'));
+    say(rows.slice(from).join('\n'));
   });
-  return found ? out.join('\n') : flat(text);
+  return found ? out.join('\n') : put(text);
 }
 
 // The text with its code on one line, too, and without the rows round it, for a list, a tooltip or a length...

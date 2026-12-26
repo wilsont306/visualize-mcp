@@ -129,7 +129,7 @@ export const testAsk = ({ missed = '', results = '', alone = false } = {}) => [
 // A short lesson on one topic of a test. got: how that topic went, or '' where all of it was left open. each: its questions to
 // go over, { n, q, state, said, truth }. next: the topic to offer after it, if any.
 export function teachAsk({ topic, subject, got, each, next = null, alone = false }) {
-  const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
+  const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'decide' ? `I said ${quoted(clip(own, 120))}, which may mean the same.` : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
   const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
   return [
     `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,

@@ -510,6 +510,60 @@ test('a word marked wrong can be counted by the student’s own word, and taken 
   }
 });
 
+test('a right word with more round it is the student’s to decide: the answer stands beside it, and the results say so until they do', { timeout: 90000 }, async () => {
+  const type = async (frame, text) => {
+    await take(frame, QUESTIONS.slice(0, 3), () => true);
+    await now(frame).locator('.answer').fill(text);
+    await press(frame);
+    await take(frame, QUESTIONS.slice(4), () => true);
+    await press(frame);
+  };
+  const { tab, frame, seen } = await show('exam');
+  try {
+    await press(frame);
+    await type(frame, 'stroma fluid');
+    await until(() => told(seen).handedIn, Boolean, 'Claude to be told');
+    assert.equal(told(seen).results, '9 of 10 correct, 1 to decide');
+    assert.deepEqual(told(seen).toDecide, [{ question: 4, said: 'stroma fluid', answer: 'stroma' }]);
+    assert.deepEqual(told(seen).missed, []);
+    assert.equal((await results(frame)).score, '9 of 10 correct · 1 to decide');
+    await press(frame);
+    assert.equal(await at(frame), 'step-question-4');
+    assert.match(await now(frame).locator('.comment').innerText(), /^Does yours mean the same\?\s+The answer: stroma\s+Mine means the same\s+/);
+    assert.equal(await now(frame).locator('.typed .disc').getAttribute('class'), 'disc unsure');
+    await button(frame, 'Mine means the same').press('Enter');
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
+    await until(() => told(seen).results, (text) => text === '9 of 10 correct, 1 counted by the student', 'Claude to be told');
+    assert.equal(told(seen).toDecide, undefined);
+    await button(frame, 'Undo').press('Enter');
+    assert.match(await now(frame).locator('.comment').innerText(), /^Does yours mean the same\?/);
+  } finally {
+    await tab.close();
+  }
+  const other = await show('exam');
+  try {
+    await press(other.frame);
+    await type(other.frame, 'not the stroma');
+    await press(other.frame);
+    assert.match(await now(other.frame).locator('.comment').innerText(), /^Not quite\s+The answer: stroma/);
+    assert.equal(await button(other.frame, 'Mine means the same').count(), 0);
+  } finally {
+    await other.tab.close();
+  }
+});
+
+test('a question set out line by line shows its lines, and nothing sideways on a phone', { timeout: 60000 }, async () => {
+  const runs = 'Two runs at one temperature:\n0.10 M RBr, 0.10 M Nu⁻: 2.0 µM/s\n0.20 M RBr, 0.10 M Nu⁻: 4.0 µM/s\nWhat doubles the rate?';
+  const { tab, frame } = await show('exam', { change: ({ lesson }) => (lesson.blocks[0].questions[0].q = runs), size: { width: 390 } });
+  try {
+    await press(frame);
+    assert.equal(await now(frame).locator('.q').innerText(), runs);
+    assert.ok(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally {
+    await tab.close();
+  }
+});
+
 test('Mine means the same is there only for what may mean the same: of a number one close by, and never a mistake the test names', { timeout: 90000 }, async () => {
   const change = ({ lesson }) => {
     const [, sum, , word] = lesson.blocks[0].questions;

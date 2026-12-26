@@ -601,17 +601,16 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 
   const EXAM_DESCRIPTION = `Set a test, a short mock exam from saved research, when someone wants to be tested or quizzed, or to see what to go over before an exam. The page asks one question at a time without any help, marks them all when the student hands it in, then shows topic by topic what they know and what to go over, each with a button that asks you for a short lesson on just that. For problems with hints, use practice.
 
-- 10 questions, or as many as they ask for, or one for each minute they have (${LIMITS.exam[0]} at least), at the level of their course: what its real exam would ask, in the kinds of question it has, when they say. Say the level in "level".
+- 10 questions, or as many as they ask for, or one for each minute they have (${LIMITS.exam[0]} at least), at the level of their course: what its real exam would ask, in the kinds of question it has, when they say.
 - ${LIMITS.examTopics[0]} to ${LIMITS.examTopics[1]} topics, the parts they would go back to one by one, each with 2 questions or more. Mix the topics and the kinds in the order of the questions, an easier one first.
 - Ask for what has to be worked out or told apart, on new cases, not for sentences from the lesson. After a lesson, ask what they missed there again, on a new case.
-- Each question makes sense by itself, and none gives away the answer to another.
-- Code goes on lines of its own in a question, option or reason, indented as it runs.
+- Each question gives every fact it needs, says nothing untrue, also where a school book simplifies, and gives away no other's answer. Code, runs and small tables go on lines of their own.
 - Work every question out before you say what is right: "because" or "solution" comes first. Exactly one option may be right: each wrong one is a mistake learners make, and false for this very case, not only badly argued. Options are alike in length and form. The page mixes their order: never name one by its place or a letter, and no "none of the above".
-- A number is typed as one plain number. One that is not whole needs a "tolerance" that takes every sound way to round it; a power of ten goes in the question ("in µM/s"), never in "unit". Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives.
-- Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br): the page shows no LaTeX.
+- A number is typed as one plain number. One that is not whole needs a "tolerance" that takes every sound way to round it; a power of ten goes in the question ("in µM/s"), never in "unit". Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives. Where a sign matters, the question says which is meant.
+- Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br), not LaTeX.
 - Don't copy the exercises in the research's examples: change the situation, the numbers and the wording.
 - "because", "why" and "solution" are read after the test, next to the student's own answer: as to a bright five-year-old, in sentences of 20 words at most.
-- Don't write the questions, the answers or the topics in the chat.`;
+- Don't write questions, answers or topics in the chat.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
   // the same store and the same page.

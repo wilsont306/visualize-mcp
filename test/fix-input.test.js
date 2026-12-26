@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -117,6 +117,40 @@ test('what the question itself has beside a number changes nothing: units², a n
   const leaf = { question: 'How many G3P leave for 3 CO₂? And f(3)?' };
   for (const [typed, n] of [['4 G3P', 4], ['4 CO2', 4], ['8 units²', 8], ['f(3) = 9', 9]]) assert.equal(readNumber(typed, leaf), n, typed);
   for (const typed of ['4 G4P', '4 x2', 'f(2) = 9']) assert.ok(Number.isNaN(readNumber(typed, leaf)), typed);
+});
+
+test('a formula after a number is the name of what is counted, and no second number', () => {
+  const q = { question: 'How many leave?' };
+  for (const [typed, n] of [['18 O2', 18], ['18 molecules of O2', 18], ['15 molecules of CO₂', 15], ['4 C6H12O6', 4], ['6 Ca2+', 6]]) assert.equal(readNumber(typed, q), n, typed);
+  for (const typed of ['2 or 3', '2^3', '3 x 6', '5 x2', '2 E5', '18 O2 3', '5 H2 or O2', '3 of 4']) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+  assert.ok(Number.isNaN(readNumber('18 kg of O2', { unit: 'g' })), 'another unit is still another unit');
+});
+
+test('where the question asks how much is lost, a minus says no more; elsewhere the sign counts', () => {
+  const right = (q, given, answer, more = {}) => isRightNumber(String(given), given, { answer, q, ...more });
+  for (const q of ['How many kJ does the water lose?', 'How much heat is given off?', 'By how many degrees does it fall?', 'How many kJ are released?', 'The water falls by how much?']) {
+    assert.ok(right(q, -5, 5) && right(q, 5, -5) && !right(q, -4, 5), q);
+    assert.ok(!right(q, -5, 5, { wrong: [{ answer: -5 }] }), 'but not where the lesson names it as wrong');
+  }
+  for (const q of ['To what temperature does it fall?', 'To how many degrees does it fall?', 'How much is left after it loses 5?', 'What is the change in heat?', 'How many electrons does it lose, and what is its charge?', 'How warm is it?', 'How much heat is given off, as ΔH?', 'How much does it gain?']) assert.ok(!right(q, -5, 5), q);
+});
+
+test('in a name of some words a hyphen, a slash and a space are one; in a path or after non they are not', () => {
+  const name = { accept: ['ribulose bisphosphate carboxylase/oxygenase'], wrong: [{ answer: 'ribulose bisphosphate kinase/oxygenase' }] };
+  for (const t of ['ribulose bisphosphate carboxylase-oxygenase', 'Ribulose bisphosphate carboxylase oxygenase', 'ribulose bisphosphate carboxylase / oxygenase']) assert.ok(isAccepted(t, name), t);
+  for (const [t, accept] of [['ribulose bisphosphate kinase-oxygenase', name.accept], ['docs-plan', ['docs/plan']], ['pages lesson', ['pages/lesson']], ['cd docs-plan', ['cd docs/plan']], ['weak non-ionic bond', ['weak nonionic bond']], ['carbon 14-15 dating', ['carbon 14/15 dating']]]) assert.ok(!isAccepted(t, { accept }), t);
+});
+
+test('a typed answer that holds a right one: maybe the same, unless it turns it down or has another beside it', () => {
+  const stroma = { accept: ['stroma', 'the stroma'], wrong: [{ answer: 'thylakoid' }] };
+  for (const [t, says] of [['stroma fluid', 'maybe'], ['it’s called stroma', 'maybe'], ['the fluid round the grana (stroma)', 'maybe'], ['chlorophyll', ''], ['stromal', ''], ...['not the stroma', 'isn’t it the stroma', 'non-stroma', 'stroma and grana', 'stroma or grana', 'the stroma, no, the grana', 'stroma thylakoid', 'thylakoid (stroma)'].map((x) => [x, 'denied'])]) assert.equal(holdsRight(t, stroma), says, t);
+  assert.equal(holdsRight('the fluid around the thylakoid (stroma)', stroma), 'maybe', 'the words before speak of the wrong one, and are not it');
+  assert.equal(holdsRight('l + t = lt', { accept: ['lt'], wrong: [{ answer: 'l t' }] }), 'maybe', 'a sum is no second answer');
+  assert.equal(holdsRight('thylakoid = stroma', stroma), 'denied');
+  assert.equal(holdsRight('that one (S)', { accept: ['S'] }), 'maybe');
+  assert.equal(holdsRight('that S one', { accept: ['S'] }), '', 'a letter alone may be of another word');
+  assert.equal(holdsRight('the big rough ER', { accept: ['rough ER'], wrong: [{ answer: 'ER' }] }), 'maybe', 'the wrong one is only a part of the right one');
+  assert.equal(holdsRight('plain salt and water mix', { accept: ['salt and water'] }), 'maybe');
 });
 
 test('K is kelvin where a temperature is asked for, and B a byte where bytes are', () => {

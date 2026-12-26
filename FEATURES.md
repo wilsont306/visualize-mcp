@@ -111,7 +111,7 @@ A test shows what you know and what to go over. Claude sets one from the same re
 - Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. "Teach me" asks Claude
   for a short lesson on one topic.
 - A word or a close number that was marked wrong and means the same, you can count as right, and take that back. The results
-  say how many you counted.
+  say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same.
 - The page keeps your answers when it loads again, where the browser lets it.
 - A lesson with enough new cases ends with a short test of its own, which opens at once.
 
