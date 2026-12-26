@@ -239,7 +239,7 @@ test('a picture’s words name its parts as a sentence does, wherever they stand
     const said = explained(name);
     assert.doesNotMatch(said, /[{}]|undefined|\b(the|a|an|its) the\b/i, name);
     const used = [guess.q, ...guess.options, guess.because].join(' ');
-    for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.ok(!said.includes(` ${part}`), `${name}: "${part}" inside a sentence`);
+    for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.doesNotMatch(said, new RegExp(`[^.!?] ${part}`), `${name}: "${part}" inside a sentence`);
   }
 });
 
