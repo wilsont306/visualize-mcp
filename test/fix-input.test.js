@@ -81,7 +81,7 @@ test('a number with a word or a letter that makes it larger is read whole, or as
   for (const [typed, value] of Object.entries(whole)) assert.equal(readNumber(typed), value, typed);
   assert.equal(readNumber('3 million dollars', { unit: '$' }), 3e6);
   assert.equal(readNumber('3 million people', { question: 'How many people live there?' }), 3e6);
-  for (const typed of ['5k', '5 K', '1M', '3 halves', '3 half', '3 quarters', '3 lakh', '3 Millionen', '3 bn', '3 and a bit']) assert.ok(Number.isNaN(readNumber(typed, { question: 'What is half of 7 and a bit?' })), typed);
+  for (const typed of ['5k', '5 K', '1M', '3 halves', '3 half', '3 quarters', '3 lakh', '3 hundredths', '3 millionths', '3 bn', '3 and a quarter', '3 million and a half']) assert.ok(Number.isNaN(readNumber(typed, { question: 'What is half of 7?' })), typed);
   // Where the word or the letter is the unit, the number is a number of those.
   for (const [typed, q] of [
     ['3 million', { unit: 'million' }], ['3 millions', { unit: 'million people' }], ['3', { unit: 'million' }], ['3 million', { question: 'How large is it, in millions of dollars?' }], ['3 dozen', { question: 'How many dozen eggs?' }],
@@ -89,6 +89,20 @@ test('a number with a word or a letter that makes it larger is read whole, or as
   ]) assert.equal(readNumber(typed, q), 3, `${typed}: ${JSON.stringify(q)}`);
   for (const [typed, unit] of [['3 M', 'm'], ['3k', 'K'], ['3k', '$']]) assert.ok(Number.isNaN(readNumber(typed, { unit })), `${typed} for ${unit}`);
   assert.equal(readNumber('3 million', { question: 'What is 1 million times 3?' }), 3e6);
+});
+
+test('words after a number that are no part of it change nothing', () => {
+  for (const words of ['total', 'in total', 'altogether', 'times', 'each', 'left', 'or so', 'persons', 'people in all', 'micromolar per second', 'comparisons', 'cm width', 'and that is all', 'parts per million'])
+    assert.equal(readNumber(`20 ${words}`, { question: 'How many does she have?' }), 20, words);
+});
+
+test('where the answer is a number of millions, one in thousands or billions is asked again, never marked wrong', () => {
+  const inMillions = [{ unit: 'million dollars' }, { unit: '$ millions', question: 'What is the revenue?' }, { question: 'How many million people live there?' }, { unit: 'dollars', question: 'What is the revenue, in millions?' }, { question: 'What is it in $ million?' }];
+  for (const q of inMillions) {
+    for (const typed of ['1.2 billion', '2 thousand', '3,000 thousand', '2 dozen', '3 thousand million billion']) assert.ok(Number.isNaN(readNumber(typed, q)), `${typed}: ${JSON.stringify(q)}`);
+    assert.deepEqual(['3', '3 million', '1,200', '1 and a half', '2 hundred million'].map((t) => readNumber(t, q)), [3, 3, 1200, 1.5, 200], JSON.stringify(q));
+  }
+  for (const unit of ['$M', 'M$', '€ bn', '€k']) assert.ok(Number.isNaN(readNumber('3 million', { unit })), unit);
 });
 
 test('a number in brackets, zero in letters, and a power of ten in brackets', () => {
