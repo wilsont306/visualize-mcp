@@ -1108,12 +1108,21 @@ const theSides = () => {
     check(`on ${on} each answer gets its mark, the sheet says what the lesson says to it, and one can change one’s mind`, calm, async (page) => {
       const answers = page.locator('.answers button'), opens = page.locator('.opens'), inside = page.locator('.inside'), again = page.locator('.again'), wire = page.locator('.switch'), said = await asked('It is pulled over to the nearer pole');
       assert.deepEqual([await answers.allInnerTexts(), await page.locator('.mark').innerText(), await opens.isVisible(), await inside.isVisible(), await again.isVisible()], [said.options, '', false, false, false]);
+      const high = await page.locator('.leaflet').evaluate((el) => el.offsetHeight);
+      for (const width of phone ? [390, 320] : [1866, 1280, 1001]) for (const one of await answers.all()) {
+        await page.setViewportSize({ ...options.viewport, width });
+        await one.click();
+        const apart = await page.evaluate(() => { const [way, mark, words] = ['.opens', '.answers [aria-pressed=true] .pen path', '.answers li:last-child button > span'].map((what) => document.querySelector(what).getBoundingClientRect()); return Math.round(way.top - Math.max(mark.bottom, words.bottom)); });
+        assert.ok(apart >= 0, `at ${width} the way into the sheet lies ${-apart} over a mark or an answer`);
+      }
+      await page.setViewportSize(options.viewport);
       for (const [n, i] of [0, 2, 1, 0, 1].entries()) {
         const right = i === said.answer, words = said.options[i];
         await answers.nth(i).click();
         assert.deepEqual(await answers.evaluateAll((all) => all.map((one) => one.getAttribute('aria-pressed'))), said.options.map((_, k) => `${k === i}`));
         assert.deepEqual(await answers.evaluateAll((all) => all.map((one) => (one.querySelector('.pen path').getAttribute('d').match(/M/g) ?? []).length)), said.options.map((_, k) => (k !== i ? 0 : right ? TICK : CROSS)), 'the mark stands at what was ticked, and nowhere else');
         assert.deepEqual([await page.locator('.mark').innerText(), await page.locator('#heard').innerText()], right ? ['1', 'Right. 1 of 1.'] : ['0', 'Wrong. 0 of 1.']);
+        if (!phone) assert.equal(await page.locator('.leaflet').evaluate((el) => el.offsetHeight), high, 'the sheet gets higher or lower under the hand');
         // the wire further down has heard of it
         assert.deepEqual([await again.isVisible(), await page.locator('.strip-was').innerText(), await strokes(page, '.strip-was .pen path')], [true, words, right ? TICK : CROSS]);
         if (!n) {
@@ -1175,7 +1184,7 @@ const theSides = () => {
       ];
       for (const [name, says, shows] of all) {
         const piece = page.locator('.formula').getByRole('button', { name, exact: true });
-        if (phone) await toView(page, '.formula', name.length * 9); // from wherever one stands
+        await toView(page, '.formula', 690); // from where the graph ends below the window
         await piece.click();
         assert.deepEqual([await page.locator('.note').innerText(), await lit()], [says, shows], name);
         assert.deepEqual(await page.locator('.formula button[aria-pressed=true]').evaluateAll((on) => on.map((one) => one.getAttribute('aria-label'))), [name]);
@@ -1212,11 +1221,13 @@ const theSides = () => {
     assert.ok((await whereIs(page)).far < 100, 'it goes there, it is not there at once');
     await page.waitForFunction(() => document.querySelector('.drawing input').value === '100');
     isAt(await whereIs(page), 4, 'when it has arrived');
-    for (let n = 6; n < 96; n *= 2) await page.locator('.cut').click();
+    await page.evaluate(() => { window.seen = []; requestAnimationFrame(function look() { const low = Number(document.querySelector('.graph .sum').textContent); if (seen.at(-1) !== low) seen.push(low); requestAnimationFrame(look); }); });
+    await page.locator('.cut').evaluate(async (cut) => { for (let n = 6; n < 96; n *= 2) { cut.click(); await new Promise((done) => { setTimeout(done, 90); }); } }); // before the last ones are done
     assert.equal(await page.locator('.many').innerText(), '96 slices');
     await page.waitForFunction((to) => [...document.querySelectorAll('.graph .sum')].map((one) => one.textContent).join() === to, [put(under(96)), put(over(96))].join());
-    const [low, gaps] = await areas(page);
+    const [low, gaps] = await areas(page), seen = await page.evaluate(() => seen);
     assert.ok(Math.abs(low - under(96)) < .3 && Math.abs(low + gaps - over(96)) < .3);
+    assert.ok(seen.length > 5 && seen.every((sum, i) => !i || sum >= seen[i - 1]), `the sum goes to and fro: ${seen}`);
     await page.locator('.answers button').first().click();
     await page.locator('.opens').click();
     await page.locator('.switch').click();
@@ -1401,6 +1412,11 @@ const wholePage = () => {
     await page.locator('.plate button').nth(3).click();
     await page.locator('.which button').nth(1).click();
     await page.locator('.questions summary').first().click();
+    for (const one of ['.stops button:visible >> nth=-1', '.answers button >> nth=0', '.opens', '.switch', '.again .choices button >> nth=1', '.formula button >> nth=2', '.formula button >> nth=1', '.cut']) { // where one presses, what comes of it is there at once
+      await page.locator(one).click();
+      const [at, later] = await page.evaluate(async () => { const all = () => document.querySelector('.sides').innerHTML + scrollY, at = all(); await new Promise((done) => { setTimeout(done, 250); }); return [at, all()]; });
+      assert.ok(at === later, `it still moves after a press on ${one}`);
+    }
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   });
