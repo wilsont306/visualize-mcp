@@ -131,4 +131,5 @@ figcaption a { text-decoration-color: #b9c0cf; text-underline-offset: 3px; }
 
 /* ---- What follows: no small grey words ---- */
 .story .fine, .under, .head p { color: var(--ink); font-size: 17px; }
+.plate button, .plate li { color: var(--ink); font-size: 16px; }
 #faq { padding-bottom: 120px; }
