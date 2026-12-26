@@ -304,7 +304,8 @@ disabled, current, done (✓), missed (✗), unsure (?).
 - One of several questions or problems says which: "Problem 2 of 5", then a track of 16px marks (✓, ✗, ? as answered, the
   one in play as its number on `--ds-text`, an 8px ring for the ones to come). It stands over the question, not over the
   heading. The number's disc is 16px at Normal text, grows with the text, and is wider for two digits.
-- A review card has one eyebrow for both: "Review 1 of 3 · Predict".
+- A review card has one eyebrow for both: "Review 1 of 3 · Predict". The new case of a prediction may ask for something else,
+  such as which line mends a program, so over it the kind is left out, and Check asks for "an answer".
 - Must not: be uppercase or tracked; repeat the heading; appear twice in a card (the track's is a question's, not the
   card's).
 

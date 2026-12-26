@@ -291,6 +291,24 @@ test('as the code is changed the marks of the notes go along with their lines, a
   await tab.close();
 });
 
+test('the new case of a prediction that asks for a mend is not called a prediction in the review; the prediction itself is', async () => {
+  const guess = { kind: 'predict', q: 'What happens when this runs?', options: ['It ends', 'It stops with an error'], answer: 1, why: ['It never ends.', null], because: 'No call ends it.' };
+  const mend = { q: 'Which line makes it end?\n```\ndef up(n):\n    up(n + 1)\n```', options: ['`if n < 5: up(n + 1)`', '`up(5)`'], answer: 0, why: [null, 'It still calls itself.'], because: 'From 5 on there is no call.' };
+  const { tab, frame, card } = await open('ends', { blocks: [{ type: 'quiz', id: 'ends', title: 'Does it end?', questions: [{ ...guess, again: mend }, guess], sources: [1] }, WALK] });
+  const said = async () => [await card.locator('.card-title .eyebrow').textContent(), await card.locator('.why-off').textContent()];
+  await until(said, (words) => words[1] === 'Make a prediction first', 'the question as it is first asked');
+  const skip = () => card.getByRole('button', { name: 'Skip', exact: true }).click();
+  await skip();
+  await skip();
+  await goTo(frame, 'recap');
+  await press(frame);
+  assert.deepEqual(await said(), ['Review 1 of 2', 'Pick an answer first']);
+  await shoot(tab, frame, 'review-mend');
+  await skip();
+  assert.deepEqual(await said(), ['Review 2 of 2 · Predict', 'Make a prediction first']);
+  await tab.close();
+});
+
 test('a guess at what a program prints: a hint before it, why it prints that first after it and in the review', { timeout: 240000 }, async () => {
   const { tab, frame, card, seen } = await open('guess', { python: true, blocks: [GUESS, WALK] });
   const band = card.locator('.band');

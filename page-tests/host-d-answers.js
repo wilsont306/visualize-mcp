@@ -776,7 +776,7 @@ test('a review card says in one line what the student said, in quotes, then asks
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
       };
       // Over a new case, the step's number and no name of the first case.
-      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 · Predict 3 The same idea, another case', 'You said “8”. Try it on a new case.']);
+      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 3 The same idea, another case', 'You said “8”. Try it on a new case.']);
       await goTo(frame, 'practice-0-review');
       assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'You said “14”. Try it on a new case.']);
     });

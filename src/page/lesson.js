@@ -2468,9 +2468,10 @@ export function start() {
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
 
   // The same idea on a new case, for the review: a question's or problem's `again`, or null when there is none to ask, and
-  // the question itself comes back instead. The page has dropped one it cannot use (readLesson).
+  // the question itself comes back instead. The page has dropped one it cannot use (readLesson). The new case of a prediction
+  // may ask for something else, such as which line mends a program: it is a choice like any other.
   const isText = (v) => typeof v === 'string' && v.trim() !== '';
-  const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind } : null);
+  const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind === 'predict' ? 'choice' : q.kind } : null);
 
   // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).

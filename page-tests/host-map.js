@@ -304,7 +304,7 @@ test('a review card says which of them it is, over the number of the step its qu
     const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: 'The same idea, another case' });
+    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3', n: String(quiz + 1), name: 'The same idea, another case' });
     await skip();
     assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
     assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: 'The same idea, another case' });
