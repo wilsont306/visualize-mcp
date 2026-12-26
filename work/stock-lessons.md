@@ -16,3 +16,12 @@ Look for these in your own picture before the judge does.
 - One of the sources has to hold the answer to the question itself, not only the parts' names.
 - Link the page a person reads, not a raw file on GitHub.
 - The ready-made pictures are now in `src/pictures/` of the branch, no longer in `docs/examples/scenes/`.
+
+## From animal cell, ear, lungs and tooth
+11. **No source, no step.** The tooth had steps on pain that no page anybody could open carried: they had to come out at the end, with the parts that belonged to them. Before you draw, find two pages or publisher's files you can really read, and plan the steps from what they carry, the question first. Many medical and government sites can't be opened from this machine, and a refusal is not to be got round: take another source or another step. OpenStax books can be read in the publisher's own files (https://raw.githubusercontent.com/openstax/osbooks-.../main/modules/m…/index.cnxml, figures beside them); the picture then names the page a person reads. SOURCES.md says what was read, what only a search said, and what is general knowledge.
+12. **Lines of the names.** `node tools/lines.mjs picture.json` lists where two lines cross, run over another's dot, or are missing, from 250 to 480 px. On common phones a picture is 260, 284, 292, 307, 316, 322, 325, 334, 343, 344, 346, 360, 362 or 372 px wide: those must be clean. Give each named part free room for its dot, with no small ball or drop beside it.
+13. **A thing that goes through a skin or opens into another** (a vesicle, a duct, a bronchiole) is shown really open at that moment, and shut afterwards. No tube may end blind.
+14. **One movement per step, the cause first** (`first`). Two causes at once make a third part move the wrong way: the diaphragm rose while the ribs lifted.
+15. **90 parts are the limit and slow; 60 are plenty.** A frame over 50 ms makes the page leave the movement out.
+16. **A changed state needs a source too**: grey for "dead", green for "infected".
+17. **Read every text once more against the last drawing.** After a mend the words often still tell the old one.
