@@ -7,12 +7,12 @@
  "voices": {
   "sam": {
    "voice": "am_fenrir",
-   "speed": 1.12,
+   "speed": 1.32,
    "pitch": 1.0
   },
   "bot": {
    "voice": "af_bella",
-   "speed": 1.12,
+   "speed": 1.32,
    "pitch": 1.1
   }
  },
@@ -28,7 +28,7 @@
      "sam": "shock/up",
      "bot": "flat/sam",
      "lead": 0.12,
-     "after": 0.4,
+     "after": 0.12,
      "sfx": [
       [
        "slam",
@@ -42,11 +42,11 @@
      "shot": "stone2",
      "sam": "flat/bot",
      "bot": "smug/sam/point",
-     "after": 0.2,
+     "after": 0.05,
      "sfx": [
       [
        "stamp",
-       0.95
+       "hot"
       ]
      ]
     },
@@ -67,7 +67,8 @@
        "ticks",
        0.2
       ]
-     ]
+     ],
+     "after": 0
     },
     {
      "who": "bot",
@@ -77,16 +78,20 @@
      "tag": "THIS IS *REAL*",
      "bot": "happy/up/up",
      "sam": "flat/up",
-     "after": 1.1,
+     "after": 0.35,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "blips",
-       0.5
+       0.2
       ]
+     ],
+     "cut": [
+      "botx",
+      0.75
      ]
     },
     {
@@ -96,7 +101,8 @@
      "panel": "algo",
      "tag": "THIS IS *REAL*",
      "sam": "shock/up",
-     "bot": "happy/sam"
+     "bot": "happy/sam",
+     "after": 0
     },
     {
      "who": "bot",
@@ -106,15 +112,15 @@
      "tag": "*1* · ASK",
      "bot": "happy/cam",
      "sam": "happy/up",
-     "after": 0.35,
+     "after": 0.12,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "keys",
-       0.2
+       0.05
       ]
      ]
     },
@@ -126,15 +132,15 @@
      "tag": "*2* · IT RESEARCHES",
      "bot": "smug/up",
      "sam": "flat/up",
-     "after": 0.2,
+     "after": 0.05,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "tick3",
-       0.3
+       0.08
       ]
      ]
     },
@@ -146,16 +152,20 @@
      "tag": "*3* · IT BUILDS",
      "bot": "happy/up/up",
      "sam": "shock/up",
-     "after": 1.0,
+     "after": 0.4,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "whoosh",
-       0.9
+       0.5
       ]
+     ],
+     "cut": [
+      "wide",
+      0.75
      ]
     },
     {
@@ -171,7 +181,8 @@
        "pop",
        0.0
       ]
-     ]
+     ],
+     "after": 0
     },
     {
      "who": "bot",
@@ -181,12 +192,16 @@
      "tag": "*4* · IT CHECKS YOU",
      "bot": "happy/cam/point",
      "sam": "flat/up",
-     "after": 1.1,
+     "after": 0.55,
      "sfx": [
       [
        "buzz",
        0.0
       ]
+     ],
+     "cut": [
+      "botx",
+      0.6
      ]
     },
     {
@@ -200,7 +215,8 @@
        "whoosh",
        0.0
       ]
-     ]
+     ],
+     "after": 0
     },
     {
      "who": "bot",
@@ -208,15 +224,15 @@
      "shot": "stone",
      "sam": "happy/cam/up",
      "bot": "happy/cam/up",
-     "after": 0.45,
+     "after": 0.25,
      "sfx": [
       [
        "boom",
-       0.25
+       0.12
       ],
       [
        "sparkle",
-       0.35
+       0.2
       ]
      ]
     },
@@ -227,7 +243,7 @@
      "panel": "cta",
      "sam": "happy/cam/wave",
      "bot": "happy/cam/point",
-     "after": 0.9,
+     "after": 0.55,
      "sfx": [
       [
        "pop",
@@ -262,7 +278,8 @@
        "ticks",
        0.1
       ]
-     ]
+     ],
+     "after": 0
     },
     {
      "who": "sam",
@@ -270,16 +287,16 @@
      "shot": "wide0",
      "sam": "sad/cam/down",
      "bot": "shock/sam",
-     "after": 0.55,
+     "after": 0.3,
      "act": "bonk",
      "sfx": [
       [
        "whoosh",
-       0.35
+       0.26
       ],
       [
        "bonk",
-       1.0
+       0.74
       ]
      ]
     },
@@ -288,7 +305,8 @@
      "say": "Which way do you *flick?*",
      "shot": "bot0",
      "bot": "smug/sam",
-     "sam": "flat/bot"
+     "sam": "flat/bot",
+     "after": 0
     },
     {
      "who": "sam",
@@ -296,16 +314,16 @@
      "shot": "wide0",
      "sam": "smug/bot/point",
      "bot": "flat/sam",
-     "after": 0.35,
+     "after": 0.1,
      "act": "shoot",
      "sfx": [
       [
        "whoosh",
-       0.55
+       0.41
       ],
       [
        "slam",
-       1.0
+       0.74
       ]
      ]
     },
@@ -317,7 +335,7 @@
      "tag": "THE *KICKFLIP*, SLOWLY",
      "bot": "happy/up/up",
      "sam": "flat/up",
-     "after": 0.2,
+     "after": 0,
      "sfx": [
       [
        "pop",
@@ -333,12 +351,16 @@
      "tag": "THE *KICKFLIP*, SLOWLY",
      "bot": "happy/up/point",
      "sam": "shock/up",
-     "after": 0.9,
+     "after": 0.3,
      "sfx": [
       [
        "whoosh",
-       0.3
+       0.1
       ]
+     ],
+     "cut": [
+      "wide",
+      0.65
      ]
     },
     {
@@ -349,11 +371,11 @@
      "tag": "*DRAG* TO SCRUB",
      "sam": "shock/up",
      "bot": "happy/sam",
-     "after": 0.3,
+     "after": 0.35,
      "sfx": [
       [
        "rewind",
-       0.6
+       0.3
       ]
      ]
     },
@@ -365,16 +387,20 @@
      "tag": "STEP *3* OF 4",
      "bot": "smug/up/point",
      "sam": "flat/up",
-     "after": 0.5,
+     "after": 0.1,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "ding",
-       1.2
+       0.6
       ]
+     ],
+     "cut": [
+      "botx",
+      0.8
      ]
     },
     {
@@ -384,7 +410,8 @@
      "panel": "steps",
      "tag": "STEP *3* OF 4",
      "sam": "shock/bot",
-     "bot": "happy/sam"
+     "bot": "happy/sam",
+     "after": 0
     },
     {
      "who": "bot",
@@ -394,15 +421,15 @@
      "tag": "THAT'S *ALL* YOU TYPE",
      "bot": "happy/cam",
      "sam": "shock/up",
-     "after": 0.4,
+     "after": 0.1,
      "sfx": [
       [
        "pop",
-       0.0
+       0
       ],
       [
        "keys",
-       0.2
+       0.05
       ]
      ]
     },
@@ -412,7 +439,7 @@
      "shot": "sam0",
      "sam": "smug/cam",
      "bot": "happy/sam",
-     "after": 0.1
+     "after": 0
     },
     {
      "who": "bot",
@@ -421,23 +448,23 @@
      "act": "helmet",
      "sam": "happy/up",
      "bot": "smug/sam/point",
-     "after": 1.75,
+     "after": 1.15,
      "sfx": [
       [
        "bonk",
-       0.35
+       0.26
       ],
       [
        "whoosh",
-       0.85
+       0.63
       ],
       [
        "slam",
-       1.9
+       1.41
       ],
       [
        "sparkle",
-       1.95
+       1.45
       ]
      ]
     },
@@ -448,7 +475,7 @@
      "panel": "cta",
      "sam": "happy/cam/up",
      "bot": "happy/cam/point",
-     "after": 0.9,
+     "after": 0.55,
      "sfx": [
       [
        "pop",
@@ -480,7 +507,8 @@
        0.0
       ]
      ],
-     "tag": "WHICH ONE *FINISHES FIRST?*"
+     "tag": "WHICH ONE *FINISHES FIRST?*",
+     "after": 0
     },
     {
      "who": "bot",
@@ -498,15 +526,16 @@
        1.2
       ]
      ],
-     "tag": "WHICH ONE *FINISHES FIRST?*"
+     "tag": "WHICH ONE *FINISHES FIRST?*",
+     "after": 0
     },
     {
      "who": "bot",
      "say": "Which one *finishes first?*",
-     "shot": "race",
+     "shot": "botx",
      "bot": "happy/cam",
      "sam": "flat/up",
-     "after": 0.15,
+     "after": 0,
      "tag": "WHICH ONE *FINISHES FIRST?*"
     },
     {
@@ -515,7 +544,7 @@
      "shot": "sam0",
      "sam": "smug/bot/point",
      "bot": "smug/sam",
-     "after": 0.1,
+     "after": 0,
      "sfx": [
       [
        "ding",
@@ -529,7 +558,7 @@
      "shot": "race",
      "sam": "happy/up",
      "bot": "happy/up/up",
-     "after": 2.3,
+     "after": 1.35,
      "act": "go",
      "sfx": [
       [
@@ -549,7 +578,7 @@
      "shot": "race",
      "sam": "shock/up/up",
      "bot": "smug/sam",
-     "after": 0.3,
+     "after": 0.1,
      "sfx": [
       [
        "sparkle",
@@ -561,17 +590,21 @@
     {
      "who": "sam",
      "say": "Why is mine *still going?*",
-     "shot": "race",
+     "shot": "sam0",
      "sam": "sad/up/down",
      "bot": "smug/cam",
-     "after": 0.4,
+     "after": 0.15,
      "sfx": [
       [
        "blips",
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*",
+     "cut": [
+      "race",
+      0.6
+     ]
     },
     {
      "who": "bot",
@@ -579,7 +612,7 @@
      "shot": "race",
      "bot": "happy/up/point",
      "sam": "flat/up",
-     "after": 0.1,
+     "after": 0,
      "sfx": [
       [
        "pop",
@@ -594,7 +627,7 @@
      "shot": "race",
      "bot": "smug/up/point",
      "sam": "shock/up",
-     "after": 0.35,
+     "after": 0.05,
      "sfx": [
       [
        "blips",
@@ -609,7 +642,7 @@
      "shot": "race",
      "sam": "sad/cam",
      "bot": "smug/cam",
-     "after": 0.25,
+     "after": 0.1,
      "act": "score",
      "sfx": [
       [
@@ -617,7 +650,11 @@
        0.0
       ]
      ],
-     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*",
+     "cut": [
+      "sam0",
+      1.0
+     ]
     },
     {
      "who": "bot",
@@ -627,12 +664,16 @@
      "tag": "FROM A *REAL* LESSON",
      "bot": "happy/cam",
      "sam": "happy/up",
-     "after": 0.3,
+     "after": 0.05,
      "sfx": [
       [
        "pop",
        0.0
       ]
+     ],
+     "cut": [
+      "wide",
+      0.8
      ]
     },
     {
@@ -642,7 +683,7 @@
      "panel": "cta",
      "sam": "happy/cam/wave",
      "bot": "happy/cam/point",
-     "after": 0.9,
+     "after": 0.55,
      "sfx": [
       [
        "pop",

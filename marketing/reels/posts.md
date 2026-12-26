@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-Ours are 24 to 28 seconds, about half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+Ours are 19 to 22 seconds, less than half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## Captions
 

@@ -59,15 +59,15 @@ def sfx(n):
     if n == "buzz": t = t_(.32); return .13 * np.sign(np.sin(2 * np.pi * 130 * t)) * np.exp(-t * 5)
     if n == "bonk": return .5 * tone(210, .3, 18, (1, .6, .3)) + .2 * tone(640, .3, 30)
     if n == "horn": return .12 * tone(740, .45, 3, (1, .5, .4, .2))
-    if n == "keys": return seq([(i * .055 + rng.random() * .02, .16 * bp(noise(.03), 1500, 6000) * np.exp(-t_(.03) * 130)) for i in range(18)], 1.2)
-    if n == "ticks": return seq([(i * .075, .2 * tone(1500 + 40 * i, .04, 90)) for i in range(16)], 1.3)
-    if n == "tick3": return seq([(i * .28, .3 * tone(900 + 200 * i, .1, 40)) for i in range(4)], 1.2)
+    if n == "keys": return seq([(i * .036 + rng.random() * .012, .16 * bp(noise(.03), 1500, 6000) * np.exp(-t_(.03) * 130)) for i in range(18)], 1.2)
+    if n == "ticks": return seq([(i * .05, .2 * tone(1500 + 40 * i, .04, 90)) for i in range(16)], 1.3)
+    if n == "tick3": return seq([(i * .16, .3 * tone(900 + 200 * i, .1, 40)) for i in range(4)], 1.2)
     if n == "blips": return seq([(i * .062, .07 * tone([523, 587, 659, 784, 880, 1046][int(rng.integers(6))], .06, 45)) for i in range(28)], 1.9)
     if n == "rewind": t = t_(.7); return .12 * np.sin(2 * np.pi * (900 * t - 500 * t * t)) * (1 + np.sin(2 * np.pi * 18 * t)) * np.sin(np.pi * t / .7)
     raise KeyError(n)
 
 def music(kind, d):
-    bpm = [92, 104, 112][kind]; b = 60 / bpm
+    bpm = [122, 128, 132][kind]; b = 60 / bpm
     roots = [[57, 53, 60, 55], [60, 57, 65, 67], [62, 58, 65, 60]][kind]; minor = [[1, 0, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]][kind]
     hz = lambda n: 440 * 2 ** ((n - 69) / 12); o = np.zeros(int((d + 3) * SR))
     def put(at, s):
@@ -93,7 +93,7 @@ for name, reel in cfg["reels"].items():
         for w, (s, e) in zip(shown, spans):
             hot = hot or w.startswith("*"); words.append({"w": w.replace("*", ""), "s": round(v + s, 3), "e": round(v + e, 3), "hot": hot})
             if w.endswith("*"): hot = False
-        clips.append((v, a)); cues += [(start + at if at != "last" else words[-1]["s"], n) for n, at in ln.get("sfx", [])]
+        clips.append((v, a)); cues += [(start + at if at not in ("last", "hot") else words[-1]["s"] if at == "last" else next(w["s"] for w in words if w["hot"]), n) for n, at in ln.get("sfx", [])]
         t = v + len(a) / SR + ln.get("after", 0.06)
         lines.append({**ln, "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
     n = int(np.ceil(t * FPS)); L = int(n / FPS * SR); voice = np.zeros(L); fx = np.zeros(L)

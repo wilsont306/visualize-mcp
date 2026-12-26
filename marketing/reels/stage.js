@@ -78,7 +78,7 @@ function face(parent, { gap, y, z, size, mouthY, brow }) {
 
 function student() {
   const g = group(scene, -0.95), lean = group(g), S = { g, lean };
-  const skin = mat(0xc98a5e), hood = mat(0xf0563f), pants = mat(0x2b3a55), hair = mat(0x2a1a16, { flatShading: true }), white = mat(0xfff6e6);
+  const skin = mat(0xffdcbc), hood = mat(0xf0563f), pants = mat(0x2b3a55), hair = mat(0x1b1a20, { roughness: 0.5 }), white = mat(0xfff6e6);
   S.legs = [-1, 1].map((s) => { const l = group(lean, s * 0.21, 0.62); mesh(pill(0.15, 0.36), pants, 0, -0.24, 0, l); mesh(box(0.3, 0.19, 0.46, 0.09), white, 0, -0.52, 0.07, l); return l; });
   S.body = group(lean, 0, 0.6);
   mesh(box(0.92, 0.95, 0.62, 0.26), hood, 0, 0.45, 0, S.body);
@@ -89,10 +89,14 @@ function student() {
   S.head = group(S.body, 0, 0.98);
   mesh(box(1.12, 1.0, 0.96, 0.4), skin, 0, 0.48, 0, S.head);
   for (const s of [-1, 1]) mesh(ball(0.13), skin, s * 0.57, 0.42, 0, S.head);
-  mesh(ball(0.07), mat(0xb97850), 0, 0.36, 0.5, S.head);
+  mesh(ball(0.07), mat(0xf2bd98), 0, 0.36, 0.5, S.head);
   S.hair = group(S.head);
-  [[-.4, .92, .28, .27], [-.08, 1.02, .32, .3], [.28, .98, .3, .28], [.48, .82, .1, .25], [-.52, .76, 0, .26], [-.3, 1.02, -.1, .32], [.15, 1.08, -.05, .34], [0, .86, -.38, .42], [-.38, .72, -.35, .32], [.38, .74, -.35, .33], [.1, .92, .44, .17]].forEach(([x, y, z, r], i) => {
-    const m = mesh(new THREE.IcosahedronGeometry(r, 1), hair, x, y, z, S.hair); m.rotation.set(i, i * 2, 0);
+  const cap = mesh(ball(0.6, 32), hair, 0, 0.72, -0.07, S.hair); cap.scale.set(1.05, 0.72, 0.94);
+  mesh(box(1.14, 0.62, 0.5, 0.22), hair, 0, 0.62, -0.28, S.hair);
+  // A straight fringe: flat, tapered locks that lie against the head. [angle round the head, length, width, tilt]
+  [[-1.3, .62, .3, .05], [-1.02, .5, .28, .1], [-.74, .42, .28, .2], [-.46, .4, .28, .28], [-.18, .37, .28, .34], [.1, .36, .28, .36], [.36, .38, .28, -.3], [.62, .42, .28, -.24], [.9, .48, .28, -.12], [1.25, .62, .3, -.05]].forEach(([a, l, w, tilt]) => {
+    const lock = new THREE.Group(); lock.position.set(0, 1.06, -0.06); lock.rotation.y = a; S.hair.add(lock);
+    const m = mesh(ball(0.5, 24), hair, 0, -l * 0.36, 0.47, lock); m.scale.set(w, l, 0.16); m.rotation.set(-0.42, 0, tilt);
   });
   S.face = face(S.head, { gap: 0.23, y: 0.52, z: 0.47, size: 0.15, mouthY: 0.17, brow: hair });
   S.helmet = group(S.head, 0, 0.62);
@@ -141,7 +145,7 @@ const mixPose = (p, q, k) => Object.fromEntries(Object.keys(q).map((n) => [n, mi
 // ---------- where the camera stands: [x, y, z] it looks at, distance, sideways swing, where the captions sit
 const SHOTS = {
   wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.45, 0, 8.2, -0.2, 984], bot2: [0.8, 2.6, 0, 9.2, 0.3, 984],
-  wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
+  botx: [0.95, 2.05, 0, 6.6, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   race: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
 };
@@ -168,7 +172,7 @@ function drawParticles(t) {
 const FUN = [0xffcf3f, 0xff6b4a, 0x12a698, 0xffffff, 0x6fb7ff];
 
 function grave() {
-  const L = lines, slam = L[0].words.at(-1).s + 0.02, stamp = L[1].start + 0.95, alive = L.find((l) => l.say.startsWith('It just')).start + 0.25;
+  const L = lines, slam = L[0].words.at(-1).s + 0.02, stamp = L[1].words.find((w) => w.hot).s, alive = L.find((l) => l.say.startsWith('It just')).start + 0.12;
   $('#sky').style.background = css('#1c2340', '#4b3d68', '#b0607a'); $('#sky2').style.background = css('#5cc3f2', '#bfe9f4', '#fff0c9');
   const grass = mat(0x3d5a4c), hill = mesh(ball(30, 96), grass, 0, -30, 0);
   const soil = mesh(ball(1.5, 24), 0x4a3630, 0, -0.05, -1.7); soil.scale.set(1.35, 0.16, 0.5);
@@ -232,14 +236,15 @@ function park() {
   mesh(ramp, 0x3aa7a0, 1.6, 0, -9.5); const r2 = mesh(ramp, 0xf5b63f, -1.6, 0, -5.5); r2.rotation.y = Math.PI;
   [[-6, 5, 0xf0876a], [-3.6, 8, 0xe8775f], [-0.8, 5.6, 0xf39a78], [2, 9.5, 0xe8775f], [5, 6.4, 0xf0876a], [7.6, 8.4, 0xf39a78]].forEach(([x, h, c]) => { const b = mesh(box(2.3, h, 1.5, 0.12), c, x, h / 2, -18); b.castShadow = false; });
   mesh(ball(2.2, 40), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), 2.4, 12.5, -24).castShadow = false;
+  const FAST = 1.35, again = lines[lines.indexOf(act('shoot')) - 1].start; // the stunts run this much faster than they were timed
   const board = skateboard(), B = act('bonk').start, H = act('shoot').start, T = act('helmet').start;
-  burst(T + 1.9, 90, FUN, { x: -0.95, y: 0.6, z: -0.9, up: 7, wide: 4, size: 0.16, life: 2, seed: 5 });
-  burst(B + 1.0, 10, [0xffcf3f, 0xffffff], { x: -0.95, y: 3.1, up: 3, wide: 2.5, size: 0.16, life: 0.6, seed: 8 });
+  burst(T + 1.9 / FAST, 90, FUN, { x: -0.95, y: 0.6, z: -0.9, up: 7, wide: 4, size: 0.16, life: 2, seed: 5 });
+  burst(B + 1.0 / FAST, 10, [0xffcf3f, 0xffffff], { x: -0.95, y: 3.1, up: 3, wide: 2.5, size: 0.16, life: 0.6, seed: 8 });
   world.tick = (t) => {
     const RIDE = 0.225; let sy = RIDE, sr = 0, sq = 1, x = -0.95, y = RIDE, rx = 0, rz = 0; board.visible = true;
     x += 0; world.shake = 0;
-    const b = t - B, h = t - H, j = t - T;
-    if (b > 0.35 && t < H - 0.9) {
+    const b = (t - B) * FAST, h = (t - H) * FAST, j = (t - T) * FAST;
+    if (b > 0.35 && t < again) {
       sy = mix(RIDE, 0, ease((b - 0.35) / 0.15));
       if (b < 1.0) { const k = (b - 0.35) / 0.65; y = mix(RIDE, 3.0, k) + Math.sin(k * Math.PI) * 1.3; rz = k * Math.PI * 4; rx = k * 3; x += Math.sin(k * Math.PI) * 0.7; }
       else { const k = b - 1.0; y = Math.max(0.2, 3.0 + 2.2 * k - 7 * k * k); x -= k * 2.4; rz = k * 7; sq = 1 - 0.2 * Math.exp(-k * 9) * Math.cos(k * 26); world.shake = 0.16 * Math.exp(-k * 9); }
@@ -275,9 +280,9 @@ function lab() {
   burst(start + 120 / rate, 50, FUN, { y: 5.6, z: -0.3, up: 4.5, wide: 5, size: 0.15, life: 1.6, seed: 4 });
   world.tick = (t, line) => {
     const show = t < closeAt; hud.style.display = show ? '' : 'none';
-    if (line.shot !== 'race') hud.style.display = 'none';
+    if (world.shot !== 'race') hud.style.display = 'none';
     rows.forEach((row, r) => {
-      row.g.visible = line.shot === 'race'; const drop = back((t - D + 0.32 - r * 0.12) / 0.42); row.g.position.y = row.y + (1 - drop) * 3;
+      row.g.visible = world.shot === 'race'; const drop = back((t - D + 0.32 - r * 0.12) / 0.42); row.g.position.y = row.y + (1 - drop) * 3;
       const n = Math.floor(clamp((t - start) * rate, 0, row.total)), over = (t - start) * rate >= row.total, s = n ? row.run.steps[row.at[n]] : null;
       const a = over ? row.run.output : s ? s.array : row.run.input;
       row.bars.forEach((b, i) => {
@@ -286,12 +291,12 @@ function lab() {
         const c = over ? DONE : s && i === s.j ? PIV : s && i === s.i ? CMP : IDLE[r]; b.material.color.copy(c);
         b.position.z = !over && s && (i === s.i || i === s.j) ? 0.12 : 0;
       });
-      const p = px(0, row.y + 1.6, -0.8); const k = back((t - lines[1].start - (r ? 1.2 : 0.1)) / 0.3);
+      const p = px(0, row.y + 1.6, -0.8); const k = back((t - lines[1].start - (r ? 0.85 : 0.05)) / 0.3);
       const l = $(`#l${r}`); l.style.top = `${p[1] - 30}px`; l.style.transform = `scale(${Math.max(0, k)})`; l.style.transformOrigin = '0 50%';
       const c = $(`#c${r}`); const S = t > score ? 1 + 0.5 * back((t - score) / 0.3) : 1; c.style.top = `${p[1] - 20}px`; c.style.transform = `scale(${S})`; c.style.transformOrigin = '100% 60%';
       c.style.display = t < start ? 'none' : ''; c.style.color = over ? (r ? '#d63a22' : '#14864a') : '#10201f'; c.innerHTML = `${n} checks${over && !r && t < score ? ' ✓' : ''}`;
     });
-    const row = rows[1], n = Math.floor(clamp((t - start) * rate, 0, row.total)), s = row.run.steps[row.at[n]]; const arrow = $('#arrow'); const on = show && t > split.start + 0.9 && t < big.end && s?.j != null && n < row.total;
+    const row = rows[1], n = Math.floor(clamp((t - start) * rate, 0, row.total)), s = row.run.steps[row.at[n]]; const arrow = $('#arrow'); const on = show && t > split.start + 0.3 && t < big.end && s?.j != null && n < row.total;
     arrow.style.display = on ? '' : 'none';
     if (on) { const [x, y] = px((s.j + 0.5) * W / N - W / 2, row.y + 0.1 + s.array[s.j] / N * 1.28, -0.7); arrow.style.left = `${Math.max(x, 330)}px`; arrow.style.top = `${y - 52 + Math.sin(t * 9) * 5}px`; arrow.style.transform = 'translateX(-88%)'; }
     world.shake = t - D > 0.12 ? 0.18 * Math.exp(-(t - D - 0.12) * 9) : 0;
@@ -318,16 +323,22 @@ const TYPED = 'Teach me how to do a kickflip';
 const SOURCES = [['How to Kickflip', 'brailleskateboarding.com'], ['4 Step Kickflip Tutorial', 'masterclass.com'], ['How to kickflip on a skateboard', 'surfertoday.com'], ['Skateboarding Safety', 'orthoinfo.aaos.org']];
 const at = (name) => pics[name];
 const PANEL = {
-  wall: (a, l) => { const n = clamp(Math.floor(a / 0.13) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.13) % 1) * 4) * (n < 9 || a < 1.4 ? 1 : 0)})">×${n}</div></div>`; },
-  algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 11)))}`)),
-  prompt: (a) => { const n = clamp(Math.floor((a - 0.18) * 30), 0, TYPED.length), sent = a > 1.3; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">Your Claude chat</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 1.3) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
-  sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.18 - i * 0.28) / 0.3); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
-  rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.6 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.6) * 4)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 2)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.7)) : clamp(own / 1.9) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 820, key === 'rig3' ? mix(164, 382, ease(own / 0.35)) : 164); },
-  quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.6 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
-  steps: (a) => { const k = ease((a - 0.25) / 0.7); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
-  fifty: (a) => { const n = Math.round(50 * out(a / 1.35)); return `<div class="card" style="width:850px;height:670px;padding:30px;background:#10201f;color:#fff"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;transform:translateY(${-(n % 3) * 26 - 40}px)">${Array.from({ length: 15 }, (_, i) => `<div style="height:150px;border-radius:18px;background:${['#ff6b4a', '#ffb03f', '#12a698', '#4b7bd8', '#d85c8a'][(i + n) % 5]};display:flex;align-items:center;justify-content:center;font-size:54px;opacity:.55">▶</div>`).join('')}</div><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#10201fa0"><div style="font:900 340px/.9 R;color:#ffcf3f;transform:scale(${1 + 0.05 * Math.sin(a * 40) * (n < 50 ? 1 : 0)})">${n}</div><div style="font:900 50px/1 R">tutorials watched</div></div></div>`; },
+  wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
+  algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 17)))}`)),
+  prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">Your Claude chat</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
+  sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
+  rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 820, key === 'rig3' ? mix(164, 382, ease(own / 0.35)) : 164); },
+  quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.45 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
+  steps: (a) => { const k = ease((a - 0.1) / 0.4); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
+  fifty: (a) => { const n = Math.round(50 * out(a / 0.85)); return `<div class="card" style="width:850px;height:670px;padding:30px;background:#10201f;color:#fff"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;transform:translateY(${-(n % 3) * 26 - 40}px)">${Array.from({ length: 15 }, (_, i) => `<div style="height:150px;border-radius:18px;background:${['#ff6b4a', '#ffb03f', '#12a698', '#4b7bd8', '#d85c8a'][(i + n) % 5]};display:flex;align-items:center;justify-content:center;font-size:54px;opacity:.55">▶</div>`).join('')}</div><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#10201fa0"><div style="font:900 340px/.9 R;color:#ffcf3f;transform:scale(${1 + 0.05 * Math.sin(a * 40) * (n < 50 ? 1 : 0)})">${n}</div><div style="font:900 50px/1 R">tutorials watched</div></div></div>`; },
   cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#10201f;background:#fff;display:inline-block;padding:20px 40px 14px;border-radius:24px;transform:rotate(-2deg)">COMMENT</div><div style="background:#ffcf3f;color:#10201f;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 22px 0 #d99a12;transform:scale(${k})">${keyword}</div><div style="display:inline-block;margin-top:20px;background:#10201f;border-radius:24px;padding:24px 40px 20px;font:900 48px/1.2 R;color:#fff">${nm ? `<span style="color:#ffcf3f">${nm}</span><br>` : ''}Free. Works inside Claude.</div></div>`; },
 };
+
+// ---------- the cuts
+const SEGS = [];
+for (const l of lines) for (const [shot, start] of [[l.shot, l.start], ...(l.cut ? [[l.cut[0], l.start + l.cut[1]]] : [])]) {
+  if (SEGS.at(-1)?.shot === shot) continue; if (SEGS.length) SEGS.at(-1).end = start; SEGS.push({ shot, start, end: lines.at(-1).end });
+}
 
 // ---------- one frame
 const hot = (s) => s.replace(/\*([^*]+)\*/g, '<b>$1</b>');
@@ -338,7 +349,7 @@ function draw(frame) {
   sam.g.position.set(-0.95, 0, 0); sam.lean.rotation.set(0, 0, 0); sam.lean.scale.set(1, 1, 1); world.air = 0;
 
   for (const [who, c, o] of [['sam', sam, 0], ['bot', bot, 1]]) {
-    const p = mixPose(pose(who, lines[i - 1]?.[who] ?? line[who]), pose(who, line[who]), ease(own / 0.2)); const talk = reel.mouth[who][frame] ?? 0;
+    const p = mixPose(pose(who, lines[i - 1]?.[who] ?? line[who]), pose(who, line[who]), ease(own / 0.13)); const talk = reel.mouth[who][frame] ?? 0;
     c.face(p, t, o + 1, talk);
     const idle = Math.sin(t * 2.6 + o * 2); const beat = who === line.who ? talk : 0;
     if (who === 'sam') { c.body.rotation.y = p.yaw * 0.45; c.head.rotation.set(p.pitch + beat * 0.07, p.yaw * 0.55, idle * 0.025 + beat * 0.03); c.body.position.y = 0.6 + idle * 0.012 + beat * 0.03; }
@@ -350,13 +361,12 @@ function draw(frame) {
   world.shake = 0;
 
   // The camera pushes in slowly through each shot; a cut lands with a small punch. Lines that share a shot share its move.
-  let j = i; while (j > 0 && lines[j - 1].shot === line.shot) j--;
-  let e = i; while (lines[e + 1]?.shot === line.shot) e++;
-  const [x, y, z, d, yaw, capY] = SHOTS[line.shot], since = t - lines[j].start, k = clamp(since / (lines[e].end - lines[j].start));
-  const push = reel.world === 'lab' && line.shot === 'race' ? 1 - 0.015 * Math.sin(t) : (1 - 0.055 * k) * (1 + (j ? 0.05 * Math.exp(-since * 11) : 0));
-  const swing = yaw + (k - 0.5) * 0.07 * (i % 2 ? 1 : -1) * (line.shot === 'race' ? 0 : 1);
+  const n = SEGS.findLastIndex((x) => t >= x.start - 1e-6), seg = SEGS[Math.max(0, n)];
+  const [x, y, z, d, yaw, capY] = SHOTS[seg.shot], since = t - seg.start, k = clamp(since / (seg.end - seg.start));
+  const push = reel.world === 'lab' && seg.shot === 'race' ? 1 - 0.015 * Math.sin(t) : (1 - 0.075 * k) * (1 + (n ? 0.09 * Math.exp(-since * 11) : 0));
+  const swing = yaw + (k - 0.5) * 0.07 * (n % 2 ? 1 : -1) * (seg.shot === 'race' ? 0 : 1);
   camera.position.set(x + Math.sin(swing) * d * push, y + 0.55, z + Math.cos(swing) * d * push); camera.lookAt(x, y, z); camera.updateMatrixWorld();
-  world.tick(t, line);
+  world.shot = seg.shot; world.tick(t, line);
   if (world.shake) { const s = world.shake; camera.position.x += Math.sin(t * 91) * s * 0.6; camera.position.y += Math.sin(t * 77) * s; }
   if (world.air) camera.position.y += world.air * 0.35;
   drawParticles(t);

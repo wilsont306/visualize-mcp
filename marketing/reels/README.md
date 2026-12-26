@@ -14,6 +14,8 @@ Lessons on screen are the real lesson page, filmed from what the real server ret
 
 Words, voices, moods, camera shots and sound cues are in `reels.json`. **When the new name is picked, set `brand.name` there** (it appears on the end card) and render again. `brand.keyword` changes the word on the end card; the spoken line is in each reel's last `say`.
 
+Pace: `speed` under `voices` is how fast they talk, `after` is the pause after a line in seconds, and `"cut": ["botx", 0.75]` switches camera that many seconds into a line. A sound cue can be timed to `"hot"`, the first word in *stars*.
+
 ## Render
 
 Needs ffmpeg, Playwright with Chromium installed globally, and Python with `kokoro-onnx onnx onnxruntime soundfile scipy`.
