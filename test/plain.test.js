@@ -208,7 +208,7 @@ test('a sentence that starts with a sign, a small letter that names something, o
     assert.equal(whys(notes(`${first} ${start} ${stones(LONG)}.`)).length, 1, `${start}: a long one is still named`);
   }
   // After an abbreviation it goes on.
-  for (const on of ['e.g. a stone', 'vs. the stone', 'etc. and so', 'approx. in one']) assert.equal(whys(notes(`Here the first ${stones(12)} ${on} ${stones(12)}.`)).length, 1, on);
+  for (const on of ['e.g. a stone', 'vs. the stone', 'etc. and so', 'approx. in one', 'e.g. x is one', '(i.e. μ is one)', 'as in Fig. (a) shows', 'as Fig. 3 shows', 'by Dr. Stone', 'as No. 5 is']) assert.equal(whys(notes(`Here the first ${stones(12)} ${on} ${stones(12)}.`)).length, 1, on);
 });
 
 test('a sentence ends where its own language ends it, with a space after it or none', () => {
