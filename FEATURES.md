@@ -32,9 +32,9 @@ Tests: `page-tests/host-guidance.js`, "the worked examples follow the guidance";
 
 ## Finding your way
 
-The numbers of the steps stand beside the lesson, each with a mark for how it went. Point at them, or press the button on top, and their names come out over the lesson. Any step can be opened at any time, and any question can be skipped. A line under the step says what comes next. On a phone the title is a button with a mark for each step, and a tap lists them.
+The numbers of the steps stand beside the lesson, each with a mark for how it went. Point at them, or press the button on top, and their names come out over the lesson. Any step can be opened at any time, and any question can be skipped. A line under the step says what comes next, or "Skip to" the next step while there is more to the one you are on. On a phone the title is a button with a mark for each step, and a tap lists them.
 
-Tests: `page-tests/host-outline.js`, "in the chat, at 760px and in the widest frame, the rail shows"; `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"; `page-tests/host-map.js`, "on a phone the head has a mark for every step under the title" and "the open card says what comes next, at every width"
+Tests: `page-tests/host-outline.js`, "in the chat, at 760px and in the widest frame, the rail shows"; `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"; `page-tests/host-map.js`, "on a phone the head has a mark for every step under the title" and "the open card says what comes next, at every width"; `page-tests/host-skill.js`, "a how-to left before its last part is not marked as seen"
 
 <img src="docs/screenshots/outline-chat-open-light.webp" width="520" alt="The names of the steps, out over the lesson beside their numbers, each with a line on what it is for"> <img src="docs/screenshots/map-phone-list.webp" width="250" alt="On a phone: the list of steps, each with its mark and what it is for">
 
@@ -48,9 +48,9 @@ Tests: `page-tests/host-notes.js`, "each step says which part of their notes it 
 
 ## Answers that say why
 
-You say how sure you are, then check. After a first miss you can try again, or take a hint. The answer is there to see once you had the hint, or at once where there is none. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "CO2" for CO₂, "the stroma" for "stroma".
+You say how sure you are, then check. After a first miss you can try again, or take a hint. The answer is there to see once you had the hint, or at once where there is none. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "CO2" for CO₂, "the stroma" for "stroma", and 0.442 where the answer is 44.2 %, which the page then says.
 
-Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point" and "what no keyboard has is typed another way"
+Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it" and "a chance typed as 0.442 where a percent is asked counts"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point" and "what no keyboard has is typed another way"
 
 <img src="docs/screenshots/feedback.webp" width="520" alt="A right answer, marked, with the reason under it and a fold that says why each wrong answer is wrong">
 
@@ -64,11 +64,11 @@ Tests: `page-tests/host-questions.js`, "a question shows its drawing", "a photo 
 
 ## Marks, the review and the recap
 
-A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or guessed comes back at the end, as a new case where the lesson has one.
+A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or guessed comes back at the end, as a new case where the lesson has one. Once it is right there, its step has a ✓ too, and the words "right in review".
 
 The recap first asks you to explain the goal in your own words, which Claude checks in the chat. Under it is how you did, what to go over, each with a fresh try, then the key points and the sources.
 
-Tests: `page-tests/host-progress.js`, "each mark shows what was done there", "a missed question with a new case" and "the recap asks the goal back first"; `page-tests/host-walk-page.js`, "Go over these gives a fresh try at what is still to put right"
+Tests: `page-tests/host-progress.js`, "each mark shows what was done there", "a missed question with a new case", "a review card says what happened last time" and "the recap asks the goal back first"; `page-tests/host-walk-page.js`, "Go over these gives a fresh try at what is still to put right"
 
 <img src="docs/screenshots/progress.webp" width="520" alt="The recap: a box to explain the goal, how it went, and what to go over">
 
@@ -118,9 +118,9 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in.
+A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first.
 
-Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab"
+Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab" and "the message of the recap names the web pages the lesson cites first"
 
 <img src="docs/screenshots/ask-light.webp" width="520" alt="Ask, open under the text of a step: Explain it like I'm 5, and three more questions to pick from">
 
@@ -150,9 +150,9 @@ Tests: `page-tests/host-d-base.js`, "the styles are a row of three beside the ch
 
 ## On a phone, by keyboard, in large text
 
-Everything works by keyboard alone, and at the end of a step the keyboard goes on to the next thing to do. Larger text reaches answers, code and tables too. On a phone the labels of a drawing stay as large as the page's small text. A result has a sign and a word, never a colour alone. The page keeps to the colours a reader has set for all pages, and reads from the right in a right-to-left script. For who asked for less motion, a 3D model shows each step at once instead of playing it.
+Everything works by keyboard alone, and at the end of a step the keyboard goes on to the next thing to do. Larger text reaches answers, code and tables too. On a phone the labels of a drawing stay as large as the page's small text, a formula too long for the line breaks before its "=", and a table too wide for the screen says that it goes on. A result has a sign and a word, never a colour alone. The page keeps to the colours a reader has set for all pages, and reads from the right in a right-to-left script. For who asked for less motion, a 3D model shows each step at once instead of playing it.
 
-Tests: `page-tests/host-fix-input.js`, "a keyboard-only walk of quicksort"; `page-tests/host-robust.js`, "the Larger text setting scales the options" and "on a phone diagram labels show at the size"; `page-tests/host-d-answers.js`, "their signs still tell them apart"; `page-tests/host-d-base.js`, "own colours the main button and what is chosen are filled"; `page-tests/host-as-written.js`, "a lesson in a right-to-left script reads from the right"; `page-tests/host-skill.js`, "the 3D move plays beside its steps"
+Tests: `page-tests/host-fix-input.js`, "a keyboard-only walk of quicksort"; `page-tests/host-robust.js`, "the Larger text setting scales the options", "on a phone diagram labels show at the size", "a formula is on one line where it fits one" and "a table that is too wide says that it goes on"; `page-tests/host-d-answers.js`, "their signs still tell them apart"; `page-tests/host-d-base.js`, "own colours the main button and what is chosen are filled"; `page-tests/host-as-written.js`, "a lesson in a right-to-left script reads from the right"; `page-tests/host-skill.js`, "the 3D move plays beside its steps"
 
 <img src="docs/screenshots/robust-diagram-phone.webp" width="250" alt="A labelled drawing on a phone">
 

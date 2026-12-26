@@ -64,6 +64,9 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
   height of its line.
+- A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
+  line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
+  before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|".
 - The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
   its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
   the left. The numbers, the marks and the margin rule stay at the left.
@@ -376,8 +379,9 @@ Five kinds. One state set for all of them.
 - Rows: number or icon (24px column, `--ds-text-2`); name (`--ds-body`) over its summary (`--ds-cap` `--ds-text-2`,
   one line, ellipsis, whole text in the row's name); how it went: the 24px disc at the right, and its word ("Read",
   "Watched", "Correct", "Not quite", "Not sure"), or "You are here". Padding 8 × 12; hairlines between.
-- The other words: "Seen", "Skipped", "Put right" and "Explained" (in the review), "Learnt" (flashcards), "Ran it", "6 of 10
-  worked" (Try it). Done in part: "1 of 2 tried", with no mark. Not tried: neither.
+- The other words: "Seen", "Skipped", "Right in review" (its mark is ✓, as nothing is left to do) and "Explained" (in the
+  review), "Learnt" (flashcards), "Ran it", "6 of 10 worked" (Try it). Done in part: "1 of 2 tried", "1 of 6 seen" (a
+  how-to), with no mark. Not tried: neither.
 - The name has the row to itself beside the disc and wraps whole; the word goes before the summary, on the line under it.
 - States: current: the margin rule and the name at 600. Hover: `--ds-fill`. Picking a row opens that step in the card.
   Esc, the bar or the main button return, with the card where it was in the view. In the chat, which may have
@@ -474,11 +478,12 @@ Five kinds. One state set for all of them.
 
 - Anatomy: a 3px margin rule down its whole height in the result's colour; head: 24px disc and the word (`--ds-body`/600
   in the result's colour): "Correct", "Not quite", "Correct, but you weren't sure", "Not quite, and you were sure"; the
-  reason (`--ds-body`, `--ds-text`), at most two sentences, ending "It comes back at the end." (`--ds-text-2`) when it does;
+  reason (`--ds-body`, `--ds-text`), at most two sentences, ending "This question comes back at the end." (`--ds-text-2`)
+  when it does ("This problem", "This exercise");
   for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
-- "It comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
+- "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
   or on a right answer that was not sure, once that is settled.
 - "The answer", after a second miss of options or a guess, or Show answer, is a comment of its own under the first: a ✓ disc and the word in
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
@@ -486,6 +491,13 @@ Five kinds. One state set for all of them.
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
+- A review card's first line says what happened last time, on every round: "You said “28”. Try it on a new case.", "You
+  guessed this one right. …", "You skipped this. …"; gone over once more, it is what they did in the review, and the case is
+  no longer called new. A step with one question is named without a number.
+- A share typed in its other form is right, and the line under "Correct" says how it was read: "0.442 is 44.2 %." Not where
+  the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones.
+- The answer is said alone, never with "±", which reads as a margin of error. After a near miss, what counts goes with it:
+  "Anything from 43.5 to 44.9 counts."
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
   place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes. In a drawing's names that row
   has a bulb, not a ✓, and the count ("2 of 3 right") leaves it out.
@@ -509,6 +521,9 @@ Five kinds. One state set for all of them.
 - Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins.
 - Behaviour: a tap sends that question, with the step and the answer, as the student's message. Pressing Ask again or
   Esc closes the list; it never sends.
+- A press beside the open list only closes it, as what is under the finger moves up: it picks no answer, skips nothing and goes
+  to no other step. The buttons that go through the lesson do what they say at that press, and the list closes too: the main
+  button, the Next line, and "Previous" or "Back" on a card that turns.
 - For the keyboard the list comes right after the button, though it stands further down: Tab on the button goes to the
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
@@ -520,13 +535,20 @@ Five kinds. One state set for all of them.
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
+- That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
+  with "Copy", for as long as it is the last message sent.
+- The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave
+  (with what it says in short, as that Claude can't open it), the other pages. As many as fit; the last line says how many
+  did not.
 - After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
   example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).
 
 ### The Next line
 
-- One caption line: "Next" (`--ds-text-2`), the step's number and name (`--ds-text`/600), a 16px arrow. The line is a link
+- One caption line: "Next" (`--ds-text-2`), the step's number and name (`--ds-text`/600), a 16px arrow. While the main
+  button leads through parts of the step itself (a how-to, a run, a picture in stages), it is "Skip to" in place of "Next",
+  so that one card has no two buttons of that name. The line is a link
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
@@ -628,9 +650,13 @@ Five kinds. One state set for all of them.
 - No box. A 1px `--ds-hair` rule above, under the header row and between rows, reaching 12px into the margins, so the
   first column's words are on the text edge; header `--ds-cap`/600 `--ds-text-2`; cells `--ds-body`, padding 8 × 12; the
   first column `--ds-strong`.
-- A column is at least a fifth of the measure wide, so a few words do not take a line each.
-- Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), and its far edge fades
-  while more is out of sight. One that fits has no ground anywhere.
+- A column is at least a fifth of the measure wide, so a few words do not take a line each. One with at most 12 characters in
+  each cell ("Up", "Down") is as narrow as its words, and the others have the room.
+- Under 600px a table with three columns or more after the names has 8px sides, and its columns may be 2/13 of the measure,
+  the names' too, while it fits so.
+- Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), its far edge fades
+  while more is out of sight, and a caption line over it says so: "Scroll the table sideways to see the rest." One that fits
+  has no ground anywhere, and no line.
 - Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling. The first column's
   words stay on the text edge.
 - The figures of two clips compared: columns as narrow as their words, with 8px sides, so all five fit a phone.
@@ -905,8 +931,8 @@ stands higher in the picture than the level it has.
 - Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
   becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
   read.
-- The tally counts every question once: a skipped one is ? 1 skipped, one the review put right or explained says so, and
-  the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
+- The tally counts every question once: a skipped one is ? 1 skipped, one missed or skipped at first and then right in the
+  review is "3 answered right in the review", one explained there says so, and the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
   “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not tried
   yet", rows that open their step. Each shows three rows, then "and 2 more".
