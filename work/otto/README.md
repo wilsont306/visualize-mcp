@@ -1,0 +1,9 @@
+# The engine the car-engine picture is built on
+"Otto Engine Cutaway" by Jonas Blattgerste, 2026, CC BY 4.0: https://github.com/jblattgerste/OttoEngine-3D-Animation (page to open: https://jblattgerste.github.io/OttoEngine-3D-Animation/ ). It may be adapted, also commercially, if the maker and the licence are named and it is said that it was changed. Local copy, to read only: /home/user/jblattgerste/ottoengine-3d-animation (its README.md has the table of the strokes and valve times).
+
+- `outlines.json`: each part cut by the plane down the middle, piston at the top, in millimetres, y up from the crankcase foot (block and valves near z 0, crankshaft at z 25). Raw: the block comes as double lines (the cut face and its bevelled edge: take one of each pair), some lines are open pieces. A guide to trace with few points, not to paste. `outlines.png` shows it, `four-strokes.png` the maker's own view of intake, compression, power, exhaust. `cut.mjs` made it: change z there to cut elsewhere.
+- Sizes: bore 80, stroke 80, connecting rod 130 between its centres. Crankshaft centre at (0, 72), crank radius 40, so at crank angle a after top: crank pin (40 sin a, 72 + 40 cos a), wrist pin (0, 72 + 40 cos a + sqrt(130^2 - (40 sin a)^2)). The crown of the piston is 31 above the wrist pin, at the top 273. The roof of the combustion chamber is at 273 to 289.
+- Valves lean 25 degrees or so, intake on the right (x +39, y 317), exhaust on the left (x -40, y 317), and lift 6.8 along their stem, down and inwards. The crankshaft turns clockwise as you look at it (pin to the right on the way down).
+- Intake valve open from 6 to 224 degrees, exhaust from 496 to 714, spark at about 360. One cycle is 720 degrees, two turns; each camshaft turns once.
+- Left out by its maker: valve springs, timing belt, flywheel, oil, manifolds, injector.
+The model is no source for what an engine does: that needs textbooks.
