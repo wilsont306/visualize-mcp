@@ -115,6 +115,42 @@ for (const place of PLACES) test(`${place[2]}: a likely wrong answer gets the re
   });
 });
 
+// A chance to work out, asked in percent and then as a share.
+const CHANCES = [
+  { kind: 'number', q: 'Of 86 lamps that light up, 38 are faulty. What is the chance that one of them is faulty, in percent?', answer: 44.2, tolerance: 0.7, unit: '%', wrong: [{ answer: 48, why: 'That counts the good ones.' }], solution: ['38 ÷ 86 = 0.442.'] },
+  { kind: 'number', q: 'Of 8 slices, 2 are left. What fraction of the slices is that?', answer: 0.25, tolerance: 0.01, solution: ['2 ÷ 8 = 0.25.'] },
+];
+for (const place of PLACES) test(`${place[2]}: a chance typed as 0.442 where a percent is asked counts, with a line that says so, and the other way round; the answer is said without what is still accepted, which only helps a near miss`, { timeout: 120000 }, async () => {
+  const blocks = [{ type: 'practice', id: 'practice', title: 'Chances', problems: CHANCES, sources: [1] }];
+  await lessonIn(place, { lesson: { blocks } }, async (host) => {
+    const { tab, frame, seen } = host;
+    const card = now(frame);
+    const answer = async (typed) => {
+      await card.locator('.answer').fill(typed);
+      await press(frame);
+      await card.locator('.comment').first().waitFor();
+      return card.locator('.comment').first().evaluate((comment) => [...comment.querySelectorAll(':scope > p')].map((p) => p.textContent));
+    };
+    const solved = async () => {
+      await card.getByRole('button', { name: 'Show solution' }).click();
+      return card.locator('.comment.hint > p').last().textContent();
+    };
+    await press(frame);
+    assert.deepEqual(await answer('0.442'), ['Correct', '0.442 is 44.2 %.']);
+    await fitted(tab, frame, seen);
+    await press(frame); // Next problem
+    assert.deepEqual(await answer('25'), ['Correct', '25 % is 0.25.']);
+    // Afresh: a near miss, one the lesson knows, and one far off, each with its solution then. None says at first what the
+    // answer is near.
+    for (const [typed, says] of [['45', 'The answer is 44.2 %. Anything from 43.5 to 44.9 counts.'], ['48', 'The answer is 44.2 %.'], ['12', 'The answer is 44.2 %.']]) {
+      await show(host, { lesson: { blocks } });
+      await press(frame);
+      assert.doesNotMatch((await answer(typed)).join(' '), /44|43|±/);
+      assert.equal(await solved(), says, typed);
+    }
+  });
+});
+
 // Every line of a drawing: a dashed one and the same one solid under it. How often each comes to a gap, and the share of its
 // length that is drawn. The lines run by hand, so ink counts anywhere within 8px of where a line was asked for.
 for (const place of PLACES) test(`${place[2]}: a dashed line is drawn in dashes`, { timeout: 60000 }, async () => {
