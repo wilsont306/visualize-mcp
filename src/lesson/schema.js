@@ -281,7 +281,7 @@ const block = z.discriminatedUnion('type', [
         language: text(LIMITS.language).describe('e.g. JavaScript, Java or C'),
         code: text(LIMITS.code).describe(`The same program in that language, line for line where it can be. Up to ${LIMITS.codeLines} lines`),
         match: some(z.strictObject({ python: lineNumber, line: lineNumber }), 1, LIMITS.codeLines).optional().describe('Lines that do the same job: a Python line and the line here'),
-        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}'),
+        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. In a predict block they open after the guess'),
       }),
       1,
       LIMITS.also,
