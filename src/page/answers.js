@@ -381,8 +381,22 @@ function divided(t, question) {
   if (near && (/^ ?[/÷:] ?$|^\}\{$|\bover\b|\bdivided\b/i.test(near) || (/\bby\b/i.test(near) && /\bdivide\b/i.test(question)) || /\bdecimal\b/i.test(question))) return t;
   return `${sign}${+whole + a / b}${t.slice(all.length)}`;
 }
-// "(-3)" is -3, "zero" 0, and "10^(-5)" and "10^{-5}" are 10^-5.
-const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/^zero\b/i, '0').replace(/\^(?:\(([-+]?\d+)\)|\{([-+]?\d+)\})/g, '^$1$2');
+// Number words: after a number, or after one of these small words, they make it another one ("3 point five", "2 hundred fifty"),
+// and so does "1 hour and a half".
+const COUNT = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand';
+const MORE = new RegExp(`^[ -]*(?:(?:and|or|to|point|dot|comma|times|by|over|plus|minus) )?(?:${COUNT})s?(?!\\p{L})|\\b(?:below|under|minus) zero\\b|^below$|\\band a (?:half|quarter|third)\\b`, 'iu');
+// "zero" is 0 alone, with a unit, or with the question's own words: "zero eggs". In "zero point five" and "zero or one" it isn't.
+function zeroed(t, unit, question) {
+  const rest = t.match(/^zero(?!\p{L})[\s.,;:!?]*(.*?)[\s.,;:!?]*$/iu)?.[1];
+  if (rest === undefined) return t;
+  const words = rest.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const known = `${unit} ${question}`.toLowerCase();
+  const isKnown = (w) => !/\p{N}|^(?:or|to|and|point|dot|comma)$/u.test(w) && new RegExp(`(?<!\\p{L})${w.replace(/(?<=\p{L}{2})s$/u, '')}`, 'u').test(known);
+  const fits = !rest || unitOf(rest) !== null || rest === unit || rest === 'of them' || (words.length > 0 && !MORE.test(rest) && words.every(isKnown));
+  return fits ? `0 ${rest}`.trim() : t;
+}
+// "(-3)" is -3, and "10^(-5)" and "10^{-5}" are 10^-5.
+const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/\^(?:\(([-+]?\d+)\)|\{([-+]?\d+)\})/g, '^$1$2');
 // "3 and a half" is 3.5, and "3 million" 3000000. But where the unit has that word, or the question asks "in millions", it is
 // 3. Where they have another such word, nothing says which number is meant: '' has the box ask again.
 const SCALE = { dozen: 12, hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
@@ -401,11 +415,13 @@ const asksFor = (word, unit, question) =>
   new RegExp(`(?<!\\p{L})${word}(?:f|ves|s)?(?!\\p{L})`, 'iu').test(unit) || new RegExp(`\\b(?:how many|in) (?:(?:ten|hundred)s of )?(?:\\p{L}{0,3}\\p{Sc} ?)?${word}(?:f|ves|s)?(?!\\p{L})`, 'iu').test(question);
 // A unit with such a word in letters: "$M", "€ bn", "k$".
 const IN_LETTERS = /\p{Sc} ?(?:[kmbt]|[mbt]n)(?!\p{L})|(?<!\p{L})(?:[kmbt]|[mbt]n) ?\p{Sc}/iu;
+// Asked for a temperature, K is kelvin.
+const KELVIN = /\bkelvins?\b|\bhow (?:warm|hot|cold)\b|\bwhat (?:[^\s?.]+ ){0,8}temperature\b/iu;
 // A letter that can stand for a thousand, a million or a billion is a unit only where the question has that very letter as one.
 const MULTIPLE = /^[kKMBGT]$/;
-const isOwn = (letter, unit, question) => (unit ? unit.replace(/\\[a-z]+|[{}$\\]/gi, '').trim() === letter : new RegExp(`\\b(?:how many|in|In) ${letter}(?!\\p{L})`, 'u').test(question));
+const isOwn = (letter, unit, question) => (letter === 'K' && KELVIN.test(`${unit} ${question}`)) || (letter === 'B' && /\bbytes?\b/i.test(`${unit} ${question}`)) || (unit ? unit.replace(/\\[a-z]+|[{}$\\]/gi, '').trim() === letter : new RegExp(`\\b(?:how many|in|In) ${letter}(?!\\p{L})`, 'u').test(question));
 // The words after a number that are a part of it: "3 halves", "3 and a quarter". Not where they are what it is asked in.
-const PART = /^(?:and an?|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th)?|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
+const PART = /^(?:and an?|hal(?=f|ves)|third|fourth|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+(?:teen|tie)th|\p{L}*illion(?:th|en)?|ml[nd]|mio|mil|millones|milioni|grand|thousand(?:th)?|hundred(?:th)?|dozen|lakh|crore|bn)(?=(?:f|ves|s)?(?!\p{L}))/iu;
 const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.match(PART)[0], unit, question);
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
@@ -413,14 +429,14 @@ const isPart = (thing, unit, question) => PART.test(thing) && !asksFor(thing.mat
 // unit the page knows change nothing ("20 comparisons"), but those that make it another number do ("3 halves"), and so does a
 // sign or a lone letter: "5x" is not 5, and "5k" neither.
 export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = inFull(divided(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), question), unit, question).replace(/[\s.,;:!?]+$/, '');
+  const typed = inFull(divided(zeroed(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
   const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
     const own = unitOf(thing);
-    if (isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return NaN;
+    if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return NaN;
     if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
   }
   return Number(`${sign.trim()}${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);

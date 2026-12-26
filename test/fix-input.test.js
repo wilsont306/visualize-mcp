@@ -96,6 +96,20 @@ test('words after a number that are no part of it change nothing', () => {
     assert.equal(readNumber(`20 ${words}`, { question: 'How many does she have?' }), 20, words);
 });
 
+test('a number that goes on in words is asked again, and zero is 0 only by itself, with a unit or with what is asked for', () => {
+  const eggs = { question: 'How many eggs from zero to one are there?' };
+  for (const typed of ['zero point five', 'zero point 5', 'zero point zero five', 'minus zero point five', 'zero, 5', 'zero, maybe 1', 'zero or one', 'zero to one', 'zero one', '3 thousand five hundred', '2 million five hundred thousand', '2 hundred fifty', '3 hundred and twenty', '3 point five', '3 or four', '2 times ten', '3 mln', '3 mio', '3 Millionen', '5 below zero', '5 degrees below zero', '1 hour and a half', '3 grand'])
+    for (const q of [{}, eggs]) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+  for (const [typed, q] of [['zero', {}], ['Zero.', {}], ['zero eggs', eggs], ['zero egg', eggs], ['zero degrees', {}], ['zero kg', { unit: 'kg' }], ['zero of them', {}]]) assert.equal(readNumber(typed, q), 0, typed);
+  for (const typed of ['3 comparisons in one pass', '3 eggs', '3 under the lamp', '3 total']) assert.equal(readNumber(typed, eggs), 3, typed);
+});
+
+test('K is kelvin where a temperature is asked for, and B a byte where bytes are', () => {
+  for (const q of [{ unit: 'K' }, { unit: 'kelvin' }, { question: 'How warm is it, in kelvin?' }, { question: 'What is the temperature of the gas?' }, { question: 'How hot is it?' }]) assert.equal(readNumber('300 K', q), 300, JSON.stringify(q));
+  for (const q of [{ unit: 'bytes' }, { question: 'How many bytes is it?' }]) assert.equal(readNumber('16 B', q), 16, JSON.stringify(q));
+  for (const [typed, q] of [['300 K', { question: 'How many people?' }], ['300 K', { unit: '°C', question: 'How warm is it?' }], ['300 k', { unit: 'kelvin' }], ['16 B', { question: 'How many people?' }], ['5 M', { question: 'What is it in mol/L?' }]]) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+});
+
 test('where the answer is a number of millions, one in thousands or billions is asked again, never marked wrong', () => {
   const inMillions = [{ unit: 'million dollars' }, { unit: '$ millions', question: 'What is the revenue?' }, { question: 'How many million people live there?' }, { unit: 'dollars', question: 'What is the revenue, in millions?' }, { question: 'What is it in $ million?' }];
   for (const q of inMillions) {
