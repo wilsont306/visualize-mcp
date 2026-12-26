@@ -63,8 +63,8 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
 - `--ds-typed` is `--ds-code` in a box the student types in: 16px or more on touch, since an iPhone zooms in on a box with
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
-  height of its line. Up to 16 letters of it ("n == 0") stay on one line where they fit one, with what touches them;
-  longer code goes on to the next line as words do.
+  height of its line. Up to 16 letters of it ("n == 0") stay on one line where they fit one, with what touches them:
+  a quote, a comma of any script, "th". Longer code goes on to the next line as words do.
 - A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
   before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
@@ -902,10 +902,10 @@ stands higher in the picture than the level it has.
   arrow between two boxes has its words beside its middle.
 - In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
   the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
-  enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
-  and fades at either edge while there is more of it past that. The parts in play come into sight, clear of the fade. Where
-  it stays in view over a list, its ground is whole under the fade: nothing that goes by shows through. Of a few boxes in a
-  row, the names may stand over and under them instead, each with its line.
+  enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways,
+  its bar clear of the lowest names, and fades at either edge while there is more of it past that. The parts in play come
+  into sight, clear of the fade. Where it stays in view over a list, its ground is whole under the fade: nothing that goes
+  by shows through. Of a few boxes in a row, the names may stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.

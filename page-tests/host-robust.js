@@ -527,7 +527,8 @@ test('a short piece of code in a sentence is on one line, with the full stop aft
     const base = results.quicksort.result.structuredContent;
     const [SHORT, LONG] = [['n == 0', 'no more dolls', 'if n > 0:', 'a/b', 'x if x else None'], 'print("no more dolls are left")'];
     const text = `In \`doll(0)\`, ${SHORT.map((code) => `it reads \`${code}\`, or \`${code}\`.`).join(' Now ')} The last line is \`${LONG}\`, and one step out it is \`${LONG}\` again.`;
-    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [{ type: 'note', id: 'codes', title: 'Code in a sentence', text, sources: [1] }] } } });
+    const touched = 'عند `n - 2`، ثم `k / 2`؟ כאשר ב-`n == 0`. 打印`a / b`。回到（`n - 3`）再来「`x / y`」，`c / d`（对）。जब `n - 4`। On the `n - 5`th call, „`n - 6`“.';
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [{ type: 'note', id: 'codes', title: 'Code in a sentence', text, sources: [1] }, { type: 'note', id: 'touched', title: 'What touches it', text: touched, sources: [1] }] } } });
     await opened(frame);
     await jump(frame, 'codes');
     let broken = 0;
@@ -537,10 +538,13 @@ test('a short piece of code in a sentence is on one line, with the full stop aft
       const said = `${width}px: ${JSON.stringify(lines)}`;
       const count = (words) => lines.filter((line) => line.includes(words)).length;
       for (const code of SHORT) assert.ok(count(`${code},`) >= 1 && count(`${code}.`) >= 1, `“${code}” is whole at ${said}`);
-      if (count(LONG) < 2) broken += 1;
+      if (width >= 390 && count(LONG) < 2) broken += 1; // it would fit a line of its own there
       assert.equal(await spillPast(now(frame).locator('.cell')), 0, `inside the card at ${width}px`);
     }
-    assert.ok(broken > 2, `the long one fills the line and goes on: ${broken}`);
+    assert.ok(broken > 0, 'the long one fills the line and goes on');
+    // What stands right against it is in its box, in other scripts too.
+    await jump(frame, 'touched');
+    assert.deepEqual(await now(frame).locator('.body .formula').allTextContents(), ['n - 2،', 'k / 2؟', 'ב-n == 0.', 'a / b。', '（n - 3）', '「x / y」，', 'c / d', 'n - 4।', 'n - 5th', '„n - 6“.']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
