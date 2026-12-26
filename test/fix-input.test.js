@@ -169,6 +169,12 @@ test('an accepted answer in a few words that say nothing more is right', () => {
     ['Which type of bond holds the ions?', ['ionic'], ['covalent'], 'ionic bond|an ionic bond|ionic bonds|It is an ionic bond|the bond is ionic'],
     ['What kinds of bonds hold them?', ['ionic'], ['covalent'], 'ionic bonds|ionic bond'],
     ['Which acid is it?', ['acetic acid'], [], 'the acid is acetic acid|acid is acetic acid|The acid is: acetic acid.'],
+    ['Which gas do plants take in?', ['carbon dioxide', 'CO2'], ['oxygen'], 'carbon dioxide gas|CO2 gas|the gas is CO2|the gas carbon dioxide'],
+    ['Which ion is it?', ['sodium'], ['chloride'], 'sodium ion|a sodium ion|the ion is sodium'],
+    ['Which process makes sugar?', ['photosynthesis'], [], 'the process is photosynthesis|photosynthesis process'],
+    ['Which virus is it?', ['measles'], [], 'measles virus|the measles virus'],
+    ['In which year did it start?', ['1914'], ['1918'], 'the year 1914|the year is 1914'],
+    ...['metal', 'organ', 'country', 'colour', 'enzyme', 'cell', 'planet', 'class', 'war', 'law'].map((kind) => [`What ${kind} is it?`, ['xenon'], [], `xenon ${kind}|the xenon ${kind}|the ${kind} is xenon|it is the ${kind} xenon`]),
     ['On which side is the heart?', ['left'], ['right'], 'left side|the left side'],
   ]) for (const t of typed.split('|')) assert.ok(isAccepted(t, { q, accept, wrong: wrong.map((answer) => ({ answer })) }), t);
 });
@@ -182,6 +188,10 @@ test('words round an accepted answer that say anything more leave it wrong', () 
     ['Is it R or S?', ['S'], ['R'], 'it is R|R configuration|S (R)|R (S)|it is R or S|R S|not S configuration'],
     ['Which type of bond holds the ions?', ['ionic'], ['covalent'], 'non-ionic|non-ionic bond|polar ionic bond|ionic covalent|ionic covalent bond|covalent bond|not an ionic bond|the bond is not ionic|ionic or covalent bond|ionic type'],
     ['Which acid is it?', ['acetic acid'], [], 'the acid is formic acid|the acid is not acetic acid|the base is acetic acid'],
+    ['Which gas do plants take in?', ['carbon dioxide', 'CO2'], ['oxygen'], 'oxygen gas|the gas is oxygen|a product of CO2|carbon monoxide gas|gas|the gas is not CO2|CO2 oxygen gas'],
+    ['In which year did it start?', ['1914'], ['1918'], '1918|the year 1918|1914 1918|the year 1914 or 1918'],
+    ['What log is it?', ['x'], [], 'log x'],
+    ['What is it?', ['x'], [], 'is x'],
     ['Which root is it?', ['2'], [], 'root 2'],
     ['What is short for it is?', ["it's"], ['it is'], 'it is|it'],
     ['Which phrase says it is cold in the text?', ['cold'], [], 'it is cold'],

@@ -359,7 +359,8 @@ const OF_A_KIND = [/^(?:the )?element (?=\p{L}+$)/iu, /^(?:the )?list (?=\[)/i, 
 // which part of the chloroplast …", and "ionic bonds" or "the bond is ionic" for "Which type of bond …". Not a word that is no
 // such kind ("What is …"), or that makes another answer: "root 2".
 const ASKED = /\b(?:which|what) (?:(?:type|kind|sort)s? of (?:an? )?(\p{L}+?)s?(?!\p{L})|(\p{L}+)(?: of (?:the|an?) (\p{L}+))?)/giu;
-const NO_KIND = /^(?:\p{L}{1,3}|\p{L}+s|have|were|will|would|could|should|might|must|does|else|other|part|half|double|third|quarter|root|power|square|opposite|inverse|reverse|negative|string|number|value|type)$/iu;
+// Of the short words and those that end in s only what are sure to be things: not "has", "log" or "makes".
+const NO_KIND = /^(?!(?:gas|ion|war|law|sea|day|age|era|key|oil|ore|dye|bug|god|sex|egg|car|bus|art|act|map|tax|eye|ear|arm|leg|jaw|rib|toe)$|(?!minus|versus)\p{L}{3,}(?:ss|us|is)$)(?:\p{L}{1,3}|\p{L}+s|have|were|will|would|could|should|might|must|does|else|other|part|half|double|third|quarter|root|power|square|opposite|inverse|reverse|negative|string|number|value|type)$/iu;
 function isInWords(typed, q, isRight, isWrong) {
   if (typed.length > LONGEST) return false;
   const asked = [...q.matchAll(ASKED)].flatMap(([, typeOf, kind, whole]) => [[typeOf ?? kind, true], [whole, false]]).filter(([word]) => word && !NO_KIND.test(word));
@@ -371,7 +372,7 @@ function isInWords(typed, q, isRight, isWrong) {
     const less = [frame && !q.toLowerCase().includes(frame.trim().toLowerCase()) ? t.slice(frame.length) : t, ...OF_A_KIND.map((kind) => t.replace(kind, ''))];
     for (const [word, after] of asked) {
       const rest = t.replace(new RegExp(`^(?:the )?${word}${after ? '(?: is:?)?' : ''} `, 'iu'), '');
-      less.push(...[rest, after ? t.replace(new RegExp(` ${word}s?$`, 'iu'), '') : t].filter((r) => /\p{L}/u.test(r)));
+      less.push(...[rest, after ? t.replace(new RegExp(` ${word}s?$`, 'iu'), '') : t].filter((r) => /\p{L}/u.test(r) || /^year$/i.test(word)));
     }
     if (ways.length < 9) ways.push(...less.filter((r) => !ways.includes(r)));
     // The same answer twice, or a name with its first letter: "C6H10 (cyclohexene)", "hydrogen (H)".
