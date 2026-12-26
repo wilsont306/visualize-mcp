@@ -1176,7 +1176,7 @@ const theSides = () => {
     check(`on ${on} the protein stands where the slider says, also when one comes back to the page`, calm, async (page) => {
       const slider = page.locator('.drawing input'), start = (await whereIs(page)).x;
       await slider.press('End');
-      await page.goto(`${site.address}lessons/cell.html`);
+      await page.goto(`${site.address}style.css`); // away, to anything that is small
       await page.goBack();
       await page.locator('.stops button').first().waitFor({ state: 'attached' });
       await page.evaluate(frame);
