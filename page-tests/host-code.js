@@ -91,6 +91,15 @@ test('options that are programs keep their lines, and a question with none looks
   await tab.close();
 });
 
+test('under "Why each wrong answer is wrong" an option that ends in a colon gets no second one', async () => {
+  const options = ['`while n > 3:`', '`while n > 3`', '`n > 3`'];
+  const { tab, frame, card } = await open('check', { blocks: [{ type: 'quiz', id: 'check', title: 'A loop', questions: [{ kind: 'choice', q: 'Which line starts a loop?', options, answer: 1, why: ['A tip.', null, 'It only asks.'], because: 'It says while.' }], sources: [1] }] });
+  await pick(frame, card, 1);
+  await card.getByText('Why each wrong answer is wrong').click();
+  assert.deepEqual(await card.locator('.band details li').allTextContents(), ['while n > 3: A tip.', 'n > 3: It only asks.']);
+  await tab.close();
+});
+
 test('a practice problem and its worked solution keep code too', async () => {
   const { tab, frame, card } = await open('sums');
   assert.equal(await card.locator('.q .code-show').textContent(), 't = [10, 20]\nprint(t[1])');
@@ -208,9 +217,10 @@ for (const [place, view] of [['a phone', { width: 390, alone: 600, touch: true }
 
 test('a program longer than its box scrolls there to the lines of the step, with its numbers', async () => {
   const long = Array.from({ length: 40 }, (_, i) => `line_${i + 1} = ${i + 1}`).join('\n');
-  const items = [{ text: 'Start.', lines: [1] }, { text: 'Go on.', lines: [30, 31] }, { text: 'End.', lines: [40] }, { text: 'Go back.', lines: [2] }];
+  const items = [{ text: 'Start.', lines: [1] }, { text: 'Go on.', lines: [30, 31] }, { text: 'End.', lines: [40] }, { text: 'Go back.', lines: [2] }, { text: 'Both ends.', lines: [40, 1, 2, 38] }];
   const { tab, frame, card } = await open('walk', { width: 390, touch: true, alone: 844, blocks: [{ ...GUESS, task: 'run', code: long, notes: undefined, because: undefined }, { ...WALK, items }] });
-  for (const [k, { lines }] of items.entries()) {
+  const far = card.locator('.code-far');
+  for (const [k, { lines }] of items.slice(0, -1).entries()) {
     if (k) await press(frame);
     await steady(frame);
     const seen = await card.locator('.code-follow .code-wrap').evaluate((el) => {
@@ -220,7 +230,15 @@ test('a program longer than its box scrolls there to the lines of the step, with
       return { high: bottom - top, rows: rows.every(inside), marks: marks.every(inside), level: rows.every((row, i) => row.getBoundingClientRect().top >= marks[i].getBoundingClientRect().top - 1 && row.getBoundingClientRect().bottom <= marks[i].getBoundingClientRect().bottom + 1), n: rows.length };
     });
     assert.deepEqual({ ...seen, high: seen.high <= 280 }, { high: true, rows: true, marks: true, level: true, n: lines.length }, `step ${k + 1}: ${seen.high}`);
+    assert.ok(await far.isHidden(), 'all are in sight');
   }
+  // Lines too far apart for the box: it shows the first, and a line that goes with it says which are further down.
+  await press(frame);
+  await steady(frame);
+  assert.ok(await card.locator('.code-follow .line.on').first().evaluate((row) => row.getBoundingClientRect().top >= row.closest('.code-show').getBoundingClientRect().top - 1));
+  assert.equal(await far.innerText(), 'Further down, lines 38 and 40 are marked too.');
+  assert.equal(await sideways(frame), 0);
+  await shoot(tab, frame, 'steps-code-far');
   await tab.close();
 });
 
@@ -254,6 +272,7 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
     'Line 4, person(n - 1): It calls itself.',
     'Did you have it?',
   ]);
+  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
   await shoot(tab, frame, 'review-why-printed');
   assert.deepEqual(seen.errors, []);
   await tab.close();

@@ -639,8 +639,8 @@ Five kinds. One state set for all of them.
   phone one with numbers runs to the card's edges, as the code to run does.
 - Beside steps that go through it, it has its numbers too, and the lines of the step in play have the margin rule and their
   numbers and words in `--ds-text`/600; the others are `--ds-text-2`. It is ten and a half lines tall at most, or twenty and a
-  half beside the list at 1050px+: a longer one scrolls in its box to the lines of the step. It stands and stays where a
-  drawing would.
+  half beside the list at 1050px+: a longer one scrolls in its box to the lines of the step, and where those
+  are too far apart for it, a small line under the box names the ones further down. It stands and stays where a drawing would.
 - Code with lines of its own in a question is such a block under the question's words. In an option, or in what is said of an
   answer, it is `--ds-code` with its lines and no box, and a long line folds: a row that is pressed can't be scrolled.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
@@ -655,8 +655,8 @@ Five kinds. One state set for all of them.
   compact and under the box until the guess is sent; Skip stays at the foot.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
-  that line, however alike the lines are. A comma, an arrow or "then" between values typed on one line is spacing, not a
-  difference.
+  that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
+  difference; between two values of one printed line it is a difference.
 - After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
   notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to

@@ -887,7 +887,7 @@ td.short, td.short .formula { white-space: nowrap; }
 /* Code wider than its box: a fade at the right edge while more is out of sight (codeview.js adds .more), and a note. It is
  * narrow, so that the end of a shorter line beside it is still read. */
 .code-wrap.more::after { content: ''; position: absolute; inset: 0 0 0 auto; width: var(--ds-s3); pointer-events: none; background: linear-gradient(to right, transparent, var(--ds-fill)); }
-.code-wrap ~ :is(.code-more, .alt-note) { margin-top: var(--ds-s1); }
+.code-wrap ~ :is(.code-more, .code-far, .alt-note) { margin-top: var(--ds-s1); }
 /* On touch the numbers are labels, and the lines with a note have a button each under the code (codeview.js). */
 .line-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .lang-panel > .line-notes { margin-top: var(--ds-s2); }

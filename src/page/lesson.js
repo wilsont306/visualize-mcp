@@ -2579,8 +2579,8 @@ export function start() {
   function whyItPrinted(c, step, { key, b, o }) {
     const lines = String(b.code).split('\n');
     const notes = (b.notes ?? []).map((n) => {
-      const line = (lines[n.line - 1] ?? '').trim();
-      return el('li', {}, `Line ${n.line}, `, el('code', {}, line), line.endsWith(':') ? ' ' : ': ', own(n.text));
+      const line = (lines[n.line - 1] ?? '').trim().replace(/:$/, ''); // the colon of a line that ends in one is the one after it
+      return el('li', {}, `Line ${n.line}, `, el('code', {}, line), ': ', own(n.text));
     });
     const reasons = [b.because && el('p', {}, rich(b.because)), notes.length && el('ul', { className: 'reasons' }, ...notes)].filter(Boolean);
     if (!reasons.length && b.hint) reasons.push(el('p', {}, rich(b.hint)));

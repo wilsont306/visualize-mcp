@@ -102,29 +102,36 @@ export function codeShown(code, language = 'Python', { numbered = false } = {}) 
   return el('div', {}, block, more);
 }
 // A program to follow line by line, beside the steps that go through it: light(lines) marks the ones a step is about. One longer
-// than its box (CSS: .code-follow) scrolls there, by itself to the lines lit, so its numbers go along.
+// than its box (CSS: .code-follow) scrolls there, by itself to the lines lit, so its numbers go along; where those stand too
+// far apart for the box, a line under it names the ones further down.
 export function codeToFollow(code, language = 'Python') {
   const numbers = numbersOf(code);
   const rows = code.split(/(?<=\n)/).map((line) => el('span', { className: 'line' }, line));
   const { pre, block, more } = toRead(code, { className: 'code-show', language, numbers, parts: el('span', { className: 'lines' }, ...rows) });
   const label = pre.ariaLabel;
+  const far = el('p', { className: 'small-note code-far', hidden: true });
+  const named = (lines) => `${lines.length > 1 ? 'lines' : 'line'} ${[lines.slice(0, -1).join(', '), lines.at(-1)].filter(Boolean).join(' and ')}`;
   let lit = [];
   const bring = () => {
+    far.hidden = true;
     if (!lit.length || pre.scrollHeight <= pre.clientHeight) return;
-    const [first, last] = [rows[Math.min(...lit) - 1], rows[Math.max(...lit) - 1]].map((row) => row.getBoundingClientRect());
+    const [first, last] = [rows[lit[0] - 1], rows[lit.at(-1) - 1]].map((row) => row.getBoundingClientRect());
     const box = pre.getBoundingClientRect();
     // Both in view, in its middle; or where there is no room for that, from the first on.
     if (first.top < box.top || last.bottom > box.bottom) pre.scrollTop += first.top - box.top - Math.max(0, (box.height - (last.bottom - first.top)) / 2);
+    const below = lit.filter((k) => rows[k - 1].getBoundingClientRect().bottom > box.top + pre.clientHeight + 1);
+    far.hidden = !below.length;
+    if (below.length) far.textContent = `Further down, ${named(below)} ${below.length > 1 ? 'are' : 'is'} marked too.`;
   };
   pre.addEventListener('scroll', () => (numbers.scrollTop = pre.scrollTop));
   if (typeof ResizeObserver === 'function') new ResizeObserver(bring).observe(pre);
   function light(lines) {
-    lit = lines;
+    lit = [...new Set(lines)].sort((x, y) => x - y);
     for (const list of [rows, [...numbers.children]]) list.forEach((row, i) => row.classList.toggle('on', lines.includes(i + 1)));
-    pre.ariaLabel = [label, lines.length && `${lines.length > 1 ? 'lines' : 'line'} ${[lines.slice(0, -1).join(', '), lines.at(-1)].filter(Boolean).join(' and ')} marked`].filter(Boolean).join(', ');
+    pre.ariaLabel = [label, lit.length && `${named(lit)} marked`].filter(Boolean).join(', ');
     bring();
   }
-  return { node: el('div', { className: 'code-follow' }, block), more, light };
+  return { node: el('div', { className: 'code-follow' }, block, far), more, light };
 }
 
 // Python's error in plain words: the line it happened on (the last line of the student's own code in the traceback)
