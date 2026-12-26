@@ -115,6 +115,12 @@ test('minus and negative before a number are its sign, with a unit or none', () 
   assert.ok(Number.isNaN(readNumber('minus 5 kg', { unit: 'kJ' })));
 });
 
+test('minus and negative go before a number in words, too', () => {
+  for (const [typed, n] of [['minus two', -2], ['Negative forty-two.', -42], ['minus a hundred', -100]]) assert.equal(readNumber(typed), n, typed);
+  assert.equal(readNumber('minus five degrees', { unit: '°C' }), -5);
+  for (const typed of ['five minus two', 'two minus', 'minus two or three', 'two below zero', 'minus five dogs']) assert.ok(Number.isNaN(readNumber(typed)), typed);
+});
+
 test('small digits and signs of a name are its plain ones, but a power is none', () => {
   for (const [typed, a] of [['NADPH₂', 'NADPH2'], ['NADPH + H⁺', 'NADPH + H+'], ['Ca²⁺', 'Ca2+'], ['SO₄²⁻', 'SO42-'], ['NH₄⁺', 'NH4+'], ['Ca₃(PO₄)₂', 'Ca3(PO4)2'], ['x₁', 'x1'], ['5 cm²', '5 cm2'], ['x²', 'x^2']]) assert.ok(isAccepted(typed, { accept: [a] }), typed);
   for (const [typed, a] of [['x²', 'x2'], ['x²', '2'], ['x²', 'x'], ['10²', '102'], ['10₂', '102'], ['x⁻¹', 'x-1'], ['NADPH₂', 'NADPH'], ['NADP⁺', 'NADP'], ['H⁻', 'H+'], ['log₂8', 'log28'], ['O²', 'O2']]) assert.ok(!isAccepted(typed, { accept: [a] }), `${typed} ${a}`);
@@ -134,7 +140,7 @@ test('a number in words is read where that is all there is, or with what is aske
   const q = { question: 'How many comparisons does it take?' };
   const reads = { four: 4, 'Forty-two.': 42, 'forty two': 42, nineteen: 19, 'a hundred': 100, 'two hundred and ten': 210, 'one hundred twenty': 120, 'five comparisons': 5, 'ten kg': 10, 'two million': 2e6, 'four and a half': 4.5 };
   for (const [typed, n] of Object.entries(reads)) assert.equal(readNumber(typed, q), n, typed);
-  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'minus five', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
+  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
     assert.ok(Number.isNaN(readNumber(typed, q)), typed);
 });
 

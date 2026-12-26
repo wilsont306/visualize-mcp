@@ -499,14 +499,14 @@ function inFull(t, unit, question) {
   const n = words.reduce((x, w) => x * SCALE[w], readNumber(digits) + (half ? 0.5 : 0));
   return `${before}${Number(n.toPrecision(15))}${rest}`;
 }
-// A sign in words or behind its number, put before it. "Minus 2" and "negative 2" are -2; "minus zero" is no answer. And a charge
+// A sign in words or behind its number, put before it. "Minus 2", "minus two" and "negative 2" are -2; "minus zero" is no answer. And a charge
 // is written "2-" and "3+": but only where the question's own words ask for a charge or an oxidation number, or its unit says
 // so. Elsewhere a dash after a number is no minus.
 const ASKS_CHARGE = /\b(?:(?:what|which)(?:['’]s| is| are| would be| will be)?|give|state|find|type|write|enter|calculate|determine|work out) (?:(?!(?:of|in|on|with|for|by|per|to|at|from|and|or|has|have|does|do|when|if|that)\b)[\p{L}'’-]+ ){0,4}?(?:charges?(?![- ]?(?:to|density|for)\b)|oxidation (?:number|state)s?)(?!\p{L})/iu;
 const isCharge = (unit, question) => ASKS_CHARGE.test(question) || /^e$|\bcharges?\b/.test(unit.trim());
 function signFirst(t, unit, question) {
   const below = t.match(/^(?:minus|negative) (?![-+]|zero(?!\p{L}))(.*[^\s+-])$/iu)?.[1];
-  if (below) return `-${divided(below, question)}`;
+  if (below) return `-${divided(inDigits(below, unit, question), question)}`;
   const [, n, sign] = t.match(/^\^?(\d+)\^? ?([-+])[\s.,;:!?]*$/) ?? [];
   return n && isCharge(unit, question) ? `${sign}${n}` : t;
 }
