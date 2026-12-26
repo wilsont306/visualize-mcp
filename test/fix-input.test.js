@@ -96,6 +96,31 @@ test('words after a number that are no part of it change nothing', () => {
     assert.equal(readNumber(`20 ${words}`, { question: 'How many does she have?' }), 20, words);
 });
 
+test('where a charge or an oxidation number is asked for, a sign after the number is its sign; elsewhere it is not', () => {
+  const ask = ['What is the charge of one sulfate ion, in units of the charge of a proton? Type it with its sign.', 'Which charge does it have?', 'What is the oxidation number of S in H₂S?', 'Give the oxidation state of iron.', 'What’s the overall charge?'].map((question) => ({ question }));
+  for (const q of [...ask, { question: 'And of an oxide ion?', unit: 'e' }]) {
+    for (const [typed, n] of [['2-', -2], ['2−', -2], ['2 -', -2], ['2⁻', -2], ['²⁻', -2], ['2-.', -2], ['2+', 2], ['3+', 3], ['3 +', 3], ['-2', -2], ['2', 2]]) assert.equal(readNumber(typed, q), n, `${q.question} ${typed}`);
+    for (const typed of ['3-4', '2 - 1', '2-1', '3+4', '2 + 1', 'minus 2-']) assert.ok(Number.isNaN(readNumber(typed, q)), `${q.question} ${typed}`);
+  }
+  for (const question of ['How many are left?', 'What is the mass of an ion with a charge of 2−?', 'How many electrons give it that charge?', 'What is the charge for 2 nights?', 'What is the charge density?', '']) {
+    for (const unit of ['', 'kJ']) assert.equal(readNumber('5-', { question, unit }), 5, question);
+    for (const typed of ['5+', '3-4', '2 - 1']) assert.ok(Number.isNaN(readNumber(typed, { question })), `${question} ${typed}`);
+  }
+});
+
+test('minus and negative before a number are its sign, with a unit or none', () => {
+  for (const [typed, n] of [['minus 2', -2], ['Minus 2.', -2], ['negative 2', -2], ['minus 2.5', -2.5], ['minus 3/4', -0.75], ['minus 3 million', -3e6]]) assert.equal(readNumber(typed), n, typed);
+  assert.equal(readNumber('minus 5 kJ', { unit: 'kJ' }), -5);
+  for (const typed of ['5 minus 2', '2 below zero', 'minus zero', 'minus', 'minus -2', 'minus 5 minus 2', 'minus 2 or 3', 'negative feedback 2']) assert.ok(Number.isNaN(readNumber(typed)), typed);
+  assert.ok(Number.isNaN(readNumber('minus 5 kg', { unit: 'kJ' })));
+});
+
+test('small digits and signs of a name are its plain ones, but a power is none', () => {
+  for (const [typed, a] of [['NADPH₂', 'NADPH2'], ['NADPH + H⁺', 'NADPH + H+'], ['Ca²⁺', 'Ca2+'], ['SO₄²⁻', 'SO42-'], ['NH₄⁺', 'NH4+'], ['Ca₃(PO₄)₂', 'Ca3(PO4)2'], ['x₁', 'x1'], ['5 cm²', '5 cm2'], ['x²', 'x^2']]) assert.ok(isAccepted(typed, { accept: [a] }), typed);
+  for (const [typed, a] of [['x²', 'x2'], ['x²', '2'], ['x²', 'x'], ['10²', '102'], ['10₂', '102'], ['x⁻¹', 'x-1'], ['NADPH₂', 'NADPH'], ['NADP⁺', 'NADP'], ['H⁻', 'H+'], ['log₂8', 'log28'], ['O²', 'O2']]) assert.ok(!isAccepted(typed, { accept: [a] }), `${typed} ${a}`);
+  assert.ok(!isAccepted('CO₂', { accept: ['CO2'], wrong: [{ answer: 'CO₂' }] }), 'not where the lesson names it as wrong');
+});
+
 test('a number that goes on in words is asked again, and zero is 0 only by itself, with a unit or with what is asked for', () => {
   const eggs = { question: 'How many eggs from zero to one are there?' };
   for (const typed of ['zero point five', 'zero point 5', 'zero point zero five', 'minus zero point five', 'zero, 5', 'zero, maybe 1', 'zero or one', 'zero to one', 'zero one', '3 thousand five hundred', '2 million five hundred thousand', '2 hundred fifty', '3 hundred and twenty', '3 point five', '3 or four', '2 times ten', '3 mln', '3 mio', '3 Millionen', '5 below zero', '5 degrees below zero', '1 hour and a half', '3 grand'])
