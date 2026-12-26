@@ -29,10 +29,10 @@ function rendererFor(canvas) {
 }
 
 // Without WebGL: the poses in words, in order.
-function posesList(frames, rich) {
+function posesList(frames, rich, mayAsk) {
   const captions = frames.map((f) => f.caption).filter(Boolean);
   return [
-    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask Claude to describe the move.'),
+    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : `This device can’t draw the 3D model.${mayAsk ? ' Ask Claude to describe the move.' : ''}`),
     captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, rich(text)))) : null,
   ].filter(Boolean);
 }
@@ -48,13 +48,13 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // light the parts each is about with highlight(ids), and stop() ends what plays. names: what each part is called, by id; said: the lesson's words, which
 // may tell parts of one kind apart. drawn is false where the device can't draw it: the card lists the poses instead, and a
 // steps card keeps its flat diagram.
-export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {}, said = '' } = {}) {
+export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
   const T = duration(b);
   const frames = filled(b);
   const parts = kinds(b.parts, (p) => plain(names[p.id] ?? words(p.id)), said);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
-  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich), drawn: false };
+  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich, mayAsk), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
   // The pose's caption, said aloud as it changes (a live region), from the buttons and the slider as while it plays. It
   // keeps the height of the longest one (each is under the shown one, out of sight), so what is under it stays put as

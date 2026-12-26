@@ -118,9 +118,9 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first.
+A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody: there is no Ask, and nothing in it speaks of Claude.
 
-Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab" and "the message of the recap names the web pages the lesson cites first"
+Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab", "the message of the recap names the web pages the lesson cites first" and "a lesson on show has no Ask"
 
 <img src="docs/screenshots/ask-light.webp" width="520" alt="Ask, open under the text of a step: Explain it like I'm 5, and three more questions to pick from">
 

@@ -186,7 +186,8 @@ documented values, which are also the fallbacks when a host sends none.
 One thing lies over the card: the names of the steps, while they are out. They have one surface (`--ds-surface`), the
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
 dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
-Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
+Inline nothing sticks: the chat scrolls, not the page. So it is on the website's home page, whose frame is always as tall
+as the lesson (`data-frame="tall"`); only the style is the student's there. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
 window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
@@ -555,13 +556,17 @@ Five kinds. One state set for all of them.
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
-- **On a page of its own** (the website's lessons, the file on the student's disk) there is no chat. There a question
+- **On a page of its own** (the file on the student's disk) there is no chat. There a question
   opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
   says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
   its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
+- **On show** (the website's lessons, `data-ask="off"` on the page's `<html>`) nobody is there to ask. No Ask, no button
+  that opens Claude, no line that speaks of it, and no "About this view" in Settings. What is left stands by itself: the
+  recap asks for no explanation and has its key points open, and with nothing left to do it has no foot; a line of code
+  without a note is no button; a program that Python did not come for is read, and Continue goes on.
 - That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
   with "Copy", for as long as it is the last message sent.
 - The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave

@@ -55,7 +55,7 @@ export function atTime(url, seconds) {
 
 // c: the cell; table: puts a table in a box that scrolls where the card is narrower; reveal: brings a part of the card
 // into view with its foot; keepBox: called on a part of the card before what is in it goes.
-export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, keepBox, leaves = '', handheld = false }) {
+export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, keepBox, mayAsk, leaves = '', handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
@@ -348,8 +348,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
         return el('li', {}, el('span', {}, f.text), ' ', show);
       })),
       ...(result.feedback.length ? [] : [el('p', {}, 'No moment is more than 15° off. Work on timing, or try a harder clip.')]),
-      el('div', { className: 'actions' }, send),
-      note,
+      ...(mayAsk ? [el('div', { className: 'actions' }, send), note] : []),
     );
     say(`Match ${result.similarity}%. ${result.summary}`);
     tell({ block: b.id, type: 'footage', similarity: result.similarity, summary: result.summary, feedback: result.feedback.map((f) => f.text), phases: result.phases });

@@ -183,7 +183,7 @@ export function plainError(error) {
 // what() gives the lines as they are now: how many (count), those with something to read (told), and what stands out
 // (marks): 'noted' has a note, 'differs' behaves differently from the Python, 'err' is where the error was.
 const SAID = { noted: ', has a note', differs: ', differs from Python', err: ', the error is here' };
-function codeLines({ btn, touch }, what, open, close) {
+function codeLines({ btn, touch, mayAsk }, what, open, close) {
   const node = el('div', { className: 'code-gutter', ariaLabel: 'Lines: pick one to read about it' });
   node.setAttribute('role', 'group');
   const notes = el('div', { className: 'line-notes', ariaLabel: 'Line notes' });
@@ -204,7 +204,7 @@ function codeLines({ btn, touch }, what, open, close) {
     const number = (_, i) => {
       const k = i + 1;
       const props = { className: `ln ${marks.get(k) ?? ''}`.trim() };
-      return touch() && !told.includes(k) ? el('span', { ariaHidden: 'true', ...props }, String(k)) : button(el('button', { type: 'button', ...props }, String(k)), k, marks.get(k));
+      return (touch() || !mayAsk) && !told.includes(k) ? el('span', { ariaHidden: 'true', ...props }, String(k)) : button(el('button', { type: 'button', ...props }, String(k)), k, marks.get(k));
     };
     node.replaceChildren(...Array.from({ length: count }, number));
     notes.hidden = !touch() || !told.length;
@@ -342,11 +342,12 @@ export function diffRows(typed, printed, most = Infinity) {
 // for the first try, skip({ sent }) when the student skips it, or without Python has Claude check it (sent: whether the
 // chat took the message), post(content, note) (which says so), say, tell, inView(show) and showInTurn(...parts) (see
 // algorithmBlock in algoview.js), askTutor(request, button) (sends the student's request to the chat in one press, so it
-// is a whole question, not an opening for them to finish; what happened to it shows by the button).
+// is a whole question, not an opening for them to finish; what happened to it shows by the button), mayAsk (whether there
+// is anyone to ask: without, no button and no word says so).
 const EDIT = 'Edit and run';
 const AGAIN = 'It ran again. What it printed is below.';
 export function codeBlock(b, ctx) {
-  const { c, rich, own, btn, tool } = ctx;
+  const { c, rich, own, btn, tool, mayAsk } = ctx;
   // Beside a button that sends to Claude, where that is in another tab (a lesson on a page of its own).
   const leaves = () => (ctx.leaves ? [el('p', { className: 'small-note' }, ctx.leaves)] : []);
   const predicting = b.task === 'predict';
@@ -392,7 +393,7 @@ export function codeBlock(b, ctx) {
     });
     const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
-      ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask, ...leaves())].filter(Boolean),
+      ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, mayAsk && el('div', { className: 'lc-acts' }, ask, ...leaves())].filter(Boolean),
     );
     lineCard.hidden = false;
     shownLine = { of, k, again };
@@ -568,7 +569,7 @@ export function codeBlock(b, ctx) {
     why.textContent = err?.message ?? String(err);
     sent.textContent = '';
     // Once Claude was asked, or the step is over, there is nothing left to check.
-    instead.textContent = over || asked ? '' : b.task === 'run' ? 'Read the code, then go on.' : `Claude can check your answer${ctx.leaves ? ', in a new tab' : ' in the chat'}.`;
+    instead.textContent = over || asked ? '' : b.task === 'run' || !mayAsk ? 'Read the code, then go on.' : `Claude can check your answer${ctx.leaves ? ', in a new tab' : ' in the chat'}.`;
     down.hidden = false;
     const pressed = document.activeElement === runBtn; // it goes while Python is not there
     atFoot();
@@ -598,7 +599,7 @@ export function codeBlock(b, ctx) {
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'compact');
       ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
-      errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), el('div', { className: 'lc-acts' }, ask, ...leaves()));
+      errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), ...(mayAsk ? [el('div', { className: 'lc-acts' }, ask, ...leaves())] : []));
     }
   };
   // Runs code. keep: a run of the page's own (the lesson's solution, to compare with), after the student's: what theirs
@@ -648,12 +649,13 @@ export function codeBlock(b, ctx) {
   };
 
   // The main button while the step is still to do: its own check, or without Python the same check by Claude in the chat,
-  // and once Claude was asked (or there is nothing to check) the way on. A guess comes before either.
+  // and once Claude was asked (or there is nothing to check, or nobody to ask) the way on. A guess comes before a check.
   const goesOn = () => failed && (asked || b.task === 'run');
-  const gate = () => !over && !goesOn() && c.gate(predicting && !guess.value.trim() ? 'Type a guess first' : '');
+  const gate = () => !over && !(failed && !mayAsk) && !goesOn() && c.gate(predicting && !guess.value.trim() ? 'Type a guess first' : '');
   function atFoot() {
     if (over) return secondaries();
     if (goesOn()) c.primary('Continue', ctx.next);
+    else if (failed && !mayAsk) c.primary('Continue', () => (unchecked(false), c.next()));
     else if (failed) c.primary('Check without running', checkInChat);
     else if (predicting) c.primary('Run to check', predict);
     else if (b.task === 'run') c.primary('Run', run);
@@ -665,7 +667,7 @@ export function codeBlock(b, ctx) {
   // code that was there to read, once it has been run. No button to run anything while Python is not there.
   const secondaries = () => {
     runBtn.hidden = failed;
-    if (failed && (over || goesOn())) return c.secondary();
+    if (failed && (over || !mayAsk || goesOn())) return c.secondary();
     if (predicting) return c.secondary(revealed ? runBtn : skip);
     if (b.task === 'run') return c.secondary(over ? runBtn : null);
     c.secondary(over ? null : misses && hintBtn && !hinted ? hintBtn : solBtn && (hinted || misses >= 2) ? solBtn : skip);
@@ -773,7 +775,7 @@ export function codeBlock(b, ctx) {
     if (!target) return;
     if (target.error) {
       broken = true;
-      c.tell('note', 'This exercise has a mistake', 'Its own solution does not run. Ask Claude to fix it.');
+      c.tell('note', 'This exercise has a mistake', `Its own solution does not run.${mayAsk ? ' Ask Claude to fix it.' : ''}`);
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);
@@ -809,6 +811,10 @@ export function codeBlock(b, ctx) {
       : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
     const took = await ctx.post([{ type: 'text', text }], sent);
     if (took === null || !ctx.live()) return; // another message is still on its way
+    unchecked(took);
+  }
+  // On without a check of its own (took: whether it went to Claude).
+  function unchecked(took) {
     asked = true;
     if (guessActs) guessActs.hidden = true;
     instead.textContent = '';
