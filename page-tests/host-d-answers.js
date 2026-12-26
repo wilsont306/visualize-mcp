@@ -595,7 +595,7 @@ test('a pick and Enter check as Think so; the three choices work by mouse, by to
         assert.equal(await card.locator('.sure').count(), 0, 'not asked before there is an answer');
         await act(host);
         const told = await until(() => seen.context.find((text) => text.includes(`"question":${k + 1}`)), Boolean, `question ${k + 1} to be told`);
-        assert.match(told, new RegExp(`"sure":"${value}"`), `${way}, ${value}`);
+        assert.match(told, new RegExp(`"sure":"${{ guess: 'not sure', think: 'think so', sure: 'sure' }[value]}"`), `${way}, ${value}`);
         assert.equal(await card.locator('.band-h').innerText(), HEADS[value]);
         if (value === 'guess') await beside(frame, 'Skip').click();
         await press(frame); // Next question

@@ -82,7 +82,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await press(frame);
     const told = await until(() => seen.context, (c) => c.some((t) => /"type":"quiz"/.test(t)), 'the quiz context update');
     assert.match(told.at(-1), /"right":true/);
-    assert.match(told.at(-1), /"sure":"think"/);
+    assert.match(told.at(-1), /"sure":"think so"/);
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     assert.equal(await now(frame).locator('.opt.right .key .disc.right').count(), 1, 'a tick on the right answer');
     assert.equal(await label(frame), 'Continue');
@@ -435,6 +435,8 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await toQuestions(frame);
     await now(frame).locator('.opt').nth(q.answer).click();
     await checkAs(frame, 'Not sure');
+    await until(() => seen.context, (c) => c.some((t) => /"right":true/.test(t) && /"sure":"not sure"/.test(t)), 'it in the context, in the button’s own words');
+    assert.doesNotMatch(seen.context.join('\n'), /guess/);
     // Correct but not sure: a question mark, and a reason to write before moving on; then the lesson's reason beside it.
     assert.match(await now(frame).locator('.band').textContent(), /^Correct, but you weren’t sure/);
     assert.equal(await now(frame).locator('.opt.unsure .key .disc.unsure').count(), 1);
