@@ -861,7 +861,8 @@ stands higher in the picture than the level it has.
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
 - The drawing stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
   words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
-  away. On a phone in the chat it goes with the step in play, right over it, as the model does. Stages have it the same way.
+  away. Beside the list, at 1050px+, it stays with its text where there is that room. On a phone in the chat it goes with the step in
+  play, right over it, as the model does. Stages have it the same way.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
   fit, and the drawing where that fits too. A step pressed in the list stays where it is, but on a phone, where it comes under its
   drawing or its model. One gone over again after Try it has its picture in view beside it.

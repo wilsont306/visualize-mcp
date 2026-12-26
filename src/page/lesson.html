@@ -50,8 +50,8 @@
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
   /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
   --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
-  /* The tallest a picture in 3D may be, and what of a window its question, three answers and the foot take: a low one has room for them with it, but its names need a height (--ds-scene-least). */
-  --ds-scene: 340px; --ds-scene-rest: 496px; --ds-scene-least: 204px;
+  /* The tallest a picture in 3D may be, and what of a window its question, three answers and the foot take: a low one has room for them with it, but its names need a height (--ds-scene-least). In the review there are two more lines with it (--ds-scene-again). */
+  --ds-scene: 340px; --ds-scene-rest: 496px; --ds-scene-again: 56px; --ds-scene-least: 204px;
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -784,20 +784,19 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
 /* Over the list the drawing of steps or stages stays in view under the head too, where it leaves a step's words room (.pinned, from
  * lesson.js), with the plain ground behind it once the list goes by under it (.stuck). Its text goes with the list. In the chat on a
  * phone the drawing goes with the step in play, as the model does. */
-@media not all and (min-width: 1050px) {
-  :root:not([data-display="inline"]) .steps-body:has(> .pinned) { display: block; }
-  :root:not([data-display="inline"]) .steps-body > .pinned { display: contents; }
-  :root:not([data-display="inline"]) .nb:not(.low) .steps-body > .pinned > .drawing { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); }
-  :root:not([data-display="inline"]) .pinned > .drawing.stuck { background: var(--ds-surface); }
-  :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk { margin-top: var(--ds-s2); }
-  :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
-}
+:root:not([data-display="inline"]) .steps-body:has(> .pinned) { display: block; }
+:root:not([data-display="inline"]) .steps-body > .pinned { display: contents; }
+:root:not([data-display="inline"]) .nb:not(.low) .steps-body > .pinned > .drawing { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); }
+:root:not([data-display="inline"]) .pinned > .drawing.stuck { background: var(--ds-surface); }
+:root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk { margin-top: var(--ds-s2); }
+:root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
 @media not all and (min-width: 600px) { .steps-walk .steps-figure { margin-block: var(--ds-s2) var(--ds-s3); } }
-/* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. */
+/* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. Beside it the drawing stays in view
+ * with its text, where the same room is left (.held, from lesson.js). */
 @media (min-width: 1050px) {
   .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
-  :root:not([data-display="inline"]) .steps-body > .pinned { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
 }
+:root:not([data-display="inline"]) .steps-body > .held { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
 /* Try it: after the last step, do it start to finish and count the tries that worked. */
 .try-it { margin-top: var(--ds-s4); }
 .try-it > * + * { margin-top: var(--ds-s2); }
@@ -1041,7 +1040,7 @@ tbody th { font-weight: var(--ds-strong); }
  * its question and all its answers (--answers, from scene.js) leave it, at any size of text; in the review the line over the heading and
  * the one about the first answer take room too. */
 .scene { --again: 0px; --rest: calc((var(--ds-scene-rest) + (var(--answers, 3) - 3) * var(--ds-tap-main) + var(--again)) * var(--k) * var(--kf)); position: relative; box-sizing: content-box; max-height: clamp(var(--ds-scene-least), calc(100vh - var(--rest)), var(--ds-scene)); overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); color: var(--scene-ink); background: var(--scene-paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.scene.asked-again { --again: 56px; }
+.scene.asked-again { --again: var(--ds-scene-again); }
 :root[data-display="inline"] .scene { max-height: var(--ds-scene); }
 .scene > :is(canvas, svg), .scene-world, .scene-world > *, .scene-drawn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The drawings of both sides, and of the way between them, add up to one: each counts as much as it is opaque. */
