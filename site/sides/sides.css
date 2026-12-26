@@ -104,6 +104,7 @@
   .again > div { display: contents; } .again .alive { order: 1; width: 86%; margin: auto; } .again .choices, .says-why { order: 2; } .again { gap: 0; } .says-why { min-height: 0; }
   .again { width: calc(100% - 28px); margin-top: 40px; padding: 32px 20px 24px; } .strip-was { margin: -54px 0 22px; font-size: 16.5px; padding-block: 7px; } .again .choices button { width: 100%; height: auto; min-height: 46px; white-space: normal; }
 }
+@media (max-width: 1240px), (max-width: 1500px) and (min-height: 1060px) { .sides { margin-top: 108px; } } @media (max-width: 600px) { .sides { margin-top: 62px; } }   /* there the drawing of the first screen hangs under it (hero/hero.css) */
 .sides { scroll-margin-top: -25px; }   /* its first band goes from edge to edge: it stands right under the bar */
 @media (max-width: 370px) { .answers .pen { right: -12px; width: 36px; } .answers button { padding-right: 24px; } .cuts { flex-wrap: wrap; } }
-@media (scripting: none) { .drawing, .cuts, .answers .pen, .graph > svg { display: none; } }
+@media (scripting: none) { .drawing, .cuts, .answers .pen, .graph > svg, .note, .printed { display: none; } .definite { align-items: start; } .out { display: block; opacity: 1; } }
