@@ -264,7 +264,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     const { sources, references = [], safety = [] } = ex.research;
     const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
     assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
-    assert.deepEqual(r.data, { research: id, ...baked }, 'the result carries what the page shows, for hosts that render it inline');
+    assert.deepEqual(r.data, { research: id, local: true, ...baked }, 'the result carries what the page shows, for hosts that render it inline, and that only this computer has the research');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });

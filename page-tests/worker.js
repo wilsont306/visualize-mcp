@@ -120,6 +120,27 @@ test('research saved to KV in one connection is taught from in another; unknown 
   }
 });
 
+test('the next day, in another connection, research_plan gives the research in KV back by its id, and practice is set from it', { timeout: 60000 }, async () => {
+  const a = await connect();
+  const { research } = (await call(a, 'save_research', PY.research)).data;
+  await a.close();
+  const b = await connect();
+  try {
+    const asked = { topic: PY.research.topic, kind: PY.research.kind };
+    const back = await call(b, 'research_plan', { ...asked, research });
+    assert.match(back.text, /^The research "r-[0-9a-f]{24}" is still here/);
+    assert.ok(back.text.includes(`- ${PY.research.facts[0].text} [`));
+    const set = await call(b, 'practice', { research, problems: [{ kind: 'number', q: 'How many are 2 loops and 3 more?', answer: 5, solution: ['2 + 3 = 5'] }], sources: [1] });
+    assert.equal(set.refused, false, set.text);
+    assert.deepEqual([set.data.research, 'local' in set.data], [research, false]);
+    const none = await call(b, 'research_plan', { ...asked, research: 'r-0123456789abcdef01234567' });
+    assert.match(none.text, /^Nothing is kept under that research id/);
+    assert.match(none.text, /^Research plan for /m);
+  } finally {
+    await b.close();
+  }
+});
+
 test('a test is set from research in KV, and leaves nothing there', { timeout: 60000 }, async () => {
   const client = await connect();
   try {

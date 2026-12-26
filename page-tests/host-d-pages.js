@@ -1110,7 +1110,7 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await bridge.sendToolResult(result);
         await opened(frame);
 
-        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 5 min']);
+        assert.deepEqual(await card.evaluate((step) => [step.querySelector('.cell-h .eyebrow'), step.querySelector('h2'), step.querySelector('.plan-h')].map((e) => e.textContent)), ['Practice', 'Quicksort', '2 problems · about 4 min']);
         assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), ['Start']);
         assert.equal(await card.locator('.plan').count(), 0, 'no steps to list');
         await inWords('the opening page');

@@ -9,7 +9,7 @@
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
 import { pieces, onOneLine } from '../lesson/lines.js';
 import { ownName } from '../research/brief.js';
-import { secondsOf, examSeconds, minutesSaid } from '../lesson/time.js';
+import { secondsOf, examSeconds, minutesSaid, isSet as isProblemSet } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
@@ -2339,9 +2339,9 @@ export function start() {
     return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
   }
 
-  // A set of practice problems, as the practice tool sends it: one block of the server's own, called Practice. It has no
-  // goal and no steps, so the page speaks of its problems, and calls it by its subject.
-  const isSet = () => lesson.blocks.length === 1 && lesson.blocks[0].type === 'practice' && lesson.blocks[0].id === 'practice' && lesson.blocks[0].title === 'Practice';
+  // A set of practice problems (time.js) has no goal and no steps, so the page speaks of its problems, and calls it by its
+  // subject.
+  const isSet = () => isProblemSet(lesson);
   const subject = () => (isSet() ? lesson.topic.replace(/^Practice:\s*(?=\S)/i, '') : lesson.topic);
 
   // The opening page: what you will be able to do, what it looks like, and the way there. The goal, its photo, every

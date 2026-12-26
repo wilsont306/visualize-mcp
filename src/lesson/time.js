@@ -105,6 +105,9 @@ export const examSeconds = (questions) => sum(questions, (q) => answered({ ...q,
 const isStep = (b) => b.step !== false;
 const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
 
+// A set of practice problems, as the practice tool sends it: one block of the server's own, called Practice. It has no goal.
+export const isSet = ({ blocks }) => blocks.length === 1 && blocks[0].type === 'practice' && blocks[0].id === 'practice' && blocks[0].title === 'Practice';
+
 // How long a lesson takes, in seconds: { all, steps }, with a time for each block that is a step of its own (a drawing only
 // a question shows has none, and the page has taken those out before). It is one the checks have passed.
 // clips: the research's references, for the length of the moments a footage block shows.
@@ -113,7 +116,8 @@ export function secondsOf(lesson, clips = []) {
   const blocks = lesson.blocks.filter(isStep);
   const steps = blocks.map((b) => step(b, clips));
   const opening = read(lesson.goal, blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
-  const recap = read(lesson.goal, lesson.keyPoints) + EXPLAIN;
+  // At the end of a set nobody has to explain anything: the box for it is there, and most go past it.
+  const recap = read(lesson.goal, lesson.keyPoints) + (isSet(lesson) ? 0 : EXPLAIN);
   return { all: opening + sum(steps, (s) => s) + recap, steps };
 }
 

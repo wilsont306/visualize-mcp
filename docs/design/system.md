@@ -571,7 +571,7 @@ Five kinds. One state set for all of them.
 - The time is reckoned from what a careful student does (`src/lesson/time.js`) and never said closer than it is known:
   2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30 minutes. Too long is better than too short.
 - A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
-  5 min", and "Start" alone.
+  4 min", and "Start" alone. Its time leaves out the explanation at the end, which nobody has to write there.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
 
 ### Settings
