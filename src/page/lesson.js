@@ -26,7 +26,7 @@ import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { formulas } from './formula.js';
+import { formulas, MEASURE } from './formula.js';
 import { sameText, isAccepted, readNumber, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,9 +37,9 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
-// pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
-// text round it.
+// kept on one line where it fits one, and a number on one line with its unit. plain: without its marks, for what holds plain
+// text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the left in any script,
+// and has no say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
@@ -68,10 +68,11 @@ function rich(text) {
 // The parts of a formula (formula.js), a space apart, each a box that a line breaks in only where it is longer than the line
 // (CSS: .formula).
 const boxes = (parts) => parts.flatMap((part, i) => [i > 0 && ' ', el('span', {}, ...(typeof part === 'string' ? held(part, SIGNED) : boxes(part)))]);
-// The bar of "sick | positive" stays with the word before it, so that no line starts with it; and in a formula a sign stays
-// with what comes after it, so that none ends a line.
-const BARRED = /(\S{1,24} \|)(?=\s)/;
-const SIGNED = /(^\S \S{1,24}(?: \|)?(?=\s|$)|\S{1,24} \|(?=\s))/;
+// The bar of "sick | positive" stays with the word before it, so that no line starts with it, and a unit with its number; and
+// in a formula a sign stays with what comes after it, so that none ends a line.
+const TOGETHER = `\\S{1,24} \\|(?=\\s)|${MEASURE}`;
+const BARRED = new RegExp(`(${TOGETHER})`, 'u');
+const SIGNED = new RegExp(`(^\\S (?:${MEASURE}|\\S{1,24}(?: \\|)?(?=\\s|$))|${TOGETHER})`, 'u');
 const held = (text, together = BARRED) =>
   text
     .split(together)

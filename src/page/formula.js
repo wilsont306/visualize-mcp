@@ -24,6 +24,11 @@ const WORDS = new Set('a after an and are as at be because before but by do does
 const isWord = (word) => WORDS.has(word.toLowerCase());
 const NUMBER = /^[-−]?[$€£]?[\d¼-¾⅐-⅞][\d.,/¼-¾⅐-⅞]*%?$/; // it belongs to what it counts: "2 H₂", "130 mL", "3 cos x"
 
+// A number and the sign of its unit, "−40 mV", "10 %", "(4.0 µM/s", "5 m s⁻¹", as a pattern: no line ends between the two. The
+// long names and what a number only counts, "5 minutes" and "3 apples", are words like any others.
+const UNIT = /(?:[kMGTcdmµμnp]?(?:mol|cal|bar|Hz|Pa|eV|Da|Wh|[mgLlsNJWVAΩMBTKC])|°[CF]?|[%‰$€£¥Å]|min|am|h|d|yr|mmHg|atm|dB|bpm|rpm|ppm|px|ft|yd|mi|lb|oz|ha)(?:[²³]|⁻?[¹²³⁴]|\^-?\d)?/.source;
+export const MEASURE = `\\S{0,15}\\p{N} ${UNIT}(?:(?:[/·⋅]| (?=\\S{1,3}(?:⁻|\\^-)))${UNIT})*(?![\\p{L}\\p{N}⁺⁻'’_])`;
+
 const PAIRS = { ')': '(', ']': '[', '}': '{' };
 const LONG = 60; // more in brackets than this is a remark, not a part of a formula
 
@@ -104,8 +109,9 @@ export function formulas(text, { code = false } = {}) {
     // It ends in the same way: with the word after the last sign, or with the name that ends the sentence, or what a number
     // counts there: "= 86 people", and all of "= 3 cos x".
     const counted = NUMBER.test(words[last + 1].core);
-    const to = [last + 4, last + 3].find((b) => name(last + 1, b) && (counted && b === last + 4 ? PLAIN.test(words[b - 1].core) : counted || starts(b))) ?? last + 2;
+    let to = [last + 4, last + 3].find((b) => name(last + 1, b) && (counted && b === last + 4 ? PLAIN.test(words[b - 1].core) : counted || starts(b))) ?? last + 2;
     if (!name(last + 1, to)) continue;
+    while (to < words.length && !words[to - 1].ends && /^\p{L}+(?:⁻[¹²³⁴]|\^-\d)$/u.test(words[to].core)) to += 1; // "= 8.3 J K⁻¹ mol⁻¹"
     parts.push(text.slice(at, words[from].at), split(words.slice(from, to), 0));
     done = to;
     at = words[to - 1].at + words[to - 1].text.length;

@@ -243,7 +243,7 @@ const spillPast = (cell) =>
     let worst = 0;
     const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll') || !n.parentElement.checkVisibility()) continue;
+      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll, .sr-only') || !n.parentElement.checkVisibility()) continue;
       const r = document.createRange();
       r.selectNodeContents(n);
       for (const box of r.getClientRects()) worst = Math.max(worst, box.right - edge);
@@ -470,6 +470,51 @@ test('a formula stands in its line in every text of a step: a question, its answ
     await button('Need a hint?').click();
     await button('Show solution').click();
     assert.deepEqual(await adrift(), [], 'a problem, its reason, hint and solution');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a number and its unit are on one line at every width, in every text of a step; its words are as the lesson has them, and a word that a number counts goes on the next line', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what} an axon rests at −70 mV and gets to −40 mV by 3 pushes or 12 pushes, a bag of 503 g is 10 % off at 20 °C, and a rate is 4.0 µM/s: 2.5 × 4.0 = 10 µM/s or more.`;
+    const UNITS = ['mV', 'g', '%', '°C', 'µM/s'];
+    const [options, why] = [[says('Here'), says('There')], [null, says('No, as')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: says('Read how').slice(0, 76), text: says('At first'), sources: [1] },
+      { type: 'compare', id: 'both', title: 'Both', columns: ['Now', 'Then'], rows: [{ aspect: 'Rest', cells: [says('Now'), says('Then')] }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [{ kind: 'choice', q: says('Look:'), options, answer: 0, why, hint: says('A hint:'), because: says('Because') }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    await jump(frame, 'pick');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Need a hint?', exact: true }).click();
+    let apart = 0; // how often a line ends between a number and what it only counts
+    for (let width = 390; width >= 320; width -= 10) {
+      await setWidth(tab, frame, width);
+      for (const id of ['read', 'both', 'pick']) {
+        await jump(frame, id);
+        const lines = [];
+        for (const part of await now(frame).locator(':is(h2 .words, .body p, td, .opt, .comment p):visible').all()) lines.push(...(await linesOf(part)));
+        const starts = lines.filter((line, k) => k && UNITS.includes(line.split(' ')[0].replace(/[.,:]$/, '')) && /\d$/.test(lines[k - 1]));
+        assert.deepEqual(starts, [], `${id} at ${width}px: ${JSON.stringify(lines)}`);
+        apart += lines.filter((line, k) => k && line.startsWith('pushes') && /\d$/.test(lines[k - 1])).length;
+        assert.equal(await spillPast(now(frame).locator('.cell')), 0, `${id}, inside the card at ${width}px`);
+      }
+    }
+    assert.ok(apart > 0);
+    await jump(frame, 'read');
+    // What is copied is the page's own selection.
+    const copied = await now(frame).locator('.body p').evaluate((p) => {
+      getSelection().selectAllChildren(p);
+      return getSelection().toString();
+    });
+    assert.equal(copied, says('At first'));
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

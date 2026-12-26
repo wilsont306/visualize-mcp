@@ -4,6 +4,7 @@
 // again with other shapes lit (a step, a flashcard) or with some labels swapped for numbers (a label quiz). It is drawn
 // a pixel for a pixel: the labels are the page's small text at every width, and the shapes take the room they leave.
 import { rng, noise1, hashSeed } from './sketch/random.js';
+import { MEASURE } from './formula.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ASIDE = 7; // how wide a label in a side margin may be, in lines of its text
@@ -27,10 +28,11 @@ const svgEl = (tag, attrs = {}) => {
   return n;
 };
 
-// Words into lines no wider than most px (a longer word keeps its own line), and as even as they go: the narrowest lines
-// that are no more of them.
+// Words into lines no wider than most px (a longer word keeps its own line, and a number has its unit with it), and as even
+// as they go: the narrowest lines that are no more of them.
+const WORDS = new RegExp(`${MEASURE}\\S*|\\S+`, 'gu');
 function wrap(text, most, width) {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.match(WORDS) ?? [];
   const into = (px) => {
     const lines = [];
     for (const word of words) {

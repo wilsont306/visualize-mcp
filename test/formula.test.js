@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { formulas } from '../src/page/formula.js';
+import { formulas, MEASURE } from '../src/page/formula.js';
 
 // Each formula in [ ], and each part of one that a line may start at in ( ), if it has parts of its own.
 const inside = (part) => (typeof part === 'string' ? part : `(${part.map(inside).join(' ')})`);
@@ -78,4 +78,16 @@ test('put together again, the parts are the text as it was, in every text of the
   for (const file of readdirSync(dir)) if (file.endsWith('.json')) read(JSON.parse(readFileSync(new URL(file, dir), 'utf8')));
   texts.push('  8 × 3 = 24  ', 'a\n\nb = c + d\n', 'x  = 5', '(((', '))) = (((', '1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 = 45 and so on');
   for (const text of texts) for (const code of [false, true]) assert.equal(formulas(text, { code }).map(whole).join(''), text);
+});
+
+test('a number and the sign of its unit are one piece; what a number only counts, and a unit by its long name, are words', () => {
+  const pieces = (text) => text.match(new RegExp(MEASURE, 'gu')) ?? [];
+  for (const [text, says] of [
+    ['Stimulus 2 brings it to −50 mV and stimulus 3 to −40 mV. A bag holds 503 g, or 48.5 g.', ['−50 mV', '−40 mV', '503 g', '48.5 g']],
+    ['It is 10 % less at 20 °C: 4.0 µM/s, then 5–10 mL/min (at 120/80 mmHg).', ['10 %', '20 °C', '4.0 µM/s', '5–10 mL/min', '120/80 mmHg']],
+    ['It falls at 9.8 m/s² or 9.8 m s⁻², so take 8.3 J K⁻¹ mol⁻¹, 10⁻⁵ M and 500 s^-1.', ['9.8 m/s²', '9.8 m s⁻²', '8.3 J K⁻¹ mol⁻¹', '10⁻⁵ M', '500 s^-1']],
+    ['After 5 minutes 3 apples fell 2 times, 3 Apples in 4 days. The pump puts 3 Na⁺ out and 2 K⁺ in, for 40 ATP.', []],
+    ['A table of 2 columns, 3 gears and 5 Meters.', []],
+  ]) assert.deepEqual(pieces(text), says, text);
+  assert.deepEqual(formulas('With k = 8.3 J K⁻¹ mol⁻¹ here'), ['With ', ['k', '= 8.3 J K⁻¹ mol⁻¹'], ' here'], 'nor does a formula end within a unit');
 });
