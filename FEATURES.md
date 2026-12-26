@@ -58,7 +58,7 @@ Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and 
 
 A question can show a drawing or a photo. A line under a drawing says what to notice in it. A name in the drawing that would give the answer away is a question mark until you have answered. When you put things in order or give the parts of a drawing their names, what is right stays after a miss. The hint is the lesson's own. Where it has none, the page puts the first missed one right for you, unless only two are left.
 
-Tests: `page-tests/host-questions.js`, "a question shows its drawing", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"
+Tests: `page-tests/host-questions.js`, "a question shows its drawing", "what a drawing says to notice in it stands under it at a question", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"
 
 <img src="docs/screenshots/question-picture.webp" width="400" alt="A question about the lit part of a drawing of a lever: the names that would tell are question marks"> <img src="docs/screenshots/order-hint.webp" width="400" alt="Five steps to put in order: three are right and stay, and a hint says which one it has put in its place">
 

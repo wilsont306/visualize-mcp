@@ -117,7 +117,7 @@ test('a drawing that is no step of its own is in no list of steps, and a questio
 });
 
 test('what a drawing says to notice in it stands under it at a question, or comes with the answer where it says that; only the drawing stays in view', async () => {
-  const texts = { seesaw: 'The beam lies loose on the stone.', crane: 'Here the crane fulcrum stands on a mast.' };
+  const texts = { seesaw: 'The beam lies loose on the stone.', crane: 'Here the fulcrum stands on a mast.' };
   const said = (card) => card.locator('.drawing + .caption').allInnerTexts();
   const { tab, frame, card, setContext } = await open({ texts, questions: [LONG, { ...PICK, diagram: 'crane', reveal: { diagram: 'seesaw' } }, { ...NAMES, diagram: 'crane' }] }, { width: 390, height: 640, context: FULL, touch: true });
   assert.deepEqual(await said(card), [texts.seesaw], 'from the start');
@@ -138,7 +138,7 @@ test('what a drawing says to notice in it stands under it at a question, or come
   await press(frame);
   assert.deepEqual(await said(card), [texts.crane, texts.seesaw], 'with the answer, and under the drawing that this shows');
   await press(frame);
-  assert.deepEqual(await said(card), [], 'one of the names to put back');
+  assert.deepEqual(await said(card), [], 'half of one of the names to put back, “crane fulcrum”');
   await beside(card, 'Skip').click();
   assert.deepEqual(await said(card), [texts.seesaw], 'and at the problem to practise that comes next');
   // A drawing that is a step of its own has said it there.

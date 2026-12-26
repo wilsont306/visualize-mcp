@@ -204,11 +204,28 @@ const says = (text, q) => {
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
 
+// The words of a text that tell it from another: of three letters or more, "valves" as "valve", without the smallest of a sentence.
+const SMALL = new Set('the and for are was were has have its that this these those with from into than then when where which who what how not but you your they them there each all does can'.split(' '));
+const telling = (texts) => new Set(texts.flatMap((t) => (typeof t === 'string' && spaced(t).match(/[\p{L}\p{N}]{3,}/gu)) || []).filter((w) => !SMALL.has(w)).map((w) => w.replace(/s$/, '')));
+// Whether a text says a name, whole or by a part of it: "Respiration sets the energy free" says "Cellular respiration". A part is a
+// third or more of the words that are the name's own, and not in the others the student reads or chooses from.
+function tells(text, name, others) {
+  if (holds(text, name)) return true;
+  const [said, known] = [telling([text]), telling(others)];
+  const own = [...telling([name])].filter((w) => !known.has(w));
+  const told = own.filter((w) => said.has(w)).length;
+  return told > 0 && told * 3 >= own.length;
+}
+
 // Whether the text of a question's drawing says what the student is to find out: the right answer, a name that is a "?" or a
-// number until then, or two of the things to put in order. The page shows it with the answer then.
+// number until then, or two of the things to put in order. The page shows it with the answer then. In doubt it does: a text that
+// comes late costs less than one that spoils the question.
 export function textTells(q, { text, labels = [] }) {
-  const open = [...labelsOf(q, labels, true), ...labels.filter((l) => q.targets?.includes(l.on))];
-  return says(text, q) || open.some((l) => holds(text, l.text)) || (q.items ?? []).filter((item) => holds(text, item)).length > 1;
+  const [right, wrong] = answersOf(q);
+  const asked = [...labelsOf(q, labels, true), ...labels.filter((l) => q.targets?.includes(l.on))];
+  const seen = labels.filter((l) => !asked.includes(l)).map((l) => l.text);
+  const told = (names, others = []) => names.filter((name, k) => tells(text, name, [q.q, ...others, ...names.filter((_, j) => j !== k)])).length;
+  return right.some((a) => holds(text, a)) || (Boolean(q.options ?? q.accept) && told([right[0]], wrong) > 0) || told(asked.map((l) => l.text), seen) > 0 || told(q.items ?? []) > 1;
 }
 
 // What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
