@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
+import sharp from 'sharp';
 import { BRIEF_LIMITS, domainOf } from '../../src/research/brief.js';
 import LESSONS from '../lessons/lessons.js';
 import { chromium, serve, SITE } from './serve.mjs';
@@ -202,6 +203,30 @@ const firstScreen = () => {
     const grey = await page.locator('.top, .hero-words, .question, .subjects').evaluateAll((parts) => parts.flatMap((part) => [part, ...part.querySelectorAll('*')])
       .filter((el) => el.checkVisibility() && [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()) && !['rgb(29, 36, 51)', 'rgb(255, 255, 255)'].includes(getComputedStyle(el).color)).map((el) => el.textContent.trim()));
     assert.deepEqual(grey, []);
+  });
+
+  // Of each window two pictures, with the drawings at the sides and without them: where the two differ there is some of a drawing.
+  check('each subject has its drawings at the sides or under the subjects, and none of them comes near a word or a button', { reducedMotion: 'reduce' }, async (page) => {
+    await page.evaluate(() => { const bare = new CSSStyleSheet(); bare.replaceSync('.bare .hero-first::before { visibility: hidden; } * { transition: none !important; }'); document.adoptedStyleSheets = [bare]; });
+    const found = [], look = async (high) => sharp(await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, width: page.viewportSize().width, height: high } })).removeAlpha().raw().toBuffer();
+    for (const [width, height] of [[2560, 1300], [1866, 860], [1440, 640], [1286, 800], [1241, 1000], [1240, 800], [1200, 1800], [1024, 768], [760, 700], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      for (const { subject } of SUBJECTS) {
+        await page.locator(`.subjects [data-subject=${subject}]`).dispatchEvent('click'); await page.waitForLoadState('networkidle');
+        const { high, words, end, where, files } = await page.evaluate(() => {
+          for (const one of document.getAnimations()) one.finish();
+          const near = (el, by) => { const words = document.createRange(); words.selectNodeContents(el); const { left, top, right, bottom } = (el.matches('a, button, div') ? el : words).getBoundingClientRect(); return [el.textContent.trim().replace(/\s+/g, ' '), Math.max(0, Math.floor(left - by)), Math.floor(top + scrollY - by), Math.min(innerWidth, Math.ceil(right + by)), Math.ceil(bottom + scrollY + by)]; };
+          const words = [...document.querySelectorAll('h1 .line, .ways-in > *, .question, .subjects button, #what h2')].filter((el) => el.checkVisibility()).map((el) => near(el, 6)); const first = document.querySelector('.hero-first'); return { words, high: Math.max(...words.map((one) => one[4])), end: Math.floor(first.getBoundingClientRect().bottom + scrollY), where: getComputedStyle(first).getPropertyValue('--where').trim(), files: getComputedStyle(first, '::before').backgroundImage.match(/\w+-\w+(?=\.svg)/g) };
+        });
+        const drawn = await look(high); await page.evaluate(() => document.body.classList.add('bare')); const plain = await look(high); await page.evaluate(() => document.body.classList.remove('bare'));
+        const differs = (x, y) => { const at = (y * width + x) * 3; return Math.abs(drawn[at] - plain[at]) + Math.abs(drawn[at + 1] - plain[at + 1]) + Math.abs(drawn[at + 2] - plain[at + 2]) > 12; };
+        assert.deepEqual(files, (where === 'sides' ? ['left', 'right'] : ['foot']).map((part) => `${subject}-${part}`), `${width}x${height}`);
+        const half = [0, 0]; for (let y = 0; y < high; y += 2) for (let x = 0; x < width; x += 2) half[+(x * 2 > width)] += differs(x, y); if (Math.min(...half) < 100) found.push(`${width}x${height}, ${subject}: hardly a drawing (${half.join(' at the left, ')} at the right)`);
+        if (where === 'foot' && width > 700) { let on = 0; for (let y = 0; y < end; y++) for (let x = 0; x < width; x++) on += differs(x, y); if (on) found.push(`${width}x${height}, ${subject}: ${on} dots of the strip at the foot of the first screen`); }
+        for (const [says, left, top, right, bottom] of words) { let on = 0; for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) on += differs(x, y); if (on) found.push(`${width}x${height}, ${subject}: ${on} dots of a drawing at “${says}”`); }
+      }
+    }
+    assert.deepEqual(found, []);
   });
 
   check('with larger letters nothing of the first screen runs out of the window', {}, async (page) => {
