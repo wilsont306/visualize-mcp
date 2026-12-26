@@ -645,7 +645,7 @@ export function start() {
       tell(kindOf, head, ...rest) {
         const kind = { answer: 'right', solution: 'hint' }[kindOf] ?? kindOf;
         // A hint is for the next try: once the answer is there, right or shown, there is none.
-        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
+        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of c.hints()) hint.remove();
         const mark = kind === 'hint' ? icon('hint') : kind === 'note' ? null : disc(kind);
         const comment = el('div', { className: `comment ${kind}` }, el('p', { className: 'band-h' }, mark, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         if (!['right', 'wrong', 'unsure'].includes(kindOf)) band.append(comment);
@@ -679,10 +679,11 @@ export function start() {
       leaving: false,
       unsaid: null, // the last comment that came while the student was elsewhere
       beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
+      hints: () => [...band.querySelectorAll(':scope > .hint')],
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
       clear({ keepHint = false } = {}) {
-        band.replaceChildren(...(keepHint ? band.querySelectorAll(':scope > .hint') : []));
+        band.replaceChildren(...(keepHint ? c.hints() : []));
         band.hidden = !band.childElementCount;
         verdict = null;
       },
@@ -1749,7 +1750,8 @@ export function start() {
       c.clear({ keepHint: true });
       pose();
       v.focus({ preventScroll: true });
-      inView(() => showWithActs(v.node));
+      // The hint that was asked for is for this try: with the question where both fit, else before it.
+      inView(() => [v.node, ...c.hints()].forEach(showWithActs));
     }
     function finish(state) {
       over = true;

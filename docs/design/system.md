@@ -500,7 +500,7 @@ Five kinds. One state set for all of them.
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
-  it is for the next try.
+  it is for the next try, and is in view then: with the question where both fit, else before it.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
 - A review card's first line says what happened last time, on every round (its words: The review card); gone over once more,
   it is what they did in the review, and the case is no longer called new. A step with one question is named without a number.
