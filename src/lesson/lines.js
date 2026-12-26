@@ -1,7 +1,8 @@
 // Code with lines of its own in a question, its options or what is said of the answer. Every other line break of a lesson
 // becomes a space, but a program on one line can't be read, and Python means something else there. So code keeps its lines,
 // between two rows of three backticks: the page shows what stands there as code (lesson.js). Claude may write those rows,
-// or only the lines: they are known by what they say.
+// or one pair of single backticks round all of it, wherever in the text it starts and ends, or only the lines: then they are
+// known by what they say.
 
 // The rows, with what stands between them. A name after the first ("```python") is left out.
 const FENCE = /```[\w+#-]*[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```(?!`)[^\S\n]*/;
@@ -66,6 +67,42 @@ function codeIn(lines) {
   }
   return pieces;
 }
+// The pieces of code over several lines between one pair of backticks, "What does `x = 1\nprint(x)` print?", as [from, to, code]
+// of each in the text. A pair on one line is a word of its sentence, and stays one.
+const LANGUAGE = /^[^\S\n]*(?:python3?|py|javascript|js|typescript|ts|java|kotlin|ruby|php|sql|html|css|json|bash|cpp|c\+\+|csharp|c#)[^\S\n]*\n(?=[^\S\n]*\S)/i;
+const OR_A_WORD = /^[^\S\n]*(?:c|r|go|rust|swift|sh|shell|console)[^\S\n]*\n/i; // one of these only over code: `c\nb\na` may be what is printed
+const MOST = 60; // backticks in a text, or rows of them: no question has so many
+const filled = (code) => code.split('\n').filter((l) => l.trim());
+const isCode = (lines) => {
+  const [known] = codeIn(lines);
+  return known?.[0] === 0 && known[1] === lines.length;
+};
+const balanced = (code) => ['()', '[]', '{}'].every(([open, shut]) => code.split(open).length === code.split(shut).length);
+function pairs(text) {
+  const runs = [...text.matchAll(/`+/g)];
+  const found = [];
+  if (runs.length > MOST) return found;
+  for (let i = 0; i < runs.length; i++) {
+    const { 0: ticks, index: at } = runs[i];
+    const from = at + ticks.length;
+    const ends = runs.flatMap((run, k) => (k > i && run[0] === ticks ? [k] : []));
+    if (!ends.length) continue;
+    let end = ends[0];
+    const between = () => text.slice(from, runs[end].index);
+    if (filled(between()).length > 1) {
+      // Code can have backticks of its own, as JavaScript has round `Hi ${name}`: it goes on until its brackets are closed.
+      if (!balanced(between())) end = ends.find((k) => balanced(text.slice(from, runs[k].index))) ?? end;
+      // Its first line is set in as far as the backtick is that it starts after.
+      const margin = text.slice(text.lastIndexOf('\n', at) + 1, at);
+      let code = `${margin.trim() ? '' : margin}${between()}`.replace(LANGUAGE, '');
+      if (OR_A_WORD.test(code) && isCode(filled(code.replace(OR_A_WORD, '')))) code = code.replace(OR_A_WORD, '');
+      // Where a backtick is left over in the text, what stands between two of them may be the words of a sentence.
+      if (runs.length % 2 === 0 || isCode(filled(code))) found.push([at, runs[end].index + ticks.length, code]);
+    }
+    i = end;
+  }
+  return found;
+}
 // Code without the empty lines round it, the spaces at the ends of its lines, and those all of them start with.
 function trimmed(lines) {
   const all = lines.map((l) => l.trimEnd());
@@ -88,13 +125,23 @@ export function keepCode(text) {
   if (!text.includes('\n') || text.length > LONGEST) return flat(text);
   const out = [];
   let found = false;
+  const isWords = (k) => out.length + k >= 0 && !out.at(k).startsWith('```');
   const add = (code) => {
-    if (code) out.push(fence(code));
-    found ||= Boolean(code);
+    if (!code) return;
+    if (isWords(-1)) out.push(...[out.pop().replace(/\s*\($/, '')].filter(Boolean));
+    out.push(fence(code));
+    found = true;
   };
-  const say = (words) => words.trim() && out.push(flat(words).trim());
-  text.split(FENCE).forEach((part, i) => {
-    if (i % 2) return add(trimmed(part.split('\n')));
+  const say = (words) => {
+    let said = flat(words).trim();
+    // What ends the sentence that the code stands in goes with its words: "What does this print:" and "?", or nowhere.
+    const [ends] = (out.length && !isWords(-1) && said.match(/^[.,;:!?)]+(?=\s|$)/)) || [''];
+    said = said.slice(ends.length).trim();
+    if (/[!?]/.test(ends) && isWords(-2) && !/[.!?]$/.test(out.at(-2))) out[out.length - 2] = `${out.at(-2).replace(/[\s:,]+$/, '')}${ends.match(/[!?]/)[0]}`;
+    if (said) out.push(said);
+  };
+  // Lines with no backticks round them.
+  const read = (part) => {
     const lines = part.split('\n');
     let from = 0;
     for (const [first, after] of codeIn(lines)) {
@@ -103,6 +150,16 @@ export function keepCode(text) {
       from = after;
     }
     say(lines.slice(from).join('\n'));
+  };
+  text.split(FENCE).forEach((part, i) => {
+    if (i % 2) return add(trimmed(part.split('\n')));
+    let from = 0;
+    for (const [start, end, code] of pairs(part)) {
+      read(part.slice(from, start));
+      add(trimmed(code.split('\n')));
+      from = end;
+    }
+    read(part.slice(from));
   });
   return found ? out.join('\n') : flat(text);
 }
@@ -111,3 +168,8 @@ export function keepCode(text) {
 export const onOneLine = (text) => (text.includes('```\n') ? flat(pieces(text).map((p) => p.words ?? p.code).join(' ')) : text);
 // ...and its words alone.
 export const wordsOnly = (text) => (text.includes('```\n') ? pieces(text).flatMap((p) => p.words ?? []).join(' ') : text);
+
+// Whether a text speaks of a line by its number, "line 3" or "lines 3 and 4", so that whoever reads it needs numbers to
+// look at. In the other languages a lesson is often in, too.
+const BY_NUMBER = /(?<!\p{L})(?:lines?|zeilen?|lignes?|l[ií]neas?|linhas?|righ?[ae]|regels?) \d|第\s*\d+\s*行/iu;
+export const namesLine = (text) => BY_NUMBER.test(text);
