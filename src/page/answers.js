@@ -456,6 +456,11 @@ export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = 
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
+// Whether all that is wrong with it is its unit, "20 metres" for cubic ones. (The k of "5k" is part of the number.)
+export function hasOtherUnit(text) {
+  const thing = String(text).trim().match(/^[-−–+]? ?\d[\d.,]* ?(\D.*)$/)?.[1] ?? '';
+  return holdsOne(text) && !MULTIPLE.test(thing) && unitOf(thing) !== null;
+}
 
 // The units the page knows, by name and by sign, each by the one sign it is compared by: "cubic metres", "m^3" and "m³" are
 // one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)

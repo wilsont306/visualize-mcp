@@ -27,7 +27,7 @@ import { typedRow } from './typed.js';
 import { scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { rng, hashSeed } from './sketch/random.js';
-import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, readNumber, isNear, isRightNumber, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1582,7 +1582,7 @@ export function start() {
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';
         if (/^\s*-?\d+ ?\/ ?\d+\s*$/.test(field.value) && !Number.isInteger(field.value.split('/').reduce((a, b) => a / b))) return 'Type it as a decimal';
-        return holdsOne(field.value) ? 'Type just the number' : 'Type just one number';
+        return hasOtherUnit(field.value) ? 'Type just the number' : 'Type one number, like 2.5';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       // What the box asks for while it holds something it can't take. Left empty it asks for nothing.

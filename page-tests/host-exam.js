@@ -309,7 +309,7 @@ test('a box for a number holds back Next while what is in it is not one number, 
     await toStep(frame, 2);
     const box = now(frame).locator('.answer');
     await box.fill('3 x 6');
-    assert.equal(await aside(frame), 'Type just one number');
+    assert.equal(await aside(frame), 'Type one number, like 2.5');
     await held(frame);
     assert.equal(await at(frame), 'step-question-2');
     await box.press('Enter');
@@ -506,7 +506,7 @@ test('all of a test on one page: a number that can’t be read says so, the keyb
     const card = (k) => frame.locator(`#step-question-${k}`);
     await give(card(1), QUESTIONS[0], false);
     await card(2).locator('.answer').fill('2 or 3');
-    assert.equal(await card(2).locator('.why-off').innerText(), 'Type just one number');
+    assert.equal(await card(2).locator('.why-off').innerText(), 'Type one number, like 2.5');
     assert.equal(await card(3).locator('.acts').isVisible(), false);
     await card(2).locator('.answer').fill('18');
     assert.equal(await card(2).locator('.acts').isVisible(), false);

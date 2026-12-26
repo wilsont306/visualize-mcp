@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, sameText, straighten, samePrediction } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -103,6 +103,10 @@ test('where the answer is a number of millions, one in thousands or billions is 
     assert.deepEqual(['3', '3 million', '1,200', '1 and a half', '2 hundred million'].map((t) => readNumber(t, q)), [3, 3, 1200, 1.5, 200], JSON.stringify(q));
   }
   for (const unit of ['$M', 'M$', '€ bn', '€k']) assert.ok(Number.isNaN(readNumber('3 million', { unit })), unit);
+});
+
+test('a number is asked for without its unit only where the unit is all that is wrong with it', () => {
+  assert.deepEqual(['20 metres', '20 m²', '-3 km/h', '20k', '20 halves', '3 or 4 m', 'twenty', '20'].map(hasOtherUnit), [true, true, true, false, false, false, false, false]);
 });
 
 test('a number in brackets, zero in letters, and a power of ten in brackets', () => {
