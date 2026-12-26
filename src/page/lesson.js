@@ -1061,7 +1061,7 @@ export function start() {
       const { count: times, target } = b.tries ?? {};
       const worked = c.step.tries?.rounds.at(-1);
       const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
-      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: !trial ? STEP_ASKS.steps : worked < target ? TRIES_ASKS.short : TRIES_ASKS.steps };
       return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     if (model) c.leave = model.stop;

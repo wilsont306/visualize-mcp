@@ -18,14 +18,15 @@ const WALK = 'Can you walk me through it?';
 // comparison again: a new one.
 const FIVE = ['Explain it like I’m 5', 'with a new comparison, not one from the lesson.'];
 
-// A step with nothing to answer, by kind of block; and the opening card.
+// A step with nothing to answer, by kind of block; and the opening card. Each fits whatever a block of its kind is about: a
+// comparison may be of two tools or of the two halves of one process, and steps may be to do or to follow.
 export const STEP_ASKS = {
   note: [FIVE, 'Can you give me an example?', 'Why does this matter?'],
   diagram: ['What should I notice here?', FIVE, 'Why does this matter?'],
-  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
-  cycle: [FIVE, 'Why does it happen in this order?', 'Can you give me an example?'],
-  compare: ['Can you explain the difference?', FIVE, 'When would I use each one?', 'Can you give me an example of each?'],
-  rig: ['What should I watch for here?', FIVE, 'Can you describe the move in words?', 'What is the most common mistake here?'],
+  steps: [FIVE, 'What is the most common mistake here?', 'Why is it in this order?'],
+  cycle: [FIVE, 'Why does it happen in this order?', 'What happens if one stage is missing?'],
+  compare: ['Can you explain the difference?', FIVE, 'What do they have in common?', 'How can I remember which is which?'],
+  rig: ['What should I watch for here?', FIVE, 'Can you describe it in words?', 'Why does it move like this?'],
   footage: ['What should I look for here?', 'What is the most common mistake here?', 'How can I practise this safely?'],
   algorithm: ['What should I watch for here?', FIVE, 'Where is this used?'],
   intro: ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?'],
@@ -35,7 +36,8 @@ export const MOVE_ASKS = ['Why does it make this move?', FIVE, 'What should I wa
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
 // The opening card of a set of practice problems (a lesson that is only practice, as the practice tool sends).
 export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?'];
-// How-to steps at Try it: before a count, and once the count fell short of its target or met it.
+// How-to steps that end with Try it: on the way there, and at it, before a count and once the count fell short of its
+// target or met it.
 export const TRIES_ASKS = {
   open: ['How do I know I did it right?', 'What is the most common mistake here?'],
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],

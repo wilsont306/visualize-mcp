@@ -206,6 +206,17 @@ test('every list the page makes is one to four whole questions, each said once',
   assert.ok(recapAsks(true).includes('Can you go over what I got wrong?') && !recapAsks(false).includes('Can you go over what I got wrong?'));
 });
 
+// A comparison may be of the two halves of a process, a cycle has no examples, steps may follow a run, and a model may
+// be of a motor. Only steps to do, which end with Try it, can be done right.
+test('the page’s questions fit whatever a block of the kind is about', () => {
+  const asked = (list) => list.map((q) => (Array.isArray(q) ? q[0] : q)).join(' ');
+  assert.doesNotMatch(asked(STEP_ASKS.compare), /\buse\b|example of each/);
+  assert.doesNotMatch(asked(STEP_ASKS.cycle), /example/);
+  assert.doesNotMatch(asked(STEP_ASKS.steps), /did it right/);
+  assert.match(asked(TRIES_ASKS.steps), /did it right/);
+  assert.doesNotMatch(asked(STEP_ASKS.rig), /mistake|the move/);
+});
+
 test('the list under Ask: the step’s first question, then the lesson’s own, then the step’s others, four at most', () => {
   const own = ['Why is the sky blue?', 'Why is it red at dusk?'];
   assert.deepEqual(askList(['A?', 'B?', 'C?'], own), [['A?', ''], [own[0], ''], [own[1], ''], ['B?', '']]);

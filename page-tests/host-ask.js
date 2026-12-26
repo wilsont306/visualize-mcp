@@ -282,7 +282,7 @@ test('the list follows what the student has done: the how-to step in play and th
     await opened(py.frame);
     await press(py.frame);
     await toStep(py.frame, blocks.indexOf(loop) + 1);
-    assert.deepEqual(await ask(py.frame), [FIVE, ...loop.ask, 'Why does it happen in this order?', 'Can you give me an example?']);
+    assert.deepEqual(await ask(py.frame), [FIVE, ...loop.ask, 'Why does it happen in this order?', 'What happens if one stage is missing?']);
     assert.equal(await tap(py.frame, py.seen, 'Why does it happen in this order?'), `${where(loop)} Why does it happen in this order?`);
     await now(py.frame).locator('.stage-card').nth(1).click();
     await ask(py.frame);
