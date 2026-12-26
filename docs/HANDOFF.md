@@ -1,6 +1,6 @@
 # Handoff
 
-For whoever takes this work over. As of 25 December 2026.
+For whoever takes this work over. As of 26 December 2026.
 
 **learn** (npm `visualize-mcp`, MIT) is an MCP server that gives lessons in an AI chat. [`README.md`](../README.md) says what it does, how to add it and what it keeps. [`FEATURES.md`](../FEATURES.md) goes through the lesson page, feature by feature. This file says what is live, how the parts hang together, how to test and release them, what was never tried and what is open.
 
@@ -11,7 +11,7 @@ For whoever takes this work over. As of 25 December 2026.
 | npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
 | Hosted server | 0.5.0, since 20 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
-| Website | the home page with five subjects, since 25 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
+| Website | the home page with five subjects, as it is since 26 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
 `main` holds 0.5.0, with an older website than the live one.
 
@@ -74,7 +74,7 @@ node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 36 files and takes three quarters of an hour, two at a time. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 37 files and takes three quarters of an hour, two at a time. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
