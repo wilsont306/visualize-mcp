@@ -2,7 +2,7 @@
 // lesson takes one by its name ({ type: 'scene', picture: 'heart' }), and teach puts the picture itself in its place, with
 // the sources it was checked against. The model never writes the drawing: it reads what the picture asks and shows.
 
-import { inWords } from '../scene/sentence.js';
+import { asSentence } from '../scene/sentence.js';
 
 // What a topic is about when a picture may fit it: how a word in it begins, or a whole word where a space follows, or a few
 // words in a row. Rather a picture too many than one missed: the model reads what each shows, and leaves out what doesn't fit.
@@ -37,7 +37,7 @@ function steps(a, b) {
 /** A picture's text as the student reads it after the answer: each part, {plug} in it, by its name. */
 function reader({ parts }) {
   const names = new Map(parts.map((p) => [p.id, p.name]));
-  return (text) => inWords(text, names);
+  return (text) => asSentence(text, names);
 }
 
 /** What the tools do with pictures, { heart: the picture, … }. */

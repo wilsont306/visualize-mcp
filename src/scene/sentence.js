@@ -5,7 +5,7 @@ const HAS_ITS = /(?:^|\s)(?:the|an?|its|each|every)\s+(?:\p{L}+\s+)?$/iu; // "th
 const OPENS = /(?:^|[.!?…]["”’')]*\s+)["“‘'(]*$/;
 
 /** A text with the name of each part in it. names: what each id stands for, a Map. */
-export const inWords = (text, names) =>
+export const asSentence = (text, names) =>
   text.replace(/\{([^}]*)\}/g, (_, id, at) => {
     const before = text.slice(0, at);
     const name = names.get(id).replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase());

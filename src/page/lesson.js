@@ -23,7 +23,7 @@ import { counter } from './presses.js';
 import { typedRow } from './typed.js';
 import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
-import { inWords } from '../scene/sentence.js';
+import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
@@ -1804,7 +1804,7 @@ export function start() {
   function asQuestion(b) {
     const { guess, parts } = b.picture;
     const names = new Map(parts.map((p) => [p.id, p.name]));
-    const named = (text) => inWords(text, names);
+    const named = (text) => asSentence(text, names);
     return { ...b, type: 'quiz', questions: [{ kind: 'scene', q: named(guess.q), options: guess.options.map(named), answer: guess.answer, because: named(guess.because), picture: b.picture }] };
   }
   // How the page looks now, for a picture: its mode, how much larger than usual its text is, and its font.

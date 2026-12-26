@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { useHost, load, openHost, results, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
 import { letters } from '../src/scene/names.js';
+import { asSentence } from '../src/scene/sentence.js';
 import { LOOKS } from '../src/scene/look.js';
 
 useHost(['quicksort']);
@@ -98,8 +99,9 @@ async function at(frame, stage) {
   return look(frame);
 }
 
-// What a picture's texts and names are on the card, before the answer (lettered) and after it (named), and in the chat
-// (plain); and which parts are there at a stage, by letter, by name and as the list under a narrow picture has them.
+// What a picture's texts and names are on the card, before the answer (lettered) and after it (named; bare without the
+// letters), and in the chat and the lists, as a sentence has them (plain); and which parts are there at a stage, by
+// letter, by name and as the list under a narrow picture has them.
 function wordsOf(name) {
   const picture = PICTURES[name];
   const m = model(picture);
@@ -110,7 +112,8 @@ function wordsOf(name) {
   return {
     lettered: (text) => put(text, (letter) => `(${letter})`),
     named: (text) => put(text, (letter, part) => `(${letter}) ${part}`),
-    plain: (text) => put(text, (_, part) => part),
+    bare: (text) => put(text, (_, part) => part),
+    plain: (text) => asSentence(text, names),
     letters: (stage) => there(stage).map(([, letter]) => letter).sort().join(''),
     names: (stage) => there(stage).map(([id]) => names.get(id)).sort(),
     list: (stage) => there(stage).map(([id, letter]) => `(${letter}) ${names.get(id)}`),
@@ -200,7 +203,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     const state = await at(frame, stage);
     is(state, { question: words.named(guess.q), answers: given, caption: pressable, ...parts(stage), side: '3D', told: [then, more].filter(Boolean).join(' '), said: [], buttons: [stages[stage].do], off: '' }, `step ${stage}, before the proof`);
     assert.deepEqual(await marks(frame), before, 'nothing on the page is marked yet');
-    assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
+    assert.ok(!(await now(frame).textContent()).includes(words.bare(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
     await new Promise((done) => setTimeout(done, 450)); // a press of its own, not the second of two
@@ -481,10 +484,10 @@ test('a screen reader hears the question with the names of the parts, then what 
   await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
     await at(frame, 0);
     const { guess, caption, simplified, stages } = PICTURES.lock;
-    const { plain } = wordsOf('lock');
+    const { bare } = wordsOf('lock');
     const answers = now(frame).getByRole('radiogroup', { name: guess.q, exact: true });
     assert.equal(await answers.evaluate((group) => document.getElementById(group.getAttribute('aria-describedby')).textContent), caption, 'the caption is read with the answers');
-    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: plain(option), exact: true }).count(), 1, `an answer is read as “${plain(option)}”`);
+    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: bare(option), exact: true }).count(), 1, `an answer is read as “${bare(option)}”`);
     const read = await now(frame).locator('.body').ariaSnapshot();
     assert.doesNotMatch(read, /img|text: [A-F]\b|Textbook|3D/, 'the drawing and its letters are not read, and nothing says yet that it can be seen in 3D');
 
@@ -501,7 +504,7 @@ test('a screen reader hears the question with the names of the parts, then what 
     await press(frame);
     await at(frame, 2);
     const heard = (await frame.evaluate(() => window.__heard)).join(' ');
-    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${plain(guess.because)}`, stages[1].then, stages[1].say];
+    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${bare(guess.because)}`, stages[1].then, stages[1].say];
     let from = 0;
     for (const words of order) {
       const place = heard.indexOf(words, from);
@@ -2079,7 +2082,7 @@ test('a picture is built while the student is on a card before it, so that the p
   });
 });
 
-test('what the student asks about a picture has the parts by name', { timeout: 60000 }, async () => {
+test('what the student asks about a picture, and what the recap says of their answer, have the parts by name, as a sentence does', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ frame, seen }) => {
     const { guess } = PICTURES.lock;
     const { plain } = wordsOf('lock');
@@ -2094,6 +2097,9 @@ test('what the student asks about a picture has the parts by name', { timeout: 6
     const [message] = await until(() => seen.messages, (all) => all.length === 1, 'the question to reach the chat');
     for (const words of [guess.q, guess.options[1]]) assert.ok(message.includes(plain(words)), `“${plain(words)}” is in what is asked: ${message}`);
     assert.doesNotMatch(message, /[{}]|\([A-F]\)/);
+    assert.equal(plain(guess.options[1]), 'The plug turns, but with force');
+    await goTo(frame, 'recap');
+    assert.match(await now(frame).innerText(), /You said “The plug turns, but with force”\./);
   });
 });
 

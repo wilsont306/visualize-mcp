@@ -3,7 +3,7 @@
 // it is answered; what was right in an order or a drawing stays, and help says one thing more at a time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, show, now, press, primary, label, until, results, claude, picture, snap, saveSheet, goTo, at, steady, SHOTS, shoot } from './harness.js';
+import { useHost, openHost, show, now, press, primary, label, checkAs, until, results, claude, picture, snap, saveSheet, goTo, at, steady, SHOTS, shoot } from './harness.js';
 
 useHost();
 
@@ -369,6 +369,33 @@ test('the review asks an order and a drawing’s parts on their new case, and sh
   await beside(card, 'Skip').click();
   assert.match(await card.innerText(), /And on a crane\?/);
   assert.deepEqual(await names(card), { beam: 'crane beam', pivot: 'crane fulcrum', load: '1', push: '2' });
+});
+
+// The tools tell the model both of these (lesson/schema.js): what a new case needs, and how near a number must come.
+test('a new case takes nothing over from the first, and a number is a listed mistake as near to it as tolerance says', async () => {
+  const again = { q: 'A crane lifts a crate. What is the crate?', options: ['The load', 'The push'], answer: 0, why: [null, 'The push is what the crane does.'] };
+  const { frame, card } = await open({ questions: [{ ...PICK, hint: 'It stays where it is.', again }] });
+  await beside(card, 'Skip').click();
+  await beside(card, 'Skip').click();
+  await until(() => card.innerText(), (t) => /Review 1 of 2/.test(t), 'the review');
+  assert.match(await card.innerText(), /A crane lifts a crate/);
+  assert.equal(await card.locator('.look, .doodle').count(), 0, 'no drawing beside the new case');
+  await card.locator('.opt', { hasText: 'The push' }).click();
+  await checkAs(frame, 'Think so');
+  await until(() => comments(card), (all) => all.length > 0, 'what the page says of it');
+  assert.equal(await card.locator('.look, .doodle').count(), 0, 'nor after the answer');
+  assert.doesNotMatch(await card.innerText(), /It stays where it is|turns round its fulcrum/, 'nor the first one’s hint or reason');
+
+  const problem = { ...NUMBER, tolerance: 0.5, wrong: [{ answer: 6, why: 'You doubled it.' }] };
+  for (const [typed, listed] of [['6.5', true], ['6.6', false]]) {
+    const { tab, frame, card } = await open({ problems: [problem] }, { step: 'sums' });
+    await card.locator('.answer').fill(typed);
+    await press(frame);
+    const [said] = await until(() => comments(card), (all) => all.length > 0, 'what the page says of it');
+    assert.match(said, /^Not quite/);
+    assert.equal(said.includes('You doubled it.'), listed, typed);
+    await tab.close();
+  }
 });
 
 test('practice: a count with its noun is the count, a picked answer says why, and the problems before are there to look up', async () => {

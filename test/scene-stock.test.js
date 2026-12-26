@@ -12,7 +12,7 @@ import { checkScene } from '../src/scene/check.js';
 import { draw, print } from '../src/scene/draw.js';
 import { model, present } from '../src/scene/model.js';
 import { cross, layout } from '../src/scene/names.js';
-import { inWords } from '../src/scene/sentence.js';
+import { asSentence } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
 
 const PICTURES = await readPictures();
@@ -165,7 +165,7 @@ test('a picture’s words name its parts as a sentence does, wherever they stand
     ['The third {pin} still stands, a stiff {pin}, on its {pin}.', 'The third upper pin still stands, a stiff upper pin, on its upper pin.'],
     ['On this page {a} is flat', 'On this page the tricuspid valve is flat'],
     ['Copy {dna}', 'Copy the DNA'],
-  ]) assert.equal(inWords(text, names), said);
+  ]) assert.equal(asSentence(text, names), said);
   // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
   const { explained } = pictureStock(PICTURES);
   for (const [name, { parts, guess }] of Object.entries(PICTURES)) {
