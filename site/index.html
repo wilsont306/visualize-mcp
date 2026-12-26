@@ -25,8 +25,10 @@
 <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hero/hero.css">
+<link rel="stylesheet" href="sides/sides.css">
 <script src="main.js" defer></script>
 <script src="hero/hero.js" type="module"></script>
+<script src="sides/sides.js" type="module"></script>
 <script src="lessons/show.js" type="module"></script>
 </head>
 <body>
@@ -141,30 +143,125 @@
     </div>
   </section>
 
-  <!-- A lesson as learn makes it, on the same paper as the picture above. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
-  <section class="wrap taken" id="what" aria-labelledby="what-t">
-    <h2 id="what-t">Ask, and this is <span class="marked arrives">what you get</span></h2>
-    <p class="lead">This is a real lesson, made by learn.</p>
+  <!-- Pages every student knows, and beside each the same thing to move with one's own hand (sides/). The words of the lessons are in lessons/*-words.js. -->
+  <div class="sides" id="what">
+  <section class="spread" aria-labelledby="way-t">
+    <div class="page">
+      <div class="column">
+        <h3>The Endomembrane System and Proteins</h3>
+        <div class="passage" tabindex="0" aria-label="From a biology book">
+          <p><span data-stop="0">Ribosomes transfer their newly synthesized proteins into the RER’s lumen where they undergo structural modifications, such as folding or acquiring side chains.</span> […] <span data-stop="1">If the phospholipids or modified proteins are not destined to stay in the RER, they will reach their destinations via transport vesicles that bud from the RER’s membrane.</span> […]</p>
+          <p><span data-stop="2">The transport vesicles that formed from the ER travel to the <em>cis</em> face, fuse with it, and empty their contents into the Golgi apparatus’ lumen. As the proteins and lipids travel through the Golgi, they undergo further modifications that allow them to be sorted.</span> […]</p>
+          <p><span data-stop="3">Finally, the modified and tagged proteins are packaged into secretory vesicles that bud from the Golgi’s <em>trans</em> face.</span> <span data-stop="4">While some of these vesicles deposit their contents into other cell parts where they will be used, other secretory vesicles fuse with the plasma membrane and release their contents outside the cell.</span></p>
+        </div>
+        <p class="from"><a href="https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins" target="_blank" rel="noopener">OpenStax, Biology 2e, 4.4</a>, CC BY-NC-SA 4.0</p>
+      </div>
+    </div>
+    <div class="side">
+      <h2 id="way-t">How does a protein get out of a cell?</h2>
+      <p class="out">The first ones are packed and ready after about an hour. <button class="num" type="button" aria-expanded="false" aria-label="Source 7">7</button><span class="leaf"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2107311/" target="_blank" rel="noopener">Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part II</a><span>The first marks in full vesicles, 57 minutes after the marking.</span></span></p>
+      <div class="drawing">
+        <svg viewBox="0 0 1120 560" aria-hidden="true"></svg>
+        <input type="range" min="0" max="100" value="0" aria-label="Pull the protein along its way out">
+      </div>
+      <ol class="stops">
+        <li><button type="button"><b>Rough ER</b> building and folding</button></li>
+        <li><button type="button"><b>Small vesicle</b> riding to the Golgi</button></li>
+        <li><button type="button"><b>Golgi</b> sorting and packing</button></li>
+        <li><button type="button"><b>Full vesicle</b> waiting for a signal</button></li>
+        <li><button type="button"><b>Membrane</b> the exit</button></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="test" aria-labelledby="test-t">
+    <div class="leaflet">
+      <div class="front">
+        <div class="test-head"><h2 id="test-t">Physics test</h2><span class="points"><b class="mark"></b>/1</span></div>
+        <p>A copper wire runs between the two poles of a strong magnet. You connect its ends to a battery, so a current runs through it.</p>
+        <svg class="printed" viewBox="-190 -268 480 376" role="img" aria-label="A copper wire hangs from a battery, between the poles of a magnet"></svg>
+        <p class="asks">What does the wire do?</p>
+        <ul class="answers">
+          <li><button type="button" aria-pressed="false"><i aria-hidden="true"></i><span>It is pulled over to the nearer pole</span><svg class="pen" viewBox="0 0 70 60" aria-hidden="true"><path pathLength="1" d=""/></svg></button></li>
+          <li><button type="button" aria-pressed="false"><i aria-hidden="true"></i><span>It is pushed out sideways, toward neither pole</span><svg class="pen" viewBox="0 0 70 60" aria-hidden="true"><path pathLength="1" d=""/></svg></button></li>
+          <li><button type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Nothing, because copper is not magnetic</span><svg class="pen" viewBox="0 0 70 60" aria-hidden="true"><path pathLength="1" d=""/></svg></button></li>
+        </ul>
+        <button class="opens" type="button" hidden>Open the sheet<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M3 2l6 6-6 6"/></svg></button>
+      </div>
+      <div class="inside" inert>
+        <p class="your"></p>
+        <p class="why"><span class="was"></span> <span class="misses"></span></p>
+        <div class="try">
+          <svg class="alive" viewBox="-190 -268 480 376" role="img" aria-label="The same wire, magnet and battery, in colour"></svg>
+          <button class="btn quiet switch" type="button">Switch it on</button>
+        </div>
+        <p class="tells">A magnet pushes a wire that carries current, and it pushes across, not toward a pole.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="definite" aria-labelledby="area-t">
+    <div class="page">
+      <div class="column">
+        <h3>Definition</h3>
+        <p>If <i>f</i>(<i>x</i>) is a function defined on an interval [<i>a</i>, <i>b</i>], the <b>definite integral</b> of <i>f</i> from <i>a</i> to <i>b</i> is given by</p>
+        <div class="formula" role="group" aria-label="The formula, piece by piece">
+          <button type="button" data-piece="area" aria-pressed="false" aria-label="The integral of f of x, from a to b"><svg viewBox="0 0 142 100" width="142" height="100" aria-hidden="true"><path d="M30 18C30 12 24 11 21 17C15 32 17 68 11 83C8 89 2 88 2 82" class="stroke"/><circle cx="29" cy="19" r="2.600"/><circle cx="3.500" cy="81.500" r="2.600"/><text x="33" y="24" class="small">b</text><text x="17" y="96" class="small">a</text><text x="38" y="62">f</text><text x="53" y="62" class="up">(</text><text x="65" y="62">x</text><text x="85" y="62" class="up">)</text><text x="99" y="62">dx</text></svg></button>
+          <i class="is">=</i>
+          <button type="button" data-piece="cut" aria-pressed="false" aria-label="The limit as n goes to infinity"><svg viewBox="0 0 66 100" width="66" height="100" aria-hidden="true"><text x="6" y="62" class="up">lim</text><text x="4" y="86" class="small">n</text><path d="M19 80.500H33M28.500 76.500L33 80.500L28.500 84.500" class="stroke"/><path d="M49 80.500C46 76.500 43.500 75.500 41.500 75.500A5 5 0 0 0 41.500 85.500C46 85.500 52 75.500 56.500 75.500A5 5 0 0 1 56.500 85.500C54 85.500 52 84 49 80.500Z" class="stroke"/></svg></button>
+          <button type="button" data-piece="sum" aria-pressed="false" aria-label="The sum over all slices"><svg viewBox="0 0 58 100" width="58" height="100" aria-hidden="true"><path d="M47 36L45 26H9L30 50L8 75H46L49 63" class="stroke"/><text x="23" y="17" class="small">n</text><text x="12" y="95" class="small">i</text><text x="22" y="95" class="small up">= 1</text></svg></button>
+          <button type="button" data-piece="tall" aria-pressed="false" aria-label="f of x i"><svg viewBox="0 0 84 100" width="84" height="100" aria-hidden="true"><text x="6" y="62">f</text><text x="22" y="62" class="up">(</text><text x="34" y="62">x</text><text x="54" y="74" class="small">i</text><text x="54" y="48" class="small up">*</text><text x="67" y="62" class="up">)</text></svg></button>
+          <button type="button" data-piece="wide" aria-pressed="false" aria-label="Delta x"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><path d="M8 62L22 30L36 62Z" class="stroke"/><text x="39" y="62">x</text></svg></button>
+        </div>
+        <p>provided the limit exists. If this limit exists, the function <i>f</i>(<i>x</i>) is said to be integrable on [<i>a</i>, <i>b</i>], or is an <b>integrable function</b>.</p>
+        <p class="more">Integral notation goes back to the late seventeenth century and is one of the contributions of Gottfried Wilhelm Leibniz, who is often considered to be the codiscoverer of calculus, along with Isaac Newton.</p>
+        <p class="from"><a href="https://openstax.org/books/calculus-volume-1/pages/5-2-the-definite-integral" target="_blank" rel="noopener">OpenStax, Calculus Volume 1, 5.2</a>, CC BY-NC-SA 4.0</p>
+      </div>
+    </div>
+    <div class="graph">
+      <h2 id="area-t">How much is under the curve?</h2>
+      <p class="note" aria-live="polite">Blue fits under the curve. Red sticks out over it.</p>
+      <svg viewBox="0 0 760 590" role="img" aria-label="The curve y = x² from 0 to 6, with slices under it, and below it the line on which the two sums stand"></svg>
+      <div class="newton" hidden>
+        <p>Newton cut a curve like this in 1687. <button class="num" type="button" aria-expanded="false" aria-label="Source 6">6</button></p>
+        <figure><img src="lessons/photo-principia1686-004.webp" width="534" height="720" alt="A curve that falls from left to right, with boxes inside and outside it, letters at their corners" loading="lazy"><figcaption><a href="https://www.gutenberg.org/ebooks/28233" target="_blank" rel="noopener">Isaac Newton, Principia (1687), Book I, Lemma II</a></figcaption></figure>
+      </div>
+      <div class="cuts"><button class="btn cut" type="button"><span>Cut every slice in two</span></button><b class="many">6 slices</b></div>
+    </div>
+  </section>
+
+  <section class="again" aria-labelledby="again-t" hidden>
+    <div>
+      <p class="strip-was"><i aria-hidden="true"></i><span></span><svg class="pen" viewBox="0 0 70 60" aria-hidden="true"><path d=""/></svg></p>
+      <h2 id="again-t">The wire, once more</h2>
+      <p>A current runs through it, and it is pushed out to one side. Now you switch the current off. What does the wire do?</p>
+      <div class="which">
+        <button type="button">It hangs straight down again</button>
+        <button type="button">It stays out at the side</button>
+        <button type="button">It jumps to one of the poles</button>
+      </div>
+      <p class="says-why" aria-live="polite"></p>
+    </div>
+    <svg class="alive" viewBox="-172 -262 452 372" role="img" aria-label="The wire, pushed out of the magnet by the current"></svg>
+  </section>
+  </div>
+
+  <!-- A lesson as learn makes it. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
+  <section class="wrap taken" id="lesson" aria-labelledby="what-t">
+    <h2 id="what-t">Now a <span class="marked arrives">whole lesson</span></h2>
     <div class="beside">
       <div class="story arrives">
         <div>
-          <h3>You ask</h3>
           <p class="bubble" data-fact="ask">Teach me how a cell sends out a protein</p>
         </div>
         <div>
-          <h3>It reads</h3>
-          <p><b><span data-fact="sources">20</span> sources from <span data-fact="sites">7</span> sites</b> for this one. It needs at least 3 from 2 sites, or it makes no lesson.</p>
+          <p><b><span data-fact="sources">20</span> sources from <span data-fact="sites">7</span> sites</b></p>
           <ul class="read" data-fact="read" aria-label="Some of them">
             <li><i class="leaf"></i><a href="https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins" title="OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins" target="_blank" rel="noopener">OpenStax, Biology 2e, 4.4 The Endomembrane System and Proteins</a></li>
             <li><i class="leaf"></i><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2107305/" title="Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I" target="_blank" rel="noopener">Jamieson and Palade 1967, Intracellular transport of secretory proteins in the pancreatic exocrine cell, part I</a></li>
             <li><i class="leaf"></i><a href="https://pubmed.ncbi.nlm.nih.gov/3621306/" title="Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro" target="_blank" rel="noopener">Aughsteen and Cope 1987, Changes in the size and number of secretion granules in the rat exocrine pancreas induced by feeding or stimulation in vitro</a></li>
             <li>and <span data-fact="more">17</span> more</li>
           </ul>
-        </div>
-        <div>
-          <h3>You try</h3>
-          <p>You guess, try, and get told why. What you missed comes back at the end.</p>
-          <svg class="back" viewBox="0 0 270 74" aria-hidden="true"><path d="M10 48H252"/><path class="arc" pathLength="1" d="M74 38C92 2 222 2 243 33"/><path class="arc-end" d="M237 30.500L243.500 35L246 27"/><g class="dots"><circle cx="10" cy="48" r="6"/><circle cx="42" cy="48" r="6"/><circle class="missed" cx="74" cy="48" r="6"/><circle cx="106" cy="48" r="6"/><circle cx="138" cy="48" r="6"/><circle cx="170" cy="48" r="6"/><circle cx="202" cy="48" r="6"/><circle class="again" cx="248" cy="48" r="10"/></g><path class="tick" pathLength="1" d="M243.500 48.500L247 52L253 44.500"/><text x="74" y="71">missed</text><text x="248" y="71">again</text></svg>
         </div>
         <div class="go">
           <a class="btn" href="lessons/cell.html#go" data-start>Start the lesson</a>

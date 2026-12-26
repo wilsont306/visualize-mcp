@@ -125,7 +125,7 @@ main { background: var(--squares), var(--paper); }
 .story h3 { position: relative; top: -3px; font: 680 21px/28px var(--sans); letter-spacing: -.015em; }
 .story p { font-size: 16.5px; }
 .story .bubble { width: fit-content; margin: 6px 0 8.5px; padding: 5px 16px 6px; border: 1.25px solid var(--ink); border-radius: 17px 17px 4px 17px; background: #e1e8fb; font-weight: 480; text-wrap: balance; }
-.read { color: var(--ink-2); font-size: 14.5px; }
+.read { margin-top: 4px; font-size: 16px; }
 .read li:not(:last-child) { display: flex; align-items: center; gap: 9px; }
 .read a { overflow: hidden; text-decoration-color: #b9c0cf; text-overflow: ellipsis; text-underline-offset: 3px; white-space: nowrap; }
 .read a:hover { color: var(--ink); text-decoration-color: currentColor; }
@@ -138,7 +138,7 @@ main { background: var(--squares), var(--paper); }
 .back .tick { stroke-width: 2; }
 .back text { fill: var(--ink-2); stroke: none; font: 500 13px var(--sans); text-anchor: middle; }
 .go .btn { width: 100%; font-size: 18px; }
-.story .fine { margin-top: 10px; color: var(--ink-2); font-size: 15px; }
+.story .fine { margin-top: 10px; font-size: 16px; }
 .loads { display: inline-block; }
 .own .btn { width: 100%; margin-top: 14px; }
 .other { display: block; width: fit-content; margin-top: 6px; padding: 10px 0; font-size: 15px; text-decoration-color: #b9c0cf; text-underline-offset: 4px; }
