@@ -10,7 +10,7 @@ const ASIDE = 7; // how wide a label in a side margin may be, in lines of its te
 const OVER = 11; // and one above or below its shape, where two fit side by side in the column
 const EDGE = 8; // px round the shapes, whose corners the hand runs past, and from a shape to a label above or below it
 const CLEAR = 6; // px the words keep off every outline
-const RIM = 3; // px round boxes and arrows, whose words need the room
+const RIM = 3; // px round boxes and arrows where a name needs the room
 const INSET = 5; // px at least from the words in a shape to its sides
 const GAP = 14; // px from the shapes to a label in a margin, and between two labels side by side
 const NEAR = 4; // px between two labels one above the other, and from the words to a leader line
@@ -669,11 +669,11 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
   // Boxes that make room for a name beside them have the less room for their own, so that counts too.
   const tall = TALLER.map((up) => taller(given, up)).filter((block, i) => !i || (width - 2 * RIM) * block.view[1] / block.view[0] <= TALLEST * height);
   const plans = tall.map(survey);
-  const held = (plan, across) => words.filter((n) => placeIn(nameIn(plan, n), plan.inked, (across - 2 * RIM) / plan.view[0])).length;
+  const held = (plan, across, rim = RIM) => words.filter((n) => placeIn(nameIn(plan, n), plan.inked, (across - 2 * rim) / plan.view[0])).length;
   const both = (plan, across) => held(plan, across) + held(plan, across * 0.85);
   const best = (across) => plans.reduce((at, plan, i) => (both(plan, across) > both(plans[at], across) ? i : at), 0);
-  const at = (across, under) => layOut([...new Set([0, best(across)])].map((i) => tall[i]), words, { width: across, height: height * across / width, type, rim: RIM, outside: OUTSIDE, under });
-  const fit = (across) => held(plans[best(across)], across);
+  const fit = (across, rim) => held(plans[best(across)], across, rim);
+  const at = (across, under) => layOut([...new Set([0, best(across)])].map((i) => tall[i]), words, { width: across, height: height * across / width, type, rim: fit(across, EDGE) < fit(across) ? RIM : EDGE, outside: OUTSIDE, under });
   const most = fit(WIDER.at(-1) * width);
   if (fit(width) >= most) return at(width);
   // The names fit in a wider drawing. It is as little wider as it takes, and drawn if they aren't as well off beside
