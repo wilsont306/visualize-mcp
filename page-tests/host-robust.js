@@ -407,6 +407,75 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
   }
 });
 
+test('a formula stands in its line in every text of a step: a question, its answers, what is said of them, a note, a step to follow; a question with a program has room round that', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what}: H₀: μ = 5 against Hₐ: μ ≠ 5 at the level α = 0.01, and P(sick | positive) = 0.5.`;
+    const [options, why] = [[says('One'), says('Another'), says('A third')], [null, says('No'), says('Nor this')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: 'Read', text: `${says('First')}\n\n${says('Then')}`, sources: [1] },
+      { type: 'steps', id: 'do', title: 'Do', items: [{ text: says('Do it'), tip: says('Do'), mistake: says('Not so'), why: says('So') }, { text: says('Go on') }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [
+        { kind: 'choice', q: says('Which is it'), options, answer: 0, why, hint: says('Look'), because: says('It is') },
+        { kind: 'choice', q: `${says('What is x')}\n\`\`\`\nx = 1\nx += 1\n\`\`\`\n${says('And then')}`, options, answer: 0, why },
+      ] },
+      { type: 'practice', id: 'work', title: 'Work', sources: [1], problems: [{ kind: 'number', q: says('How many'), answer: 5, hint: says('Look'), solution: [says('First'), says('Then')], wrong: [{ answer: 4, why: says('No') }] }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    // The words on the open card that stand part of a line under or over the word before them.
+    const adrift = () =>
+      now(frame).locator('.cell').evaluate((cell) => {
+        const found = [];
+        const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        let last = null;
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.parentElement.closest('p, li, .opt, .btn-row') || !n.parentElement.checkVisibility()) continue;
+          for (const m of n.data.matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index);
+            r.setEnd(n, m.index + m[0].length);
+            const { left, bottom } = r.getClientRects()[0];
+            const off = last && left > last.left ? Math.abs(bottom - last.bottom) : 0;
+            if (off >= 8 && off < 17) found.push(m[0]);
+            last = { left, bottom };
+          }
+        }
+        return found;
+      });
+    const button = (name) => now(frame).getByRole('button', { name, exact: true });
+    for (const width of [760, 390]) {
+      await setWidth(tab, frame, width);
+      const inLine = async (what) => assert.deepEqual(await adrift(), [], `${what} at ${width}px`);
+      for (const id of ['read', 'do', 'pick']) {
+        await jump(frame, id);
+        await inLine(id);
+      }
+    }
+    for (const what of ['a second box in the line', 'a third']) await now(frame).locator('.q').evaluate((q, x) => q.append(' ', Object.assign(document.createElement('i'), { textContent: x, style: 'display: inline-block' })), what);
+    assert.deepEqual(await adrift(), [], 'whatever kind of box it is');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show answer').click();
+    await now(frame).getByText('Notes on the wrong answers').click();
+    assert.deepEqual(await adrift(), [], 'the reason, the hint, the answer and the notes');
+    await press(frame);
+    const gaps = await now(frame).locator('.q').evaluate((q) => [...q.children].slice(1).map((part, k) => part.getBoundingClientRect().top - q.children[k].getBoundingClientRect().bottom));
+    assert.deepEqual([await adrift(), gaps], [[], [12, 12]], 'round a program');
+    await jump(frame, 'work');
+    await now(frame).locator('.answer').fill('4');
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show solution').click();
+    assert.deepEqual(await adrift(), [], 'a problem, its reason, hint and solution');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('a bracket stays whole in the name of a step where that goes on to a second line, on the opening card, in Contents and in the recap; and the colon after a wrong answer stands at its end', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {

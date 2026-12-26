@@ -68,6 +68,7 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
   before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
   counts its first or last thing ("2 H₂ + O₂", "= 70 mL"), and what touches it: a full stop stands at the end of its last line.
+  It stands in its line as a word does: the 12px between the parts of a question are for its blocks (its words, a program).
 - The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
   its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
   the left. The numbers, the marks and the margin rule stay at the left.
