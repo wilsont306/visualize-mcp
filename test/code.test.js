@@ -14,6 +14,8 @@ test('the errors beginners meet most are explained in plain words, with their li
   assert.match(plainError(tb(3, "TypeError: unsupported operand type(s) for +: 'int' and 'list'")).text, /on an int and a list,/);
   assert.match(plainError(tb(3, 'TypeError: can only concatenate str (not "int") to str')).text, /joined text and an int with \+/);
   assert.match(plainError(tb(4, "AttributeError: 'NoneType' object has no attribute 'append'")).text, /\.sort\(\) or \.append\(\)/);
+  // The same error for a function with no case that ends it, one whose case is never reached, and one that is only too deep.
+  assert.equal(plainError(tb(6, 'RecursionError: maximum recursion depth exceeded')).text, 'A function called itself about 1,000 times, and Python stopped it. Either no call ever reaches a case that ends it, or there are too many calls.');
   const syntax = 'Traceback (most recent call last):\n  File "<exec>", line 1\n    for n in range(3)\n                     ^\nSyntaxError: expected \':\'';
   assert.deepEqual(plainError(syntax), { line: 1, text: 'A line starting with if, for, while, def or else needs a : at the end.' });
 });
