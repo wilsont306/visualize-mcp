@@ -196,7 +196,7 @@ test('the recap asks the goal back first, counts what was answered and lists wha
     // First, the goal to say back, with its box open.
     assert.deepEqual(await recap.locator('.body > .explain-back:first-child > :is(h3, p, textarea)').evaluateAll((parts) => parts.map((p) => p.placeholder ?? p.textContent).filter(Boolean)), [
       'Explain it in your own words',
-      'How would you explain why quicksort is slowest on a list that is already in order, when it splits around the last item?',
+      'Your goal: Explain why quicksort is slowest on a list that is already in order, when it splits around the last item. How would you teach it to a friend?',
       'Two or three sentences',
     ]);
     assert.ok(await recap.locator('#explain-text').isVisible());

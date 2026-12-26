@@ -541,7 +541,7 @@ for (const place of Object.keys(PLACES)) {
         assert.ok(tops.every(([, top], i) => top !== null && (!i || top > tops[i - 1][1])), `explaining it comes first: ${JSON.stringify(tops)}`);
         assert.equal(await now(frame).locator('details .explain-back').count(), 0, 'and is not folded away');
         assert.ok(numbers.length > 5 && numbers.every(([, size]) => size < heading), `no number is as large as the ${heading}px heading: ${JSON.stringify(numbers)}`);
-        assert.equal(await now(frame).locator('#explain-goal').textContent(), 'How would you land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles?');
+        assert.equal(await now(frame).locator('#explain-goal').textContent(), 'Your goal: Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles. How would you teach it to a friend?');
         assert.deepEqual(await recapOf(frame), {
           tally: '1 correct 1 not quite 1 skipped 8/10 worked, target 8',
           lists: { 'Go over these': ['6. Fingers, order and parts | Questions 2 and 3 | Not quite'] },

@@ -2651,18 +2651,14 @@ export function start() {
       .slice(0, 4);
   }
 
-  // The goal, asked back in the recap: "Explain why ice floats." is asked as "How would you explain why ice floats?". One
-  // that does not start with a verb this knows (it may be in another language) is said as it is, with a question after
-  // it. A set of practice problems has no goal: it asks about its problems.
-  const GOAL_VERBS =
-    /^(?:add|adjust|analy[sz]e|answer|apply|arrange|assemble|balance|bake|break|build|calculate|carry|catch|change|check|choose|classify|compare|complete|compose|compute|construct|convert|cook|count|cut|debug|decide|define|demonstrate|describe|design|diagnose|differentiate|divide|do|draw|estimate|evaluate|explain|factor|find|fix|flip|fold|follow|give|handle|hit|hold|identify|integrate|interpret|judge|jump|keep|kick|label|land|lift|list|make|match|measure|mix|model|move|multiply|name|order|organi[sz]e|outline|perform|pick|plan|play|plot|predict|prepare|pronounce|prove|put|read|recogni[sz]e|repair|ride|roll|run|say|separate|serve|set|show|simplify|sing|sketch|solve|sort|spell|spin|split|spot|start|state|stop|subtract|summari[sz]e|swap|swim|swing|take|tell|test|throw|tie|time|trace|translate|tune|turn|type|use|walk|work out|write)\b/i;
+  // The goal, asked back in the recap. It is said as the lesson has it, whatever verb or language it starts with, with a
+  // question after it that fits any: to explain why, to work something out, to do a trick. A set of practice problems has
+  // no goal: it asks about its problems.
   function goalAsked() {
     if (isSet()) return ['How would you solve a problem like these?'];
     if (!lesson.goal) return ['What is it, and how does it work?'];
     const goal = lesson.goal.trim();
-    const does = goal.replace(/^(?:you(?:['’]ll| will| can)(?: be able to)?|be able to|learn(?: how)? to)\s+/i, '').replace(/[.!?]+$/, '');
-    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return [rich(`How would you ${does[0].toLowerCase()}${does.slice(1)}?`)];
-    return ['Your goal: ', own(`${goal}${/[.!?]$/.test(goal) ? '' : '.'}`), ' Can you do it now?'];
+    return ['Your goal: ', own(/[.!?。！？]$/.test(goal) ? goal : `${goal}.`), ' How would you teach it to a friend?'];
   }
 
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the

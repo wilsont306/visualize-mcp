@@ -959,9 +959,8 @@ stands higher in the picture than the level it has.
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
   "Answer the 1 you left", or "Practise more").
 - 16px between the parts. From 600px the two folds share a line.
-- The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
-  does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
-  would you solve a problem like these?".
+- The goal is said as the lesson has it, with a question that fits any: "Your goal: Explain why ice floats. How would you
+  teach it to a friend?". A practice set asks "How would you solve a problem like these?".
 - Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
   becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
   read.
