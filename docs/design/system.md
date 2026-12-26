@@ -635,7 +635,8 @@ Five kinds. One state set for all of them.
 - A program to read by itself (the worked solution, the one a question asks about) is the same block with no numbers, in
   `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
   program should print stands in such a block, and wraps. It has numbers, to look at only, where what is said of it goes by
-  them: a question that names a line by its number, or whose reasons, hint or solution do, and the review of a guess.
+  them: a question that names a line by its number, or whose reasons, hint or solution do, and the review of a guess. On a
+  phone one with numbers runs to the card's edges, as the code to run does.
 - Beside steps that go through it, it has its numbers too, and the lines of the step in play have the margin rule and their
   numbers and words in `--ds-text`/600; the others are `--ds-text-2`. It is ten and a half lines tall at most, or twenty and a
   half beside the list at 1050px+: a longer one scrolls in its box to the lines of the step. It stands and stays where a

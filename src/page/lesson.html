@@ -907,13 +907,14 @@ td.short, td.short .formula { white-space: nowrap; }
 /* What was said of a guess, once other code than the lesson's has run: a fold in the band, with nothing over it. */
 .set-aside > * + * { margin-top: var(--ds-s2); }
 /* A program to read by itself (the worked solution, the one a question or a review asks about) is a block, with numbers where
- * what is said of it goes by them. On a phone its lines run to its right edge, so there too 33 characters show whole. */
+ * what is said of it goes by them. On a phone its lines run to its right edge, and with numbers it runs to the card's edges as
+ * the code to run does, so there too 33 characters show whole. */
 .code-show { font: var(--ds-code) var(--font-mono); }
 .code-gutter:has(+ .code-show) { --ds-typed: var(--ds-code); }
 @media not all and (min-width: 600px) {
   .code-show { padding-inline: var(--ds-s3) 0; }
-  .code-gutter + .code-show { padding-left: var(--ds-s1); }
-  .code-gutter:has(+ .code-show) .ln { min-width: 0; padding-left: calc(var(--ds-s3) - var(--ds-rule)); }
+  .code-gutter + .code-show { padding-left: 0; }
+  .code-wrap:has(> .code-gutter + .code-show):not(.earlier *) { margin-inline: calc(-1 * var(--ds-pad)); border-inline: 0; border-radius: 0; }
 }
 /* A program that steps go through, in a drawing's place: the lines of the step in play have the rule in the margin and strong
  * type, as in the pseudocode of an algorithm. A long one is a box of ten lines and a half, so that the next is seen to come,

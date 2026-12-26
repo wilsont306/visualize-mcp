@@ -103,9 +103,17 @@ test('a practice problem and its worked solution keep code too', async () => {
   await tab.close();
 });
 
-// The numbers beside a program, and those of the lines that are lit.
+// The numbers beside a program, and how many characters of a line have room beside them.
 const numbers = (at) => at.locator('.code-gutter .ln').allTextContents();
-const lit = (at) => at.locator('.code-gutter .ln.on').allTextContents();
+const room = (pre) => pre.evaluate((e) => {
+  const style = getComputedStyle(e);
+  const one = Object.assign(document.createElement('span'), { textContent: '0'.repeat(100) });
+  one.style.cssText = `font: ${style.fontSize} ${style.fontFamily}`;
+  document.body.append(one);
+  const wide = one.getBoundingClientRect().width / 100;
+  one.remove();
+  return Math.floor((e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / wide);
+});
 
 test('the lines of a question’s code have numbers where the question, or what is said of its answers, goes by them', async () => {
   const text = `What does this print?\n${LOOP}`;
@@ -121,6 +129,7 @@ test('the lines of a question’s code have numbers where the question, or what 
   assert.deepEqual(await numbers(card.locator('.q')), five, 'a reason names line 4');
   assert.equal(await card.locator('.q .code-show').innerText(), LOOP, 'the numbers are not in the code');
   assert.equal(await sideways(frame), 0);
+  assert.ok((await room(card.locator('.q .code-show'))) >= 33, 'a phone has room for the 33 characters it shows without numbers');
   await shoot(tab, frame, 'question-code-numbers');
   const next = async () => {
     await pick(frame, now(frame), 0);
@@ -190,6 +199,7 @@ for (const [place, view] of [['a phone', { width: 390, alone: 600, touch: true }
     });
     assert.ok(level.every((d) => Math.abs(d) <= 1), level.join());
     assert.equal(await sideways(frame), 0);
+    assert.ok((await room(pre)) >= 33);
     await shoot(tab, frame, `steps-code-${view.width}`);
     assert.deepEqual(seen.errors, []);
     await tab.close();
