@@ -800,7 +800,7 @@ export function start() {
       // goes. show has brought the step into view, with their row where both fit.
       (prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]')).focus({ preventScroll: true });
     });
-    function show(i, { quiet = false, beside = [c.acts] } = {}) {
+    function show(i, { quiet = false, beside = [figure, c.acts] } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
@@ -835,12 +835,12 @@ export function start() {
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
-    // On a phone the model sticks under the head (CSS), so the list and Next scroll under it. The step in play, or
-    // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
-    // step comes first.
-    const stuck = () => Boolean(model) && !ROOMY.matches && getComputedStyle(figure).position === 'sticky';
+    // On a phone the model sticks under the head (CSS), and so does a drawing over the list that leaves the step enough room
+    // (keepsInView): the list and Next scroll under it. The step in play, or the Try it box (first), is brought into view below
+    // it, with Next where both fit; where they don't, the step comes first.
+    const stuck = () => Boolean(figure) && !(model ? ROOMY : BESIDE).matches && getComputedStyle(stickyOf(figure)).position === 'sticky';
     function reveal(first) {
-      const top = figure.getBoundingClientRect().bottom;
+      const top = stickyOf(figure).getBoundingClientRect().bottom;
       const foot = viewHeight() - 8;
       const step = first.getBoundingClientRect();
       const go = (footSticks() ? null : c.step.cell.querySelector('[data-primary]'))?.getBoundingClientRect() ?? step;
@@ -851,43 +851,44 @@ export function start() {
     }
     // Inline on a phone the chat scrolls the frame, so nothing sticks there, and a list with pictures is taller than the
     // screen: what goes with the step in play stands by it instead. Under what the step says and shows are the card's
-    // buttons, else at the card's foot, as for Try it. Just above it is the model, or above Try it while that is open; else
-    // it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
+    // buttons, else at the card's foot, as for Try it. Just above it is the model or the drawing, or above Try it while that is
+    // open; else it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
     // so the two stay in view as one. The frame's width and its mode can change while the card is open: they go where they
     // belong then too (c.seat).
-    const pictured = Boolean(model) || items.some(({ extra }) => extra.querySelector('.photo'));
+    const pictured = Boolean(model ?? fig) || items.some(({ extra }) => extra.querySelector('.photo'));
     const travels = () => pictured && !ROOMY.matches && inlineInChat();
     const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
     function seat() {
       const { li, extra } = items[shown];
       const row = travels() && !extra.hidden ? li : c.step.cell;
       if (c.acts.parentElement !== row) keepKeys(() => row.append(c.acts));
-      if (!model) return;
+      if (!figure) return;
       const spot = travels() ? tryBox() ?? items[shown].open : null;
+      const beside = [figure, model?.controls].filter(Boolean);
       if (spot) {
-        if (spot.previousElementSibling !== model.controls) keepKeys(() => spot.before(figure, model.controls));
+        if (spot.previousElementSibling !== beside.at(-1)) keepKeys(() => spot.before(...beside));
         return;
       }
       const went = figure.parentElement !== body;
-      if (!went && (model.controls.parentElement === figure) === ROOMY.matches) return;
+      if (!went && (!model || (model.controls.parentElement === figure) === ROOMY.matches)) return;
       keepKeys(() => {
         if (went) body.prepend(figure);
-        if (ROOMY.matches) figure.append(model.controls);
-        else figure.after(model.controls);
+        if (model && ROOMY.matches) figure.append(model.controls);
+        else if (model) figure.after(model.controls);
       });
       // It has left the step in play for the top of the card, where it sticks: the step comes into view under it.
       if (went && steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
     }
     c.seat = seat;
-    // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it
-    // is open. Where they don't all fit, the model and the step's words come first, and the count's field, which has the
-    // keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
+    // What the student is on, in view with the model or the drawing and with what they press next: the step in play, or Try it
+    // while it is open. Where they don't all fit, the step's words come first, with the picture where that is by them, and the
+    // count's field, which has the keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
     // stays where it is, with what it opened; one gone over again comes with the picture of it too (beside).
-    function bring(beside = [c.acts]) {
+    function bring(beside = [figure, c.acts]) {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
-      else if (travels()) toScreen(c.acts, ...(box ? [box, model && figure, box.querySelector('input')] : [li, open, model && figure]));
+      else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
       else if (box) {
         if (stuck()) reveal(box);
         else showWithActs(box);
@@ -1003,8 +1004,7 @@ export function start() {
     const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(b.diagram));
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
-    // What scrolls into view under the model, where it sticks on a phone, stops at its height.
-    if (model) new ResizeObserver(() => body.style.setProperty('--rig-h', `${figure.offsetHeight}px`)).observe(figure);
+    if (figure) keepsInView(figure, body);
     // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
     c.asks = () => {
       const { count: times, target } = b.tries ?? {};
@@ -1048,6 +1048,21 @@ export function start() {
     return names;
   }
 
+  // The 3D model or the drawing of a list that lights its parts: where it sticks over the list, what scrolls into view under it
+  // stops at its height (--rig-h). A model is low enough for that. A drawing sticks (.pinned), without its text, where it leaves
+  // the words of a step room under it, clear of what covers the view.
+  const stickyOf = (figure) => (figure.matches('.steps-rig') ? figure : figure.firstElementChild);
+  function keepsInView(figure, body) {
+    const part = stickyOf(figure);
+    const fits = () => {
+      body.style.setProperty('--rig-h', `${part.offsetHeight}px`);
+      if (part !== figure) figure.classList.toggle('pinned', viewHeight() - topClear() - part.offsetHeight >= WORDS_UNDER);
+    };
+    new ResizeObserver(fits).observe(part);
+    addEventListener('resize', fits);
+  }
+  const WORDS_UNDER = 180; // px
+
   // Stages in order, a row each. A stage pressed lights its parts in the drawing, which stands with the list as it does
   // on a card of steps.
   function cycleBlock(b, c) {
@@ -1071,7 +1086,10 @@ export function start() {
     });
     const list = el('ol', { className: 'stages' }, ...cards.map((card) => el('li', {}, card)));
     const again = b.loop ? el('p', { className: 'loop-note' }, icon('redo'), `After ${b.stages.length}, it starts again at 1.`) : null;
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, again)));
+    const figure = fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(withDiagram));
+    const body = el('div', { className: 'steps-body' }, figure, el('div', { className: 'steps-walk' }, list, again));
+    c.body.append(body);
+    if (figure) keepsInView(figure, body);
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
@@ -2975,6 +2993,7 @@ export function start() {
   // the card's place, where they are in full.
   // drawSteps draws them all, layoutSteps picks what shows, and fitSteps and fitTrack how much of it.
   const ROOMY = matchMedia('(min-width: 600px)');
+  const BESIDE = matchMedia('(min-width: 1050px)'); // a drawing stands beside its list
   const SIGNS = { intro: 'goal', review: 'redo', recap: 'flag' };
 
   // How a step went, in a mark and a word. Null until something is done there: not started, not tried, not run yet. A step to

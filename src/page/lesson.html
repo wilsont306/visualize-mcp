@@ -781,8 +781,23 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
   /* Where the page scrolls in its frame, they stay in view beside a list longer than it. */
   :root:not([data-display="inline"]) .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
 }
+/* Over the list the drawing of steps or stages stays in view under the head too, where it leaves a step's words room (.pinned, from
+ * lesson.js), with the plain ground behind it once the list goes by under it (.stuck). Its text goes with the list. In the chat on a
+ * phone the drawing goes with the step in play, as the model does. */
+@media not all and (min-width: 1050px) {
+  :root:not([data-display="inline"]) .steps-body:has(> .pinned) { display: block; }
+  :root:not([data-display="inline"]) .steps-body > .pinned { display: contents; }
+  :root:not([data-display="inline"]) .nb:not(.low) .steps-body > .pinned > .drawing { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); }
+  :root:not([data-display="inline"]) .pinned > .drawing.stuck { background: var(--ds-surface); }
+  :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk { margin-top: var(--ds-s2); }
+  :root:not([data-display="inline"]) .steps-body:has(> .pinned) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
+}
+@media not all and (min-width: 600px) { .steps-walk .steps-figure { margin-block: var(--ds-s2) var(--ds-s3); } }
 /* In the widest frames the drawing, or the 3D model, takes a little more of the card than the list. */
-@media (min-width: 1050px) { .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
+@media (min-width: 1050px) {
+  .steps-body:has(.steps-figure) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+  :root:not([data-display="inline"]) .steps-body > .pinned { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
+}
 /* Try it: after the last step, do it start to finish and count the tries that worked. */
 .try-it { margin-top: var(--ds-s4); }
 .try-it > * + * { margin-top: var(--ds-s2); }

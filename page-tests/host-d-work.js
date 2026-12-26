@@ -527,7 +527,7 @@ async function outOfSight({ tab, card }, parts, under = 0) {
     const { y, height } = await part.boundingBox();
     const covered = await part.evaluate((e) => {
       const { left, top, bottom, width } = e.getBoundingClientRect();
-      return [top + 2, bottom - 2].some((at) => !e.contains(document.elementFromPoint(left + width / 2, at)));
+      return [top + 2, bottom - 2].some((at) => !(e.closest('svg') ?? e).contains(document.elementFromPoint(left + width / 2, at)));
     });
     if (y < -1 || y + height > end + 1 || covered) hidden.push(name);
   }
@@ -908,7 +908,7 @@ test('a check that waited for Python when it fails to load ends with what to do 
 
 // Next is at the list's end, or at the view's, where the card's foot sticks there (system.md, Foot of a card): the step
 // it opens may be far from it.
-test('in a how-to longer than the view the step that Next or Previous opens comes into view, in the chat too, and Next with it where both fit, while a step pressed in the list stays where it is; its 3D model keeps in sight where the page scrolls in its frame, over the list on a phone, else beside it with its buttons, in a low window too', { timeout: 240000 }, async () => {
+test('in a how-to longer than the view the step that Next or Previous opens comes into view, in the chat too, and Next with it where both fit, while a step pressed in the list stays where it is; its 3D model or its drawing keeps in sight where the page scrolls in its frame, over the list on a phone, else a model stands beside it with its buttons, in a low window too', { timeout: 240000 }, async () => {
   const { items } = blockOf('balisong-y2k', 'steps');
   const long = Array.from({ length: 12 }, (_, k) => items[k % items.length]);
   const flat = long.map(({ rig, t, ...item }) => item);
@@ -918,7 +918,7 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       // In the chat the window is the chat's, which scrolls the frame, and the model beside the list goes with the page.
       if (!full) await tab.setViewportSize({ width: PLACES[place].width, height: 700 });
       const sticks = await card.locator('.acts').evaluate((foot) => getComputedStyle(foot).position === 'sticky');
-      const stays = !model || place === 'chat' ? [] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
+      const stays = place === 'chat' ? [] : !model ? ['.steps-figure .doodle'] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
       const where = `${place}, ${full ? 'full screen' : 'in the chat'}, ${model ? 'with' : 'without'} the model`;
       const seen = async (after, ...parts) => {
         await settled();
@@ -931,8 +931,8 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       };
       for (let k = 2; k <= long.length; k++) await goes('Next', k);
       for (const k of [11, 10, 9]) await goes('Previous', k);
-      // On a phone with the model the page brings the step under the model, wherever it was pressed.
-      if (place !== 'phone' || !model) {
+      // On a phone the page brings the step under the model or the drawing, wherever it was pressed.
+      if (place !== 'phone') {
         const row = card.locator('.step-list > li > button').nth(4);
         await row.evaluate((button) => button.scrollIntoView({ block: 'center' }));
         const { y } = await row.boundingBox();
@@ -943,7 +943,7 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       await card.locator('.step-list > li > button').last().click();
       await press(frame);
       // Its button is off until a count is in the field, and comes into view with one (host-fix-frame.js, phone-5).
-      await seen('at Try it', '.try-it input', ...(place === 'phone' && !full && model ? [] : [MAIN]));
+      await seen('at Try it', '.try-it input', ...(place === 'phone' && !full ? [] : [MAIN]));
     });
   }
   // A phone on its side, or a low window: the model is only as tall as leaves its buttons in sight beside the list, and
@@ -1281,6 +1281,35 @@ test('boxes and arrows with names too long for a phone scroll sideways: the edge
     await press(frame);
     await until(() => seen('delivered'), (now) => now.part && !now.more, 'the box of the second step, at the end of the drawing');
   });
+});
+
+// A tree of ten arrows and boxes, as high as wide on a phone; each step is about one or two of its boxes.
+test('in a how-to over a drawing the parts that light up are in sight with the words of the step: under the head while the list goes by, and in the chat on a phone right over the step; in a low view the words come first', { timeout: 180000 }, async () => {
+  const tree = { ...DRAWINGS.find((d) => d.id === 'counts'), id: 'tree', step: false, text: 'Read it from left to right.' };
+  const boxes = tree.shapes.filter((s) => s.kind === 'rect').map((s) => s.id);
+  const text = 'Take the share of these people that is in the box beside it, and write down how many of them there are.';
+  const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'tree', items: [...boxes, boxes[1]].map((id) => ({ text, highlight: [id], why: 'You can add people up.' })), sources: [1] };
+  const current = '.step-list li:has([aria-current="step"]) > .btn-row';
+  for (const [place, full, height] of [['phone', true, 780], ['phone', false, 780], ['panel', true, 900], ['full', true, 700], ['phone', true, 420]]) {
+    await lessonIn('quicksort', { place, full, height, theme: 'light', blocks: [tree, steps] }, async ({ tab, frame, card, settled }) => {
+      if (!full) await tab.setViewportSize({ width: PLACES[place].width, height });
+      const where = `${place}, ${full ? 'full screen' : 'in the chat'}, ${height}px`;
+      const low = height < 500;
+      const seen = async (when) => {
+        await settled();
+        assert.deepEqual(await outOfSight({ tab, card }, [current, ...(low ? [] : ['.steps-figure .shape.lit'])]), [], `${where}, ${when}: out of sight`);
+      };
+      if (!low) await seen('step 1'); // else the card is seen from its top
+      for (let k = 2; k <= steps.items.length; k++) {
+        await press(frame);
+        await seen(`step ${k}`);
+      }
+      await button(card, 'Previous').click();
+      await seen('back a step');
+      assert.equal(await card.locator('.steps-figure .caption').innerText(), 'Read it from left to right.', 'what to notice in it stands under it');
+      if (full && place !== 'full') assert.equal(await card.locator('.steps-figure').evaluate((figure) => figure.classList.contains('pinned')), !low, `${where}: it stays where there is room for the words under it`);
+    });
+  }
 });
 
 test('a drawing shows wherever a lesson puts one: by itself, with steps and stages, on the back of a card, in an answer and in a question about its parts; the parts a step or an answer is about are lit, and the rest step back', { timeout: 60000 }, async () => {

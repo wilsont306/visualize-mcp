@@ -858,8 +858,12 @@ stands higher in the picture than the level it has.
   `--ds-stage` tall. On a phone it
   is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
+- The drawing stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
+  words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
+  away. On a phone in the chat it goes with the step in play, right over it, as the model does. Stages have it the same way.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
-  fit. A step pressed in the list stays where it is. One gone over again after Try it has its picture in view beside it.
+  fit, and the drawing where that fits too. A step pressed in the list stays where it is, but on a phone, where it comes under its
+  drawing or its model. One gone over again after Try it has its picture in view beside it.
 - On a phone in the chat, where no foot sticks, the buttons of a list with pictures go with the step in play: under all it
   says and shows, on its words' edge, with no hairline over them. A list with none, and Try it, keep them at the foot.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
