@@ -200,6 +200,17 @@ test('in another language only the length counts, and none where words are not s
   ]) assert.deepEqual(whys(lesson(text, text)), [], text);
 });
 
+test('a sentence that starts with a sign, a small letter that names something, or the letter of an item is one of its own', () => {
+  const stones = (n) => Array(n).fill('stone').join(' ');
+  for (const start of ['−50 mV is', '+30 mV is', '-50 mV is', '50 mV is', 'Na⁺ is', 'p̂ = 1 is', 'x̄ is', 'μ is', 'x₁ is', 'x, the first,', '√49 is', '$5 is', 'mRNA is', 'pH 7 is', '(b) the', 'b) the', '(ii) the', '`x` is']) {
+    const first = `Here the first ${stones(14)}.`;
+    assert.deepEqual(whys(notes(`${first} ${start} ${stones(13)}.`)), [], start);
+    assert.equal(whys(notes(`${first} ${start} ${stones(LONG)}.`)).length, 1, `${start}: a long one is still named`);
+  }
+  // After an abbreviation it goes on.
+  for (const on of ['e.g. a stone', 'vs. the stone', 'etc. and so', 'approx. in one']) assert.equal(whys(notes(`Here the first ${stones(12)} ${on} ${stones(12)}.`)).length, 1, on);
+});
+
 test('a sentence ends where its own language ends it, with a space after it or none', () => {
   for (const [name, text] of [
     ['Hindi', 'पौधे अपना खाना खुद बनाते हैं। वे जड़ों से पानी लेते हैं। वे पत्तों से हवा लेते हैं। सूरज की रोशनी उन्हें ताकत देती है। ऐसे पत्तों में चीनी बनती है॥ यह हर दिन होता है।'],
