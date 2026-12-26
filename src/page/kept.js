@@ -34,8 +34,26 @@ function put(list) {
   }
 }
 
-// given: { at, answers, unsure, counted, done }, as examview.js has them.
-export const keepTest = (id, given) => put([...entries().filter((x) => x.id !== id), { ...given, id, form: FORM }].slice(-MOST));
+// The same test may be open in two tabs, so each writes only what it changed itself. given: { answers, unsure, counted, done },
+// as examview.js has them; was: the same when this tab last read or wrote it, and wrote: whether
+// it did write; at: the open card. Gives whether it wrote. A tab that only turns the cards of what is kept writes nothing, unless
+// what is kept is its own.
+const GIVEN = ['answers', 'unsure', 'counted'];
+const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function keepTest(id, at, given, { was, wrote }, questions, cards) {
+  const same = alike(given, was);
+  if (same && !wrote) return false;
+  const kept = keptTest(id, questions, cards);
+  if (same && !(kept && kept.at !== at && kept.done === given.done && GIVEN.every((part) => alike(kept[part], given[part])))) return false;
+  if (kept?.done && !given.done) return false; // handed in, in the other tab: that stays
+  // Handed in just now, it is kept as this tab shows it. Otherwise what the other tab changed stays beside it.
+  const beside = kept && (given.done ? was.done && kept.done && alike(kept.answers, given.answers) : true);
+  const all = Object.fromEntries(GIVEN.map((part) => [part, given[part].map((v, i) => (beside && alike(v, was[part][i]) ? kept[part][i] : v))]));
+  const others = entries().filter((x) => x.id !== id);
+  const any = given.done || all.answers.some((v) => v !== null) || all.unsure.includes(true);
+  put(any ? [...others, { at, ...all, done: given.done, id, form: FORM }].slice(-MOST) : others);
+  return true;
+}
 export const forgetTest = (id) => {
   const list = entries();
   if (list.some((x) => x.id === id)) put(list.filter((x) => x.id !== id));

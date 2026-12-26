@@ -1596,7 +1596,11 @@ export function start() {
         const count = number ? given : countOnly(said, q.q);
         const is = (a) => same(given, a) || (count !== given && same(count, a));
         const right = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
-        return { right, said, truth: answer, why: (!right && q.wrong?.find((w) => is(w.answer))?.why) || '' };
+        const why = (!right && q.wrong?.find((w) => is(w.answer))?.why) || '';
+        // near: marked wrong, but it may mean the same, so in a test the student may count it as right (examview.js). Not a
+        // mistake the question names, and of a number only one close by: rounded otherwise, perhaps.
+        const near = !right && !why && (!number || Math.abs(given - q.answer) <= 0.05 * Math.abs(q.answer));
+        return { right, said, truth: answer, why, near };
       },
       mark: typed.mark,
       reveal: () => {},
@@ -2669,7 +2673,7 @@ export function start() {
           .filter(([, list]) => list.length)
           .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises', algorithm: 'algorithm practice' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
           .concat(r.length ? [`in the review: ${r.filter((x) => x.right).length} of ${r.length} right`] : [])
-          .concat(shortTest && !shortTest.exam.running() ? [`in a short test on new cases: ${shortTest.exam.score()}`] : [])
+          .concat(shortTest && !shortTest.exam.running() ? [`in a short test on new cases: ${shortTest.exam.score('me')}`] : [])
           .concat(counted.map((s) => `Try it${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}: ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked, target ${s.tries.target}`))
           .join('; ');
       };
@@ -2830,13 +2834,14 @@ export function start() {
         const taught = all.every((key) => ['ok', 'todo', 'asked'].includes(became(key)));
         const ahead = !taught || blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
         const todo = waiting ? [`Review the ${waiting}`, review] : left ? [`Answer the ${left} you left`, answerLeft] : ahead ? [`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead))] : null;
-        const { main, beside } = footOf({ left: Boolean(todo), missed: missedFirst().length > 0, here: isHere(), skill });
+        const missed = missedFirst().length > 0 || Boolean(shortTest?.exam.missed().length);
+        const { main, beside } = footOf({ left: Boolean(todo), missed, here: isHere(), skill });
         c.primary(...(todo ?? FOOT[main]));
         c.secondary(second[beside]);
         // A test that is here is short, and starts at once. The rest goes to Claude.
         if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
         else if (ALONE && !todo) c.aside(LEAVES);
-        else if (main === 'practise' && missedFirst().length) c.aside('On what you missed', { ifRoom: true }); // beside Test me, which sounds much like it
+        else if (main === 'practise' && missed) c.aside('On what you missed', { ifRoom: true }); // beside Test me, which sounds much like it
         if (held) c.refocus();
       };
       step.refresh();
@@ -2868,6 +2873,7 @@ export function start() {
     }
     const { page, exam: made } = shortTest;
     exam = made;
+    nameView();
     lessonPage = turnTo(page, made.running() ? page.at : page.steps.length - 1);
   }
   // Back to the lesson, which waits as it was: to its step of this number, or to its last card.
@@ -2875,7 +2881,15 @@ export function start() {
     const { steps: list } = lessonPage;
     const back = lessonPage;
     exam = lessonPage = null;
+    nameView();
     shortTest.page = turnTo(back, list.findIndex((s) => (n ? s.kind === 'block' && s.label === n : s.kind === 'recap')));
+  }
+  // The same short test afresh: its answers go, the lesson's stay.
+  function clearShort() {
+    const back = lessonPage;
+    shortTest = null;
+    openShort();
+    lessonPage = back;
   }
   // Another list of steps takes the page, open on its step k. Gives back the one that goes, as it was.
   function turnTo(page, k) {
@@ -3856,11 +3870,11 @@ export function start() {
       syncTheme();
     });
   }
-  // Start over clears every answer, so it asks first; keeping them is the default.
+  // Start over clears every answer, or in a short test those of that test, so it asks first; keeping them is the default.
   const restart = btn('Start over', 'compact');
   const clearAll = btn('Clear and start again', 'compact');
   const keep = btn('Keep my answers', 'compact');
-  const confirm = el('div', { className: 'confirm', role: 'group', ariaLabel: 'Start over' }, el('p', {}, 'Clear your answers and start again?'), clearAll, keep);
+  const confirm = el('div', { className: 'confirm', role: 'group', ariaLabel: 'Start over' }, el('p', {}), clearAll, keep);
   const askFirst = (on) => {
     restart.hidden = on;
     confirm.hidden = !on;
@@ -3868,6 +3882,7 @@ export function start() {
   askFirst(false);
   $('restart').append(restart, confirm);
   restart.addEventListener('click', () => {
+    confirm.querySelector('p').textContent = lessonPage ? 'Clear your answers in this short test? Those in the lesson stay.' : 'Clear your answers and start again?';
     askFirst(true);
     keep.focus();
   });
@@ -3877,7 +3892,8 @@ export function start() {
   });
   clearAll.addEventListener('click', () => {
     if (testing) forgetTest(testId);
-    open(input);
+    if (lessonPage) clearShort();
+    else open(input);
     inView(() => land(steps[0]));
     focusStep(steps[0]);
   });
@@ -4478,7 +4494,7 @@ export function start() {
     return host?.getHostContext?.()?.toolInfo?.tool?.name === 'exam';
   }
   if (PRACTISING) document.querySelector('[name="view"][value="whole"]').nextSibling.data = 'Whole set'; // in Settings
-  const nameView = () => PRACTISING || (document.querySelector('[name="view"][value="whole"]').nextSibling.data = testing ? 'Whole test' : 'Whole lesson');
+  const nameView = () => PRACTISING || (document.querySelector('[name="view"][value="whole"]').nextSibling.data = testing || exam ? 'Whole test' : 'Whole lesson');
   function showWait(message) {
     $('wait').hidden = $('msg').hidden = false;
     $('msg').className = message ? '' : 'eyebrow';
@@ -4559,7 +4575,9 @@ export function start() {
     nohost: [`No ${thing} here`, `This page shows a ${thing} in a chat. To open one on its own, use the file named in Claude’s reply.`],
   });
   let retryText = '';
-  const showMessage = (screen, details = '', { tellModel = true } = {}) => {
+  const showMessage = (screen, found = '', { tellModel = true } = {}) => {
+    // What is wrong with a test names its topics and its answers: that is for Claude alone.
+    const details = thing() === 'test' && screen !== 'cancelled' ? '' : found;
     if (lesson) $('title-h').hidden = true; // the topic of the one that goes; one on its way keeps its own
     clear();
     const [heading, text, happened] = SCREENS(thing())[screen];
@@ -4576,24 +4594,27 @@ export function start() {
     $('retry-row').hidden = !happened;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
-    if (tellModel && details) unshown = `The student sees "${heading}". What the page found:\n${details}`;
+    if (tellModel && found) unshown = `The student sees "${heading}". What the page found:\n${found}`;
     tellHost();
   };
 
   // A test from Claude is kept in the browser as it goes: each answer, and the card that is open (kept.js).
   let testId = null;
+  let keptLast = null; // what they gave, as this page last read or wrote it (was), and whether it wrote
   function keepIt() {
     if (!testing || !lesson || !exam) return;
-    const state = exam.state();
-    if (state) keepTest(testId, { at, ...state });
-    else forgetTest(testId);
+    const now = exam.state();
+    if (keepTest(testId, at, now, keptLast, lesson.blocks[0].questions, steps.length)) keptLast = { was: now, wrote: true };
   }
 
   function open(given) {
     if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('missing', 'The result did not have both a lesson and the research it was built from (brief, with its sources).');
     // Leniently, as a page older than the lesson may be: what it cannot show is left out, with a note where it was.
     const read = readLesson(given.lesson, { brief: given.brief });
-    if (!read.lesson) return showMessage('unreadable', read.problems.join('\n'));
+    if (!read.lesson) {
+      testing = !PRACTISING && JSON.stringify(given.lesson?.blocks ?? '').includes('"type":"exam"');
+      return showMessage('unreadable', read.problems.join('\n'));
+    }
     clear();
     $('wait').hidden = $('msg').hidden = true; // first, so the opening page is fitted to the room it has without this card
     input = given;
@@ -4621,6 +4642,7 @@ export function start() {
       testId = testName(research, lesson);
       kept = keptTest(testId, b.questions, exam.steps.length);
       if (kept) exam.putBack(kept);
+      keptLast = { was: exam.state(), wrote: false };
     } else {
       addStep(introStep());
       lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
@@ -5007,9 +5029,12 @@ export function start() {
     // the page shows what the arguments hold: as they stream in, where the host sends them, then whole.
     waiting(null, WRITING, false);
     let whole = false;
-    app.addEventListener('toolinputpartial', (p) => later(() => !whole && waiting(p?.arguments, WRITING, false)));
+    let asked = null; // the arguments of the last call
+    const heard = (args) => (asked = args);
+    app.addEventListener('toolinputpartial', (p) => (heard(p?.arguments), later(() => !whole && waiting(p?.arguments, WRITING, false))));
     app.addEventListener('toolinput', (p) => {
       whole = true;
+      heard(p?.arguments);
       later(() => waiting(p?.arguments, PRACTISING ? 'Getting your problems ready' : 'Getting photos and sources', true));
     });
     app.addEventListener('toolresult', (result) => {
@@ -5017,7 +5042,11 @@ export function start() {
       // Neither a lesson nor an error: its text is for the model (the file, the tutoring notes), not the student.
       if (!result?.isError) return later(() => showMessage('missing', '', { tellModel: false }));
       const why = (result?.content ?? []).map((c) => c.text ?? '').join(' ').trim();
-      later(() => showMessage('failed', why, { tellModel: false }));
+      const test = isTest(asked) || /^Test refused|\btool exam\b/.test(why); // while something is on the page, waiting doesn't say
+      later(() => {
+        testing = test;
+        showMessage('failed', why, { tellModel: false });
+      });
     });
     app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled: ${p.reason}` : '', { tellModel: false })));
     app.addEventListener('hostcontextchanged', () => takeHostTheme(app.getHostContext()));

@@ -948,10 +948,17 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 - Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does
   not fit on one line). In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
 - Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
-  or working. "You left this one open" has the ring in the place of a disc. Typed and missed, there is "Mine means the
-  same", which counts it as correct. Foot: "Results" and "Next"; on the last "Back to the results".
+  or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
+  the same", which counts it as correct, with "Undo" in its place to take it back; so has a number no further than a
+  twentieth off. A mistake the question names has it not. The page's count and the student's stay apart: "6 of 9 correct ·
+  1 counted by you". Foot: "Results" and "Next"; on the last "Back to the results", also once that one was counted.
 - A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak
-  of it. Start over ends it.
+  of it. Start over ends it. Open in two tabs, each keeps only what it changed, and once it is handed in, one that still
+  runs no longer changes what is kept.
+- In a short test Settings say "Whole test", and Start over clears that test alone: "Clear your answers in this short test?
+  Those in the lesson stay."
+- A test that was refused or can't be read says so in the page's own two sentences, with no Details: what was found names
+  its topics and answers, and goes to Claude alone.
 - While Claude writes one: "Writing your test", its subject, level and how many questions there are so far.
 - Must not: say right or wrong, or name a topic, before it is handed in; call a question left open wrong; lead with a
   percentage or a grade.

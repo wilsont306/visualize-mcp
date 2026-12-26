@@ -58,16 +58,21 @@ async function alone(name, { change = null, more = [], size = { width: 1000, hei
   const errors = [];
   await ctx.route(/^https?:/, (r) => r.abort());
   await ctx.route('https://claude.ai/**', (r) => (opens.push(new URL(r.request().url()).searchParams.get('q')), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(String(e)));
-  const ready = () => page.waitForSelector('html[data-ready]');
-  const goTo = async (k) => (await page.goto(pathToFileURL(files[k]).href), await ready());
-  await goTo(0);
+  const tab = async () => {
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const ready = () => page.waitForSelector('html[data-ready]');
+    const goTo = async (k) => (await page.goto(pathToFileURL(files[k]).href), await ready());
+    await goTo(0);
+    return { page, goTo, again: async () => (await page.reload(), await ready()) };
+  };
+  const { page, goTo, again } = await tab();
   return {
     page,
     errors,
     goTo,
-    again: async () => (await page.reload(), await ready()),
+    again,
+    tab,
     text: () => until(() => opens.at(-1), Boolean, 'Claude to open'),
     close: async () => (await ctx.close(), await rm(dir, { recursive: true, force: true })),
   };
@@ -210,6 +215,44 @@ test('the wait goes by each call: a lesson after a test is a lesson again, and a
     await bridge.sendToolInput({ arguments: given.exam.args });
     await bridge.sendToolCancelled({ reason: 'user' });
     await until(() => frame.locator('#msg-title').textContent(), (text) => text === 'The test was stopped', 'what was stopped');
+  } finally {
+    await tab.close();
+  }
+});
+
+test('what is wrong with a test is for Claude alone: the page says only that it isn’t ready, or can’t be shown', { timeout: 90000 }, async () => {
+  const why = 'Test refused. Fix these, then send the whole test again:\n- questions[3].accept: "stroma" can be read in questions[7]';
+  const { tab, frame, bridge, seen } = await openHost(CHAT, FULL, { width: 1000 });
+  const none = async (heading) => {
+    await until(() => frame.locator('#msg-title').textContent(), (text) => text === heading, heading);
+    assert.ok(await frame.locator('#msg-more').isHidden(), 'no Details');
+    assert.ok((await msg(frame)).length > 20, 'a line for the student');
+    assert.doesNotMatch(await everything(frame), /stroma|questions\[/);
+  };
+  try {
+    await bridge.sendToolInput({ arguments: given.exam.args });
+    await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: why }] });
+    await none('The test isn’t ready');
+    // Also while a lesson is on the page.
+    await bridge.sendToolInput({ arguments: given.lesson.args });
+    await bridge.sendToolResult(given.lesson.result);
+    await opened(frame);
+    await bridge.sendToolInput({ arguments: given.exam.args });
+    await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: why }] });
+    await none('The test isn’t ready');
+    // One the page can't read: Claude is told what it found, the student's message to Claude has none of it.
+    const broken = structuredClone(given.exam.result);
+    for (const q of broken.structuredContent.lesson.blocks[0].questions) q.topic = 'stroma';
+    await bridge.sendToolResult(broken);
+    await none('This test can’t be shown');
+    await until(() => seen.context.at(-1), (text) => /What the page found:\n.*topic/s.test(text), 'Claude to be told');
+    await frame.locator('#retry-row button').click();
+    await until(() => seen.messages.length, (n) => n === 1, 'the message');
+    assert.doesNotMatch(seen.messages[0], /topic|stroma|questions/);
+    // A lesson's Details stay.
+    await bridge.sendToolInput({ arguments: given.lesson.args });
+    await bridge.sendToolResult({ isError: true, content: [{ type: 'text', text: 'Lesson refused. Fix these: x.' }] });
+    await until(() => frame.locator('#msg-detail').textContent(), (text) => text === 'Lesson refused. Fix these: x.', 'the details');
   } finally {
     await tab.close();
   }
@@ -388,7 +431,8 @@ test('the results have the weakest topic first, then what is known; each answer 
     const options = (k) => frame.locator(`#step-question-${k} .opt:not([hidden])`).evaluateAll((rows) => rows.map((row) => `${row.children[2].textContent}: ${row.querySelector('.tag').textContent}`).sort());
     has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Why each wrong answer is wrong');
     assert.deepEqual(await options(1), ['ATP: Answer', 'Glucose: Yours, not quite']);
-    has(2, 'Not quite', 'The answer: 18', ...QUESTIONS[1].solution, 'Mine means the same');
+    has(2, 'Not quite', 'The answer: 18', ...QUESTIONS[1].solution);
+    assert.ok(!by['step-question-2'].includes('Mine means the same'), '1 is not another way to write 18');
     has(4, 'The answer: stroma', 'Mine means the same');
     has(5, 'Not quite', `The right order: ${QUESTIONS[4].items.join(' → ')}`, `Why: ${QUESTIONS[4].because}`);
     has(6, 'Correct, but you weren’t sure', `Why: ${QUESTIONS[5].because}`);
@@ -426,24 +470,71 @@ test('all correct: it says so, and there is nothing to be taught', { timeout: 60
   }
 });
 
-test('a word marked wrong can be counted by the student’s own word, and the results follow', { timeout: 60000 }, async () => {
+test('a word marked wrong can be counted by the student’s own word, and taken back; the results say it apart from the page’s own count', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('exam');
+  const held = (name) => now(frame).evaluate((step, name) => document.activeElement.textContent === name && step.contains(document.activeElement), name);
   try {
     await press(frame);
     await take(frame, QUESTIONS, (i) => i !== 3);
     await press(frame);
     assert.equal(await label(frame), 'See the answer');
     await press(frame);
-    await button(frame, 'Mine means the same').click();
+    assert.equal(await label(frame), 'Back to the results');
+    // Two quick presses count it, and don't take it back at once.
+    const box = await button(frame, 'Mine means the same').boundingBox();
+    await tab.mouse.dblclick(box.x + 20, box.y + box.height / 2);
     assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
     assert.equal(await now(frame).locator('.typed .disc').getAttribute('class'), 'disc right');
-    assert.equal(await now(frame).evaluate((step) => document.activeElement === step.querySelector('[data-primary]')), true, 'the keyboard goes on to the main button');
+    assert.ok(await held('Undo'), 'the keyboard stays on what takes it back');
+    assert.equal(await label(frame), 'Back to the results', 'not on to a question that was right');
     await until(() => told(seen).countedRightByTheStudent, Boolean, 'Claude to be told');
     assert.deepEqual(told(seen).countedRightByTheStudent, [{ question: 4, said: 'chlorophyll', answer: 'stroma' }]);
-    await toStep(frame, -1);
-    assert.equal(await heading(frame), 'All 10 correct');
+    assert.equal(told(seen).results, '9 of 10 correct, 1 counted by the student');
+    await button(frame, 'Undo').press('Enter');
+    assert.match(await now(frame).locator('.comment').innerText(), /^Not quite/);
+    assert.equal(await now(frame).locator('.typed .disc').getAttribute('class'), 'disc wrong');
+    assert.ok(await held('Mine means the same'));
+    await until(() => told(seen).results, (text) => text === '9 of 10 correct', 'Claude to be told');
+    await tab.keyboard.press('Enter');
+    await press(frame);
+    assert.equal(await heading(frame), 'Results');
+    const how = await results(frame);
+    assert.equal(how.score, '9 of 10 correct · 1 counted by you');
+    assert.deepEqual(Object.keys(how), ['score', 'What you know']);
+    assert.equal(await label(frame), 'See the answers');
+    await press(frame);
+    await press(frame);
+    assert.equal(await at(frame), 'step-question-2', 'all of them, where that is what was asked for');
   } finally {
     await tab.close();
+  }
+});
+
+test('Mine means the same is there only for what may mean the same: of a number one close by, and never a mistake the test names', { timeout: 90000 }, async () => {
+  const change = ({ lesson }) => {
+    const [, sum, , word] = lesson.blocks[0].questions;
+    sum.wrong = [{ answer: 17.9, why: 'That is one too few.' }];
+    word.wrong = [{ answer: 'grana', why: 'Those are the sacs.' }];
+  };
+  for (const [typed, word, may] of [['17.2', 'chlorophyll', [true, true]], ['17', 'grana', [false, false]], ['17.9', 'the grana', [false, false]], ['-18', 'xyz', [false, true]]]) {
+    const { tab, frame } = await show('exam', { change });
+    try {
+      await press(frame);
+      await toStep(frame, 2);
+      await now(frame).locator('.answer').fill(typed);
+      await toStep(frame, 4);
+      await now(frame).locator('.answer').fill(word);
+      await toStep(frame, -1);
+      await press(frame);
+      const is = [];
+      for (const n of [2, 4]) {
+        await frame.locator('#chips .chip').nth(n).click();
+        is.push(await button(frame, 'Mine means the same').isVisible());
+      }
+      assert.deepEqual(is, may, `${typed}, ${word}`);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
@@ -650,6 +741,7 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     assert.equal((await line.innerText()).replace(/\s+/g, ' ').trim(), 'Short test 6 of 8 correct');
     assert.equal(await label(frame), 'Practise more');
     assert.deepEqual(await beside(frame), ['Test me']);
+    assert.equal(await aside(frame), 'On what you missed', 'also where it was missed only there');
     assert.deepEqual(seen.messages, []);
     await line.click();
     assert.equal(await at(frame), 'step-results');
@@ -737,18 +829,37 @@ test('all of a lesson on one page: the short test takes the page, and the lesson
   }
 });
 
-test('Start over, in a short test, starts the lesson over', { timeout: 90000 }, async () => {
+test('Start over, in a short test, clears only that test, and says so; the lesson’s answers stay', { timeout: 90000 }, async () => {
   const { tab, frame } = await show('lesson');
   try {
     await walk(frame);
     await press(frame);
     await give(now(frame), CASES[0]);
+    await press(frame);
+    const asked = await now(frame).locator('.q').innerText();
     await frame.locator('#settings-btn').click();
+    const whole = () => frame.locator('label.seg:has([value="whole"])').innerText();
+    assert.equal(await whole(), 'Whole test');
     await frame.getByRole('button', { name: 'Start over' }).click();
+    assert.equal(await frame.locator('#restart p').innerText(), 'Clear your answers in this short test? Those in the lesson stay.');
+    await frame.getByRole('button', { name: 'Clear and start again' }).click();
+    assert.equal(await at(frame), 'step-question-1');
+    assert.equal(await frame.locator('#chips .disc').count(), 0);
+    assert.equal(await now(frame).locator(':checked').count(), 0);
+    await press(frame);
+    assert.equal(await now(frame).locator('.q').innerText(), asked, 'the same questions');
+    await toStep(frame, 0);
+    await button(frame, 'Back to the lesson').click();
+    assert.equal((await now(frame).locator('.tally').innerText()).replace(/\s+/g, ' '), '9 correct');
+    assert.equal(await aside(frame), '8 questions · about 5 min');
+    // There, Start over is for the lesson again.
+    await frame.locator('#settings-btn').click();
+    assert.equal(await whole(), 'Whole lesson');
+    await frame.getByRole('button', { name: 'Start over' }).click();
+    assert.equal(await frame.locator('#restart p').innerText(), 'Clear your answers and start again?');
     await frame.getByRole('button', { name: 'Clear and start again' }).click();
     assert.equal(await at(frame), 'step-goal');
     assert.equal(await frame.locator('#chips .disc').count(), 0);
-    assert.ok(await frame.locator('#ask-btn').isVisible());
   } finally {
     await tab.close();
   }
@@ -840,14 +951,14 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.doesNotMatch(await everything(page), /\b(?:saved|remembered|stored) (?:in|on) (?:this|your) (?:browser|device|computer)/i);
     // An answer given back is marked like any other; one changed counts as it is now.
     await toStep(page, 2);
-    await now(page).locator('.answer').fill('17');
+    await now(page).locator('.answer').fill('17.5');
     await toStep(page, -1);
     await press(page);
     await page.locator('#chips .chip').nth(2).click();
     await button(page, 'Mine means the same').click();
     await toStep(page, -1);
     const how = await results(page);
-    assert.equal(how.score, '2 of 4 correct · 6 left open · 1 not sure');
+    assert.equal(how.score, '1 of 4 correct · 1 counted by you · 6 left open · 1 not sure');
     await again();
     assert.equal(await at(page), 'step-results');
     assert.deepEqual(await results(page), how);
@@ -862,6 +973,59 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.equal(await at(page), 'step-goal');
     assert.equal(await page.locator('#chips .disc').count(), 0);
     assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test('the same test in two tabs: one that changed nothing writes nothing, each keeps what the other gave, and one handed in stays', { timeout: 120000 }, async () => {
+  const { page: a, again, tab, errors, close } = await alone('exam');
+  const kept = async () => (await keptIn(a))?.[0];
+  const has = async () => (await kept()).answers.flatMap((v, i) => (v === null ? [] : [i + 1]));
+  try {
+    await press(a);
+    await take(a, QUESTIONS.slice(0, 2), () => true);
+    const before = JSON.stringify(await kept());
+    const b = await tab();
+    assert.equal(await at(b.page), 'step-question-3', 'the second opens where the first is');
+    const fresh = JSON.stringify(await kept());
+    assert.equal(fresh, before, 'opening it writes nothing');
+    // The first goes on; the second, as it was, is only walked through.
+    await give(now(a), QUESTIONS[2]);
+    for (const n of [1, 2, 5]) await toStep(b.page, n);
+    assert.deepEqual(await has(), [1, 2, 3]);
+    // It answers one of its own: both stay.
+    await give(now(b.page), QUESTIONS[4]);
+    assert.deepEqual(await has(), [1, 2, 3, 5]);
+    await toStep(a, 4);
+    await give(now(a), QUESTIONS[3]);
+    assert.deepEqual(await has(), [1, 2, 3, 4, 5]);
+    // The first is handed in. The second goes on, and starts over nothing.
+    await toStep(a, -1);
+    await press(a);
+    const done = JSON.stringify(await kept());
+    assert.equal((await kept()).done, true);
+    await toStep(b.page, 7);
+    await give(now(b.page), QUESTIONS[6]);
+    assert.equal(JSON.stringify(await kept()), done);
+    await again();
+    assert.equal(await at(a), 'step-results');
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test('Start, in a second tab opened before the first had an answer, wipes none of them', { timeout: 60000 }, async () => {
+  const { page: a, tab, close } = await alone('exam');
+  try {
+    const b = await tab();
+    await press(a);
+    await take(a, QUESTIONS.slice(0, 2), () => true);
+    const before = await keptIn(a);
+    await press(b.page);
+    await toStep(b.page, 4);
+    assert.deepEqual(await keptIn(a), before);
   } finally {
     await close();
   }
