@@ -1,0 +1,73 @@
+{
+ "research": {
+  "topic": "Skateboarding: the kickflip",
+  "kind": "skill",
+  "summary": "A kickflip is an ollie in which the front foot flicks off the heel-side corner of the nose, so the board spins once around its long axis before the feet catch it.",
+  "sources": [
+   {"id": 1, "title": "How to Kickflip (Braille Skateboarding)", "url": "https://www.brailleskateboarding.com/blogs/news/how-to-kickflip", "type": "article", "note": "Foot position, the flick up and out rather than down, practice steps, landing on the bolts. The page holds their video tutorial."},
+   {"id": 2, "title": "How to Do a Kickflip: 4 Step Kickflip Tutorial (MasterClass)", "url": "https://www.masterclass.com/articles/how-to-do-a-kickflip", "type": "article", "note": "Foot placement, the diagonal kick, weight over the board, back foot catches first."},
+   {"id": 3, "title": "How to kickflip on a skateboard (SurferToday)", "url": "https://www.surfertoday.com/skateboarding/how-to-kickflip-on-a-skateboard", "type": "article", "note": "Ten steps, fixes for common faults, and advice to wear a helmet and pads."},
+   {"id": 4, "title": "Skateboarding Safety (AAOS OrthoInfo)", "url": "https://orthoinfo.aaos.org/en/staying-healthy/skateboarding-safety", "type": "article", "note": "Helmet, wrist guards, knee and elbow pads at every age."},
+   {"id": 5, "title": "How To Kickflip The Easiest Way Tutorial 3 0 | How To Skateboard Ep. 15", "url": "https://www.youtube.com/watch?v=YOf0XeI7KzU", "type": "video", "note": "The video tutorial embedded in source 3."}
+  ],
+  "facts": [
+   {"text": "In a kickflip the board makes one full turn, 360 degrees, around its long axis.", "sources": [1, 2, 3]},
+   {"text": "The flick comes from the front foot sliding off the heel-side corner of the nose, up and out.", "sources": [1]},
+   {"text": "The back foot catches the board first, then the front foot.", "sources": [2, 3]},
+   {"text": "An ollie comes first: a kickflip is an ollie with a flip.", "sources": [1, 2, 3]}
+  ],
+  "misconceptions": [
+   {"text": "You flick down with the front foot: the foot should flick off the corner of the nose up and out, not down.", "sources": [1]},
+   {"text": "It is a good first trick: without a solid ollie the kickflip is out of reach.", "sources": [1, 3]}
+  ],
+  "steps": [
+   {"text": "Back foot in the middle of the tail; front foot behind the bolts at an angle, heel hanging off.", "sources": [1]},
+   {"text": "Pop an ollie and slide the front foot up the board.", "sources": [1, 3]},
+   {"text": "Flick off the heel-side corner of the nose, up and out.", "sources": [1]},
+   {"text": "Catch the board with the back foot, then the front, and land with bent knees.", "sources": [1, 2, 3]}
+  ],
+  "references": [
+   {"id": "pro-demo", "source": 5, "start": 0, "end": 30, "what": "The full trick: watch where the front foot leaves the board. The times are a guess: find the move in the video."}
+  ],
+  "safety": [
+   {"text": "Wear a helmet, wrist guards, and knee and elbow pads.", "sources": [3, 4]},
+   {"text": "Have a solid ollie before you try it.", "sources": [1, 2, 3]}
+  ],
+  "prerequisites": ["A solid ollie"]
+ },
+ "lesson": {
+  "topic": "Skateboarding: the kickflip",
+  "level": "beginner",
+  "goal": "Flick the board so it spins once under you, and land it on the bolts.",
+  "blocks": [
+   {"type": "note", "id": "intro", "title": "What a kickflip is", "text": "A kickflip is an ollie with a flip: your front foot flicks the corner of the nose, and the board spins once around its long axis before you catch it. Wear a helmet and pads, and have a solid ollie first.", "sources": [1, 2, 3, 4]},
+   {"type": "rig", "id": "move", "title": "The kickflip, slowly", "parts": [
+     {"id": "deck", "shape": "box", "size": [2.1, 0.09, 0.72], "tone": "wood"},
+     {"id": "nose", "parent": "deck", "shape": "box", "size": [0.52, 0.09, 0.72], "at": [1.05, 0, 0], "offset": [0.25, 0, 0], "axis": "z", "tone": "accent"},
+     {"id": "tail", "parent": "deck", "shape": "box", "size": [0.52, 0.09, 0.72], "at": [-1.05, 0, 0], "offset": [-0.25, 0, 0], "axis": "z", "tone": "wood"},
+     {"id": "front-truck", "parent": "deck", "shape": "box", "size": [0.16, 0.16, 0.6], "at": [0.75, -0.12, 0], "axis": "z", "tone": "metal"},
+     {"id": "back-truck", "parent": "deck", "shape": "box", "size": [0.16, 0.16, 0.6], "at": [-0.75, -0.12, 0], "axis": "z", "tone": "metal"},
+     {"id": "wheel-1", "parent": "front-truck", "shape": "sphere", "size": [0.26, 0.26, 0.2], "at": [0, -0.07, 0.32], "axis": "z", "tone": "accent"},
+     {"id": "wheel-2", "parent": "front-truck", "shape": "sphere", "size": [0.26, 0.26, 0.2], "at": [0, -0.07, -0.32], "axis": "z", "tone": "accent"},
+     {"id": "wheel-3", "parent": "back-truck", "shape": "sphere", "size": [0.26, 0.26, 0.2], "at": [0, -0.07, 0.32], "axis": "z", "tone": "accent"},
+     {"id": "wheel-4", "parent": "back-truck", "shape": "sphere", "size": [0.26, 0.26, 0.2], "at": [0, -0.07, -0.32], "axis": "z", "tone": "accent"}
+    ], "keyframes": [
+     {"t": 0, "caption": "Rolling, feet set.", "joints": {"nose": 22, "tail": -22}},
+     {"t": 0.5, "caption": "Pop: the tail snaps down and the nose rises.", "turn": [0, 0, 34], "move": [0, 0.35, 0]},
+     {"t": 0.9, "caption": "Flick: the front foot leaves the corner of the nose, up and out.", "turn": [70, 0, 18], "move": [0, 0.95, 0]},
+     {"t": 1.4, "caption": "The board spins once around its long axis.", "turn": [210, 0, 4], "move": [0, 1.25, 0]},
+     {"t": 1.9, "caption": "Grip tape up again: catch it, back foot first.", "turn": [360, 0, 0], "move": [0, 0.95, 0]},
+     {"t": 2.5, "caption": "Land on the bolts, knees bent.", "turn": [360, 0, 0], "move": [0, 0, 0]}
+    ]},
+   {"type": "steps", "id": "how", "title": "Pop, flick, catch", "items": [
+     {"text": "Back foot on the tail, front foot behind the bolts.", "rig": "move", "t": 0, "tip": "Hang your front heel off the edge of the board."},
+     {"text": "Pop an ollie and slide your front foot up.", "rig": "move", "t": 0.5},
+     {"text": "Flick off the corner of the nose, up and out.", "rig": "move", "t": 0.9, "mistake": "Flicking down. It pushes the board away from you.", "why": "Up and out spins the board and keeps it under you."},
+     {"text": "Catch it back foot first and land on the bolts.", "rig": "move", "t": 2.5, "tip": "Wait until you see the grip tape."}
+    ], "tries": {"count": 10, "target": 3, "what": "the board spins once and both feet land on it."}, "sources": [1, 2, 3]},
+   {"type": "quiz", "id": "check", "title": "Which way do you flick?", "questions": [
+     {"kind": "choice", "q": "Your board keeps shooting away from you. Which way should your front foot flick?", "options": ["Down, hard", "Up and out", "Straight forward"], "answer": 1, "why": ["Flicking down pushes the board away from you.", null, "Forward skips the corner of the nose, so the board barely spins."], "because": "Off the corner of the nose, up and out, the foot spins the board and gets out of its way."}
+    ], "sources": [1]}
+  ]
+ }
+}

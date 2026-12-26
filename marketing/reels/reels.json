@@ -1,0 +1,660 @@
+{
+ "brand": {
+  "name": "",
+  "keyword": "LEARN",
+  "note": "name is empty until the new one is picked: set it and render again. It shows only on the end card."
+ },
+ "voices": {
+  "sam": {
+   "voice": "am_fenrir",
+   "speed": 1.12,
+   "pitch": 1.0
+  },
+  "bot": {
+   "voice": "af_bella",
+   "speed": 1.12,
+   "pitch": 1.1
+  }
+ },
+ "reels": {
+  "killed": {
+   "world": "grave",
+   "music": 0,
+   "lines": [
+    {
+     "who": "sam",
+     "say": "Claude just killed *learning.*",
+     "shot": "stone",
+     "sam": "shock/up",
+     "bot": "flat/sam",
+     "lead": 0.12,
+     "after": 0.4,
+     "sfx": [
+      [
+       "slam",
+       "last"
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Nope. Just the *boring* part.",
+     "shot": "stone2",
+     "sam": "flat/bot",
+     "bot": "smug/sam/point",
+     "after": 0.2,
+     "sfx": [
+      [
+       "stamp",
+       0.95
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "I've read this page *nine* times.",
+     "shot": "sam",
+     "panel": "wall",
+     "tag": "THE *OLD* WAY",
+     "sam": "sad/cam",
+     "bot": "flat/sam",
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ticks",
+       0.2
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "So stop reading. *Watch it run.*",
+     "shot": "bot",
+     "panel": "algo",
+     "tag": "THIS IS *REAL*",
+     "bot": "happy/up/up",
+     "sam": "flat/up",
+     "after": 1.1,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "blips",
+       0.5
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Wait, this is in my *chat?*",
+     "shot": "wide",
+     "panel": "algo",
+     "tag": "THIS IS *REAL*",
+     "sam": "shock/up",
+     "bot": "happy/sam"
+    },
+    {
+     "who": "bot",
+     "say": "Yep. You type *one line.*",
+     "shot": "bot",
+     "panel": "prompt",
+     "tag": "*1* · ASK",
+     "bot": "happy/cam",
+     "sam": "happy/up",
+     "after": 0.35,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "keys",
+       0.2
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "It reads *real sources* first.",
+     "shot": "wide",
+     "panel": "sources",
+     "tag": "*2* · IT RESEARCHES",
+     "bot": "smug/up",
+     "sam": "flat/up",
+     "after": 0.2,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "tick3",
+       0.3
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Then it builds you the *lesson.*",
+     "shot": "bot2",
+     "panel": "rig",
+     "tag": "*3* · IT BUILDS",
+     "bot": "happy/up/up",
+     "sam": "shock/up",
+     "after": 1.0,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "whoosh",
+       0.9
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "And when I get it *wrong?*",
+     "shot": "sam",
+     "panel": "quiz",
+     "tag": "*4* · IT CHECKS YOU",
+     "sam": "sad/bot",
+     "bot": "flat/sam",
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "It tells you *why.*",
+     "shot": "bot",
+     "panel": "quiz2",
+     "tag": "*4* · IT CHECKS YOU",
+     "bot": "happy/cam/point",
+     "sam": "flat/up",
+     "after": 1.1,
+     "sfx": [
+      [
+       "buzz",
+       0.0
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Okay. Learning's *not dead.*",
+     "shot": "stone2",
+     "sam": "happy/bot",
+     "bot": "happy/sam",
+     "sfx": [
+      [
+       "whoosh",
+       0.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "It just got *good.*",
+     "shot": "stone",
+     "sam": "happy/cam/up",
+     "bot": "happy/cam/up",
+     "after": 0.45,
+     "sfx": [
+      [
+       "boom",
+       0.25
+      ],
+      [
+       "sparkle",
+       0.35
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Comment *learn* and I'll send you the link. It's *free.*",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/wave",
+     "bot": "happy/cam/point",
+     "after": 0.9,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ]
+    }
+   ]
+  },
+  "kickflip": {
+   "world": "park",
+   "music": 1,
+   "lines": [
+    {
+     "who": "sam",
+     "say": "I watched *fifty* kickflip tutorials.",
+     "shot": "sam",
+     "panel": "fifty",
+     "sam": "sad/cam",
+     "bot": "flat/sam",
+     "lead": 0.1,
+     "sfx": [
+      [
+       "whoosh",
+       0.0
+      ],
+      [
+       "ticks",
+       0.1
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "I still can't *land one.*",
+     "shot": "wide0",
+     "sam": "sad/cam/down",
+     "bot": "shock/sam",
+     "after": 0.55,
+     "act": "bonk",
+     "sfx": [
+      [
+       "whoosh",
+       0.35
+      ],
+      [
+       "bonk",
+       1.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Which way do you *flick?*",
+     "shot": "bot0",
+     "bot": "smug/sam",
+     "sam": "flat/bot"
+    },
+    {
+     "who": "sam",
+     "say": "Down. *Really hard.*",
+     "shot": "wide0",
+     "sam": "smug/bot/point",
+     "bot": "flat/sam",
+     "after": 0.35,
+     "act": "shoot",
+     "sfx": [
+      [
+       "whoosh",
+       0.55
+      ],
+      [
+       "slam",
+       1.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "That's *why.* Watch the nose.",
+     "shot": "bot",
+     "panel": "rig",
+     "tag": "THE *KICKFLIP*, SLOWLY",
+     "bot": "happy/up/up",
+     "sam": "flat/up",
+     "after": 0.2,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "*Up and out.* Not down.",
+     "shot": "bot2",
+     "panel": "rig2",
+     "tag": "THE *KICKFLIP*, SLOWLY",
+     "bot": "happy/up/point",
+     "sam": "shock/up",
+     "after": 0.9,
+     "sfx": [
+      [
+       "whoosh",
+       0.3
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Whoa. Can I *rewind* that?",
+     "shot": "sam",
+     "panel": "rig3",
+     "tag": "*DRAG* TO SCRUB",
+     "sam": "shock/up",
+     "bot": "happy/sam",
+     "after": 0.3,
+     "sfx": [
+      [
+       "rewind",
+       0.6
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Every step shows the *mistake* to avoid.",
+     "shot": "bot",
+     "panel": "steps",
+     "tag": "STEP *3* OF 4",
+     "bot": "smug/up/point",
+     "sam": "flat/up",
+     "after": 0.5,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       1.2
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Who *made* this?",
+     "shot": "sam",
+     "panel": "steps",
+     "tag": "STEP *3* OF 4",
+     "sam": "shock/bot",
+     "bot": "happy/sam"
+    },
+    {
+     "who": "bot",
+     "say": "Claude did. From *one sentence.*",
+     "shot": "wide",
+     "panel": "prompt",
+     "tag": "THAT'S *ALL* YOU TYPE",
+     "bot": "happy/cam",
+     "sam": "shock/up",
+     "after": 0.4,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "keys",
+       0.2
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Okay. *One more try.*",
+     "shot": "sam0",
+     "sam": "smug/cam",
+     "bot": "happy/sam",
+     "after": 0.1
+    },
+    {
+     "who": "bot",
+     "say": "*Helmet.*",
+     "shot": "wide0",
+     "act": "helmet",
+     "sam": "happy/up",
+     "bot": "smug/sam/point",
+     "after": 1.75,
+     "sfx": [
+      [
+       "bonk",
+       0.35
+      ],
+      [
+       "whoosh",
+       0.85
+      ],
+      [
+       "slam",
+       1.9
+      ],
+      [
+       "sparkle",
+       1.95
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Comment *learn* and I'll send you the link.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/up",
+     "bot": "happy/cam/point",
+     "after": 0.9,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ]
+    }
+   ]
+  },
+  "race": {
+   "world": "lab",
+   "music": 2,
+   "lines": [
+    {
+     "who": "bot",
+     "say": "Same numbers. *Same code.*",
+     "shot": "race",
+     "bot": "smug/cam",
+     "sam": "flat/up",
+     "lead": 0.1,
+     "act": "drop",
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ]
+     ],
+     "tag": "WHICH ONE *FINISHES FIRST?*"
+    },
+    {
+     "who": "bot",
+     "say": "Top one's shuffled. Bottom one's *already sorted.*",
+     "shot": "race",
+     "bot": "smug/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0.1
+      ],
+      [
+       "pop",
+       1.2
+      ]
+     ],
+     "tag": "WHICH ONE *FINISHES FIRST?*"
+    },
+    {
+     "who": "bot",
+     "say": "Which one *finishes first?*",
+     "shot": "race",
+     "bot": "happy/cam",
+     "sam": "flat/up",
+     "after": 0.15,
+     "tag": "WHICH ONE *FINISHES FIRST?*"
+    },
+    {
+     "who": "sam",
+     "say": "The *sorted* one. Obviously.",
+     "shot": "sam0",
+     "sam": "smug/bot/point",
+     "bot": "smug/sam",
+     "after": 0.1,
+     "sfx": [
+      [
+       "ding",
+       0.2
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "*Go.*",
+     "shot": "race",
+     "sam": "happy/up",
+     "bot": "happy/up/up",
+     "after": 2.3,
+     "act": "go",
+     "sfx": [
+      [
+       "horn",
+       0.0
+      ],
+      [
+       "blips",
+       0.2
+      ]
+     ],
+     "tag": "WHICH ONE *FINISHES FIRST?*"
+    },
+    {
+     "who": "sam",
+     "say": "Wait. Shuffled's *done?!*",
+     "shot": "race",
+     "sam": "shock/up/up",
+     "bot": "smug/sam",
+     "after": 0.3,
+     "sfx": [
+      [
+       "sparkle",
+       0.0
+      ]
+     ],
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+    },
+    {
+     "who": "sam",
+     "say": "Why is mine *still going?*",
+     "shot": "race",
+     "sam": "sad/up/down",
+     "bot": "smug/cam",
+     "after": 0.4,
+     "sfx": [
+      [
+       "blips",
+       0.0
+      ]
+     ],
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+    },
+    {
+     "who": "bot",
+     "say": "Quicksort splits the list around the *last number.*",
+     "shot": "race",
+     "bot": "happy/up/point",
+     "sam": "flat/up",
+     "after": 0.1,
+     "sfx": [
+      [
+       "pop",
+       1.6
+      ]
+     ],
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+    },
+    {
+     "who": "bot",
+     "say": "Already sorted? The last one's always the *biggest.* So nothing splits.",
+     "shot": "race",
+     "bot": "smug/up/point",
+     "sam": "shock/up",
+     "after": 0.35,
+     "sfx": [
+      [
+       "blips",
+       0.0
+      ]
+     ],
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+    },
+    {
+     "who": "sam",
+     "say": "Four times the *work.* For being organized.",
+     "shot": "race",
+     "sam": "sad/cam",
+     "bot": "smug/cam",
+     "after": 0.25,
+     "act": "score",
+     "sfx": [
+      [
+       "ding",
+       0.0
+      ]
+     ],
+     "tag": "QUICKSORT · *SAME 32 NUMBERS*"
+    },
+    {
+     "who": "bot",
+     "say": "You just learned that by *watching it.*",
+     "shot": "bot",
+     "panel": "algo",
+     "tag": "FROM A *REAL* LESSON",
+     "bot": "happy/cam",
+     "sam": "happy/up",
+     "after": 0.3,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Comment *learn* and Claude can teach you the next one.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/wave",
+     "bot": "happy/cam/point",
+     "after": 0.9,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ]
+    }
+   ]
+  }
+ }
+}
