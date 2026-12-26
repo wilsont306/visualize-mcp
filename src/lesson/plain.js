@@ -14,6 +14,7 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { clip, quoted } from '../page/asks.js';
 import { isOwn } from '../research/brief.js';
 import { EVERYDAY } from './everyday.js';
+import { UNSPACED } from './time.js';
 
 // A sentence is asked to have about twelve words. A stretch ends at a full stop, a colon, a semicolon or a dash.
 export const LONG = 20;
@@ -271,7 +272,11 @@ const FIRST_IDEA = 'comes before what it is: the idea first, then its name';
 
 // The hard sentences of what a lesson teaches: [{ where, sentence, why: [what makes it hard, and what to do] }]. brief
 // is the research the lesson is built from. The lesson has passed checkLesson.
-export function hardSentences(lesson, brief = {}) {
+export const hardSentences = (lesson, brief) => readThrough(lesson, brief).found;
+
+// Those sentences (found), and what they could be found to be in the lesson's language (sought): hard to follow in English,
+// too long in another that puts spaces between its words, nothing (null) in one that puts none there.
+function readThrough(lesson, brief = {}) {
   const known = new Map();
   const asRead = new Map();
   const sentences = (text = '') => {
@@ -339,7 +344,9 @@ export function hardSentences(lesson, brief = {}) {
       if (why.length) found.push({ where, sentence, why });
     });
   }
-  return found;
+  const unspaced = english ? 0 : total((one) => UNSPACED.reduce((n, [signs]) => n + (one.s.match(signs)?.length ?? 0), 0));
+  const sought = english ? 'hard to follow' : unspaced > total((one) => one.s.length) / 5 ? null : 'too long';
+  return { found, sought };
 }
 
 // The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
@@ -347,11 +354,11 @@ export function hardSentences(lesson, brief = {}) {
 // one either: the model can say what it is in the chat.
 const MANY = 4;
 export function plainNotes(lesson, brief) {
-  const hard = hardSentences(lesson, brief);
-  if (!hard.length) return [];
+  const { found: hard, sought } = readThrough(lesson, brief);
+  if (!hard.length) return { lines: [], fine: sought && `no sentence was found ${sought}` };
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
-  return [
+  const lines = [
     heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
@@ -360,4 +367,5 @@ export function plainNotes(lesson, brief) {
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),
   ];
+  return { lines, fine: null };
 }

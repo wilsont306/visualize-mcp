@@ -474,7 +474,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
     const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
-    const hard = practice ? [] : plainNotes(lesson, brief);
+    const sentences = practice ? null : plainNotes(lesson, brief);
     const lines = [
       practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -489,7 +489,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [timeNote(lesson, brief) ?? fitsNote(lesson, brief, !hard.length), ...lessonNotes(lesson), ...againNotes(lesson), ...hard]),
+      ...(practice ? [] : [timeNote(lesson, brief) ?? fitsNote(lesson, brief, sentences.fine), ...lessonNotes(lesson), ...againNotes(lesson), ...sentences.lines]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,

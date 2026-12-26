@@ -6,7 +6,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 import { readPictures } from '../src/pictures.js';
-import { secondsOf, minutesSaid, timeNote } from '../src/lesson/time.js';
+import { fitsNote, secondsOf, minutesSaid, timeNote } from '../src/lesson/time.js';
 
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const QUICK = await load('quicksort');
@@ -129,10 +129,33 @@ test('a lesson teach has nothing to say of is said to be checked: how long the p
   const hard = (lesson) => ({ ...lesson, keyPoints: [`The list is cut ${'and then it is cut once more '.repeat(4)}at the end.`, ...lesson.keyPoints.slice(1)] });
   assert.deepEqual(await taught(QUICK, undefined, hard), ['Checked: the page says it takes about 12 min.']);
   assert.deepEqual(await taught(QUICK, 5), []);
+  // A language that is not read for hard sentences: the time alone.
+  const chinese = (lesson) => ({ ...lesson, topic: '光合作用', goal: '说明植物怎样用光制造食物。', keyPoints: ['植物用光把水和二氧化碳变成糖和氧气。', '没有光就没有糖。'], blocks: [{ type: 'note', id: 'leaf', title: '光', text: '植物用光把水和二氧化碳变成糖和氧气，这个过程非常复杂，因为它包括很多不同的步骤，而且每个步骤都需要不同的酶。', sources: [1] }] });
+  assert.deepEqual(await taught(QUICK, undefined, chinese), ['Checked: the page says it takes about 3 min.']);
   // A set of practice problems is no lesson.
   const { data } = await call('save_research', QUICK.research);
   const { problems } = QUICK.lesson.blocks.find((b) => b.type === 'practice');
   assert.doesNotMatch((await call('practice', { research: data.research, problems, sources: [1] })).text, /Checked/);
+});
+
+test('a lesson that passes and is still longer than one usually is, is said to be near enough: the page shows that number', () => {
+  const of = (minutes) => {
+    const lesson = { goal: 'x', blocks: [{ type: 'note', id: 'n', text: '' }] };
+    lesson.blocks[0].text = Array(Math.round((minutes * 60 - secondsOf(lesson).all) * 3)).fill('word').join(' ');
+    assert.ok(Math.abs(secondsOf(lesson).all / 60 - minutes) < 0.1);
+    return lesson;
+  };
+  const NOTES = { sources: [{ type: 'notes', part: 'page 1' }, { url: 'https://a.org' }] };
+  const said = (minutes, brief) => {
+    assert.equal(timeNote(of(minutes), brief), null);
+    return fitsNote(of(minutes), brief, null);
+  };
+  assert.equal(said(18, NOTES), 'Checked: the page says it takes about 20 min. That is about 5 more than the fifteen or so one on their own material should take, which is near enough.');
+  assert.equal(said(15, NOTES), 'Checked: the page says it takes about 15 min.');
+  // What the student has goes before what is usual.
+  assert.equal(said(18, { ...NOTES, minutes: 15 }), 'Checked: the page says it takes about 20 min. That is more than the 15 they have: tell them in the chat.');
+  assert.equal(said(18, { ...NOTES, minutes: 20 }), 'Checked: the page says it takes about 20 min.');
+  assert.equal(said(30, { minutes: 40 }), 'Checked: the page says it takes about 30 min. That is about 5 more than the 25 or so a lesson can hold, which is near enough.');
 });
 
 test('save_research says how long the lesson may take, by what the student has and gave, and how much fits', async () => {
