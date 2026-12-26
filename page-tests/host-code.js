@@ -256,6 +256,41 @@ test('on touch a tap on an underlined line number opens its note, as with a mous
   await tab.close();
 });
 
+test('as the code is changed the marks of the notes go along with their lines, and so does the open one; a line that is changed itself has none', async () => {
+  const { tab, frame, card } = await open('guess', { blocks: [{ ...GUESS, task: 'run' }, WALK] });
+  const code = card.locator('.code-edit');
+  const marked = () => card.locator('.ln.noted').allTextContents();
+  const about = () => card.locator('.line-card').innerText().then((t) => t.replace(/\s+/g, ' '));
+  // Types text at the end of the first line that has these words.
+  const type = async (words, text) => {
+    await code.evaluate((box, words) => {
+      const end = `${box.value}\n`.indexOf('\n', box.value.indexOf(words));
+      box.setSelectionRange(end, end);
+    }, words);
+    await code.focus();
+    await tab.keyboard.type(text);
+  };
+  assert.deepEqual(await marked(), ['3', '4']);
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 person\(n - 1\) It calls itself/);
+  await type('def person', '\nprint("one more")');
+  assert.deepEqual(await marked(), ['4', '5']);
+  assert.match(await about(), /^line 5 person\(n - 1\) It calls itself/, 'the open note has gone along');
+  assert.deepEqual(await card.locator('.ln.on').allTextContents(), ['5']);
+  await card.locator('.ln').nth(3).click();
+  assert.match(await about(), /^line 4 if n > 0: Does anybody/);
+  await type('if n > 0:', '  # changed');
+  assert.deepEqual(await marked(), ['5'], 'the note was on the line as it was');
+  await type('person(1)', '\nprint("the end")');
+  assert.deepEqual(await marked(), ['5']);
+  await code.fill('print("another program")');
+  assert.deepEqual(await marked(), []);
+  assert.ok(await card.locator('.line-card').isHidden(), 'its line has gone');
+  await card.getByRole('button', { name: 'Reset code' }).click();
+  assert.deepEqual(await marked(), ['3', '4']);
+  await tab.close();
+});
+
 test('a guess at what a program prints: a hint before it, why it prints that first after it and in the review', { timeout: 240000 }, async () => {
   const { tab, frame, card, seen } = await open('guess', { python: true, blocks: [GUESS, WALK] });
   const band = card.locator('.band');

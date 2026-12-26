@@ -652,6 +652,8 @@ Five kinds. One state set for all of them.
 - On touch the number of a line with a note opens it, as with a pointer: 24px high, a row of the code. The other numbers are
   labels. A "Line notes" row under the code has a 44 × 44 secondary button per noted line as well, from the start, since the
   notes help with the guess. A second press there closes the note.
+- As the code is changed, the mark of a noted line goes along with it to its new number, and so does the note that is open. A
+  line that is changed itself, or taken out, has no mark: the note was on the line as it was.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about
   this line". It comes into view as it opens, under a long program too.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went

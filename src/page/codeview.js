@@ -219,12 +219,38 @@ function codeLines({ btn, touch }, what, open, close) {
   return { node, notes, draw, on, focus };
 }
 
+// What two lists share, in order, as pairs of places: the same start, the same end, and between them the longest run.
+const MOST = 250000; // pairs compared at most: past that, all of the part that differs counts as different
+function shared(x, y) {
+  const pairs = [];
+  let s = 0;
+  while (s < x.length && s < y.length && x[s] === y[s]) pairs.push([s, s++]);
+  let [m, n] = [x.length, y.length];
+  while (m > s && n > s && x[m - 1] === y[n - 1]) pairs.push([--m, --n]);
+  const w = n - s + 1;
+  if (m === s || n === s || (m - s) * (n - s) > MOST) return pairs;
+  // run[(i - s) * w + j - s]: the longest run the parts from x[i] and from y[j] on share.
+  const run = new Uint32Array((m - s + 1) * w);
+  const from = (i, j) => (i - s) * w + j - s;
+  for (let i = m - 1; i >= s; i--) {
+    for (let j = n - 1; j >= s; j--) run[from(i, j)] = x[i] === y[j] ? run[from(i + 1, j + 1)] + 1 : Math.max(run[from(i + 1, j)], run[from(i, j + 1)]);
+  }
+  for (let i = s, j = s; i < m && j < n; ) {
+    if (x[i] === y[j]) pairs.push([i++, j++]);
+    else if (run[from(i + 1, j)] >= run[from(i, j + 1)]) i++;
+    else j++;
+  }
+  return pairs;
+}
+
+// The lines of a program that are still there once it was changed: the number each has now, by the one it had.
+const moved = (before, now) => new Map(shared(before, now).map(([i, j]) => [i + 1, j + 1]));
+
 // Your guess and what Python printed, each as runs of text with the words that differ marked. A word is a number, a
 // name or one sign of punctuation. The words the two share in order (the longest such run) stay plain, so one missing
 // 90 marks that 90, not every word after it, and a line too many is marked as that line. Spacing is kept, and marked
 // only between two marked words; what the student put between the values to have them on one line (joints) is spacing, too.
 const TOKEN = /\s+|\d+(?:\.\d+)?|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu;
-const MOST = 250000; // pairs of words compared at most: past that, all of the part that differs is marked
 export function diffWords(typed, printed) {
   const [guess, output] = [typed, printed].map((text) => String(text).trimEnd());
   const between = new Set(); // which words of a are spacing though they are signs
@@ -243,35 +269,9 @@ export function diffWords(typed, printed) {
   const [wa, wb] = [words(a), words(b)];
   const keepA = new Set();
   const keepB = new Set();
-  const keep = (i, j) => {
-    keepA.add(i);
-    keepB.add(j);
-  };
-  // The same start and the same end need no comparing.
-  let s = 0;
-  while (s < wa.length && s < wb.length && a[wa[s]] === b[wb[s]]) {
-    keep(wa[s], wb[s]);
-    s += 1;
-  }
-  let e = 0;
-  while (e < wa.length - s && e < wb.length - s && a[wa.at(-1 - e)] === b[wb.at(-1 - e)]) {
-    keep(wa.at(-1 - e), wb.at(-1 - e));
-    e += 1;
-  }
-  const x = wa.slice(s, wa.length - e);
-  const y = wb.slice(s, wb.length - e);
-  if (x.length && y.length && x.length * y.length <= MOST) {
-    // run[i * w + j]: the longest run the words from x[i] and from y[j] on share.
-    const w = y.length + 1;
-    const run = new Uint32Array((x.length + 1) * w);
-    for (let i = x.length - 1; i >= 0; i--) {
-      for (let j = y.length - 1; j >= 0; j--) run[i * w + j] = a[x[i]] === b[y[j]] ? run[(i + 1) * w + j + 1] + 1 : Math.max(run[(i + 1) * w + j], run[i * w + j + 1]);
-    }
-    for (let i = 0, j = 0; i < x.length && j < y.length; ) {
-      if (a[x[i]] === b[y[j]]) keep(x[i++], y[j++]);
-      else if (run[(i + 1) * w + j] >= run[i * w + j + 1]) i++;
-      else j++;
-    }
+  for (const [i, j] of shared(wa.map((k) => a[k]), wb.map((k) => b[k]))) {
+    keepA.add(wa[i]);
+    keepB.add(wb[j]);
   }
   // Where lines start alike, what is left over can begin inside a line: of "row 0" over "row 1", the 0 and the next
   // "row". Where the same words are there from the start of that line, they are marked there: "row 0".
@@ -336,12 +336,14 @@ export function codeBlock(b, ctx) {
   // (the Python's, and another language's on how it differs, which can tell what the Python prints), and Ask about
   // this line asks not to be told what the code prints.
   const notes = new Map((b.notes ?? []).map((n) => [n.line, n.text]));
-  const original = b.code.split('\n');
+  const original = start.split('\n');
+  let noted = notes; // the same by the numbers their lines have now: a line that was changed has none
   let errLine = null;
+  let errAt = null; // and the number of the line with the error
   const lineCard = el('div', { className: 'line-card', hidden: true });
   lineCard.setAttribute('role', 'region');
   lineCard.setAttribute('aria-label', 'About this line');
-  let shownLine = null; // the open card, to show afresh once the guess is in: (quiet) => void
+  let shownLine = null; // the open card's line: { of, k, again }, to show afresh once the guess is in: again(quiet)
   const closeCard = () => {
     lineCard.hidden = true;
     shownLine = null;
@@ -367,30 +369,43 @@ export function codeBlock(b, ctx) {
       ...[el('p', { className: 'lc-h' }, el('span', {}, `${lang === 'Python' && !b.also?.length ? '' : `${lang} `}line ${k}`), code ? el('code', {}, code) : null, close), said, ...extra, el('div', { className: 'lc-acts' }, ask, ...leaves())].filter(Boolean),
     );
     lineCard.hidden = false;
-    shownLine = again;
+    shownLine = { of, k, again };
     for (const p of programs) p.on(p === of ? k : null);
     if (quiet) return;
     ctx.inView(() => ctx.showInTurn(lineCard));
     ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
   }
   const pyMarks = () => {
-    const m = new Map([...notes.keys()].map((k) => [k, 'noted']));
-    if (errLine) m.set(errLine, 'err');
+    const m = new Map([...noted.keys()].map((k) => [k, 'noted']));
+    if (errAt) m.set(errAt, 'err');
     return m;
   };
   const pythonLine = (k, { quiet = false } = {}) => {
-    const now = ed.value.split('\n');
-    const same = now[k - 1] === original[k - 1];
-    const { note, waits } = noteOf(same ? notes.get(k) : null);
+    const { note, waits } = noteOf(noted.get(k));
     const extra = [...waits];
-    if (k === errLine && lastPlain?.text) extra.push(el('p', {}, rich(lastPlain.text)));
-    showLine(k, { text: now[k - 1], note, extra, of: python, quiet, again: (q) => pythonLine(k, { quiet: q }) });
+    if (k === errAt && lastPlain?.text) extra.push(el('p', {}, rich(lastPlain.text)));
+    showLine(k, { text: ed.value.split('\n')[k - 1], note, extra, of: python, quiet, again: (q) => pythonLine(k, { quiet: q }) });
   };
   const lineCount = () => ed.value.split('\n').length;
-  const noted = [...notes.keys()].sort((x, y) => x - y);
-  const python = codeLines(ctx, () => ({ count: lineCount(), marks: pyMarks(), told: noted.filter((k) => k <= lineCount()) }), (k) => pythonLine(k), closeCard);
+  const python = codeLines(ctx, () => ({ count: lineCount(), marks: pyMarks(), told: [...noted.keys()].sort((x, y) => x - y) }), (k) => pythonLine(k), closeCard);
   const programs = [python]; // and each other language's, below
-  ed.addEventListener('input', () => lineCount() !== python.node.childElementCount && python.draw());
+  // As the code is changed the marks go along with their lines, and so does the open card. (A line with an error keeps its mark
+  // while it is mended.)
+  let before = original;
+  const follow = () => {
+    const now = ed.value.split('\n');
+    const [places, ranOn] = [moved(original, now), ran?.code.split('\n') ?? []];
+    noted = new Map([...notes].flatMap(([k, text]) => (places.has(k) ? [[places.get(k), text]] : [])));
+    errAt = errLine && (now.length === ranOn.length ? errLine : moved(ranOn, now).get(errLine) ?? null);
+    python.draw();
+    const [open, was] = [shownLine?.of === python ? shownLine.k : null, before];
+    before = now;
+    if (!open || now.length === was.length) return;
+    const to = moved(was, now).get(open);
+    if (!to) closeCard();
+    else if (to !== open) pythonLine(to, { quiet: true });
+  };
+  ed.addEventListener('input', follow);
   ed.addEventListener('scroll', () => (python.node.scrollTop = ed.scrollTop));
   const wrap = el('div', { className: `code-wrap${predicting ? '' : ' edit'}` }, python.node, ed);
 
@@ -548,8 +563,8 @@ export function codeBlock(b, ctx) {
     ran = { code, text: out.textContent };
     // The error in plain words, and its line marked.
     lastPlain = res.error && !res.timedOut ? plainError(res.error) : null;
-    errLine = lastPlain?.line && lastPlain.line <= lineCount() ? lastPlain.line : null;
-    python.draw();
+    errLine = lastPlain?.line && lastPlain.line <= code.split('\n').length ? lastPlain.line : null;
+    follow();
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'compact');
@@ -702,7 +717,7 @@ export function codeBlock(b, ctx) {
     // A line card open since before the guess now shows the line's note, in any language. After a wrong guess the notes of
     // the Python's lines are all in the comment, so its card goes rather than say one of them again.
     if (!right && lines.length && !panels[0].hidden) closeCard();
-    else shownLine?.(true);
+    else shownLine?.again(true);
     const typing = document.activeElement === guess;
     guess.readOnly = true;
     ed.readOnly = false;
