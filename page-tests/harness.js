@@ -113,10 +113,11 @@ const answered = new WeakMap();
 // frame's width; height: the one height a chat keeps the frame at, saying nothing of it, whatever the page asks for;
 // touch: a touch screen, as on a phone; page: the page in the frame, if not the lesson page;
 // dots: how many of the screen there are to a pixel.
-export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource, dots = SHOTS ? 2 : 1 } = {}) {
+export async function openHost(capabilities, hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] }, { width = 760, height = null, touch = false, page = resource, dots = SHOTS ? 2 : 1, clock = null } = {}) {
   // The window holds the whole frame, as a host's does: the browser loads no photo that is off the screen.
-  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: dots, reducedMotion: 'reduce', hasTouch: touch });
-  const seen = { errors: [], requests: [], context: [], messages: [], links: [], violations: [], sizes: [] };
+  const tab = await browser.newPage({ viewport: { width: Math.max(800, width), height: 1000 }, deviceScaleFactor: dots, reducedMotion: 'reduce', hasTouch: touch, ...(clock ? { timezoneId: clock.zone } : {}) });
+  if (clock) await tab.clock.install({ time: new Date(clock.now) }); // the day and the hour a page works with, there, and not this machine's
+  const seen = { errors: [], requests: [], context: [], messages: [], links: [], files: [], violations: [], sizes: [] };
   tab.on('pageerror', (e) => seen.errors.push(String(e)));
   tab.on('console', (m) => {
     if (m.type() === 'error') seen.errors.push(m.text());
@@ -168,6 +169,10 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   };
   bridge.onopenlink = async (p) => {
     seen.links.push(p.url);
+    return {};
+  };
+  bridge.ondownloadfile = async (p) => {
+    seen.files.push(p.contents[0].resource);
     return {};
   };
   const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));

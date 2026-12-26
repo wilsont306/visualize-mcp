@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { footOf } from '../src/page/foot.js';
 import { recapAsks, teachAsk, testAsk } from '../src/page/asks.js';
 
-test('the last card has one main button: what was left, then a test once nothing was missed and new cases wait, else more practice', () => {
+test('the last card has one main button: what was left, then a test once nothing was missed and new cases wait, then coming back to what was, else more practice', () => {
   for (const [how, main, beside] of [
     [{ left: true }, 'left', null],
     [{ left: true, here: true, missed: true }, 'left', null],
@@ -14,8 +14,18 @@ test('the last card has one main button: what was left, then a test once nothing
     [{ missed: true }, 'practise', 'test'],
     [{ skill: true }, 'practise', null],
     [{ skill: true, here: true }, 'practise', null],
+    [{ left: true, missed: true, back: true }, 'left', null],
+    [{ missed: true, back: true }, 'back', 'practise'],
+    [{ here: true, missed: true, back: true }, 'back', 'practise'],
+    [{ here: true, back: true }, 'test', 'practise'],
+    [{ back: true }, 'practise', 'test'],
+    [{ set: true, back: true }, 'back', 'practise'],
+    [{ set: true, missed: true, back: true }, 'back', 'practise'],
+    [{ set: true, missed: true }, 'practise', 'test'],
+    [{ skill: true, missed: true, back: true }, 'back', 'practise'],
+    [{ skill: true, back: true }, 'practise', null],
   ]) {
-    assert.deepEqual(footOf({ left: false, missed: false, here: false, skill: false, ...how }), { main, beside }, JSON.stringify(how));
+    assert.deepEqual(footOf({ left: false, missed: false, here: false, set: false, back: false, skill: false, ...how }), { main, beside }, JSON.stringify(how));
   }
 });
 

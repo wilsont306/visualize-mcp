@@ -584,6 +584,19 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .ask-list .ask-row > .btn-row { flex: 1; width: auto; min-width: 0; margin: 0; border: 0; }
 .ask-list .small-note { margin-top: var(--ds-s2); }
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
+/* The ways to come back tomorrow (backview.js), over the foot of the last card: a row each, and what comes next. */
+.ways { padding-top: var(--ds-s4); }
+.ways .btn-row { border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
+.ways .btn-row:last-of-type { border-bottom: 0; } /* the foot's own line is under it */
+.ways .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ways .btn-row > .ic { flex: none; color: var(--ds-text-2); }
+.ways .words { flex: 1; }
+.ways .words > .caption { display: block; }
+.ways .small-note { margin-top: var(--ds-s2); }
+.ways .small-note:empty { display: none; }
+.ways .eyebrow + .said { margin-top: 0; color: var(--ds-text); }
+.ways > .btn { margin-top: var(--ds-s2); }
+@media (forced-colors: active) { .ways .btn-row > .ic { color: inherit; } }
 
 /* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
  * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
@@ -1303,7 +1316,7 @@ progress { width: 100%; }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask-list, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
+  .ask-list, .ways, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
   .cols, .cards, .step[data-state] { display: block; }
 }
 }

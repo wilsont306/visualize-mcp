@@ -751,9 +751,9 @@ test('content-4: with the run’s practice right and a question missed, the reca
       await press(frame);
     }
     assert.equal(await at(frame), 'step-recap');
-    assert.equal(await label(frame), 'Practise more');
+    assert.equal(await label(frame), 'Come back tomorrow');
     assert.equal(
-      await sent(frame, seen, now(frame).locator('[data-primary]')),
+      await sent(frame, seen, now(frame).getByRole('button', { name: 'Practise more', exact: true })),
       `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; algorithm practice: 1 of 1 right first time.`,
     );
     // Back on the opening card.
@@ -861,8 +861,9 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     await press(frame);
     for (let k = 0; k < 4; k++) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     const skipped = (k, which = '') => `step ${k + 1}, “${blocks[k].title}”${which}, which I skipped`;
+    assert.equal(await label(frame), 'Come back tomorrow');
     assert.equal(
-      await sent(frame, seen, now(frame).locator('[data-primary]')),
+      await sent(frame, seen, now(frame).getByRole('button', { name: 'Practise more', exact: true })),
       `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('; ')}.`,
     );
 

@@ -588,7 +588,7 @@ test('Send to Claude posts the goal and the answer once, by its button or by Ctr
   });
 });
 
-test('the foot of the recap has one main button, for what is most worth doing next: a step not opened yet, the review, a question left, then more practice; and what to go over says what the student did there, with a press for another go', { timeout: 60000 }, async () => {
+test('the foot of the recap has one main button, for what is most worth doing next: a step not opened yet, the review, a question left, then coming back tomorrow, with more practice beside it; and what to go over says what the student did there, with a press for another go', { timeout: 60000 }, async () => {
   await inPlace('chat', 'dark', async (host) => {
     const { frame, seen } = host;
     const [note, quiz, practice] = ['note', 'quiz', 'practice'].map((type) => blockOf('quicksort', type));
@@ -599,7 +599,7 @@ test('the foot of the recap has one main button, for what is most worth doing ne
       await frame.locator('#chips .chip').last().click();
       const { lists, ...shown } = await recapOf(frame);
       assert.deepEqual({ ...shown, rows: lists['Go over these'] ?? [] }, { tally, main, rows });
-      assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), main === 'Practise more' ? ['Test me', main] : [main]);
+      assert.deepEqual(await card.locator('.acts button').filter({ visible: true }).allInnerTexts(), main === 'Come back tomorrow' ? ['Practise more', main] : [main]);
     };
     const go = async () => {
       await press(frame);
@@ -633,9 +633,10 @@ test('the foot of the recap has one main button, for what is most worth doing ne
     await press(frame); // Next problem
     await card.locator('.answer').fill('none');
     await press(frame); // Check
-    await recap('2 correct 1 put right in the review', 'Practise more');
+    await recap('2 correct 1 put right in the review', 'Come back tomorrow');
     assert.equal(await card.locator('.look-again').isVisible(), false, 'and there is nothing to go over');
-    assert.equal(await go(), 'step-recap');
+    await card.getByRole('button', { name: 'Practise more', exact: true }).click();
+    assert.equal(await at(frame), 'step-recap');
     await until(() => seen.messages, (sent) => sent.length === 1, 'the request for more practice');
     assert.equal(seen.messages[0], `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: step 2, “${quiz.title}”, where I answered “${wrong}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; in the review: 1 of 1 right.`);
   });

@@ -11,7 +11,8 @@ const RULES = 'No help and no marks until you hand it in.';
 
 // questions: as the lesson has them (quiz questions and practice problems). topics: [{ name, step, of }], of being the places
 // of its questions among them, and step, in a short test, the number of the lesson's step. kit: the page's own parts, and for
-// this test view(i), the view of a question; sources(i), what it draws on; size, how long it is, in words; and for a short
+// this test view(i), the view of a question; sources(i), what it draws on; size, how long it is, in words; for one from Claude
+// ways(c), the ways back tomorrow from its last card (backview.js); and for a short
 // test short: { back(step), more(from) }, back to the lesson (to a step, or to its last card), and new questions from Claude.
 export function examSteps({ questions, topics }, kit) {
   const { el, btn, on, track, rich, plain, makeStep, jump, progress, fill, post, tutorNote, say, tell, subject, paced, short, leaves } = kit;
@@ -228,6 +229,8 @@ export function examSteps({ questions, topics }, kit) {
     };
     const backOne = on(btn('Back'), () => go(cards.at(-1)));
     const toLesson = short ? on(btn('Back to the lesson'), () => short.back()) : null;
+    const ways = kit.ways?.(c);
+    const comeBack = ways && on(btn('Come back tomorrow'), ways.press);
 
     // Before: what is still open, and what they were not sure of, each a press away.
     const before = () => {
@@ -270,8 +273,11 @@ export function examSteps({ questions, topics }, kit) {
       ]);
       // The answers first, which are here already; once they were looked at, what Claude can do next.
       const see = toSee();
-      c.secondary(toLesson);
-      if (see.some((i) => !looked.has(i))) {
+      const unread = see.some((i) => !looked.has(i));
+      if (!see.length) ways?.close();
+      comeBack?.setAttribute('aria-expanded', String(ways.isOpen()));
+      c.secondary(toLesson ?? (see.length && !unread && ways?.offers() ? comeBack : null));
+      if (unread) {
         c.primary(see.length === 1 ? 'See the answer' : `See the ${see.length} answers`, () => {
           if (!paced()) see.forEach((i) => looked.add(i)); // they are all on the page
           go(cards[see[0]]);
@@ -280,7 +286,7 @@ export function examSteps({ questions, topics }, kit) {
       } else if (short) c.primary('Ten new ones from Claude', () => short.more(c.acts));
       else if (weak.length) c.primary([`Teach me “${plain(weak[0].name)}”`, 'Teach me the first topic'], () => teach(weak[0], c.acts));
       else c.primary('See the answers', () => ((browsing = true), go(cards[0])));
-      if (leaves && !see.some((i) => !looked.has(i)) && (short || weak.length)) c.aside(leaves);
+      if (leaves && !unread && (short || weak.length)) c.aside(leaves);
       c.asks = () => ({
         about: sentences(`My results: ${told(count(all), 'me').join(', ')}.`, `By ${short ? 'step' : 'topic'}: ${list.map((x) => `${quoted(x.name)} ${told(x, 'me').join(', ')}`).join('; ')}.`),
         list: [...(weak.length ? ['What should I go over first, and why?'] : ['What should I learn next?']), ['Make me a plan until my exam.', 'Ask me first when it is and how long I have a day.'], ...(all.filter((i) => stateOf(i) === 'miss').length > 1 ? ['What do my mistakes have in common?'] : [])],
@@ -338,6 +344,9 @@ export function examSteps({ questions, topics }, kit) {
     answered: () => all.filter(given).length,
     // What was missed, left open or not sure, for a message that asks for more on it.
     missed: () => (t.done ? toSee().map((i) => ({ i, state: stateOf(i), said: results[i].said })) : []),
+    // The same as { q, rank }, to come back to: 0 for a mistake they were sure of, 1 for another, or a right answer they have
+    // not said is meant so, 2 for one they were not sure of, 3 for one left open.
+    toComeBack: () => (t.done ? toSee().map((i) => ({ q: questions[i].q, rank: { miss: t.unsure[i] ? 1 : 0, decide: 1, unsure: 2, open: 3 }[stateOf(i)] })) : []),
     score: (you) => told(count(all), you).join(', '),
     // What Claude can read of it. Until it is handed in, only how many are answered: no question, no topic and no answer.
     snapshot() {

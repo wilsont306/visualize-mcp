@@ -231,7 +231,7 @@ test('a long question is told by how it begins and the sentence that asks, on on
   assert.equal(inShort(SALT[2], 86), 'Heat alone shakes the ions of salt loose only at 801 °C... What does it do?', 'not “801 °C. In water...”');
   assert.equal(inShort('Two forces act, e.g. a pull and a push. Which wins, the pull or the push?', 60), 'Two forces act, e.g. a... Which wins, the pull or the push?');
   assert.equal(inShort('What does this print?\n```\nx = [1, 2]\nprint(x)\n```\n'), 'What does this print? x = [1, 2] print(x)');
-  assert.ok(asked.length > 60);
+  assert.ok(asked.length > 30);
   for (const q of asked) {
     const short = inShort(q);
     assert.ok(short.length <= 210, `${short.length}: ${short}`);

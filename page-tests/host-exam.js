@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { useHost, load, openHost, until, now, primary, label, press, opened, at, toStep, client, browser, said, steady, setWidth, msg, claude, paintChat, CHATS, lowContrast } from './harness.js';
-import { leaf } from './leaf.js';
+import { leaf, give, walk as walkLeaf } from './leaf.js';
 import { buildLesson } from '../src/page.js';
 
 useHost([]);
@@ -84,28 +84,6 @@ const CASES = (await leaf()).lesson.blocks
   .flatMap((b, step) => (b.questions ?? b.problems ?? []).filter((q) => q.again).map((q, turn) => ({ ...q.again, kind: q.kind, step: step + 1, title: b.title, turn })))
   .sort((x, y) => x.turn - y.turn);
 
-// Answers the question on a card, right or wrong, without the page's word for which.
-async function give(card, q, right = true) {
-  if (q.options) {
-    const words = q.options[right ? q.answer : (q.answer + 1) % q.options.length];
-    const at = await card.locator('.opt > span:nth-of-type(2)').evaluateAll((all, words) => all.findIndex((x) => x.textContent === words), words);
-    return card.locator('.opt').nth(at).click();
-  }
-  if (q.kind === 'number' || q.kind === 'text') return card.locator('.answer').fill(right ? String(q.answer ?? q.accept[0]) : q.kind === 'number' ? '1' : 'chlorophyll');
-  if (q.kind === 'label') {
-    const names = { water: 'water', oxygen: 'oxygen', co2: 'CO₂', sugar: 'sugar' };
-    for (const [k, part] of q.targets.entries()) await card.locator('select').nth(k).selectOption(names[part]);
-    return;
-  }
-  const order = () => card.locator('.order-list .item').evaluateAll((items) => items.map((x) => x.childNodes[1].textContent));
-  // Wrong: the last is brought to the top, and one more moved if that made it right.
-  if (!right) {
-    await card.locator('.order-list li').last().getByRole('button').first().click();
-    if ((await order()).join() === q.items.join()) await card.locator('.order-list li').last().getByRole('button').first().click();
-    return;
-  }
-  for (let k = 0; k < q.items.length; k++) for (let from = (await order()).indexOf(q.items[k]); from > k; from--) await card.locator('.order-list li').nth(from).getByRole('button').first().click();
-}
 // Takes the open test from its question on: how gives, for each question, true (right), false (wrong), 'unsure' (right, but
 // not sure) or null (left open).
 async function take(frame, questions, how) {
@@ -116,38 +94,8 @@ async function take(frame, questions, how) {
     await press(frame);
   }
 }
-// Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right.
-async function walk(frame, missed = []) {
-  const { lesson } = given.lesson.args;
-  await press(frame);
-  let n = 0;
-  for (const b of lesson.blocks) {
-    const list = b.questions ?? b.problems;
-    if (!list) await press(frame);
-    for (const q of list ?? []) {
-      const right = !missed.includes(n++);
-      await give(now(frame), q, right);
-      await press(frame);
-      if (!right) {
-        // Through its hint, where it has one still to give, to the answer.
-        for (const name of ['Need a hint?', b.type === 'quiz' ? 'Show answer' : 'Show solution']) {
-          const way = button(frame, name);
-          if (await way.isVisible()) await way.click();
-        }
-      }
-      await press(frame);
-    }
-  }
-  for (let id; /-review$/.test((id = await at(frame))); ) {
-    const [, block, i] = id.match(/^step-(.+)-(\d+)-review$/);
-    const b = lesson.blocks.find((x) => x.id === block);
-    const q = (b.questions ?? b.problems)[i];
-    await give(now(frame), { kind: q.kind, ...(q.again ?? q) });
-    await press(frame);
-    await press(frame);
-  }
-  assert.equal(await at(frame), 'step-recap');
-}
+// Walks the lesson to its last card (leaf.js).
+const walk = (frame, missed) => walkLeaf(frame, given.lesson.args.lesson, missed);
 const button = (frame, name) => now(frame).getByRole('button', { name, exact: true });
 // A press on the main button while it is held back.
 const held = (frame) => primary(frame).click({ force: true });
@@ -796,9 +744,8 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     assert.equal((await now(frame).locator('.tally').innerText()).replace(/\s+/g, ' '), '9 correct');
     const line = now(frame).locator('.look-again .btn-row');
     assert.equal((await line.innerText()).replace(/\s+/g, ' ').trim(), 'Short test 6 of 8 correct');
-    assert.equal(await label(frame), 'Practise more');
-    assert.deepEqual(await beside(frame), ['Test me']);
-    assert.equal(await aside(frame), 'On what you missed', 'also where it was missed only there');
+    assert.equal(await label(frame), 'Come back tomorrow', 'also where it was missed only there');
+    assert.deepEqual(await beside(frame), ['Practise more']);
     assert.deepEqual(seen.messages, []);
     await line.click();
     assert.equal(await at(frame), 'step-results');
@@ -812,16 +759,16 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
   }
 });
 
-test('with something missed, also once the review has put it right, Practise more comes first and is aimed at it; the short test leaves out what the review asked', { timeout: 90000 }, async () => {
+test('with something missed, also once the review has put it right, Come back tomorrow comes first and Practise more is aimed at it; then Test me, whose short test leaves out what the review asked', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('lesson');
   try {
     await walk(frame, [1, 7]); // the first question of step 4, the second problem of step 6
-    assert.equal(await label(frame), 'Practise more');
-    assert.deepEqual(await beside(frame), ['Test me']);
+    assert.equal(await label(frame), 'Come back tomorrow');
+    assert.deepEqual(await beside(frame), ['Practise more']);
     const missed = 'step 4, “What happens at night”, question 1, where I answered “The CO₂ in the air”; step 6, “Count with the equation”, problem 2, where I answered “chlorophyll”';
     const went = 'questions: 5 of 6 right first time; practice problems: 2 of 3 right first time; in the review: 2 of 2 right';
     // Two quick presses are one.
-    const box = await primary(frame).boundingBox();
+    const box = await button(frame, 'Practise more').boundingBox();
     await tab.mouse.dblclick(box.x + 20, box.y + box.height / 2);
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
     assert.deepEqual(seen.messages, [`Please give me more practice on Photosynthesis: the two stages (use the practice tool), aimed at what I missed the first time: ${missed}. My results: ${went}.`]);
@@ -832,6 +779,13 @@ test('with something missed, also once the review has put it right, Practise mor
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === 2, 'the message');
     assert.equal(seen.messages[1], `I’ve finished the lesson “Photosynthesis: the two stages”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: ${went}. Ask again, on new cases, what I missed the first time: ${missed}.`);
+    // Once the way back is asked for, which here only Claude can see to, the short test stands beside more practice.
+    await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the second message to be through');
+    await press(frame);
+    await until(() => seen.messages.length, (n) => n === 3, 'the message');
+    assert.match(seen.messages[2], /^Please remind me on /);
+    assert.equal(await label(frame), 'Practise more');
+    assert.deepEqual(await beside(frame), ['Test me']);
     await button(frame, 'Test me').click();
     assert.equal(await heading(frame), 'Question 1 of 6');
     const asked = [];
@@ -922,7 +876,7 @@ test('Start over, in a short test, clears only that test, and says so; the lesso
   }
 });
 
-test('a set of practice problems has Test me beside Practise more, from Claude; a lesson on a skill has none', { timeout: 60000 }, async () => {
+test('a set of practice problems, all right, is to come back to in three days, and then has Test me beside Practise more, from Claude; a lesson on a skill has none', { timeout: 60000 }, async () => {
   const set = await show('practice');
   try {
     const { frame, seen } = set;
@@ -932,11 +886,15 @@ test('a set of practice problems has Test me beside Practise more, from Claude; 
       await press(frame);
       await press(frame);
     }
+    assert.equal(await label(frame), 'Come back in 3 days');
+    assert.deepEqual(await beside(frame), ['Practise more']);
+    await press(frame);
+    await until(() => now(frame).locator('.ways').textContent(), (text) => /Check the chat/.test(text), 'the message to be through');
     assert.equal(await label(frame), 'Practise more');
     assert.deepEqual(await beside(frame), ['Test me']);
     await button(frame, 'Test me').click();
-    await until(() => seen.messages.length, (n) => n === 1, 'the message');
-    assert.match(seen.messages[0], /^I’ve finished the practice set “Photosynthesis”\. Can you test me on this\?/);
+    await until(() => seen.messages.length, (n) => n === 2, 'the message');
+    assert.match(seen.messages[1], /^I’ve finished the practice set “Photosynthesis”\. Can you test me on this\?/);
   } finally {
     await set.tab.close();
   }
@@ -1322,6 +1280,9 @@ test('the main button names the topic to be taught where the name fits on its li
     const { tab, frame } = await show('lesson', { size: { width, touch: width < 600 } });
     try {
       await walk(frame, [1]);
+      assert.equal(await label(frame), 'Come back tomorrow');
+      await press(frame);
+      await until(() => now(frame).locator('.ways').textContent(), (text) => /Check the chat|Claude answers/.test(text), 'the message to be through');
       assert.equal(await label(frame), 'Practise more');
       assert.equal(await now(frame).locator('.why-off').isVisible(), width > 600);
       if (width > 600) assert.equal(await aside(frame), 'On what you missed');

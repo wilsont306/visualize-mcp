@@ -1,7 +1,8 @@
 // A lesson with new cases enough for a short test at its end: the one on a student's own notes on photosynthesis
 // (docs/examples), without the steps that take time to walk, and with two more to answer. Five of its steps ask, with a new
 // case (`again`) for eight of the nine questions.
-import { load } from './harness.js';
+import assert from 'node:assert/strict';
+import { load, now, press, at } from './harness.js';
 
 const why = (answer, ...texts) => texts.map((text, k) => (k === answer ? null : text));
 
@@ -77,4 +78,58 @@ export async function leaf() {
   const { research, lesson } = await load('photosynthesis-notes');
   const block = (id) => lesson.blocks.find((b) => b.id === id);
   return { research, lesson: { ...lesson, blocks: [block('big'), block('mark'), block('rooms'), DARK, block('exam'), COUNT] } };
+}
+
+// Answers the question on a card, right or wrong, without the page's word for which.
+export async function give(card, q, right = true) {
+  if (q.options) {
+    const words = q.options[right ? q.answer : (q.answer + 1) % q.options.length];
+    const at = await card.locator('.opt > span:nth-of-type(2)').evaluateAll((all, words) => all.findIndex((x) => x.textContent === words), words);
+    return card.locator('.opt').nth(at).click();
+  }
+  if (q.kind === 'number' || q.kind === 'text') return card.locator('.answer').fill(right ? String(q.answer ?? q.accept[0]) : q.kind === 'number' ? '1' : 'chlorophyll');
+  if (q.kind === 'label') {
+    const names = { water: 'water', oxygen: 'oxygen', co2: 'CO₂', sugar: 'sugar' };
+    for (const [k, part] of q.targets.entries()) await card.locator('select').nth(k).selectOption(names[part]);
+    return;
+  }
+  const order = () => card.locator('.order-list .item').evaluateAll((items) => items.map((x) => x.childNodes[1].textContent));
+  // Wrong: the last is brought to the top, and one more moved if that made it right.
+  if (!right) {
+    await card.locator('.order-list li').last().getByRole('button').first().click();
+    if ((await order()).join() === q.items.join()) await card.locator('.order-list li').last().getByRole('button').first().click();
+    return;
+  }
+  for (let k = 0; k < q.items.length; k++) for (let from = (await order()).indexOf(q.items[k]); from > k; from--) await card.locator('.order-list li').nth(from).getByRole('button').first().click();
+}
+// Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right.
+export async function walk(frame, lesson, missed = []) {
+  await press(frame);
+  let n = 0;
+  for (const b of lesson.blocks) {
+    const list = b.questions ?? b.problems;
+    if (!list) await press(frame);
+    for (const q of list ?? []) {
+      const right = !missed.includes(n++);
+      await give(now(frame), q, right);
+      await press(frame);
+      if (!right) {
+        // Through its hint, where it has one still to give, to the answer.
+        for (const name of ['Need a hint?', b.type === 'quiz' ? 'Show answer' : 'Show solution']) {
+          const way = now(frame).getByRole('button', { name, exact: true });
+          if (await way.isVisible()) await way.click();
+        }
+      }
+      await press(frame);
+    }
+  }
+  for (let id; /-review$/.test((id = await at(frame))); ) {
+    const [, block, i] = id.match(/^step-(.+)-(\d+)-review$/);
+    const b = lesson.blocks.find((x) => x.id === block);
+    const q = (b.questions ?? b.problems)[i];
+    await give(now(frame), { kind: q.kind, ...(q.again ?? q) });
+    await press(frame);
+    await press(frame);
+  }
+  assert.equal(await at(frame), 'step-recap');
 }

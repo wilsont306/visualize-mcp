@@ -18,6 +18,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { examSteps } from './examview.js';
 import { footOf } from './foot.js';
+import { waysBack } from './backview.js';
 import { testName, keptTest, keepTest, forgetTest } from './kept.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, testAsk, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
@@ -87,6 +88,8 @@ const ICONS = {
   enter: '<path d="M13 3.5v4.25a1.5 1.5 0 0 1-1.5 1.5H3"/><path d="M6 6.25l-3 3 3 3"/>',
   busy: '<path d="M8 2.5a5.5 5.5 0 1 1-5.5 5.5"/>', // a ring left open, which turns (CSS: .busy)
   arrow: '<path d="M3 8h10M9 4l4 4-4 4"/>',
+  calendar: '<rect x="2.75" y="3.5" width="10.5" height="9.75" rx="1.5"/><path d="M2.75 6.75h10.5M5.5 2v2.75M10.5 2v2.75"/>',
+  file: '<path d="M4 2h5l3 3v9H4z"/><path d="M8.75 2.25V5.25H12"/>',
   up: '<path d="M8 13V3M4 7l4-4 4 4"/>',
   down: '<path d="M8 3v10M4 9l4 4 4-4"/>',
   left: '<path d="M10 3.5L5.5 8l4.5 4.5"/>',
@@ -198,6 +201,7 @@ export function start() {
   }
   let brief = null;
   let research = null; // the id of the research it was made from, where the result has it: Claude makes a test or more practice from the same
+  let onlyHere = false; // whether only this computer has that research (the server runs on it)
   let leftOut = []; // what the page left out of the lesson, to note where it was (see readLesson)
   let notShown = []; // why: the problems the page found, for the model
   let unshown = null; // when no lesson is shown, what the page found, for the model
@@ -294,6 +298,7 @@ export function start() {
   let testPath = false; // "Test me first": Continue goes from check to check, until the recap
   let panel = null; // what is open in the card's place: 'contents' or 'settings' (see openPanel)
   let asking = null; // Ask's list of questions, while one is open: { button, list } (see openAsk)
+  let offering = null; // the ways back tomorrow, while their list is open (backview.js)
   let showAgain = null; // a scroll to redo as the frame takes its new size (see inView)
   let landing = null; // what is still to come into view, a step (land) or a note (post), until the student goes on
   let boxInView = null; // the text box that stays in view as the view changes size (see keepInView)
@@ -2422,12 +2427,14 @@ export function start() {
   const items = () => lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })));
   // The ones to come back in the review: missed, skipped on purpose or guessed.
   const missedItems = () => items().filter((item) => toReview(item.key));
-  // Missed, skipped or guessed the first time, whatever became of it in the review: what a message asks for more of. What is
-  // still to put right first, and of the rest the mistakes they were sure of.
-  const missedFirst = () => {
-    const weight = ({ key, o }) => (owed(key) ? 2 : 0) + (o && !o.right && o.sure === 'sure' ? 1 : 0);
-    return items().filter((item) => needsReview(item.key)).sort((x, y) => weight(y) - weight(x));
-  };
+  // Missed, skipped or guessed the first time, whatever became of it in the review: what a message asks for more of, and what
+  // they come back to. The mistakes they were sure of first (rank 0), then the others, the guesses and what they skipped; of
+  // each, what is still to put right.
+  const rankOf = ({ o }) => (!o ? 3 : o.right ? 2 : o.sure === 'sure' ? 0 : 1);
+  const missedFirst = () =>
+    items()
+      .filter((item) => needsReview(item.key))
+      .sort((x, y) => rankOf(x) - rankOf(y) || owed(y.key) - owed(x.key));
   // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
   const comingBack = (key) => toReview(key) && !ofLesson().some((s) => s.kind === 'review' && s.key === key && s.skipped);
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
@@ -2757,6 +2764,10 @@ export function start() {
       const isHere = () => (shortTest ? shortTest.exam.running() : unseen().length >= FEWEST);
       const test = () => (isHere() ? openShort() : askForTest(c.acts));
       const FOOT = { test: ['Test me', test], practise: ['Practise more', practise] };
+      const ways = waysFor(c, () => {
+        const inTest = shortTest?.exam.toComeBack() ?? [];
+        return [...missedFirst().map((item) => ({ q: askedIn(item), rank: rankOf(item) })), ...inTest].sort((x, y) => x.rank - y.rank).map(({ q }) => q);
+      });
       const second = Object.fromEntries(Object.entries(FOOT).map(([key, [words, press]]) => [key, on(btn(words), press)]));
       // How the short test went, a press away for as long as the lesson is open.
       const shortRow = () => {
@@ -2852,8 +2863,9 @@ export function start() {
         const ahead = !taught || blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
         const todo = waiting ? [`Review the ${waiting}`, review] : left ? [`Answer the ${left} you left`, answerLeft] : ahead ? [`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead))] : null;
         const missed = missedFirst().length > 0 || Boolean(shortTest?.exam.missed().length);
-        const { main, beside } = footOf({ left: Boolean(todo), missed, here: isHere(), skill });
-        c.primary(...(todo ?? FOOT[main]));
+        const { main, beside } = footOf({ left: Boolean(todo), missed, here: isHere(), set: isSet(), back: ways.offers(), skill });
+        c.primary(...(todo ?? (main === 'back' ? [ways.label(), ways.press] : FOOT[main])));
+        if (main === 'back' && ways.isOpen()) c.gate('Pick one', ways.first());
         c.secondary(second[beside]);
         // A test that is here is short, and starts at once. The rest goes to Claude.
         if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
@@ -2865,6 +2877,27 @@ export function start() {
     };
     return step;
   }
+
+  // What an item asked, to say it again another day. Code and a run have no question of their own: their task, or their name.
+  const askedIn = ({ b, q }) => q?.q ?? [b.title, b.type === 'code' && b.prompt].filter(Boolean).join(': ');
+  // The ways back tomorrow, for the last card c. missed(): the questions missed, the surest mistake first. Nothing on a page of
+  // its own, which doesn't know its research, nor in a lesson from before the results named it.
+  const waysFor = (c, missed) =>
+    waysBack(c, {
+      el, btn, on, icon, eyebrow, takesText, post, noteOn,
+      host: () => host,
+      given: () => (research && !ALONE ? { topic: subject(), research, missed: missed(), local: onlyHere } : null),
+      days: () => (isSet() && !missed().length ? 3 : 1),
+      show: (part) => inView(() => showWithActs(part)),
+      sent: (part) => !inlineInChat() && inView(() => showWithActs(part)), // in the chat, that moves to Claude's answer
+      changed: () => c.step.refresh?.(),
+      held: (list) => (offering = list),
+      free: (node) => {
+        if (!node.contains($('tutor'))) return;
+        $('tutor').hidden = true;
+        $('nb').append($('tutor'));
+      },
+    });
 
   // ---- A short test at the lesson's end ----------------------------------------------------------------------------
   // Its questions are the lesson's new cases (variantOf) that nobody has seen yet: the review asks one only in place of a
@@ -3092,7 +3125,8 @@ export function start() {
     showNext();
     drawSteps();
     keepIt();
-    closeAsk(); // Ask's list goes with the step it was opened on
+    closeAsk(); // Ask's list goes with the step it was opened on, and so does that of the ways back
+    if (step !== left) offering?.close({ refocus: false });
     // What happened to a message for the tutor stays with the step it came from only while that step is open.
     const box = $('tutor');
     if (box.closest('.step') && box.closest('.step') !== step.row) {
@@ -4417,7 +4451,7 @@ export function start() {
     true,
   );
   // Esc closes what is open, the one on top first: the steps' names, Ask's list (its own listener, by openAsk), then
-  // Contents or the settings. Then a picture that shows one part from near goes back to the whole of it, first the one the
+  // Contents or the settings, then the list of ways back tomorrow. Then a picture that shows one part from near goes back to the whole of it, first the one the
   // keyboard is in. With nothing open, in full screen, Esc goes back to the chat. In a text box or a menu of the card, Esc
   // is its own (in the code, it lets Tab leave).
   function escape(e) {
@@ -4432,6 +4466,10 @@ export function start() {
       return putAway();
     }
     const t = e.target;
+    if (offering && !t.matches?.(TYPED)) {
+      e.preventDefault();
+      return offering.close();
+    }
     if ([steps.find((s) => s.cell.contains(t)), nearLast, ...steps].some((s) => s?.c.back?.())) {
       e.preventDefault();
       return;
@@ -4478,7 +4516,8 @@ export function start() {
     at = -1;
     started = false;
     testPath = false;
-    exam = shortTest = lessonPage = research = null;
+    exam = shortTest = lessonPage = research = offering = null;
+    onlyHere = false;
     drawn = new WeakMap(); // the lists of steps start afresh with the next lesson
     place = newPlace();
     $('nb').classList.remove('whole');
@@ -4640,6 +4679,7 @@ export function start() {
     lesson.blocks = lesson.blocks.map((b) => (b.type === 'scene' ? asQuestion(b) : b));
     brief = cleanBrief(given.brief);
     research = /^r-[0-9a-f]{24}$/.test(given.research) ? given.research : null;
+    onlyHere = given.local === true;
     testing = isExam(lesson);
     nameView();
     seed = lesson.topic;
@@ -4654,7 +4694,7 @@ export function start() {
     if (testing) {
       const [b] = lesson.blocks;
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));
-      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources }));
+      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, ways: (c) => waysFor(c, () => [...exam.toComeBack()].sort((x, y) => x.rank - y.rank).map(({ q }) => q)) }));
       exam.steps.forEach(addStep);
       testId = testName(research, lesson);
       kept = keptTest(testId, b.questions, exam.steps.length);
@@ -4732,6 +4772,7 @@ export function start() {
   function openAsk(step, button, list) {
     if (sending) return stillSending(tutorNote(step.cell.querySelector(':scope > .foot')));
     closeAsk();
+    offering?.close({ refocus: false });
     // What happened to the last question, just over the list, gives way to the next one.
     if (list.previousElementSibling === $('tutor')) $('tutor').hidden = true;
     list.replaceChildren(
