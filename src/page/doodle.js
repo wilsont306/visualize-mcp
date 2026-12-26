@@ -10,8 +10,11 @@ const ASIDE = 7; // how wide a label in a side margin may be, in lines of its te
 const OVER = 11; // and one above or below its shape, where two fit side by side in the column
 const EDGE = 8; // px round the shapes, whose corners the hand runs past, and from a shape to a label above or below it
 const CLEAR = 6; // px the words keep off every outline
+const RIM = 3; // px round boxes and arrows, whose words need the room
+const INSET = 5; // px at least from the words in a shape to its sides
 const GAP = 14; // px from the shapes to a label in a margin, and between two labels side by side
 const NEAR = 4; // px between two labels one above the other, and from the words to a leader line
+const BESIDE = 5; // how near a box, in the units of a view 160 wide, an arrow ends that goes to it
 const GROWN = 3; // how many times bigger the shapes may be than their lesson's own view would draw them
 // The page's small text, about, until there is a page to measure it in: a line's height, how far down it the letters
 // stand, and how wide some words are.
@@ -101,6 +104,20 @@ function trimmed(block) {
   const move = ([x, y]) => [x - (x0 + x1 - w) / 2, y - (y0 + y1 - h) / 2];
   return { ...block, view: [w, h], shapes: block.shapes.map((s) => (s.points ? { ...s, points: s.points.map(move) } : { ...s, at: move(s.at) })) };
 }
+
+// Boxes joined by arrows say who leads to whom: such a drawing may be taller than its lesson has it, for words to fit in
+// its boxes. Any other shape keeps its proportions, as they may mean something.
+function isLoose({ shapes }) {
+  const parts = shapes.map((s) => ({ s, o: outline(s, 1) })).map(({ s, o: { pts, closed } }) => ({ kind: s.kind, closed, pts: closed ? [...pts, pts[0]] : pts }));
+  const boxes = parts.filter((p) => p.closed);
+  const by = (a) => boxes.filter((b) => distance(nearest(b.pts, a), a) < BESIDE);
+  const joins = parts.filter((p) => !p.closed).map(({ pts }) => [by(pts[0]), by(pts.at(-1))]);
+  return boxes.every((b) => b.kind === 'rect') && joins.every(([a, b]) => a.length || b.length) && joins.some(([a, b]) => b.some((q) => !a.includes(q)) && a.length);
+}
+const taller = (block, up) => {
+  const move = ([x, y]) => [x, y * up];
+  return { ...block, view: move(block.view), shapes: block.shapes.map((s) => (s.points ? { ...s, points: s.points.map(move) } : { ...s, at: move(s.at), ...(s.size && { size: move(s.size) }) })) };
+};
 
 // Points spaced about every `step` px along a polyline.
 function resample(pts, step = 5) {
@@ -248,6 +265,24 @@ const cross = (a, b, c, d) => splits(a, b, c, d) && splits(c, d, a, b);
 // Does the line a-b run over an arrow, or another open line?
 const crosses = (a, b, { pts }) => pts.some((q, i) => i > 0 && cross(a, b, pts[i - 1], q));
 
+// How far a point is from the stretch a-b.
+function offLine(p, a, b) {
+  const [vx, vy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
+  return distance(p, [a[0] + vx * t, a[1] + vy * t]);
+}
+// How far a box is from an open line.
+function offBox(box, pts) {
+  let least = Infinity;
+  for (let i = 1; i < pts.length && least; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    if (segmentHitsBox(a, b, box)) return 0;
+    for (const p of [a, b]) least = Math.min(least, apart([...p, ...p], box));
+    for (const p of [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]]) least = Math.min(least, offLine(p, a, b));
+  }
+  return least;
+}
+
 // ---- Where the labels go ------------------------------------------------------------------------------------------
 // A label stands in its shape, or as near it as it can. Each way to set them all out has a price, in px of leader line:
 // the length of its lines and, for whatever else makes a drawing harder to read, the length of line that is as bad. The
@@ -256,20 +291,36 @@ const LAID = 10000; // a label on top of another
 const STRUCK = 4000; // a line through a label, and each px that they are too wide for the column
 const ASTRAY = 400; // a label in a shape that isn't its own
 const THROUGH = 240; // a line through another labelled shape or arrow, or along the edge of one
-const NEARER = 44; // a label right by another labelled shape or arrow, and farther from its own: it would read as that one's
+const NEARER = 130; // a label right by another labelled shape or arrow, and farther from its own: it would read as that one's
 const CROSSED = 40; // two lines that cross
 const ASKED = 40; // a label on another side than its lesson asked for
+const ASTRAY_END = 220; // the name of a line that isn't at the end its lesson asked for
+const SAME_END = 20; // so much less, where it is by that end after all
+const AMID = 30; // the name of a slanting line, or of an axis, along it and not at an end
+const FLUSH = 6; // the name of another level or upright line at its end, not over its middle
+const FAR = 40; // the name of a line that has to have a pointer to it
+const STRETCHED = 60; // boxes and arrows drawn twice as tall as their lesson has them
 const BROKEN = 24; // each line of a label past the fewest
-const UNLIKE = 12; // of two shapes of a size, one with its label in it and one with it outside
+const UNLIKE = 12; // of two shapes of a size, one with its label in it and one with it outside, or on more lines
 const ASKEW = 0.4; // each px a line runs aslant, or a label stands aside of its line
+const OUTSIDE = 30; // the name of a box with arrows, outside it
+const SHRUNK = 180; // a drawing that is shown smaller for the names in its boxes
+const SIDEWAYS = 200; // a drawing of boxes and arrows twice as wide as its column
 const HIGHER = 1; // each px the drawing is taller than a picture
 const SMALL = 1100; // the shapes at half the size they would have with no labels
 // How much looking a drawing gets: past so many times that a label's place was held against another label or a shape, the
 // cheapest way so far is drawn. Up to a dozen labels are done long before that; 40 would take minutes on a phone.
 const MOST = 1000000;
+const DEAR = 100; // what the labels cost past what each would by itself, for them to be tried in so many more orders (MIXED)
+const MIXED = 16;
 
 const SHARES = [0.5, 0.25, 0.75, 0, 1]; // where along its shape a label stands
 const ENDS = [0.5, 0, 1]; // what of the label is there: its middle, or one of its ends
+const BY = 16; // px at most from a line to its name, for the two to read as one without a pointer
+const TALLER = [1, 1.25, 1.5, 1.8, 2.2]; // how many times as tall boxes and arrows may be drawn, so that their words fit in them
+const TALLEST = 1.25; // and how much taller than a picture that makes the drawing at most
+const WIDER = [1.05, 1.1, 1.15, 1.3, 1.5, 1.75, 2]; // and how many times as wide as the column, where they fit in no other way
+const SHOWN_SMALLER = 1.15; // up to so much wider, the whole is shown that much smaller and not cut off
 const STEPS = Array.from({ length: 10 }, (_, i) => i * (i + 6)); // px it is moved off, less at a time close by
 
 // Tells at once whether there is ink in a box: a map of it in cells, each with the sum of those above and left of it.
@@ -287,6 +338,31 @@ function inkMap(outlines, view) {
   };
 }
 
+// Where an open line can be named at an end of it, as the axes and the lines of a graph are. tips: by side, the point where
+// it goes farthest that way; a level line has none above and below, nor an upright one left and right (lies). ends: those
+// of its two ends that are free. None is where another shape is, or where another line begins or ends as well, as two
+// axes do: it would be unclear which is meant. It may be on the middle of another line, as the mark of a value on an axis
+// is. slants: it is best named at an end: a slanting line, a curve, or an axis (a level or an upright line that meets one
+// of the other kind end to end).
+function endsOf(p, others, close) {
+  const last = (q) => [q.pts[0], q.pts.at(-1)];
+  const at = (a, q) => last(q).some((b) => distance(a, b) < close);
+  const free = (a) => !others.some((q) => (q.closed ? (!p.outer.has(q) && inside(a, q.rough)) || distance(nearest(q.pts, a), a) < close : at(a, q)));
+  const level = (q) => q.h <= q.w / 4;
+  const upright = (q) => q.w <= q.h / 4;
+  // The middle one of those that are about as far that way.
+  const farthest = (d, way) => {
+    const edge = p.box[way < 0 ? d : d + 2];
+    const most = p.pts.filter((a) => Math.abs(a[d] - edge) <= (d ? p.h : p.w) / 50);
+    return most[most.length >> 1];
+  };
+  const tips = { above: !level(p) && farthest(1, -1), below: !level(p) && farthest(1, 1), left: !upright(p) && farthest(0, -1), right: !upright(p) && farthest(0, 1) };
+  for (const side of Object.keys(tips)) if (!tips[side] || !free(tips[side])) delete tips[side];
+  const lies = level(p) || upright(p);
+  const axis = lies && others.some((q) => !q.closed && (level(p) ? upright(q) : level(q)) && last(p).some((a) => at(a, q)));
+  return { tips, ends: last(p).filter(free), lies, slants: Object.keys(tips).length > 0 && (axis || !lies) };
+}
+
 // What the labels go by, in the drawing's own units: every shape with its outline (pts), its box and its middle, and the
 // shapes it stands in; for one with a label, also the points round it that the label stands off (rim), by side. The
 // label's line runs to the middle of a closed shape if that is clear (seen): well inside it, and neither near the edge of
@@ -299,7 +375,7 @@ function survey({ shapes, labels = [], view }) {
     const pts = closed ? [...open, open[0]] : open;
     const box = extent(pts);
     const [w, h] = [box[2] - box[0], box[3] - box[1]];
-    const rough = pts.length > 60 ? pts.filter((p, i) => i % 5 === 0) : pts; // enough to tell what is in it
+    const rough = pts.length > 60 ? pts.filter((p, i) => i % 5 === 0 || i === pts.length - 1) : pts; // enough to tell what is in it
     return { id: s.id, closed, solid: closed && s.style === 'filled', pts, rough, box, w, h, mid: [box[0] + w / 2, box[1] + h / 2], area: closed ? area(pts) : 0, named: labels.some((l) => l.on === s.id) };
   });
   // The shapes each stands in, whole or in part. Those that it only touches, as a table's rows do, are not among them.
@@ -331,18 +407,20 @@ function survey({ shapes, labels = [], view }) {
     } else {
       const points = alone(SHARES.slice(0, 3).map((t) => along(p.pts, t)));
       p.rim = { above: points, below: points, left: points, right: points };
+      Object.assign(p, endsOf(p, others, close));
     }
   }
-  return { parts, inked: inkMap(parts.map((p) => p.pts), view) };
+  return { parts, view, inked: inkMap(parts.map((p) => p.pts), view) };
 }
 
-// The ways to set some words in lines: in one, in two and so on, each as even as it goes.
+// The ways to set some words in lines: in one, in two and so on, each as even as it goes. A few letters stay on one.
 function settings(text, type) {
   const ways = [];
   for (let most = type.width(text); ; most = ways.at(-1).w - 1) {
     const lines = wrap(text, most, type.width);
     if (lines.length === ways.at(-1)?.lines.length) return ways; // its longest word goes no narrower
     ways.push({ lines, w: Math.max(0, ...lines.map(type.width)), h: lines.length * type.line });
+    if (most < 2 * type.line) return ways;
   }
 }
 
@@ -352,7 +430,7 @@ function placeIn({ part, number, ways, others }, inked, S) {
   if (!part.closed || part.solid || part.holds) return null;
   for (const way of ways) {
     // Letters are lower than their line, so they have room of their own over and under them. A number's disc has none.
-    const [dx, dy] = [way.w / 2 + CLEAR, way.h / 2 + (number ? CLEAR : 0)].map((v) => v / S);
+    const [dx, dy] = [way.w / 2 + (number ? CLEAR : INSET), way.h / 2 + (number ? CLEAR : 0)].map((v) => v / S);
     for (const down of [0.5, 0.4, 0.6, 0.3, 0.7]) {
       for (const across of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
         const mid = [part.box[0] + part.w * across, part.box[1] + part.h * down];
@@ -366,26 +444,38 @@ function placeIn({ part, number, ways, others }, inked, S) {
 }
 
 // A label's places by its shape: those clear of ink, and a row for each label over and under the drawing, where there is
-// always room. Each has the price it has by itself (least), and they come by it, the cheapest first. S: px a unit.
-// across, down: the shapes' size. slack: the px of the column that they leave.
-function placesBy({ part, side: asked, over, aside }, inked, { S, across, down, slack, line, rows }) {
+// always room. Each has the price it has by itself (least), and they come by it, the cheapest first. A line's name has no
+// pointer where it is right by it. S: px a unit. across, down: the shapes' size. slack: the px of the column that they
+// leave.
+function placesBy({ part, side: asked, over, aside }, inked, { S, across, down, slack, line, rows, rim: edge, outside }) {
   const px = ([x, y]) => [x * S, y * S];
   const rim = Object.fromEntries(Object.entries(part.rim).map(([side, points]) => [side, points.map(px)]));
   const mid = px(part.mid);
-  const place = (way, side, point, x, y) => {
+  const drawn = part.closed ? null : part.rough.map(px);
+  const tips = Object.fromEntries(Object.entries(part.tips ?? {}).map(([side, tip]) => [side, px(tip)]));
+  const wanted = part.tips?.[asked] && part.ends.includes(part.tips[asked]) ? tips[asked] : null; // the end that its lesson asks for
+  // What it costs that the label is on this side, and there: at a tip or an end of its line, or not (at).
+  const misplaced = (side, point, at) => {
+    if (wanted) return side === asked && at === 'tip' ? 0 : ASTRAY_END - (distance(point, wanted) < 1 ? SAME_END : 0);
+    return (asked && asked !== side ? ASKED : 0) + (at ? (part.slants ? 0 : FLUSH) : part.slants ? AMID : 0);
+  };
+  const place = (way, side, point, x, y, at) => {
+    const price = misplaced(side, point, at) + way.more * BROKEN + (part.closed && !part.holds ? outside : 0);
+    const gap = drawn && offBox([x, y, x + way.w, y + way.h], drawn);
+    if (drawn && gap <= BY) return { way, side, x, y, leader: null, gap, least: price + Math.max(0, gap - EDGE) };
     const to = part.seen ? mid : point;
     // Its line starts at the edge that faces the shape, right across from where it runs to if it can.
     const level = side === 'left' || side === 'right';
     const from = level ? [side === 'left' ? x + way.w + NEAR : x - NEAR, within(to[1], y + line / 2, y + way.h - line / 2)] : [within(to[0], x + NEAR, x + way.w - NEAR), side === 'above' ? y + way.h : y];
     const length = part.seen ? rim[side].reduce((low, p) => Math.min(low, distance(p, from)), Infinity) : distance(to, from);
     const askew = level ? Math.abs(from[1] - to[1]) + Math.abs(y + way.h / 2 - from[1]) / 2 : Math.abs(from[0] - to[0]) + Math.abs(x + way.w / 2 - from[0]) / 2;
-    return { way, side, x, y, leader: [from, to], least: length + askew * ASKEW + (asked && asked !== side ? ASKED : 0) + way.more * BROKEN };
+    return { way, side, x, y, leader: [from, to], least: length + askew * ASKEW + price + (drawn ? FAR : 0) };
   };
   const [near, past] = [[], []];
-  const add = (way, side, point, x, y) => {
-    if (Math.max(EDGE, -x) + Math.max(EDGE, x + way.w - across) > slack + 0.01) return false;
+  const add = (way, side, point, x, y, at) => {
+    if (Math.max(edge, -x) + Math.max(edge, x + way.w - across) > slack + 0.01) return false;
     if (inked([(x - CLEAR) / S, (y - CLEAR) / S, (x + way.w + CLEAR) / S, (y + way.h + CLEAR) / S])) return false;
-    return near.push(place(way, side, point, x, y));
+    return near.push(place(way, side, point, x, y, at));
   };
   // The first three clear places on a way out from the shape.
   const walk = (values, at) => values.reduce((found, v) => (found < 3 && at(v) ? found + 1 : found), 0);
@@ -393,23 +483,53 @@ function placesBy({ part, side: asked, over, aside }, inked, { S, across, down, 
   const points = (side) => rim[side].filter((p, i) => !rim[side].slice(0, i).some((q) => distance(p, q) < 24));
   // x moved so that the label is in the column, whose spare room may be at one side (most: slack) or at both.
   const kept = (x, w, most) => (w > across + 2 * most ? (across - w) / 2 : within(x, -most, across + most - w));
+  // From a line its name is as far at every side, and each of its ends has places of its own.
+  const [off, ends] = [drawn ? EDGE : GAP, part.lies ? part.ends.map(px) : []];
   for (const side of ['above', 'below']) {
-    const y = (way, edge, step) => (side === 'above' ? edge - EDGE - step - way.h : edge + EDGE + step);
-    for (const way of over) for (const point of points(side)) for (const share of ENDS) {
+    const y = (way, from, step) => (side === 'above' ? from - EDGE - step - way.h : from + EDGE + step);
+    const stand = (way, point, share, at) => {
       const x = point[0] - NEAR - (way.w - 2 * NEAR) * share;
-      const ys = STEPS.map((step) => y(way, point[1], step));
-      walk(ys, (at) => add(way, side, point, kept(x, way.w, slack - EDGE), at));
+      walk(STEPS.map((step) => y(way, point[1], step)), (down) => add(way, side, point, kept(x, way.w, slack - edge), down, at));
+    };
+    for (const way of over) {
+      for (const point of points(side)) for (const share of ENDS) stand(way, point, share);
+      if (tips[side]) for (const share of ENDS) stand(way, tips[side], share, 'tip');
+      else for (const end of ends) stand(way, end, end[0] < mid[0] ? 0 : 1, 'end');
     }
     const [[way], [point]] = [over, rim[side]];
-    for (let i = 0; i < rows.many; i++) past.push(place(way, side, point, kept(point[0] - way.w / 2, way.w, slack - EDGE), y(way, side === 'above' ? 0 : down, i * rows.high)));
+    for (let i = 0; i < rows.many; i++) past.push(place(way, side, point, kept(point[0] - way.w / 2, way.w, slack - edge), y(way, side === 'above' ? 0 : down, i * rows.high)));
   }
   for (const side of ['left', 'right']) {
-    const x = (way, edge, step) => (side === 'left' ? edge - GAP - step - way.w : edge + GAP + step);
-    for (const way of aside) for (const point of points(side)) {
-      // Among the shapes, or in the margin past them all: level with its point, or a little up or down.
-      const xs = STEPS.map((step) => x(way, point[0], step)).filter((v) => v >= -EDGE && v + way.w <= across + EDGE);
-      for (const share of ENDS) walk(xs, (at) => add(way, side, point, at, point[1] - way.h * share));
-      for (const step of STEPS.flatMap((v) => [v, -v])) add(way, side, point, x(way, side === 'left' ? 0 : across, 0), point[1] - way.h / 2 + step);
+    const x = (way, from, step) => (side === 'left' ? from - off - step - way.w : from + off + step);
+    const stand = (way, point, shares, at) => {
+      const xs = STEPS.map((step) => x(way, point[0], step)).filter((v) => at || (v >= -EDGE && v + way.w <= across + EDGE));
+      for (const share of shares) walk(xs, (from) => add(way, side, point, from, point[1] - way.h * share, at));
+    };
+    for (const way of aside) {
+      for (const point of points(side)) {
+        // Among the shapes, or in the margin past them all: level with its point, or a little up or down.
+        stand(way, point, ENDS);
+        for (const step of STEPS.flatMap((v) => [v, -v])) add(way, side, point, x(way, side === 'left' ? 0 : across, 0), point[1] - way.h / 2 + step);
+      }
+      if (tips[side]) stand(way, tips[side], ENDS, 'tip');
+      else for (const end of ends) stand(way, end, [end[1] < mid[1] ? 0 : 1], 'end');
+    }
+  }
+  // Beside a slanting line, at either hand and as near to it as may be.
+  if (drawn && !part.lies) {
+    for (const point of points('above')) {
+      const k = drawn.findIndex((q, i) => i > 0 && offLine(point, drawn[i - 1], q) < 0.5);
+      if (k < 0) continue;
+      const long = distance(drawn[k - 1], drawn[k]);
+      const [nx, ny] = [(drawn[k][1] - drawn[k - 1][1]) / long, (drawn[k - 1][0] - drawn[k][0]) / long];
+      for (const [dx, dy] of [[nx, ny], [-nx, -ny]]) {
+        const sides = [dy < 0 ? 'above' : 'below', dx < 0 ? 'left' : 'right'];
+        const side = sides.includes(asked) ? asked : sides[Math.abs(dy) < Math.abs(dx) ? 1 : 0];
+        for (const way of side === 'above' || side === 'below' ? over : aside) {
+          const out = EDGE + (Math.abs(dx) * way.w + Math.abs(dy) * way.h) / 2;
+          walk([0, 3, 6], (step) => add(way, side, point, point[0] + dx * (out + step) - way.w / 2, point[1] + dy * (out + step) - way.h / 2));
+        }
+      }
     }
   }
   return [...near, ...past].sort((a, b) => a.least - b.least);
@@ -417,23 +537,26 @@ function placesBy({ part, side: asked, over, aside }, inked, { S, across, down, 
 
 // What a place costs, with which shapes the label is in or by, and which its line runs through. Words don't show on a
 // solid shape, so none of them is there.
-function priced({ box: [x0, y0, x1, y1], leader, least }, { part, others }, { S, line, solid }) {
-  if (!leader) return least;
+function priced({ box: [x0, y0, x1, y1], side, leader, least }, { part, others }, { S, line, solid }) {
+  if (side === 'in') return least;
   const box = [x0 / S, y0 / S, x1 / S, y1 / S];
   const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   if (solid.some((p) => isIn(mid, p))) return Infinity;
-  const from = [leader[0][0] / S, leader[0][1] / S];
-  const to = [leader[1][0] / S, leader[1][1] / S];
+  const [from, to] = leader ? leader.map(([x, y]) => [x / S, y / S]) : [mid, mid];
+  // Lines that meet in its shape, as in a point of a graph, are not in the way of the line to it.
+  const short = Math.min(0.5, (part.closed ? Math.min(part.w, part.h) / 2 + 2 / S : 0) / (distance(from, to) || 1));
+  const till = [to[0] + (from[0] - to[0]) * short, to[1] + (from[1] - to[1]) * short];
   const near = line / S;
-  const own = Math.min(near, apart(box, part.box));
+  const off = (p) => (p.closed ? apart(box, p.box) : offBox(box, p.rough));
+  const own = Math.min(near, off(part) - 1 / S); // as near to another is no nearer: a value is named where its line meets the axis
   const whole = [Math.min(box[0], to[0]) - near, Math.min(box[1], to[1]) - near, Math.max(box[2], to[0]) + near, Math.max(box[3], to[1]) + near]; // the label with its line, and what is near it
   let cost = least;
   for (const p of others) {
     if (!boxesMeet(whole, p.box)) continue;
     if (p.closed && isIn(mid, p)) cost += ASTRAY;
     if (!p.named || part.over.has(p)) continue;
-    if (segmentHitsBox(from, to, p.box) && (p.closed ? through : crosses)(from, to, p)) cost += THROUGH;
-    if (apart(box, p.box) < own) cost += NEARER;
+    if (leader && segmentHitsBox(from, to, grow(p.box, 0.01)) && (p.closed ? through(from, to, p) : crosses(from, till, p))) cost += THROUGH;
+    if (off(p) < own) cost += NEARER;
   }
   return cost;
 }
@@ -445,7 +568,7 @@ function ready(p, name, size) {
   const { x, y, way: { w, h }, leader } = p;
   p.of = name;
   p.box = [x, y, x + w, y + h];
-  p.reach = [Math.max(EDGE, -x), Math.max(EDGE, -y), Math.max(EDGE, x + w - size.across), Math.max(EDGE, y + h - size.down)];
+  p.reach = [Math.max(size.rim, -x), Math.max(size.rim, -y), Math.max(size.rim, x + w - size.across), Math.max(size.rim, y + h - size.down)];
   p.words = grow(p.box, NEAR);
   p.around = grow(p.box, GAP, NEAR);
   const to = leader ? leader[1] : [x, y];
@@ -454,8 +577,8 @@ function ready(p, name, size) {
 }
 
 // How far past the shapes some places reach together, and the price of what two such sets take that isn't there.
-function margins(places) {
-  const most = [EDGE, EDGE, EDGE, EDGE];
+function margins(places, { rim }) {
+  const most = [rim, rim, rim, rim];
   for (const p of places) for (let i = 0; i < 4; i++) most[i] = Math.max(most[i], p.reach[i]);
   return most;
 }
@@ -463,7 +586,7 @@ const lack = (a, b, { slack, down, tall }) => STRUCK * Math.max(0, Math.max(a[0]
 
 // The price of two labels where they stand.
 function clash(a, b) {
-  const unlike = !a.leader !== !b.leader && a.of.like.has(b.of.on) ? UNLIKE : 0;
+  const unlike = a.of.like.has(b.of.on) && (a.side === 'in' ? b.side !== 'in' : b.side === 'in' || a.way.lines.length !== b.way.lines.length) ? UNLIKE : 0;
   if (!boxesMeet(a.whole, b.whole)) return unlike;
   if (boxesMeet(a.box, b.around)) return LAID;
   const struck = (p, q) => (p.leader && segmentHitsBox(p.leader[0], p.leader[1], q.words) ? STRUCK : 0);
@@ -489,7 +612,7 @@ function among(p, rest, own, low, work) {
 
 // The cheapest of a label's places with the rest where they are; the one it has (now), if none is cheaper.
 function cheapest(name, now, rest, size, work) {
-  const taken = margins(rest);
+  const taken = margins(rest, size);
   const before = lack(taken, taken, size);
   const own = (p) => p.cost + lack(taken, p.reach, size) - before;
   let pick = now;
@@ -523,7 +646,7 @@ function settle(names, by, size, work) {
     still = at[i] === pick ? still + 1 : 1;
     at[i] = pick;
   }
-  const taken = margins(at);
+  const taken = margins(at, size);
   const cost = at.reduce((sum, p, i) => at.slice(0, i).reduce((more, q) => more + clash(p, q), sum + p.cost), lack(taken, taken, size));
   return { cost, at, taken };
 }
@@ -531,45 +654,78 @@ function settle(names, by, size, work) {
 // Where a diagram's labels go in a column width px wide, by a picture's height px: the scale S of its shapes, in px a
 // unit, every shape's outline in px (forms, and ideal: closed ones back to their start), and the labels, each with its
 // words in lines, their box, their side of the shape (or 'in' it) and their leader line, all from the shapes' corner,
-// which is ML, MT into the drawing; and the drawing's size W by H. type: the text they are in (without a page, PLAIN).
-// numbered: the shapes whose labels are numbers, each in a disc. compared: how much looking it took (see MOST).
+// which is ML, MT into the drawing; and the drawing's size W by H. Where the names of boxes with arrows fit in no other
+// way it is by times as wide as the column: it is shown that much smaller, or it scrolls (sideways). type: the text they
+// are in (without a page, PLAIN). numbered: the shapes whose labels are numbers, each in a disc. compared: how much
+// looking it took (see MOST).
 export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] }) {
-  const block = trimmed(diagram);
-  const { shapes, labels = [], view: [w, h] } = block;
-  const plan = survey(block);
-  const names = labels.map((l) => {
+  const given = trimmed(diagram);
+  const words = (given.labels ?? []).map((l, i) => {
     const number = numbered.indexOf(l.on) + 1;
-    const ways = number ? [{ lines: [String(number)], w: type.line + NEAR, h: type.line + NEAR }] : settings(l.text, type);
-    const part = plan.parts.find((p) => p.id === l.on);
-    return { ...l, number, ways, part, others: plan.parts.filter((p) => p !== part && (p.closed || p.named) && !part.outer.has(p)) };
+    return { ...l, i, number, ways: number ? [{ lines: [String(number)], w: type.line + NEAR, h: type.line + NEAR }] : settings(l.text, type) };
   });
+  if (!isLoose(given)) return layOut([given], words, { width, height, type });
+  // Boxes and arrows: how many of the names fit in their boxes, in drawings so many px across and so many times as tall.
+  // Boxes that make room for a name beside them have the less room for their own, so that counts too.
+  const tall = TALLER.map((up) => taller(given, up)).filter((block, i) => !i || (width - 2 * RIM) * block.view[1] / block.view[0] <= TALLEST * height);
+  const plans = tall.map(survey);
+  const held = (plan, across) => words.filter((n) => placeIn(nameIn(plan, n), plan.inked, (across - 2 * RIM) / plan.view[0])).length;
+  const both = (plan, across) => held(plan, across) + held(plan, across * 0.85);
+  const best = (across) => plans.reduce((at, plan, i) => (both(plan, across) > both(plans[at], across) ? i : at), 0);
+  const at = (across, under) => layOut([...new Set([0, best(across)])].map((i) => tall[i]), words, { width: across, height: height * across / width, type, rim: RIM, outside: OUTSIDE, under });
+  const fit = (across) => held(plans[best(across)], across);
+  const most = fit(WIDER.at(-1) * width);
+  if (fit(width) >= most) return at(width);
+  // The names fit in a wider drawing. It is as little wider as it takes, and drawn if they aren't as well off beside
+  // their boxes in the column.
+  const by = WIDER.find((v) => fit(v * width) >= most);
+  const wide = at(by * width);
+  return at(width, wide.cost + (by > SHOWN_SMALLER ? SIDEWAYS * by : SHRUNK)) ?? { ...wide, by, sideways: by > SHOWN_SMALLER };
+}
+const nameIn = (plan, n) => {
+  const part = plan.parts.find((p) => p.id === n.on);
+  return { ...n, part, others: plan.parts.filter((p) => p !== part && (p.closed || p.named) && !part.outer.has(p)) };
+};
+
+// blocks: the drawing as it is and, where it may be, taller. words: its labels, each with the ways to set it in lines.
+// rim: px round the shapes. outside: what a name outside its shape costs. Null if there is no way that costs less than under.
+function layOut(blocks, wordsOf, { width, height, type, rim = EDGE, outside = 0, under = Infinity }) {
+  const { shapes, view: [w, h] } = blocks[0];
   // A word that is wider than the column makes it wider, and the drawing is shown smaller.
-  const room = Math.max(width, ...names.map((n) => n.ways.at(-1).w + 2 * EDGE));
-  for (const n of names) {
-    const fit = (most) => {
-      const some = n.ways.filter((way) => way.w <= most);
-      return (some.length ? some : n.ways.slice(-1)).slice(0, 3).map((way, more) => ({ ...way, more }));
-    };
-    n.over = fit(Math.min(OVER * type.line, room - 2 * EDGE));
-    n.aside = fit(Math.min(ASIDE * type.line, room / 2));
+  const room = Math.max(width, ...wordsOf.map((n) => n.ways.at(-1).w + 2 * EDGE));
+  const fit = (ways, most) => {
+    const some = ways.filter((way) => way.w <= most);
+    return (some.length ? some : ways.slice(-1)).slice(0, 3).map((way, more) => ({ ...way, more }));
+  };
+  const most = Math.min((width - 2 * rim) / w, (height - 2 * rim) / h); // the scale with no labels
+  // Each comes in several sizes.
+  const forms = blocks.map((block) => {
+    const plan = survey(block);
+    const names = wordsOf.map((n) => ({ ...nameIn(plan, n), over: fit(n.ways, Math.min(OVER * type.line, room - 2 * EDGE)), aside: fit(n.ways, Math.min(ASIDE * type.line, room / 2)) }));
     const near = (a, b) => Math.abs(a - b) <= a / 10;
-    n.like = new Set(names.filter((m) => m !== n && !m.number === !n.number && m.part.closed === n.part.closed && near(n.part.w, m.part.w) && near(n.part.h, m.part.h)).map((m) => m.on));
-  }
-  const rows = { many: names.length, high: Math.max(0, ...names.map((n) => n.over[0].h)) + NEAR + 1 };
-  const most = Math.min((width - 2 * EDGE) / w, (height - 2 * EDGE) / h); // the scale with no labels
-  const solid = plan.parts.filter((p) => p.solid);
-  const sizes = [];
-  for (let share = 1; share > 0.1; share -= 0.05) sizes.push({ S: most * share, share, small: SMALL * (1 / share - 1), orders: [...ORDERS] });
+    for (const n of names) n.like = new Set(names.filter((m) => m !== n && !m.number === !n.number && m.part.closed === n.part.closed && near(n.part.w, m.part.w) && near(n.part.h, m.part.h)).map((m) => m.on));
+    const form = { block, plan, names, solid: plan.parts.filter((p) => p.solid), sizes: [] };
+    for (let share = 1; share > 0.1; share -= 0.05) form.sizes.push({ form, S: most * share, share, rim, outside, small: SMALL * (1 / share - 1) + STRETCHED * (block.view[1] / h - 1), orders: [...ORDERS] });
+    return form;
+  });
+  const rows = { many: wordsOf.length, high: Math.max(0, ...forms[0].names.map((n) => n.over[0].h)) + NEAR + 1 };
   const work = { done: 0 };
-  let best = { cost: Infinity };
+  let best = { cost: under };
+  const keep = (size, L) => {
+    if (size.form !== forms[0] && L.taken[1] + size.down + L.taken[3] > TALLEST * height) return;
+    if (!size.low || L.cost < size.low.cost) size.low = L;
+    if (L.cost + size.small < best.cost) best = { ...L, cost: L.cost + size.small, size };
+  };
   // Sets the labels out with the shapes at one size, in as many of the orders that are left for it, as long as that can
   // still be the cheapest.
   const look = (size, many) => {
-    const { S, small } = size;
+    if (!size) return;
+    const { S, small, form: { names, plan, solid } } = size;
     for (const by of size.orders.splice(0, many)) {
       if (small >= best.cost || (best.at && work.done > MOST)) return;
       if (!size.names) {
-        Object.assign(size, { across: w * S, down: h * S, slack: room - w * S, tall: height, line: type.line, rows, solid });
+        const [across, down] = plan.view.map((v) => v * S);
+        Object.assign(size, { across, down, slack: room - across, tall: height, line: type.line, rows, solid });
         const owns = names.map((n) => placeIn(n, plan.inked, S));
         size.names = names.map((n, i) => {
           // Those asked to one side are in their shapes only when all of them are, and their shapes are of one size: under
@@ -582,30 +738,44 @@ export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] 
         size.least = size.names.reduce((sum, n) => sum + n.places[0].least, small);
       }
       if (size.least >= best.cost) return;
-      const L = settle(size.names, by, size, work);
-      if (L.cost + small < best.cost) best = { ...L, cost: L.cost + small, size };
+      keep(size, settle(size.names, by, size, work));
+    }
+  };
+  // Where the labels cost much more than each would by itself, one may have come off badly as the others had the room that
+  // it needs: they go in MIXED more orders, at the three sizes that came out cheapest.
+  const mend = () => {
+    const sizes = forms.flatMap((f) => f.sizes).filter((size) => size.low).sort((a, b) => a.low.cost + a.small - b.low.cost - b.small);
+    for (const size of sizes.slice(0, 3)) {
+      for (let go = 1; go <= MIXED && size.low.cost + size.small > size.least + DEAR && size.least < best.cost && work.done <= MOST; go++) {
+        const random = rng(go);
+        const turn = wordsOf.map(() => random());
+        keep(size, settle(size.names, (n) => turn[n.i], size, work));
+      }
     }
   };
   // First a few sizes far apart, in one order each; then the best of them and those next to it, in every order; then all
   // the rest. So a drawing with many labels has had the sizes that suit it by the time the looking ends.
-  for (const i of [0, 5, 10, 13, 15]) look(sizes[i], 1);
-  const found = sizes.indexOf(best.size);
-  for (const i of [0, 1, -1, 2, -2]) if (sizes[found + i]) look(sizes[found + i], ORDERS.length);
-  for (const size of sizes) look(size, ORDERS.length);
-  const { at, taken: [ML, MT, MR, MB], size: { S, share, across, down } } = best;
-  const forms = new Map(shapes.map((s) => [s.id, outline(s, S)]));
-  const ideal = new Map([...forms].map(([id, o]) => [id, o.closed ? [...o.pts, o.pts[0]] : o.pts]));
-  const set = names.map(({ on, text, number }, i) => {
-    const { way: { lines }, side, box, leader } = at[i];
+  for (const { sizes } of [...forms].reverse()) for (const i of [0, 5, 10, 13, 15]) look(sizes[i], 1);
+  const { form: found, share: shown } = best.size ?? forms[0].sizes[0];
+  const at = (sizes) => Math.max(0, sizes.findIndex((size) => size.share === shown));
+  for (const { sizes } of [found, ...forms.filter((f) => f !== found)]) for (const i of [0, 1, -1, 2, -2]) look(sizes[at(sizes) + i], ORDERS.length);
+  for (const { sizes } of forms) for (const size of sizes) look(size, ORDERS.length);
+  mend();
+  if (!best.at) return null;
+  const { at: places, taken: [ML, MT, MR, MB], size: { S, share, across, down, form } } = best;
+  const outlines = new Map(form.block.shapes.map((s) => [s.id, outline(s, S)]));
+  const ideal = new Map([...outlines].map(([id, o]) => [id, o.closed ? [...o.pts, o.pts[0]] : o.pts]));
+  const set = wordsOf.map(({ on, text, number }, i) => {
+    const { way: { lines }, side, box, leader } = places[i];
     return { on, text, number, lines, side, box, leader };
   });
   // The shapes that stand whole in one of solid ink, and all that each stands in.
   const inInk = new Map();
-  for (const p of plan.parts) {
+  for (const p of form.plan.parts) {
     const inks = [...p.outer].filter((q) => shapes.find((s) => s.id === q.id).style === 'filled').sort((a, b) => a.area - b.area);
     if (inks.length) inInk.set(p.id, { ink: inks[0].id, all: [...p.outer].map((q) => q.id) }); // ink: the nearest round it
   }
-  return { S, share, inInk, compared: work.done, type, labels: set, forms, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
+  return { cost: best.cost, S, share, inInk, compared: work.done, type, labels: set, forms: outlines, ideal, ML, MT, W: Math.min(ML + across + MR, room), H: MT + down + MB };
 }
 
 // The small text where a drawing stands, as fitLabels takes it.
@@ -674,6 +844,8 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     const { type, labels, forms, inInk, ML, MT, W, H } = L;
     svg.setAttribute('viewBox', `0 0 ${Math.ceil(W)} ${Math.ceil(H)}`);
     svg.style.maxWidth = `${Math.ceil(W)}px`; // no bigger than drawn, a pixel for a pixel
+    svg.style.width = L.sideways ? svg.style.maxWidth : '';
+    box.classList.toggle('sideways', L.sideways === true);
     groups.clear();
     marks.clear();
     const defs = svgEl('defs');
@@ -724,7 +896,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
       waiting = waiting.filter((s) => s !== next);
     }
 
-    // The labels, each in its place, with a line into its shape unless it stands in it.
+    // The labels, each in its place, with a line to its shape unless it stands in it or, a line's name, right by it.
     for (const l of labels) {
       const [x0, y0, x1, y1] = l.box;
       const g = svgEl('g', { class: `label${l.number ? ' numbered' : ''}`, 'data-label': l.on });
@@ -732,7 +904,8 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
         const [from, target] = l.leader.map(([x, y]) => [ML + x, MT + y]);
         const rand = rng(hashSeed(`${seed}:label:${l.on}`));
         g.append(svgEl('path', { d: d(stroke([from, target], false, rand, 0.5)), class: 'leader' }));
-        g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 2, class: 'dot' }));
+        // On a line a dot would read as a point of it, as on the line of a graph.
+        if (forms.get(l.on).closed) g.append(svgEl('circle', { cx: target[0].toFixed(1), cy: target[1].toFixed(1), r: 2, class: 'dot' }));
       }
       const anchor = l.number || l.side === 'in' || l.side === 'above' || l.side === 'below' ? 'middle' : l.side === 'left' ? 'end' : 'start';
       const x = ML + (anchor === 'middle' ? (x0 + x1) / 2 : anchor === 'end' ? x1 : x0);
@@ -755,6 +928,17 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     on = ids;
     for (const [id, g] of groups) g.classList.toggle('lit', ids.includes(id));
     for (const [id, g] of marks) g.classList.toggle('lit', ids.includes(id));
+    if (shown?.sideways && ids.length) uncover(ids);
+  }
+
+  // A drawing wider than its column scrolls sideways, and fades at the edge while more is out of sight. The parts in play
+  // come into sight.
+  const edge = () => box.classList.toggle('more', shown?.sideways === true && box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+  function uncover(ids) {
+    const parts = ids.map((id) => groups.get(id)?.getBoundingClientRect()).filter(Boolean);
+    const { left, width } = box.getBoundingClientRect();
+    const [from, to] = [Math.min(...parts.map((r) => r.left)), Math.max(...parts.map((r) => r.right))].map((x) => x - left);
+    if (from < 0 || to > width) box.scrollLeft += to - from > width ? from : (from + to - width) / 2;
   }
 
   // It fits its column: drawn once it is laid out, before it is painted, and again whenever the column's width, the
@@ -767,6 +951,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   ruler.append(words);
   const box = Object.assign(document.createElement('div'), { className: 'drawing' });
   box.append(svg, ruler);
+  box.addEventListener('scroll', edge, { passive: true });
   let drawn = '';
   let shown = null; // the layout this drawing has; laid may hold another one's by now
   const fit = () => {
@@ -779,6 +964,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
     if (laid.get(block)?.key !== key) laid.set(block, { key, L: fitLabels(block, { width, height, type: typeAt(ruler), numbered }) });
     shown = laid.get(block).L;
     render(shown);
+    edge();
   };
   made.add(fit);
   const sizes = new ResizeObserver(fit);

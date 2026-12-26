@@ -806,7 +806,16 @@ stands higher in the picture than the level it has.
 - A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
   be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
-  where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+  where the middle is not its alone: a house drawn round its rooms, circles that overlap. A 4px dot ends it.
+- The name of a line, an axis or an arrow is right by it, 8 to 16px off, with nothing between: no pointer, and no dot,
+  which would read as a point of the line. Asked above, below, left or right it stands at the end that is farthest that
+  way: "Price" over the tip of its axis, "$4" where its dashed line meets the axis, "Supply" at the end of its curve. An
+  arrow between two boxes has its words beside its middle.
+- In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
+  the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
+  enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
+  and fades at the edge, as a table does, and the parts in play come into sight. Of a few boxes in a row, the names may
+  stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.
@@ -815,7 +824,8 @@ stands higher in the picture than the level it has.
   and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
-- Must not: shrink the words with the drawing, or say in its name what the question asks.
+- Must not: shrink the words with the drawing, but for the names of boxes and arrows above, or say in its name what the
+  question asks.
 
 ### Cycles, photos and flashcards
 

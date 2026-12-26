@@ -589,5 +589,90 @@
       {"on":"p2","text":"Packs"},
       {"on":"p3","text":"Pays out"}
     ]
+  },
+  {
+    "id": "counts",
+    "view": [200,124],
+    "shapes": [
+      {"kind":"rect","id":"everyone","at":[2,51],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"sick","at":[76,20],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"healthy","at":[76,82],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"sickPos","at":[150,4],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"sickNeg","at":[150,36],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"healthyPos","at":[150,66],"size":[48,22],"corner":3},
+      {"kind":"rect","id":"healthyNeg","at":[150,98],"size":[48,22],"corner":3},
+      {"kind":"arrow","id":"toSick","points":[[51,60],[75,32]]},
+      {"kind":"arrow","id":"toHealthy","points":[[51,64],[75,92]]},
+      {"kind":"arrow","id":"sickToPos","points":[[125,29],[149,16]]},
+      {"kind":"arrow","id":"sickToNeg","points":[[125,33],[149,46]]},
+      {"kind":"arrow","id":"healthyToPos","points":[[125,91],[149,78]]},
+      {"kind":"arrow","id":"healthyToNeg","points":[[125,95],[149,108]]}
+    ],
+    "labels": [
+      {"on":"everyone","text":"1,000 people"},
+      {"on":"sick","text":"20 sick"},
+      {"on":"healthy","text":"980 healthy"},
+      {"on":"sickPos","text":"18 positive"},
+      {"on":"sickNeg","text":"2 negative"},
+      {"on":"healthyPos","text":"98 positive"},
+      {"on":"healthyNeg","text":"882 negative"},
+      {"on":"toSick","text":"2%","side":"above"},
+      {"on":"toHealthy","text":"98%","side":"below"},
+      {"on":"sickToPos","text":"90%","side":"above"},
+      {"on":"sickToNeg","text":"10%","side":"below"},
+      {"on":"healthyToPos","text":"10%","side":"above"},
+      {"on":"healthyToNeg","text":"90%","side":"below"}
+    ]
+  },
+  {
+    "id": "price",
+    "view": [200,160],
+    "shapes": [
+      {"kind":"arrow","id":"price","points":[[24,140],[24,12]]},
+      {"kind":"arrow","id":"quantity","points":[[24,140],[152,140]]},
+      {"kind":"path","id":"demand","points":[[37,28],[128,126]]},
+      {"kind":"path","id":"supply","points":[[50,126],[141,28]]},
+      {"kind":"path","id":"fourdollars","style":"dashed","points":[[24,84],[89,84]]},
+      {"kind":"path","id":"fifty","style":"dashed","points":[[89,84],[89,140]]},
+      {"kind":"circle","id":"crossing","style":"filled","at":[89,84],"r":2.6}
+    ],
+    "labels": [
+      {"on":"price","text":"Price","side":"above"},
+      {"on":"quantity","text":"Quantity","side":"right"},
+      {"on":"demand","text":"Demand","side":"right"},
+      {"on":"supply","text":"Supply","side":"right"},
+      {"on":"fourdollars","text":"$4","side":"left"},
+      {"on":"fifty","text":"50","side":"below"},
+      {"on":"crossing","text":"Equilibrium","side":"right"}
+    ]
+  },
+  {
+    "id": "price-shift",
+    "view": [200,160],
+    "shapes": [
+      {"kind":"arrow","id":"price","points":[[24,140],[24,12]]},
+      {"kind":"arrow","id":"quantity","points":[[24,140],[152,140]]},
+      {"kind":"path","id":"demand","points":[[37,28],[128,126]]},
+      {"kind":"path","id":"before","points":[[50,126],[141,28]]},
+      {"kind":"path","id":"after","points":[[30.5,91],[89,28]]},
+      {"kind":"arrow","id":"shift","style":"thin","points":[[124,42],[80,42]]},
+      {"kind":"path","id":"oldprice","style":"dashed","points":[[24,84],[89,84]]},
+      {"kind":"path","id":"oldquantity","style":"dashed","points":[[89,84],[89,140]]},
+      {"kind":"path","id":"newprice","style":"dashed","points":[[24,56],[63,56]]},
+      {"kind":"path","id":"newquantity","style":"dashed","points":[[63,56],[63,140]]},
+      {"kind":"circle","id":"oldpoint","at":[89,84],"r":2.4},
+      {"kind":"circle","id":"newpoint","style":"filled","at":[63,56],"r":2.6}
+    ],
+    "labels": [
+      {"on":"price","text":"Price","side":"above"},
+      {"on":"quantity","text":"Quantity","side":"right"},
+      {"on":"demand","text":"Demand","side":"right"},
+      {"on":"before","text":"Old supply","side":"right"},
+      {"on":"after","text":"New supply","side":"above"},
+      {"on":"oldprice","text":"$4","side":"left"},
+      {"on":"newprice","text":"$6","side":"left"},
+      {"on":"oldquantity","text":"50","side":"below"},
+      {"on":"newquantity","text":"30","side":"below"}
+    ]
   }
 ]
