@@ -1283,8 +1283,10 @@ test('boxes and arrows with names too long for a phone scroll sideways: the edge
   });
 });
 
-// Whether the drawing of a how-to stays in view: over the list ('pinned'), beside it ('held'), or not.
-const stays = (card) => card.locator('.steps-figure').evaluate((figure) => ['pinned', 'held'].find((name) => figure.classList.contains(name)) ?? false);
+// Whether the drawing of a how-to stays in view: over the list ('pinned'), beside it ('alongside'), or not.
+const stays = (card) => card.locator('.steps-figure').evaluate((figure) => ['pinned', 'alongside'].find((name) => figure.classList.contains(name)) ?? false);
+// Two lines wide, or more, beside the list.
+const SAYS = 'Read it from left to right. Each arrow has the share of the people in the box before it, and each box has how many of them that is.';
 // The same once the page is told of its window's size again, which has not changed.
 const tick = async (frame, card) => {
   await frame.evaluate(() => dispatchEvent(new Event('resize')));
@@ -1292,7 +1294,7 @@ const tick = async (frame, card) => {
 };
 // A tree of ten arrows and boxes, as high as wide on a phone; each step is about one or two of its boxes.
 test('in a how-to over a drawing the parts that light up are in sight with the words of the step: under the head while the list goes by, and in the chat on a phone right over the step; in a low view the words come first', { timeout: 180000 }, async () => {
-  const tree = { ...DRAWINGS.find((d) => d.id === 'counts'), id: 'tree', step: false, text: 'Read it from left to right.' };
+  const tree = { ...DRAWINGS.find((d) => d.id === 'counts'), id: 'tree', step: false, text: SAYS };
   const boxes = tree.shapes.filter((s) => s.kind === 'rect').map((s) => s.id);
   const text = 'Take the share of these people that is in the box beside it, and write down how many of them there are.';
   const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'tree', items: [...boxes, boxes[1]].map((id) => ({ text, highlight: [id], why: 'You can add people up.' })), sources: [1] };
@@ -1313,8 +1315,10 @@ test('in a how-to over a drawing the parts that light up are in sight with the w
       }
       await button(card, 'Previous').click();
       await seen('back a step');
-      assert.equal(await card.locator('.steps-figure .caption').innerText(), 'Read it from left to right.', 'what to notice in it stands under it');
-      if (full) assert.equal(await stays(card), low ? false : place === 'full' ? 'held' : 'pinned', `${where}: it stays where there is room for the words under it, or beside it`);
+      assert.equal(await card.locator('.steps-figure .caption').innerText(), SAYS, 'what to notice in it stands under it');
+      const within = await card.locator('.steps-figure').evaluate((figure) => { const text = document.createRange(); text.selectNodeContents(figure.querySelector('.caption')); return Math.max(...[...text.getClientRects()].map((r) => r.right)) - figure.querySelector('.drawing').getBoundingClientRect().right; });
+      assert.ok(within <= 1, `${where}: the text under the drawing goes ${within}px past it, over the list`);
+      if (full) assert.equal(await stays(card), low ? false : place === 'full' ? 'alongside' : 'pinned', `${where}: it stays where there is room for the words under it, or beside it`);
       if (place !== 'phone' || !full || low) return;
       // It stays or goes by the window's height alone, not by whether it stayed a moment ago.
       const at = async (high) => {

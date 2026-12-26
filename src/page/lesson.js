@@ -1101,7 +1101,7 @@ export function start() {
 
   // The 3D model or the drawing of a list that lights its parts: where it sticks over the list, what scrolls into view under it
   // stops at its height (--rig-h). A model is low enough for that. A drawing sticks where it leaves the words of a step room under
-  // it, clear of what covers the view: over the list without its text (.pinned), and beside it with that (.held).
+  // it, clear of what covers the view: over the list without its text (.pinned), and beside it with that (.alongside).
   const stickyOf = (figure) => (figure.matches('.steps-rig') ? figure : figure.firstElementChild);
   function keepsInView(figure, body) {
     const part = stickyOf(figure);
@@ -1112,7 +1112,7 @@ export function start() {
       const high = part.offsetHeight - parseFloat(getComputedStyle(part).paddingBottom);
       const room = viewHeight() - topClear() - high >= WORDS_UNDER;
       figure.classList.toggle('pinned', room && !BESIDE.matches);
-      figure.classList.toggle('held', room && BESIDE.matches);
+      figure.classList.toggle('alongside', room && BESIDE.matches);
     };
     new ResizeObserver(fits).observe(part);
     addEventListener('resize', fits);
