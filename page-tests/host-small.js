@@ -39,15 +39,16 @@ test('a photo’s credit names its author and licence, or says that they are on 
 
 // The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
 // Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own;
-// sources: those of its research.
-async function alone(context = {}, ex = 'quicksort', change = {}, sources = null) {
+// sources: those of its research. media: its photos, by their place.
+async function alone(context = {}, ex = 'quicksort', change = {}, sources = null, media = {}) {
   const { lesson: whole, brief: research } = results[ex].result.structuredContent;
   const lesson = { ...whole, ...change };
   const brief = { ...research, ...(sources && { sources }) };
-  const html = await buildLesson({ lesson, brief, media: {} });
+  const html = await buildLesson({ lesson, brief, media });
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: 'reduce', ...context });
   const opens = [];
   await ctx.route(/^https?:/, (r) => r.abort());
+  await ctx.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: picture(600, 800) }));
   await ctx.route('https://lesson.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await ctx.route('https://claude.ai/**', (r) => (opens.push(new URL(r.request().url())), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
   const page = await ctx.newPage();
@@ -97,6 +98,57 @@ test('with no chat, each question has Copy beside it, and the arrows move throug
     await until(() => note(page), (t) => t === 'Copied. Paste it into a new chat.', 'the copy');
     assert.ok((await page.evaluate(() => navigator.clipboard.readText())).includes(words));
     assert.equal(opens.length, 0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('what a photo beside the words says is more to read while it is under the foot, though the words end over it; its credit is not', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  // Low enough for the photo to be at its least height, so that it keeps its size as the view changes.
+  const { ctx, page } = await alone({ viewport: { width: 1280, height: 600 } }, 'quicksort', {}, null, { [`${blocks[0].id}:0`]: mediaFor('portrait').lesson });
+  try {
+    await primary(page).click();
+    await until(() => now(page).locator('.photo img').evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
+    // How far each goes under the foot, and what the foot says of it.
+    const foot = () =>
+      now(page).evaluate((step) => {
+        const acts = step.querySelector('.acts');
+        const [words, caption, credit] = ['.body > p', '.photo figcaption > :first-child', '.photo .credit'].map((part) => Math.round(step.querySelector(part).getBoundingClientRect().bottom - acts.getBoundingClientRect().top));
+        return { words, caption, credit, shade: getComputedStyle(acts, '::before').boxShadow !== 'none', more: document.querySelector('#next').textContent.includes('More below') };
+      });
+    const tall = async (under) => page.setViewportSize({ width: 1280, height: page.viewportSize().height + (await foot()).caption - under });
+    await tall(16);
+    await until(foot, (is) => is.words < 0 && is.caption === 16 && is.shade && is.more, 'the caption under the foot to be more to read');
+    await tall(-2);
+    await until(foot, (is) => is.caption === -2 && is.credit > 12 && !is.shade && !is.more, 'only the credit under it');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, the questions under Ask, and the line on what became of one, stand under a photo and the words beside it, as wide as the card', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const { ctx, page, typed } = await alone({ viewport: { width: 1280, height: 800 } }, 'quicksort', {}, null, { [`${blocks[0].id}:0`]: mediaFor('portrait').lesson });
+  try {
+    await primary(page).click();
+    await until(() => now(page).locator('.photo img').evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
+    // Whether each is under the photo, and how far from the edges of the words' column it starts and ends.
+    const lies = (sel) =>
+      now(page).evaluate((step, sel) => {
+        const box = (e) => e.getBoundingClientRect();
+        const [photo, words, room] = ['.photo', '.body > p', '.body'].map((part) => box(step.querySelector(part)));
+        const parts = [...step.querySelectorAll(sel)].map(box);
+        return { beside: words.left > photo.right && words.bottom < photo.bottom, parts: parts.map((r) => [r.top >= photo.bottom, Math.round(r.left - room.left), Math.round(r.right - room.right)]) };
+      }, sel);
+    await page.locator('#ask-btn').click();
+    const { beside, parts } = await lies('.ask-row');
+    assert.ok(beside && parts.length > 2, 'the words are beside the photo, and end before it');
+    assert.deepEqual(parts, parts.map(() => [true, -12, 12]), 'each question is a whole row under the photo');
+    await now(page).locator('.ask-list .btn-row').first().click();
+    await typed();
+    assert.match(await note(page), /^It’s in Claude/);
+    assert.deepEqual((await lies('.tutor')).parts, [[true, 0, 0]], 'the line on it, and Copy under it');
   } finally {
     await ctx.close();
   }
@@ -388,6 +440,27 @@ test('a worked solution whose answer ends in a full stop has one', { timeout: 60
   }
 });
 
+test('a worked solution that ends with the answer is not followed by it once more; one that does not is', { timeout: 60000 }, async () => {
+  const q = 'What does this program print? Type the numbers in the order it prints them.\n```\ndef jump(n):\n    if n < 20:\n        print(n)\n        jump(n * 2)\n        print(n)\n\njump(3)\n```';
+  const row = (last) => ({ kind: 'text', q, accept: ['3 6 12 12 6 3'], solution: ['On the way in it prints 3, 6 and 12.', last] });
+  const count = { kind: 'number', q: 'How many lines does it print?', answer: 6, unit: 'lines', solution: ['Three calls print two lines each: 3 × 2 = 6.'] };
+  const { tab, frame } = await showing([{ type: 'practice', id: 'p', title: 'Jumps', problems: [row('So the program prints 3 6 12 12 6 3.'), row('On the way back it prints 12, 6 and 3.'), count] }]);
+  try {
+    for (const after of ['', 'The answer is 3 6 12 12 6 3.', '']) {
+      await now(frame).locator('.answer').fill('1');
+      await primary(frame).click();
+      await now(frame).getByRole('button', { name: 'Show solution' }).click();
+      const solution = now(frame).locator('.comment.hint');
+      await solution.waitFor();
+      assert.equal((await solution.locator(':scope > p:not(.band-h)').allTextContents()).join(' '), after);
+      if (SHOTS && !after) await tab.screenshot({ path: `${SHOTS}/solution-says-answer.png` });
+      await primary(frame).click();
+    }
+  } finally {
+    await tab.close();
+  }
+});
+
 const OVERLAP = {
   type: 'diagram', id: 'parts', title: 'Two parts', view: [160, 80],
   shapes: [{ kind: 'path', id: 'rod', points: [[10, 40], [100, 40]] }, { kind: 'circle', id: 'ball', at: [60, 40], r: 20, style: 'filled' }, { kind: 'circle', id: 'other', at: [130, 40], r: 14, style: 'shaded' }],
@@ -404,7 +477,7 @@ test('an answer that ends in dots or “a.m.” keeps them in the list of why ea
     await pick('None is left.');
     await now(frame).getByRole('button', { name: 'Try again' }).click();
     await pick('None is left.');
-    await now(frame).getByText('Why each wrong answer is wrong').click();
+    await now(frame).getByText('Notes on the wrong answers').click();
     assert.deepEqual(await now(frame).locator('.band details li').allTextContents(), ['It goes 2, 4, 6...: It stops.', 'At 10 a.m.: No clock here.', 'None is left: One is.']);
     // It comes back in the review, with what was said.
     await press(frame);
@@ -498,12 +571,90 @@ test('after a hint and then a right answer, the hint is gone: only “Correct”
   }
 });
 
+// Types into each problem in turn: what is typed, the head of what the page says of it (null: it asks again) and the words under it.
+async function typing(problems, said, ...others) {
+  const { tab, frame } = await showing([{ type: 'practice', id: 'words', title: 'Words', problems }, ...others]);
+  try {
+    const card = now(frame);
+    for (const tries of said) {
+      for (const [typed, head, why = ''] of tries) {
+        await card.locator('.answer').fill(typed);
+        const off = (await primary(frame).getAttribute('aria-disabled')) === 'true';
+        assert.equal(off, head === null, typed);
+        if (off) assert.ok((await card.locator('.acts').innerText()).includes(why), typed);
+        else {
+          await press(frame);
+          const comment = card.locator('.comment').first();
+          assert.equal(await comment.locator('.band-h').textContent(), head, typed);
+          const words = (await comment.locator('p:not(.band-h)').allTextContents()).join(' ').replace(/ ?The worked solution is there when you want it\.| ?This problem comes back at the end\./g, '');
+          if (head !== 'Correct') assert.equal(words.trim(), why, typed);
+        }
+      }
+      if (tries !== said.at(-1)) await press(frame);
+    }
+  } finally {
+    await tab.close();
+  }
+}
+
+test('what is typed another way than the lesson has it is right all the same, or gets the reason written for it; a slip of spelling and another unit are named', { timeout: 60000 }, async () => {
+  const solution = ['The steps.'];
+  const problems = [
+    { kind: 'text', q: 'What breaks away from the carbon? Type its name or formula.', accept: ['water', 'H2O'], wrong: [{ answer: 'OH⁻', why: 'It leaves as water.' }], solution },
+    { kind: 'text', q: 'Which kind of cell made the myelin in the brain?', accept: ['oligodendrocytes', 'oligodendroglial cells'], wrong: [{ answer: 'glial cells', why: 'True, but too wide.' }], solution },
+    { kind: 'number', q: 'At most how many action potentials per second can it fire?', answer: 500, unit: 'action potentials per second', wrong: [{ answer: 2000, why: 'That is 1000 × 2.' }], solution },
+    { kind: 'number', q: 'Work out the margin of error.', answer: 0.047, tolerance: 0.0006, solution },
+  ];
+  const said = [
+    [['HO-', 'Not quite', 'It leaves as water.'], ['water, OH-', 'Not quite', ''], ['water, H2O', 'Correct']],
+    [['glial cell', 'Not quite', 'True, but too wide.'], ['oligodendrocite', 'Not quite', 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?'], ['oligodendroglial cell', 'Correct']],
+    [['500 per minute', null, 'Type just the number, in action potentials per second'], ['500 ms', null, 'Type just the number, in action potentials per second'], ['at most 2000', 'Not quite', 'That is 1000 × 2.'], ['at most 500 s^-1', 'Correct']],
+    [['±0.074', 'Not quite', ''], ['±0.047', 'Correct']],
+  ];
+  await typing(problems, said);
+});
+
+test('a unit of several parts, and the rate the question names, are read as they are meant; another one is asked again, and “at most” only passes where it is asked for', { timeout: 60000 }, async () => {
+  const solution = ['The steps.'];
+  await typing(
+    [
+      { kind: 'number', q: 'What is the gas constant?', answer: 8.314, unit: 'J K⁻¹ mol⁻¹', solution },
+      { kind: 'number', q: 'What is the rate constant?', answer: 0.3, unit: 'M⁻¹ s⁻¹', solution },
+      { kind: 'number', q: 'A shop sells 40 cups an hour at $3. How much does it take in an hour, in dollars?', answer: 120, solution },
+      { kind: 'number', q: 'What does the flat cost?', answer: 900, unit: '$ per month', solution },
+      { kind: 'number', q: 'How many minutes a day does she practise?', answer: 30, solution },
+      { kind: 'number', q: 'What is the smallest sample that keeps the margin of error at most 0.03, with p = 0.5 and z* = 1.96?', answer: 1068, solution },
+    ],
+    [
+      [['8.314 kJ K^-1 mol^-1', null, 'Type just the number, in J K⁻¹ mol⁻¹'], ['8.314 mol^-1', null, 'Type just the number, in J K⁻¹ mol⁻¹'], ['8.314 J/mol/K', 'Correct']],
+      [['0.3 s^-1', null, 'Type just the number, in M⁻¹ s⁻¹'], ['0.3 L mol^-1 s^-1', 'Correct']],
+      [['$120 a day', null, 'Type just the number, in the unit asked for'], ['$120 an hour', 'Correct']],
+      [['$900 per week', null, 'Type just the number, in $ per month'], ['$900 per month', 'Correct']],
+      [['30 minutes a week', null, 'Type just the number, in the unit asked for'], ['30 minutes', 'Correct']],
+      [['at most 1068', null, 'Type just the number'], ['at least 1068', 'Correct']],
+    ],
+  );
+});
+
+test('in a lesson on a language or on code, a word is wrong without its s, wherever in the lesson that shows', { timeout: 90000 }, async () => {
+  const solution = ['The steps.'];
+  const problems = [
+    { kind: 'text', q: 'What does Lea ask for at the counter?', accept: ['tortillas grandes'], solution },
+    { kind: 'text', q: 'What has the Counter in it?', accept: ['collections'], solution },
+  ];
+  const wrong = [[['tortillas grande', 'Not quite', ''], ['tortillas grandes', 'Correct']], [['collection', 'Not quite', ''], ['collections', 'Correct']]];
+  const note = (text) => ({ type: 'note', id: 'read', title: 'Read', text });
+  await typing(problems, wrong, note('They say “grandes” in Spanish.'));
+  await typing(problems, wrong, { type: 'code', id: 'run', title: 'Run', language: 'python', task: 'run', prompt: 'Run it.', code: 'print(1)' });
+  await typing([{ ...problems[1], q: 'What are many of them together called?' }], [[['collection', 'Correct']]], note('They are kept in one place.'));
+});
+
 test('a number box takes one number, with its own unit or none; anything else is asked for again, and is no try', { timeout: 60000 }, async () => {
   const problem = { kind: 'number', q: 'A tank is 5 metres long, 2 metres wide and 2 metres deep. How much does it hold?', answer: 20, unit: 'cubic metres', solution: ['5 × 2 × 2 = 20.'] };
   const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
   try {
     const why = () => now(frame).locator('.acts').innerText();
-    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type one number, like 2.5'], ['5 × 4', 'Type one number, like 2.5'], ['twenty or so', 'Type one number, like 2.5'], ['20k', 'Type one number, like 2.5']]) {
+    for (const [typed, says] of [['20 metres', 'Type just the number, in cubic metres'], ['at least 20', 'Type just the number'], ['20 or 21', 'Type one number, like 2.5'], ['5 × 4', 'Type one number, like 2.5'], ['twenty or so', 'Type one number, like 2.5'], ['20k', 'Type one number, like 2.5']]) {
       await now(frame).locator('.answer').fill(typed);
       assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
       assert.ok((await why()).includes(says), typed);

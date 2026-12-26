@@ -429,7 +429,7 @@ test('the results have the weakest topic first, then what is known; each answer 
     assert.deepEqual(Object.keys(by), [1, 2, 4, 5, 6, 7, 9].map((k) => `step-question-${k}`));
     const has = (k, ...lines) => lines.forEach((line) => assert.ok(by[`step-question-${k}`].includes(line), `question ${k} says “${line}”: ${by[`step-question-${k}`].join(' / ')}`));
     const options = (k) => frame.locator(`#step-question-${k} .opt:not([hidden])`).evaluateAll((rows) => rows.map((row) => `${row.children[2].textContent}: ${row.querySelector('.tag').textContent}`).sort());
-    has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Why each wrong answer is wrong');
+    has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Notes on the wrong answers');
     assert.deepEqual(await options(1), ['ATP: Answer', 'Glucose: Yours, not quite']);
     has(2, 'Not quite', 'The answer: 18', ...QUESTIONS[1].solution);
     assert.ok(!by['step-question-2'].includes('Mine means the same'), '1 is not another way to write 18');
@@ -626,8 +626,9 @@ test('Mine means the same is there only for what may mean the same: of a number 
     sum.answer = 1800;
     sum.wrong = [{ answer: 1.79, why: 'That is one too few.' }];
     word.wrong = [{ answer: 'grana', why: 'Those are the sacs.' }];
+    word.accept.push('chloroplast matrix');
   };
-  for (const [typed, word, may] of [['1.800', 'chlorophyll', [true, true]], ['1790', 'grana', [false, false]], ['1.79', 'the grana', [false, false]], ['-1800', 'xyz', [false, true]]]) {
+  for (const [typed, word, may] of [['1.800', 'chlorophyll', [true, true]], ['1790', 'grana', [false, false]], ['1.79', 'the grana', [false, false]], ['-1800', 'xyz', [false, true]], ['-1800', 'chloroplst matrix', [false, true]]]) {
     const { tab, frame } = await show('exam', { change });
     try {
       await press(frame);
@@ -643,6 +644,8 @@ test('Mine means the same is there only for what may mean the same: of a number 
         is.push(await button(frame, 'Mine means the same').isVisible());
       }
       assert.deepEqual(is, may, `${typed}, ${word}`);
+      // A slip of spelling has a sentence of the page's own, and is no mistake the test names.
+      assert.equal((await now(frame).innerText()).includes('one or two letters away'), word === 'chloroplst matrix', word);
     } finally {
       await tab.close();
     }

@@ -69,6 +69,7 @@ export function offered(q, drawing = null) {
 // What Claude has to know of the lesson to answer message, put after it. block: the step's, on a step. seen: what else is
 // on the step (choices, above).
 export function background(lesson, message, { block = null, seen = null } = {}) {
-  const code = block?.type === 'code' && !message.includes('```') ? `The code on this step:${fenced(block.code, 1500, 'python')}` : null;
-  return sentences('(You can’t see the lesson.', lesson.goal && !message.includes(quoted(lesson.goal)) && `Its goal: ${quoted(lesson.goal)}`, !block && `Its steps: ${lesson.blocks.map((b) => quoted(b.title ?? b.type)).join(', ')}.`, seen ?? code ?? gist(block), ')').replace(/ \)$/, ')');
+  const program = block?.type === 'code' ? block : block?.type === 'steps' && block.code ? lesson.blocks.find((b) => b.id === block.code) : null; // steps can go through the code of another
+  const code = program && !message.includes('```') ? `The code on this step:${fenced(program.code, 1500, 'python')}` : null;
+  return sentences('(You can’t see the lesson.', lesson.goal && !message.includes(quoted(lesson.goal)) && `Its goal: ${quoted(lesson.goal)}`, !block && `Its steps: ${lesson.blocks.map((b) => quoted(b.title ?? b.type)).join(', ')}.`, seen ?? (sentences(code, gist(block)) || null), ')').replace(/ \)$/, ')');
 }

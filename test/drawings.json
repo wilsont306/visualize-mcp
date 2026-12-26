@@ -674,5 +674,67 @@
       {"on":"oldquantity","text":"50","side":"below"},
       {"on":"newquantity","text":"30","side":"below"}
     ]
+  },
+  {
+    "id": "chloroplast",
+    "view": [200,140],
+    "shapes": [
+      {"kind":"ellipse","id":"chloroplast","at":[100,72],"r":[64,54],"style":"thin"},
+      {"kind":"rect","id":"disc1","at":[48,53],"size":[26,8],"corner":4},
+      {"kind":"rect","id":"disc2","at":[48,63],"size":[26,8],"corner":4},
+      {"kind":"rect","id":"disc3","at":[48,73],"size":[26,8],"corner":4},
+      {"kind":"rect","id":"disc4","at":[48,83],"size":[26,8],"corner":4},
+      {"kind":"circle","id":"calvin","at":[134,72],"r":18},
+      {"kind":"arrow","id":"light","points":[[10,14],[48,50]]},
+      {"kind":"arrow","id":"water","points":[[4,72],[45,72]]},
+      {"kind":"arrow","id":"oxygen","points":[[50,95],[14,118]]},
+      {"kind":"arrow","id":"co2","points":[[196,62],[155,68]]},
+      {"kind":"arrow","id":"sugar","points":[[150,84],[188,108]]},
+      {"kind":"arrow","id":"full","points":[[78,64],[115,64]]},
+      {"kind":"arrow","id":"empty","points":[[115,80],[78,80]]},
+      {"kind":"circle","id":"stroma","at":[100,108],"r":1.5,"style":"filled"}
+    ],
+    "labels": [
+      {"on":"chloroplast","text":"chloroplast","side":"above"},
+      {"on":"disc1","text":"thylakoids","side":"above"},
+      {"on":"calvin","text":"Calvin cycle","side":"above"},
+      {"on":"light","text":"light","side":"above"},
+      {"on":"water","text":"H₂O","side":"above"},
+      {"on":"oxygen","text":"O₂","side":"above"},
+      {"on":"co2","text":"CO₂","side":"above"},
+      {"on":"sugar","text":"G3P","side":"above"},
+      {"on":"full","text":"ATP, NADPH","side":"above"},
+      {"on":"empty","text":"ADP, NADP⁺","side":"below"},
+      {"on":"stroma","text":"stroma","side":"below"}
+    ]
+  },
+  {
+    "id": "osmosis",
+    "view": [200,126],
+    "shapes": [
+      {"kind":"rect","id":"less-side","at":[10,22],"size":[90,80],"style":"thin"},
+      {"kind":"rect","id":"more-side","at":[100,22],"size":[90,80],"style":"thin"},
+      {"kind":"path","id":"membrane-line","points":[[100,22],[100,102]],"style":"dashed"},
+      {"kind":"circle","id":"s1","at":[30,38],"r":3,"style":"filled"},
+      {"kind":"circle","id":"s2","at":[24,88],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m1","at":[118,34],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m2","at":[142,30],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m3","at":[168,36],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m4","at":[180,56],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m5","at":[160,54],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m6","at":[178,80],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m7","at":[150,92],"r":3,"style":"filled"},
+      {"kind":"circle","id":"m8","at":[172,94],"r":3,"style":"filled"},
+      {"kind":"arrow","id":"much-water","points":[[60,52],[142,52]]},
+      {"kind":"arrow","id":"little-water","points":[[128,76],[78,76]],"style":"thin"}
+    ],
+    "labels": [
+      {"on":"membrane-line","text":"membrane","side":"above"},
+      {"on":"less-side","text":"less dissolved","side":"below"},
+      {"on":"more-side","text":"more dissolved","side":"below"},
+      {"on":"much-water","text":"much water","side":"above"},
+      {"on":"little-water","text":"a little water","side":"below"},
+      {"on":"s1","text":"sugar","side":"right"}
+    ]
   }
 ]

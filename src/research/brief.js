@@ -7,6 +7,8 @@
 // parts are sources too, and the web is there to check it and fill its gaps. Only the chat sees the material itself.
 
 export const KINDS = ['skill', 'algorithm', 'concept'];
+// What each is, for the model: the same words in research_plan and in save_research.
+export const KINDS_SAID = 'skill: something done with the body or hands; algorithm: a procedure a computer runs, such as quicksort; concept: anything else to understand, programming too (recursion, a language)';
 export const SOURCE_TYPES = ['video', 'article', 'docs', 'paper', 'book', 'forum', 'course'];
 // What the student gave: it has no address, only a place in it ("page 3"). Lecture notes a search found have one, and are
 // a page on the web like any other.
@@ -69,7 +71,7 @@ export const PLAN = {
     'Find where it is used in practice and what it is usually compared with.',
   ],
   concept: [
-    'Find a clear definition from an authoritative source, and how it is usually explained to beginners (analogies, diagrams).',
+    'Find a clear definition from an authoritative source, and how it is usually explained to beginners (analogies, diagrams). Note the course\'s own word for each part, state and step ("proton gradient"): a test asks for it.',
     'Find how the parts relate: causes and effects, stages, or a structure that a labelled diagram could show.',
     'When the topic is code (a language, SQL, a library), get small programs that run as they are, what each prints, and the errors beginners meet.',
   ],

@@ -34,7 +34,7 @@ function inUse({ dyes, figures, controls }) {
   for (const [name, colour] of Object.entries(dyes)) root.style.setProperty(name, colour);
   const from = Object.fromEntries(Object.entries(dyes).map(([name, colour]) => [colour, name]));
   const probe = document.body.appendChild(document.createElement('i'));
-  for (const name of ['--ds-go', '--ds-on-go']) {
+  for (const name of ['--ds-go', '--ds-on-go', '--lit-text']) {
     probe.style.color = `var(${name})`;
     from[getComputedStyle(probe).color] = name;
   }
@@ -52,8 +52,9 @@ function inUse({ dyes, figures, controls }) {
   };
   const none = (colour) => /^rgba\(.*, 0\)$/.test(colour);
   const colour = (kind, value, e) => none(value) || add(kind, from[value] ?? value, e);
-  // A button that is off has an ink and an edge of its own (the main one is grey instead).
-  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : 'ink');
+  // A button that is off has an ink and an edge of its own (the main one is grey instead), and so has the name of the part of
+  // a drawing in play.
+  const inkOf = (e) => (e.closest('button:is(:disabled, [aria-disabled="true"]):not(.btn-go)') ? 'off' : e.closest('.doodle .lit') ? 'lit' : 'ink');
   const plain = (e, style, props) => Object.entries(props).forEach(([prop, value]) => style[prop] === value || add('extra', `${prop} ${style[prop]}`, e));
   const page = getComputedStyle(document.body).fontFamily;
   const words = (e, style) => {
@@ -116,6 +117,7 @@ const RESULTS = ['--color-text-success', '--color-text-danger', '--color-text-wa
 const ROLES = {
   ink: ['--color-text-primary', '--color-text-secondary', '--color-text-inverse', '--ds-on-go', ...RESULTS],
   off: ['--color-text-disabled'],
+  lit: ['--lit-text'],
   edge: ['--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--color-border-secondary', '--color-border-tertiary', '--color-ring-primary', ...RESULTS],
   'off edge': ['--color-border-tertiary'],
   fill: ['--color-background-primary', '--color-background-secondary', '--color-border-secondary', '--color-text-primary', '--color-text-secondary', '--color-text-tertiary', '--ds-go', ...RESULTS],
@@ -665,6 +667,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     await press(frame);
     await goTo(frame, 'predict-list');
     await now(frame).locator('.code-guess').fill('4 pear');
+    await main.focus(); // in the box ↵ makes a line, so the button shows it once the box is left
     await tab.mouse.move(0, 0);
     await steady(frame);
     const ready = await drawn(main);
@@ -1037,8 +1040,8 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   assert.deepEqual(styles.map((rule) => [rule.within.join(), rule.selector]), ['paper', 'bold'].map((style) => ['@layer tokens', `:root[data-style="${style}"]`]));
   assert.deepEqual(styles.flatMap((rule) => rule.lines.map(([name]) => name)).filter((name) => !MAY_SET.includes(name)), []);
 
-  // The one shadow is under what lies over the lesson: the names of the steps.
-  const LIFTED = '.nb[data-outline="over"] .ol-box::before { box-shadow: var(--ds-lift) }';
+  // The two shadows: under what lies over the lesson, the names of the steps, and of the foot on text that goes on under it.
+  const SHADOWS = ['.nb[data-outline="over"] .ol-box::before { box-shadow: var(--ds-lift) }', '.acts.stuck.more::before { box-shadow: var(--ds-shade) }'];
   // Everywhere: no !important. Outside the tokens: no token set, and no value of the rule's own.
   const TYPE = {
     font: /^(inherit|var\(--ds-(strong|regular)\) var\(--ds-(head|body|cap)\) var\(--font-ui\)|(var\(--ds-strong\) )?var\(--ds-(code|typed)\) var\(--font-mono\))$/,
@@ -1059,7 +1062,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
       const line = `${selector} { ${prop}: ${value} }`;
       if (value.includes('!important')) off.push(line);
       if (within[0] === '@layer tokens') continue;
-      if (prop.startsWith('--ds-') || COLOUR.test(value) || /filter/.test(prop) || (/shadow/.test(prop) && line !== LIFTED)) off.push(line);
+      if (prop.startsWith('--ds-') || COLOUR.test(value) || /filter/.test(prop) || (/shadow/.test(prop) && !SHADOWS.includes(line))) off.push(line);
       if (TYPE[prop] && !TYPE[prop].test(value)) off.push(line);
       if ((value.match(LENGTH) ?? []).some((length) => !/^(0px|100v[wh])$/.test(length))) own.add(selector);
       if (!within.includes('@media (forced-colors: active)')) for (const word of value.replace(/var\(--[\w-]+|"[^"]*"|'[^']*'/g, ' ').match(/(?<![\w-])[a-z]+(?![\w(-])/gi) ?? []) words.add(word);

@@ -7,7 +7,7 @@
 // What the student does is kept in the host's model context, and their questions go to the chat from a short list under
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, textTells, LIMITS } from '../lesson/check.js';
-import { pieces, onOneLine } from '../lesson/lines.js';
+import { pieces, onOneLine, namesLine } from '../lesson/lines.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, examSeconds, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
@@ -15,7 +15,7 @@ import { algorithmBlock, practiceView } from './algoview.js';
 import { ALGORITHMS, PRACTICE, practiceProblem } from '../engines/algorithms.js';
 import { rigBlock } from './rigview.js';
 import { footageBlock } from './footage.js';
-import { codeBlock, codeShown } from './codeview.js';
+import { codeBlock, codeShown, codeToFollow, diffRows } from './codeview.js';
 import { examSteps } from './examview.js';
 import { footOf } from './foot.js';
 import { testName, keptTest, keepTest, forgetTest } from './kept.js';
@@ -28,9 +28,9 @@ import { typedRow } from './typed.js';
 import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
-import { rng, hashSeed } from './sketch/random.js';
-import { formulas } from './formula.js';
-import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, readsAnother, otherForm, countsFrom, shownNumber, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
+import { formulas, MEASURE } from './formula.js';
+import { isAccepted, isOnWords, reasonFor, mistakeOf, holdsRight, readNumber, hasOtherUnit, isNear, isRightNumber, readsAnother, otherForm, countsFrom, shownNumber, saysAnswer, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,14 +40,20 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
-// pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
-// text round it. A name with a hyphen beside a digit, as a chemical has ("1-bromo-2,2-dimethylpropane"), goes on to the next line
-// whole: broken at its hyphens it reads as two (CSS: .whole-name).
+// or a short piece of code, kept on one line where it fits one, and a number on one line with its unit. plain: without its
+// marks, for what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads
+// from the left in any script, and has no say in the direction of the text round it. A name with a hyphen
+// beside a digit, as a chemical has ("1-bromo-2,2-dimethylpropane"), goes on to the next line whole: broken at its hyphens it
+// reads as two (CSS: .whole-name).
 const CODE = /`([^`\n]+)`/g;
 const HYPHENED = /(\S*(?:\d-\p{L}|\p{L}-\d)\S*)/u;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
-const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
+// Code, with what stands right against it on its line: quotes, brackets, a comma of any script, "th", "’s". Not the letters
+// of a script without spaces, where a line may end after any of them, nor a bracket that opens before such a letter.
+const NO_SPACES = '\\p{sc=Han}\\p{sc=Hira}\\p{sc=Kana}ー\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmr}\\p{sc=Mymr}';
+const CODE_IN = new RegExp(`([^\\s\`${NO_SPACES}]*)\`([^\`\\n]+)\`((?:(?![\\p{Ps}\\p{Pi}][\`${NO_SPACES}])[^\\s\`${NO_SPACES}])*)`, 'u');
+const SHORT = 16; // letters of code that are read at a glance, "n == 0", so not in two pieces at the end of a line
+const BREAKS = /\S[\s/|?!}-]+\S/; // where a browser would break it
 function rich(text) {
   const frag = document.createDocumentFragment();
   // Code with lines of its own, in an option or in what is said of the answer: a block that keeps them, and folds long ones.
@@ -61,11 +67,12 @@ function rich(text) {
     frag.append(...formulas(words).flatMap((x) => (typeof x === 'string' ? held(x).flatMap(wholeNames) : el('span', { className: 'formula' }, ...boxes(x)))));
     if (!code) continue;
     const [whole] = formulas(code, { code: true });
-    if (typeof whole === 'string') frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
+    const parts = typeof whole !== 'string' ? boxes(whole) : code.length <= SHORT && BREAKS.test(code) ? [code] : null;
+    if (!parts) frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
     else {
-      // What touches it is in its box: a full stop after a formula of two lines stands at the end of the second.
+      // A box, with what touches it: a full stop after a formula of two lines stands at the end of the second.
       const dir = FROM_RIGHT.test(String(text).replace(CODE, '')) ? 'rtl' : 'ltr';
-      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...boxes(whole)), after));
+      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...parts), after));
     }
   }
   return frag;
@@ -73,10 +80,11 @@ function rich(text) {
 // The parts of a formula (formula.js), a space apart, each a box that a line breaks in only where it is longer than the line
 // (CSS: .formula).
 const boxes = (parts) => parts.flatMap((part, i) => [i > 0 && ' ', el('span', {}, ...(typeof part === 'string' ? held(part, SIGNED) : boxes(part)))]);
-// The bar of "sick | positive" stays with the word before it, so that no line starts with it; and in a formula a sign stays
-// with what comes after it, so that none ends a line.
-const BARRED = /(\S{1,24} \|)(?=\s)/;
-const SIGNED = /(^\S \S{1,24}(?: \|)?(?=\s|$)|\S{1,24} \|(?=\s))/;
+// The bar of "sick | positive" stays with the word before it, so that no line starts with it, and a unit with its number; and
+// in a formula a sign stays with what comes after it, so that none ends a line.
+const TOGETHER = `\\S{1,24} \\|(?=\\s)|${MEASURE}`;
+const BARRED = new RegExp(`(${TOGETHER})`, 'u');
+const SIGNED = new RegExp(`(^\\S (?:${MEASURE}|\\S{1,24}(?: \\|)?(?=\\s|$))|${TOGETHER})`, 'u');
 const held = (text, together = BARRED) =>
   text
     .split(together)
@@ -86,12 +94,12 @@ const wholeNames = (part) => (typeof part === 'string' ? part.split(HYPHENED).ma
 const hasBlock = (text) => String(text).includes('```\n');
 // A test's question may keep its lines (lesson/check.js).
 const inLines = (text, name = '') => ({ className: `${name}${String(text).includes('\n') ? 'in-lines' : ''}`.trim() });
-// A question, over its answers: a paragraph, or where it holds code with lines of its own, its words and that code as any
-// other program to read.
-const asked = (text, props = {}) =>
-  hasBlock(text)
-    ? el('div', { className: 'q', ...props }, ...pieces(text).map((p) => (p.code ? codeShown(p.code, null) : el('p', inLines(p.words), rich(p.words)))))
-    : el('p', { ...inLines(text, 'q '), ...props }, rich(text));
+// What a question asks (q.q), over its answers: a paragraph, or where it holds code with lines of its own, its words and that
+// code as any other program to read, its lines numbered where the question or what is said of its answers goes by them ("line 3").
+const saidOfLines = ({ q, options, items, why, because, hint, solution, wrong }) => [q, options, items, why, because, hint, solution, wrong?.map((w) => w.why)].flat().some((text) => text && namesLine(text));
+const inParts = (q, words) => pieces(q.q).map((p) => (p.code ? codeShown(p.code, null, { numbered: saidOfLines(q) }) : words(rich(p.words), p.words)));
+const asked = (q, props = {}) =>
+  hasBlock(q.q) ? el('div', { className: 'q', ...props }, ...inParts(q, (words, text) => el('p', inLines(text), words))) : el('p', { ...inLines(q.q, 'q '), ...props }, rich(q.q));
 const plain = (text) => onOneLine(String(text)).replace(CODE, '$1');
 // The same text after words of the page's own ("Tip: "), where it keeps its own direction.
 const own = (text) => el('bdi', {}, rich(text));
@@ -176,20 +184,6 @@ function askFace(button, open) {
   button.setAttribute('aria-expanded', String(open));
 }
 
-// The items in an order other than the one given (unless there is only one way), the same on every load.
-export function shuffle(items, seed) {
-  const rand = rng(hashSeed(seed));
-  const idx = items.map((_, i) => i);
-  for (let tries = 0; tries < 10; tries++) {
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    if (idx.some((v, i) => v !== i)) break;
-  }
-  return idx;
-}
-
 // A step without a title is named after its kind; a note after the start of its text.
 const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Quiz', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
 // What a finished step's line says when there was nothing to mark.
@@ -201,6 +195,7 @@ const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask about this step'; // what the Ask button is called, while its list is closed, in any host
 const SURE = [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']]; // how sure an answer is
+const SURE_SAID = Object.fromEntries(SURE.map(([value, name]) => [value, name.toLowerCase()])); // the same for the tutor, in the button's words
 const VERSION = '0.6.0'; // the page's own, as the host and "About this view" hear it
 
 export function start() {
@@ -208,6 +203,7 @@ export function start() {
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
+  let onWords = false; // whether it has code or a language in it, whose words are typed as they are
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
@@ -329,8 +325,8 @@ export function start() {
   let typing = null; // the field the student is typing in (see viewMoved)
   let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
-  // Lines as sentences, to say aloud: no two run together.
-  const ended = (line) => (/[.,:;!?…][)\]"”’»]*$/.test(line) ? line : `${line}.`);
+  // Lines as sentences, to say aloud: no two run together. One that ends in code with lines of its own needs no full stop.
+  const ended = (line) => (/(?:[.,:;!?…][)\]"”’»]*|\n```)$/.test(line) ? line : `${line}.`);
   const spoken = (lines) => sentences(...lines.map(ended));
   // Whether the student has this step before them: what comes late on another (a run that waited for Python) is not said.
   const onShow = (step) => !panel && (paced ? steps[at] === step : steps.includes(step));
@@ -691,7 +687,7 @@ export function start() {
       tell(kindOf, head, ...rest) {
         const kind = { answer: 'right', solution: 'hint' }[kindOf] ?? kindOf;
         // A hint is for the next try: once the answer is there, right or shown, there is none.
-        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
+        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of c.hints()) hint.remove();
         const mark = kind === 'hint' ? icon('hint') : kind === 'note' ? null : disc(kind);
         const comment = el('div', { className: `comment ${kind}` }, el('p', { className: 'band-h' }, mark, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         if (!['right', 'wrong', 'unsure', 'open'].includes(kindOf)) band.append(comment);
@@ -701,6 +697,7 @@ export function start() {
           verdict = comment;
         }
         band.hidden = false;
+        step.read = false; // there is more to read now
         if (c.leaving) return;
         if (!onShow(step)) return void (c.unsaid = comment); // it is said once the student is back there
         say(wordsShown(comment));
@@ -725,10 +722,11 @@ export function start() {
       leaving: false,
       unsaid: null, // the last comment that came while the student was elsewhere
       beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
+      hints: () => [...band.querySelectorAll(':scope > .hint')],
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
       clear({ keepHint = false } = {}) {
-        band.replaceChildren(...(keepHint ? band.querySelectorAll(':scope > .hint') : []));
+        band.replaceChildren(...(keepHint ? c.hints() : []));
         band.hidden = !band.childElementCount;
         verdict = null;
       },
@@ -849,7 +847,8 @@ export function start() {
   // goes back, so every step's photo, tip, common mistake and why are on the way through. Tapping a step goes straight
   // to it. The step in play lights its parts. When the steps name moments of a rig, the 3D model takes the flat
   // diagram's place (the diagram has a card of its own), with a key that names its parts, and each step plays its moment
-  // there, from the step before. On a phone the model stays in view under the head while the list and Next scroll,
+  // there, from the step before. A program they go through (code) stands in a drawing's place, too, with the lines of the step in
+  // play lit. On a phone the model stays in view under the head while the list and Next scroll,
   // and each step is brought into view under it. In the chat it goes with the step in play instead, and so do the card's
   // buttons, in a list with pictures (seat). With tries, the walk ends with Try it.
   function stepsBlock(b, c) {
@@ -857,6 +856,10 @@ export function start() {
     const rigId = b.items.find((s) => s.rig !== undefined)?.rig;
     const model = rigId === undefined ? null : rigHere(lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId), b.diagram);
     const fig = !model && b.diagram ? draw(b.diagram) : null;
+    // The program they go through, in a drawing's place: the lesson's own, to read. What a guess at it waits for, its notes and
+    // what it prints, does not show here.
+    const goneThrough = !model && !fig && b.code ? lesson.blocks.find((x) => x.type === 'code' && x.id === b.code)?.code : null;
+    const program = goneThrough ? codeToFollow(goneThrough) : null;
     // A step's parts that the model doesn't have (the diagram's pivot, say) are named under its key, so they still show.
     const rigParts = new Set(model ? lesson.blocks.find((x) => x.type === 'rig' && x.id === rigId).parts.map((p) => p.id) : []);
     const nameOf = (id) => {
@@ -904,7 +907,7 @@ export function start() {
       mark(i);
       seat();
       const s = b.items[i];
-      light(s.highlight ?? []);
+      light(s.highlight ?? [], s.lines);
       if (model && s.rig === rigId && typeof s.t === 'number') {
         const before = b.items.slice(0, i).findLast((x) => x.rig === rigId && typeof x.t === 'number');
         model.go(before?.t ?? s.t, s.t, { animate: !quiet && !still() });
@@ -922,8 +925,9 @@ export function start() {
         inView(() => bring(beside));
       }
     }
-    // The parts a step is about, lit on the model or the diagram; none lights none.
-    function light(ids) {
+    // The parts a step is about, lit on the model or the diagram, or the lines of the program; none lights none.
+    function light(ids, lines = []) {
+      program?.light(lines);
       model?.highlight(ids);
       if (also) {
         also.textContent = alsoOf(ids) || longest;
@@ -952,7 +956,7 @@ export function start() {
     // open; else it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
     // so the two stay in view as one. The frame's width and its mode can change while the card is open: they go where they
     // belong then too (c.seat).
-    const pictured = Boolean(model ?? fig) || items.some(({ extra }) => extra.querySelector('.photo'));
+    const pictured = Boolean(model ?? fig ?? program) || items.some(({ extra }) => extra.querySelector('.photo'));
     const travels = () => pictured && !ROOMY.matches && inlineInChat();
     const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
     function seat() {
@@ -1099,7 +1103,7 @@ export function start() {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(b.diagram));
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : program ? el('figure', { className: 'steps-figure' }, program.node, program.more) : fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(b.diagram));
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
     if (figure) keepsInView(figure, body);
@@ -1108,7 +1112,7 @@ export function start() {
       const { count: times, target } = b.tries ?? {};
       const worked = c.step.tries?.rounds.at(-1);
       const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
-      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: worked < target ? TRIES_ASKS.short : STEP_ASKS.steps };
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: !trial ? STEP_ASKS.steps : worked < target ? TRIES_ASKS.short : TRIES_ASKS.steps };
       return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     if (model) c.leave = model.stop;
@@ -1171,18 +1175,17 @@ export function start() {
   function cycleBlock(b, c) {
     const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
     const fig = withDiagram ? draw(withDiagram) : null;
+    const lights = (s) => Boolean(fig && s.diagram === withDiagram && s.highlight?.length);
     let picked = -1; // the stage last pressed: what Ask is about
     c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
     const cards = b.stages.map((s, i) => {
-      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
+      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: `n${lights(s) ? ' key' : ''}` }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
         picked = i;
         cards.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
-        if (fig && s.diagram === withDiagram) {
-          fig.highlight(s.highlight ?? []);
-          fig.svg.classList.toggle('dim', Boolean(s.highlight?.length));
-        }
+        fig?.highlight(lights(s) ? s.highlight : []);
+        fig?.svg.classList.toggle('dim', lights(s));
         tell({ block: b.id, type: 'cycle', stage: i + 1, name: s.name });
       });
       return card;
@@ -1374,7 +1377,7 @@ export function start() {
     const v = {
       q: q.q,
       kind: q.kind === 'predict' ? 'Predict' : '',
-      node: el('div', {}, write === rich ? asked(q.q, { id: `${name}-q` }) : el('p', { className: 'q', id: `${name}-q` }, write(texts.q)), group),
+      node: el('div', {}, write === rich ? asked(q, { id: `${name}-q` }) : el('p', { className: 'q', id: `${name}-q` }, write(texts.q)), group),
       group,
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
@@ -1434,7 +1437,8 @@ export function start() {
         out.tag.replaceChildren(aside('ruled out'));
         return `It isn't ${out.letter} either: ${q.why?.[out.k] ?? q.options[out.k]}`;
       },
-      // After the last check: the diagram the question reveals, and why each wrong answer is wrong, to unfold.
+      // After the last check: the diagram the question reveals; and, to unfold, what the lesson says of each wrong answer: why
+      // it is wrong, or a question that leads on from it.
       figure() {
         if (!q.reveal || q.reveal.diagram === q.diagram) return null; // it is over the question already: pictureOf
         const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
@@ -1445,7 +1449,8 @@ export function start() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
         // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
         const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(named(o))] : [rich(`${named(o)}:`), ' ']), rich(y))))) : null;
+        const colon = (o) => (/:`?$/.test(o) ? '' : ':'); // a line of code may end in one
+        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(named(o))] : [rich(`${named(o)}${colon(o)}`), ' ']), rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1467,7 +1472,7 @@ export function start() {
       narrows: true,
       q: q.q,
       kind: 'Put in order',
-      node: el('div', {}, asked(q.q), list),
+      node: el('div', {}, asked(q), list),
       needs: 'Change the order first',
       ready: () => moved,
       value: () => (moved ? order.slice() : null),
@@ -1562,6 +1567,14 @@ export function start() {
     const fig = draw(q.diagram, { numbered: q.targets });
     const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
     const offered = shuffle(texts, offerSeed).map((k) => texts[k]);
+    // The drawing has the part in sight whose list the student comes to, at first that of the first list, and lights it while
+    // that list has the keyboard. The rest stays as clear: a part is named by what is round it.
+    let on = 0;
+    const turnTo = (k = on, held = false) => {
+      on = k;
+      fig.highlight(held ? [q.targets[k]] : [], [q.targets[k]]);
+    };
+    turnTo();
     // A part: its number in the drawing, and the list to pick its name from. A list has room for one line of a name, so
     // all of it is in the list's tooltip, which is not read out after the name itself. Once locked, the name stands in the
     // list's place as text, whole.
@@ -1613,7 +1626,7 @@ export function start() {
       q: q.q,
       kind: 'Label the diagram',
       narrows: true,
-      node: el('div', {}, asked(q.q), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
+      node: el('div', {}, asked(q), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
       look: { node: fig.svg, ...withText(q, fig.svg), wide: fig.wide },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
@@ -1644,7 +1657,10 @@ export function start() {
         });
         narrow();
       },
-      lock: () => picks.forEach((p) => p.lock(true)),
+      lock() {
+        picks.forEach((p) => p.lock(true));
+        turnTo();
+      },
       focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
       // The lesson's hint, or else the first number not right yet, named. Not where only two are left: that would be the
       // answer.
@@ -1660,12 +1676,18 @@ export function start() {
       },
       onChange: null,
     };
-    for (const p of picks) {
+    picks.forEach((p, k) => {
       p.select.addEventListener('change', () => {
         p.choose(p.select.value);
+        // The list a phone opens covers the drawing, so once a name is picked there the next part to name is in sight.
+        const next = picks.findIndex((other) => !other.select.value);
+        if (document.documentElement.dataset.touch === 'on' && next >= 0) turnTo(next);
         v.onChange?.();
       });
-    }
+      p.select.addEventListener('focus', () => turnTo(k, true));
+      p.select.addEventListener('blur', () => turnTo(on));
+      p.row.addEventListener('click', () => turnTo(k, document.activeElement === p.select)); // once checked there is no list, only the row
+    });
     return v;
   }
 
@@ -1677,19 +1699,19 @@ export function start() {
     const number = q.kind === 'number';
     const answer = number ? `${shownNumber(q.answer)}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
-    // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
-    // by the same rule (lesson/check.js).
-    const same = number ? (x, a) => isNear(x, a, q.tolerance) : sameText;
     const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
+    const words = { ...q, topic: lesson.topic, onWords };
     const v = {
       q: q.q,
       kind: '',
-      node: el('div', {}, asked(q.q), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
+      node: el('div', {}, asked(q), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
       // A number box that holds more or other than one number asks again: that is no try.
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';
         if (/^\s*-?\d+ ?\/ ?\d+\s*$/.test(field.value) && !Number.isInteger(field.value.split('/').reduce((a, b) => a / b))) return 'Type it as a decimal';
-        return hasOtherUnit(field.value) ? 'Type just the number' : 'Type one number, like 2.5';
+        if (hasOtherUnit(field.value, { unit: q.unit, question: q.q })) return `Type just the number, in ${q.unit ? plain(q.unit) : 'the unit asked for'}`;
+        // What stands before one number can go; what comes after it ("5k", "3 halves") may be a part of it.
+        return holdsOne(field.value) && /[\d.,\s]$/.test(field.value) ? 'Type just the number' : 'Type one number, like 2.5';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       // What the box asks for while it holds something it can't take. Left empty it asks for nothing.
@@ -1699,23 +1721,25 @@ export function start() {
       narrow: (theirs) => [...v.node.children].slice(1).forEach((part) => (part.hidden = !theirs)), // no empty box
       grade() {
         const said = field.value.trim();
-        const given = number ? read(said) : said;
-        const count = number ? given : countOnly(said, q.q);
-        const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const asIs = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
+        const given = number ? read(said) : null;
+        const ways = number ? [] : [...new Set([said, countOnly(said, q.q)])];
+        const asIs = number ? isRightNumber(said, given, q) : ways.some((way) => isAccepted(way, words));
         // A share typed in its other form is right too, and the page says how it read it (note).
         const note = number && !asIs ? otherForm(said, given, q) : '';
         const right = asIs || note !== '';
-        const why = (!right && q.wrong?.find((w) => is(w.answer))?.why) || '';
+        // A likely wrong answer of the lesson's is known by the rule the server tells right and wrong ones apart by (lesson/check.js).
+        const mistake = right ? undefined : number ? q.wrong?.find((w) => isNear(given, w.answer, q.tolerance)) : ways.map((way) => mistakeOf(way, words)).find(Boolean);
+        const why = mistake?.why ?? (right || number ? '' : ways.map((way) => reasonFor(way, words)).find(Boolean) ?? '');
         // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
         const justOff = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         // near: marked wrong, but it may mean the same, so in a test the student may count it as right (examview.js). Not a
-        // mistake the question names, and of a number only the same one written another way, or the more exact one.
-        const near = !right && !why && (!number || readsAnother(said, given, q));
+        // mistake the question names (a slip of spelling is none), and of a number only the same one written another way, or the more exact one.
+        const near = !right && !mistake && (!number || readsAnother(said, given, q));
         // And where the right one stands in it, with words the page can't judge, a test asks the student (may).
         const holding = right || number ? '' : holdsRight(said, q);
-        return { right, said, truth: answer, why, note, counts: justOff ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '', near, may: !why && holding === 'maybe' };
+        return { right, said, truth: answer, why, note, counts: justOff ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '', near, may: !mistake && holding === 'maybe' };
       },
+      says: (line) => saysAnswer(line, number ? q.answer : answer, q.unit),
       mark: typed.mark,
       reveal: () => {},
       reset: typed.reset,
@@ -1800,7 +1824,8 @@ export function start() {
       c.clear({ keepHint: true });
       pose();
       v.focus({ preventScroll: true });
-      inView(() => showWithActs(v.node));
+      // The hint that was asked for is for this try: with the question where both fit, else before it.
+      inView(() => [v.node, ...c.hints()].forEach(showWithActs));
     }
     function finish(state) {
       over = true;
@@ -1881,7 +1906,9 @@ export function start() {
     });
     solBtn?.addEventListener('click', () => {
       v.reveal();
-      c.tell('solution', 'Worked solution', workedSteps(), sentences(ended(`The answer is ${last.truth}`), last.counts), ...settled());
+      const end = solution.at(-1);
+      const said = v.says?.(end) ?? saysAnswer(end, last.truth);
+      c.tell('solution', 'Worked solution', workedSteps(), sentences(!said && ended(`The answer is ${last.truth}`), last.counts), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
@@ -1959,7 +1986,7 @@ export function start() {
     const order = () => (again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
     const v =
       q.kind === 'order'
-        ? orderView(q, name, shuffle(q.items, offerSeed))
+        ? orderView(q, name, dealt(q.items, offerSeed))
         : q.kind === 'label'
           ? labelView(q, name, offerSeed)
           : q.kind === 'number' || q.kind === 'text'
@@ -1987,7 +2014,7 @@ export function start() {
       const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
       look?.whole.classList.add('look-back');
       if (told) look?.tell?.();
-      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.whole);
+      return el('li', {}, ...(hasBlock(q.q) && saidOfLines(q) ? inParts(q, (words) => words) : [rich(q.q)]), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.whole);
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
@@ -2246,7 +2273,7 @@ export function start() {
         first: (r) => {
           results.set(j, r.right);
           noteOutcome(b, j, kind, r.right, r);
-          tell({ block: b.id, type: kind, [noun]: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: r.sure } : {}), score: tally() });
+          tell({ block: b.id, type: kind, [noun]: j + 1, kind: q.kind, q: q.q, right: r.right, answered: r.said, answer: r.truth, ...(r.sure ? { sure: SURE_SAID[r.sure] } : {}), score: tally() });
         },
         done: (state) => {
           finished.add(j);
@@ -2559,21 +2586,29 @@ export function start() {
   const waitingCard = (s) => s.kind === 'review' && comingBack(s.key);
 
   // The same idea on a new case, for the review: a question's or problem's `again`, or null when there is none to ask, and
-  // the question itself comes back instead. The page has dropped one it cannot use (readLesson).
+  // the question itself comes back instead. The page has dropped one it cannot use (readLesson). The new case of a prediction
+  // may ask for something else, such as which line mends a program: it is a choice like any other.
   const isText = (v) => typeof v === 'string' && v.trim() !== '';
-  const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind } : null);
+  const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind === 'predict' ? 'choice' : q.kind } : null);
 
-  // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
+  // What a review card says first, in small print: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).
   const inQuotes = (text) => (text ? `“${plain(text)}”` : 'nothing');
+  // The same in parts, where the words keep their own direction among the page's (own); such parts as text; and what goes on
+  // after them: a full stop, if the quotes don't end in a mark of their own, and the next sentence.
+  const quotes = (text) => ['“', el('bdi', {}, plain(text)), '”'];
+  const asText = (parts) => parts.map((part) => part.textContent ?? part).join('');
+  const andThen = (parts, next) => [...parts, `${closed(asText(parts)).slice(asText(parts).length)} ${next}`];
   // o: the first answer to it. last: what they did on its last review card, where this is one more. fresh: it is a case they have
-  // not seen. (The lesson has one new case for each: that is new only the first time.)
-  function wasLine(o, last, fresh) {
+  // not seen. (The lesson has one new case for each: that is new only the first time.) of: what the question was called, in
+  // parts, where the card has another heading: what they said was said there, not to the case below.
+  function wasLine(o, last, fresh, of) {
     const now = (else_) => (fresh ? 'Try it on a new case.' : else_);
-    if (!last && o?.right && o.sure === 'guess') return `You guessed this one right. ${now('Now show you know it.')}`;
-    const { said } = last ?? o ?? {};
-    if (said) return `You said ${closed(inQuotes(said))} ${now('Try it again.')}`;
-    return `You skipped this${last ? ' in the review' : ''}. ${now('Try it now.')}`;
+    const said = (last ?? o)?.said;
+    const there = of.length > 0 && !last;
+    if (!last && o?.right && o.sure === 'guess') return [...(there ? ['In ', ...of, ' you got it'] : ['You got this one']), ` right, but weren’t sure. ${now('Now show you know it.')}`];
+    if (said) return [...(there ? ['In ', ...of, ' you'] : ['You']), ' said ', ...andThen(quotes(said), now('Try it again.'))];
+    return ['You skipped ', ...andThen(there ? of : [last ? 'this in the review' : 'this'], now('Try it now.'))];
   }
   // The same for a code exercise, whose answer is a program.
   function codeWas(key, o, last) {
@@ -2589,16 +2624,27 @@ export function start() {
     const round = (cardsMade.get(key) ?? 0) + 1;
     cardsMade.set(key, round);
     // Named after its step, with its number in brackets where that has several: "Sorted input: faster or slower? (question 2)".
-    const which = itemKeys(b).length > 1 ? ` (${kind === 'quiz' ? 'question' : 'problem'} ${i + 1})` : '';
-    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea.
+    const nth = itemKeys(b).length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}` : '';
+    const which = nth && ` (${nth})`;
+    // Its card has the number and the name of the step the question came from, to tie the retry back to its idea. That name
+    // may tell of the step's own case ("A new case: rubisco is blocked"), so over another case it is only the number, and the
+    // name is in the line below (wasLine). A set of problems has no name to give: there it is the problem's number.
     const from = blockSteps().find((s) => s.block === b);
-    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: `${titleOf(b)}${which}`, heading: from.title, label: from.label, acts: true });
+    const other = variantOf(q) !== null;
+    const of = other ? (isSet() ? [nth] : [...quotes(from.title), which]).filter(Boolean) : [];
+    const step = makeStep({
+      kind: 'review',
+      id: `${named(b.id)}-${i}-review`,
+      title: other ? `The same idea${of.length ? ` as ${asText(of)}` : ''}, another case` : `${titleOf(b)}${which}`, // as it is read out when it opens
+      heading: other ? 'The same idea, another case' : from.title,
+      label: from.label,
+      acts: true,
+    });
     step.key = key;
     step.of = b; // the block it came from
     step.build = () => {
       const c = step.c;
-      const reviews = steps.filter((s) => s.kind === 'review');
-      const over = (kindOf = '') => c.eyebrow(icon('redo'), [`Review ${reviews.indexOf(step) + 1} of ${reviews.length}`, kindOf].filter(Boolean).join(' · '));
+      const over = (kindOf = '') => c.eyebrow(icon('redo'), [reviewName(step), kindOf].filter(Boolean).join(' · '));
       over();
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
@@ -2610,7 +2656,7 @@ export function start() {
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
       const last = lastReview.get(key);
-      c.body.append(el('p', { className: 'was' }, wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last))));
+      c.body.append(el('p', { className: 'was' }, ...wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last), of)));
       const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(c, b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);
@@ -2640,7 +2686,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'guessed' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
+        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'wasn’t sure of' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2652,19 +2698,25 @@ export function start() {
   };
 
   // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
-  // student says why it printed that, sees the lesson's notes on its lines (or its hint) beside their reason, and says
-  // whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat.
+  // student says why it printed that, sees the lesson's own reason and its notes on the lines (or its hint) beside theirs, and
+  // says whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat.
   function whyItPrinted(c, step, { key, b, o }) {
     const lines = String(b.code).split('\n');
-    const notes = (b.notes ?? []).map((n) => el('li', {}, `Line ${n.line}, `, el('code', {}, (lines[n.line - 1] ?? '').trim()), ': ', own(n.text)));
-    const reasons = notes.length ? el('ul', { className: 'reasons' }, ...notes) : b.hint ? el('p', {}, rich(b.hint)) : null;
+    const notes = (b.notes ?? []).map((n) => {
+      const line = (lines[n.line - 1] ?? '').trim().replace(/:$/, ''); // the colon of a line that ends in one is the one after it
+      return el('li', {}, `Line ${n.line}, `, el('code', {}, line), ': ', own(n.text));
+    });
+    const reasons = [b.because && el('p', {}, rich(b.because)), notes.length && el('ul', { className: 'reasons' }, ...notes)].filter(Boolean);
+    if (!reasons.length && b.hint) reasons.push(el('p', {}, rich(b.hint)));
+    // Line by line, as after the guess: their order is what there is to explain.
+    const [you, python] = diffRows(o.said, o.truth, 10);
     const id = `${b.id}-reason`;
     const box = el('textarea', { className: 'reason', id, rows: 2, dir: 'auto', placeholder: 'It printed that because…' });
     const boxFull = holds(box, HOLDS.reason);
     c.body.append(
-      el('p', { className: 'was' }, `You predicted ${closed(inQuotes(o.said))} Python printed ${closed(inQuotes(o.truth))}`),
+      el('div', { className: 'diff' }, el('span', { className: 'lab' }, 'You predicted'), you, el('span', { className: 'lab' }, 'Python printed'), python),
       el('p', { className: 'q' }, 'Why did it print that?'),
-      codeShown(b.code),
+      codeShown(b.code, 'Python', { numbered: true }),
       el('label', { className: 'field-label', htmlFor: id }, 'Your reason'),
       box,
       boxFull,
@@ -2692,13 +2744,13 @@ export function start() {
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
         check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
-        if (!reasons) {
+        if (!reasons.length) {
           c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
           return c.secondary(check, leaves());
         }
         // Their reason stays in its box just above, to compare.
-        c.tell('hint', 'Why it printed that', reasons, 'Did you have it?');
+        c.tell('hint', 'Why it printed that', ...reasons, 'Did you have it?');
         c.primary('I had it', () => {
           rate(null, 'had it', 'ok', true);
           c.secondary();
@@ -2721,30 +2773,28 @@ export function start() {
   }
 
   // What to remember, for the recap: the lesson's own key points. A lesson with none has its main ideas in a line each: the
-  // first sentence of each note, and why each question's answer is right (its `because`), at most four, in lesson order.
+  // first sentence of each note, and why each question's answer is right or a program prints what it does (its `because`), at
+  // most four, in lesson order.
   function keyPoints() {
     if (lesson.keyPoints) return lesson.keyPoints;
     return lesson.blocks
       .flatMap((b) => {
         if (b.type === 'note') return [String(b.text).split(/\n{2,}/)[0].split(/(?<=[.!?])\s+(?=[A-Z`'"(])/)[0]];
         if (b.type === 'quiz') return b.questions.map((q) => q.because).filter(isText);
+        if (b.type === 'code') return [b.because].filter(isText);
         return [];
       })
       .slice(0, 4);
   }
 
-  // The goal, asked back in the recap: "Explain why ice floats." is asked as "How would you explain why ice floats?". One
-  // that does not start with a verb this knows (it may be in another language) is said as it is, with a question after
-  // it. A set of practice problems has no goal: it asks about its problems.
-  const GOAL_VERBS =
-    /^(?:add|adjust|analy[sz]e|answer|apply|arrange|assemble|balance|bake|break|build|calculate|carry|catch|change|check|choose|classify|compare|complete|compose|compute|construct|convert|cook|count|cut|debug|decide|define|demonstrate|describe|design|diagnose|differentiate|divide|do|draw|estimate|evaluate|explain|factor|find|fix|flip|fold|follow|give|handle|hit|hold|identify|integrate|interpret|judge|jump|keep|kick|label|land|lift|list|make|match|measure|mix|model|move|multiply|name|order|organi[sz]e|outline|perform|pick|plan|play|plot|predict|prepare|pronounce|prove|put|read|recogni[sz]e|repair|ride|roll|run|say|separate|serve|set|show|simplify|sing|sketch|solve|sort|spell|spin|split|spot|start|state|stop|subtract|summari[sz]e|swap|swim|swing|take|tell|test|throw|tie|time|trace|translate|tune|turn|type|use|walk|work out|write)\b/i;
+  // The goal, asked back in the recap. It is said as the lesson has it, whatever verb or language it starts with, with a
+  // question after it that fits any: to explain why, to work something out, to do a trick. A set of practice problems has
+  // no goal: it asks about its problems.
   function goalAsked() {
     if (isSet()) return ['How would you solve a problem like these?'];
     if (!lesson.goal) return ['What is it, and how does it work?'];
     const goal = lesson.goal.trim();
-    const does = goal.replace(/^(?:you(?:['’]ll| will| can)(?: be able to)?|be able to|learn(?: how)? to)\s+/i, '').replace(/[.!?]+$/, '');
-    if (GOAL_VERBS.test(does) && !/[.!?:;]\s/.test(does)) return [rich(`How would you ${does[0].toLowerCase()}${does.slice(1)}?`)];
-    return ['Your goal: ', own(`${goal}${/[.!?]$/.test(goal) ? '' : '.'}`), ' Can you do it now?'];
+    return ['Your goal: ', own(/[.!?。！？]$/.test(goal) ? goal : `${goal}.`), ' How would you teach it to a friend?'];
   }
 
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
@@ -2858,11 +2908,15 @@ export function start() {
           return [`where my code ${how}`, `Your code ${how}.`];
         }
         if (o.said == null) return ['where I saw the answer first', 'You saw the answer first.'];
-        const said = quoted(clip(String(o.said).replace(/\s+/g, ' '), 80));
-        if (kind !== 'code') return o.right ? [`where I guessed ${said}`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
-        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${closed(said)}`];
+        // What a program prints is lines in an order.
+        const next = FROM_RIGHT.test(o.said) ? ' ← ' : ' → ';
+        const said = quoted(clip(String(o.said).trim().replace(/\s*\n\s*/g, kind === 'code' ? next : ' ').replace(/\s+/g, ' '), 80));
+        if (kind !== 'code') return o.right ? [`where I answered ${said}, right but unsure`, `You said ${said}: right, but you weren’t sure.`] : [`where I answered ${said}`, `You said ${closed(said)}`];
+        // A short one stays whole in the row.
+        const whole = (lines) => closed(lines.split(next).map((line) => (line.length > 16 ? line : line.replaceAll(' ', '\u00a0'))).join(next));
+        if (b.task === 'predict') return [`where I predicted ${said}`, `You predicted ${whole(said)}`];
         const printed = String(o.said).trim() ? said : 'nothing';
-        return [`where my code printed ${printed}`, `Your code printed ${closed(printed)}`];
+        return [`where my code printed ${printed}`, `Your code printed ${whole(printed)}`];
       };
       const NOUN = { quiz: 'Question', practice: 'Problem' };
       // What the student missed the first time, each with what they did there, and what they missed in the short test: for
@@ -2938,13 +2992,14 @@ export function start() {
         const owing = items().filter((item) => item.b === s.block && owed(item.key));
         const line = lineFor(s, owing);
         const [kind, word] = RESULT[lineOf(s).state];
+        const printed = owing.length > 0 && s.block.type === 'code'; // as it was printed: "open 2 → close 2" is no formula
         const left = owing.length > 0 && owing.every((item) => !item.o && !reviewed.has(item.key));
         const said = !left ? word : askedKeys.has(owing[0].key) ? capital(askedWord(owing[0].key)) : 'Skipped';
         const to = el(
           'button',
           { type: 'button', className: 'btn-row', title: owing.length ? 'Try again' : `Go to step ${s.label}` },
           el('span', { className: 'n' }, s.label),
-          el('span', { className: 'words' }, el('span', { className: 't' }, rich(s.title)), line ? el('span', { className: 'caption' }, rich(line)) : null),
+          el('span', { className: 'words' }, el('span', { className: 't' }, rich(s.title)), line ? el('span', { className: 'caption' }, printed ? line : rich(line)) : null),
           kind ? el('span', { className: `result ${kind}` }, icon(SIGN[kind]), said) : null,
         );
         to.dataset.step = s.id;
@@ -3273,18 +3328,20 @@ export function start() {
     const n = blockSteps().length;
     if (step.kind === 'intro') return 'goal';
     if (step.kind === 'block') return `${blockSteps().indexOf(step) + 1} of ${n}`;
-    if (step.kind === 'review') {
-      const reviews = steps.filter((s) => s.kind === 'review');
-      return `review ${reviews.indexOf(step) + 1} of ${reviews.length}`;
-    }
-    return 'recap';
+    return step.kind === 'review' ? reviewName(step).toLowerCase() : 'recap';
+  }
+  function reviewName(step) {
+    const reviews = steps.filter((s) => s.kind === 'review');
+    return `Review ${reviews.indexOf(step) + 1} of ${reviews.length}`;
   }
 
   // What comes next, a link to that step: in the open card's foot while the foot has no other action, where the frame has
   // room for it beside the main button, else under the card. It shows once the way on is open: not on the opening card,
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
   // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
-  // "Skip to 4 Name" while there is more to the step the student is on.
+  // "Skip to 4 Name" while there is more to the step the student is on. A review card is called what stands over it, "Review
+  // 2 of 3": many have one heading. In the foot it is "More below" first, a button that brings that up, while the foot lies
+  // over the end of what the step says; once the student has had that in sight (step.read), no more.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -3295,14 +3352,22 @@ export function start() {
     else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    const more = Boolean(acts) && goesUnder && !step.read && !step.c.hasMore();
     // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
     $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
-    $('next-num').textContent = next.kind === 'block' ? next.label : '';
-    $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
+    $('next-word').hidden = more;
+    $('next-num').textContent = !more && next.kind === 'block' ? next.label : '';
+    $('next-text').replaceChildren(more ? 'More below' : review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it
+    line.lastElementChild.replaceWith(icon(more ? 'down' : 'arrow'));
+    line.classList.toggle('to-more', more);
   }
   $('next').append(icon('arrow'));
-  $('next').addEventListener('click', (e) => counts(e) && onward()); // it can come up under the second of two presses on the main button
+  $('next').addEventListener('click', (e) => {
+    if (!counts(e)) return; // it can come up under the second of two presses on the main button
+    if ($('next').matches('.to-more')) readOn();
+    else onward();
+  });
 
   // ---- The steps: every one, to go anywhere ------------------------------------------------------------------------
   // From 600px they are down the side of the card, a button a step: the rail, each number with its mark, whose names come
@@ -4379,9 +4444,9 @@ export function start() {
     nb.classList.toggle('lowest', clear < 340);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
-    for (const look of document.querySelectorAll('.with-look .look, .pinned > .drawing')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
+    for (const look of document.querySelectorAll('.with-look .look, .pinned > :first-child')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
-    if (!foot) return;
+    if (!foot) return markMore(false);
     // Its place: over what comes after it in the card, else at the card's end.
     const card = getComputedStyle(foot.parentElement);
     let next = foot.nextElementSibling;
@@ -4393,8 +4458,29 @@ export function start() {
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
     else delete foot.dataset.below;
+    // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
+    const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
+    foot.classList.toggle('more', more);
+    if (!panel) markMore(more);
   }
-  addEventListener('scroll', markStuck, { passive: true });
+  // What the open card says, or the panel in its place, in the parts that end it. A photo beside the words can end after them.
+  const SAYS = ':scope > .body, .body > .photo > img, .body > .photo > figcaption > :not(.credit), :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope.panel > :has(~ .acts)';
+  let goesUnder = false; // whether some of it is under the foot now
+  function markMore(more) {
+    if (more === goesUnder) return;
+    goesUnder = more;
+    if (steps[at]) showNext();
+  }
+  // One view further down, less a few lines to go on reading from. What covers the view's top, a drawing that stays there
+  // too, is in the scroll margin of the step's parts (CSS).
+  function readOn() {
+    const last = [...steps[at].c.body.querySelectorAll('*')].at(-1);
+    scrollBy(0, (viewHeight() - parseFloat(getComputedStyle(last).scrollMarginTop)) * 0.85);
+  }
+  addEventListener('scroll', () => {
+    markStuck();
+    if (scrollY > 0 && !panel && !goesUnder && steps[at] && footSticks()) steps[at].read = true;
+  }, { passive: true });
   for (const part of [$('head'), $('cards'), ...Object.values(PANELS)]) new ResizeObserver(markStuck).observe(part);
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just
@@ -4806,6 +4892,7 @@ export function start() {
     testing = isExam(lesson);
     nameView();
     seed = lesson.topic;
+    onWords = isOnWords(lesson);
     // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.
     for (const b of [...lesson.blocks, ...(lesson.drawings ?? [])]) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
     showHeading(lesson.topic);
@@ -5055,7 +5142,7 @@ export function start() {
         return `${name}: ${r.right === null ? 'explained' : r.right ? 'right' : 'not yet'}${r.variant ? ', on a new case' : ''}`;
       }),
       sureButWrong: [...outcomes.values()].filter((o) => !o.right && o.sure === 'sure').map((o) => `"${o.block}" #${o.i + 1}: answered ${JSON.stringify(o.said)}, right is ${JSON.stringify(o.truth)}`),
-      luckyGuesses: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
+      rightButUnsure: [...outcomes.values()].filter((o) => o.right && o.sure === 'guess').map((o) => `"${o.block}" #${o.i + 1}`),
       ...triesSaid(),
       ...(shortTest ? { shortTest: shortTest.exam.snapshot() } : {}),
       // What the page could not show, and why: the tutor can teach it in the chat.

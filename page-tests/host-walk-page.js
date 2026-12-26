@@ -463,8 +463,8 @@ test('the recap asks for the goal itself, first, and sends the goal with the ans
     await toStep(frame, -1);
     assert.equal(await at(frame), 'step-recap');
     const recap = now(frame);
-    // The goal as a question, then straight away the box to answer it in, open.
-    const asks = `How would you ${goal[0].toLowerCase()}${goal.slice(1, -1)}?`;
+    // The goal with a question, then straight away the box to answer it in, open.
+    const asks = `Your goal: ${goal} How would you teach it to a friend?`;
     const box = recap.locator('.body > .explain-back:first-child');
     assert.equal(words(await box.locator('h3').textContent()), 'Explain it in your own words');
     assert.equal(words(await box.locator('h3 + p').textContent()), asks);
@@ -482,6 +482,27 @@ test('the recap asks for the goal itself, first, and sends the goal with the ans
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
+  }
+});
+
+test('the recap says a goal as the lesson has it, with a question that fits any: to say, to work out, to tell two things apart, in another language', { timeout: 90000 }, async () => {
+  const [note] = lessonOf('quicksort').blocks;
+  const goals = [
+    ['Say what a Python function that calls itself prints, by following it line by line.'],
+    ['Tell the light reactions from the Calvin cycle, and predict what one does when the other stops.'],
+    ['Work out how likely someone is to be sick after a positive test, with Bayes’ theorem', '.'],
+    ['说明植物怎样用光制造食物。'],
+  ];
+  for (const [goal, stop = ''] of goals) {
+    const { tab, frame, seen } = await show('quicksort', { lesson: { topic: 'Any', goal, blocks: [note] } });
+    try {
+      await press(frame);
+      await toStep(frame, -1);
+      assert.equal(words(await now(frame).locator('#explain-goal').textContent()), `Your goal: ${goal}${stop} How would you teach it to a friend?`);
+      assert.deepEqual(errors(seen), []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 

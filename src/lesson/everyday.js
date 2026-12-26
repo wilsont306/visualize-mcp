@@ -14,10 +14,10 @@ export const EVERYDAY = new Set(
   appoint appreciate approach approve approximately april apron arch architect are area argue argument arise arm around
   arrange arrest arrival arrive arrow art article artificial artist as ash aside ask asleep aspect assemble assist
   associate assume asthma at ate athlete atmosphere attach attack attempt attend attention attic attitude attract
-  audience august aunt author automatic autumn available average avoid awake award aware away awful awkward ax axe axle
+  audience august aunt author automatic autumn available average avocado avoid awake award aware away awful awkward ax axe axle
   baby
   back bacteria bad badge bag baggage bait bake balance balcony bald ball ballet balloon ballot ban banana band bandit bang bank
-  bar barbecue bare bark barn barrel base basic basis basket bat batch bath bathe battle bay be beach bead beak beam
+  bar barbecue bare bark barn barrel base basic basis basket bat batch bath bathe battery battle bay be beach bead beak beam
   bean bear beard beast beat beauty beaver became because become bee beef beetle before beg began begin begun behave
   behavior behaviour behind belief believe bell belong below belt bench bend beneath benefit bent beside bet beyond
   bicycle big bike bill billion bin bind biology bird birth biscuit bit bite black bladder blade blame blank blanket
@@ -26,12 +26,12 @@ export const EVERYDAY = new Set(
   board boast boat body boil bold bolt bomb bone bonfire book boot border bore born borrow boss both bottle bottom
   bought bounce bound bow bowel bowl box boy bracelet braid brain brake branch brand brave bread break breath breathe
   breeze
-  brew brick bride bridge brief bright brilliant bring brittle broad broadcast broke bronze broom broth brought brown
+  brew brick bride bridge brief bright brilliant bring brittle broad broadcast broccoli broke bronze broom broth brought brown
   browser
   brush bubble bucket buckle bud buffalo bug build built bulb bulge bulk bull bulldozer bump bun bunch bundle burden
   burglar burn burnt burst bury bus bush bust but butcher butterfly buy buzz by cab cabbage cabin cable cactus cage cake
-  calculate calendar calf call calm came camel camera camp campaign campus can canal cancel cancer candidate candle
-  candy canoe cap capacity capital captain caption capture car caramel card cardigan care cargo carnival carpenter
+  calculate calculator calendar calf call calm came camel camera camp campaign campus can canal cancel cancer candidate candle
+  candy canoe cap capacity capital captain caption capture car caramel caravan card cardigan care cargo carnival carpenter
   carriage cart cartoon carve case cash castle cat catch category caterpillar caught cause caution cave cavity ceiling
   celebrate celebration celebrity cellar cement cent centimeter centimetre central centre century cereal ceremony
   certain chain chair chalk challenge chamber champion chance change channel chapter character characteristic charcoal
@@ -50,7 +50,7 @@ export const EVERYDAY = new Set(
   consistent constant construct construction consult consumer contact contain content contest continent continue
   contract contrast contribute contribution control convenient conventional conversation conveyor convince cook cookie
   cool cooperate cooperation cope copper coral cord core cork corn correct corridor cost costume cottage cotton cough
-  could couldn council count country couple courage course court cousin cover cow crab crack cradle cram crane crash
+  could couldn council count country couple coupon courage course court cousin cover cow crab crack cradle cram crane crash
   crater crawl crayon crazy cream create creation creative creature credit creep crescent crew cricket crime criminal
   crinkle crisp critic critical criticism crochet crocodile crop cross crow crowd crown crucial cruel cruise crumb
   crumple crunch crush crust cry crystal cub cube cucumber cuff cultivate cultural culture cup cure curious curl
@@ -72,7 +72,7 @@ export const EVERYDAY = new Set(
   electronic elegant elephant elevator eleven eleventh eliminate else email embarrass embroidery emerge emergency
   emotion emotional emphasis emphasize empire employ employee empty enable encounter encourage end endure enemy energy
   engage engine engrave enhance enjoy enormous enough ensure enter entertain enthusiasm entire entrance entry envelope
-  environment episode equal equip era erase errand error escape especially essay essential establish estimate etc eve
+  environment episode equal equip era erase errand error escalator escape especially essay essential establish estimate etc eve
   event eventual everybody everyday everyone everything everywhere evidence evident evil evolve exact exaggerate exam
   examination examine example exceed excellent except exception exchange excite exclude exclusive excuse execute
   exercise exhaust exhibit exist existence exit expand expect expectation expense expensive experience experiment expert
@@ -171,8 +171,8 @@ export const EVERYDAY = new Set(
   qualify quality quantity quarrel quarry quart queen question queue quick quiet quilt quit quite quiz quota quote
   rabbit raccoon race racial rack racket radar radiator radical radio radish raft rag rage rail rain raise raisin rake
   ramp ran ranch rang rapid rare rash raspberry rat rate rational rattle raw ray razor reach read real realise realistic
-  realize rear reason rebel receive recipe recipient reckon recognise recognition recognize recommend recommendation
-  recruit rectangle red reduce reel refer reference reflect refrigerator refugee refuse regard region regional register
+  realize rear reason rebel receipt receive recipe recipient reckon recognise recognition recognize recommend recommendation
+  recruit rectangle red reduce reel refer referee reference reflect refrigerator refugee refuse regard region regional register
   regret regular regulate rehearse reinforce reject rejoice relation relative relax release relevant relief religion
   religious reluctant rely remedy remote render rent repeat reply representative reputation request require rescue
   resemble residence resident resist respect respond response responsible rest restaurant restriction result resume
@@ -206,7 +206,7 @@ export const EVERYDAY = new Set(
   steal steam steel steep steer stem step stick stiff still stimulate sting stir stitch stock stole stomach stone stood
   stool stop storage store storm stove straight strain strand strange strap strategic strategy straw strawberry stream
   street strength stress stretch strict strike string strip stripe strive stroke stroll strong struck structural
-  structure struggle strum stub stuck student studio study stuff stumble stump stung stunt stupid style subject submit
+  structure struggle strum stub stuck student studio study stuff stumble stump stung stunt stupid style subject submarine submit
   subsequent substantial substitute subtle suburb subway succeed success such suck sudden suffer sufficient sugar
   suggest suggestion suit sum summary sun sundial sung sunk super superb superficial superior supervise supper supply
   support suppose suppress supreme sure surface surgeon surgery surplus surprise surrender surround survey survival
@@ -224,7 +224,7 @@ export const EVERYDAY = new Set(
   tough tour tourist towel tower town toxic trace track tractor trade tradition traditional traffic tragedy tragic trail
   train trait tram trampoline transfer transform translate translation transparent transport transportation trap trash
   travel tray treadmill treasure treat tree tremble tremendous trend trial triangle tribe tribute trick tricycle trigger
-  trim trip triumph trivial trolley trombone tropical trouble trousers trout trowel truck true truly trumpet trunk trust
+  trim trip triumph trivial trolley trombone trophy tropical trouble trousers trout trowel truck true truly trumpet trunk trust
   truth try tub tube tuck tuesday tug tulip tumble tuna tune tunnel turkey turmoil turn turnstile turtle tusk tutor
   tutorial
   tweezers twelfth twelve twenty twice twig twin twinkle twirl twist two tying type typical ugly ultimate umbrella
@@ -238,7 +238,7 @@ export const EVERYDAY = new Set(
   wear weather weave web wedding wedge wednesday week weep weigh weight weird welcome welfare well went were western wet
   whale what wheat wheel wheelbarrow when where whereas wherever whether which while whip whirl whisk whisper whistle
   white who whole whom whose why wick wide widow width wife wig wiggle wild will win wind window windowsill wine wink
-  winter wipe wire wisdom wise wish witch with within witness wobble wok woke wolf woman womb women won wonder wood
+  winter wipe wire wisdom wise wish witch with within witness wizard wobble wok woke wolf woman womb women won wonder wood
   woof wool
   word wore work world worm worn worry worse worship worst worth would wouldn wound wow wrap wreath wreck wrench wrestle
   wring wrinkle wrist write written wrong wrote yard yarn yawn year yeast yell yellow yes yesterday yet yield yoga
