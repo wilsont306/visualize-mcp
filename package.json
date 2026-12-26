@@ -1,6 +1,6 @@
 {
   "name": "visualize-mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "MCP server that teaches anything: researches first, then builds lessons with 2D and 3D visuals, algorithms it really runs, quizzes, original practice and footage comparison with a pro",
   "license": "MIT",
   "repository": {

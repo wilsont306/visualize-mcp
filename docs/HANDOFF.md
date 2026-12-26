@@ -11,11 +11,11 @@ For whoever takes this work over. As of 25 December 2026.
 | npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
 | Hosted server | 0.5.0, since 20 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
-| Website | the home page with four subjects, since 25 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
+| Website | the home page with five subjects, since 25 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
 `main` holds 0.5.0, with an older website than the live one.
 
-`claude/release-next` holds what becomes 0.6.0: the new lesson page, lessons on the student's own notes, and the website with five subjects. The version number still says 0.5.0. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md).
+`claude/release-next` holds what becomes 0.6.0: the new lesson page, lessons on the student's own notes, and the website with five subjects. Its version number says 0.6.0 already; nothing of it is out yet, except the website. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md).
 
 ## How the parts hang together
 
@@ -74,7 +74,7 @@ node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 34 files, and 18 of them took 19 minutes one after another. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 36 files and takes three quarters of an hour, two at a time. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -102,11 +102,11 @@ If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 tak
 
 ### The website's files
 
-`site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). Run again without a change, they change nothing.
+`site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). `margins.mjs` draws what stands at the sides of the first screen (`site/hero/margins/`), three files for each subject; run it after a change to it, or to `hero/letters.js`. Run again without a change, they change nothing.
 
 `node site/tools/lessons.mjs <folder>` takes in new lessons and runs `vendor.mjs` itself. The folder holds `cell/lesson.html`, `sort/lesson.html`, `sn2/lesson.html`, `area/lesson.html` and `motor/lesson.html`: the files that `teach` writes on one's own computer, all five made with one version. The tool looks for words and parts of the lesson page, so a change to the page can stop it; it then says what it did not find. The five on the website are from an older page. Made again with this one, each says about 20 minutes where it says 6 to 8 now, because the page counts more; the headline there says "in a few minutes".
 
-The website isn't ready for lessons with this page. With all five made again, 11 of the 76 checks in `check.mjs` fail. Some look for parts the page no longer has, such as Ask on the step or "The whole lesson" in sight. Others may be real faults: in a low window **How sure?** stays below the edge. So first bring `site/lessons/show.js` and `check.mjs` to this page. Until then leave the lessons there as they are.
+The website isn't ready for lessons with this page. With all five made again, 11 of the 76 checks that `check.mjs` had then failed. Some look for parts the page no longer has, such as Ask on the step or "The whole lesson" in sight. Others may be real faults: in a low window **How sure?** stays below the edge. So first bring `site/lessons/show.js` and `check.mjs` to this page. Until then leave the lessons there as they are.
 
 ## Never tried
 

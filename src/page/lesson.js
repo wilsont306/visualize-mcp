@@ -152,7 +152,7 @@ const NEXT = Symbol('next'); // a primary that moves to the next step
 const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask about this step'; // what the Ask button is called, while its list is closed, in any host
 const SURE = [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']]; // how sure an answer is
-const VERSION = '0.5.0'; // the page's own, as the host and "About this view" hear it
+const VERSION = '0.6.0'; // the page's own, as the host and "About this view" hear it
 
 export function start() {
   let host = null;
