@@ -273,6 +273,35 @@ test('a prediction counts curly quotes as straight, and still minds capitals', (
   assert.ok(!samePrediction("it's", 'it’s\n'), 'a curly quote Python printed is not a straight one');
 });
 
+test('a prediction on one line is right with commas, arrows or "then" between its values, as with spaces, where the program prints none of those there', () => {
+  const lines = 'asked 2\nasked 1\nanswers 1\nanswers 2\n';
+  for (const typed of [
+    'asked 2 asked 1 answers 1 answers 2',
+    'asked 2, asked 1, answers 1, answers 2',
+    'asked 2,asked 1,answers 1,answers 2',
+    'asked 2; asked 1; answers 1; answers 2',
+    'asked 2 -> asked 1 -> answers 1 -> answers 2',
+    'asked 2 → asked 1 → answers 1 → answers 2',
+    'asked 2 then asked 1 then answers 1 then answers 2',
+    'asked 2, then asked 1, then answers 1, and then answers 2',
+    'asked 2\nasked 1, answers 1\nanswers 2',
+  ]) assert.ok(samePrediction(typed, lines), typed);
+  assert.ok(samePrediction('1, 2, 3', '1\n2\n3\n'));
+  assert.ok(samePrediction('4, pear', '4 pear\n'));
+  assert.ok(samePrediction('[1, 2], [3]', '[1, 2]\n[3]\n'), 'the commas in a list are the program’s, the one between the lists is not');
+  // Another order, one too few, or a sign that the program prints itself: not right.
+  assert.ok(!samePrediction('asked 1, asked 2, answers 1, answers 2', lines));
+  assert.ok(!samePrediction('asked 2, asked 1, answers 1', lines));
+  assert.ok(!samePrediction('1, 2, 3, 4', '1, 2, 3\n4\n'), 'here a comma says that they stand on one line');
+  assert.ok(!samePrediction('1 2 3', '1, 2, 3\n'));
+  assert.ok(!samePrediction('[1 2]', '[1, 2]\n'));
+  // The sign stands where the program goes on to the next value, and nowhere else.
+  assert.ok(!samePrediction('1, 2', '12\n'));
+  assert.ok(!samePrediction('1,000', '1000\n'));
+  assert.ok(!samePrediction('wash then dry', 'wash dry\nthen\n'));
+  assert.ok(!samePrediction(',', '\n'));
+});
+
 test('code that stops on a curly quote, or another character Python cannot read, says so in plain words', () => {
   const tb = (line, last) => `Traceback (most recent call last):\n  File "<exec>", line ${line}\n    print(‘total’, total)\n          ^\n${last}`;
   for (const [ch, code] of [['‘', '2018'], ['’', '2019'], ['“', '201C'], ['”', '201D'], ['„', '201E']]) {
