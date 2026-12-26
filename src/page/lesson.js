@@ -37,12 +37,14 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// kept on one line where it fits one, and a number on one line with its unit. plain: without its marks, for what holds plain
-// text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the left in any script,
-// and has no say in the direction of the text round it.
+// or a short piece of code, kept on one line where it fits one, and a number on one line with its unit. plain: without its
+// marks, for what holds plain text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads
+// from the left in any script, and has no say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
+const SHORT = 16; // letters of code that are read at a glance, "n == 0", so not in two pieces at the end of a line
+const BREAKS = /\S[\s/|?!}-]+\S/; // where a browser would break it
 function rich(text) {
   const frag = document.createDocumentFragment();
   // Code with lines of its own, in an option or in what is said of the answer: a block that keeps them, and folds long ones.
@@ -56,11 +58,12 @@ function rich(text) {
     frag.append(...formulas(words).flatMap((x) => (typeof x === 'string' ? held(x) : el('span', { className: 'formula' }, ...boxes(x)))));
     if (!code) continue;
     const [whole] = formulas(code, { code: true });
-    if (typeof whole === 'string') frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
+    const parts = typeof whole !== 'string' ? boxes(whole) : code.length <= SHORT && BREAKS.test(code) ? [code] : null;
+    if (!parts) frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
     else {
-      // What touches it is in its box: a full stop after a formula of two lines stands at the end of the second.
+      // A box, with what touches it: a full stop after a formula of two lines stands at the end of the second.
       const dir = FROM_RIGHT.test(String(text).replace(CODE, '')) ? 'rtl' : 'ltr';
-      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...boxes(whole)), after));
+      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...parts), after));
     }
   }
   return frag;
@@ -633,7 +636,7 @@ export function start() {
       tell(kindOf, head, ...rest) {
         const kind = { answer: 'right', solution: 'hint' }[kindOf] ?? kindOf;
         // A hint is for the next try: once the answer is there, right or shown, there is none.
-        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
+        if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of c.hints()) hint.remove();
         const mark = kind === 'hint' ? icon('hint') : kind === 'note' ? null : disc(kind);
         const comment = el('div', { className: `comment ${kind}` }, el('p', { className: 'band-h' }, mark, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
         if (!['right', 'wrong', 'unsure'].includes(kindOf)) band.append(comment);
@@ -643,6 +646,7 @@ export function start() {
           verdict = comment;
         }
         band.hidden = false;
+        step.read = false; // there is more to read now
         if (c.leaving) return;
         if (!onShow(step)) return void (c.unsaid = comment); // it is said once the student is back there
         say(wordsShown(comment));
@@ -667,10 +671,11 @@ export function start() {
       leaving: false,
       unsaid: null, // the last comment that came while the student was elsewhere
       beside: null, // what a comment is about, while that has to stay in view with it, before the comment itself where both don't fit
+      hints: () => [...band.querySelectorAll(':scope > .hint')],
       // Takes the comments away, all of them, or all but a hint (keepHint): what a check said goes with the answer it
       // was about, and the hint is for the next try.
       clear({ keepHint = false } = {}) {
-        band.replaceChildren(...(keepHint ? band.querySelectorAll(':scope > .hint') : []));
+        band.replaceChildren(...(keepHint ? c.hints() : []));
         band.hidden = !band.childElementCount;
         verdict = null;
       },
@@ -1119,18 +1124,17 @@ export function start() {
   function cycleBlock(b, c) {
     const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
     const fig = withDiagram ? draw(withDiagram) : null;
+    const lights = (s) => Boolean(fig && s.diagram === withDiagram && s.highlight?.length);
     let picked = -1; // the stage last pressed: what Ask is about
     c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
     const cards = b.stages.map((s, i) => {
-      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
+      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: `n${lights(s) ? ' key' : ''}` }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
         picked = i;
         cards.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
-        if (fig && s.diagram === withDiagram) {
-          fig.highlight(s.highlight ?? []);
-          fig.svg.classList.toggle('dim', Boolean(s.highlight?.length));
-        }
+        fig?.highlight(lights(s) ? s.highlight : []);
+        fig?.svg.classList.toggle('dim', lights(s));
         tell({ block: b.id, type: 'cycle', stage: i + 1, name: s.name });
       });
       return card;
@@ -1494,6 +1498,14 @@ export function start() {
     const fig = draw(q.diagram, { numbered: q.targets });
     const texts = q.targets.map((t) => d.labels.find((l) => l.on === t).text);
     const offered = shuffle(texts, offerSeed).map((k) => texts[k]);
+    // The drawing has the part in sight whose list the student comes to, at first that of the first list, and lights it while
+    // that list has the keyboard. The rest stays as clear: a part is named by what is round it.
+    let on = 0;
+    const turnTo = (k = on, held = false) => {
+      on = k;
+      fig.highlight(held ? [q.targets[k]] : [], [q.targets[k]]);
+    };
+    turnTo();
     // A part: its number in the drawing, and the list to pick its name from. A list has room for one line of a name, so
     // all of it is in the list's tooltip, which is not read out after the name itself. Once locked, the name stands in the
     // list's place as text, whole.
@@ -1574,7 +1586,10 @@ export function start() {
         });
         narrow();
       },
-      lock: () => picks.forEach((p) => p.lock(true)),
+      lock() {
+        picks.forEach((p) => p.lock(true));
+        turnTo();
+      },
       focus: (how) => picks.find((p) => !p.select.disabled)?.select.focus(how),
       // The lesson's hint, or else the first number not right yet, named. Not where only two are left: that would be the
       // answer.
@@ -1590,12 +1605,18 @@ export function start() {
       },
       onChange: null,
     };
-    for (const p of picks) {
+    picks.forEach((p, k) => {
       p.select.addEventListener('change', () => {
         p.choose(p.select.value);
+        // The list a phone opens covers the drawing, so once a name is picked there the next part to name is in sight.
+        const next = picks.findIndex((other) => !other.select.value);
+        if (document.documentElement.dataset.touch === 'on' && next >= 0) turnTo(next);
         v.onChange?.();
       });
-    }
+      p.select.addEventListener('focus', () => turnTo(k, true));
+      p.select.addEventListener('blur', () => turnTo(on));
+      p.row.addEventListener('click', () => turnTo(k, document.activeElement === p.select)); // once checked there is no list, only the row
+    });
     return v;
   }
 
@@ -1720,7 +1741,8 @@ export function start() {
       c.clear({ keepHint: true });
       pose();
       v.focus({ preventScroll: true });
-      inView(() => showWithActs(v.node));
+      // The hint that was asked for is for this try: with the question where both fit, else before it.
+      inView(() => [v.node, ...c.hints()].forEach(showWithActs));
     }
     function finish(state) {
       over = true;
@@ -3114,7 +3136,8 @@ export function start() {
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
   // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
   // "Skip to 4 Name" while there is more to the step the student is on. A review card is called what stands over it, "Review
-  // 2 of 3": many have one heading.
+  // 2 of 3": many have one heading. In the foot it is "More below" first, a button that brings that up, while the foot lies
+  // over the end of what the step says; once the student has had that in sight (step.read), no more.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -3125,14 +3148,22 @@ export function start() {
     else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    const more = Boolean(acts) && goesUnder && !step.read && !step.c.hasMore();
     // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
     $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
-    $('next-num').textContent = next.kind === 'block' ? next.label : '';
-    $('next-text').replaceChildren(review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
+    $('next-word').hidden = more;
+    $('next-num').textContent = !more && next.kind === 'block' ? next.label : '';
+    $('next-text').replaceChildren(more ? 'More below' : review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it
+    line.lastElementChild.replaceWith(icon(more ? 'down' : 'arrow'));
+    line.classList.toggle('to-more', more);
   }
   $('next').append(icon('arrow'));
-  $('next').addEventListener('click', (e) => counts(e) && onward()); // it can come up under the second of two presses on the main button
+  $('next').addEventListener('click', (e) => {
+    if (!counts(e)) return; // it can come up under the second of two presses on the main button
+    if ($('next').matches('.to-more')) readOn();
+    else onward();
+  });
 
   // ---- The steps: every one, to go anywhere ------------------------------------------------------------------------
   // From 600px they are down the side of the card, a button a step: the rail, each number with its mark, whose names come
@@ -4204,7 +4235,7 @@ export function start() {
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const look of document.querySelectorAll('.with-look .look, .pinned > :first-child')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
-    if (!foot) return;
+    if (!foot) return markMore(false);
     // Its place: over what comes after it in the card, else at the card's end.
     const card = getComputedStyle(foot.parentElement);
     let next = foot.nextElementSibling;
@@ -4216,8 +4247,29 @@ export function start() {
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
     else delete foot.dataset.below;
+    // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
+    const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
+    foot.classList.toggle('more', more);
+    if (!panel) markMore(more);
   }
-  addEventListener('scroll', markStuck, { passive: true });
+  // What the open card says, or the panel in its place, in the parts that end it. A photo beside the words can end after them.
+  const SAYS = ':scope > .body, .body > .photo > img, .body > .photo > figcaption > :not(.credit), :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope.panel > :has(~ .acts)';
+  let goesUnder = false; // whether some of it is under the foot now
+  function markMore(more) {
+    if (more === goesUnder) return;
+    goesUnder = more;
+    if (steps[at]) showNext();
+  }
+  // One view further down, less a few lines to go on reading from. What covers the view's top, a drawing that stays there
+  // too, is in the scroll margin of the step's parts (CSS).
+  function readOn() {
+    const last = [...steps[at].c.body.querySelectorAll('*')].at(-1);
+    scrollBy(0, (viewHeight() - parseFloat(getComputedStyle(last).scrollMarginTop)) * 0.85);
+  }
+  addEventListener('scroll', () => {
+    markStuck();
+    if (scrollY > 0 && !panel && !goesUnder && steps[at] && footSticks()) steps[at].read = true;
+  }, { passive: true });
   for (const part of [$('head'), $('cards'), ...Object.values(PANELS)]) new ResizeObserver(markStuck).observe(part);
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just

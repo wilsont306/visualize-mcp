@@ -63,7 +63,8 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
 - `--ds-typed` is `--ds-code` in a box the student types in: 16px or more on touch, since an iPhone zooms in on a box with
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
-  height of its line.
+  height of its line. Up to 16 letters of it ("n == 0") stay on one line where they fit one, with what touches them;
+  longer code goes on to the next line as words do.
 - A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
   before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
@@ -107,10 +108,10 @@ rows. It is the only spacing outside the scale.
 
 | Token | Value | Used for |
 |---|---|---|
-| `--ds-r-sm` | 4px | inline code, bars in the run, swatches |
+| `--ds-r-sm` | 4px | inline code, bars in the run, swatches, the number of a part to name |
 | `--ds-r-md` | 8px | buttons, segments, fields, code blocks, photos, hover fills, rail rows |
 | `--ds-r-lg` | 12px | the card, and the ground of the steps' names |
-| `--ds-r-round` | 999px | answer rings, mark discs |
+| `--ds-r-round` | 999px | answer rings, the rings of stages to press, mark discs |
 | `--ds-line` | 1px | every edge: card, rows, rings, fields, buttons, segments, the foot's rule |
 | `--ds-rule` | 3px | every "this one": the margin rule, the current step, the current pseudocode line, the diff's underline, the focus ring |
 | `--ds-ring-gap` | 2px | from a control to its focus ring |
@@ -184,12 +185,16 @@ documented values, which are also the fallbacks when a host sends none.
 
 One thing lies over the card: the names of the steps, while they are out. They have one surface (`--ds-surface`), the
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
-dark). No veil, no blur and no other shadow. Everything else is layered by the 1px edge of the card alone.
+dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
 Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
-window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson. The rail and the steps' 3D model stay in view
-there too, beside what scrolls.
+window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
+Text cut off cleanly at the foot's hairline looks like all of it. So while more of what the step says is under it (12px or
+more, a photo and its caption too; the sources and the photo's credit don't count), the foot throws a soft shade on the
+text over it: the one other shadow, `--ds-shade` (24px wide, 8px up; 22% in the light look, 70% in the dark). It is the
+only sign of it on a phone; from 600px the Next line says it too. The foot of Contents and of Settings has the shade the
+same way. The rail and the steps' 3D model stay in view there too, beside what scrolls.
 
 ### Motion
 
@@ -224,7 +229,7 @@ out again as a step grows past that height.
 | Card | full width, padding 16 | fills the column after the rail and a 16px gap; padding 24 | max 880px, in the middle of the frame, or 32px after the rail where that is further right; padding 24 |
 | Prose | about 38 characters a line at 390 | about 66 at 717, 56 at 620 | about 66 (held to 34em) |
 | Main button | at the foot; it takes the row's width beside the secondary | at the foot, right | at the foot, right |
-| Next line | under the card | in the foot's left slot; under the card when the foot has a second action | as at 600 to 1049 |
+| Next line | under the card | in the foot's left slot ("More below" there first, while text is under the foot); under the card when the foot has a second action | as at 600 to 1049 |
 | Opening page | goal, photo across, caption, the steps, foot | goal across; the steps beside the photo (photo column 248) | the same, photo column 296, for any number of steps |
 | A picture and its words | the words under it | the words under it | the words beside it, a question and its answers too, unless it is a wide drawing |
 | Code | the code block runs to the card's edges | in the card | in the card |
@@ -417,9 +422,14 @@ Five kinds. One state set for all of them.
   and one to move it down; one that would move it nowhere does not show.
   They come mixed, the same way on every load: at most one of four or more stands where it belongs, and none of two or
   three, so three or more take at least two moves. In the review they are mixed again, by the same rule.
-- Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
+- Parts to name are the same rows with, in the ring's place, the part's number in a square (radius 4) as it is in the
+  drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
+- The part whose list has the keyboard is lit in the drawing, its number too, and nothing steps back: the rest is what
+  tells it. A drawing that scrolls sideways has that part in sight; the first one still open to start with, and a part at
+  a press on its row. By touch, where the open list covers the drawing, the next part to name comes into sight as a name is
+  picked.
 
 | State | Looks |
 |---|---|
@@ -438,7 +448,7 @@ Five kinds. One state set for all of them.
   row too.)
 - The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
   and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
-  to name: its number stays in its ring, for the drawing, and the disc comes after the name, then "Answer: …" once the
+  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Answer: …" once the
   answer is shown, under the name where the row has no room for it. A typed answer: the disc stands in the field's end, and
   the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
@@ -505,7 +515,7 @@ Five kinds. One state set for all of them.
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
-  it is for the next try.
+  it is for the next try, and is in view then: with the question where both fit, else before it.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
 - A review card's first line says what happened last time, on every round (its words: The review card); gone over once more,
   it is what they did in the review, and the case is no longer called new. A step with one question is named without a number.
@@ -534,7 +544,8 @@ Five kinds. One state set for all of them.
   width: the longer word takes its room from the sides, so the heading beside it does not move.
 - Anatomy: eyebrow "Ask" with the chat icon; up to four questions as rows; one caption line, "The answer comes in the chat.
   Ask anything else there." No host is named: the words are right in any chat.
-- Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins.
+- Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins. Where a
+  photo stands beside the step's words, the list and the line on what became of a question go under both.
 - Behaviour: a tap sends that question, with the step and the answer, as the student's message. Pressing Ask again or
   Esc closes the list; it never sends.
 - A press beside the open list only closes it, as what is under the finger moves up: it picks no answer, skips nothing and goes
@@ -567,6 +578,11 @@ Five kinds. One state set for all of them.
   so that one card has no two buttons of that name. The line is a link
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
+- In a foot that lies over text of the step it is "More below" (`--ds-text`/600) with a 16px arrow down: a press brings
+  up the next view of the text, less a few lines to go on from. Once the end of the text has been in sight it is "Next"
+  again, and stays so when the student goes back up; a comment that comes later is more to read. The sources and a
+  photo's credit don't count. Only the words in the slot change: the main button, Enter and the keyboard's place are as
+  they were, and nothing is said aloud.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
 - To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not
@@ -887,8 +903,9 @@ stands higher in the picture than the level it has.
 - In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
   the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
   enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
-  and fades at the edge, as a table does, and the parts in play come into sight. Of a few boxes in a row, the names may
-  stand over and under them instead, each with its line.
+  and fades at either edge while there is more of it past that. The parts in play come into sight, clear of the fade. Where
+  it stays in view over a list, its ground is whole under the fade: nothing that goes by shows through. Of a few boxes in a
+  row, the names may stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.
@@ -896,14 +913,16 @@ stands higher in the picture than the level it has.
   answering. A dozen labels need less than a third of them. With about 20 or more on a phone the best way may not be found,
   and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
-- A label the student is asked for is its number in a 24px ring, drawn and said alike.
+- A label the student is asked for is its number in a 24px square (`--ds-surface`, 1px `--ds-control`, radius 4), the same
+  in the drawing and on its row. Not in a ring: on this page a ring is to press.
 - Must not: shrink the words with the drawing, but for the names of boxes and arrows above, or say in its name what the
   question asks.
 
 ### Cycles, photos and flashcards
 
 - A cycle is a list of rows: number, name at 600, what happens. The one pressed has the margin rule and lights its part of
-  the drawing. After the last, one caption line with ↻ says that it starts again.
+  the drawing. A number whose press does that is in the ring of an answer to pick (24px), filled while its part is lit; with
+  no drawing, or nothing in it to light, the number is plain, as in steps. After the last, one caption line with ↻ says that it starts again.
 - A photo keeps its own shape: across the card, or on the text edge at `--ds-picture` where it is tall. What to notice is
   the figure's caption; who took it is a caption line in `--ds-text-2`, its link underlined.
 - A flashcard is the one block on a card with an edge (1px `--ds-edge`, radius 8), since it is a card. The front in

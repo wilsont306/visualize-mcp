@@ -690,11 +690,15 @@ test('what a press brings up is in sight with the main button, wherever on the s
         if (!full) await fitted(tab, frame, seen);
         await steady(frame);
       };
+      // Full screen the card's foot lies over what comes before it in the card.
       const see = async (after, ...parts) => {
         await settled();
         for (const part of parts) {
-          const box = await (part.startsWith('#') ? frame : card).locator(part).last().boundingBox();
-          if (!box || box.y < -0.5 || box.y + box.height > foot + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, on a screen of ${foot}`);
+          const shown = (part.startsWith('#') ? frame : card).locator(part).last();
+          const box = await shown.boundingBox();
+          const covered = full && (await card.locator('.cell > .acts').evaluate((acts, e) => acts.compareDocumentPosition(e) === Node.DOCUMENT_POSITION_PRECEDING, await shown.elementHandle()));
+          const end = covered ? (await card.locator('.cell > .acts').boundingBox()).y : foot;
+          if (!box || box.y < -0.5 || box.y + box.height > end + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, of ${Math.round(end)}`);
         }
       };
       // Presses a control where it stands at the foot of the screen, or at its top, or as near it as the page scrolls.
@@ -725,6 +729,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       for (const list of await card.locator('.label-picks select').all()) await list.selectOption({ label: 'safe handle (on the back of the blade)' });
       await pressed('Check, of names', primary(frame), ['.comment.wrong', main]);
       await pressed('Need a hint?, of names', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
+      await pressed('Try again, of names', primary(frame), ['.comment.hint', main]);
       await beside(frame, 'Show answer').click();
       await press(frame);
       // Another button's question: what became of it, below its row.
