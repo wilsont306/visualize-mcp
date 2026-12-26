@@ -9,19 +9,25 @@ export const ABOUT = {
   battery: ['battery', 'batteries', 'galvanic', 'voltaic', 'daniell cell', 'dry cell', 'half cell', 'electrochem', 'electroly', 'redox', 'anode', 'cathode', 'salt bridge'],
   cone: ['cone ', 'cones ', 'conical', 'volume of a cylinder', 'volume of a pyramid', 'volume of solid', 'volumes of'],
   ear: ['ear ', 'ears ', 'eardrum', 'hearing ', 'we hear ', 'cochlea', 'auditory', 'ossicle'],
+  'earth-layers': ['layers of the earth', 'layers of earth', 'earth s layers', 'earths layers', 'earth layers', 'inside the earth', 'inside of the earth', 'interior of the earth', 'earth s interior', 'structure of the earth', 'earth s structure', 'center of the earth', 'centre of the earth', 'earth s core', 'earths core', 'earth s crust', 'earth s mantle', 'inner core', 'outer core', 'mantle convection', 'mantle plume', 'tectonic', 'continental drift', 'continents move', 'continents drift', 'seafloor spread', 'sea floor spread', 'subduct', 'lithosphere', 'asthenosphere', 'earth s magnet', 'geomagnet', 'geodynamo'],
+  'earthquake-fault': ['earthquake', 'seismic', 'seismolog', 'seismograph', 'seismomet', 'fault line', 'geological fault', 'geologic fault', 'reverse fault', 'thrust fault', 'epicent', 'hypocent', 'elastic rebound', 'san andreas'],
   eye: ['eye ', 'eyes ', 'eyeball', 'eyesight', 'lens', 'retina', 'cornea', 'pupil ', 'vision ', 'ciliary', 'optic nerve', 'nearsight', 'shortsight', 'short sight', 'farsight', 'longsight', 'long sight', 'myopi', 'how we see ', 'need glasses'],
   geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
   heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
+  leaf: ['leaf ', 'leaves ', 'photosynthe', 'stoma ', 'stomata', 'guard cell', 'transpir', 'mesophyll', 'chloroplast', 'xylem', 'phloem'],
   lock: ['lock ', 'locks ', 'lockpick', 'locksmith', 'pin tumbler', 'keys work'],
   lungs: ['lung ', 'lungs ', 'breath', 'respirat', 'diaphragm', 'alveol', 'bronch', 'windpipe', 'trachea', 'gas exchange', 'inhal', 'exhal', 'asthma', 'pneumonia', 'oxygen gets into', 'oxygen get into'],
   'plant-cell': ['plant cell', 'plant and animal cell', 'eukaryot', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'wilt', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
   'roman-bath': ['roman bath', 'romans heat', 'roman build', 'roman engineer', 'roman times', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
+  skin: ['skin ', 'epiderm', 'dermis ', 'sweat ', 'sweats ', 'sweating ', 'perspir', 'goose bump', 'goosebump', 'integument', 'body temperature', 'thermoregulat', 'vasodilat', 'vasoconstrict'],
   speaker: ['speaker', 'loudspeaker', 'headphone', 'voice coil', 'electromagnet', 'lorentz'],
   tooth: ['tooth ', 'teeth ', 'toothache', 'dentin', 'dental ', 'enamel', 'root canal', 'caries ', 'cavities '],
   volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
 };
 // What has one of these words and means something else.
-const ELSEWHERE = ['aerobic respirat', 'alveolar conson', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'computer vision', 'court hearing', 'database lock', 'diaphragm pump', 'ear of corn', 'ears of corn', 'enamel pin', 'gas exchange in lea', 'gas exchange in plant', 'guitar by ear', 'ear training', 'gear teeth', 'gear tooth', 'heart sutra', 'play by ear', 'photosynthesis and respirat', 'playing by ear', 'resonant cavit', 'respiration in plant', 'saw teeth', 'saw tooth', 'speaker of the house', 'better speaker', 'public speaker', 'teeth of a gear', 'tooth erupt', 'tooth fairy'];
+const ELSEWHERE = ['aerobic respirat', 'alveolar conson', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'computer vision', 'court hearing', 'database lock', 'diaphragm pump', 'ear of corn', 'ears of corn', 'enamel pin', 'guitar by ear', 'ear training', 'gear teeth', 'gear tooth', 'gold leaf', 'heart sutra', 'leaf epiderm', 'leaf node', 'leaf spring', 'leaves of a binary', 'leaves the', 'loose leaf', 'plant epiderm', 'play by ear', 'playing by ear', 'resonant cavit', 'respiration in plant', 'saw teeth', 'saw tooth', 'skin effect', 'skin in the game', 'speaker of the house', 'better speaker', 'public speaker', 'teeth of a gear', 'tooth erupt', 'tooth fairy'];
+// And what means another of the pictures than its words say.
+const RATHER = { 'gas exchange in lea': 'stomata', 'gas exchange in plant': 'stomata', 'photosynthesis and respirat': 'photosynthesis' };
 const MOST = 3; // pictures named at a time
 
 const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;
@@ -44,7 +50,8 @@ export function pictureStock(pictures) {
   const has = (name) => Object.hasOwn(pictures, name);
   /** The names of those that may fit a topic. */
   function fitting(topic) {
-    const about = ELSEWHERE.reduce((text, other) => text.replace(` ${other}`, ' '), words(topic));
+    const meant = Object.entries(RATHER).reduce((text, [said, other]) => text.replace(` ${said}`, ` ${other} `), words(topic));
+    const about = ELSEWHERE.reduce((text, other) => text.replace(` ${other}`, ' '), meant);
     return all.filter((name) => ABOUT[name]?.some((start) => about.includes(` ${start}`))).slice(0, MOST);
   }
 
