@@ -57,34 +57,36 @@ function start(e) {
 // The frame is always as high as its lesson, so there is no scroll bar in it and no blank under it. That also means the lesson can't tell what of it is on the screen: what it opens, asks, answers or gives the keyboard comes into view from here, at once and with the page moving no more than that takes.
 function follow(frame) {
   const page = frame.contentDocument, main = page.querySelector('main'), GAP = 14; let keys;
-  // Never lower than its picture, though. A lesson that is put away has no height at all: its frame keeps the one it had.
+  // Never lower than its picture, though. A lesson that is put away has no height at all: its frame keeps the one it had. Whoever has the keyboard somewhere else on the page keeps that where it is.
   const fit = () => {
-    const tall = Math.max(TALL, Math.ceil((main.offsetHeight + 3) / LINE) * LINE + 1); if (frame.hidden || tall === frame.tall) return;
-    frame.tall = tall; settle(); frame.contentWindow.scrollTo(0, 0);
+    const tall = Math.max(TALL, Math.ceil((main.offsetHeight + 3) / LINE) * LINE + 1), on = document.activeElement; if (frame.hidden || tall === frame.tall) return;
+    const grow = () => { frame.tall = tall; settle(); frame.contentWindow.scrollTo(0, 0); }; if (on !== frame && on !== document.body && inSight(on)) stays(on, grow); else grow();
   };
   // From the top of one part to the foot of another. Where that top is hidden, or close to it (what comes up still slides up a little), the page goes to `lead`, which can start above it.
   const bring = (from, { to = from, lead = from } = {}) => {
     const at = frame.getBoundingClientRect(), under = bar.offsetHeight, down = at.top + lead.getBoundingClientRect().top - under - GAP, foot = at.top + to.getBoundingClientRect().bottom + GAP - innerHeight;
     scrollBy({ top: at.top + from.getBoundingClientRect().top < under + GAP / 2 ? down : Math.max(0, Math.min(down, foot)), behavior: 'instant' });
   };
-  fit(); new ResizeObserver(() => { const seen = inSight(frame); fit(); if (seen && !inSight(frame)) bring(page.activeElement); }).observe(main); // who closes a long list from far down in it comes back to where it was opened
+  fit(); new ResizeObserver(() => { const seen = inSight(frame); fit(); if (seen && !inSight(frame)) bring(page.activeElement); }).observe(main); // what gets much shorter while one looks at its end would leave the screen
   new MutationObserver((changes) => {
     if (!inSight(frame)) return; // it is put away, or the reader is elsewhere on the page. Asked before the frame gets shorter: from the foot of a long step all of it would be out of sight.
     const added = changes.flatMap(({ addedNodes }) => [...addedNodes]), question = added.map((node) => node.querySelector?.('.q')).find(Boolean), answer = changes.find(({ target, addedNodes }) => target.matches('.band') && addedNodes.length)?.target;
-    const set = (name, wanted) => changes.find(({ target, attributeName }) => attributeName === name && target.matches(wanted))?.target, part = set('aria-current', '[aria-current=step]'), sure = set('hidden', '.sure:not([hidden])');
+    const set = (name, wanted) => changes.find(({ target, attributeName }) => attributeName === name && target.matches(wanted))?.target, part = set('aria-current', '[aria-current=step]'), sure = added.find((node) => node.matches?.('.sure'));
     if (changes.some(({ attributeName }) => attributeName === 'data-state')) { // steps opened and closed; the whole lesson on one page sees to itself
       const step = main.querySelector('.step[data-state=now]'), head = step.querySelector('.cell-h'); fit();
-      if (!main.matches('.whole')) bring(head, { to: step.querySelector('h2') ?? head, lead: step });
+      if (!main.matches('.whole')) bring(head, { to: step, lead: step }); // down to its button, where the window has room for it
     } else if (question) {
       const step = question.closest('.step'); fit(); bring(question, { lead: step.offsetHeight + GAP < innerHeight - bar.offsetHeight ? step : question }); // the whole card where the window has room for it
     } else if (answer) { fit(); bring(answer, { to: answer.parentElement.querySelector(':scope > .acts') });
     } else if (part) { const step = part.closest('.step'); fit(); bring(part, { to: part.parentElement, lead: step.offsetHeight + GAP < innerHeight - bar.offsetHeight ? step : part });
     } else if (sure) { fit(); bring(sure); } else return;
     keys = null;
-  }).observe(main.querySelector('#steps'), { subtree: true, childList: true, attributeFilter: ['data-state', 'aria-current', 'hidden'] });
+  }).observe(main.querySelector('#steps'), { subtree: true, childList: true, attributeFilter: ['data-state', 'aria-current'] });
   page.addEventListener('focusin', ({ target }) => {
     keys = target; requestAnimationFrame(() => { if (keys === target && inSight(frame) && !target.matches(':active, [type=radio], .whole h2')) bring(target); }); // not what one presses oneself, nor a title that the whole lesson on one page goes to by itself
   });
+  // Who closes a list from its end, with the keyboard, comes back to the line that opens it.
+  page.addEventListener('toggle', ({ target }) => { const line = target.firstElementChild; if (!target.open && line === page.activeElement && inSight(frame)) { fit(); bring(line); } }, true);
   // The space bar turns the page too: a frame keeps it to itself, unlike the arrows and Page Down.
   page.addEventListener('keydown', (e) => {
     if (e.key !== ' ' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('button, input, select, textarea, summary')) return;

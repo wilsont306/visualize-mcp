@@ -1,7 +1,7 @@
-// Runs before anything else on a lesson's page. A lesson here starts light, like the pages around it, and in a frame on the home page it has no bar on top, as that page says the same.
+// Runs before anything else on a lesson's page. A lesson here starts light, like the pages around it. In a frame on the home page it has no bar on top, as that page says the same, and it is told that the frame is always as tall as it is (TALL_FRAME in src/page/lesson.js).
 const root = document.documentElement, frame = window.frameElement;
-root.classList.add('scripted'); if (frame) root.classList.add('framed');
-try { if (!localStorage.getItem('learn-settings')) localStorage.setItem('learn-settings', JSON.stringify({ look: 'paper' })); } catch { /* no storage: it follows the system */ }
+root.classList.add('scripted'); if (frame) { root.classList.add('framed'); root.dataset.frame = 'tall'; }
+try { localStorage.setItem('learn-settings', JSON.stringify({ look: 'paper', ...JSON.parse(localStorage.getItem('learn-settings')) })); } catch { /* no storage: it follows the system */ }
 
 // A file that does not come, or a script this browser can't run, before the lesson stands: the page says what it says without scripts (around.css), and the home page hears of it.
 const lost = ({ target, error }) => {

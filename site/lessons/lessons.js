@@ -8,7 +8,7 @@ export default {
     "goal": "Find the broken step inside a cell that can’t send out what it builds.",
     "ask": "Teach me how a cell sends out a protein",
     "steps": 7,
-    "minutes": 7
+    "minutes": 20
   },
   "cs": {
     "page": "lessons/sort.html",
@@ -18,7 +18,7 @@ export default {
     "goal": "Explain how merging sorts a list, and tell how many rounds it takes.",
     "ask": "Teach me how a computer sorts a list",
     "steps": 7,
-    "minutes": 8
+    "minutes": 20
   },
   "chemistry": {
     "page": "lessons/sn2.html",
@@ -28,7 +28,7 @@ export default {
     "goal": "Draw what comes out of an SN2 reaction, and tell how fast it goes.",
     "ask": "Teach me how an SN2 reaction works",
     "steps": 7,
-    "minutes": 6
+    "minutes": 20
   },
   "maths": {
     "page": "lessons/area.html",
@@ -38,7 +38,7 @@ export default {
     "goal": "Trap the area under a curve between two sums, as tightly as you like.",
     "ask": "Teach me how to find the area under a curve",
     "steps": 7,
-    "minutes": 8
+    "minutes": 20
   },
   "physics": {
     "page": "lessons/motor.html",
@@ -48,6 +48,6 @@ export default {
     "goal": "Explain what pushes an electric motor round, and tell which way it will turn.",
     "ask": "Teach me how an electric motor works",
     "steps": 7,
-    "minutes": 7
+    "minutes": 20
   }
 };

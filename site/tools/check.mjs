@@ -506,7 +506,9 @@ const afresh = async (page, path = '') => { await page.goto('about:blank'); awai
 const running = (page) => page.locator('.lesson iframe:visible').contentFrame();
 const START = 'Start the lesson', LOADS = 'Loading the lesson…', LOST = 'It did not load. Try again';
 const goTo = (page, step) => running(page).locator(`nav button[aria-label^="${step}"]`).first().click(); // by its number
-const LISTS = ['Key points', 'Sources'], list = (page, name) => running(page).locator('summary', { hasText: name }); // the long ones, on the last card
+// The lesson takes two presses as close as a double click for one. So a hand here waits as long as one does.
+const HAND = 450, hands = new WeakMap(), hand = async (page) => { const left = HAND - (performance.now() - (hands.get(page) ?? 0)); if (left > 0) await new Promise((done) => setTimeout(done, left)); hands.set(page, performance.now()); };
+const LISTS = ['Key points', 'Sources'], list = (page, name) => running(page).locator('summary', { hasText: name }), isOpen = (one) => one.evaluate((line) => line.parentElement.open); // the long ones, on the last card
 
 // Presses the first of these in the open step that can be used, where the mouse finds it, with the page scrolled so that it stands at a height of the window. What is there before is marked, so that one can tell what comes up.
 async function pressFirst(page, these, high) {
@@ -519,7 +521,7 @@ async function pressFirst(page, these, high) {
     scrollBy({ top: middle()[1] - high, behavior: 'instant' });
     return middle();
   }, [these, high]);
-  if (at) await page.mouse.click(...at);
+  if (at) { await hand(page); await page.mouse.click(...at); hands.set(page, performance.now()); }
   return Boolean(at);
 }
 
@@ -547,6 +549,8 @@ async function cameUp(page, what) {
 
 // What a lesson says, by the name of its file
 const wordsOf = async (name) => { const said = await read(`lessons/${name}-words.js`); return JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)); };
+const blocksOf = async (subject) => (await wordsOf(LESSONS[subject].page.match(/(\w+)\.html$/)[1])).lesson.blocks;
+const picks = (block) => ['choice', 'predict'].includes(block.questions?.[0].kind); // it opens with a question that has answers to pick from
 
 const lessons = () => {
   for (const [subject, one] of Object.entries(LESSONS)) {
@@ -560,7 +564,7 @@ const lessons = () => {
     });
 
     check(`the ${name} lesson opens on a page of its own, light, and says the same`, { path: one.page, colorScheme: 'dark' }, async (page) => {
-      const [, steps, minutes] = (await page.locator('.plan-h').innerText()).match(/(\d+) steps · about (\d+) min/);
+      const [, steps, minutes] = (await page.locator('#cell-goal .plan-h').innerText()).match(/(\d+) steps · about (\d+) min/);
       assert.deepEqual([Number(steps), Number(minutes)], [one.steps, one.minutes]);
       const [red] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number));
       assert.ok(red > 200 || red < 1.01 && red > .9, `its paper is dark: ${red}`);
@@ -677,7 +681,7 @@ const lessons = () => {
     assert.equal(await page.getByText(LOADS).isVisible(), false);
     await page.unroute('**/lessons/lesson.js');
     await page.getByRole('link', { name: 'Try again' }).click();
-    await page.locator('.plan-h').waitFor();
+    await page.locator('#cell-goal .plan-h').waitFor();
     assert.equal(await page.getByText('did not load').isVisible(), false);
   });
 
@@ -692,7 +696,7 @@ const lessons = () => {
       await running(page).locator('.step[data-state=now] h2').waitFor();
       const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = async (came) => {
         if (!came.whole || came.spare > 31) wrong.add(came);
-        for (const words of await running(page).locator('body').evaluate((body) => body.innerText.match(/.*(?:\bAsk\b|\btutor\b|\bchat\b|More practice|own words).*/g) ?? [])) wrong.add(`needs a chat: ${words}`); // there is none here
+        for (const words of await running(page).locator('body').evaluate((body) => body.innerText.match(/.*(?:\bAsk\b|\bClaude\b|\btutor\b|\bchat\b|new tab|More practice|More problems|Practise more|own words).*/g) ?? [])) wrong.add(`needs a chat: ${words}`); // there is none here
       };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
@@ -708,25 +712,32 @@ const lessons = () => {
     });
   }
 
-  check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page) => {
+  check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page, t) => {
     await page.locator('.go .btn').click();
     await running(page).locator('.step[data-state=now] h2').waitFor();
-    if (!await pressFirst(page, '.opt:has(:enabled)', 480)) { // the first card only says where it goes
-      await pressFirst(page, '.acts [data-primary]', 480);
-      await cameUp(page, 'h2');
-      assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480), 'no question comes');
-    }
-    const sure = await cameUp(page, '.sure:not([hidden])');
+    const asks = (await blocksOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
+    assert.ok(asks, 'no question of it has answers to pick from');
+    await goTo(page, `Step ${asks}:`);
+    assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480));
+    const sure = await cameUp(page, '.sure');
     assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
-    await goTo(page, 'Step 4'); // its photo folds away before the last part, and what follows moves up
-    const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
-    await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
-    for (let was = ''; /^Next/.test(await leads());) {
-      assert.ok(await pressFirst(page, '.acts [data-primary]', 300));
-      const part = await cameUp(page, '[aria-current=step]');
-      assert.ok(part.whole && part.words !== was, `“${part.words}” stands at ${part.from} to ${part.to}`);
-      was = part.words;
+    let walked = 0;
+    for (const { subject } of SUBJECTS) for (const [i, { type }] of (await blocksOf(subject)).entries()) { // each picture that is told part by part, in any of them
+      if (type !== 'steps') continue;
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      if (await page.locator('.go').isVisible()) await page.locator('.go .btn').click();
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+      await goTo(page, `Step ${i + 1}:`);
+      const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
+      await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
+      for (let was = ''; /^Next/.test(await leads()); walked++) {
+        assert.ok(await pressFirst(page, '.acts [data-primary]', 300));
+        const part = await cameUp(page, '[aria-current=step]');
+        assert.ok(part.whole && part.words !== was, `“${part.words}” stands at ${part.from} to ${part.to}`);
+        was = part.words;
+      }
     }
+    if (!walked) t.diagnostic('none of the lessons tells a picture part by part');
   });
 
   check('each one starts in its frame at its first step, goes on to the next, and is still there after another', { reducedMotion: 'reduce' }, async (page) => {
@@ -741,10 +752,13 @@ const lessons = () => {
       const first = await title.innerText();
       await page.waitForFunction(() => { const inside = document.activeElement.contentDocument?.activeElement.getBoundingClientRect(), { top } = document.activeElement.getBoundingClientRect(); return inside && inside.top + top > 61 && inside.bottom + top < innerHeight; });
       assert.ok(await page.locator('.own').isVisible() && !await page.locator('.go').isVisible());
-      await frame.locator('.step[data-state=now]').getByRole('button', { name: /^(Skip|Continue)/ }).click();
-      await frame.locator('.step[data-state=now]').getByRole('button', { name: /^(Skip|Continue|Sure|Next)/ }).first().waitFor();
-      const [scrolls, tall] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight]; });
-      assert.ok(!scrolls && tall < 1300, `${one.title} (“${first}”) scrolls inside its frame, or the frame is ${tall} high`);
+      for (const [i] of (await blocksOf(subject)).entries()) {
+        await goTo(page, `Step ${i + 1}:`);
+        await frame.locator(`.step[data-state=now] .acts [data-primary]`).waitFor();
+        await page.evaluate(stands, 3);
+        const [scrolls, tall, lesson] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight, e.contentDocument.querySelector('main').offsetHeight]; });
+        assert.ok(!scrolls && tall <= Math.max(785, lesson + 31), `step ${i + 1} of ${one.title} (“${first}” first) scrolls inside its frame, or the frame is ${tall} high for ${lesson}`);
+      }
     }
     await which.getByRole('button').first().click();
     assert.equal(await box.locator('iframe:visible').count(), 1);
@@ -759,7 +773,7 @@ const lessons = () => {
       if (plays) {
         await page.locator('.go .btn').click();
         await goTo(page, 'Recap');
-        for (const name of LISTS) await list(page, name).click();
+        for (const name of LISTS) if (!await isOpen(list(page, name))) await list(page, name).click();
       }
       const highs = [];
       for (const subject of ['chemistry', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
@@ -772,7 +786,7 @@ const lessons = () => {
         assert.equal((await one.boundingBox()).y, y, `${subject} at ${width}x${height}`);
         highs.push((await page.locator('.lesson').boundingBox()).height);
       }
-      assert.equal(Math.max(...highs) - Math.min(...highs) > 2000, plays, `the lessons were ${highs} high`);
+      assert.equal(Math.max(...highs) - Math.min(...highs) > height, plays, `the lessons were ${highs} high`); // more than a window
     }
   });
 
@@ -781,32 +795,49 @@ const lessons = () => {
       await page.evaluate(frame);
       return page.evaluate(() => { const lesson = document.querySelector('.lesson iframe:not([hidden])'); return [lesson.clientHeight, lesson.contentDocument.querySelector('main').offsetHeight]; });
     };
+    const fits = ([tall, lesson], what) => assert.ok(tall >= lesson && tall <= Math.max(785, lesson + 31), `${what}: the frame is ${tall} high, the lesson ${lesson}`);
     const opensAndCloses = async (one, what) => {
       const was = await high();
       await one.click();
-      const [tall, lesson] = await high();
-      assert.ok(tall > was[0] + 100 && tall >= lesson, `${what} did not open: ${was} → ${tall}, ${lesson}`);
+      const now = await high();
+      assert.ok(now[1] > was[1] + 100, `${what} did not open: ${was} → ${now}`);
+      fits(now, `${what}, open`);
       await one.click();
       assert.deepEqual(await high(), was, what);
+      fits(was, `${what}, closed`);
     };
     for (const [subject, { title }] of Object.entries(LESSONS)) {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await goTo(page, 'Recap');
-      for (const name of LISTS) await opensAndCloses(list(page, name), `${name} of “${title}”`);
-      // from far down in it, with the keyboard
+      for (const name of LISTS) {
+        if (await isOpen(list(page, name))) await list(page, name).click();
+        await opensAndCloses(list(page, name), `${name} of “${title}”`);
+      }
+      // from the end of it, with the keyboard
       const sources = list(page, 'Sources');
       await sources.press('Enter');
       await page.evaluate(frame);
-      await sources.evaluate((one) => { const { top } = frameElement.getBoundingClientRect(); parent.scrollBy({ top: top + one.getBoundingClientRect().top + 600, behavior: 'instant' }); });
+      await sources.evaluate((one) => { const { top } = frameElement.getBoundingClientRect(); parent.scrollBy({ top: top + one.parentElement.getBoundingClientRect().bottom - 300, behavior: 'instant' }); });
       await page.keyboard.press('Enter');
       await page.evaluate(stands, 3);
+      assert.equal(await isOpen(sources), false);
       const { y } = await sources.boundingBox();
       assert.ok(y > 61 && y < 800 - 30, `the sources of “${title}” are closed, at ${y}`);
+      // the settings take the place of a step, whichever of the two is higher
+      const settings = running(page).getByRole('button', { name: 'Settings' });
+      for (const [i] of (await blocksOf(subject)).entries()) {
+        await goTo(page, `Step ${i + 1}:`);
+        await page.evaluate(stands, 3);
+        const was = await high();
+        fits(was, `step ${i + 1} of “${title}”`);
+        await settings.click();
+        assert.ok(await running(page).locator('#settings').isVisible());
+        fits(await high(), `the settings over step ${i + 1} of “${title}”`);
+        await settings.click();
+        assert.deepEqual(await high(), was, `step ${i + 1} of “${title}”, after the settings`);
+      }
     }
-    await page.locator('.which [data-lesson=biology]').click();
-    await goTo(page, 'Step 4'); // one that is higher than the picture of the lesson
-    await opensAndCloses(running(page).getByRole('button', { name: 'Settings' }), 'Settings');
   });
 
   check('the space bar turns the page from inside a lesson too, and still presses what it is on', { reducedMotion: 'reduce' }, async (page) => {
@@ -819,6 +850,7 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
+    await goTo(page, `Step ${(await blocksOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
     const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
     for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
@@ -831,11 +863,9 @@ const lessons = () => {
 
   for (const { page: path, title } of Object.values(LESSONS)) {
     if (RUNS.includes(path)) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
-      const step = page.locator('.step[data-state=now]'), program = step.locator('.code-edit'), guess = step.locator('.code-guess');
-      while (!await program.count()) {
-        await step.getByRole('button', { name: /^(Skip|Continue)/ }).first().click();
-        await page.evaluate(frame);
-      }
+      const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = (await wordsOf(path.match(/(\w+)\.html$/)[1])).lesson.blocks;
+      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1}:"]`).first().click();
+      await step.locator('.code-edit').waitFor();
       if (await guess.count()) await guess.fill('20');
       await step.getByRole('button', { name: /^Run/ }).click();
       await step.getByText('20', { exact: true }).last().waitFor();
@@ -845,10 +875,11 @@ const lessons = () => {
   check('the whole lesson at once has no scroll bar of its own, its numbers go to their steps, and its own page opens beside it', {}, async (page, t, context) => {
     await page.locator('.go .btn').click();
     await running(page).getByRole('button', { name: 'Settings' }).click();
-    await running(page).getByText('The whole lesson').click();
-    await page.waitForFunction(() => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'); return clientHeight > 3000 && contentDocument.documentElement.scrollHeight <= clientHeight; });
-    for (const number of [5, 2]) {
-      await goTo(page, `Step ${number}`);
+    await running(page).locator('label', { has: page.locator('input[name=view][value=whole]') }).click();
+    await running(page).locator('#settings-done').click();
+    await page.waitForFunction(() => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'), steps = [...contentDocument.querySelectorAll('.step')]; return steps.length > 3 && steps.every((step) => step.checkVisibility()) && clientHeight > 785 && contentDocument.documentElement.scrollHeight <= clientHeight; });
+    for (const number of [LESSONS[SUBJECTS[0].subject].steps, 2]) {
+      await goTo(page, `Step ${number}:`);
       const title = running(page).locator('h2:focus');
       await page.evaluate(stands, 20); // it goes there smoothly
       const { y } = await title.boundingBox();

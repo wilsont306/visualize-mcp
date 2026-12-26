@@ -30,21 +30,9 @@ for (const one of LESSONS) {
   found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
 }
 for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
-// Only a chat can answer these. On the site there is none, so each gets a name that around.css hides, or says what is left without it.
-const FOR_CHAT = [
-  ["className: 'ask',", "className: 'ask for-chat',"],
-  ["className: 'explain-back' }", "className: 'explain-back for-chat' }"],
-  ["btn('Ask about this line', 'quiet')", "btn('Ask about this line', 'quiet for-chat')"],
-  ["btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet')", "btn(errLine ? 'Ask about this line' : 'Ask about this error', 'quiet for-chat')"],
-  ["btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet')", "btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet for-chat')"],
-  ["btn('Ask the tutor to check it', 'quiet')", "btn('Ask the tutor to check it', 'quiet for-chat')"],
-  ["btn('More practice', 'quiet')", "btn('More practice', 'quiet for-chat')"],
-  // Once nothing is left to answer or to review, More practice is also what the recap leads on to
-  ['more: practise };', 'more: NEXT };'],
-  ['c.primary(beside[offer[0]].textContent, does[offer[0]]);', "c.primary(beside[offer[0]].textContent, does[offer[0]]); step.cell.querySelector('[data-primary]').classList.toggle('for-chat', offer[0] === 'more');"],
-  ['from these sources. Ask if something looks wrong.', 'from these sources.'],
-];
-const onShow = (script) => FOR_CHAT.reduce((code, [from, to]) => { if (!code.includes(from)) throw new Error(`The lesson page no longer has ${from}: see what in it needs a chat.`); return code.replaceAll(from, to); }, script);
+// Nobody is there to ask on the site, so a lesson is told so and leaves out all that a chat answers (MAY_ASK in src/page/lesson.js).
+const ON_SHOW = ' data-ask="off"';
+if (!found[0].script.includes("dataset.ask !== 'off'")) throw new Error('The lesson page no longer goes by data-ask: see how it leaves out what needs a chat.');
 const WRITING = 'Writing your lesson'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
 if (!found[0].body.includes(WRITING)) throw new Error(`The lesson page no longer says “${WRITING}”: see what it says while it loads.`);
 
@@ -54,13 +42,16 @@ const [{ html, style, body, script }] = found, names = [...new Set([...script.ma
 // Names stay as they are: the page hands the functions that run Python to a worker as text, by name
 const small = async (code, loader) => (await transform(code, { loader, minifyWhitespace: true, minifySyntax: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
 await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
-await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${onShow(script)}`, 'js')}`);
+await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
 execFileSync('node', [join(SITE, 'tools/vendor.mjs')], { stdio: 'inherit' }); // the site's three.js has only the names that are used somewhere: now those of these lessons too
 
 /* ---- The photos, kept with the site ---- */
 const webp = (bytes, file, wide) => sharp(bytes).resize({ width: wide, withoutEnlargement: true }).webp({ quality: 50, effort: 6, smartSubsample: true }).toFile(join(to, file)).then(({ size }) => { console.log(file, `${Math.round(size / 1000)} kB`); });
 const photos = new Map(), have = new Set(await readdir(to)); let asked = 0;
-for (const { data } of found) {
+// What is known here of the photos on the site already: a lesson made while Commons did not answer comes without their credit and size.
+const known = new Map();
+for (const file of have) if (file.endsWith('-words.js')) for (const photo of Object.values(JSON.parse(between(await readFile(join(to, file), 'utf8'), 'window.__PARAMS__ = ', ';\n')).media)) if (photo?.author) known.set(photo.page, photo);
+for (const { name: lesson, data } of found) {
   for (const photo of Object.values(data.media)) {
     if (!photo?.src) continue;
     const name = decodeURIComponent(photo.page.split('File:')[1]), file = `photo-${name.replace(/\.\w+$/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}.webp`;
@@ -69,6 +60,8 @@ for (const { data } of found) {
       if (!bytes) { await new Promise((done) => setTimeout(done, asked + WIKIMEDIA - Date.now())); asked = Date.now(); bytes = execFileSync('curl', ['-fsSL', '--retry', '5', '-A', 'site-photo-copy/1.0', photo.src], { maxBuffer: 1e8 }); }
       await webp(bytes, file, 720); have.add(file);
     }
+    if (photo.unchecked && known.has(photo.page)) { const { width, height, author, license, licenseUrl } = known.get(photo.page); Object.assign(photo, { width, height, author, license, licenseUrl }); delete photo.unchecked; }
+    if (!photo.author || !photo.license) throw new Error(`${name}, in ${lesson}, has no ${photo.author ? 'licence' : 'author'}: put into its media what ${photo.page} says.`);
     photos.set(file, photo); photo.src = file;
   }
 }
@@ -86,7 +79,7 @@ for (const { name, data } of found) {
   const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${cdn}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${cdn}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
   await writeFile(join(to, `${name}-words.js`), `// What this lesson says: made by learn, put here by site/tools/lessons.mjs.\nwindow.__PARAMS__ = ${JSON.stringify(data)};\n`);
   await writeFile(join(to, `${name}.html`), `<!doctype html>
-<html${html}>
+<html${html}${ON_SHOW}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
