@@ -2483,16 +2483,21 @@ export function start() {
   // What a review card says first, in small print: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).
   const inQuotes = (text) => (text ? `“${plain(text)}”` : 'nothing');
+  // The same in parts, where the words keep their own direction among the page's (own); such parts as text; and what goes on
+  // after them: a full stop, if the quotes don't end in a mark of their own, and the next sentence.
+  const quotes = (text) => ['“', el('bdi', {}, plain(text)), '”'];
+  const asText = (parts) => parts.map((part) => part.textContent ?? part).join('');
+  const andThen = (parts, next) => [...parts, `${closed(asText(parts)).slice(asText(parts).length)} ${next}`];
   // o: the first answer to it. last: what they did on its last review card, where this is one more. fresh: it is a case they have
-  // not seen. (The lesson has one new case for each: that is new only the first time.) of: what the question was called, where
-  // the card has another heading: what they said was said there, not to the case below.
+  // not seen. (The lesson has one new case for each: that is new only the first time.) of: what the question was called, in
+  // parts, where the card has another heading: what they said was said there, not to the case below.
   function wasLine(o, last, fresh, of) {
     const now = (else_) => (fresh ? 'Try it on a new case.' : else_);
     const said = (last ?? o)?.said;
-    const there = of && !last;
-    if (!last && o?.right && o.sure === 'guess') return `${there ? `In ${of} you got it` : 'You got this one'} right, but weren’t sure. ${now('Now show you know it.')}`;
-    if (said) return `${there ? `In ${of} you` : 'You'} said ${closed(inQuotes(said))} ${now('Try it again.')}`;
-    return `You skipped ${there ? of : 'this'}${last ? ' in the review' : ''}. ${now('Try it now.')}`;
+    const there = of.length > 0 && !last;
+    if (!last && o?.right && o.sure === 'guess') return [...(there ? ['In ', ...of, ' you got it'] : ['You got this one']), ` right, but weren’t sure. ${now('Now show you know it.')}`];
+    if (said) return [...(there ? ['In ', ...of, ' you'] : ['You']), ' said ', ...andThen(quotes(said), now('Try it again.'))];
+    return ['You skipped ', ...andThen(there ? of : [last ? 'this in the review' : 'this'], now('Try it now.'))];
   }
   // The same for a code exercise, whose answer is a program.
   function codeWas(key, o, last) {
@@ -2515,11 +2520,11 @@ export function start() {
     // name is in the line below (wasLine). A set of problems has no name to give: there it is the problem's number.
     const from = blockSteps().find((s) => s.block === b);
     const other = variantOf(q) !== null;
-    const of = other ? (isSet() ? nth : `${inQuotes(from.title)}${which}`) : '';
+    const of = other ? (isSet() ? [nth] : [...quotes(from.title), which]).filter(Boolean) : [];
     const step = makeStep({
       kind: 'review',
       id: `${named(b.id)}-${i}-review`,
-      title: other ? `The same idea${of && ` as ${of}`}, another case` : `${titleOf(b)}${which}`, // as it is read out when it opens
+      title: other ? `The same idea${of.length ? ` as ${asText(of)}` : ''}, another case` : `${titleOf(b)}${which}`, // as it is read out when it opens
       heading: other ? 'The same idea, another case' : from.title,
       label: from.label,
       acts: true,
@@ -2540,7 +2545,7 @@ export function start() {
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
       const last = lastReview.get(key);
-      c.body.append(el('p', { className: 'was' }, wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last), of)));
+      c.body.append(el('p', { className: 'was' }, ...wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last), of)));
       const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(c, b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);

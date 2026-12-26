@@ -771,7 +771,7 @@ test('a review card says in small print where they were asked and what they said
         const { off, ...is } = await frame.evaluate(drawn, { phone: width < 600, least: width < 600 ? 44 : 36 });
         assert.deepEqual([is.rows, is.comments, off], [rows, [], []]);
         const was = card.locator('.was');
-        const [lines, ...small] = await was.evaluate((e) => [Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.childElementCount]);
+        const [lines, ...small] = await was.evaluate((e) => [Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.querySelectorAll('code').length]);
         assert.deepEqual(small, ['14px', true, 0], 'a caption with no code in it');
         assert.ok(lines <= (width < 600 ? 3 : 2), `of ${lines} lines`);
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
