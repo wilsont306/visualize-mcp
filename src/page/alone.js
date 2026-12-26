@@ -8,8 +8,10 @@ export const LEAVES = 'Opens in Claude, in a new tab.';
 // Claude's address for a new chat with this typed in, or null for a text too long for one: an address holds about 6,000
 // characters and still fits where Claude puts it in another while the student signs in.
 const LONGEST = 6000;
+// A text as a part of an address, its brackets and apostrophes too: a program that makes links of plain text stops at one.
+export const inAddress = (text) => encodeURIComponent(text).replace(/[!'()*]/g, (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`);
 export function claudeAddress(text) {
-  const address = `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+  const address = `https://claude.ai/new?q=${inAddress(text)}`;
   return address.length <= LONGEST ? address : null;
 }
 
