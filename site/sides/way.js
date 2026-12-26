@@ -77,7 +77,7 @@ export function way(root) {
     stop = at; range.setAttribute('aria-valuetext', stops[at].textContent.trim());
     for (const [i, b] of stops.entries()) b.setAttribute('aria-current', i === at ? 'step' : 'false');
     for (const line of lines) line.classList.toggle('lit', Number(line.dataset.stop) === at);
-    const first = lines.find((line) => Number(line.dataset.stop) === at); if (text.scrollHeight > text.clientHeight + 4) text.scrollTo({ top: Math.max(0, first.offsetTop - text.offsetTop - 27), behavior: 'smooth' });   // on a phone the page is a window on its text
+    const first = lines.find((line) => Number(line.dataset.stop) === at); if (text.scrollHeight > text.clientHeight + 4) text.scrollTo({ top: Math.max(0, first.getClientRects()[0].top - text.getBoundingClientRect().top + text.scrollTop - 3), behavior: 'smooth' });   // on a phone the page is a window on its text
   }
   const go = (to) => { going(); const from = u; going = play(300 + 1500 * Math.abs(to - from), (t) => put(mix(from, to, smooth(t)))); };
 

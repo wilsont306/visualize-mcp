@@ -63,7 +63,7 @@ export function paper(root, later) {
 }
 
 export function again(root) {
-  const live = rig(root.querySelector('.alive'), 'alive'), answers = [...root.querySelectorAll('.which button')], says = root.querySelector('.says-why'), strip = root.querySelector('.strip-was'); live.put(live.OUT, true);
+  const live = rig(root.querySelector('.alive'), 'alive'), answers = [...root.querySelectorAll('.choices button')], says = root.querySelector('.says-why'), strip = root.querySelector('.strip-was'); live.put(live.OUT, true);
   for (const [i, b] of answers.entries()) b.addEventListener('click', () => {
     const { well, says: why } = AGAIN[i]; for (const [k, one] of answers.entries()) { one.setAttribute('aria-pressed', k === i); one.dataset.is = k === i ? (well ? 'right' : 'wrong') : ''; }
     says.textContent = why; if (live.on) live.set(false);

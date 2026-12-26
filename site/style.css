@@ -60,10 +60,10 @@ h1 .line { display: block; }
 .on-phone { display: none; }
 
 /* One of several: the subjects under the picture and under the lesson, the apps, the systems. The one that is picked is yellow. */
-.subjects, .which { display: flex; flex-wrap: wrap; gap: 8px; }
-:is(.subjects, .which, .system) button, [role=tab] { height: 38px; padding: 0 15px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; font-size: 15.5px; font-weight: 600; white-space: nowrap; }
-:is(.subjects, .which, .system) button:hover, [role=tab]:hover { background: #eef2fa; }
-:is(.subjects, .which, .system) button[aria-pressed=true], [role=tab][aria-selected=true] { background: #ffdc5e; }
+.subjects, .which, .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.subjects, .which, .choices, .system) button, [role=tab] { height: 38px; padding: 0 15px; border: 1.5px solid var(--ink); border-radius: 8px; background: #fff; font-size: 15.5px; font-weight: 600; white-space: nowrap; }
+:is(.subjects, .which, .choices, .system) button:hover, [role=tab]:hover { background: #eef2fa; }
+:is(.subjects, .which, .choices, .system) button[aria-pressed=true], [role=tab][aria-selected=true] { background: #ffdc5e; }
 
 /* The highlighter: one stroke in a headline. It is drawn when the headline comes into view (main.js). */
 .marked { --thick: 34%; background: var(--marker) 0 78% / 100% var(--thick) no-repeat; }
@@ -306,7 +306,7 @@ summary::-webkit-details-marker { display: none; }
 @media (max-width: 640px), (hover: none) and (pointer: coarse) {
   .on-computer { display: none; }
   .on-phone { display: inline-flex; }
-  .btn-small, :is(.subjects, .which, .system) button { height: 44px; }
+  .btn-small, :is(.subjects, .which, .choices, .system) button { height: 44px; }
   .tabbed .by-system .how { min-height: 44px; padding-top: 9px; }
 }
 
