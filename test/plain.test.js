@@ -69,10 +69,17 @@ test('a word of the course that has been given its idea is not named: said, expl
     'Here comes hydroxide. It is the orange ball.',
     'The word “hydroxide” is the name of the orange ball.',
   ];
+  given.push(
+    // A sum says what a number is.
+    'Multiply the balls by the hands to get the hydroxide, OH.',
+    'Take away what is left, and you get the hydroxide.',
+    'The balls times the hands gives you the hydroxide number.',
+  );
   // The last note is long enough for the lesson to be read as English, whatever stands before it.
   const LATER = 'Hydroxide wins, and that is the end of it: the hydroxide is in the place of the bromine.';
   for (const text of given) assert.deepEqual(whys(notes(`${text} Then hydroxide pushes.`, LATER), research), [], text);
   assert.equal(whys(notes('Hydroxide pushes.', LATER), research).length, 1, 'read as English');
+  for (const text of ['Press hard to get the hydroxide.', 'Multiply the hydroxide by the hands.', 'Add the balls to get the hydroxide that comes from the left.']) assert.equal(whys(notes(text, LATER), research).length, 1, `not said: ${text}`);
   const lesson = notes('Hydroxide pushes. Hydroxide wins.');
   assert.equal(whys(lesson, research).length, 1);
   const drawn = copy(lesson);

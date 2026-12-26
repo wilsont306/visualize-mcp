@@ -124,12 +124,14 @@ function standing(text, { word, place }) {
 const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands?\s+for|short\s+for|words?|terms?|labell?ed|says?)\b/i;
 // ...or a word that is said to be what stands before it, by what comes just before the word and just after ("The orange
 // one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)", "and you have an arpeggio"). A name
-// may have up to three words ("it keeps turning round: alternating current")...
+// may have up to three words ("it keeps turning round: alternating current"). A sum says what a number is, too ("Multiply it
+// by the beats in a minute to get the cardiac output")...
 const SAID = [
   [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/i],
   [/,\s+(?:or\s+)?(?:(?:an?|the|its|their)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
   [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[,.;:)]/i],
   [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[.,;:!?)]/i],
+  [/\b(?:multiply|divide|add|subtract|times|plus|minus|take\s+away)\b.*\b(?:to\s+(?:get|find)|(?:you|we)\s+(?:get|have)|gives?|makes?)\s+(?:(?:you|an?|the|its|their|your|one)\s+){0,2}(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*(?:[.,;:!?)]|$)/i],
   [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[a-zà-ɏ\s]{2,40}\s$/i, /^\s*[.,;]/],
   [/[:–—]\s*(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*[.!?]?$/i],
   [/^\W*(?:(?:an?|the)\s+)?$/i, /^\s*[:–—]/],
