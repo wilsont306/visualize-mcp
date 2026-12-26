@@ -2,37 +2,65 @@
 
 # visualize-mcp: learn anything
 
-An MCP server that teaches anything: a skill like a balisong Y2K rollover, an algorithm like quicksort, or a concept. It always researches first. The model in your chat searches the web, and the server keeps that research and builds lessons only from it. The lesson page teaches several ways at once: photos from Wikimedia Commons, hand-drawn 2D diagrams, a 3D model that plays a move slowly, an algorithm the server's engine actually runs, quizzes, practice problems that can't copy the sources' exercises, and a side-by-side comparison of your own footage with a professional's, with hand or body tracking.
+An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tides work", or give it your own notes, slides, a chapter or a worksheet and ask for a lesson on that. Claude searches the web first. From what it finds it writes a page you work through: short steps, drawings, 3D models, sorting runs, Python you can change, and questions that tell you why.
 
-## Install
+<img src="docs/screenshots/algorithm.webp" width="620" alt="A step of a lesson on quicksort: bars being sorted, a line that says what is compared, and a button for the next move">
 
-### Add by URL, nothing to install
+## What you get
 
-A hosted copy runs at `https://learn-mcp.wilstang306.workers.dev/mcp`. In Claude (on the web or in Claude Desktop), open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste that address. Once added, it works in Claude on your phone too. In Claude Code:
+- **A lesson on one goal.** It opens on the goal, its steps by name and about how long they take. Press **Start**, or **Test me first** to go from question to question. You can open any step and skip any question.
+- **Your own notes.** The lesson keeps to their order and their words, and web pages check them. A step says where it comes from ("Your notes, page 3"), and the lesson says what the notes get wrong.
+- **Answers that say why.** You say how sure you are, then see why the right answer is right and what was wrong with yours. What you miss comes back at the end, as a new case where the lesson has one.
+- **A recap.** You explain the goal in your own words, and Claude checks it in the chat.
+- **Ask.** It opens a short list of questions that fit the step you are on. The one you tap goes to Claude in the chat.
+- **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
+- **Sources.** Every written step names what it was made from, with a link to each web page.
 
-```bash
-claude mcp add --transport http learn https://learn-mcp.wilstang306.workers.dev/mcp
+A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, eighteen ready-made 3D pictures of things cut open, such as a heart, a battery and a volcano, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip: the page tracks hands or body in both.
+
+The sorting, the Python and the comparison of two clips are computed. Everything else Claude writes from its research. The server refuses a written step that names no source, and a problem that copies an exercise from one. It can't tell whether a source says what the lesson says, so look at the sources for anything that matters.
+
+[`FEATURES.md`](FEATURES.md) shows each feature with its picture.
+
+<img src="docs/screenshots/notes-question-717-light.webp" width="620" alt="A question in a lesson on someone's own notes, answered. The reason says which line of the notes needs changing, and names the part of the notes and the source on the web">
+
+## Add it
+
+Turn on web search in the chat, add learn one of these ways, and say: *Teach me how tides work.*
+
+### Claude, by address
+
+Nothing to install. In Claude on the web or in Claude Desktop, open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste:
+
+```text
+https://learn-mcp.wilstang306.workers.dev/mcp
 ```
 
-It has no sign-in and keeps only the research briefs the model saves, for 30 days (see [Host it](#host-it-add-by-url-nothing-to-install)). The project's website is at https://learn-mcp.pages.dev.
+Once added, it is there in Claude on your phone too. There is no sign-in. The Free plan allows one custom connector. On a Team or Enterprise plan an owner adds it for everyone, and then you press **Connect** on it.
 
-### Claude Desktop, one click
+### Claude Desktop, one file
 
-Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilsont306/visualize-mcp/releases/latest) and double-click it, or drag it onto the Claude Desktop window. No config file to edit.
+Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilsont306/visualize-mcp/releases/latest) and double-click it, or drag it onto the Claude Desktop window.
 
-### With npx
+### Claude Code
 
-Needs Node 20.6 or newer. `npx` fetches the package from npm and runs it.
-
-#### Claude Code
+Needs Node 20.6 or newer. On Mac or Linux:
 
 ```bash
 claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp
 ```
 
-#### Claude Desktop
+On Windows, in PowerShell, `--` needs quotes. Without them the command stops at `unknown option '-y'`.
 
-Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart Claude Desktop:
+```powershell
+claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp
+```
+
+A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply: open that in a browser. The hosted server writes no files, so in a terminal use this one.
+
+### Any other app, with npx
+
+Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Desktop it goes into the file `claude_desktop_config.json`: open Settings → Desktop app → **Manage** beside Extensions, and look under Local MCP servers. In the older settings that is Settings → Developer → Edit Config. Then restart the app.
 
 ```json
 {
@@ -45,123 +73,100 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
 }
 ```
 
-### From a clone
+[The website](https://learn-mcp.pages.dev) has the line for Codex, Gemini CLI, Cursor and VS Code.
+
+## What is kept, and where
+
+The server keeps the research behind a lesson for 30 days, so you can ask for more practice another day: the sources, the facts, the common mistakes, and how many minutes you have if you said so. Of your own notes it keeps what they teach, in short, and their questions. The file itself stays in the chat. Claude is told to leave out names and anything private; the server can't check that.
+
+| Where the server runs | Where the research is |
+|---|---|
+| Windows | `%LOCALAPPDATA%\learn-mcp` |
+| Mac | `~/Library/Application Support/learn-mcp` |
+| Linux | `$XDG_DATA_HOME/learn-mcp`, or `~/.local/share/learn-mcp` |
+| The hosted server | on Cloudflare, under an id nobody can guess |
+
+`LEARN_DATA_DIR` sets another folder. Where no folder can be written, the research lasts as long as the server runs. On your own computer each lesson is also written as a page into a private temporary folder, and deleted after 30 days.
+
+Your answers go from the page to the chat, not to the server. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font).
+
+## Host it
+
+The same server runs over HTTP, so people can add it by its address.
 
 ```bash
-npm install
-npm test
-node src/server.js
+npm run start:http      # http://127.0.0.1:3000/mcp
 ```
 
-## Host it (add by URL, nothing to install)
-
-The same server also runs over HTTP, so people can add it to Claude as a custom connector by pasting a URL: [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector. That works in claude.ai on the web and in Claude Desktop, and once added on phones as well, with no Node and no config file.
-
-```bash
-npm run start:http      # serves http://127.0.0.1:3000/mcp
-```
-
-Or with Docker, on any host that runs containers (Render, Fly.io, Railway, Google Cloud Run, a VPS):
+Or with Docker:
 
 ```bash
 docker build -t learn-mcp .
 docker run -p 3000:3000 -v learn-data:/data learn-mcp
 ```
 
-Put it behind HTTPS (most hosts do this for you) and give people `https://<your host>/mcp`. The home page at `/` says how to add it, and `/health` answers `ok` for health checks.
+Put it behind HTTPS and give people `https://<your host>/mcp`. `/` says how to add it, and `/health` answers `ok`.
 
 | Setting | Default | |
 |---|---|---|
 | `PORT` | 3000 | |
 | `HOST` | 127.0.0.1 (0.0.0.0 in the image) | |
-| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps saved research across restarts; mount a volume there |
-| `LEARN_KEEP_DAYS` | 30 | how long saved research is kept |
+| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps research across restarts; mount a volume there |
+| `LEARN_KEEP_DAYS` | 30 | how long research is kept |
 | `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory; the oldest go first |
 
-Hosted, it keeps nothing about the people using it: only the research briefs the model saves, under random 96-bit ids. A brief holds public web sources and, for a lesson on the student's own notes, what those notes teach, in short, and their questions; also how many minutes the student has, when they said so. The model is told to leave out names and anything private; the server can't check that. It writes no lesson files; the lesson shows in the chat. There is no sign-in, so anyone with the URL can use it. Each request gets a fresh server instance and nothing is held between requests except the briefs and, in memory, what Wikimedia Commons said about photos, so it runs on one small machine. If research is lost (no data volume and a restart), `teach` says so and the model saves it again.
+Anyone with the address can use it. It keeps the research and nothing about who asked, and writes no lesson files. If research is lost in a restart, `teach` says so and asks for it again.
 
-### On Cloudflare Workers
+### Host it on Cloudflare
 
-The repo is set up for Workers: `worker/index.js` serves the same routes, research is kept in Workers KV (which drops it after `LEARN_KEEP_DAYS`), and the lesson page is built ahead of time, since a Worker can't read files. There's no server to look after and nothing sleeps. You need a free Cloudflare account. On Windows, run each command on its own line.
+`worker/index.js` serves the same routes as a Cloudflare Worker, with the research in Workers KV. You need a Cloudflare account. On Windows, run each command on its own line.
 
-1. Install the project's tools, Wrangler included: `npm install`
-2. Sign in to Cloudflare: `npx wrangler login`
-3. Make the KV namespace for research: `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml` in place of `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`.
-4. Deploy: `npm run deploy:worker`. It prints the address, like `https://learn-mcp.<your-subdomain>.workers.dev`.
-5. Add `https://learn-mcp.<your-subdomain>.workers.dev/mcp` to Claude as a custom connector.
+1. `npm install`
+2. `npx wrangler login`
+3. `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml`, in place of the one there: that one is this project's own.
+4. `npm run deploy:worker`. It prints the address. Add `/mcp` to it and paste that into Claude.
 
-`npm run dev:worker` runs it locally in Cloudflare's runtime first, with a local KV. The bundle is about 1 MB compressed, within the free plan's limit. The free plan gives each request about 10 ms of CPU: checking a lesson takes under 1 ms once warm, but the first request a fresh Worker serves can take close to 10 ms, so if you see "exceeded CPU" errors, the $5 Workers Paid plan lifts the limit.
+`npm run dev:worker` runs it on your computer first. A lesson can take more processor time than the 10 ms a request gets on the free plan. `npx wrangler tail --format json` shows each request's time as `cpuTime`, and `exceededCpu` where Cloudflare ended one. The paid plan allows more.
 
 ## How it works
 
-1. **`research_plan({ topic, kind, minutes?, material? })`** says what to look up before writing anything, and when to stop, by kind of topic: `skill` (done with the hands or body), `algorithm` or `concept`. A skill needs the steps as experts teach them and safety advice. An algorithm needs a standard description, pseudocode and complexities. A concept needs a clear definition and how its parts relate. Every kind needs 3+ sources from 2+ websites and the mistakes learners make. When the student gives notes, slides, a chapter or a worksheet (`material`), the lesson is on exactly that: its parts are sources too, and 2 web pages check it. The sources' own exercises, and for a skill a professional's video, are kept if they turn up on the way.
-2. **`save_research(brief)`**: the model searches with its own web search (no API key), then saves a brief: sources with URLs, facts and misconceptions each citing source ids, safety advice for a skill, and what turned up on the way, such as the sources' own exercises and the moments to study in a pro's video. The server refuses a brief that doesn't hold together and lists every problem at once. Examples: a fact citing a source that isn't listed, a single website, or a skill with no safety advice. It returns a research id.
-3. **`find_photos({ search })`** shows the model up to 6 photos from Wikimedia Commons, each with its exact name, what Commons says it shows, its licence and a small picture, so the lesson uses photos the model has seen.
-4. **`teach({ research, lesson })`** builds the lesson from saved research. Hosts that support MCP Apps show it inline; run locally, it is also written as a standalone page. Without saved research it refuses. Every written block must cite the brief's sources, and the page lists them at the end: web pages with links, the student's own notes by their page.
-5. **`practice({ research, problems, sources })`** sets more problems from the same research, on a page that marks them.
+1. **`research_plan`** says what to look up for the topic, and when to stop.
+2. The model searches with its own web search. No API key is needed.
+3. **`save_research`** takes what it found: 3 or more sources from 2 or more websites, facts and common mistakes that each name their sources, and safety advice for a skill. It refuses research that doesn't hold together and lists every problem at once. The parts of your own notes are sources too: when at least half of the facts come from them, 2 web pages are enough.
+4. **`find_photos`** shows the model photos from Wikimedia Commons, so it has seen the ones it uses.
+5. **`teach`** checks the lesson and shows it. The result also says which sentences are hard to follow and whether the lesson takes too long, so the model can write it again.
+6. **`practice`** sets more problems from the same research.
 
-The **`learn`** prompt runs the whole flow for a topic.
+The prompt `learn` runs all of it for a topic. [`docs/lesson-format.md`](docs/lesson-format.md) describes the research and the lesson, and [`docs/examples/`](docs/examples) has four worked examples: a balisong rollover, quicksort, first steps in Python, and photosynthesis from a student's own notes.
 
-A saved brief is kept for 30 days, so a student can come back to it another day. A server on your own computer keeps it in your data folder: `%LOCALAPPDATA%\learn-mcp` on Windows, `~/Library/Application Support/learn-mcp` on a Mac, and `$XDG_DATA_HOME/learn-mcp` on Linux (`~/.local/share/learn-mcp` when that isn't set). Set `LEARN_DATA_DIR` to use another folder. If the folder can't be written, a brief lasts as long as the server runs.
+## Work on it
 
-## The lesson page
+The server runs on Node 20.6 or newer. Use 22 for the rest, as we do.
 
-| Block | What the student gets | Who decides what's true |
-|---|---|---|
-| `diagram` | A labelled drawing, drawn by hand from named shapes, with a line on what to notice | The model, from the research |
-| `rig` | A 3D object of simple parts on hinges (a balisong's handles and blade), played through keyframes at 1×, ½× or ¼×; scrub it, step through keyframes, drag to turn it | The model's keyframes (an illustration) |
-| `scene` | A ready-made 3D picture of a thing cut open (a heart, an eye, a volcano, a battery…): a question beside a textbook page, which then turns into 3D and shows why, step by step | Drawn and checked beforehand; the model only picks one by its name |
-| `steps` | A how-to with one button to walk it; each step lights up its parts and plays the 3D move's moment beside it, with tips, common mistakes and why it works. **Try it** asks how many of N tries worked, against a target, and which step went wrong | The model, cited |
-| `algorithm` | `bubble`, `insertion`, `selection`, `merge`, `quick` or `heap`, **run by the engine**. You watch the run first: bars animate each comparison and swap, with the pivot and the boundary named and the pseudocode line in play. **In order** and **Reversed** run the same numbers sorted and largest first, with the comparisons side by side. Practice on fresh arrays comes after and counts as a check | Computed |
-| `footage` | The pro moments from the research, with links. The student loads the pro clip and films or loads their own. **Track and compare** follows hands (finger bends, tilt, spread) or body (elbows, shoulders, hips, knees) in both, lines the attempts up move for move with dynamic time warping, and reports timing per part of the move and the moments where joint angles differ most. Each comes with a "Show me" button, and both clips play in sync | Computed from the footage |
-| `quiz` | Choice, predict, order and label questions, marked on the page, with why the right answer is right and why each wrong option is wrong | The model, cited |
-| `practice` | Number (with tolerance and unit), text or choice problems, with hints and worked solutions. **Refused if a problem copies an exercise from the research** (more than half its wording, or the same numbers in similar wording) | The model, cited |
-| `code` | Python **run in the page**. Predict what code prints, then run it to check; run and experiment; change it to do something new; or write it. Attempts are marked against what Python really prints (for change and write, against the block's solution), with a hint after the first miss and the worked solution after the second. A loop that never ends is stopped after 5 seconds | Computed |
-| `note`, `cycle`, `compare`, `flashcards` | Text, a process in order, a side-by-side table, cards dealt until learnt | The model, cited |
-
-**Goal first, then one step at a time.** The lesson opens on the goal, a photo of what it looks like done right, and every step by name with how long it takes. Each block is a step in its own card, with one button that Enter presses. The step bar, a Steps list and a "Next:" line under the card show where you are and what comes next; on a phone a thin bar with a segment per step stands in for the chips. Each step's mark shows what was done there: grey not tried, amber skipped or guessed, red wrong, green right first time.
-
-**Feedback that teaches.** Every check says why the right answer is right, straight under the options. A first miss keeps the answer back for one more try; practice offers a hint, then the worked solution. Each check asks how sure you are (Not sure, Think so, Sure): a lucky guess comes back in the review, and a confident mistake is shown as a surprise. A wrong code prediction says why, from the lesson's notes on its lines.
-
-**Misses come back.** After the last block, each question, problem, code exercise or algorithm practice that was missed, skipped or guessed comes back in a card of its own, as a new case where the lesson gives one. The recap names the goal and asks you to explain it in your own words, counts what was right first time and what is still to put right, and offers "Try again" for each.
-
-**Fits the chat.** By default the page sits in the chat like the chat's own content: its colours and font, a frame as tall as the step, and a full screen button where Claude offers it. A step taller than the chat allows says so at its top. Ask sends a whole question to Claude in one press; where you are reaches Claude through the model context, not the message. Settings switch between one step at a time and the whole lesson, light or dark, sixteen styles in full screen, three text sizes and three fonts. [`FEATURES.md`](FEATURES.md) lists each feature with the page test that drives it and its screenshot.
-
-**Python** runs with Pyodide, which the page fetches from `cdn.jsdelivr.net` the first time a student runs code (about 13 MB). It runs in a worker with a 5-second limit per run; where a host doesn't allow workers, it runs on the page and is stopped after 5 seconds at its next line, even a loop that catches the stop. If Python can't load, a code step says so in one line and can try again or ask Claude to check the guess.
-
-**Footage tracking** uses Google's MediaPipe hand and pose landmarkers. The page fetches them from `cdn.jsdelivr.net` and `storage.googleapis.com` the first time a student presses Compare; the page's content security policy allows those two domains and the camera, nothing else. The clips never leave the device. Pro footage on YouTube can't be tracked inside the page, so the student loads a clip of the pro moment (a screen recording, say) next to their own.
-
-Worked examples, research and lesson, are in [`docs/examples/`](docs/examples): a balisong Y2K rollover, quicksort, and Python first steps. The full format is in [`docs/lesson-format.md`](docs/lesson-format.md).
-
-## Develop
-
-```text
-src/learn.js             the tools, the learn prompt and the lesson page resource
-src/server.js            the stdio server (local apps); --http starts http.js instead
-src/http.js              the hosted server over Streamable HTTP
-src/web.js               the hosted routes as a fetch handler, shared by http.js and the Worker
-src/store.js             where research is kept: locally in the user's data folder, hosted in memory and an optional folder
-src/kv-store.js          where research is kept on Cloudflare: Workers KV
-worker/index.js          the Cloudflare Worker; wrangler.toml configures it, scripts/build-worker.js prebuilds the page
-src/research/brief.js    research plans, the brief's rules, and the copy check for practice
-src/lesson/check.js      the lesson's rules: strict on the server, lenient on the page (readLesson)
-src/lesson/schema.js     the tools' input schemas
-src/media/commons.js     photos from Wikimedia Commons: what find_photos shows, and what teach looks up
-src/engines/             algorithms.js (real runs, predictions, practice), rig.js (poses over time),
-                         motion.js (joint angles, time warping, the comparison report)
-src/page.js              builds the one-file page: three.js, the MCP Apps bundle, the font and every module inlined
-src/page/                lesson.html, lesson.js (blocks and the step player), doodle.js (2D), rigview.js (3D), algoview.js,
-                         codeview.js and python.js (Python in the page), footage.js, tracker.js
-test/                    engines, the rules, and the server end to end over stdio and HTTP
-page-tests/host*.js      the lesson inside a stand-in MCP Apps host, in Chromium (harness.js is the host;
-                         host.js covers the main paths, host-<feature>.js one feature each)
-page-tests/worker.js     the Worker in Cloudflare's runtime (wrangler dev), over HTTP: npm run test:worker
-page-tests/python.js     the Python example's code exercises run with real Python in Chromium: npm run test:python
+```bash
+npm install
+npm test                 # the rules, the tools and the servers
+npm run test:host        # the lesson page in a stand-in chat
+npm run test:python      # the code steps with real Python
+npm run test:worker      # the Worker in Cloudflare's runtime
+npm run bundle           # visualize-mcp.mcpb, for Claude Desktop
+node src/server.js       # the server over stdio
 ```
 
-`npm test` runs the unit and server tests (about 10 seconds). `npm run test:host` shows real `teach` results in a
-sandboxed iframe under the CSP the resource declares, with the ext-apps `AppBridge` as the host: the lesson opens,
-quiz and practice answers reach the model's context, the tutor box and "More problems" post to the chat, source links
-go through the host, failed or cancelled calls show a plain message, and a lesson written for a newer page still
-opens, with what the page cannot show left out. It needs Playwright with its Chromium (it looks locally, then in the
-global npm folder); it is not a dependency.
+The page tests need Playwright with its Chromium, in the project or installed globally: `npm install -g playwright`, then `npx playwright install chromium`.
+
+```text
+src/learn.js               the five tools with their texts, and the learn prompt
+src/server.js              the server on your own computer, over stdio
+src/http.js, web.js        the hosted server; worker/index.js runs web.js on Cloudflare
+src/store.js, kv-store.js  where research is kept
+src/research/, lesson/     the rules for research and for a lesson, and what teach says back
+src/engines/               the sorting runs, the 3D poses, the comparison of two clips
+src/media/commons.js       photos from Wikimedia Commons
+src/page.js, src/page/     the lesson page, put into one file
+src/scene/, src/pictures/  a textbook page that turns into 3D, and the ready-made ones
+test/, page-tests/         npm test, and the tests of the page
+site/                      the website
+```
+
+[`docs/HANDOFF.md`](docs/HANDOFF.md) says how the parts hang together, how a release is made and what is open. [`docs/design/system.md`](docs/design/system.md) is what the page is built to.

@@ -2,6 +2,8 @@
 // lesson takes one by its name ({ type: 'scene', picture: 'heart' }), and teach puts the picture itself in its place, with
 // the sources it was checked against. The model never writes the drawing: it reads what the picture asks and shows.
 
+import { asSentence } from '../scene/sentence.js';
+
 // What a topic is about when a picture may fit it: how a word in it begins, or a whole word where a space follows, or a few
 // words in a row. Rather a picture too many than one missed: the model reads what each shows, and leaves out what doesn't fit.
 export const ABOUT = {
@@ -41,13 +43,13 @@ function steps(a, b) {
 /** A picture's text as the student reads it after the answer: each part, {plug} in it, by its name. */
 function reader({ parts }) {
   const names = new Map(parts.map((p) => [p.id, p.name]));
-  return (text) => text.replace(/\{([^}]*)\}/g, (_, id) => names.get(id));
+  return (text) => asSentence(text, names);
 }
 
 /** What the tools do with pictures, { heart: the picture, … }. */
 export function pictureStock(pictures) {
   const all = Object.keys(pictures);
-  const has = (name) => Object.hasOwn(pictures, name);
+  const known = (name) => Object.hasOwn(pictures, name);
   /** The names of those that may fit a topic. */
   function fitting(topic) {
     const meant = Object.entries(RATHER).reduce((text, [said, other]) => text.replace(` ${said}`, ` ${other} `), words(topic));
@@ -67,7 +69,7 @@ export function pictureStock(pictures) {
   /** What is wrong with a picture that a lesson names, or ''. */
   function wrong(name) {
     if (typeof name !== 'string') return 'must be the name of a ready-made picture, as research_plan gives it';
-    if (has(name)) return '';
+    if (known(name)) return '';
     const near = nearest(name);
     return `there is no ready-made picture ${JSON.stringify(name.slice(0, 60))}${near.length ? `. The nearest: ${near.map((n) => `"${n}"`).join(', ')}. Take one only if it shows what the step teaches; otherwise` : ', nor one near it:'} use a diagram, or a photo from find_photos`;
   }
@@ -103,5 +105,5 @@ export function pictureStock(pictures) {
     return { lesson: { ...lesson, blocks }, sources };
   }
 
-  return { fitting, wrong, told, explained, filled };
+  return { has: all.length > 0, fitting, wrong, told, explained, filled };
 }

@@ -34,7 +34,7 @@ function inside([x, y], pts) {
 }
 
 // Each label is clear of every outline and of the other labels, and no leader line runs through words. It stands in its
-// shape, or its line ends in it or on it.
+// shape, or its line ends in it or on it; only the name of a line may do without a pointer, right by its line.
 function assertClear(L, where = '') {
   const drawn = outlines(L);
   for (const l of L.labels) {
@@ -42,15 +42,27 @@ function assertClear(L, where = '') {
     const off = l.side === 'in' ? 0 : 5; // letters are lower than their line
     const on = [...drawn].filter(([, pts]) => holds([x0 - 5, y0 - off, x1 + 5, y1 + off], pts)).map(([id]) => id);
     assert.deepEqual(on, [], `${where}: "${l.text}" is on the drawing`);
-    const end = l.leader?.[1] ?? middle(l.box);
-    assert.equal(!l.leader, l.side === 'in', where);
-    assert.ok(inside(end, L.ideal.get(l.on)) || gap([...end, ...end], drawn.get(l.on)) < 1, `${where}: "${l.text}" stands in its shape, or its line ends in it`);
+    if (!l.leader && l.side !== 'in') {
+      const own = gap(l.box, drawn.get(l.on));
+      assert.ok(!L.forms.get(l.on).closed && own <= 16.5, `${where}: "${l.text}" has no pointer, so it is the name of a line and right by it`);
+      const nearer = L.labels.filter((o) => !L.forms.get(o.on).closed && gap(l.box, drawn.get(o.on)) < own - 2).map((o) => o.text);
+      assert.deepEqual(nearer, [], `${where}: "${l.text}" is nearer to its own line than to another with a name`);
+    } else {
+      const end = l.leader?.[1] ?? middle(l.box);
+      assert.ok(inside(end, L.ideal.get(l.on)) || gap([...end, ...end], drawn.get(l.on)) < 1, `${where}: "${l.text}" stands in its shape, or its line ends in it`);
+    }
     for (const o of L.labels.filter((x) => x !== l)) {
       assert.ok(!meet([x0 - 13, y0 - 3, x1 + 13, y1 + 3], o.box), `${where}: "${l.text}" and "${o.text}" read as one`);
       assert.ok(!l.leader || !holds(o.box, dense(l.leader)), `${where}: the line of "${l.text}" runs through "${o.text}"`);
     }
   }
   return L.labels;
+}
+
+// The drawing is no wider than its column. Boxes with arrows are where that is what puts every name in its box.
+function assertWidth(L, width, where) {
+  assert.ok(L.W <= width * (L.by ?? 1) + 0.01, `${where}: ${L.W} wide`);
+  if (L.by) assert.ok(L.labels.every((l) => l.side === 'in' || !L.forms.get(l.on).closed), `${where}: ${L.by} times as wide as the column, with a name outside its box`);
 }
 
 // Each label is read as its own shape's: it is in no other. Of those with a label, its line runs through none and along
@@ -74,10 +86,10 @@ function assertOwn(L, where) {
 function assertOffArrows(b, L, where) {
   const drawn = outlines(L);
   const arrows = L.labels.filter((l) => b.shapes.find((s) => s.id === l.on).kind === 'arrow');
-  for (const l of L.labels.filter((x) => x.leader)) {
+  for (const l of L.labels.filter((x) => x.side !== 'in')) {
     const own = gap(l.box, drawn.get(l.on));
     for (const { on } of arrows.filter((o) => o !== l)) {
-      assert.ok(!dense(l.leader).some((p) => gap([...p, ...p], drawn.get(on)) < 1), `${where}: the line of "${l.text}" runs over the arrow "${on}"`);
+      assert.ok(!l.leader || !dense(l.leader).some((p) => gap([...p, ...p], drawn.get(on)) < 1), `${where}: the line of "${l.text}" runs over the arrow "${on}"`);
       const near = gap(l.box, drawn.get(on));
       assert.ok(near > 20 || own < 15 || own < near + 2, `${where}: "${l.text}" stands by the arrow "${on}", ${near}px off, and ${own}px from its own`);
     }
@@ -86,7 +98,7 @@ function assertOffArrows(b, L, where) {
 const topOf = (L, id) => Math.min(...L.ideal.get(id).map((p) => p[1]));
 const read = async (file) => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
 const diagrams = async (name) => (await read(`../docs/examples/${name}.json`)).lesson.blocks.filter((x) => x.type === 'diagram');
-// The drawings of five lessons that Claude wrote (salt to pyramid), and everyday ones.
+// The drawings of lessons that Claude wrote (salt to pyramid, the graphs, the chloroplast, osmosis), and everyday ones.
 const drawings = await read('drawings.json');
 
 // The diagram from a real lesson: the parameters box sits inside the body box, so its label, asked for above, landed
@@ -143,8 +155,9 @@ test('in every column the labels of the example lessons keep their size, and are
 });
 
 // The shapes keep nine tenths of the size they would have with no labels, but where names stand beside a drawing as wide
-// as the column: five names by five rows, seven names of two words by two rows of boxes, and the name of a lane.
-const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85 };
+// as the column: five names by five rows, seven names of two words by two rows of boxes, the name of a lane, a graph with names all round it,
+// and eleven names in and round one shape.
+const SMALLEST = { 'sort-picture': 0.65, joins: 0.75, 'swim-lanes': 0.85, price: 0.85, 'price-shift': 0.75, chloroplast: 0.85 };
 test('in drawings of real lessons each name is by its own shape, no line runs through a word, and the shapes stay big', () => {
   for (const b of drawings) {
     for (const [width, height] of [...[294, 309, 324, 475].flatMap((w) => [[w, CHAT], [w, HIGH]]), [572, CHAT]]) {
@@ -153,7 +166,8 @@ test('in drawings of real lessons each name is by its own shape, no line runs th
       assertClear(L, where);
       assertOwn(L, where);
       assert.ok(L.share > (SMALLEST[b.id] ?? 0.9) - 0.01, `${where}: the shapes are at ${L.share} of their size`);
-      assert.ok(L.W <= width && L.H <= height * 1.25, `${where}: ${L.W} by ${L.H}`);
+      assertWidth(L, width, where);
+      assert.ok(L.H <= height * 1.25, `${where}: ${L.H} high`);
     }
   }
 });
@@ -197,7 +211,81 @@ test('as numbers of a question, and in Larger text, the names of those drawings 
       assertOwn(quiz, `${where}, numbers`);
       const L = fitLabels(b, { width, height, type: larger });
       assertClear(L, `${where}, larger`);
-      assert.ok(L.W <= width, `${where}, larger: ${L.W} wide`);
+      assertWidth(L, width, `${where}, larger`);
+    }
+  }
+});
+
+// A tree of counts: a box for each group, with an arrow to each part of it that says how large the part is.
+test('in a tree of boxes and arrows each name is in its box, and each arrow’s by its arrow, on a phone too', () => {
+  const counts = drawings.find((b) => b.id === 'counts');
+  for (const width of [264, 279, ...COLUMNS, 408, 437]) {
+    for (const height of [CHAT, HIGH]) {
+      const where = `${width} by ${height}`;
+      const L = fitLabels(counts, { width, height });
+      assertClear(L, where);
+      assertOffArrows(counts, L, where);
+      for (const l of L.labels) assert.ok(L.forms.get(l.on).closed ? l.side === 'in' : !l.leader, `${where}: "${l.text}" (${l.on}) is ${l.side}${l.leader ? ', with a pointer' : ''}`);
+      assert.ok(!L.sideways, `${where}: it can be read whole`);
+    }
+  }
+});
+
+test('boxes and arrows whose names have no room in the column are drawn wider, and any other drawing never is', () => {
+  const [w, h] = [40, 22];
+  const at = { asked: [4, 34], planned: [56, 34], built: [108, 10], tested: [108, 58], delivered: [156, 34] };
+  const joins = [['asked', 'planned', 45, 45], ['planned', 'built', 42, 24], ['planned', 'tested', 48, 66], ['built', 'delivered', 24, 40], ['tested', 'delivered', 66, 50]];
+  const way = {
+    view: [200, 90],
+    shapes: [
+      ...Object.entries(at).map(([id, p]) => ({ id, kind: 'rect', at: p, size: [w, h] })),
+      ...joins.map(([a, b, y0, y1]) => ({ id: `${a}-${b}`, kind: 'arrow', points: [[at[a][0] + w, y0], [at[b][0], y1]] })),
+    ],
+    labels: [['asked', 'Requirements'], ['planned', 'Specification'], ['built', 'Implementation'], ['tested', 'Documentation'], ['delivered', 'Maintenance'], ['planned-built', 'code', 'above'], ['planned-tested', 'text', 'below']].map(([on, text, side]) => ({ on, text, side })),
+  };
+  for (const width of [294, 324, 408]) {
+    const L = fitLabels(way, { width, height: HIGH });
+    assertClear(L, `${width}px`);
+    assertWidth(L, width, `${width}px`);
+    assert.ok(L.sideways && L.W > width, `${width}px: it scrolls sideways`);
+  }
+  const L = fitLabels(way, { width: 648, height: HIGH });
+  assert.ok(!L.by && L.W <= 648 && L.labels.every((l) => l.side === 'in' || !l.leader), 'in a wide column there is room for all');
+  for (const b of drawings.filter((d) => !['counts', 'joins', 'swim-lanes'].includes(d.id))) assert.ok(!fitLabels(b, { width: 294, height: CHAT }).by, b.id);
+});
+
+// A graph asks for the name of each axis at its tip, of each line at its end, and of each value at the axis.
+test('the names on a graph are at the ends of their lines, on the side the lesson asks for, and need no pointer', () => {
+  const at = (L, id) => {
+    const { on, side, box, leader } = L.labels.find((l) => l.on === id);
+    assert.ok(!leader, `"${on}" needs no pointer`);
+    return { side, box, ends: [L.ideal.get(id)[0], L.ideal.get(id).at(-1)] };
+  };
+  const by = (box, [x, y]) => gap(box, [[x, y]]);
+  for (const [id, prices, amounts, lines] of [['price', ['fourdollars'], ['fifty'], ['demand', 'supply']], ['price-shift', ['oldprice', 'newprice'], ['oldquantity', 'newquantity'], ['demand', 'before', 'after']]]) {
+    const graph = drawings.find((b) => b.id === id);
+    for (const [width, height] of [294, 309, 324, 408, 437, 475, 572, 648].flatMap((w) => [[w, CHAT], [w, HIGH]])) {
+      const where = `${id} at ${width} by ${height}`;
+      const L = fitLabels(graph, { width, height });
+      const price = at(L, 'price');
+      const tip = price.ends[1];
+      assert.ok(price.box[3] < tip[1] && by(price.box, tip) < 16, `${where}: "Price" is over the tip of its axis`);
+      // Where the column has no room past its tip, "Quantity" is under the end of its axis.
+      const { side, box, ends: [, end] } = at(L, 'quantity');
+      assert.ok(side === 'right' ? box[0] > end[0] : width <= 324 && box[1] > end[1] && box[2] > end[0], `${where}: "Quantity" is ${side}`);
+      assert.ok(by(box, end) < 16, `${where}: "Quantity" is by the tip of its axis`);
+      for (const on of prices) {
+        const { box: words, ends: [start] } = at(L, on);
+        assert.ok(words[2] < start[0] && words[1] < start[1] && words[3] > start[1] && by(words, start) < 16, `${where}: "${on}" is left of its line, level with it`);
+      }
+      for (const on of amounts) {
+        const { box: words, ends: [, foot] } = at(L, on);
+        assert.ok(words[1] > foot[1] && words[0] < foot[0] && words[2] > foot[0] && by(words, foot) < 16, `${where}: "${on}" is right under its line`);
+      }
+      for (const on of lines) {
+        const { box: words, ends } = at(L, on);
+        assert.ok(ends.some((p) => by(words, p) < 16), `${where}: "${on}" is at an end of its line`);
+      }
     }
   }
 });
@@ -229,6 +317,14 @@ test('a name that fits in its shape stands there, and needs no line', () => {
   }
 });
 
+test('a name on two lines has a number and its unit on one of them', () => {
+  for (const [text, whole] of [['A flow of 4.0 µM/s goes in', '4.0 µM/s'], ['Inside: −70 mV or so', '−70 mV']]) {
+    const cell = { view: [100, 60], shapes: [{ kind: 'rect', id: 'cell', at: [30, 5], size: [40, 50] }], labels: [{ on: 'cell', text }] };
+    const { lines } = fitLabels(cell, { width: 150, height: HIGH }).labels[0];
+    assert.ok(lines.length === 2 && lines.some((line) => line.includes(whole)), JSON.stringify(lines));
+  }
+});
+
 test('four boxes of one size have their names all in them or all outside', () => {
   const names = ['fetch', 'decode', 'execute', 'write back'];
   const row = { view: [160, 40], shapes: names.map((id, i) => ({ id, kind: 'rect', at: [5 + i * 40, 12], size: [28, 16] })), labels: names.map((id) => ({ on: id, text: id })) };
@@ -250,6 +346,56 @@ test('the line of a name ends where only its own shape is', () => {
     const rooms = fitLabels(house, { width, height: CHAT });
     const whole = rooms.labels.find((l) => l.text === 'The whole house');
     assert.ok(gap([...end(whole), ...end(whole)], outlines(rooms).get(whole.on)) < 1, `${width}px: the house is named at its edge, not between its rooms`);
+  }
+});
+
+// A chloroplast is all of it: a line that ends in its middle, between its parts, would name the gap there.
+test('the name of a shape that holds others stands outside it, and its line ends on its outline, with no dot', () => {
+  const plastid = drawings.find((b) => b.id === 'chloroplast');
+  for (const [b, on] of [[plastid, 'chloroplast'], [FUNCTION_CALL, 'body']]) {
+    for (const width of [...COLUMNS, 431, 480, 830]) {
+      for (const numbered of [[], b.labels.map((l) => l.on).filter((id) => id !== on)]) {
+        const where = `${b.id} at ${width}px${numbered.length ? ', the others as numbers' : ''}`;
+        const L = fitLabels(b, { width, height: HIGH, numbered });
+        assertClear(L, where);
+        const name = L.labels.find((l) => l.on === on);
+        const end = name.leader[1];
+        assert.ok(gap([...end, ...end], outlines(L).get(on)) < 1, `${where}: the line of "${name.text}" ends at ${end}`);
+        assert.ok(!inside(middle(name.box), L.ideal.get(on)), `${where}: "${name.text}" stands outside`);
+        assert.equal(name.dot, false, where);
+        for (const l of L.labels) assert.equal(l.dot, Boolean(l.leader) && gap([...l.leader[1], ...l.leader[1]], outlines(L).get(l.on)) >= 1, `${where}: a dot is in its shape, "${l.text}"`);
+      }
+    }
+  }
+});
+
+// Names stand with what they name: an arrow's words at the arrow, and what is in a shape has its name in there too, where
+// there is room for it.
+test('names of what is in a shape stand in it, an arrow’s words at their arrow', () => {
+  const plastid = drawings.find((b) => b.id === 'chloroplast');
+  const names = (L, wrong) => L.labels.filter(wrong).map((l) => l.text);
+  // On a phone there is no room for all of them between the discs and the cycle.
+  for (const [width, most] of [[324, 3], [408, 1], [431, 1], [437, 1], [475, 0], [480, 0], [572, 0], [830, 0]]) {
+    for (const height of [CHAT, HIGH]) {
+      const where = `${width} by ${height}`;
+      const L = fitLabels(plastid, { width, height });
+      assertClear(L, where);
+      assertOffArrows(plastid, L, where);
+      const parts = ['disc1', 'calvin', 'full', 'empty', 'stroma'];
+      const out = names(L, (l) => parts.includes(l.on) && !inside(middle(l.box), L.ideal.get('chloroplast')));
+      assert.ok(out.length <= most, `${where}: ${out} outside`);
+      const away = names(L, (l) => !L.forms.get(l.on).closed && l.leader);
+      assert.ok(away.length <= (width === 324 ? 1 : 0), `${where}: ${away} away from their arrow`);
+      assert.ok(L.labels.find((l) => l.on === 'full').leader === null, `${where}: "ATP, NADPH" is at its arrow`);
+      const lines = L.labels.filter((l) => l.leader).map((l) => l.leader);
+      const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      const cross = ([a, b], [c, d]) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+      assert.ok(!lines.some((p, i) => lines.slice(0, i).some((q) => cross(p, q))), `${where}: no two lines cross`);
+      // An arrow from one room to the other has its words by it, in either: "much water" is no name of the fuller room.
+      const water = fitLabels(drawings.find((b) => b.id === 'osmosis'), { width, height });
+      assertClear(water, `osmosis at ${where}`);
+      assert.deepEqual(names(water, (l) => !water.forms.get(l.on).closed && l.leader), [], `osmosis at ${where}`);
+    }
   }
 });
 
@@ -383,7 +529,7 @@ test('the biggest drawing a lesson may hold is laid out in so many comparisons, 
   for (const b of drawings) {
     for (const width of COLUMNS) {
       const { compared } = fitLabels(b, { width, height: CHAT });
-      assert.ok(compared < 100000, `${b.id} at ${width}px: ${compared} comparisons`);
+      assert.ok(compared < (b.id === 'chloroplast' ? 130000 : 100000), `${b.id} at ${width}px: ${compared} comparisons`); // eleven names, for the most part in one shape
     }
   }
 });

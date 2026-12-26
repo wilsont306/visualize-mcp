@@ -11,7 +11,8 @@ import { readPictures } from '../src/pictures.js';
 import { checkScene } from '../src/scene/check.js';
 import { draw, print } from '../src/scene/draw.js';
 import { model, present } from '../src/scene/model.js';
-import { cross, layout } from '../src/scene/names.js';
+import { CELL, cross, frame, layout, placing, prints } from '../src/scene/names.js';
+import { asSentence } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
 
 const PICTURES = await readPictures();
@@ -73,6 +74,73 @@ test('every ready-made picture is drawn at three widths and at every step, on th
   }
 });
 
+/** Where the names stand and where everything is, at every step, in a picture so wide and at most so high. A long name takes two lines, as on the page. */
+function placed(m, W, high) {
+  const steps = placing(m, frame(m, W, (name) => (name.length > 13 && name.includes(' ') ? { wide: Math.max(...name.split(' ').map((word) => word.length)) * 7.6 + 8, lines: 2 } : measure(name)), 1, high));
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+// As a phone, a chat and a wide window show them, the last also with four answers under them, and as low as it gets there.
+const SIZES = [[230, 300], [324, 216], [345, 300], [620, 300], [828, 204], [828, 224], [828, 280], [828, 304]];
+let laid = null;
+const heartAtEverySize = () => (laid ??= SIZES.map(([W, H]) => ({ W, H, ...placed(model(PICTURES.heart), W, H) })));
+
+test('the names of the heart stand on the side of their part, so that the line of one ventricle does not run across the other, at every width', () => {
+  for (const { W, H, names } of heartAtEverySize()) {
+    const on = (side) => names.filter((l) => l.side === side).map((l) => l.id);
+    for (const id of ['ra', 'rv', 'tri1']) assert.ok(on(0).includes(id), `${W} by ${H}: ${id} is on the left, and so is its name`);
+    for (const id of ['la', 'lv', 'mit2']) assert.ok(on(1).includes(id), `${W} by ${H}: ${id} is on the right, and so is its name`);
+  }
+});
+
+test('hardly a name of a ready-made picture has a line that runs further over other named parts than it would from the other side', () => {
+  const far = [];
+  for (const [name, picture] of Object.entries(PICTURES)) {
+    const m = model(picture);
+    const named = new Set(picture.parts.filter((p) => p.name).map((p) => p.id));
+    const home = (g) => (!g || named.has(g.id) ? g?.id : home(g.home)); // what is in a part and has no name of its own is the part's
+    for (const [W, H] of [[324, 216], [620, 300], [828, 280]]) {
+      const { names, seen } = placed(m, W, H);
+      const [{ page, pieces, W: wide }] = seen;
+      const whose = pieces.map(home);
+      const over = (x, y, [a, b], id) => {
+        const n = Math.round(Math.abs(a - x));
+        const met = Array.from({ length: n }, (_, i) => whose[page[Math.floor((y + ((b - y) * i) / n) / CELL) * wide + Math.floor((x + ((a - x) * i) / n) / CELL)] - 1]);
+        return met.filter((other) => other && other !== id).length;
+      };
+      for (const { id, end: [x, y], tips: [tip] } of names) {
+        if (!tip) continue; // not there yet
+        const [here, there] = [x, W - x].map((from) => over(from, y, tip.page, id));
+        if (here > there + 12) far.push(`${name}, ${W} by ${H}: ${id}, ${here}px and not ${there}px`);
+      }
+    }
+  }
+  assert.deepEqual(far.filter((f) => f.startsWith('heart')), []);
+  assert.ok(far.length <= 6, far.join('; ')); // where eight names stand round something small, some have to
+});
+
+test('the word on a sign of the heart stands in the middle of it, also where an arrow comes out of the sign', () => {
+  for (const { W, H, seen } of heartAtEverySize()) {
+    let signs = 0;
+    prints(seen).at.forEach((words, stage) => {
+      const { page, pieces, W: wide } = seen[stage];
+      for (const { id, text, page: at } of words) {
+        const rows = [...page].flatMap((k, o) => (k && pieces[k - 1].id === id ? [Math.floor(o / wide)] : []));
+        const middle = ((rows[0] + rows.at(-1) + 1) / 2) * CELL;
+        assert.ok(Math.abs(at[1] - middle) <= 2, `${W} by ${H}, step ${stage}: "${text}" stands ${Math.round(at[1] - middle)}px off the middle of ${id}`);
+        signs++;
+      }
+    });
+    assert.ok(signs >= (H < 224 ? 5 : 7), `${W} by ${H}: ${signs} words`); // in the lowest, two signs are too small for a word
+  }
+});
+
+test('what is said under a picture is true at every step: it speaks of no moment', () => {
+  for (const [name, { caption }] of Object.entries(PICTURES)) assert.doesNotMatch(caption, /\b(resting|at rest|just (after|before)|about to|now|not yet|still|before the|will)\b/i, name);
+});
+
 test('a lesson with each picture by its name builds, and the page gets the picture whole and can read it', async () => {
   for (const [name, picture] of Object.entries(PICTURES)) {
     const { refused, text, data } = await call('teach', { research: RESEARCH, lesson: lessonWith(name) });
@@ -132,23 +200,47 @@ test('what a picture says it was checked against are pages to read, and none tha
   }
 });
 
-test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it is as before', async () => {
+test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it says that none does', async () => {
   const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start' };
   assert.deepEqual(Object.keys(topics).sort(), NAMES);
   for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
   const heart = await plan(topics.heart);
-  assert.match(heart, /Which valves are open while they eject blood\?" Right: "Pulmonary valve and Aortic valve"/);
+  assert.match(heart, /Which valves are open while they eject blood\?" Right: "The pulmonary valve and the aortic valve"/);
+  assert.match(heart, /until they answer, its parts go by letters, in the options too, then by name\./);
+  assert.doesNotMatch(heart, /No ready-made/);
   assert.match(heart, /\{ "type": "scene", "id": "heart", "title": "…", "picture": "heart" \}/);
   assert.match(heart, /give its answer away nowhere before it: not in the goal, a title, a summary or a block/);
   assert.equal((await offered('Heart, eye, volcano, battery and lock')).length, 3, 'at most three');
   for (const topic of ['Quicksort', 'Baseball batters', 'How the blockchain works', 'A deadlock', 'Fractions']) {
     assert.deepEqual(await offered(topic), [], topic);
-    assert.equal(await plan(topic), await plan(topic, without), topic);
+    const said = '\nNo ready-made 3D picture fits this topic.\n';
+    assert.ok((await plan(topic)).includes(said), topic);
+    assert.equal((await plan(topic)).replace(`${said}\n`, '\n'), await plan(topic, without), topic); // a server without pictures says nothing of them
   }
   // After the search it is named once more, beside the blocks to build with, with the time it takes.
-  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /a ready-made 3D picture up to three and a half/);
+  assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /, and one question and one problem beside a ready-made 3D picture\.$/m);
   assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /^- a scene with the ready-made 3D picture "heart"/m);
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
+});
+
+test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', () => {
+  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA']]);
+  for (const [text, said] of [
+    ['The blood pushes {a} and {b} shut.', 'The blood pushes the tricuspid valve and the mitral valve shut.'],
+    ['{a} and {b}', 'The tricuspid valve and the mitral valve'],
+    ['It stops: {a} is shut. {b} opens.', 'It stops: the tricuspid valve is shut. The mitral valve opens.'],
+    ['The third {pin} still stands, a stiff {pin}, on its {pin}.', 'The third upper pin still stands, a stiff upper pin, on its upper pin.'],
+    ['On this page {a} is flat', 'On this page the tricuspid valve is flat'],
+    ['Copy {dna}', 'Copy the DNA'],
+  ]) assert.equal(asSentence(text, names), said);
+  // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
+  const { explained } = pictureStock(PICTURES);
+  for (const [name, { parts, guess }] of Object.entries(PICTURES)) {
+    const said = explained(name);
+    assert.doesNotMatch(said, /[{}]|undefined|\b(the|a|an|its) the\b/i, name);
+    const used = [guess.q, ...guess.options, guess.because].join(' ');
+    for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.doesNotMatch(said, new RegExp(`[^.!?] ${part}`), `${name}: "${part}" inside a sentence`);
+  }
 });
 
 test('a topic finds its picture in the words that people use, and not where they mean something else', async () => {

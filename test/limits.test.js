@@ -10,6 +10,7 @@ import { pictureStock } from '../src/lesson/pictures.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
 import { hostedStore } from '../src/store.js';
+import { isAccepted, readNumber, reasonFor } from '../src/page/answers.js';
 
 // Everything the tests wait for is waited for here, before the first of them. When only some are run, by name, Node can
 // run after() while a before(), or an await between two tests, still has to end.
@@ -85,9 +86,17 @@ function fullest(photo) {
       text: line('text'),
       step: true,
     },
+    // They go through a drawing and a rig, or through a program.
     steps: {
-      diagram: named('drawing'),
-      items: upto(LIMITS.steps, (i) => ({ text: long(LIMITS.step, i), image: image(), highlight: pointing().highlight, tip: line('tip'), mistake: line('mistake'), why: line('why'), rig: named('model'), t: LIMITS.seconds })),
+      ...(photo === 'file' ? { diagram: named('drawing') } : { code: named('code') }),
+      items: upto(LIMITS.steps, (i) => ({
+        text: long(LIMITS.step, i),
+        image: image(),
+        ...(photo === 'file' ? { highlight: pointing().highlight, rig: named('model'), t: LIMITS.seconds } : { lines: upto(LIMITS.highlight, (k) => LIMITS.codeLines - LIMITS.highlight + 1 + k) }),
+        tip: line('tip'),
+        mistake: line('mistake'),
+        why: line('why'),
+      })),
       tries: { count: LIMITS.tries, target: LIMITS.tries, what: long(LIMITS.step, 'what') },
     },
     cycle: { loop: true, stages: upto(LIMITS.stages, (i) => ({ name: long(LIMITS.short, i), text: line(i), ...pointing() })) },
@@ -103,10 +112,9 @@ function fullest(photo) {
     footage: { track: 'hands', references: upto(LIMITS.references, () => named('pro')), checkpoints: upto(LIMITS.checkpoints, (i) => ({ name: long(LIMITS.short, i), what: line(i) })) },
     code: {
       language: 'python',
-      task: 'modify',
+      ...(photo === 'file' ? { task: 'modify', solution: program('a = 2') } : { task: 'predict', because: line('because') }),
       prompt: line('prompt'),
       code: program('a = 1'),
-      solution: program('a = 2'),
       hint: line('hint'),
       notes: upto(LIMITS.notes, lastLines(LIMITS.notes)),
       also: upto(LIMITS.also, (i) => ({ language: long(LIMITS.language, `Java ${i}`), code: program('a'), match: upto(LIMITS.codeLines, (k) => ({ python: k + 1, line: k + 1 })), differs: upto(LIMITS.notes, lastLines(LIMITS.notes)) })),
@@ -252,7 +260,7 @@ test('practice states the same numbers for its problems, and its own title and r
   const { research, title, problems, sources } = practice.inputSchema.properties;
   // The same problems, but for the pictures, which a set has none of.
   const plain = structuredClone(teaches.properties.problems);
-  for (const { properties } of plain.items.oneOf) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(delete properties[shown]);
+  for (const { properties } of plain.items.oneOf) for (const of of [properties, properties.again.properties]) for (const shown of ['diagram', 'highlight', 'hide', 'image']) assert.ok(of[shown] && delete of[shown]);
   assert.deepEqual(problems, plain);
   assert.equal(sources.minItems, 1);
   assert.equal(teach.inputSchema.properties.research.maxLength, research.maxLength);
@@ -552,6 +560,17 @@ test('teach’s description says what the page can do: SQL, small tables, the ri
   assert.match(teach.description.split('\n').at(-1), /lengths and counts in the schema are checked/);
 });
 
+test('a drawing only a question shows is no step of a lesson, and still one of the most blocks it may have: the description says both', () => {
+  const drawing = (k) => base('diagram', { id: `d${k}`, step: false });
+  const lesson = lessonOf(...Array.from({ length: 8 }, (_, k) => base('note', { id: `n${k}` })), ...Array.from({ length: LIMITS.blocks - 7 }, (_, k) => drawing(k)));
+  assert.equal(check(lesson)[0], `blocks: must have 1 to ${LIMITS.blocks} entries, not ${LIMITS.blocks + 1}`);
+  assert.match(teach.description, /in 4 to 8 blocks \(a diagram with "step": false is not counted\)/);
+  // What such a drawing shows where it is used, said once: the page puts its text there, and no title.
+  assert.equal(kinds().find((b) => b.properties.type.const === 'diagram').properties.step.description, 'false: no step of its own. It shows, with its text under it and without its title, only where a question, step, stage or card names it');
+  assert.equal(teach.description.match(/"step": false/g).length, 1);
+  assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
+});
+
 test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {
   const [base, blade] = [{ id: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'blade', parent: 'base', shape: 'box', size: [1, 1, 1], axis: 'x' }];
   const handle = { id: 'handle', parent: 'blade', shape: 'box', size: [1, 1, 1] };
@@ -560,6 +579,28 @@ test('a part of a rig that keeps still needs an axis like any other, and the sch
   assert.deepEqual(rig(base, blade, handle), ['blocks[0].parts[2].axis: must be one of x, y, z']);
   const { axis } = kinds().find((b) => b.properties.type.const === 'rig').properties.parts.items.properties;
   assert.match(axis.description, /Every part but the root needs one, even a fixed one/);
+});
+
+test('the model is told how a typed answer is compared, where it writes the right ones and the likely wrong ones, and so it is', () => {
+  for (const tool of [teach, practice]) {
+    const problems = [];
+    JSON.stringify(tool.inputSchema, (k, v) => {
+      if (v?.properties?.accept?.description || (v?.properties?.tolerance && v.properties.wrong?.description)) problems.push(v.properties);
+      return v;
+    });
+    const [number, words] = [problems.find((p) => p.tolerance), problems.find((p) => p.accept)];
+    assert.match(words.accept.description, /other names, not other spellings\. Capitals, articles, H2O for H₂O or a plain minus change nothing\. Add a word's plural/, tool.name);
+    assert.match(words.wrong.description, /Matched as accept is: one per mistake, not per spelling/, tool.name);
+    assert.match(number.wrong.description, /A number typed within tolerance of one counts as it, also with its unit or a decimal comma/, tool.name);
+  }
+  for (const [name, typed] of [['Glial cells', 'the glial cell'], ['H₂O', 'h2o'], ['−5 mV', '-5 mV'], ['OH⁻', 'OH-']]) {
+    assert.ok(isAccepted(typed, { q: 'What is it called?', accept: [name] }), typed);
+    assert.equal(reasonFor(typed, { q: 'What is it called?', accept: ['x'], wrong: [{ answer: name, why: 'So.' }] }), 'So.', typed);
+  }
+  // A word's plural has to be in the list: the page takes no short word for its plural.
+  const cell = { q: 'What is a nerve cell called?', accept: ['neuron'] };
+  assert.ok(!isAccepted('neurons', cell) && isAccepted('neurons', { ...cell, accept: ['neuron', 'neurons'] }));
+  assert.deepEqual(['4,5', '4.5 kg', '4.5'].map((typed) => readNumber(typed, { unit: 'kg' })), [4.5, 4.5, 4.5]);
 });
 
 test('teach takes less room in each chat: its entry is short, and no long description is said many times over', () => {

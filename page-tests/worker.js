@@ -145,11 +145,11 @@ test('in the Workers runtime find_photos gives each photo with its picture, or w
     assert.match(knot.text, /^"Knot\.jpg"\nCommons says it shows: “A bowline”/);
     assert.equal(picture.mimeType, 'image/jpeg');
     assert.deepEqual(Buffer.from(picture.data, 'base64'), Buffer.from(PICTURE), 'the picture, byte for byte');
-    assert.match(moved.text, /^"Moved\.jpg"[\s\S]*No picture here: Wikimedia answered 302/, 'a redirect is not followed');
+    assert.match(moved.text, /^"Moved\.jpg"[\s\S]*No picture here: Wikimedia did not send it/, 'a redirect is not followed');
     assert.match(big.text, /^"Big\.gif"[\s\S]*No picture here: it is too big/);
     const busy = await call(client, 'find_photos', { search: ['rope'] });
     assert.equal(busy.refused, true);
-    assert.match(busy.text, /Wikimedia Commons was too busy \(it answered 429\)/);
+    assert.match(busy.text, /^Wikimedia Commons was too busy\. Do something else for about half a minute/);
   } finally {
     await client.close();
   }

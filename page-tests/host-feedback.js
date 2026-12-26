@@ -25,11 +25,13 @@ const band = (frame) => now(frame).locator('.band');
 const comments = (frame) => band(frame).locator(':scope > .comment');
 const heads = (frame) => comments(frame).locator('.band-h').allTextContents();
 
-// The quicksort lesson in the stand-in host, opened on its quiz. because: what the first question says in place of its own.
-async function quiz(because) {
+// The quicksort lesson in the stand-in host, opened on its quiz. because: what the first question says in place of its own;
+// change: what else is changed in the lesson first.
+async function quiz(because, change = () => {}) {
   const host = await openHost({ updateModelContext: { text: {} } });
   const { args, result } = structuredClone(results.quicksort);
   if (because) result.structuredContent.lesson.blocks.find((b) => b.type === 'quiz').questions[0].because = because;
+  change(result.structuredContent.lesson);
   await host.bridge.sendToolInput({ arguments: args });
   await host.bridge.sendToolResult(result);
   await opened(host.frame);
@@ -62,7 +64,7 @@ test('a right answer says why it is right, straight under the options, with the 
     assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
     // The fold of why each wrong answer is wrong shows it opens: a chevron after its words, which points down once open.
     const summary = band(frame).locator('summary');
-    assert.equal(await summary.textContent(), 'Why each wrong answer is wrong');
+    assert.equal(await summary.textContent(), 'Notes on the wrong answers');
     const marker = () => summary.evaluate((s) => {
       const words = document.createRange();
       words.selectNodeContents(s);
@@ -145,7 +147,7 @@ test('right but not sure: Skip on the explain box still says why it is right', {
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
-    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} It comes back at the end.`);
+    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} This question comes back at the end.`);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -160,11 +162,44 @@ test('what is said after a reason that ends in a bracket or a quotation mark get
       await now(frame).locator('.opt').nth(question().answer).click();
       await checkAs(frame, 'Not sure');
       await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} It comes back at the end.`);
+      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} This question comes back at the end.`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
     }
+  }
+});
+
+test('after a reason that ends in code with lines of its own, what comes next starts a line, with no full stop left in front of it', { timeout: 60000 }, async () => {
+  const CODE = 'print(1)\n    print(2)';
+  const reason = `It does the same as this:\n\`\`\`\n${CODE}\n\`\`\``;
+  const { tab, frame, seen } = await quiz(reason, (lesson) => {
+    lesson.blocks.find((b) => b.type === 'practice').problems[0].wrong = [30, 21].map((answer) => ({ answer, why: reason }));
+  });
+  // The words and the code, each by itself.
+  const said = () => comments(frame).first().locator(':scope > .band-h + p').evaluate((p) => {
+    const read = (node) => (node.nodeType === Node.TEXT_NODE || node.matches('pre, .later') ? [node.textContent] : [...node.childNodes].flatMap(read));
+    return read(p).map((text) => text.trim()).filter(Boolean);
+  });
+  const later = (what) => `This ${what} comes back at the end.`;
+  try {
+    await now(frame).locator('.opt').nth(question().answer).click();
+    await checkAs(frame, 'Not sure');
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    assert.deepEqual(await said(), ['Why:', 'It does the same as this:', CODE, later('question')], 'why it is right');
+    await press(frame); // on the test path, straight to the next check
+    assert.equal(await at(frame), 'step-practice');
+    // Wrong twice: that it comes back, then, with the hint taken, that the worked solution is there.
+    await now(frame).locator('.answer').fill('30');
+    await press(frame);
+    assert.deepEqual(await said(), ['It does the same as this:', CODE, later('problem')], 'why it is wrong');
+    await now(frame).getByRole('button', { name: 'Need a hint?' }).click();
+    await now(frame).locator('.answer').fill('21');
+    await press(frame);
+    assert.deepEqual(await said(), ['It does the same as this:', CODE, 'The worked solution is there when you want it.']);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
   }
 });
 
@@ -210,6 +245,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript'
 let server, base;
 before(async () => {
   const ex = await load('python-basics');
+  for (const b of ex.lesson.blocks) if (b.type === 'code') delete b.because; // as a lesson made before there was one
   const r = ex.research;
   const html = await buildLesson({ brief: { topic: r.topic, kind: r.kind, sources: r.sources, references: [], safety: [] }, lesson: ex.lesson });
   const files = pyodide();

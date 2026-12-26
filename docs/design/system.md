@@ -64,6 +64,13 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   smaller text.
 - Inline code is `--ds-code` in body text and takes the text's own size in headings and captions. It never changes the
   height of its line.
+- A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
+  line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
+  before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
+  counts its first or last thing ("2 H₂ + O₂", "= 70 mL"), and what touches it: a full stop stands at the end of its last line.
+  It stands in its line as a word does: the 12px between the parts of a question are for its blocks (its words, a program).
+- A number and the sign of its unit are on one line, in the text and in the names of a drawing: "−40 mV", "10 %", "4.0 µM/s",
+  "5 m s⁻¹". What a number only counts, and a unit by its long name, go on the next line as any word does: "3 apples".
 - The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
   its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
   the left. The numbers, the marks and the margin rule stay at the left.
@@ -125,7 +132,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
-| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and answers leave, and never less than 190 |
+| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -376,8 +383,9 @@ Five kinds. One state set for all of them.
 - Rows: number or icon (24px column, `--ds-text-2`); name (`--ds-body`) over its summary (`--ds-cap` `--ds-text-2`,
   one line, ellipsis, whole text in the row's name); how it went: the 24px disc at the right, and its word ("Read",
   "Watched", "Correct", "Not quite", "Not sure"), or "You are here". Padding 8 × 12; hairlines between.
-- The other words: "Seen", "Skipped", "Put right" and "Explained" (in the review), "Learnt" (flashcards), "Ran it", "6 of 10
-  worked" (Try it). Done in part: "1 of 2 tried", with no mark. Not tried: neither.
+- The other words: "Seen", "Skipped", "Right in review" (its mark is ✓, as nothing is left to do) and "Explained" (in the
+  review), "Learnt" (flashcards), "Ran it", "6 of 10 worked" (Try it). Done in part: "1 of 2 tried", "1 of 6 seen" (a
+  how-to), with no mark. Not tried: neither.
 - The name has the row to itself beside the disc and wraps whole; the word goes before the summary, on the line under it.
 - States: current: the margin rule and the name at 600. Hover: `--ds-fill`. Picking a row opens that step in the card.
   Esc, the bar or the main button return, with the card where it was in the view. In the chat, which may have
@@ -406,6 +414,8 @@ Five kinds. One state set for all of them.
   both.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
+  They come mixed, the same way on every load: at most one of four or more stands where it belongs, and none of two or
+  three, so three or more take at least two moves. In the review they are mixed again, by the same rule.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
@@ -436,12 +446,17 @@ Five kinds. One state set for all of them.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first". A number box takes no first number out of a text: with more
-  than one in it, or none, it says "Type just one number", and with another unit than the one asked for "Type just the
-  number". That is no try.
+  than one in it, or none, it says "Type just one number"; with another unit than the one asked for "Type just the
+  number, in cubic metres", or "in the unit asked for" where only the question names it; and with something else beside it
+  ("at least 20") "Type just the number". That is no try. The same unit written another way, and the question's own rate
+  ("$120 an hour" for what it takes in an hour), are no other unit. A long word typed with a letter or two wrong is a miss,
+  and the comment asks whether it is the spelling or another word.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
   items marked.
+- Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
+  ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
@@ -453,13 +468,17 @@ Five kinds. One state set for all of them.
 - A name that would give the answer away is a "?" in the name's place, so nothing moves when the name comes back with the
   answer. A skip does not bring it.
 - A drawing the question reveals lights up in the one that is there. It is not drawn twice.
+- A drawing that is no step of its own has its text, what to notice in it, under it here and wherever else it shows
+  (`--ds-cap` `--ds-text-2`): with steps, stages, an answer and on the back of a card. A text that says the right answer or a name
+  that is still a "?", whole or by a part of it ("Respiration" for "Cellular respiration"), comes with the answer. Only the drawing
+  stays in view, not its text.
 - A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
 
 ### How sure
 
 - After an answer is picked, the foot's left side shows one segment group: Not sure · Think so · Sure. Think so is chosen
   already, so pick then Enter checks as "think so". The main button says Check. Under 600px the group takes a row of its
-  own above the main button.
+  own above the main button. Where the foot sticks, the answer just picked comes clear of it.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
 - Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
@@ -474,11 +493,12 @@ Five kinds. One state set for all of them.
 
 - Anatomy: a 3px margin rule down its whole height in the result's colour; head: 24px disc and the word (`--ds-body`/600
   in the result's colour): "Correct", "Not quite", "Correct, but you weren't sure", "Not quite, and you were sure"; the
-  reason (`--ds-body`, `--ds-text`), at most two sentences, ending "It comes back at the end." (`--ds-text-2`) when it does;
-  for code, the diff; one caption line with the fold ("Why each wrong answer is wrong") and the Sources, once the
+  reason (`--ds-body`, `--ds-text`), at most two sentences, ending "This question comes back at the end." (`--ds-text-2`)
+  when it does ("This problem", "This exercise");
+  for code, the diff; one caption line with the fold ("Notes on the wrong answers") and the Sources, once the
   question is settled (right, or its answer shown). An open or missed question shows no Sources line.
 - Sizes: 16px under the answers; lines 4 apart; text on the card's text edge. Two comments: 12 apart.
-- "It comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
+- "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
   or on a right answer that was not sure, once that is settled.
 - "The answer", after a second miss of options or a guess, or Show answer, is a comment of its own under the first: a ✓ disc and the word in
   `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
@@ -486,6 +506,13 @@ Five kinds. One state set for all of them.
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
+- A review card's first line says what happened last time, on every round (its words: The review card); gone over once more,
+  it is what they did in the review, and the case is no longer called new. A step with one question is named without a number.
+- A share typed in its other form is right, and the line under "Correct" says how it was read: "0.442 is 44.2 %." Not where
+  the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones. "44" is 0.44 only where a chance,
+  a share or the like is what the problem asks for, not a ratio or a number of days.
+- The answer is said alone, never with "±", which reads as a margin of error. After a near miss, what counts goes with it:
+  "Anything from 43.5 to 44.9 counts."
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
   place ("Number 2 is “fulcrum”. It is filled in now.") starts the next try, so there the first goes. In a drawing's names that row
   has a bulb, not a ✓, and the count ("2 of 3 right") leaves it out.
@@ -509,6 +536,9 @@ Five kinds. One state set for all of them.
 - Rows: at least 44 tall, `--ds-body`, a 16px arrow at the end, hairlines between, reaching 12px into the margins.
 - Behaviour: a tap sends that question, with the step and the answer, as the student's message. Pressing Ask again or
   Esc closes the list; it never sends.
+- A press beside the open list only closes it, as what is under the finger moves up: it picks no answer, skips nothing and goes
+  to no other step. The buttons that go through the lesson do what they say at that press, and the list closes too: the main
+  button, the Next line, and "Previous" or "Back" on a card that turns.
 - For the keyboard the list comes right after the button, though it stands further down: Tab on the button goes to the
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
@@ -520,16 +550,24 @@ Five kinds. One state set for all of them.
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
+- That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
+  with "Copy", for as long as it is the last message sent.
+- The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave
+  (with what it says in short, as that Claude can't open it), the other pages. As many as fit; the last line says how many
+  did not.
 - After a miss the questions do not repeat the Hint button ("Why is my answer wrong?", "Can you show me a similar
   example?", "Which idea do I need here?").
 - Must not: show a text box, push the question down, carry a ↵, or look like an answer (no rings).
 
 ### The Next line
 
-- One caption line: "Next" (`--ds-text-2`), the step's number and name (`--ds-text`/600), a 16px arrow. The line is a link
+- One caption line: "Next" (`--ds-text-2`), the step's number and name (`--ds-text`/600), a 16px arrow. While the main
+  button leads through parts of the step itself (a how-to, a run, a picture in stages), it is "Skip to" in place of "Next",
+  so that one card has no two buttons of that name. The line is a link
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
+- To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not
   while a question is open or missed (a later name can give the answer away).
 - Must not: be boxed or dashed.
@@ -596,15 +634,23 @@ Five kinds. One state set for all of them.
   Gutter: numbers in `--ds-code` `--ds-text-2`, right-aligned, 1px `--ds-hair` rule; a line with a note: `--ds-help`/600,
   dotted underline; the line a note is open on: the margin rule, its number in `--ds-text`/600. Lines too long scroll
   sideways, never wrap; the fade at the edge is 12px, so the end of a shorter line is still read. The block is as tall as
-  its lines and the bar that scrolls them, so it never scrolls up or down.
+  its lines and the bar that scrolls them, so it never scrolls up or down, but by the steps that go through it (below).
 - On touch all of the block has the size of a box to type in (`--ds-typed`), code to read too, so it does not change from
   tab to tab, or when a guess opens the code to change.
 - On a phone the block runs to the card's edges, and its numbers sit on the text edge, with no rule between them and the
   code, so 33 characters fit at 390px. A character is 0.6 of the size wide in every phone's font (`font-size-adjust`): the
   iPhone's own is a little wider. A number of two digits hangs into the margin.
-- A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
+- A program to read by itself (the worked solution, the one a question asks about) is the same block with no numbers, in
   `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
-  program should print stands in such a block, and wraps.
+  program should print stands in such a block, and wraps. It has numbers, to look at only, where what is said of it goes by
+  them: a question that names a line by its number, or whose reasons, hint or solution do, and the review of a guess. On a
+  phone one with numbers runs to the card's edges, as the code to run does.
+- Beside steps that go through it, it has its numbers too, and the lines of the step in play have the margin rule and their
+  numbers and words in `--ds-text`/600; the others are `--ds-text-2`. It is ten and a half lines tall at most, or twenty and a
+  half beside the list at 1050px+: a longer one scrolls in its box to the lines of the step, and where those
+  are too far apart for it, a small line under the box names the ones further down. It stands and stays where a drawing would.
+- Code with lines of its own in a question is such a block under the question's words. In an option, or in what is said of an
+  answer, it is `--ds-code` with its lines and no box, and a long line folds: a row that is pressed can't be scrolled.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
   the start, since the notes help with the guess. A second press closes the note.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about
@@ -612,13 +658,19 @@ Five kinds. One state set for all of them.
 - Output: a comment with a `--ds-text-2` rule and the label "Output". An error turns that rule `--ds-wrong`, and what went
   wrong goes on from it under the same rule: Python's word, what it means, and "Ask about this line". It comes into view
   when the code is run, with the main button. So does "Python didn't load." after a run or a check that waited for it.
-- The guess field: 44 tall, `--ds-code`.
+- The guess field: 44 tall, `--ds-code`, and taller with each line. In it, as in any box of several lines, Enter makes a new
+  line and Ctrl or Cmd with Enter presses the main button, which has no ↵ while the box has the keyboard. "Need a hint?" is
+  compact and under the box until the guess is sent; Skip stays at the foot.
 - Diff (in the comment): labels "You" and "Python" in `--ds-cap`/600 `--ds-text-2`; values in `--ds-code`; the differing
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
-  that line, however alike the lines are.
+  that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
+  difference; between two values of one printed line it is a difference.
+- After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
+  notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
-  change or write. Once a guess is checked, or the code was run, the second button at the foot runs it as it is now: "Edit
-  and run" after a guess, else "Run again". Code to change or write has a compact "Run" under it, to try it before Check.
+  change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that
+  button is "Edit and run": it puts the cursor in the code, at its end, and is "Run" from then on. Once changed code has run,
+  the guess and its verdict are folded under "Your guess, for the code as it was"; Reset code brings them back. Code to change or write has a compact "Run" under it, to try it before Check.
   "Reset code" is compact and under the code too, once it is changed, with how to leave the box by keyboard beside it once
   the box has had the focus.
 - Must not: be a dark box in a light look; use a size other than `--ds-code`; offer three actions at the foot.
@@ -628,9 +680,15 @@ Five kinds. One state set for all of them.
 - No box. A 1px `--ds-hair` rule above, under the header row and between rows, reaching 12px into the margins, so the
   first column's words are on the text edge; header `--ds-cap`/600 `--ds-text-2`; cells `--ds-body`, padding 8 × 12; the
   first column `--ds-strong`.
-- A column is at least a fifth of the measure wide, so a few words do not take a line each.
-- Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), and its far edge fades
-  while more is out of sight. One that fits has no ground anywhere.
+- A column is at least a fifth of the measure wide, so a few words do not take a line each. One with at most 12 characters in
+  each cell ("Up", "Down") is as narrow as its words, and the others have the room.
+- Under 600px a table with three columns or more after the names has 8px sides, and its columns may be 2/13 of the measure,
+  the names' too, while it fits so.
+- Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), its far edge fades
+  while more is out of sight, and a caption line over it says so: "Scroll the table sideways to see the rest." One that fits
+  has no ground anywhere, and no line.
+- "P(sick | positive)" in a cell is on one line where the table fits so, under 600px with 8px sides, and where it scrolls
+  anyway. Else the bracket breaks, and the table fits.
 - Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling. The first column's
   words stay on the text edge.
 - The figures of two clips compared: columns as narrow as their words, with 8px sides, so all five fit a phone.
@@ -693,7 +751,9 @@ A question beside a flat page, as a textbook prints it. The press that takes the
 grows out of it. `src/scene/` works the picture out and knows no page; `src/page/scene.js` puts it on one.
 
 - **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
-  answers, the comment.
+  answers, the comment. The caption stays at every step, so it says only what no step changes. Where the names are a list under
+  the picture, the list and the caption go under the comment and the words of the step from the answer on: on a phone there is no
+  room for all of it, and how it went and what the step did are what is new.
 - **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
   answers have numbers for that reason. No name, no switch, and nothing about what is drawn simpler than it is. The
   question has room for the names from the start, so that nothing moves the picture when they come.
@@ -711,11 +771,15 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
   "Skip": it goes the same way and counts as skipped.
 - **In view:** at each press the picture comes into view with the words of its step and the buttons. Where they don't all fit the
-  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words.
+  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words. On a phone 844px
+  high and in a window of 1280 by 800 they do: the question with all its answers, in the review too, and the picture with the verdict
+  and its reason.
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
-  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A name stands on
+  the side of its part, and of two parts beside each other the left one has its name on the left: its line runs over another part
+  that has a name only where there is no other way, or where lines would cross. A part that
   only the page or only the 3D shows has its name on that side alone. A name's line ends in a dot on its part. At something
   under 13px a dot would hide it: there the line ends at the edge, and other lines go round it.
 - **Near a part.** As soon as the thing stands in 3D, before the proof too, a press on a part goes near it, from the
@@ -763,7 +827,8 @@ properties of its own, and no rule outside `.scene` uses them:
 
 | Size | Value |
 |---|---|
-| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 190px, so that the question, the picture and three answers fit over the foot. It is known from the width and the window, before anything is drawn |
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 204px, or 190px on a phone, so that the question, the picture and all its answers fit over the foot, in the review with the line over its heading too. It is known from the width and the window, before anything is drawn |
+| Words on a part, as on a sign | in the middle of it, as large as fits, 9 to 20px |
 | Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |
@@ -805,8 +870,18 @@ stands higher in the picture than the level it has.
   size. Else all go to that side: under the bars of a chart they are its axis, and in a bar one would read as its value. Not on solid ink, nor in a shape that holds others, where it could seem to name one of them.
 - A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
-  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
-  where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+  be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, with a 4px dot, or
+  at its edge, with none, where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+- The name of what stands in a shape is in there too, by its own, where there is room: outside it takes a line through it.
+- The name of a line, an axis or an arrow is right by it, 8 to 16px off, with nothing between: no pointer, and no dot,
+  which would read as a point of the line. Asked above, below, left or right it stands at the end that is farthest that
+  way: "Price" over the tip of its axis, "$4" where its dashed line meets the axis, "Supply" at the end of its curve. An
+  arrow between two boxes has its words beside its middle.
+- In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
+  the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
+  enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
+  and fades at the edge, as a table does, and the parts in play come into sight. Of a few boxes in a row, the names may
+  stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.
@@ -815,7 +890,8 @@ stands higher in the picture than the level it has.
   and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
-- Must not: shrink the words with the drawing, or say in its name what the question asks.
+- Must not: shrink the words with the drawing, but for the names of boxes and arrows above, or say in its name what the
+  question asks.
 
 ### Cycles, photos and flashcards
 
@@ -836,8 +912,13 @@ stands higher in the picture than the level it has.
   `--ds-stage` tall. On a phone it
   is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
+- The drawing, or the program that the steps go through, stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
+  words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
+  away. Beside the list, at 1050px+, it stays with its text where there is that room. On a phone in the chat it goes with the step in
+  play, right over it, as the model does. Stages have it the same way.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
-  fit. A step pressed in the list stays where it is. One gone over again after Try it has its picture in view beside it.
+  fit, and the drawing where that fits too. A step pressed in the list stays where it is, but on a phone, where it comes under its
+  drawing or its model. One gone over again after Try it has its picture in view beside it.
 - On a phone in the chat, where no foot sticks, the buttons of a list with pictures go with the step in play: under all it
   says and shows, on its words' edge, with no hairline over them. A list with none, and Try it, keep them at the foot.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
@@ -884,31 +965,32 @@ stands higher in the picture than the level it has.
 
 ### The review card
 
-- Eyebrow "↻ Review 1 of 2"; the original step's numbered heading; one caption line: You said "about the same". Try it on
-  a new case.; then the question as on any question step. In the rail, all review cards are one "Review" row with a
-  count.
-- The caption line's other words: "You guessed this one right. Try it on a new case.", "You skipped this. Try it on a new
-  case."; with no new case, "Try it again.", "Now show you know it.", "Try it now."
+- Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
+  true of, "The same idea, another case"; one caption sentence on last time and one on what to do now; then the
+  question as on any question step. In the rail, all review cards are one "Review" row with a count.
+- Over that heading's new case the caption says where last time was: In "The lamp goes off" (question 2) you said "about the
+  same". Try it on a new case. Or: In "The lamp goes off" you got it right, but weren't sure. Or: You skipped "The lamp goes off".
+- Under the step's own name it needs no other: You said "about the same". Try it again. "You got this one right, but weren't
+  sure. Now show you know it." "You skipped this. Try it now." So also when gone over once more.
 - Must not: show the earlier answer in a code chip, or add a row per review card.
 
 ### The recap
 
-- Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal as a question (`--ds-text-2`); a
+- Order: heading "Recap"; "Explain it in your own words" (`--ds-body`/600) with the goal and a question (`--ds-text-2`); a
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
-  marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not tried yet": ruled rows (number, name, what you
+  marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not done yet": ruled rows (number, name, what you
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
   "Answer the 1 you left", or "Practise more").
 - 16px between the parts. From 600px the two folds share a line.
-- The goal is asked back in its own words: "Explain why ice floats." is "How would you explain why ice floats?". One that
-  does not start with a verb the page knows is said as it is, with "Can you do it now?" after it. A practice set asks "How
-  would you solve a problem like these?".
+- The goal is said as the lesson has it, with a question that fits any: "Your goal: Explain why ice floats. How would you
+  teach it to a friend?". A practice set asks "How would you solve a problem like these?".
 - Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
   becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
   read.
-- The tally counts every question once: a skipped one is ? 1 skipped, one the review put right or explained says so, and
-  the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
+- The tally counts every question once: a skipped one is ? 1 skipped, one missed or skipped at first and then right in the
+  review is "3 answered right in the review", one explained there says so, and the rest are ○ 2 not tried; then Try it's last count against its target (8/10).
 - A row under "Go over these" gives another go at that step, afresh. Its line says what the student did there (You said
-  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not tried
+  “28”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.

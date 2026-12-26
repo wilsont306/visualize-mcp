@@ -445,7 +445,7 @@ test('at 390px the head has a track of marks in place of the rail, and Contents 
     await steady(frame);
     const bar = await outline(frame);
     assert.deepEqual([bar.mode, bar.box, bar.bar], [null, null, true], 'the track of marks, and nothing down the side');
-    assert.equal(bar.next, `Next 3 ${lesson.blocks[2].title}`);
+    assert.equal(bar.next, `Skip to 3 ${lesson.blocks[2].title}`);
 
     await frame.locator('#segs').click();
     await steady(frame);

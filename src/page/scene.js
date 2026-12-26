@@ -124,8 +124,9 @@ const measuring = ({ family, text }) => (words) => {
   const lines = broken(words);
   return { wide: Math.max(...lines.map((t) => reading.measureText(t).width)) * text + 8, lines: lines.length };
 };
-/** How tall a picture may be, by the page's own rule: a low window needs room for the answers too. */
+/** How tall a picture may be, by the page's own rule: a low window needs room for the answers too, and for four more than for three. */
 const tallest = (node) => parseFloat(getComputedStyle(node).maxHeight);
+const asks = (node, { guess }) => node.style.setProperty('--answers', guess.options.length);
 
 const laid = new WeakMap(); // of each model, for the last sizes, what places its names there: { key, work, places }
 const SIZES = 2;
@@ -182,16 +183,17 @@ export async function buildAhead(pictures, { style, card }) {
     await document.fonts.ready;
     const probe = wanted() && card()?.appendChild(el('div', 'scene'));
     if (!probe) return;
-    const [W, high] = [probe.clientWidth, tallest(probe)];
+    const W = probe.clientWidth;
+    const highs = built.map((m) => (asks(probe, m.scene), tallest(probe)));
     probe.remove();
     const look = style();
-    const mine = [W, high, look.text, look.family].join();
+    const mine = [W, ...highs, look.text, look.family].join();
     if (!W || mine === size) return;
     size = mine;
-    for (const m of built) {
+    for (const [i, m] of built.entries()) {
       const names = function* () {
         yield* measured(m);
-        return yield* laying(m, frame(m, W, measuring(look), look.text, high));
+        return yield* laying(m, frame(m, W, measuring(look), look.text, highs[i]));
       };
       await inPieces(names, () => wanted() && size === mine, first).catch(() => {});
     }
@@ -243,9 +245,10 @@ function between(a, b, t) {
 /**
  * given: the picture, as the lesson has it. style(): how the page looks now: { dark, text: how much larger than usual its
  * text is, family: its font, loaded: whether that font is there }. onNear(part): the student has gone near a part, or, with
- * null, back. onFault(error): it can't be drawn, and from then on it does nothing.
+ * null, back. onSize(small): it has a size, small where only letters have room on it and the names are a list. onFault(error): it can't
+ * be drawn, and from then on it does nothing. again: it is asked again in the review, where more stands over it.
  */
-export function scenePicture(given, { style, onNear = () => {}, onFault = () => {} }) {
+export function scenePicture(given, { style, again = false, onNear = () => {}, onSize = () => {}, onFault = () => {} }) {
   const m = modelOf(given);
   let fine = null; // the same with more points on its curves, for the drawings from near
   const ground = svg('svg', { class: 'scene-ground' });
@@ -271,7 +274,8 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
   made++;
   for (const pick of sides.querySelectorAll('input')) pick.name = `scene-side-${made}`;
   for (const drawn of [world, veil, marks]) drawn.setAttribute('aria-hidden', 'true');
-  const node = el('div', 'scene', world, veil, marks, back, slip, names, sides);
+  const node = el('div', again ? 'scene asked-again' : 'scene', world, veil, marks, back, slip, names, sides);
+  asks(node, given);
   const list = el('div', 'scene-list'); // for under a small picture: the names it has no room for, each with its letter
   back.hidden = slip.hidden = true;
 
@@ -491,6 +495,7 @@ export function scenePicture(given, { style, onNear = () => {}, onFault = () => 
     for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
     Object.assign(node.style, { height: `${l.H}px`, fontWeight: TYPE.weight, fontSize: `${TYPE.size * now.text}px`, lineHeight: `${TYPE.row * now.text}px` });
     node.classList.toggle('small', l.small);
+    onSize(l.small);
     for (const drawing of [ground, prints.solid, prints.page, arrows, marks]) for (const [key, value] of Object.entries(box())) drawing.setAttribute(key, value);
     lay(ground, l.v, SQUARE);
     for (const old of [prints.solid, prints.page, arrows]) old.replaceChildren(); // they stood at the old size

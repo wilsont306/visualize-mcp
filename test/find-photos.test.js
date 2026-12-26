@@ -9,9 +9,11 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { LIMITS } from '../src/lesson/check.js';
 import { hostedStore } from '../src/store.js';
+import { PHOTO_RULE } from '../src/research/brief.js';
 import { COMMONS, filePath, findPhotos } from '../src/media/commons.js';
 
 const BALI = JSON.parse(await readFile(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
+const LEAF = JSON.parse(await readFile(new URL('../docs/examples/photosynthesis-notes.json', import.meta.url), 'utf8'));
 const BUSY = { code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy. Please try again later.' };
 
 // A picture's bytes: n of them, different for each seed.
@@ -107,16 +109,17 @@ function wikimedia({ files = {}, searches = {}, renamed = {}, error = null, stat
 }
 
 // A client of a server that reaches Wikimedia through the stand-in given.
-async function connect(stub) {
+async function connect(stub, log = []) {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>', fetch: stub.fetch })()).connect(a);
+  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>', fetch: stub.fetch, log: (message) => log.push(message) })()).connect(a);
   const client = new Client({ name: 'learn-find-photos-test', version: '0.0.0' });
   await client.connect(b);
   return client;
 }
-// What find_photos answers: its parts, all its words, and each photo as { text, picture }, in order.
-async function look(stub, args) {
-  const client = await connect(stub);
+// What find_photos answers: its parts, all its words, and each photo as { text, picture }, in order. log gets what the server
+// writes for the one who runs it.
+async function look(stub, args, log) {
+  const client = await connect(stub, log);
   try {
     const r = await client.callTool({ name: 'find_photos', arguments: args });
     const photos = [];
@@ -171,6 +174,9 @@ test('find_photos is listed: it only reads, reaches outside, has no page of its 
     assert.deepEqual([search.items.maxLength, files.items.maxLength], [LIMITS.short, LIMITS.file]);
     assert.match(tool.description, /what the photo should show, and nothing about the student/);
     assert.match(tool.description, /in place of web searches for pictures/);
+    // Three at once make Wikimedia too busy for the second and the third.
+    assert.match(tool.description, /Give "search", one at a time, or "files"/);
+    assert.match(search.description, /One search at a time/);
   } finally {
     await client.close();
   }
@@ -331,31 +337,46 @@ test('all the pictures together stay within what a chat takes: the biggest are l
   assert.deepEqual(alone.photos[0].picture.bytes, Buffer.from(bytes(60_000, 4)));
 });
 
-test('a search that finds nothing says so, one that fails says why, and neither hides what the others found', async () => {
+// What a busy Commons needs: a pause, and then not three searches at once. Names are all asked for in one go. It can stay
+// busy for longer than a student waits.
+const WAIT = /Do something else for about half a minute, then /;
+const LEAVE = / If it is too busy again, go on without photos\.$/;
+const CODES = /it answered|\b429\b|\b503\b|cirrus/;
+
+test('a search that finds nothing says so, one that was too busy says that, and neither hides what the others found', async () => {
   const stub = wikimedia({ searches: { 'bowline knot': [{ name: 'As de guia 5.jpg' }] }, busy: ['rope loop'] });
   const r = await look(stub, { search: ['rope loop', 'zzxqy', 'bowline knot'] });
   assert.equal(r.refused, false, r.text);
   assert.deepEqual(r.photos.map((p) => p.text.match(/"([^"]+)"/)[1]), ['As de guia 5.jpg']);
-  assert.match(r.last, /no picture for "zzxqy"/);
-  assert.match(r.last, /search for "rope loop" .*failed \(it answered cirrussearch-too-busy-error\)/);
+  // Each with what to do about it, and nothing about another's.
+  const [nothing, tooBusy, use, ...more] = r.last.split('\n');
+  assert.equal(nothing, 'Wikimedia Commons has no picture for "zzxqy": try other words (fewer find more), or leave the photo out.');
+  assert.equal(tooBusy, 'Wikimedia Commons was too busy to search for "rope loop". Do something else for about half a minute, then try the same search again. If it is too busy again, go on without photos.');
+  assert.match(use, /^Use the exact name in "file"/);
+  assert.deepEqual(more, []);
   const none = await look(stub, { search: ['zzxqy'] });
   assert.equal(none.refused, false);
   assert.equal(none.content.length, 1);
-  assert.match(none.last, /no picture for "zzxqy"/);
-  assert.match(none.last, /other words/);
-  assert.match((await look(stub, { files: ['Not there.jpg'] })).last, /^There is no file "Not there\.jpg" on Wikimedia Commons\.\nSearch with a few words instead/);
-  assert.doesNotMatch(none.last, /[Ll]ook at each picture/, 'there is none to look at');
+  assert.equal(none.last, nothing);
+  assert.match((await look(stub, { files: ['Not there.jpg'] })).last, /^There is no file "Not there\.jpg" on Wikimedia Commons: search with a few words instead, or leave the photo out\.$/);
 });
 
-test('when Commons cannot be reached, or answers 200 with an error, find_photos says so with the code', async () => {
+test('when Commons is too busy, or cannot be reached, find_photos says what to do about that, and its code goes to the log', async () => {
   for (const [stub, code] of [[wikimedia({ status: 429 }), '429'], [wikimedia({ error: BUSY }), 'cirrussearch-too-busy-error']]) {
-    for (const args of [{ search: ['bowline knot', 'rope'] }, { files: ['As de guia 5.jpg'] }]) {
-      const r = await look(stub, args);
+    for (const [args, then] of [[{ search: ['bowline knot', 'rope'] }, 'search again, for one thing at a time'], [{ search: ['rope'] }, 'try the same search again'], [{ files: ['As de guia 5.jpg'] }, 'ask for the same names again']]) {
+      const log = [];
+      const r = await look(stub, args, log);
       assert.equal(r.refused, true);
-      assert.match(r.last, new RegExp(`Wikimedia Commons was too busy \\(it answered ${code}\\)`));
+      assert.equal(r.last, `Wikimedia Commons was too busy. Do something else for about half a minute, then ${then}. If it is too busy again, go on without photos.`);
+      assert.match(r.last, LEAVE);
+      assert.match(log.join('\n'), new RegExp(`Wikimedia Commons: it answered ${code}`));
+      assert.doesNotMatch(r.last, /[Tt]ry once more/, 'at once, it is as busy');
       assert.doesNotMatch(r.last, /no file|no picture for/);
     }
   }
+  const away = await look({ fetch: async () => { throw new TypeError('fetch failed'); } }, { search: ['rope'] });
+  assert.equal(away.last, 'Wikimedia Commons could not be reached. Try once more, or go on without photos.');
+  assert.doesNotMatch(away.last, WAIT);
   // "Too many requests" asks for a pause, so the other searches are not sent.
   const pressed = wikimedia({ status: 429 });
   await look(pressed, { search: ['bowline knot', 'rope', 'loop'] });
@@ -440,14 +461,15 @@ test('text made to be slow to read holds nothing up, in one photo or in a lesson
 test('an API error in a 200 answer refuses no lesson: a named photo is shown unchecked, and a search says it failed', async () => {
   const named = await teach(wikimedia({ error: BUSY }), { goal: { file: 'Balisong closed.jpg' } });
   assert.equal(named.refused, false, named.text);
-  assert.match(named.text, /Wikimedia Commons was too busy \(it answered cirrussearch-too-busy-error\), so the named photos are shown unchecked/);
+  assert.match(named.text, /Wikimedia Commons was too busy, so the named photos are shown unchecked/);
+  assert.doesNotMatch(named.text, CODES);
   assert.equal(named.media.lesson.unchecked, true);
   assert.equal(named.media.lesson.src, filePath('Balisong closed.jpg'));
   assert.match(named.media.lesson.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, 'credited to Commons with a link');
 
   const searched = await teach(wikimedia({ error: BUSY }), { step: { search: 'balisong opening' } });
   assert.equal(searched.refused, false, searched.text);
-  assert.match(searched.text, /step 1's photo: the search on Wikimedia Commons failed \(it answered cirrussearch-too-busy-error\)/);
+  assert.match(searched.text, /step 1's photo: the search on Wikimedia Commons failed, so it is left out/);
   assert.doesNotMatch(searched.text, /has no picture for/);
   assert.deepEqual(searched.media, {});
 });
@@ -505,7 +527,7 @@ test('teach says what Commons says each photo shows, beside where it is used, af
   const bare = await teach(wikimedia({ files: { 'Balisong closed.jpg': {} } }), { goal: { file: 'Balisong closed.jpg' } });
   assert.match(bare.text, /^.*The lesson's photo.*says nothing.*$/m);
   const down = await teach(wikimedia({ status: 503 }), { goal: { file: 'Balisong closed.jpg' } });
-  assert.match(down.text, /was too busy \(it answered 503\)/);
+  assert.match(down.text, /Wikimedia Commons was too busy, so /);
   assert.doesNotMatch(down.text, /Commons says/);
   assert.doesNotMatch((await teach(wikimedia())).text, /Commons says/, 'nor has a lesson with no photos');
 });
@@ -545,25 +567,34 @@ test('the plan, teach and the photo’s own fields say to use a photo that was s
       assert.match(line[0], /call find_photos/);
       assert.match(line[0], /in place of web searches for pictures/);
       assert.match(line[0], /goal/);
-      assert.match(line[0], /abstract topic needs none/);
+      assert.ok(line[0].endsWith(` ${PHOTO_RULE}`), 'which lessons want one');
     }
     const tool = (await client.listTools()).tools.find((t) => t.name === 'teach');
     const lesson = tool.inputSchema.properties.lesson.properties;
     const step = lesson.blocks.items.oneOf.find((b) => b.properties.type.const === 'steps').properties.items.items.properties;
     const image = (i) => [i.description, ...Object.values(i.properties).map((p) => p.description)].join('\n');
     const teach = tool.description.split('\n').find((l) => l.startsWith('Photos'));
+    // What each field takes stands at the field, for a chat that cuts the description short too, and there alone.
     for (const [where, words] of [['teach', teach], ['the goal’s image', image(lesson.image)], ['a step’s image', image(step.image)]]) {
       assert.match(words, /find_photos/, `${where}: where to see them`);
       assert.match(words, /could be mixed up/, `${where}: the caption names the parts`);
+    }
+    for (const [where, words] of [['the goal’s image', image(lesson.image)], ['a step’s image', image(step.image)]]) {
       assert.match(words, /really in the picture/, where);
       assert.match(words, /exact picture does not matter/, where);
     }
-    for (const [where, words] of [['teach', teach], ['a step’s image', image(step.image)]]) {
-      assert.match(words, /what the step says at that moment, from the student's side/, where);
-      assert.match(words, /still.*GIF|GIF.*still/, where);
-      assert.match(words, /unless the motion is the point/, where);
-    }
+    assert.match(step.image.description, /what the step says at that moment, from the student's side.*still.*unless the motion is the point.*GIF/);
+    for (const rule of [/really in the picture/, /exact picture does not matter/, /at that moment/, /GIF/]) assert.doesNotMatch(teach, rule);
+    const note = tool.inputSchema.properties.lesson.properties.blocks.items.oneOf.find((b) => b.properties.type.const === 'note').properties.image;
+    assert.deepEqual(Object.keys(note.properties), Object.keys(step.image.properties), 'a note takes the same');
+    assert.deepEqual(note.required, step.image.required);
     assert.match(teach, /"the taped tip is the tail"/);
+    // Which lessons want one is said in the same words everywhere.
+    assert.match(PHOTO_RULE, /thing one can see deserves a photo; an abstract topic needs none/);
+    assert.ok(teach.includes(PHOTO_RULE));
+    const { research } = (await client.callTool({ name: 'save_research', arguments: LEAF.research })).structuredContent;
+    const taught = await client.callTool({ name: 'teach', arguments: { research, lesson: LEAF.lesson } });
+    assert.ok(taught.content[0].text.split('\n').includes(`No photos. ${PHOTO_RULE}`), taught.content[0].text);
   } finally {
     await client.close();
   }

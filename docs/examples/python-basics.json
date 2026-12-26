@@ -339,6 +339,7 @@
         "task": "predict",
         "prompt": "What does this print? Type the output exactly as you think Python shows it.",
         "code": "fruits = ['fig', 'kiwi', 'lime']\nfruits.append('pear')\nprint(len(fruits), fruits[-1])",
+        "because": "`append` puts `pear` on the end, so the list has 4 items. `fruits[-1]` is the last of them, and that is `pear` now.",
         "sources": [
           1,
           3
@@ -526,6 +527,7 @@
         "task": "predict",
         "prompt": "`backup` is made with a slice. What does the last line print?",
         "code": "scores = [70, 85]\nbackup = scores[:]\nscores.append(90)\nprint(backup, scores)",
+        "because": "The slice makes a second list, with 70 and 85 in it. `append` then puts 90 in `scores` only. So `backup` still has two items, and `scores` has three.",
         "sources": [
           1
         ],

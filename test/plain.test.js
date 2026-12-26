@@ -69,10 +69,17 @@ test('a word of the course that has been given its idea is not named: said, expl
     'Here comes hydroxide. It is the orange ball.',
     'The word “hydroxide” is the name of the orange ball.',
   ];
+  given.push(
+    // A sum says what a number is.
+    'Multiply the balls by the hands to get the hydroxide, OH.',
+    'Take away what is left, and you get the hydroxide.',
+    'The balls times the hands gives you the hydroxide number.',
+  );
   // The last note is long enough for the lesson to be read as English, whatever stands before it.
   const LATER = 'Hydroxide wins, and that is the end of it: the hydroxide is in the place of the bromine.';
   for (const text of given) assert.deepEqual(whys(notes(`${text} Then hydroxide pushes.`, LATER), research), [], text);
   assert.equal(whys(notes('Hydroxide pushes.', LATER), research).length, 1, 'read as English');
+  for (const text of ['Press hard to get the hydroxide.', 'Multiply the hydroxide by the hands.', 'Add the balls to get the hydroxide that comes from the left.']) assert.equal(whys(notes(text, LATER), research).length, 1, `not said: ${text}`);
   const lesson = notes('Hydroxide pushes. Hydroxide wins.');
   assert.equal(whys(lesson, research).length, 1);
   const drawn = copy(lesson);
@@ -129,7 +136,7 @@ test('a noun for a deed is named with a verb to say it with; the same noun for a
 });
 
 test('an everyday word is known in its forms, and a word some course teaches is not one', () => {
-  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve']) assert.ok(everyday(w), w);
+  for (const w of ['umbrella', 'grandmother', 'halfway', 'moved', 'stopped', 'happier', 'unlocked', 'fingertips', 'knives', 'carries', 'goes', 'heaviest', 'slippery', 'wobbly', 'seafront', 'neighbours', 'pliers', 'merged', 'pancreas', 'peg', 'faucet', 'valve', 'battery', 'batteries', 'calculators', 'receipt', 'escalator', 'trophies']) assert.ok(everyday(w), w);
   for (const w of ['atom', 'cell', 'molecule', 'electron', 'pivot', 'index', 'mutable', 'variable', 'function', 'vesicle', 'membrane', 'integral', 'photosynthesis', 'enzyme', 'recursion', 'commutator', 'velocity', 'catalyst', 'subjunctive', 'ion']) assert.ok(!everyday(w), w);
   for (const w of EVERYDAY) assert.match(w, /^[a-z]+$/, 'the list is words, in lower case');
 });
@@ -151,7 +158,7 @@ test('every text that teaches is read, and named by the field it is in', () => {
       { type: 'rig', id: 'g', parts: [{ id: 'p', shape: 'box', size: [1, 1, 1] }], keyframes: [{ t: 0, caption: LONG_ONE }, { t: 1 }] },
       { type: 'quiz', id: 'h', questions: [{ kind: 'choice', q: 'Q?', options: ['A', 'B'], answer: 0, why: [null, LONG_ONE], because: LONG_ONE, hint: LONG_ONE, again: { q: 'R?', options: ['A', 'B'], answer: 1, why: [LONG_ONE, null], because: LONG_ONE } }], sources: [1] },
       { type: 'practice', id: 'i', problems: [{ kind: 'number', q: 'Q?', answer: 1, hint: LONG_ONE, solution: ['Fine.', LONG_ONE], wrong: [{ answer: 2, why: LONG_ONE }] }], sources: [1] },
-      { type: 'code', id: 'j', language: 'python', task: 'modify', prompt: 'P', code: 'x', solution: 'y', hint: LONG_ONE, notes: [{ line: 1, text: LONG_ONE }], also: [{ language: 'C', code: 'x', differs: [{ line: 1, text: LONG_ONE }] }], sources: [1] },
+      { type: 'code', id: 'j', language: 'python', task: 'modify', prompt: 'P', code: 'x', solution: 'y', hint: LONG_ONE, because: LONG_ONE, notes: [{ line: 1, text: LONG_ONE }], also: [{ language: 'C', code: 'x', differs: [{ line: 1, text: LONG_ONE }] }], sources: [1] },
       { type: 'footage', id: 'k', track: 'hands', references: ['r'], checkpoints: [{ name: 'N', what: LONG_ONE }] },
     ],
   };
@@ -161,7 +168,7 @@ test('every text that teaches is read, and named by the field it is in', () => {
     'blocks[3].stages[0].text', 'blocks[4].rows[0].cells[1]', 'blocks[5].cards[0].back', 'blocks[6].keyframes[0].caption',
     ...['hint', 'why[1]', 'because', 'again.why[0]', 'again.because'].map((f) => `blocks[7].questions[0].${f}`),
     ...['hint', 'solution[1]', 'wrong[0].why'].map((f) => `blocks[8].problems[0].${f}`),
-    'blocks[9].hint', 'blocks[9].notes[0].text', 'blocks[9].also[0].differs[0].text', 'blocks[10].checkpoints[0].what',
+    'blocks[9].hint', 'blocks[9].because', 'blocks[9].notes[0].text', 'blocks[9].also[0].differs[0].text', 'blocks[10].checkpoints[0].what',
   ].sort());
 });
 
@@ -193,6 +200,17 @@ test('in another language only the length counts, and none where words are not s
   ]) assert.deepEqual(whys(lesson(text, text)), [], text);
 });
 
+test('a sentence that starts with a sign, a small letter that names something, or the letter of an item is one of its own', () => {
+  const stones = (n) => Array(n).fill('stone').join(' ');
+  for (const start of ['−50 mV is', '+30 mV is', '-50 mV is', '50 mV is', 'Na⁺ is', 'p̂ = 1 is', 'x̄ is', 'μ is', 'x₁ is', 'x, the first,', '√49 is', '$5 is', 'mRNA is', 'pH 7 is', '(b) the', 'b) the', '(ii) the', '`x` is']) {
+    const first = `Here the first ${stones(14)}.`;
+    assert.deepEqual(whys(notes(`${first} ${start} ${stones(13)}.`)), [], start);
+    assert.equal(whys(notes(`${first} ${start} ${stones(LONG)}.`)).length, 1, `${start}: a long one is still named`);
+  }
+  // After an abbreviation it goes on.
+  for (const on of ['e.g. a stone', 'vs. the stone', 'etc. and so', 'approx. in one', 'e.g. x is one', '(i.e. μ is one)', 'as in Fig. (a) shows', 'as Fig. 3 shows', 'by Dr. Stone', 'as No. 5 is']) assert.equal(whys(notes(`Here the first ${stones(12)} ${on} ${stones(12)}.`)).length, 1, on);
+});
+
 test('a sentence ends where its own language ends it, with a space after it or none', () => {
   for (const [name, text] of [
     ['Hindi', 'पौधे अपना खाना खुद बनाते हैं। वे जड़ों से पानी लेते हैं। वे पत्तों से हवा लेते हैं। सूरज की रोशनी उन्हें ताकत देती है। ऐसे पत्तों में चीनी बनती है॥ यह हर दिन होता है।'],
@@ -206,14 +224,36 @@ test('a sentence ends where its own language ends it, with a space after it or n
   assert.deepEqual(whys(notes(`${Array(LONG + 1).fill('पौधे').join(' ')}। वे पानी लेते हैं।`)), [`${LONG + 1} words in one go: make it two sentences`], 'one that is long is still named');
 });
 
+test('a lesson with nothing hard is said to be so only as far as its language is read', () => {
+  const fine = (...texts) => {
+    const { lines, fine } = plainNotes(notes(...texts), brief());
+    assert.deepEqual(lines, [], texts[0]);
+    return fine;
+  };
+  assert.equal(fine(...PLAIN), 'no sentence was found hard to follow');
+  assert.equal(fine('The sign for a tree, 木, is a picture. Two of them, 林, are a wood. Three of them, 森, are a forest.'), 'no sentence was found hard to follow', 'an English one on Chinese signs');
+  // Of a language with spaces between its words, only the length of the sentences is looked at.
+  for (const text of [
+    'Die Pflanze macht ihr Essen selbst. Sie holt Wasser aus der Erde. Das Licht gibt ihr die Kraft dazu.',
+    'पौधे अपना खाना खुद बनाते हैं। वे जड़ों से पानी लेते हैं। वे पत्तों से हवा लेते हैं।',
+  ]) assert.equal(fine(text), 'no sentence was found too long', text);
+  // One that puts none there is not read at all, however long its sentences are.
+  for (const text of [
+    '植物用光把水和二氧化碳（CO₂）变成糖和氧气，这个过程非常复杂，因为它包括很多不同的步骤，而且每个步骤都需要不同的酶，所以我们必须一步一步地学习它。',
+    '植物は光を使って、水と二酸化炭素から糖と酸素を作りますが、この過程はとても複雑で、たくさんの段階があるので、一つずつ学ばなければなりません。',
+    'พืชสร้างอาหารของตัวเองได้ รากดูดน้ำจากดินขึ้นมา ใบรับอากาศเข้าไป แสงแดดให้พลังงานแก่ใบ แล้วใบก็สร้างน้ำตาลขึ้นมา',
+  ]) assert.equal(fine(text), null, text);
+  assert.equal(plainNotes(notes(LONG_ONE), brief()).fine, null, 'one with a hard sentence');
+});
+
 test('a word that comes too early, or a few hard sentences, are no reason to send the whole lesson again', () => {
   const early = notes('Hydroxide comes from the left. Then hydroxide pushes the ball, and that is the end of it.');
-  const [head, line] = plainNotes(early, brief(CHEMISTRY));
+  const [head, line] = plainNotes(early, brief(CHEMISTRY)).lines;
   assert.match(head, /don't send it again/);
   assert.match(line, /"Hydroxide" comes before what it is/);
   // One to three hard sentences are for the next lesson too: a new round is for many, and not once they have begun.
-  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief())[0];
-  for (const n of [1, 3]) assert.match(some(n), /don't send it again for this.*next time write so/);
+  const some = (n) => plainNotes(notes(...Array.from({ length: n }, (_, i) => `${i} ${LONG_ONE}`)), brief()).lines[0];
+  for (const n of [1, 3]) assert.match(some(n), /^The lesson is fine as it is: don't send it again\. .*next time write so/);
   assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
 
@@ -283,7 +323,7 @@ test('teach shows a lesson that is hard to follow and names the sentences, eight
     assert.ok(!lines.some((l) => /Next time/.test(l)), 'the examples get no line on what the next lesson should do better');
 
     const hard = notes(...Array(12).fill(0).map((_, i) => `${i} ${LONG_ONE}`));
-    const said = plainNotes(hard, brief());
+    const said = plainNotes(hard, brief()).lines;
     assert.equal(said.length, 10);
     assert.equal(said.at(-1), '- and 4 more like these.');
 
@@ -330,6 +370,16 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
 
 test('the lessons built here are ones the server takes', () => {
   assert.deepEqual(checkLesson(notes(...PLAIN)), []);
+});
+
+test('a word of what the research says they need to know first is theirs already; the others are not', () => {
+  const lesson = notes('Atoms hold electrons. Then an enzyme moves the electrons on, and the enzyme lets go.');
+  const research = { ...brief('An enzyme moves electrons from atom to atom.') };
+  const named = (more) => hardSentences(lesson, { ...research, ...more }).flatMap((h) => h.why).join('; ');
+  assert.match(named({}), /"electrons" comes before what it is/);
+  const known = named({ prerequisites: ['What an atom and an electron are'] });
+  assert.doesNotMatch(known, /electrons/);
+  assert.match(known, /"enzyme" comes before what it is/);
 });
 
 test('a word that names a part of the student’s own notes is theirs already', () => {

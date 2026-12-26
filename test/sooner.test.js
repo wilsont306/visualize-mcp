@@ -80,8 +80,8 @@ for (const kind of KINDS) {
     assert.match(text, /Where sources disagree, or a simple rule stops being true .*, keep that as a fact too/);
     assert.match(text, /mistakes and wrong ideas learners have/);
     assert.match(text, /Then call save_research, with source ids on every fact and mistake/);
-    // When to stop.
-    assert.match(text, /[Aa]bout 6 to 10 searches are enough; send several at once when one doesn't need another's answer/);
+    // When to stop. Only searches of the web go together: find_photos, in the list above, asks for one at a time.
+    assert.match(text, /About 6 to 10 web searches are enough; send them together when one doesn't need another's answer/);
     assert.match(text, /Stop with 3 sources, the facts.* in hand: the student is waiting/);
     // What is extra, and said to be. A video is for a skill, and is never on the list of what is needed.
     const extra = lines.find((l) => /^Only if it turns up on the way: /.test(l));
@@ -90,7 +90,7 @@ for (const kind of KINDS) {
     assert.doesNotMatch(text.replace(extra, ''), /\bvideo\b/);
     // Nothing is made up to get there faster. Where a page can't be opened, its extract in the search will do.
     assert.match(text, /Do not invent sources or URLs: cite only pages you found in this conversation\./);
-    assert.match(text, /read only as a search extract counts/);
+    assert.match(text, /read only as a search extract counts, with "extract": true\./);
     assert.ok(text.length <= LONGEST, `${text.length} characters, at most ${LONGEST}`);
     // The line on photos, the last that every kind of topic has.
     assert.ok(text.includes(PLAN.common.at(-1)) && /photo/.test(PLAN.common.at(-1)));
@@ -115,20 +115,45 @@ test('a concept’s plan asks what it is and how its parts relate, and for small
   assert.match(text, /topic is code \(a language, SQL, a library\).*small programs that run as they are, what each prints, and the errors beginners meet/);
 });
 
+test('a topic of programming: which kind it is, and that code belongs in its lesson', async () => {
+  const { tools } = await client.listTools();
+  const kinds = ['research_plan', 'save_research'].map((name) => tools.find((t) => t.name === name).inputSchema.properties.kind.description);
+  assert.match(kinds[0], /algorithm: a procedure a computer runs, such as quicksort; concept: anything else to understand, programming too \(recursion, a language\)/);
+  assert.equal(kinds[1], kinds[0], 'in the same words');
+  const { text } = await call('save_research', { ...without(BALI.research, 'references'), kind: 'concept', topic: 'Recursion in Python' });
+  assert.match(text, /^- code, when the topic is programming: a program whose output they predict, then one they change$/m);
+  // An algorithm the engine can't run, such as binary search, is a program too.
+  const run = await call('save_research', { ...without(BALI.research, 'references'), kind: 'algorithm', topic: 'Binary search in Python' });
+  assert.match(run.text, /^- algorithm: the engine runs it, .*\n- code, when the engine doesn't have it: a program whose output they predict, then one they change$/m);
+  assert.doesNotMatch((await call('save_research', without(BALI.research, 'references'))).text, /^- code/m);
+  // How a guess is marked stands at the task.
+  const teach = tools.find((t) => t.name === 'teach').inputSchema.properties.lesson.properties.blocks.items.oneOf;
+  assert.match(teach.find((b) => b.properties.type.const === 'code').properties.task.description, /predict: the student types what the code prints, a line for each line it prints, and the page marks it/);
+});
+
+test('the plan for a concept asks for the course’s own words, which the lesson then has', async () => {
+  assert.match(await plan('concept'), /the course's own word for each part, state and step \("proton gradient"\): a test asks for it/);
+  const { facts } = (await client.listTools()).tools.find((t) => t.name === 'save_research').inputSchema.properties;
+  assert.match(facts.description, /with the course's own word for each part, state and step/);
+});
+
 test('research_plan takes the minutes the student has: a small part for a few, a lesson and then the next part for many', async () => {
   for (const kind of KINDS) {
     const short = await plan(kind, { minutes: 5 });
     assert.match(short, /They have 5 minutes: .*one small part.* 3 or 4 blocks whatever teach's text says, and offer the rest in the chat/, kind);
-    assert.match(short, /[Aa]bout 4 searches are enough/);
-    assert.doesNotMatch(short, /6 to 10 searches/);
+    assert.match(short, /About 4 web searches are enough/);
+    assert.doesNotMatch(short, /6 to 10/);
     const long = await plan(kind, { minutes: 20 });
-    assert.match(long, /They have 20 minutes: .*about ten minutes, then the next part/);
-    assert.match(long, /[Aa]bout 6 to 10 searches are enough/);
-    // From 8 to 14 minutes a lesson fits as it is.
-    for (const minutes of [8, 14]) assert.equal(await plan(kind, { minutes }), await plan(kind), `${minutes} minutes`);
+    assert.match(long, /They have 20 minutes: make a lesson of 12 minutes at most, then the next part\./);
+    assert.match(long, /About 6 to 10 web searches are enough/);
+    // From 8 to 16 minutes a lesson fits as it is: the plan only passes the minutes on.
+    for (const minutes of [8, 16]) assert.equal((await plan(kind, { minutes })).replace(`\nGive save_research "minutes": ${minutes}.\n`, '\n'), await plan(kind), `${minutes} minutes`);
   }
+  // A lesson on their own material takes fifteen as it is.
+  for (const minutes of [10, 15]) assert.doesNotMatch(await plan('concept', { minutes, material: 'notes' }), /They have/);
+  assert.match(await plan('concept', { minutes: 20, material: 'notes' }), /They have 20 minutes: make a lesson of 15 minutes at most, then the next part\./);
   assert.match(await plan('skill', { minutes: 7 }), /3 or 4 blocks/);
-  assert.match(await plan('skill', { minutes: 15 }), /about ten minutes, then the next part/);
+  assert.match(await plan('skill', { minutes: 17 }), /12 minutes at most, then the next part/);
   assert.match(await plan('skill', { minutes: 1 }), /They have 1 minute: /);
   for (const minutes of [0, 4.5, '5']) assert.equal((await call('research_plan', { topic: 'x', kind: 'skill', minutes })).refused, true, `${JSON.stringify(minutes)} is not a number of minutes`);
 });
@@ -203,7 +228,7 @@ NOTES.corrections = [{ text: 'The notes hold the bite handle. Hold the safe one.
 // Every length and count in the schema is the one checkBrief goes by: a value at the limit passes, one past it is named
 // by its path. The schema itself refuses neither, so the messages stay checkBrief's, with every problem at once. absent:
 // the fields each has no use for.
-for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'corrections']], ['their notes', NOTES, ['sources[0].url']]]) test(`save_research states every length and count it checks, and checks what it states: research from ${whose}`, async () => {
+for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'sources[0].extract', 'corrections']], ['their notes', NOTES, ['sources[0].url', 'sources[0].extract']]]) test(`save_research states every length and count it checks, and checks what it states: research from ${whose}`, async () => {
   assert.deepEqual(checkBrief(full), []);
   const at = (path) => path.reduce((s, k) => (typeof k === 'number' ? `${s}[${k}]` : s ? `${s}.${k}` : k), '');
   // The brief with one value changed, and what checkBrief says of that value.
@@ -251,6 +276,21 @@ for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'cor
   for (const re of [/^- summary: must be at most 500 characters, not 501$/m, /^- facts: must have 3 to 40 entries, not 41$/m, /^- misconceptions: must have 1 to 15 entries, not 0$/m]) assert.match(over.text, re);
 });
 
+test('a page read only as a search extract is said to be one by a field of its own: true or left out, and only on a web page', async () => {
+  const problems = (k, extract) => {
+    const b = copy(NOTES);
+    b.sources[k].extract = extract;
+    return checkBrief(b);
+  };
+  assert.equal(NOTES.sources[0].type, 'notes');
+  for (const extract of [true, false]) assert.deepEqual(problems(1, extract), []);
+  for (const extract of ['yes', 1, null]) assert.deepEqual(problems(1, extract), ['sources[1].extract: must be true, or left out']);
+  assert.deepEqual(problems(0, true), ['sources[0].extract: must be left out: it is for a page on the web']);
+  const { extract, note } = (await tool('save_research')).inputSchema.properties.sources.items.properties;
+  assert.match(extract.description, /only what the search showed\. The page tells the student so, once for all of them: leave it out of the notes/);
+  assert.doesNotMatch(note.description, /extract/, 'said in one place');
+});
+
 // ---- What save_research says of what it saved ---------------------------------------------------------------------
 
 // The example's research as a rope skill: no video, and what goes wrong with a bowline.
@@ -270,10 +310,10 @@ test('the reply to save_research names each saved mistake on a line of its own, 
   const lines = text.split('\n');
   const from = lines.findIndex((l) => /Deal with each of these mistakes once/.test(l));
   assert.match(lines[from], /in a wrong option, a step's mistake line or a note/);
+  assert.match(lines[from], /The minutes go first: take the ones nearest the goal, and offer in the chat what you leave out:$/);
   const named = lines.slice(from + 1, from + 4);
   assert.equal(named[0], '- It does not matter which way the first small loop is twisted.');
-  assert.match(named[1], /^- Once it is tied it stays tied\. In fact it can work loose .*[a-z]…$/, 'a long one is cut at a word');
-  assert.ok(named[1].length > 120 && named[1].length <= 162, `${named[1].length} characters`);
+  assert.equal(named[1], `- ${ROPE.misconceptions[1].text}`, 'a long one whole: what is true comes last');
   assert.equal(named[2], '- If it looks like a bowline, it is one.');
   assert.doesNotMatch(lines[from + 4] ?? '', /^- /);
 });

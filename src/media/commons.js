@@ -181,10 +181,13 @@ const asker = (fetch) => ({ fetch, until: Date.now() + COMMONS.within, waited: f
 function pause(res) {
   const after = res.headers.get('retry-after');
   const ms = /^\d+$/.test(after ?? '') ? after * 1000 : Date.parse(after ?? '') - Date.now();
-  return res.status === 429 || res.status === 503 ? Math.max(ms, 0) : NaN;
+  return BUSY.includes(res.status) ? Math.max(ms, 0) : NaN;
 }
-// What went wrong with Commons, in words: one that answers that it has too much to do was reached.
-export const trouble = (err) => `${err.busy || err.status === 429 || err.status === 503 ? 'was too busy' : 'could not be reached'} (${err.message})`;
+// What went wrong with Commons, in words: one that answers that it has too much to do was reached. The code it answered
+// means nothing to the model, so that is for the log.
+const BUSY = [429, 503];
+export const isBusy = (err) => Boolean(err.busy) || BUSY.includes(err.status);
+export const trouble = (err) => (isBusy(err) ? 'was too busy' : 'could not be reached');
 async function ask(params, by) {
   const url = new URL(COMMONS.api);
   for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...params })) url.searchParams.set(k, String(v));
@@ -282,7 +285,7 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (!res.ok || !LOOK.types.includes(type)) {
     await res.body?.cancel();
-    throw new Error(res.ok ? `it came as ${type || 'no type'}, not as a picture` : `Wikimedia answered ${res.status}`);
+    throw new Error(res.ok ? `it came as ${type || 'no type'}, not as a picture` : `Wikimedia ${BUSY.includes(res.status) ? 'was too busy' : 'did not send it'}`);
   }
   const bytes = new Uint8Array(LOOK.characters * (3 / 4));
   let size = 0;
@@ -295,21 +298,23 @@ async function smallCopy({ thumburl, url, thumbheight, height }, fetchImpl) {
   return { data: base64(bytes.subarray(0, size)), type };
 }
 
+const OTHERWISE = 'search with a few words instead, or leave the photo out';
 // Photos to choose from, for up to three searches, or for up to six exact file names. Returns { photos, notes }: each
 // photo is { file, says, width, height, moves, author, license, searched, picture, without }, where moves is true for a
 // GIF, searched is the words that found it, picture is its small copy, and without says why there is none; notes say
-// which names and which searches gave nothing. Throws when Commons could not be reached at all.
-// store: where what was looked up is kept (keep, below).
-export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
+// which names and which searches gave nothing, each with what to do about it; busy are the searches Commons had too much
+// to do for. Throws when Commons could not be reached at all. store: where what was looked up is kept (keep, below); log
+// takes what Commons answered in place of an answer.
+export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchImpl = globalThis.fetch, store = {}, log = () => {} } = {}) {
   const by = asker(fetchImpl);
-  const notes = [];
+  const [notes, busy] = [[], []];
   const names = [...new Set(files.map(fileName))];
   const lists = []; // { pages, words }: the files named, or what each search found
   if (files.length) {
     const found = await pagesNamed(names, names.length > 2 ? LOOK.width : LOOK.close, by);
     for (const name of names) {
-      if (!found.get(name)) notes.push(`There is no file "${name}" on Wikimedia Commons.`);
-      else if (!isPhoto(found.get(name))) notes.push(`"${name}" on Wikimedia Commons is not a picture a lesson can show.`);
+      if (!found.get(name)) notes.push(`There is no file "${name}" on Wikimedia Commons: ${OTHERWISE}.`);
+      else if (!isPhoto(found.get(name))) notes.push(`"${name}" on Wikimedia Commons is not a picture a lesson can show: ${OTHERWISE}.`);
     }
     lists.push({ pages: names.map((name) => found.get(name)).filter(isPhoto) });
   }
@@ -318,14 +323,16 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
     try {
       if (failed?.status === 429) throw failed; // "too many requests" asks for a pause, so the others are not sent
       const pages = (await picturesFor(words, { width: LOOK.width, first: 20 }, by)).filter(isPhoto);
-      if (!pages.length) notes.push(`Wikimedia Commons has no picture for "${words}".`);
+      if (!pages.length) notes.push(`Wikimedia Commons has no picture for "${words}": try other words (fewer find more), or leave the photo out.`);
       lists.push({ pages, words });
     } catch (err) {
       failed = err;
-      notes.push(`The search for "${words}" on Wikimedia Commons failed (${err.message}).`);
+      if (isBusy(err)) busy.push(words);
+      else notes.push(`The search for "${words}" on Wikimedia Commons failed: try it once more, or leave the photo out.`);
     }
   }
   if (!lists.length) throw failed;
+  if (failed) log(`Wikimedia Commons: ${failed.message}`);
 
   // Searches take turns, so each has its best matches in. A photo that two of them find is there once.
   const chosen = new Map();
@@ -362,7 +369,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
     photo.picture = null;
     photo.without = 'it is too big to send with the others; give its name in "files" to see it on its own';
   }
-  return { photos, notes };
+  return { photos, notes, busy };
 }
 
 // ---- When the lesson is taught -----------------------------------------------------------------------------------------
@@ -370,7 +377,7 @@ export async function lookForPhotos({ search = [], files = [] }, { fetch: fetchI
 // Looks up every photo the lesson asks for. Returns { media: { key: photo }, says: [...], problems: [...], notes: [...] }:
 // says is what Commons says each photo shows, beside where the lesson uses it; problems refuse the lesson (a file that
 // does not exist); notes are told to the model (Commons could not be reached, a search found nothing).
-export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, store = {} } = {}) {
+export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, store = {}, log = () => {} } = {}) {
   const by = asker(fetchImpl);
   const refs = photoRefs(lesson);
   const media = {};
@@ -395,6 +402,7 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, 
     await keep(store, [...pages.keys()].map((name) => [name, found.get(name)]).filter(([, facts]) => facts.file));
   } catch (err) {
     reached = false;
+    log(`Wikimedia Commons: ${err.message}`);
     notes.push(`Wikimedia Commons ${trouble(err)}, so ${unknown.length === names.length ? 'the named photos' : unknown.map((n) => `"${n}"`).join(', ')} are shown unchecked, with a link to where their author and licence are, and photos asked for by search are left out.`);
   }
 
@@ -415,16 +423,20 @@ export async function findPhotos(lesson, { fetch: fetchImpl = globalThis.fetch, 
     if (!reached) continue;
     try {
       if (!searches.has(image.search)) {
-        if (searches.size === COMMONS.searches) throw new Error(`a lesson has ${COMMONS.searches} searches at most: name the files`);
+        if (searches.size === COMMONS.searches) {
+          notes.push(`${place}: a lesson has ${COMMONS.searches} searches at most, so it is left out. Next time name the files.`);
+          continue;
+        }
         searches.set(image.search, await picturesFor(image.search, { width: COMMONS.width, first: 8 }, by));
       }
       const [best] = searches.get(image.search);
       if (best) {
         use(key, place, factsOf(best), image);
         media[key].searched = image.search;
-      } else notes.push(`${place}: Wikimedia Commons has no picture for "${image.search}", so it is left out. Try other words, or an exact file name.`);
+      } else notes.push(`${place}: Wikimedia Commons has no picture for "${image.search}", so it is left out. Next time try other words, or an exact file name.`);
     } catch (err) {
-      notes.push(`${place}: the search on Wikimedia Commons failed (${err.message}), so it is left out.`);
+      log(`Wikimedia Commons: ${err.message}`);
+      notes.push(`${place}: the search on Wikimedia Commons failed, so it is left out.`);
     }
   }
   return { media, says, problems, notes };

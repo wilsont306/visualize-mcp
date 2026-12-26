@@ -5,7 +5,7 @@
 // and a test path that goes from check to check. page-tests/host-outline.js has the steps down the side at each width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, client, load, openHost as open, until, now, label, press, onward, goTo, opened, shoot, at, toQuestions, back, setWidth, nextLine, checkAs } from './harness.js';
+import { useHost, results, client, load, openHost as open, until, now, label, press, onward, goTo, opened, shoot, at, toQuestions, back, setWidth, nextLine, checkAs, said } from './harness.js';
 
 useHost();
 
@@ -84,7 +84,8 @@ test('the open card says what comes next, at every width: the next step, then th
     assert.equal(await at(frame), `step-${blocks[1].id}`);
     for (const px of [390, 560, 720, 1000, 1280]) {
       await setWidth(tab, frame, px);
-      assert.equal(await nextLine(frame), `Next 3 ${blocks[2].title}`, `the Next line at ${px}px`);
+      // It leaves a run with moves to make.
+      assert.equal(await nextLine(frame), `Skip to 3 ${blocks[2].title}`, `the Next line at ${px}px`);
     }
     await setWidth(tab, frame, 760);
 
@@ -289,7 +290,7 @@ test('every step has one heading, its number and a name for what it is about, wi
   }
 });
 
-test('a review card says which of them it is, over the number and name of the step its question came from', { timeout: 60000 }, async () => {
+test('a review card says which of them it is, over the number of the step its question came from and that step’s name; over another case that name is only in the line on what they said there, and where the way on leads is told by the card’s number', { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
   try {
     const { args, result } = results.quicksort;
@@ -301,12 +302,28 @@ test('a review card says which of them it is, over the number and name of the st
     await opened(frame);
     await toQuestions(frame);
     const skip = () => now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    // Its first line, and how the card is read out as it opens: two of one heading are told apart.
+    const line = () => now(frame).locator('.was').textContent();
+    const aloud = (words) => until(() => said(frame), (text) => text === words, `“${words}” said aloud`);
     for (const _ of [...blocks[quiz].questions, ...blocks[practice].problems]) await skip();
     assert.equal(await at(frame), `step-${blocks[quiz].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: blocks[quiz].title });
-    await skip();
+    assert.deepEqual(await heading(frame), { over: 'Review 1 of 3 · Predict', n: String(quiz + 1), name: 'The same idea, another case' });
+    assert.equal(await line(), `You skipped “${blocks[quiz].title}” Try it on a new case.`);
+    await aloud(`Review 1 of 3, The same idea as “${blocks[quiz].title}”, another case`);
+    const { again } = blocks[quiz].questions[0];
+    await now(frame).locator('.opt', { hasText: again.options[again.answer] }).click();
+    await press(frame);
+    assert.equal(await nextLine(frame), 'Next Review 2 of 3');
+    await press(frame);
     assert.equal(await at(frame), `step-${blocks[practice].id}-0-review`);
-    assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: blocks[practice].title });
+    assert.deepEqual(await heading(frame), { over: 'Review 2 of 3', n: String(practice + 1), name: 'The same idea, another case' });
+    assert.equal(await line(), `You skipped “${blocks[practice].title}” (problem 1). Try it on a new case.`);
+    await aloud(`Review 2 of 3, The same idea as “${blocks[practice].title}” (problem 1), another case`);
+    await skip();
+    assert.equal(await at(frame), `step-${blocks[practice].id}-1-review`);
+    assert.deepEqual(await heading(frame), { over: 'Review 3 of 3', n: String(practice + 1), name: blocks[practice].title }, 'the question itself again');
+    assert.equal(await line(), 'You skipped this. Try it now.');
+    await aloud(`Review 3 of 3, ${blocks[practice].title} (problem 2)`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

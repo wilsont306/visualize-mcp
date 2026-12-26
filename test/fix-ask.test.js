@@ -22,13 +22,13 @@ test('content-1, chat-4: right but not sure, with the reason still to write, Ask
   const what = 'The question: “How many comparisons?”';
   const guessed = { right: true, said: '28', truth: '28', sure: 'guess' };
   const open = checkAsks(what, guessed, false);
-  assert.equal(open.about, `${what} I guessed “28” and it was right. The lesson asks me to say why in my own words first.`);
+  assert.equal(open.about, `${what} I answered “28” without being sure and it was right. The lesson asks me to say why in my own words first.`);
   assert.equal(words(open.list[0]), 'Can you give me a hint about why it’s right?');
   assert.ok(!open.list.map(words).includes('Why is that the right answer?'), 'no request for the reason itself');
   assert.equal(open.sealed, true, 'the lesson’s own questions wait too: one may hold the reason');
   // Once the reason is written or skipped, the answer and its reason are on the card: why, in full.
   const told = checkAsks(what, guessed, true);
-  assert.equal(told.about, `${what} I guessed “28” and it was right.`);
+  assert.equal(told.about, `${what} I answered “28” without being sure and it was right.`);
   assert.equal(told.list[0], 'Why is that the right answer?');
   assert.ok(!told.sealed);
 });

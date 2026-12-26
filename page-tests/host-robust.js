@@ -5,7 +5,7 @@
 // reaches the answers, code, fields, tables and cards; diagram labels stay readable on a phone.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, primary, label, press, opened, shoot, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, primary, label, press, opened, setWidth, shoot, client } from './harness.js';
 
 useHost();
 
@@ -243,7 +243,7 @@ const spillPast = (cell) =>
     let worst = 0;
     const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll') || !n.parentElement.checkVisibility()) continue;
+      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll, .sr-only') || !n.parentElement.checkVisibility()) continue;
       const r = document.createRange();
       r.selectNodeContents(n);
       for (const box of r.getClientRects()) worst = Math.max(worst, box.right - edge);
@@ -299,6 +299,350 @@ test('on a phone a long link or name wraps inside its card, and a compare table 
     assert.match(await now(frame).locator('.opt').nth(long).textContent(), /partition_around/);
     assert.equal(await spillPast(now(frame).locator('.cell')), 0, 'the long option stays in the card');
     assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('.cell')).overflowWrap), 'break-word');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The lines a part of the page is set in, as the student reads them.
+const linesOf = (part) =>
+  part.evaluate((e) => {
+    const lines = [];
+    let apart = ''; // a space, where one stands before the word
+    const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of n.textContent.matchAll(/(\s*)(\S+)|\s+$/g)) {
+        apart ||= m[2] && !m[1] ? '' : ' ';
+        if (!m[2]) continue;
+        const r = document.createRange();
+        r.setStart(n, m.index + m[1].length);
+        r.setEnd(n, m.index + m[0].length);
+        const { left, right, bottom } = r.getClientRects()[0];
+        const line = lines.at(-1);
+        // A word goes on from the last one where it stands to its right, at about its height (code is a little smaller).
+        if (line && left >= line.right - 1 && Math.abs(bottom - line.bottom) < 8) Object.assign(line, { text: `${line.text}${apart}${m[2]}`, right });
+        else lines.push({ text: m[2], bottom, right });
+        apart = '';
+      }
+    }
+    return lines.map((l) => l.text);
+  });
+
+test('a formula is on one line where it fits one, and else breaks at “=” first and never in a bracket; no line starts with “|” or ends with a sign', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const BAYES = 'P(sick | positive) = P(sick) × P(positive | sick) ÷ P(positive)';
+    const texts = [
+      `The same division, with chances in place of people.\n\n${BAYES}\n\nBooks call P(sick) the prior. Of 116 with a positive test, 18 are sick: 18 ÷ 116 = 0.155, about 16%. So P(sick | positive) is far below P(positive | sick).`,
+      'Set the two sides equal (`Qd = Qs`), as they are at the crossing: `90 - 10P = 10 + 10P`. Add `10P` to both sides: `90 = 10 + 20P`. Then take 10 from both sides, and only the price is left: `80 = 20P`. So a muffin costs four dollars there: `P = 4`.',
+      'Water forms as hydrogen burns: in short, the reaction is 2 H₂ + O₂ → 2 H₂O, with the same atoms on both sides. After both walks you are 5 km − 3 km = 2 km from the house. The sides are equal at `90 - 10P = 10 + 10P + 0 * P - 0 * P + 0 * P`.',
+    ];
+    // What fits on a line at every width.
+    const WHOLE = [['18 ÷ 116 = 0.155,', 'P(sick | positive)'], ['(Qd = Qs),', '90 - 10P = 10 + 10P.', '90 = 10 + 20P.', '80 = 20P.', 'P = 4.'], ['2 H₂ + O₂ → 2 H₂O,', '5 km − 3 km = 2 km', '0 * P.']];
+    const blocks = texts.map((text, i) => ({ type: 'note', id: `n${i}`, title: `Formulas ${i + 1}`, text, sources: [1] }));
+    const quiz = { type: 'quiz', id: 'pick', title: 'Which is it?', sources: [1], questions: [{ kind: 'choice', q: 'Which of them is it?', options: [`${BAYES} by the rule`, 'P(sick)'], answer: 0, why: [null, 'That is the prior.'] }] };
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, topic: 'Solve `90 - 10P = 10 + 10P`, one side at a time, and see what a price does', blocks: [...blocks, quiz], keyPoints: [BAYES, 'A formula is a rule.'] } } });
+    await opened(frame);
+    const body = () => now(frame).locator('.body');
+    for (const width of [760, 390, 375, 360, 345, 330, 320]) {
+      await setWidth(tab, frame, width);
+      for (const [i, text] of texts.entries()) {
+        await jump(frame, `n${i}`);
+        assert.equal((await body().textContent()).replace(/\s+/g, ' '), text.replaceAll('`', '').replace(/\s+/g, ' ').replace('people. P(', 'people.P(').replace('(positive) Books', '(positive)Books'), 'the words are as they were');
+        const lines = await linesOf(body());
+        const said = `${width}px: ${JSON.stringify(lines)}`;
+        for (const line of lines) {
+          assert.doesNotMatch(line, /^[|.,:)]|[(=+×÷-]$/, said);
+          assert.equal(line.split('(').length, line.split(')').length, `a bracket is whole: ${said}`);
+        }
+        for (const whole of WHOLE[i]) assert.ok(lines.some((line) => line.includes(whole)), `“${whole}” is on one line at ${said}`);
+        if (i) continue;
+        const long = lines.slice(lines.findIndex((l) => l.startsWith('P(sick | positive)')), lines.findIndex((l) => l.startsWith('Books')));
+        assert.equal(long.join(' '), BAYES);
+        assert.ok(width === 760 ? long.length === 1 : long.length > 1 && long[1].startsWith('= '), said);
+      }
+      assert.equal(await spillPast(now(frame).locator('.cell')), 0, `inside the card at ${width}px`);
+    }
+    // The lesson's name is cut at the end of its one line, in the middle of the formula: a box there would be left out whole.
+    const { cut, inline } = await frame.locator('#title').evaluate((title) => ({
+      cut: title.offsetHeight < 30 && title.scrollWidth > title.clientWidth,
+      inline: [...title.querySelectorAll('.formula, .formula *')].every((part) => getComputedStyle(part).display === 'inline'),
+    }));
+    assert.deepEqual([cut, inline], [true, true]);
+    // An answer ruled out has its line through all of it.
+    await jump(frame, 'pick');
+    const struck = await now(frame).locator('.opt').first().evaluate((row) => {
+      row.classList.add('out');
+      const cut = [...row.querySelectorAll('.formula, .formula span')].map((part) => getComputedStyle(part).textDecorationLine);
+      row.classList.remove('out');
+      return cut;
+    });
+    assert.ok(struck.length > 5 && struck.every((line) => line === 'line-through'), `${struck}`);
+    await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+    // In a list, at the last width: the point stands beside the first of its lines. A browser puts it on the line the item
+    // lends to what stands beside it, so a word beside it there shows where that is.
+    await jump(frame, 'recap');
+    await now(frame).getByText('Key points', { exact: true }).click();
+    const point = now(frame).locator('.key-points li').first();
+    assert.ok((await linesOf(point)).length > 1);
+    const [first, beside] = await point.evaluate((li) => {
+      const bottom = (node) => {
+        const r = document.createRange();
+        r.selectNodeContents(node);
+        return Math.round(r.getClientRects()[0].bottom);
+      };
+      const word = document.createElement('li');
+      word.textContent = 'x';
+      li.style.flex = `0 0 ${li.clientWidth}px`;
+      Object.assign(li.parentElement.style, { display: 'flex', alignItems: 'baseline' });
+      li.after(word);
+      return [bottom(document.createTreeWalker(li, NodeFilter.SHOW_TEXT).nextNode()), bottom(word)];
+    });
+    assert.equal(beside, first);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a formula stands in its line in every text of a step: a question, its answers, what is said of them, a note, a step to follow; a question with a program has room round that', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what}: H₀: μ = 5 against Hₐ: μ ≠ 5 at the level α = 0.01, and P(sick | positive) = 0.5.`;
+    const [options, why] = [[says('One'), says('Another'), says('A third')], [null, says('No'), says('Nor this')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: 'Read', text: `${says('First')}\n\n${says('Then')}`, sources: [1] },
+      { type: 'steps', id: 'do', title: 'Do', items: [{ text: says('Do it'), tip: says('Do'), mistake: says('Not so'), why: says('So') }, { text: says('Go on') }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [
+        { kind: 'choice', q: says('Which is it'), options, answer: 0, why, hint: says('Look'), because: says('It is') },
+        { kind: 'choice', q: `${says('What is x')}\n\`\`\`\nx = 1\nx += 1\n\`\`\`\n${says('And then')}`, options, answer: 0, why },
+      ] },
+      { type: 'practice', id: 'work', title: 'Work', sources: [1], problems: [{ kind: 'number', q: says('How many'), answer: 5, hint: says('Look'), solution: [says('First'), says('Then')], wrong: [{ answer: 4, why: says('No') }] }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    // The words on the open card that stand part of a line under or over the word before them.
+    const adrift = () =>
+      now(frame).locator('.cell').evaluate((cell) => {
+        const found = [];
+        const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        let last = null;
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.parentElement.closest('p, li, .opt, .btn-row') || !n.parentElement.checkVisibility()) continue;
+          for (const m of n.data.matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index);
+            r.setEnd(n, m.index + m[0].length);
+            const { left, bottom } = r.getClientRects()[0];
+            const off = last && left > last.left ? Math.abs(bottom - last.bottom) : 0;
+            if (off >= 8 && off < 17) found.push(m[0]);
+            last = { left, bottom };
+          }
+        }
+        return found;
+      });
+    const button = (name) => now(frame).getByRole('button', { name, exact: true });
+    for (const width of [760, 390]) {
+      await setWidth(tab, frame, width);
+      const inLine = async (what) => assert.deepEqual(await adrift(), [], `${what} at ${width}px`);
+      for (const id of ['read', 'do', 'pick']) {
+        await jump(frame, id);
+        await inLine(id);
+      }
+    }
+    for (const what of ['a second box in the line', 'a third']) await now(frame).locator('.q').evaluate((q, x) => q.append(' ', Object.assign(document.createElement('i'), { textContent: x, style: 'display: inline-block' })), what);
+    assert.deepEqual(await adrift(), [], 'whatever kind of box it is');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show answer').click();
+    await now(frame).getByText('Notes on the wrong answers').click();
+    assert.deepEqual(await adrift(), [], 'the reason, the hint, the answer and the notes');
+    await press(frame);
+    const gaps = await now(frame).locator('.q').evaluate((q) => [...q.children].slice(1).map((part, k) => part.getBoundingClientRect().top - q.children[k].getBoundingClientRect().bottom));
+    assert.deepEqual([await adrift(), gaps], [[], [12, 12]], 'round a program');
+    await jump(frame, 'work');
+    await now(frame).locator('.answer').fill('4');
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show solution').click();
+    assert.deepEqual(await adrift(), [], 'a problem, its reason, hint and solution');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a number and its unit are on one line at every width, in every text of a step; its words are as the lesson has them, and a word that a number counts goes on the next line', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what} an axon rests at −70 mV and gets to −40 mV by 3 pushes or 12 pushes, a bag of 503 g is 10 % off at 20 °C, and a rate is 4.0 µM/s: 2.5 × 4.0 = 10 µM/s or more.`;
+    const UNITS = ['mV', 'g', '%', '°C', 'µM/s'];
+    const [options, why] = [[says('Here'), says('There')], [null, says('No, as')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: says('Read how').slice(0, 76), text: says('At first'), sources: [1] },
+      { type: 'compare', id: 'both', title: 'Both', columns: ['Now', 'Then'], rows: [{ aspect: 'Rest', cells: [says('Now'), says('Then')] }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [{ kind: 'choice', q: says('Look:'), options, answer: 0, why, hint: says('A hint:'), because: says('Because') }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    await jump(frame, 'pick');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Need a hint?', exact: true }).click();
+    let apart = 0; // how often a line ends between a number and what it only counts
+    for (let width = 390; width >= 320; width -= 10) {
+      await setWidth(tab, frame, width);
+      for (const id of ['read', 'both', 'pick']) {
+        await jump(frame, id);
+        const lines = [];
+        for (const part of await now(frame).locator(':is(h2 .words, .body p, td, .opt, .comment p):visible').all()) lines.push(...(await linesOf(part)));
+        const starts = lines.filter((line, k) => k && UNITS.includes(line.split(' ')[0].replace(/[.,:]$/, '')) && /\d$/.test(lines[k - 1]));
+        assert.deepEqual(starts, [], `${id} at ${width}px: ${JSON.stringify(lines)}`);
+        apart += lines.filter((line, k) => k && line.startsWith('pushes') && /\d$/.test(lines[k - 1])).length;
+        assert.equal(await spillPast(now(frame).locator('.cell')), 0, `${id}, inside the card at ${width}px`);
+      }
+    }
+    assert.ok(apart > 0);
+    await jump(frame, 'read');
+    // What is copied is the page's own selection.
+    const copied = await now(frame).locator('.body p').evaluate((p) => {
+      getSelection().selectAllChildren(p);
+      return getSelection().toString();
+    });
+    assert.equal(copied, says('At first'));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a bracket stays whole in the name of a step where that goes on to a second line, on the opening card, in Contents and in the recap; and the colon after a wrong answer stands at its end', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const title = 'So which one is P(sick | positive) and not its other way round?';
+    const wrong = 'P(positive | sick) = P(sick) × P(sick | positive) ÷ P(positive)';
+    const quiz = { type: 'quiz', id: 'pick', title, sources: [1], questions: [{ kind: 'choice', q: 'Which of them is it?', options: ['The first one', wrong, 'P(sick)'], answer: 0, why: [null, 'It is turned round.', 'That is the prior.'] }] };
+    const blocks = [quiz, { type: 'note', id: 'later', title, text: 'Read it.', sources: [1] }];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    // Each of these names takes more than one line at some width, and none is cut.
+    const names = async (all, where, narrowest = 320) => {
+      let most = 0;
+      for (const width of [390, 375, 360, 345, 330, 320].filter((w) => w >= narrowest)) {
+        await setWidth(tab, frame, width);
+        for (const name of await all.all()) {
+          const lines = await linesOf(name);
+          assert.ok(lines.some((line) => line.includes('P(sick | positive)')), `${where} at ${width}px: ${JSON.stringify(lines)}`);
+          most = Math.max(most, lines.length);
+        }
+      }
+      assert.ok(most > 1, where);
+    };
+    await names(now(frame).locator('.plan .t'), 'the opening card');
+    await jump(frame, 'pick');
+    for (const k of [1, 2]) {
+      await now(frame).locator('.opt').nth(k).click();
+      await press(frame);
+      if (k === 1) await press(frame); // Try again
+    }
+    await now(frame).getByText('Notes on the wrong answers').click();
+    const reason = await linesOf(now(frame).locator('.comment li').first());
+    assert.ok(reason.length > 2 && !reason.some((line) => line.startsWith(':')), JSON.stringify(reason));
+    await frame.locator('#segs').click();
+    await frame.locator('#map-list [data-step="recap"]').click();
+    await names(now(frame).locator('.look-again .t'), 'the recap', 360); // under that the bracket is longer than the line beside the mark
+    await frame.locator('#segs').click();
+    await names(frame.locator('#map-list :is([data-step="pick"], [data-step="later"]) .t'), 'Contents');
+    // Where a name has one line, as from 600px on, it is cut at its end.
+    await setWidth(tab, frame, 620);
+    await frame.locator('#map-btn').click();
+    const cut = await frame.locator('#chips :is([data-step="pick"], [data-step="later"]) .t').evaluateAll((all) => all.map((t) => [t.scrollWidth > t.clientWidth, t.offsetHeight < 30]));
+    assert.deepEqual(cut, blocks.map(() => [true, true]));
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a phone a table’s columns are as wide as what they hold: “Up” and “Down” take no room from the names; and a table that is too wide says that it goes on, and scrolls to its end', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const shifts = {
+      type: 'compare', id: 'shifts', title: 'All four shifts', sources: [1], columns: ['Price', 'Quantity', 'At the old price'],
+      rows: [
+        { aspect: 'Supply shifts left (a crop fails)', cells: ['Up', 'Down', 'Too little for sale: a shortage'] },
+        { aspect: 'Supply shifts right (a big harvest)', cells: ['Down', 'Up', 'Too much for sale: a surplus'] },
+        { aspect: 'Demand shifts right (it comes into fashion)', cells: ['Up', 'Up', 'Too little for sale: a shortage'] },
+      ],
+    };
+    const sorts = { type: 'compare', id: 'sorts', title: 'Four sorts', sources: [1], columns: ['Quicksort', 'Merge sort', 'Heapsort', 'Insertion sort'], rows: [{ aspect: 'On a list that is in order', cells: ['far more comparisons', 'about the same number', 'about the same number', 'one for each number'] }] };
+    const chances = {
+      type: 'compare', id: 'chances', title: 'Two chances', sources: [1], columns: ['P(positive | sick)', 'P(sick | positive)'],
+      rows: [
+        { aspect: 'Read it aloud', cells: ['The chance of a positive, given that you are sick', 'The chance that you are sick, given a positive'] },
+        { aspect: 'Answer', cells: ['18 ÷ 20 = 90%', '18 ÷ 116 = about 16%'] },
+      ],
+    };
+    const sums = { type: 'compare', id: 'sums', title: 'In chances', sources: [1], columns: ['Sick', 'Healthy', 'All'], rows: [{ aspect: 'Positive', cells: ['P(sick) × P(positive | sick) = 0.018', 'P(healthy) × P(positive | healthy) = 0.098', 'P(positive) = 0.018 + 0.098 = 0.116'] }] };
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks: [shifts, sorts, chances, sums] } } });
+    await opened(frame);
+    await press(frame);
+    const table = () =>
+      now(frame).locator('.table-scroll').evaluate((box) => {
+        const note = box.previousElementSibling;
+        const widths = [...box.querySelectorAll('tbody tr:first-child > *')].map((cell) => Math.round(cell.getBoundingClientRect().width));
+        return { fits: box.scrollWidth <= box.clientWidth, widths, says: note?.getClientRects().length ? note.textContent : '' };
+      });
+    for (const width of [390, 360]) {
+      await setWidth(tab, frame, width);
+      const { fits, widths, says } = await table();
+      assert.deepEqual([fits, says], [true, ''], `all four columns fit at ${width}px: ${widths}`);
+      const [names, price, quantity, old] = widths;
+      assert.ok(price < 80 && quantity < 85 && names > quantity + 15 && names >= old - 5, `the names have the room at ${width}px: ${widths}`);
+      assert.deepEqual(await brokenWords(now(frame).locator('.table-scroll')), []);
+    }
+    await jump(frame, sorts.id);
+    await setWidth(tab, frame, 390);
+    const wide = await table();
+    assert.deepEqual([wide.fits, wide.says], [false, 'Scroll the table sideways to see the rest.']);
+    assert.ok(wide.widths.every((w) => w >= 110), `room for a few words in each: ${wide.widths}`);
+    // It scrolls to its last column, and stays where it is as the room for it changes. How much is left to scroll there, and
+    // whether its edge still fades.
+    const scrolled = (to) =>
+      now(frame).locator('.table-scroll').evaluate(async (box, left) => {
+        if (left !== null) box.scrollLeft = left;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
+        return { at: box.scrollLeft, left: Math.round(box.scrollWidth - box.clientWidth - box.scrollLeft), fades: box.classList.contains('more') };
+      }, to);
+    const start = await scrolled(0);
+    assert.ok(start.left > 100 && start.fades, JSON.stringify(start));
+    const end = await scrolled(9999);
+    assert.deepEqual([end.left, end.fades], [0, false], 'its last column is reached');
+    await setWidth(tab, frame, 380);
+    assert.equal((await scrolled(null)).at, end.at, 'a narrower frame leaves it there');
+    await setWidth(tab, frame, 760);
+    assert.deepEqual([(await table()).fits, (await table()).says], [true, ''], 'in the chat it fits, and says nothing');
+    // A bracket stays whole where the table fits so, and where it scrolls anyway; else it breaks, and the table fits.
+    const cells = async () => (await Promise.all((await now(frame).locator('.table-scroll :is(th, td)').all()).map(linesOf))).flat();
+    const heads = ['P(positive | sick)', 'P(sick | positive)'];
+    await jump(frame, chances.id);
+    for (const [width, whole] of [[760, true], [390, true], [340, false]]) {
+      await setWidth(tab, frame, width);
+      assert.ok((await table()).fits, `${width}px`);
+      const lines = await cells();
+      assert.deepEqual(heads.map((head) => lines.includes(head)), [whole, whole], `${width}px: ${JSON.stringify(lines)}`);
+    }
+    await jump(frame, sums.id);
+    await setWidth(tab, frame, 390);
+    assert.equal((await table()).fits, false);
+    for (const line of await cells()) assert.equal(line.split('(').length, line.split(')').length, line);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

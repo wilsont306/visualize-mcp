@@ -331,7 +331,7 @@ test('Go over these gives a fresh try at what is still to put right, a skipped r
 
     // The quiz is still to put right: its row tries it again. What was not tried is a step to go to.
     const untried = ['run', 'idea', 'vs'].map((id) => named('quicksort', id));
-    assert.deepEqual((await recapOf(frame)).lists, { 'Go over these': [`${named('quicksort', 'check')} | You said “${q.options[q.answer === 0 ? 1 : 0]}”. | Not quite`], 'Not tried yet': untried });
+    assert.deepEqual((await recapOf(frame)).lists, { 'Go over these': [`${named('quicksort', 'check')} | You said “${q.options[q.answer === 0 ? 1 : 0]}”. | Not quite`], 'Not done yet': untried });
     assert.deepEqual(await now(frame).locator('.look-again .btn-row').evaluateAll((rows) => rows.map((r) => r.title)), ['Try again', 'Go to step 2', 'Go to step 1', 'Go to step 4']);
     assert.equal(await tally(frame), '2 correct 1 not quite 1 not tried');
     await shoot(tab, frame, 'walk-page');
@@ -348,9 +348,9 @@ test('Go over these gives a fresh try at what is still to put right, a skipped r
     assert.equal(await at(frame), 'step-recap');
 
     // Put right: the recap and the marks follow, as after any review.
-    assert.equal(await tally(frame), '2 correct 1 put right in the review 1 not tried');
-    assert.deepEqual((await recapOf(frame)).lists, { 'Not tried yet': untried });
-    assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc unsure');
+    assert.equal(await tally(frame), '2 correct 1 answered right in the review 1 not tried');
+    assert.deepEqual((await recapOf(frame)).lists, { 'Not done yet': untried });
+    assert.equal(await markOf(frame, n('quicksort', 'check')), 'disc right');
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
@@ -388,7 +388,7 @@ test('a question missed again in the review comes back fresh from the recap, the
     assert.deepEqual(await reviews(), ['step-check-0-review', 'step-check-1-review']);
     // The one row says which of the four questions it is, what was answered the first time, and that it was missed again.
     assert.deepEqual((await recapOf(frame)).lists['Go over these'], [`${named('python', 'check')} | Question 1: you said “${q1.options[q1.answer === 0 ? 1 : 0]}”. Missed in the review. | Not quite`]);
-    assert.equal(await tally(frame), '2 correct 1 not quite 1 put right in the review 8 not tried');
+    assert.equal(await tally(frame), '2 correct 1 not quite 1 answered right in the review 8 not tried');
 
     // Its row: a fresh card for the first, in place of the finished one; then straight back to the recap, past the
     // second, which is done.
@@ -400,9 +400,9 @@ test('a question missed again in the review comes back fresh from the recap, the
     assert.match(await now(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
-    assert.equal(await tally(frame), '2 correct 2 put right in the review 8 not tried');
-    assert.equal(await markOf(frame, n('python', 'check')), 'disc unsure');
-    assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 put right in review/);
+    assert.equal(await tally(frame), '2 correct 2 answered right in the review 8 not tried');
+    assert.equal(await markOf(frame, n('python', 'check')), 'disc right');
+    assert.match(await went(frame, 'step-check'), /2 of 4 right first time · 2 right in review/);
     await until(() => seen.context, (c) => c.some((t) => /"review":\["quiz in \\"check\\" #1: right"/.test(t)), 'the review in the context');
     assert.deepEqual(errors(seen), []);
   } finally {
@@ -463,8 +463,8 @@ test('the recap asks for the goal itself, first, and sends the goal with the ans
     await toStep(frame, -1);
     assert.equal(await at(frame), 'step-recap');
     const recap = now(frame);
-    // The goal as a question, then straight away the box to answer it in, open.
-    const asks = `How would you ${goal[0].toLowerCase()}${goal.slice(1, -1)}?`;
+    // The goal with a question, then straight away the box to answer it in, open.
+    const asks = `Your goal: ${goal} How would you teach it to a friend?`;
     const box = recap.locator('.body > .explain-back:first-child');
     assert.equal(words(await box.locator('h3').textContent()), 'Explain it in your own words');
     assert.equal(words(await box.locator('h3 + p').textContent()), asks);
@@ -482,6 +482,27 @@ test('the recap asks for the goal itself, first, and sends the goal with the ans
     assert.deepEqual(errors(seen), []);
   } finally {
     await tab.close();
+  }
+});
+
+test('the recap says a goal as the lesson has it, with a question that fits any: to say, to work out, to tell two things apart, in another language', { timeout: 90000 }, async () => {
+  const [note] = lessonOf('quicksort').blocks;
+  const goals = [
+    ['Say what a Python function that calls itself prints, by following it line by line.'],
+    ['Tell the light reactions from the Calvin cycle, and predict what one does when the other stops.'],
+    ['Work out how likely someone is to be sick after a positive test, with Bayes’ theorem', '.'],
+    ['说明植物怎样用光制造食物。'],
+  ];
+  for (const [goal, stop = ''] of goals) {
+    const { tab, frame, seen } = await show('quicksort', { lesson: { topic: 'Any', goal, blocks: [note] } });
+    try {
+      await press(frame);
+      await toStep(frame, -1);
+      assert.equal(words(await now(frame).locator('#explain-goal').textContent()), `Your goal: ${goal}${stop} How would you teach it to a friend?`);
+      assert.deepEqual(errors(seen), []);
+    } finally {
+      await tab.close();
+    }
   }
 });
 
@@ -559,7 +580,7 @@ test('a round to trace by hand always changes the list, so copying the question 
   }
 });
 
-test('a reason rated "I had it" counts as explained in the review, not as put right', { timeout: 180000 }, async () => {
+test('a reason rated "I had it" counts as explained in the review, not as answered right', { timeout: 180000 }, async () => {
   const { tab, frame, seen } = await show('python', { python: true });
   try {
     await press(frame);

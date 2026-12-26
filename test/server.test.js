@@ -284,11 +284,61 @@ test('teach names the questions with no "because" and the blocks with no title, 
   ];
   delete lesson.blocks[0].title;
   delete quiz.title;
+  lesson.blocks = lesson.blocks.filter((b) => b.type !== 'practice'); // the longer quiz takes its time
   const r = await call('teach', { research: id, lesson });
   assert.equal(r.refused, false, r.text);
   assert.match(r.text, new RegExp(`^No "because" on 2 questions: "${quiz.id}" #2, "${quiz.id}" #4\\. Next time give every choice and predict question one`, 'm'));
   assert.match(r.text, new RegExp(`^No "title" on 2 blocks: "${lesson.blocks[0].id}", "${quiz.id}"\\. Next time give every block a few words`, 'm'));
   assert.equal(r.text.split('\n').filter((line) => /^No "because"/.test(line)).length, 1, 'one line for all of them');
+});
+
+test('teach asks for one thing: what is to be sent again has all its remarks mended in that go, and what is fine is not sent again', async () => {
+  const id = (await call('save_research', QUICK.research)).data.research;
+  const LONG = 'The last card of the row is held up beside every other card of the row in turn, and each one that is smaller moves to the left of the row.';
+  const told = async (change) => {
+    const lesson = structuredClone(QUICK.lesson);
+    delete lesson.keyPoints;
+    // A second case turned round: its right answer is a wrong one of its question.
+    const [q] = lesson.blocks.find((b) => b.type === 'quiz').questions;
+    Object.assign(q, { options: ['More of them', 'Fewer of them'], answer: 0, why: [null, 'Count them once more.'] });
+    q.again = { ...q.again, options: q.options, answer: 1, why: ['Count them once more.', null] };
+    change(lesson);
+    const r = await call('teach', { research: id, lesson });
+    assert.equal(r.refused, false, r.text);
+    return r.text;
+  };
+  const hard = (n) => (lesson) => lesson.blocks.unshift(...Array.from({ length: n }, (_, i) => ({ type: 'note', id: `n${i}`, title: `Idea ${i}`, text: `${i + 1}. ${LONG}`, sources: [1] })));
+  const AGAIN = /send it again:|call teach once more/;
+  const NOT = /don't send it again|fine as it is/;
+  // The student will miss a question of a lesson that stays, not of one that is about to be another.
+  const TURNED = (then) => new RegExp(`^A wrong answer of "check" #1 is the right one of its "again": .* and may still have the wrong idea\\. ${then} a second case where`, 'm');
+  // A hard sentence in a lesson of the right length: for the next one.
+  const fine = await told(hard(1));
+  assert.match(fine, NOT);
+  assert.doesNotMatch(fine, AGAIN);
+  assert.match(fine, /^No "keyPoints"\. Next time give the lesson/m);
+  assert.match(fine, TURNED('If they missed one of these, ask them why in the chat\\. Next time take'));
+  // Too long, with a hard sentence and a remark: one message to act on.
+  const long = await told((lesson) => {
+    hard(1)(lesson);
+    lesson.blocks.push(...['p2', 'p3'].map((id) => ({ ...lesson.blocks.find((b) => b.type === 'practice'), id })));
+  });
+  assert.match(long, /^It takes about \d+ min, more than the 12 a lesson may take\. Unless they have begun, cut it and send it again:/m);
+  assert.match(long, /^In the same go, say these as to a bright five-year-old/m);
+  assert.match(long, /^No "keyPoints"\. Give the lesson/m);
+  assert.match(long, TURNED('Take'));
+  assert.doesNotMatch(long, NOT);
+  assert.doesNotMatch(long, /next time/i);
+  // Many hard sentences in one of the right length: once more, for that and the rest.
+  const heavy = await told((lesson) => {
+    hard(4)(lesson);
+    lesson.blocks = lesson.blocks.filter((b) => b.type !== 'practice');
+  });
+  assert.match(heavy, AGAIN);
+  assert.match(heavy, /^No "keyPoints"\. Give the lesson/m);
+  assert.match(heavy, TURNED('Take'));
+  assert.doesNotMatch(heavy, NOT);
+  assert.doesNotMatch(heavy, /next time/i);
 });
 
 test('the teach tool asks for lessons that teach', async () => {
@@ -305,7 +355,7 @@ test('the teach tool asks for lessons that teach', async () => {
     /predict question before the block that shows its answer/,
     /quiz and practice ask only about what an earlier block taught/i,
     /one goal/i,
-    /about ten minutes/,
+    /12 minutes at most, or 15 on the student's own notes/,
     /4 to 8 blocks/,
     /one idea per note/i,
     /last question or problem the goal itself, on a new case/,
@@ -414,7 +464,7 @@ test('one refusal names every problem, those the schema sees and those it does n
   const note = await call('teach', { research, lesson: { topic: 'Sorting', goal: 'Say what sorting is.', blocks: [{ type: 'note', id: 'n', title: 'In order', text: 'Small ones first.', sources: [1] }] } });
   assert.equal(note.refused, false, note.text);
   assert.doesNotMatch(note.text, /straight to the questions|how sure the student is/);
-  assert.match((await call('teach', { research, lesson })).text, /straight to the questions/);
+  assert.match((await call('teach', { research, lesson })).text, /straight to the questions.*asks again what they missed, skipped or were not sure of, then a recap/);
   assert.match((await call('save_research', { ...brief, minutes: 1 })).text, /about 4 minutes, the shortest a lesson can be/);
   await model.close();
 });

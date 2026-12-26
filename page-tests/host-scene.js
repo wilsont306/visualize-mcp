@@ -1,7 +1,7 @@
 // A picture in 3D in a lesson, as a student meets it (docs/design/system.md, Pictures in 3D): a question beside the flat
 // page of a textbook, then the answer, seen in 3D before the page says how it went. With three of the pictures in
 // src/pictures: the lock, whose first step proves the answer, the Roman bath, where the 3D itself does, and the
-// cone, whose last step does. SHOTS=/tmp/shots saves what a student sees of them.
+// cone, whose last step does. SHOTS=<a folder of your own> saves what a student sees of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { useHost, load, openHost, results, until, now, primary, press, label, goTo, went, said, steady, setWidth, claude, CHATS, paintChat, show, lowContrast, checkAs, SHOTS, snap, saveSheet } from './harness.js';
 import { model } from '../src/scene/model.js';
 import { letters } from '../src/scene/names.js';
+import { asSentence } from '../src/scene/sentence.js';
 import { LOOKS } from '../src/scene/look.js';
 
 useHost(['quicksort']);
@@ -77,7 +78,7 @@ function onCard() {
       const [key, ...rest] = [...row.children].filter((part) => !part.matches('input'));
       return `${key.firstElementChild ? sign(key.firstElementChild) : read(key)}: ${rest.map(read).filter(Boolean).join(' ')}`;
     }),
-    caption: read(cell.querySelector('.q ~ .caption')),
+    caption: read(cell.querySelector('.scene ~ .caption, .foot > .caption')),
     letters: all('.letter', scene).map((letter) => letter.textContent).sort().join(''),
     names: all('.scene-name', scene).map(read).sort(),
     lit: all('[data-lit="true"] .letter, .scene-name[data-lit="true"]', scene).map((name) => name.textContent.replace('\n', ' ')).sort(),
@@ -98,8 +99,9 @@ async function at(frame, stage) {
   return look(frame);
 }
 
-// What a picture's texts and names are on the card, before the answer (lettered) and after it (named), and in the chat
-// (plain); and which parts are there at a stage, by letter, by name and as the list under a narrow picture has them.
+// What a picture's texts and names are on the card, before the answer (lettered) and after it (named; bare without the
+// letters), and in the chat and the lists, as a sentence has them (plain); and which parts are there at a stage, by
+// letter, by name and as the list under a narrow picture has them.
 function wordsOf(name) {
   const picture = PICTURES[name];
   const m = model(picture);
@@ -110,7 +112,8 @@ function wordsOf(name) {
   return {
     lettered: (text) => put(text, (letter) => `(${letter})`),
     named: (text) => put(text, (letter, part) => `(${letter}) ${part}`),
-    plain: (text) => put(text, (_, part) => part),
+    bare: (text) => put(text, (_, part) => part),
+    plain: (text) => asSentence(text, names),
     letters: (stage) => there(stage).map(([, letter]) => letter).sort().join(''),
     names: (stage) => there(stage).map(([id]) => names.get(id)).sort(),
     list: (stage) => there(stage).map(([id, letter]) => `(${letter}) ${names.get(id)}`),
@@ -200,7 +203,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
     const state = await at(frame, stage);
     is(state, { question: words.named(guess.q), answers: given, caption: pressable, ...parts(stage), side: '3D', told: [then, more].filter(Boolean).join(' '), said: [], buttons: [stages[stage].do], off: '' }, `step ${stage}, before the proof`);
     assert.deepEqual(await marks(frame), before, 'nothing on the page is marked yet');
-    assert.ok(!(await now(frame).textContent()).includes(words.plain(guess.because).slice(0, 24)), 'the reason is not on the card yet');
+    assert.ok(!(await now(frame).textContent()).includes(words.bare(guess.because).slice(0, 24)), 'the reason is not on the card yet');
     await keep(stage ? `step ${stage}` : 'in 3D');
     // The button says at the press what comes after the next step. A review ends with the proof.
     await new Promise((done) => setTimeout(done, 450)); // a press of its own, not the second of two
@@ -215,7 +218,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   const proved = await at(frame, proof);
   const on = review || proof === stages.length ? 'Continue' : stages[proof].do;
   const why = words.named(guess.because);
-  const back = review || way === 'right' ? '' : ' It comes back at the end.';
+  const back = review || way === 'right' ? '' : ' This question comes back at the end.';
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
   is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), side: '3D', told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
@@ -287,7 +290,7 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
         await nameOf(frame, part.id).click();
         assert.equal((await rests(frame, true)).near, slipOf(name, part.id));
         await press(frame);
-        assert.match(await went(frame, `step-${name}`), / · 1 put right in review$/);
+        assert.match(await went(frame, `step-${name}`), / · 1 right in review$/);
       }
     });
     if (SHOTS) await saveSheet(width < 600 ? `scene-phone-${theme}` : `scene-${theme}`, [...shots.values()], width < 600 ? width : 560);
@@ -430,15 +433,16 @@ for (const slow of [1, 4]) {
   });
 }
 
+// In the page: that all of these are in view, over the foot, or what of them is not.
+const hidden = (frame, parts) =>
+  now(frame).locator('.cell').evaluate((cell, parts) => {
+    const foot = cell.querySelector(':scope > .acts').getBoundingClientRect().top;
+    return [...cell.querySelectorAll(parts)].filter((part) => part.checkVisibility()).map((part) => [part.className, part.getBoundingClientRect()]).filter(([, { top, bottom }]) => top < 0 || bottom > foot).map(([name, { top, bottom }]) => `${name}, ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(foot)}`);
+  }, parts);
+
 for (const [width, high] of [[1280, 700], [620, 700]]) {
   test(`in a low window every answer can be seen with the question, and what each step did with the picture: ${width} by ${high}`, { timeout: 120000 }, async () => {
     await lessonIn({ width, high, full: true, blocks: EVERY.map((name) => block(name)) }, async ({ tab, frame, setContext }) => {
-      // In the page: that all of these are in view, over the foot, or what of them is not.
-      const hidden = (parts) =>
-        now(frame).locator('.cell').evaluate((cell, parts) => {
-          const foot = cell.querySelector(':scope > .acts').getBoundingClientRect().top;
-          return [...cell.querySelectorAll(parts)].filter((part) => part.checkVisibility()).map((part) => [part.className, part.getBoundingClientRect()]).filter(([, { top, bottom }]) => top < 0 || bottom > foot).map(([name, { top, bottom }]) => `${name}, ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(foot)}`);
-        }, parts);
       const sheet = [];
       const keep = async (name, state) => SHOTS && ['lock', 'geyser'].includes(name) && sheet.push([{ name: `${name}, ${state}`, png: await tab.screenshot() }]);
       for (const name of EVERY) {
@@ -447,7 +451,7 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
         const asked = await at(frame, 0);
         await steady(frame);
         assert.equal(asked.answers.length, guess.options.length);
-        assert.deepEqual(await hidden('.q, .scene, .opt'), [], `${name}: the question, the picture and every answer`);
+        assert.deepEqual(await hidden(frame, '.q, .scene, .opt'), [], `${name}: the question, the picture and every answer`);
         await keep(name, 'question');
         await now(frame).locator('.opt').last().click();
         const [sure, go] = await Promise.all([now(frame).locator('.sure'), primary(frame)].map((part) => part.boundingBox()));
@@ -458,7 +462,7 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
           await press(frame);
           assert.ok((await at(frame, stage)).told, `${name}, step ${stage} says what it did`);
           await steady(frame);
-          assert.deepEqual(await hidden('.scene, .scene-told'), [], `${name}, step ${stage}: the picture and what the step did`);
+          assert.deepEqual(await hidden(frame, '.scene, .scene-told'), [], `${name}, step ${stage}: the picture and what the step did`);
           if (stage === guess.after) await keep(name, 'proof');
         }
         const { fits, inside, apart } = await drawing(frame);
@@ -476,15 +480,90 @@ for (const [width, high] of [[1280, 700], [620, 700]]) {
   });
 }
 
+// The heart has four answers and the most names.
+const heart = { ...block('heart'), title: 'Look inside', picture: HEART };
+test('at 1280 by 800 all four answers are in sight with the picture, also in the review; in a lower window the rule over the buttons says how many are still under it', { timeout: 90000 }, async () => {
+  await lessonIn({ width: 1280, high: 800, full: true, blocks: [heart] }, async ({ tab, frame, setContext }) => {
+    const below = () => now(frame).locator('.acts').evaluate((acts) => (getComputedStyle(acts, '::after').content === 'none' ? '' : acts.dataset.below));
+    await at(frame, 0);
+    await steady(frame);
+    assert.deepEqual([await hidden(frame, '.q, .scene, .opt'), await below()], [[], ''], 'the question');
+    await now(frame).locator('.opt').first().click(); // the wrong one
+    await checkAs(frame, 'Think so');
+    for (let stage = 0; stage < HEART.stages.length; stage++) {
+      await at(frame, stage);
+      await press(frame);
+    }
+    await at(frame, HEART.stages.length);
+    await goTo(frame, 'heart-0-review');
+    await at(frame, 0);
+    await steady(frame);
+    assert.deepEqual([await hidden(frame, '.q, .scene, .opt'), await below()], [[], ''], 'the review');
+    await tab.setViewportSize({ width: 1280, height: 620 });
+    setContext({ displayMode: 'fullscreen' });
+    const said = await until(below, Boolean, 'the rule to say that there is more');
+    const [, n] = said.match(/^(\d) more answers? below$/);
+    assert.ok(Number(n) === (await hidden(frame, '.opt')).length || Number(n) === (await hidden(frame, '.opt')).length - 1, `${said}: one that is in sight for more than half counts as in sight`);
+    await now(frame).locator('.opt').last().scrollIntoViewIfNeeded();
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await until(below, (left) => !left, 'nothing to be said once all of them are in sight');
+    assert.deepEqual(await hidden(frame, '.opt'), []);
+  });
+});
+
+test('in a low window on a phone the answer just picked is whole over the foot, which grows by “How sure?”, and clear of what that says is still below', { timeout: 60000 }, async () => {
+  await lessonIn({ width: 390, high: 640, full: true, blocks: [heart] }, async ({ frame }) => {
+    await at(frame, 0);
+    await steady(frame);
+    const row = now(frame).locator('.opt').first();
+    // It is in sight as it is picked, down to the foot as that is before.
+    await row.evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - e.closest('.cell').querySelector('.acts').getBoundingClientRect().top + 2));
+    await steady(frame);
+    const foot = () => now(frame).locator('.acts').evaluate((acts) => acts.offsetHeight);
+    const before = await foot();
+    await row.locator('input').evaluate((radio) => radio.click());
+    await now(frame).locator('.acts .sure').waitFor();
+    await steady(frame);
+    assert.ok((await foot()) > before + 10, 'the foot is higher now');
+    const [words, sign, of, end] = await row.evaluate((e) => {
+      const acts = e.closest('.cell').querySelector('.acts');
+      const rule = acts.getBoundingClientRect().top;
+      return [e.children[2].getBoundingClientRect().bottom, rule - parseFloat(getComputedStyle(acts, '::after').height) / 2, e.getBoundingClientRect().bottom, rule];
+    });
+    assert.ok(of <= end, `the row ends at ${of}, the foot begins at ${end}`);
+    assert.ok(words <= sign, `its words end at ${words}, the sign begins at ${sign}`);
+  });
+});
+
+test('on a phone how the answer went and why, and later what each step did, are in sight with the picture over the button that goes on: the names come after them', { timeout: 90000 }, async () => {
+  await lessonIn({ width: 390, high: 844, full: true, blocks: [heart] }, async ({ frame }) => {
+    await at(frame, 0);
+    await now(frame).locator('.opt').nth(HEART.guess.answer).click();
+    await checkAs(frame, 'Think so');
+    for (let stage = 0; stage <= HEART.stages.length; stage++) {
+      const { told, list } = await at(frame, stage);
+      await steady(frame);
+      if (stage) {
+        assert.ok(told, `step ${stage} says what it did`);
+        assert.deepEqual(await hidden(frame, `.scene, .scene-told, .band > .comment > p`), [], `step ${stage}`);
+      }
+      assert.ok(list.length > 4, 'the names are there too');
+      const order = await now(frame).locator('.cell').evaluate((cell) => ['.scene', '.scene-told', '.scene-list', '.foot > .caption'].map((part) => cell.querySelector(part)).filter((part) => part?.checkVisibility()).map((part) => part.getBoundingClientRect().top));
+      assert.deepEqual(order, order.toSorted((a, b) => a - b), `step ${stage}: the picture, what the step did, the names, what is simplified`);
+      if (stage < HEART.stages.length) await press(frame);
+    }
+  });
+});
+
 // ---- For a screen reader ---------------------------------------------------------------------------------------------------
 test('a screen reader hears the question with the names of the parts, then what is in 3D, what each step did, and how the answer went, in that order', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ tab, frame }) => {
     await at(frame, 0);
     const { guess, caption, simplified, stages } = PICTURES.lock;
-    const { plain } = wordsOf('lock');
+    const { bare } = wordsOf('lock');
     const answers = now(frame).getByRole('radiogroup', { name: guess.q, exact: true });
     assert.equal(await answers.evaluate((group) => document.getElementById(group.getAttribute('aria-describedby')).textContent), caption, 'the caption is read with the answers');
-    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: plain(option), exact: true }).count(), 1, `an answer is read as “${plain(option)}”`);
+    for (const option of guess.options) assert.equal(await answers.getByRole('radio', { name: bare(option), exact: true }).count(), 1, `an answer is read as “${bare(option)}”`);
     const read = await now(frame).locator('.body').ariaSnapshot();
     assert.doesNotMatch(read, /img|text: [A-F]\b|Textbook|3D/, 'the drawing and its letters are not read, and nothing says yet that it can be seen in 3D');
 
@@ -501,7 +580,7 @@ test('a screen reader hears the question with the names of the parts, then what 
     await press(frame);
     await at(frame, 2);
     const heard = (await frame.evaluate(() => window.__heard)).join(' ');
-    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${plain(guess.because)}`, stages[1].then, stages[1].say];
+    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${bare(guess.because)}`, stages[1].then, stages[1].say];
     let from = 0;
     for (const words of order) {
       const place = heard.indexOf(words, from);
@@ -642,7 +721,7 @@ test('an answer that is left before its proof counts as it was given, says nothi
     assert.deepEqual([state.answers, state.told, state.said, state.buttons, state.side], [
       [`right: ${named(guess.options[0])} Answer`, `wrong: ${named(guess.options[1])}`],
       stages[0].then,
-      [`Not quite Why: ${named(guess.because)} It comes back at the end. Source 1`],
+      [`Not quite Why: ${named(guess.because)} This question comes back at the end. Source 1`],
       [stages[1].do],
       '3D',
     ]);
@@ -1261,9 +1340,12 @@ for (const width of [717, 390]) {
         assert.equal(await focused(), name);
         await tab.keyboard.press('Tab');
       }
-      // The switch is one stop: it comes after the names on the picture, and before those under it.
+      // The switch is one stop: it comes after the names on the picture. Those under it come after how the answer went, with its
+      // source.
       if (await names.first().evaluate((name) => !name.matches('.scene-name'))) {
         await names.first().focus();
+        await tab.keyboard.press('Shift+Tab');
+        assert.ok(await frame.evaluate(() => document.activeElement.matches('.comment .cites a')), 'the source of how it went');
         await tab.keyboard.press('Shift+Tab');
       }
       assert.ok(await frame.evaluate(() => document.activeElement.matches('.scene-sides input:checked')), 'then the switch');
@@ -1946,7 +2028,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     // the verdict comes all the same.
     const { guess } = PICTURES.lock;
     const lock = wordsOf('lock');
-    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} It comes back at the end. Source 1`] };
+    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
     for (const [n, id, what] of [[2, 'grows', 'while it grows'], [3, 'lock', 'before the proof']]) {
       await at(frame, 0);
       await now(frame).locator('.opt').nth(1).click();
@@ -2079,7 +2161,7 @@ test('a picture is built while the student is on a card before it, so that the p
   });
 });
 
-test('what the student asks about a picture has the parts by name', { timeout: 60000 }, async () => {
+test('what the student asks about a picture, and what the recap says of their answer, have the parts by name, as a sentence does', { timeout: 60000 }, async () => {
   await lessonIn({ blocks: [block('lock')] }, async ({ frame, seen }) => {
     const { guess } = PICTURES.lock;
     const { plain } = wordsOf('lock');
@@ -2094,6 +2176,9 @@ test('what the student asks about a picture has the parts by name', { timeout: 6
     const [message] = await until(() => seen.messages, (all) => all.length === 1, 'the question to reach the chat');
     for (const words of [guess.q, guess.options[1]]) assert.ok(message.includes(plain(words)), `“${plain(words)}” is in what is asked: ${message}`);
     assert.doesNotMatch(message, /[{}]|\([A-F]\)/);
+    assert.equal(plain(guess.options[1]), 'The plug turns, but with force');
+    await goTo(frame, 'recap');
+    assert.match(await now(frame).innerText(), /You said “The plug turns, but with force”\./);
   });
 });
 

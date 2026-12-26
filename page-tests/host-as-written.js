@@ -73,7 +73,7 @@ for (const place of PLACES) test(`${place[2]}: a likely wrong answer gets the re
       return comment.locator('p:not(.band-h)').allTextContents();
     };
     const WORKED = 'The worked solution is there when you want it.';
-    const LATER = 'It comes back at the end.';
+    const LATER = 'This problem comes back at the end.';
     await press(frame);
     assert.equal(await at(frame), 'step-practice');
     // One that nobody wrote a reason for has none. One that is named has its own, whatever is typed round the number.
@@ -112,6 +112,42 @@ for (const place of PLACES) test(`${place[2]}: a likely wrong answer gets the re
     if (!(await points.evaluate((d) => d.open))) await points.locator('summary').click();
     assert.deepEqual(await points.locator('li').allTextContents(), POINTS.map((p) => p.replaceAll('`', '')));
     assert.equal(await points.locator('li code').textContent(), 'in place');
+  });
+});
+
+// A chance to work out, asked in percent and then as a share.
+const CHANCES = [
+  { kind: 'number', q: 'Of 86 lamps that light up, 38 are faulty. What is the chance that one of them is faulty, in percent?', answer: 44.2, tolerance: 0.7, unit: '%', wrong: [{ answer: 48, why: 'That counts the good ones.' }], solution: ['38 ÷ 86 = 0.442.'] },
+  { kind: 'number', q: 'Of 8 slices, 2 are left. What fraction of the slices is that?', answer: 0.25, tolerance: 0.01, solution: ['2 ÷ 8 = 0.25.'] },
+];
+for (const place of PLACES) test(`${place[2]}: a chance typed as 0.442 where a percent is asked counts, with a line that says so, and the other way round; the answer is said without what is still accepted, which only helps a near miss`, { timeout: 120000 }, async () => {
+  const blocks = [{ type: 'practice', id: 'practice', title: 'Chances', problems: CHANCES, sources: [1] }];
+  await lessonIn(place, { lesson: { blocks } }, async (host) => {
+    const { tab, frame, seen } = host;
+    const card = now(frame);
+    const answer = async (typed) => {
+      await card.locator('.answer').fill(typed);
+      await press(frame);
+      await card.locator('.comment').first().waitFor();
+      return card.locator('.comment').first().evaluate((comment) => [...comment.querySelectorAll(':scope > p')].map((p) => p.textContent));
+    };
+    const solved = async () => {
+      await card.getByRole('button', { name: 'Show solution' }).click();
+      return card.locator('.comment.hint > p').last().textContent();
+    };
+    await press(frame);
+    assert.deepEqual(await answer('0.442'), ['Correct', '0.442 is 44.2 %.']);
+    await fitted(tab, frame, seen);
+    await press(frame); // Next problem
+    assert.deepEqual(await answer('25'), ['Correct', '25 % is 0.25.']);
+    // Afresh: a near miss, one the lesson knows, and one far off, each with its solution then. None says at first what the
+    // answer is near.
+    for (const [typed, says] of [['45', 'The answer is 44.2 %. Anything from 43.5 to 44.9 counts.'], ['48', 'The answer is 44.2 %.'], ['12', 'The answer is 44.2 %.']]) {
+      await show(host, { lesson: { blocks } });
+      await press(frame);
+      assert.doesNotMatch((await answer(typed)).join(' '), /44|43|±/);
+      assert.equal(await solved(), says, typed);
+    }
   });
 });
 
@@ -314,6 +350,22 @@ test('a formula, a fraction and a number typed as a keyboard has them are right,
     for (const [k, answer] of ['CO₂', '1/2', '1/3', '12 500', '٥'].entries()) {
       await check(answer, 'right');
       if (k < 4) await press(frame);
+    }
+  });
+});
+
+test('an accepted answer in a few words more is right, and one with another beside it is wrong', { timeout: 60000 }, async () => {
+  const problems = [
+    { kind: 'text', q: 'Which element in water turns to the salt?', accept: ['hydrogen', 'H'], wrong: [{ answer: 'oxygen', why: 'That end turns away.' }], solution: ['Hydrogen.'] },
+    { kind: 'text', q: 'Is it the stroma or the grana?', accept: ['stroma'], solution: ['The stroma.'] },
+  ];
+  await lessonIn(PLACES[0], { lesson: { blocks: [{ type: 'practice', id: 'practice', title: 'Type it', problems, sources: [1] }] } }, async ({ frame }) => {
+    const card = now(frame);
+    for (const [answer, how] of [['the element hydrogen (H)', 'right'], ['grana stroma', 'wrong']]) {
+      await press(frame);
+      await card.locator('.answer').fill(answer);
+      await press(frame);
+      await card.locator(`.comment.${how}`).waitFor();
     }
   });
 });

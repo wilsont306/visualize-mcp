@@ -8,6 +8,7 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
+import { keepCode, namesLine, onOneLine } from './lines.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -127,6 +128,15 @@ export function lessonNotes(lesson) {
     b.type === 'quiz' ? b.questions.flatMap((q, k) => ((q.kind === 'choice' || q.kind === 'predict') && q.because === undefined ? [`"${b.id}" #${k + 1}`] : [])) : [],
   );
   if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
+  // Code: the reason after a guess at what it prints, and the steps that go through a program.
+  const silent = lesson.blocks.filter((b) => b.type === 'code' && b.task === 'predict' && b.because === undefined).map((b) => `"${b.id}"`);
+  if (silent.length) notes.push(`No "because" on ${silent.join(', ')}. Next time say why the code prints this, in this order: the page shows it after the guess and in the review, before the notes on single lines.`);
+  const coded = lesson.blocks.some((b) => b.type === 'code'); // a lesson with none has no block to name
+  const byNumber = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && namesLine(t));
+  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(byNumber)).map((b) => `"${b.id}"`);
+  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
+  const early = lesson.blocks.flatMap((b, i) => (b.type === 'steps' && b.code && lesson.blocks.slice(i).some((x) => x.id === b.code && x.task === 'predict') ? [`"${b.id}"`] : []));
+  if (early.length) notes.push(`${early.join(', ')} ${early.length === 1 ? 'goes' : 'go'} through code before the student has guessed what it prints. Next time put the steps after the guess.`);
   // A drawing that is no step of its own has no heading.
   const untitled = lesson.blocks.filter((b) => b.title === undefined && b.step !== false).map((b) => `"${b.id}"`);
   if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
@@ -203,6 +213,30 @@ const says = (text, q) => {
   const [right, wrong] = answersOf(q);
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
+
+// The words of a text that tell it from another: of three letters or more, "valves" as "valve", without the smallest of a sentence.
+const SMALL = new Set('the and for are was were has have its that this these those with from into than then when where which who what how not but you your they them there each all does can'.split(' '));
+const telling = (texts) => new Set(texts.flatMap((t) => (typeof t === 'string' && spaced(t).match(/[\p{L}\p{N}]{3,}/gu)) || []).filter((w) => !SMALL.has(w)).map((w) => w.replace(/s$/, '')));
+// Whether a text says a name, whole or by a part of it: "Respiration sets the energy free" says "Cellular respiration". A part is a
+// third or more of the words that are the name's own, and not in the others the student reads or chooses from.
+function tells(text, name, others) {
+  if (holds(text, name)) return true;
+  const [said, known] = [telling([text]), telling(others)];
+  const own = [...telling([name])].filter((w) => !known.has(w));
+  const told = own.filter((w) => said.has(w)).length;
+  return told > 0 && told * 3 >= own.length;
+}
+
+// Whether the text of a question's drawing says what the student is to find out: the right answer, a name that is a "?" or a
+// number until then, or two of the things to put in order. The page shows it with the answer then. In doubt it does: a text that
+// comes late costs less than one that spoils the question.
+export function textTells(q, { text, labels = [] }) {
+  const [right, wrong] = answersOf(q);
+  const asked = [...labelsOf(q, labels, true), ...labels.filter((l) => q.targets?.includes(l.on))];
+  const seen = labels.filter((l) => !asked.includes(l)).map((l) => l.text);
+  const told = (names, others = []) => names.filter((name, k) => tells(text, name, [q.q, ...others, ...names.filter((_, j) => j !== k)])).length;
+  return right.some((a) => holds(text, a)) || (Boolean(q.options ?? q.accept) && told([right[0]], wrong) > 0) || told(asked.map((l) => l.text), seen) > 0 || told(q.items ?? []) > 1;
+}
 
 // What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
 // one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
@@ -312,12 +346,16 @@ export function cleanText(text) {
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
 // of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
+// But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
+// (lines.js).
+const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    if (lines.has(where)) return kept;
+    return MAY_HOLD_CODE.test(where) ? keepCode(kept) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
   if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
@@ -326,7 +364,7 @@ function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
 }
 
 // A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
-// is shown on one line, so it is put on one. found gets where characters were taken out, worded as checkLesson words
+// is shown on one line, so it is put on one, but for code in a question. found gets where characters were taken out, worded as checkLesson words
 // where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
 export function cleanLesson(lesson, found = []) {
   if (!isTable(lesson)) return lesson;
@@ -445,7 +483,7 @@ const say = (p) => `${p.where}: ${p.what}`;
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
 // ("again", an order or label question's "because" or "hint", a number or text problem's "wrong"), or of the block (its "summary", a
-// steps block's "tries", a diagram's "text", any block's "ask").
+// steps block's "tries" or "code", a diagram's "text", a code block's "because", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures = true, out = new Set() } = {}) {
@@ -466,7 +504,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
   const text = (where, v, max, { optional = false } = {}) => {
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
-    if (v.length > max) return bad(where, `must be at most ${max} characters, not ${v.length}`), false;
+    const { length } = onOneLine(v); // the rows round code don't count
+    if (length > max) return bad(where, `must be at most ${max} characters, not ${length}`), false;
     return true;
   };
   // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so
@@ -526,6 +565,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
   const diagrams = new Map(); // id -> { shapes: Set, labelled: Set, labels }
+  const programs = new Map(); // id of a code block -> how many lines its code has
   const pointedAt = new Set(); // the ids of those that a step, stage, card or question shows
   lesson.blocks.forEach((b, i) => {
     if (!isTable(b) || out.has(`${i}`)) return;
@@ -535,6 +575,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       ids.add(b.id);
     }
     if (b.type === 'diagram' && typeof b.id === 'string') diagrams.set(b.id, { shapes: idsIn(b.shapes), labelled: idsIn(b.labels, 'on'), labels: b.labels });
+    if (b.type === 'code' && typeof b.id === 'string') programs.set(b.id, typeof b.code === 'string' && b.code.trim() ? b.code.split('\n').length : 0);
   });
   unit = {};
 
@@ -675,7 +716,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
 
   const FIELDS = {
     diagram: ['title', 'view', 'shapes', 'labels', 'text', 'step'],
-    steps: ['title', 'diagram', 'items', 'tries'],
+    steps: ['title', 'diagram', 'code', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
     flashcards: ['title', 'cards'],
@@ -685,7 +726,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     algorithm: ['title', 'algorithm', 'input'],
     rig: ['title', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
-    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'notes', 'also'],
+    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'because', 'notes', 'also'],
     scene: ['title', 'picture'],
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
@@ -799,9 +840,20 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
 
     if (b.type === 'steps') {
       if (b.diagram !== undefined) pointAt(at, b.diagram);
+      // The program they go through, which stands where a drawing or a rig would, with the lines each step lights in it.
+      const codeLines = programs.get(b.code);
+      if (b.code !== undefined) droppable('code', () => {
+        if (!codeLines) bad(`${at}.code`, codeLines === 0 ? `"${called(b.code)}" has no code to go through` : `"${called(b.code)}" is not a code block in this lesson${programs.size ? ` (code blocks: ${[...programs.keys()].map(called).join(', ')})` : ''}`);
+        if (b.diagram !== undefined || (Array.isArray(b.items) && b.items.some((s) => s?.rig !== undefined))) bad(`${at}.code`, 'is one picture too many: steps show a diagram, a rig or the code they go through');
+        if (codeLines && Array.isArray(b.items)) b.items.slice(0, 2 * LIMITS.steps).forEach((s, i) => {
+          if (s?.lines !== undefined) list(`${at}.items[${i}].lines`, s.lines, 1, LIMITS.highlight).forEach((n, j) => {
+            if (!(Number.isInteger(n) && n >= 1 && n <= codeLines)) bad(`${at}.items[${i}].lines[${j}]`, `must be a line of the code, 1 to ${codeLines}`);
+          });
+        });
+      });
       list(`${at}.items`, b.items, 2, LIMITS.steps).forEach((s, k) => {
         const where = `${at}.items[${k}]`;
-        if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+        if (!table(where, s, ['text', 'image', 'highlight', 'lines', 'tip', 'mistake', 'why', 'rig', 't'])) return;
         if (s.rig !== undefined || s.t !== undefined) {
           if (s.rig === undefined) bad(`${where}.rig`, 'must name the rig block that t is a time in');
           else if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
@@ -814,6 +866,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
           if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
           else pointAt(where, b.diagram, s.highlight);
         }
+        // Without the code (the page may have dropped it) they light nothing.
+        if (s.lines !== undefined && b.code === undefined && !lenient) bad(`${where}.lines`, 'needs the block to name the code block they are lines of, in "code"');
       });
       // Try it: do the move count times, and say how many worked; target is how many should.
       if (b.tries !== undefined) droppable('tries', () => {
@@ -977,6 +1031,10 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       const task = oneOf(`${at}.task`, b.task, CODE_TASKS) ? b.task : null;
       if (text(`${at}.prompt`, b.prompt, LIMITS.line) && (task === 'modify' || task === 'make')) novel(`${at}.prompt`, b.prompt);
       text(`${at}.hint`, b.hint, LIMITS.line, { optional: true });
+      if (b.because !== undefined) droppable('because', () => {
+        if (task && task !== 'predict') bad(`${at}.because`, 'is only for predict: why the code prints what it does, shown after the guess');
+        else text(`${at}.because`, b.because, LIMITS.line);
+      });
       const program = (where, v, { empty = false } = {}) => {
         if (typeof v !== 'string') return bad(where, 'must be Python code, as text');
         if (!empty && !v.trim()) return bad(where, 'must not be empty');

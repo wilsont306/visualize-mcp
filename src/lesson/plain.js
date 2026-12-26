@@ -14,6 +14,8 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { clip, quoted } from '../page/asks.js';
 import { isOwn } from '../research/brief.js';
 import { EVERYDAY } from './everyday.js';
+import { wordsOnly } from './lines.js';
+import { UNSPACED } from './time.js';
 
 // A sentence is asked to have about twelve words. A stretch ends at a full stop, a colon, a semicolon or a dash.
 export const LONG = 20;
@@ -46,7 +48,7 @@ export function everyday(w, deeper = true) {
 }
 
 // One key for the forms of a word (in lower case): merge, merges, merged, merging.
-const stem = (word) =>
+export const stem = (word) =>
   word
     .replace(/ies$/, 'y')
     .replace(/(s|x|z|ch|sh)es$/, '$1')
@@ -63,7 +65,13 @@ const plainly = (text) => text.replace(/`[^`\n]+`/g, 'x').replace(/\d[\d.,]*(?:[
 // Hindi and Bengali, the Urdu full stop, the Arabic question mark, those of Armenian, Burmese, Khmer and Ethiopic, and the
 // wide ones of Chinese and Japanese, which no space follows.
 const STOPS = '।॥۔؟։။។៕።。！？';
-const ENDS = new RegExp(`\\n+|(?<=[.!?…]["”’')\\]]?)\\s+(?=["“‘'([]?[\\p{Lu}\\p{Lo}\\p{N}\`])|(?<=[${STOPS}]["”’')\\]」』）]?)(?![${STOPS}"”’')\\]」』）])\\s*`, 'u');
+// What one starts with in place of a capital: a number ("5 cells", "−50 mV"), code, a sign ("√x"), the name of a quantity, one
+// small letter with what is on it ("μ is", "p̂ =", "x₁ is", but not the word "a"), a name with a small letter before its
+// capital ("mRNA", "pH"), or the letter of an item ("(b) the rate").
+const OPENS = /[\p{Lu}\p{Lo}\p{N}\p{Sm}\p{Sc}`]|[-–]\p{N}|(?!a\s)\p{Ll}[\p{M}\p{N}′']*[\s,]|\p{Ll}{1,2}\p{Lu}|(?:\p{Ll}|[ivx]+)\)/.source;
+// None ends after a word cut short, "e.g. x" or "Fig. (a)".
+const CUT_SHORT = /(?<!(?:^|[\s(])(?:(?:e\.g|i\.e|cf|vs|viz|approx|ca|[Ff]igs?|[Ee]qs?|Dr|Mrs?|Ms|Prof|St)\.|[Nn]os?\.(?=\s+\p{N})))/.source;
+const ENDS = new RegExp(`\\n+|(?<=[.!?…]["”’')\\]]?)${CUT_SHORT}\\s+(?=["“‘'([]?(?:${OPENS}))|(?<=[${STOPS}]["”’')\\]」』）]?)(?![${STOPS}"”’')\\]」』）])\\s*`, 'u');
 const sentencesOf = (text) =>
   text
     .split(ENDS)
@@ -124,12 +132,14 @@ function standing(text, { word, place }) {
 const NAMING = /\b(?:call(?:s|ed)?|known\s+as|names?|named|means?|meaning|stands?\s+for|short\s+for|words?|terms?|labell?ed|says?)\b/i;
 // ...or a word that is said to be what stands before it, by what comes just before the word and just after ("The orange
 // one is hydroxide, the brown one bromine", "a small bag, the vesicle,", "(the pivot)", "and you have an arpeggio"). A name
-// may have up to three words ("it keeps turning round: alternating current")...
+// may have up to three words ("it keeps turning round: alternating current"). A sum says what a number is, too ("Multiply it
+// by the beats in a minute to get the cardiac output")...
 const SAID = [
   [/(?:\b(?:is|are|was|were|be)|[’']s)\s+(?:(?:an?|the|its|their|your|our|one|two|three|four|both|also|just|really|only|all)\s+)*(?:(?!(?:in|on|at|by|of|to|inside|under|over|near|from|with|for|between|behind|like|as|than|into|not|out|up|down|off|there|when|where|what|and|or)\s)[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*(?:[.,;:!?)]|$|(?:and|or|that|which|with|of)\b)/i],
   [/,\s+(?:or\s+)?(?:(?:an?|the|its|their)\s+)?["“]?$/i, /^["”]?\s*[,.;:)]/],
   [/,\s+(?:or\s+)?(?:an?|the|its|their)\s+(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[,.;:)]/i],
   [/,\s+(?:and|so)\s+(?:you|we|that|this|it)\s+(?:have|get|makes?|gives?|speak\s+of)\s+(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}["“]?$/i, /^(?:\s+[a-zà-ɏ]+){0,2}["”]?\s*[.,;:!?)]/i],
+  [/\b(?:multiply|divide|add|subtract|times|plus|minus|take\s+away)\b.*\b(?:to\s+(?:get|find)|(?:you|we)\s+(?:get|have)|gives?|makes?)\s+(?:(?:you|an?|the|its|their|your|one)\s+){0,2}(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*(?:[.,;:!?)]|$)/i],
   [/\b(?:is|are)\s[^,]*,\s+(?:and\s+)?the\s[a-zà-ɏ\s]{2,40}\s$/i, /^\s*[.,;]/],
   [/[:–—]\s*(?:(?:an?|the)\s+)?(?:[a-zà-ɏ]+\s+){0,2}$/i, /^(?:\s+[a-zà-ɏ]+){0,2}\s*[.!?]?$/i],
   [/^\W*(?:(?:an?|the)\s+)?$/i, /^\s*[:–—]/],
@@ -212,7 +222,7 @@ const LISTED = new Map([...EVERYDAY].map((w) => [w, about(w)]));
 function inOrder(lesson) {
   const texts = [];
   const review = [];
-  const teaches = (where, text, asked = '') => typeof text === 'string' && texts.push({ where, text, asked });
+  const teaches = (where, text, asked = '') => typeof text === 'string' && texts.push({ where, text: wordsOnly(text), asked });
   const asks = (text) => typeof text === 'string' && texts.push({ asks: text });
   const shows = (...names) => texts.push({ shown: names.filter((n) => typeof n === 'string').join(' ') });
   const list = (v, each) => (v ?? []).forEach(each);
@@ -253,6 +263,7 @@ function inOrder(lesson) {
     if (b.type === 'code') {
       asks(b.prompt);
       teaches(`${at}.hint`, b.hint, b.prompt);
+      teaches(`${at}.because`, b.because, b.prompt);
       list(b.notes, (n, k) => teaches(`${at}.notes[${k}].text`, n.text));
       list(b.also, (a, k) => list(a.differs, (d, n) => teaches(`${at}.also[${k}].differs[${n}].text`, d.text)));
     }
@@ -269,7 +280,11 @@ const FIRST_IDEA = 'comes before what it is: the idea first, then its name';
 
 // The hard sentences of what a lesson teaches: [{ where, sentence, why: [what makes it hard, and what to do] }]. brief
 // is the research the lesson is built from. The lesson has passed checkLesson.
-export function hardSentences(lesson, brief = {}) {
+export const hardSentences = (lesson, brief) => readThrough(lesson, brief).found;
+
+// Those sentences (found), and what they could be found to be in the lesson's language (sought): hard to follow in English,
+// too long in another that puts spaces between its words, nothing (null) in one that puts none there.
+function readThrough(lesson, brief = {}) {
   const known = new Map();
   const asRead = new Map();
   const sentences = (text = '') => {
@@ -299,8 +314,9 @@ export function hardSentences(lesson, brief = {}) {
     }
   }
   const keys = (...all) => new Set(all.flatMap((one) => one.words.map((w) => w.key)));
-  // The words of the topic, and of what the student's own material is about, are theirs already.
-  const topic = keys(...[lesson.topic, ...(brief.sources ?? []).filter(isOwn).map((s) => s.title)].flatMap(sentences));
+  // The words of the topic, of what the student's own material is about, and of what the research says they need to know
+  // first, are theirs already.
+  const topic = keys(...[lesson.topic, ...(brief.sources ?? []).filter(isOwn).map((s) => s.title), ...(brief.prerequisites ?? [])].flatMap(sentences));
   let researched;
   const inResearch = (key) => (researched ??= keys(read(JSON.stringify(RESEARCHED.map((k) => brief[k] ?? '')).replace(/\\[nrt]/g, ' '), known))).has(key);
   const lookUp = new Map(); // whether somebody may have to look a word up
@@ -337,25 +353,31 @@ export function hardSentences(lesson, brief = {}) {
       if (why.length) found.push({ where, sentence, why });
     });
   }
-  return found;
+  const unspaced = english ? 0 : total((one) => UNSPACED.reduce((n, [signs]) => n + (one.s.match(signs)?.length ?? 0), 0));
+  const sought = english ? 'hard to follow' : unspaced > total((one) => one.s.length) / 5 ? null : 'too long';
+  return { found, sought };
 }
 
 // The same in lines for teach's result, or none. The lesson is shown all the same. A new round costs the student a wait and
 // what they have done, so it is asked for only when MANY sentences are hard; a word that comes too early is no reason for
-// one either: the model can say what it is in the chat.
+// one either: the model can say what it is in the chat. again: the lesson is to be sent again (in: for another reason, so
+// these are mended in the same go; out: whether it is now).
 const MANY = 4;
-export function plainNotes(lesson, brief) {
-  const hard = hardSentences(lesson, brief);
-  if (!hard.length) return [];
+export function plainNotes(lesson, brief, { again = false } = {}) {
+  const { found: hard, sought } = readThrough(lesson, brief);
+  if (!hard.length) return { lines: [], again, fine: sought && `no sentence was found ${sought}` };
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
-  return [
-    heavy >= MANY
+  const lines = [
+    again
+      ? "In the same go, say these as to a bright five-year-old, just as true and shorter, where you keep them. What can't be said more simply may stay:"
+      : heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
-      ? `The lesson is fine as it is: don't send it again for this. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`
-      : `The lesson is fine as it is: don't send it again for this. ${hard.length === 1 ? 'A word' : 'Some words'} may come before the student knows what ${hard.length === 1 ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
+      ? `The lesson is fine as it is: don't send it again. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`
+      : `The lesson is fine as it is: don't send it again. ${one ? 'A word' : 'Some words'} may come before the student knows what ${one ? 'it is' : 'they are'}, so say it in a few plain words when they ask about that step:`,
     ...hard.slice(0, SHOWN).map(({ where, sentence, why }) => `- ${where}: ${quoted(clip(sentence, 120))} ${why.join('; ')}.`),
     ...(hard.length > SHOWN ? [`- and ${hard.length - SHOWN} more like these.`] : []),
   ];
+  return { lines, again: again || heavy >= MANY, fine: null };
 }

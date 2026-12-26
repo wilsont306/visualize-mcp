@@ -5,7 +5,7 @@
 // Server only: the page does not load zod.
 import { z } from 'zod';
 import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
-import { KINDS, SOURCE_TYPES, OWN_TYPES, BRIEF_LIMITS } from '../research/brief.js';
+import { KINDS, KINDS_SAID, SOURCE_TYPES, OWN_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
 // ---- Lengths and counts ------------------------------------------------------------------------------------------
@@ -36,7 +36,8 @@ const briefSource = z.strictObject({
   url: text(BRIEF_LIMITS.url).optional().describe("A web page's full address"),
   part: text(BRIEF_LIMITS.part).optional().describe('In place of url, for the student\'s own material: where in it, e.g. "page 3", "slides 4 to 6" or "question 2" (of several files, "Lecture 5, page 3")'),
   type: z.enum([...SOURCE_TYPES, ...OWN_TYPES]).describe(`${OWN_TYPES.slice(0, -1).join(', ')} and ${OWN_TYPES.at(-1)} are only for what the student gave you (a photo of the board is notes): the page shows it to them as "Your notes, page 3"`),
-  note: said.describe('What this source contributed. If you read only a search extract of it, say so'),
+  note: said.describe('What this source contributed'),
+  extract: z.boolean().optional().describe('true for a web page of which you read only what the search showed. The page tells the student so, once for all of them: leave it out of the notes'),
 });
 const briefExample = z.strictObject({ text: said, source: z.number().int() });
 const briefReference = z.strictObject({
@@ -49,10 +50,10 @@ const briefReference = z.strictObject({
 
 export const briefSchema = z.strictObject({
   topic: text(BRIEF_LIMITS.short).describe('What the student wants to learn, e.g. "Balisong: the Y2K rollover" or "Quicksort"'),
-  kind: z.enum(KINDS).describe('skill: something done with the body or hands; algorithm: a procedure a computer runs; concept: anything else to understand'),
+  kind: z.enum(KINDS).describe(KINDS_SAID),
   summary: said.describe('What the research found, in two or three sentences'),
   sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation. When the student's own material says what to teach: its parts, and at least ${BRIEF_LIMITS.checks} web pages`),
-  facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources. Also where sources disagree, or a simple rule stops being true'),
+  facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources, with the course\'s own word for each part, state and step. Also where sources disagree, or a simple rule stops being true'),
   misconceptions: some(cited, ...BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
   corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, leaves unclear, or leaves out though one needs it, and what is right. Each cites its part and the web page that shows it"),
   steps: some(cited, ...BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
@@ -72,11 +73,12 @@ const name = text(LIMITS.id);
 const id = name.describe('Unique: letters, digits, - and _, a letter first');
 const point = z.tuple([z.number(), z.number()]).describe("[x, y] in the diagram's units, y down");
 const triple = z.tuple([z.number(), z.number(), z.number()]);
+// The same field where it was described before: what it is for is said once.
+const bare = (field) => field.meta({ ...field.meta(), description: undefined });
+const lineNumber = whole(1, LIMITS.codeLines); // of a program
 const highlight = some(name, 1, LIMITS.highlight).optional().describe('Shape ids on the diagram to light up');
 const diagramRef = name.optional().describe('The id of a diagram block in this lesson');
 
-// The same field where it was described before: what it is for is said once.
-const bare = (field) => field.meta({ ...field.meta(), description: undefined });
 // What every block has. How to write them is said once, in teach's description, and what they are on the first block (a note).
 const base = {
   id,
@@ -111,43 +113,39 @@ const picture = {
   hide: some(name, 1, LIMITS.highlight).optional().describe('Shape ids whose labels give the answer away, the wrong options too: they show once it is given'),
   image: z.strictObject({ ...commons, alt: text(LIMITS.alt).describe('What can be seen in it, without the answer') }).optional().describe('Or a photo, as on a step'),
 };
-const pictureAgain = Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)]));
-// A new case of a question or problem, for the review to ask in its place: the same fields but its kind. check.js reads
-// them as it reads the question's own, so the model is told that here, and not shown every field a second time.
-const again = z.looseObject({}).optional().describe('The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer');
-
-// Said short after the first.
-const againToo = z.looseObject({}).optional().describe('A new case, for the review: the same without kind and again');
+const pictureAgain = { ...Object.fromEntries(Object.entries(picture).map(([k, field]) => [k, bare(field)])), image: z.strictObject({ ...commons, alt: text(LIMITS.alt) }).optional() };
+// A question or problem of a kind, with its fields, and "again": a new case, which the review asks in its place. It has the
+// same fields but kind, and check.js reads them as it reads the question's own, so the model is given their names there, and
+// what each one is only once. told: what to put there, short after the first (NEW_CASE).
+const NEW_CASE = 'The same idea on a new case, for the review: this same object without kind and again, clear by itself, with a different right answer, which was no wrong option of the first case. It takes nothing over: a drawing or hint it needs is its own';
+const asks = (kind, fields, told = 'A new case, for the review: the same without kind and again') => {
+  const names = Object.keys(fields);
+  const again = { description: told, properties: Object.fromEntries(names.map((k) => [k, {}])), required: names.filter((k) => !fields[k].safeParse(undefined).success) };
+  return z.strictObject({ kind, ...fields, again: z.looseObject({}).optional().meta(again) });
+};
 
 const question = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.enum(['choice', 'predict']).describe('predict: q is a change or situation, and the student predicts what happens'),
-    q: line,
-    options,
-    answer,
-    why,
-    because,
-    hint: qhint,
-    ...picture,
-    reveal: z.strictObject({ diagram: name, highlight }).optional().describe('A diagram shown once they have answered'),
-    again,
-  }),
-  z.strictObject({ kind: z.literal('order'), q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain, again: againToo }),
-  z.strictObject({ kind: z.literal('label'), q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint), again: againToo }),
+  asks(
+    z.enum(['choice', 'predict']).describe('predict: q is a change or situation, and the student predicts what happens'),
+    { q: line, options, answer, why, because, hint: qhint, ...picture, reveal: z.strictObject({ diagram: name, highlight: bare(highlight) }).optional().describe('A diagram shown once they have answered') },
+    NEW_CASE,
+  ),
+  asks(z.literal('order'), { q: line, items: some(text(LIMITS.short), 3, LIMITS.order).describe('Written in the right order, each clear on its own: the page shuffles them'), because: line.optional().describe('Why this is the order, e.g. what has to happen before what'), hint: bare(qhint), ...pictureAgain }),
+  asks(z.literal('label'), { q: line, diagram: name, targets: some(name, 1, LIMITS.targets).describe('Shape ids whose labels the student must put back; each needs a label on that diagram'), because: line.optional().describe('What tells the parts apart'), hint: bare(qhint) }),
 ]);
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
-const wrong = (answer) => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe('Likely wrong answers. why: what went wrong on the way there, without the right answer');
-const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number()), hint: line.optional(), solution };
-const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers; how they are typed is ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
+const wrong = (answer, near = '') => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe(`Likely wrong answers.${near} why: what went wrong on the way there, without the right answer`);
+const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number(), ' A number typed within tolerance of one counts as it, also with its unit or a decimal comma.'), hint: line.optional(), solution };
+const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers: other names, not other spellings. Capitals, articles, H2O for H₂O or a plain minus change nothing. Add a word\'s plural'), wrong: wrong(text(LIMITS.short), ' Matched as accept is: one per mistake, not per spelling.'), hint: line.optional(), solution };
 const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
 // shown: what a problem may show with its words. A set from the practice tool has no drawings to show, and its page loads
 // no photos.
 const problems = (shown = {}) => {
   const problem = z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('number'), ...numberFields, ...shown, again: againToo }),
-    z.strictObject({ kind: z.literal('text'), ...textFields, ...shown, again: againToo }),
-    z.strictObject({ kind: z.literal('choice'), ...pickFields, ...shown, again }),
+    asks(z.literal('number'), { ...numberFields, ...shown }),
+    asks(z.literal('text'), { ...textFields, ...shown }),
+    asks(z.literal('choice'), { ...pickFields, ...shown }, NEW_CASE),
   ]);
   if (problem.options.length !== PROBLEM_KINDS.length) throw new Error('schema.js and check.js disagree on the problem kinds');
   return some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");
@@ -170,21 +168,18 @@ const angle = z.number().meta({ minimum: -LIMITS.angle, maximum: LIMITS.angle })
 const joints = z.record(name, angle).refine((v) => Object.keys(v).length <= 2 * LIMITS.parts, { error: ({ input }) => `must name ${LIMITS.parts} parts at most, not ${Object.keys(input).length}` });
 
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
-const image = z
-  .strictObject({
-    file: text(LIMITS.file).optional().describe('The exact name of a Commons file you have seen, as find_photos gives it'),
-    search: text(LIMITS.short).optional().describe('Or words to search Commons with, when the exact picture does not matter'),
-    alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
-    caption: text(LIMITS.alt).optional().describe('A few words under it, naming any parts that could be mixed up'),
-  })
-  .optional()
-  .describe('A photo: "file" or "search", one of the two');
-
-const lineNumber = whole(1, LIMITS.codeLines);
+const photo = {
+  file: text(LIMITS.file).optional().describe('The exact name of a Commons file you have seen, as find_photos gives it'),
+  search: text(LIMITS.short).optional().describe('Or words to search Commons with, when the exact picture does not matter'),
+  alt: text(LIMITS.alt).describe('What is really in the picture, for people who cannot see it'),
+  caption: text(LIMITS.alt).optional().describe('A few words under it, naming any parts that could be mixed up'),
+};
+const image = z.strictObject(photo).optional().describe('A photo: "file" or "search", one of the two');
+const imageAgain = z.strictObject(Object.fromEntries(Object.entries(photo).map(([k, field]) => [k, bare(field)]))).optional();
 
 // Each kind of block, with a line on what it is for: a chat may cut teach's description short, and shows this whole.
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('note'), ...base, text: text(LIMITS.note).describe('One idea, in a few short, direct sentences'), image, sources }).describe('A short text: one idea in a few sentences, with a photo if one helps'),
+  z.strictObject({ type: z.literal('note'), ...base, text: text(LIMITS.note).describe('One idea, in a few short, direct sentences'), image: imageAgain.describe('A photo, as on a step'), sources }).describe('A short text: one idea in a few sentences, with a photo if one helps'),
   z.strictObject({
     type: z.literal('diagram'),
     ...more,
@@ -192,18 +187,20 @@ const block = z.discriminatedUnion('type', [
     shapes: some(shape, 1, LIMITS.shapes).describe('Named shapes; the server draws them hand-drawn. Describe the picture, do not write SVG. Each id is unique: letters, digits, - and _, a letter first. style is thin (a fine line), dashed, filled (solid ink) or shaded (hatched)'),
     labels: some(z.strictObject({ on: name.describe('A shape id'), text: text(LIMITS.short), side: z.enum(SIDES).optional().describe('Where it goes when it is not in its shape. Labels under the bars of a chart: all below') }), 0, LIMITS.shapes).optional(),
     text: line.optional().describe('One or two sentences under the drawing: what to notice in it, e.g. what the shaded part is or which way to read it'),
-    step: z.boolean().optional().describe('false: no step of its own, seen only where a question, step, stage or card names it'),
+    step: z.boolean().optional().describe('false: no step of its own. It shows, with its text under it and without its title, only where a question, step, stage or card names it'),
     sources: cites.optional(),
   }).describe('A labelled drawing of named shapes, which steps, stages, cards and questions can point at'),
   z.strictObject({
     type: z.literal('steps'),
     ...more,
     diagram: diagramRef,
+    code: name.optional().describe('For steps through a program, its code block, shown in place of a diagram. For a predict block, put the steps after the guess'),
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),
-        image: image.describe('A photo, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. A still, not a GIF, which loops with no way to stop it, unless the motion is the point'),
+        image: image.describe('A photo, when one shows it better than words: what the step says at that moment, from the student\'s side where that matters. A still, unless the motion is the point: a GIF loops with no way to stop it'),
         highlight,
+        lines: some(lineNumber, 1, LIMITS.highlight).optional().describe('Lines of that code, to light'),
         tip: line.optional(),
         mistake: line.optional(),
         why: line.optional(),
@@ -227,7 +224,7 @@ const block = z.discriminatedUnion('type', [
     type: z.literal('cycle'),
     ...more,
     loop: z.boolean().describe('true when the last stage leads back to the first, as in a life cycle'),
-    stages: some(z.strictObject({ name: text(LIMITS.short), text: line, diagram: diagramRef, highlight }), 2, LIMITS.stages),
+    stages: some(z.strictObject({ name: text(LIMITS.short), text: line, diagram: bare(diagramRef), highlight: bare(highlight) }), 2, LIMITS.stages),
     sources: cites,
   }).describe('Stages in order, each a name and what happens in it; it can lead back to the start'),
   z.strictObject({
@@ -237,7 +234,7 @@ const block = z.discriminatedUnion('type', [
     rows: some(z.strictObject({ aspect: text(LIMITS.title).describe("The row's name, on its left"), cells: some(line, 2, LIMITS.columns).describe('One per column') }), 1, LIMITS.rows),
     sources: cites,
   }).describe('Things side by side, or a small table: the rows of some data, or what a query gives'),
-  z.strictObject({ type: z.literal('flashcards'), ...more, cards: some(z.strictObject({ front: line, back: line, diagram: diagramRef, highlight }), 1, LIMITS.cards), sources: cites }).describe('Cards to turn over, for what has to be known by heart: terms, signs, numbers'),
+  z.strictObject({ type: z.literal('flashcards'), ...more, cards: some(z.strictObject({ front: line, back: line, diagram: bare(diagramRef), highlight: bare(highlight) }), 1, LIMITS.cards), sources: cites }).describe('Cards to turn over, for what has to be known by heart: terms, signs, numbers'),
   z.strictObject({ type: z.literal('quiz'), ...more, questions: some(question, 1, LIMITS.questions), sources: cites }).describe('Questions the page marks: choose, predict what happens, put in order, or label a diagram'),
   z.strictObject({ type: z.literal('practice'), ...more, problems: problems(pictureAgain), sources: cites }).describe('Problems to work out, each answered by a number, a short text or a choice, with a worked solution'),
   z.strictObject({
@@ -269,26 +266,27 @@ const block = z.discriminatedUnion('type', [
     language: z.enum(LANGUAGES),
     task: z
       .enum(CODE_TASKS)
-      .describe('predict: the student guesses what the code prints, then runs it to check; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it'),
+      .describe('predict: the student types what the code prints, a line for each line it prints, and the page marks it; run: they run it and play with it; modify: they change it to do what the prompt asks; make: they write it'),
     prompt: line.describe('What to do, e.g. "What does this print?" or "Change it so it prints the squares from 1 to 5"'),
     code: text(LIMITS.code).describe(`The code shown (for make, a starting point; may be empty). Up to ${LIMITS.codeLines} lines; no input()`),
-    solution: text(LIMITS.code).optional().describe(`modify and make only: code that does what the prompt asks, up to ${LIMITS.codeLines} lines. The page marks the attempt against what it prints`),
-    hint: line.optional(),
+    solution: text(LIMITS.code).optional().describe(`modify and make: code that does what the prompt asks, up to ${LIMITS.codeLines} lines`),
+    hint: line.optional().describe('Offered before the guess, or after a miss'),
+    because: line.optional().describe('predict: why it prints this, in this order, in one to three short sentences'),
     notes: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes)
       .optional()
-      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open only after the guess, but still never give away what it prints'),
+      .describe('Notes on single lines of `code`, shown when the student taps the line number, e.g. {line: 2, text: "`b = a` does not copy the list: both names now point at one list"}. In a predict block they open after the guess'),
     also: some(
       z.strictObject({
-        language: text(LIMITS.language).describe('The language, e.g. JavaScript, Java or C'),
+        language: text(LIMITS.language).describe('e.g. JavaScript, Java or C'),
         code: text(LIMITS.code).describe(`The same program in that language, line for line where it can be. Up to ${LIMITS.codeLines} lines`),
         match: some(z.strictObject({ python: lineNumber, line: lineNumber }), 1, LIMITS.codeLines).optional().describe('Lines that do the same job: a Python line and the line here'),
-        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. On a predict block they show after the guess, as its notes do'),
+        differs: some(z.strictObject({ line: lineNumber, text: text(LIMITS.step) }), 1, LIMITS.notes).optional().describe('Lines here that look like the Python but behave differently, e.g. {line: 3, text: "/ between two whole numbers drops the fraction here"}. In a predict block they open after the guess'),
       }),
       1,
       LIMITS.also,
     )
       .optional()
-      .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run. On a predict block, the notes on how a line differs open after the guess'),
+      .describe('The same program in other languages, in tabs beside the Python to compare. They are shown, not run'),
     sources: cites,
   }).describe('Python the page runs (also SQL, with sqlite3): the student predicts what it prints, runs it, changes it or writes it'),
   z.strictObject({ type: z.literal('scene'), ...more, title: text(LIMITS.title), picture: name.describe('A name from research_plan') }).describe('A ready-made 3D picture with its own question, where research_plan names one'),
@@ -304,5 +302,5 @@ export const lessonSchema = z.strictObject({
   goal: text(LIMITS.goal).describe('One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it'),
   image: image.describe('A photo of the goal: the result, done right. The page shows it first'),
   keyPoints: some(text(LIMITS.keyPoint), 2, LIMITS.keyPoints).optional().describe('What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe'),
-  blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, about ten minutes in all, shown in order. id, title, summary, ask and sources are the same on each as on a note'),
+  blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, shown in order. id, title, summary, ask and sources are the same on each as on a note'),
 });

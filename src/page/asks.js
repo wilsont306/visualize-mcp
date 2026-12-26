@@ -5,6 +5,7 @@
 // (about), and this says what to ask about it. Below, how a message is put together: lesson text in quotes (quoted),
 // code in a fence (fenced), and the whole as Claude takes it (tidy).
 import { cleanText } from '../lesson/check.js';
+import { pieces, onOneLine } from '../lesson/lines.js';
 
 const HINT_FIRST = 'A hint first, please.';
 const HINT = 'Can you give me a hint?';
@@ -17,14 +18,15 @@ const WALK = 'Can you walk me through it?';
 // comparison again: a new one.
 const FIVE = ['Explain it like I’m 5', 'with a new comparison, not one from the lesson.'];
 
-// A step with nothing to answer, by kind of block; and the opening card.
+// A step with nothing to answer, by kind of block; and the opening card. Each fits whatever a block of its kind is about: a
+// comparison may be of two tools or of the two halves of one process, and steps may be to do or to follow.
 export const STEP_ASKS = {
   note: [FIVE, 'Can you give me an example?', 'Why does this matter?'],
   diagram: ['What should I notice here?', FIVE, 'Why does this matter?'],
-  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
-  cycle: [FIVE, 'Why does it happen in this order?', 'Can you give me an example?'],
-  compare: ['Can you explain the difference?', FIVE, 'When would I use each one?', 'Can you give me an example of each?'],
-  rig: ['What should I watch for here?', FIVE, 'Can you describe the move in words?', 'What is the most common mistake here?'],
+  steps: [FIVE, 'What is the most common mistake here?', 'Why is it in this order?'],
+  cycle: [FIVE, 'Why does it happen in this order?', 'What happens if one stage is missing?'],
+  compare: ['Can you explain the difference?', FIVE, 'What do they have in common?', 'How can I remember which is which?'],
+  rig: ['What should I watch for here?', FIVE, 'Can you describe it in words?', 'Why does it move like this?'],
   footage: ['What should I look for here?', 'What is the most common mistake here?', 'How can I practise this safely?'],
   algorithm: ['What should I watch for here?', FIVE, 'Where is this used?'],
   intro: ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?'],
@@ -34,8 +36,10 @@ export const MOVE_ASKS = ['Why does it make this move?', FIVE, 'What should I wa
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
 // The opening card of a set of practice problems (a lesson that is only practice, as the practice tool sends).
 export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?'];
-// How-to steps at Try it: before a count, and once the count fell short of its target or met it.
+// How-to steps that end with Try it: on the way there, and at it, before a count and once the count fell short of its
+// target or met it.
 export const TRIES_ASKS = {
+  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
   open: ['How do I know I did it right?', 'What is the most common mistake here?'],
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
@@ -77,7 +81,7 @@ export const WHY_ASKS = {
 // list asks for a similar example instead. noun names the check in the hints ("the practice problem"), for one that
 // sits far from Ask, so they read as being about it.
 export function checkAsks(what, r, shown, noun = null) {
-  const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
+  const said = r?.said == null ? null : `I answered ${quoted(clip(r.said, 200))}${r.sure === 'guess' ? ' without being sure' : ''}`;
   const hint = noun ? `Can you give me a hint for ${noun}?` : HINT;
   const needed = noun ? `Which idea do I need for ${noun}?` : NEEDED;
   if (!said) {
@@ -114,12 +118,17 @@ export function askList(list, own = []) {
 
 // Text cut to max characters, with … where it was cut.
 export function clip(text, max) {
-  const t = String(text).trim();
+  const all = String(text).trim();
+  const t = all.length <= max ? all : onOneLine(all); // cut, code would lose its end
   return t.length <= max ? t : `${t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
 }
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
-// so nothing in it can close them and speak in the student's voice.
-export const quoted = (text) => `“${String(text).replace(/\s*\n\s*/g, ' ').replace(/[“”„‟]/g, '"').trim()}”`;
+// so nothing in it can close them and speak in the student's voice. Code with lines of its own keeps them, in a fence.
+const oneLine = (words) => words.replace(/\s*\n\s*/g, ' ').trim();
+export const quoted = (text) =>
+  `“${pieces(String(text).replace(/[“”„‟]/g, '"'))
+    .map((p) => (p.code ? `\n\`\`\`\n${p.code}\n\`\`\`\n` : oneLine(p.words)))
+    .join('')}”`;
 // Words in quotes at the end of a sentence: a full stop after them, unless they end in a mark of their own.
 export const closed = (words) => (/[.!?…]”$/.test(words) ? words : `${words}.`);
 // Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in
