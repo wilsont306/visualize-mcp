@@ -172,7 +172,8 @@ code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height:
 .formula, .formula span:not(.held) { display: inline-block; max-width: 100%; }
 .formula { vertical-align: top; }
 .formula code { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.formula > code > span:not(.held) { max-width: calc(100% - var(--ds-s3)); margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); border-radius: inherit; background: inherit; line-height: 1.25; }
+.formula > code > span:not(.held) { max-width: calc(100% - var(--ds-s3)); margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); border-radius: inherit; background: inherit; }
+.formula > code span:not(.held, :has(span:not(.held))) { padding-block: calc(2 * var(--ds-line)) var(--ds-line); } /* its smallest parts, as tall as the ground of code in a line */
 .held, .formula, .formula * { text-decoration: inherit; }
 .held { white-space: nowrap; }
 :is(#title, .chip .t, .s, .next b) :is(.formula, .formula *) { display: inline; white-space: inherit; }
