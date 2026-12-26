@@ -41,6 +41,9 @@ const FOR_CHAT = [
   ["btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet')", "btn(predicting ? 'Ask Claude to check my guess' : 'Ask Claude to check my code', 'quiet for-chat')"],
   ["btn('Ask the tutor to check it', 'quiet')", "btn('Ask the tutor to check it', 'quiet for-chat')"],
   ["btn('More practice', 'quiet')", "btn('More practice', 'quiet for-chat')"],
+  // Once nothing is left to answer or to review, More practice is also what the recap leads on to
+  ['more: practise };', 'more: NEXT };'],
+  ['c.primary(beside[offer[0]].textContent, does[offer[0]]);', "c.primary(beside[offer[0]].textContent, does[offer[0]]); step.cell.querySelector('[data-primary]').classList.toggle('for-chat', offer[0] === 'more');"],
   ['from these sources. Ask if something looks wrong.', 'from these sources.'],
 ];
 const onShow = (script) => FOR_CHAT.reduce((code, [from, to]) => { if (!code.includes(from)) throw new Error(`The lesson page no longer has ${from}: see what in it needs a chat.`); return code.replaceAll(from, to); }, script);
