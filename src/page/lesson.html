@@ -166,15 +166,17 @@ a { color: inherit; text-underline-offset: var(--ds-s1); }
 code { font: var(--ds-code) var(--font-mono); font-weight: inherit; line-height: 1; padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); background: var(--ds-fill); }
 /* A formula (lesson.js, rich): boxes in a box, so a line breaks round it, then before its "=", then before a "+" or a "×",
  * and in a bracket last. One of several lines has its first on the line it stands in, beside the point or the number of a
- * list, and in code each of them has its ground. A line under or through the words goes on in the boxes. In a name on one
- * line, which is cut where it does not fit, a formula is words like the others. */
+ * list. In code each box has the ground of the whole, behind all of its lines, and leaves room for the bracket and the full
+ * stop that touch it. A line under or through the words goes on in the boxes. In a name on one line, which is cut where it
+ * does not fit, a formula is words like the others. */
 .formula, .formula span:not(.held) { display: inline-block; max-width: 100%; }
 .formula { vertical-align: top; }
 .formula code { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.formula > code > span:not(.held) { max-width: calc(100% - var(--ds-s3)); margin-inline: calc(-1 * var(--ds-s1)); padding-inline: var(--ds-s1); border-radius: inherit; background: inherit; line-height: 1.25; }
 .held, .formula, .formula * { text-decoration: inherit; }
 .held { white-space: nowrap; }
-.held > .formula { max-width: calc(100% - var(--ds-s4)); white-space: normal; }
-:is(#title, .t, .s, .next b) :is(.formula, .formula span) { display: inline; white-space: inherit; }
+:is(#title, .chip .t, .s, .next b) :is(.formula, .formula *) { display: inline; white-space: inherit; }
+@media (min-width: 600px) { .map-row .t :is(.formula, .formula *) { display: inline; white-space: inherit; } }
 /* What the lesson says starts, and reads, in its own direction, a paragraph at a time: in a right-to-left script from the
  * right. An answer in code reads from the left. */
 :is(h1, h2, h3, p, li, th, td, figcaption, .words, .item), :is(figcaption, .btn-row, .opt) > span, .btn-row > span > :is(b, .name, .text, .caption) { unicode-bidi: plaintext; }
@@ -802,12 +804,13 @@ tbody th { font-weight: var(--ds-strong); }
 :is(thead, tbody) :first-child:is(th, td) { min-width: 0; padding-left: var(--ds-s3); }
 .short { min-width: 0; }
 td.short, td.short .formula { white-space: nowrap; }
+.whole .formula span:not(:has(span:not(.held))) { white-space: nowrap; } /* its smallest parts: "P(sick | positive)" */
 .wide :first-child:is(th, td) { position: sticky; left: 0; background: var(--ds-surface); }
 /* On a phone a table of three things or more has closer cells and narrower columns, the names' too, while it fits so; one that
- * scrolls has the room for its columns again. In the narrowest frames a table of two things fits without scrolling: closer
- * cells, in the captions' size. */
+ * scrolls has the room for its columns again. One with formulas has closer cells where their brackets are whole so. In the
+ * narrowest frames a table of two things fits without scrolling: closer cells, in the captions' size. */
 @media not all and (min-width: 600px) {
-  .many { --cell: var(--ds-s2); }
+  .many, .whole:not(.wide) > table:has(.formula) { --cell: var(--ds-s2); }
   .many:not(.wide > *) { --narrowest: calc(var(--ds-measure) / 6.5); }
   .many :first-child:is(th, td):not(.short) { min-width: var(--narrowest, calc(var(--ds-measure) / 5)); }
 }

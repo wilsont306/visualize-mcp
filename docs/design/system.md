@@ -66,7 +66,8 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   height of its line.
 - A formula or an equation in the text ("P(sick) × P(positive | sick) ÷ P(positive)"), in code or in words, stays on one
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
-  before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|".
+  before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
+  counts its first or last thing ("2 H₂ + O₂", "= 70 mL"), and what touches it: a full stop stands at the end of its last line.
 - The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
   its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
   the left. The numbers, the marks and the margin rule stay at the left.
@@ -495,7 +496,8 @@ Five kinds. One state set for all of them.
   guessed this one right. …", "You skipped this. …"; gone over once more, it is what they did in the review, and the case is
   no longer called new. A step with one question is named without a number.
 - A share typed in its other form is right, and the line under "Correct" says how it was read: "0.442 is 44.2 %." Not where
-  the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones.
+  the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones. "44" is 0.44 only where a chance,
+  a share or the like is what the problem asks for, not a ratio or a number of days.
 - The answer is said alone, never with "±", which reads as a margin of error. After a near miss, what counts goes with it:
   "Anything from 43.5 to 44.9 counts."
 - Hint: a second comment under the first, rule and word in `--ds-help`, a bulb icon. The first stays. Once the question is settled (right, or its answer or worked solution shown) the hint goes. It can be had until it was read, after a second miss too. One that fills in a
@@ -657,6 +659,8 @@ Five kinds. One state set for all of them.
 - Wider than the card: the table scrolls sideways with its first column held (on `--ds-surface`), its far edge fades
   while more is out of sight, and a caption line over it says so: "Scroll the table sideways to see the rest." One that fits
   has no ground anywhere, and no line.
+- "P(sick | positive)" in a cell is on one line where the table fits so, under 600px with 8px sides, and where it scrolls
+  anyway. Else the bracket breaks, and the table fits.
 - Under 360px: cells have 8px sides and `--ds-cap`, so a table of two things fits without scrolling. The first column's
   words stay on the text edge.
 - The figures of two clips compared: columns as narrow as their words, with 8px sides, so all five fit a phone.

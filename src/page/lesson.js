@@ -39,6 +39,7 @@ function el(tag, props = {}, ...children) {
 // pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
 // text round it.
 const CODE = /`([^`\n]+)`/g;
+const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
 function rich(text) {
   const frag = document.createDocumentFragment();
@@ -50,9 +51,9 @@ function rich(text) {
     const [whole] = formulas(code, { code: true });
     if (typeof whole === 'string') frag.append(...[before, el('code', { dir: 'ltr' }, code), after].filter(Boolean));
     else {
-      const formula = el('span', { dir: 'ltr', className: 'formula' }, el('code', { dir: 'ltr' }, ...boxes(whole)));
-      // A line may break beside a box, so what touches it is held to it.
-      frag.append(before || after ? el('span', { className: 'held' }, before, formula, after) : formula);
+      // What touches it is in its box: a full stop after a formula of two lines stands at the end of the second.
+      const dir = FROM_RIGHT.test(String(text).replace(CODE, '')) ? 'rtl' : 'ltr';
+      frag.append(el('span', { dir, className: 'formula' }, before, el('code', { dir: 'ltr' }, ...boxes(whole)), after));
     }
   }
   return frag;
@@ -1097,18 +1098,25 @@ export function start() {
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
-  // .wide), and fades at the edge while more is out of sight (.more). A line over it says so.
+  // .wide), and fades at the edge while more is out of sight (.more). A line over it says so. The brackets of a formula stay
+  // whole where the table fits so, or scrolls anyway (.whole).
   function tableBox(table) {
     const box = el('div', { className: 'table-scroll' }, table);
     const goesOn = el('p', { className: 'small-note table-more', hidden: true }, 'Scroll the table sideways to see the rest.');
+    const more = () => box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
     const fit = () => {
+      const { scrollLeft } = box; // its narrowest form has less to scroll, or nothing, and would not leave it there
+      const over = () => box.scrollWidth > box.clientWidth;
       box.classList.remove('wide'); // whether it fits is for its narrowest form
-      const wide = box.scrollWidth > box.clientWidth;
-      box.classList.toggle('wide', wide);
+      box.classList.add('whole');
+      if (over()) box.classList.remove('whole');
+      const wide = over();
+      if (wide) box.classList.add('wide', 'whole');
+      box.scrollLeft = scrollLeft;
       goesOn.hidden = !wide;
-      box.classList.toggle('more', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+      more();
     };
-    box.addEventListener('scroll', fit, { passive: true });
+    box.addEventListener('scroll', more, { passive: true });
     const sizes = new ResizeObserver(fit);
     sizes.observe(box);
     sizes.observe(table);
@@ -1328,7 +1336,7 @@ export function start() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
         // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
         const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(named(o)), ': ', rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(`${named(o)}:`), ' ', rich(y))))) : null;
       },
       onChange: null,
     };
