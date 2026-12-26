@@ -1624,7 +1624,12 @@ export function start() {
       if (next === beside) return;
       beside = next;
       c.secondary(next);
-      if (next && next === sure) inView(() => showWithActs(sure));
+      if (next && next === sure) inView(() => {
+        showWithActs(sure);
+        // It makes a phone's foot higher, over the row just picked: that comes clear of it.
+        const picked = footSticks() && v.node.querySelector('.opt:has(:checked)');
+        if (picked) showPart(picked);
+      });
     }
     v.onChange = () => {
       if (over) return;

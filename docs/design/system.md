@@ -465,7 +465,7 @@ Five kinds. One state set for all of them.
 
 - After an answer is picked, the foot's left side shows one segment group: Not sure · Think so · Sure. Think so is chosen
   already, so pick then Enter checks as "think so". The main button says Check. Under 600px the group takes a row of its
-  own above the main button.
+  own above the main button. Where the foot sticks, the answer just picked comes clear of it.
 - Segments: 36 tall (44 on touch), `--ds-cap`/600, group edge 1px `--ds-control`, radius 8; chosen: `--ds-text` ground,
   `--ds-on-mark` label.
 - Before the group, its label, "How sure?" (`--ds-cap`, `--ds-text-2`). It takes Skip's place: Skip is there until there is
