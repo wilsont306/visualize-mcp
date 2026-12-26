@@ -35,16 +35,18 @@ export function examSteps({ questions, topics }, kit) {
   // In words: how many are right of the ones they answered. What was left open is not called wrong.
   const told = ({ right, tried, open, unsure }) => [tried && `${right} of ${tried} correct`, open && `${open} left open`, unsure && `${unsure} not sure`].filter(Boolean);
   // The same where it shows: a line ends between two of them, not inside one.
-  const shown = (counted, between) => told(counted).map((words) => words.replaceAll(' ', '\u00a0')).join(between);
+  const shown = (words, between) => words.map((some) => some.replaceAll(' ', '\u00a0')).join(between);
+  // Beside a topic's marks, which show each of its questions: how many are right, and at most one thing more. All of it is there
+  // for a screen reader, which has no marks.
+  const inShort = (x) => [el('span', { className: 'sr-only' }, told(x).join(', ')), el('span', { ariaHidden: 'true' }, shown(told(x).slice(0, 2), ', '))];
   // The topics, the one to go over first on top: the smallest share right of what they answered, then the most they were
   // not sure of. So those with nothing against them but questions left open (ahead) come after these, and last those they know.
-  const MARKS = ['ok', 'unsure', 'miss', 'open'];
   const share = (x) => (x.tried ? x.right / x.tried : 1);
   const byTopic = () =>
     topics
       .map((topic, k) => {
         const c = count(topic.of);
-        const marks = topic.of.map(stateOf).sort((x, y) => MARKS.indexOf(x) - MARKS.indexOf(y)).map((state) => (state === 'open' ? 'todo' : state));
+        const marks = topic.of.map(stateOf).map((state) => (state === 'open' ? 'todo' : state));
         return { ...topic, k, ...c, marks, knows: c.right === topic.of.length && !c.unsure, ahead: c.open > 0 && c.right === c.tried && !c.unsure };
       })
       .sort((x, y) => x.knows - y.knows || share(x) - share(y) || y.unsure - x.unsure || y.tried - x.tried || x.k - y.k);
@@ -53,6 +55,7 @@ export function examSteps({ questions, topics }, kit) {
   // Its subject, its size and its level. Not its topics: "Backside attack" on the first card can answer the first question.
   const opening = makeStep({ kind: 'intro', id: 'goal', title: 'Start', heading: subject });
   opening.what = () => kit.size;
+  opening.went = () => (opening.seen ? { mark: 'done', word: 'seen' } : null); // built or not: a test the browser kept opens further on
   opening.build = () => {
     const { c } = opening;
     opening.cell.classList.add('opening');
@@ -74,18 +77,19 @@ export function examSteps({ questions, topics }, kit) {
     step.label = String(i + 1); // its number in the lists of steps; on its card the heading has it
     step.name = () => `question ${i + 1} of ${n}`;
     step.says = () => (t.done ? `Question ${i + 1}, ${step.went().word}` : `Question ${i + 1} of ${n}`);
-    step.what = () => (step.seen || t.done ? clip(plain(q.q), 90) : ''); // one they have not opened yet is not told
+    step.what = () => (step.seen || given(i) || t.done ? clip(plain(q.q), 90) : ''); // one they have not opened yet is not told
     // Until it is handed in an answer has no mark, only a dot.
     step.went = () => {
       if (!t.done) return t.unsure[i] ? { mark: 'unsure', word: 'not sure' } : given(i) ? { mark: 'given', word: 'answered' } : { mark: null, word: 'not answered' };
-      return { ok: { mark: 'right', word: 'correct' }, miss: { mark: 'wrong', word: 'not quite' }, unsure: { mark: 'unsure', word: 'not sure' }, open: { mark: 'unsure', word: 'left open' } }[stateOf(i)];
+      return { ok: { mark: 'right', word: 'correct' }, miss: { mark: 'wrong', word: 'not quite' }, unsure: { mark: 'unsure', word: 'not sure' }, open: { mark: 'open', word: 'left open' } }[stateOf(i)];
     };
     step.build = () => {
       const { c } = step;
       const v = (step.v = kit.view(i));
+      if (given(i)) v.put(t.answers[i]);
       const of = el('span', { className: 'of' }, ` of ${n}`); // what counts once it is handed in is how many there are to go over
       step.cell.querySelector('h2 .words').append(of);
-      const doubt = el('input', { type: 'checkbox' });
+      const doubt = el('input', { type: 'checkbox', checked: t.unsure[i] });
       const tick = el('label', { className: 'tick doubt' }, doubt, 'Not sure');
       const rules = short && !i ? el('p', { className: 'rules' }, RULES) : null; // it has no opening card to say so
       c.body.append(...[rules, v.node, tick].filter(Boolean));
@@ -149,7 +153,7 @@ export function examSteps({ questions, topics }, kit) {
     if (!r.right) v.reveal();
     v.narrow(given(i));
     v.look?.tell?.();
-    explain({ c, v }, i, q);
+    explain({ c, v }, i, q, t.counted[i] ? 'Counted as correct' : null);
   }
   function explain({ c, v }, i, q, words = null) {
     const r = results[i];
@@ -174,7 +178,7 @@ export function examSteps({ questions, topics }, kit) {
     // It is there as its card opens, which has its heading read and its top in view: nothing here moves the page.
     c.leaving = true;
     c.tell(
-      { ok: 'right', miss: 'wrong', unsure: 'unsure', open: 'unsure' }[state],
+      { ok: 'right', miss: 'wrong', unsure: 'unsure', open: 'open' }[state],
       words ?? { ok: 'Correct', miss: 'Not quite', unsure: 'Correct, but you weren’t sure', open: 'You left this one open' }[state],
       state !== 'miss' ? null : q.kind === 'order' ? `${t.answers[i].filter((item, k) => item === k).length} of ${q.items.length} in the right place.` : r.why,
       answer,
@@ -234,7 +238,7 @@ export function examSteps({ questions, topics }, kit) {
       const weak = list.filter((x) => !x.knows);
       last.title = 'Results';
       heading(weak.length ? 'Results' : `All ${n} correct`);
-      const words = (x) => el('span', { className: 'words' }, el('span', { className: 't' }, rich(x.name)), el('span', { className: 'caption' }, track(x.marks), shown(x, ', ')));
+      const words = (x) => el('span', { className: 'words' }, el('span', { className: 't', dir: 'auto' }, rich(x.name)), el('span', { className: 'caption' }, track(x.marks), ...inShort(x)));
       // On to a short lesson from Claude; or, after a lesson, back to its step, which is still here.
       const row = (x) => {
         const to = short
@@ -244,7 +248,7 @@ export function examSteps({ questions, topics }, kit) {
       };
       const group = (title, rows) => (rows.length ? [el('h3', { className: 'eyebrow' }, title), el('ul', { className: 'by-topic' }, ...rows)] : []);
       fill(box, [
-        ...(weak.length ? [el('p', { className: 'caption score' }, shown(count(all), '\u00a0· '))] : []),
+        ...(weak.length ? [el('p', { className: 'caption score' }, shown(told(count(all)), '\u00a0· '))] : []),
         ...group('Go over these', weak.filter((x) => !x.ahead).map(row)),
         ...group('Left open', weak.filter((x) => x.ahead).map(row)),
         ...(short && weak.length ? [] : group('What you know', list.filter((x) => x.knows).map((x) => el('li', {}, words(x))))),
@@ -259,7 +263,7 @@ export function examSteps({ questions, topics }, kit) {
           last.refresh();
         });
       } else if (short) c.primary('Ten new ones from Claude', () => short.more(c.acts));
-      else if (weak.length) c.primary('Teach me the first topic', () => teach(weak[0], c.acts));
+      else if (weak.length) c.primary([`Teach me “${plain(weak[0].name)}”`, 'Teach me the first topic'], () => teach(weak[0], c.acts));
       else c.primary('See the answers', () => go(cards[0]));
       if (leaves && !see.some((i) => !looked.has(i)) && (short || weak.length)) c.aside(leaves);
       c.asks = () => ({
@@ -268,11 +272,7 @@ export function examSteps({ questions, topics }, kit) {
       });
     };
     const handIn = () => {
-      questions.forEach((q, i) => {
-        kit.build(cards[i]);
-        const r = cards[i].v.grade();
-        results[i] = { ...(given(i) ? r : { said: null, truth: r.truth, why: '', right: false }), because: q.because ?? null };
-      });
+      grade();
       t.done = true;
       fromEnd = false;
       progress();
@@ -289,6 +289,16 @@ export function examSteps({ questions, topics }, kit) {
     };
   };
 
+  // Marks them all, and what the student counted as right by their own word stays so.
+  function grade() {
+    questions.forEach((q, i) => {
+      kit.build(cards[i]);
+      const r = cards[i].v.grade();
+      results[i] = { ...(given(i) ? r : { said: null, truth: r.truth, why: '', right: false }), because: q.because ?? null };
+      if (t.counted[i]) results[i].right = true;
+    });
+  }
+
   // One press: a short lesson on a topic, asked for in the chat, with what went wrong there. What became of the message shows
   // under what was pressed (from).
   function teach(x, from) {
@@ -299,6 +309,16 @@ export function examSteps({ questions, topics }, kit) {
 
   const head = short ? [] : [opening];
   return {
+    // What they gave, for the browser to keep (kept.js), null while there is nothing; and the same put back, before the first
+    // card is drawn.
+    state: () => (t.done || all.some(given) || t.unsure.includes(true) ? t : null),
+    putBack(kept) {
+      const { answers, unsure, counted, done } = kept;
+      Object.assign(t, { answers, unsure, counted });
+      if (!done) return;
+      grade();
+      t.done = true;
+    },
     steps: [...head, ...cards, last],
     running: () => !t.done,
     answered: () => all.filter(given).length,

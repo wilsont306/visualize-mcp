@@ -17,6 +17,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { examSteps } from './examview.js';
 import { footOf } from './foot.js';
+import { testName, keptTest, keepTest, forgetTest } from './kept.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, testAsk, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
 import { LEAVES, claudeAddress, background, offered } from './alone.js';
@@ -544,6 +545,7 @@ export function start() {
     step.cell.append(el('div', { className: 'cell-h' }, el('div', { className: 'card-title' }, over, heading)), body, band, foot, asks, acts);
 
     let onGo = NEXT;
+    let labels = [];
     let often = false;
     let off = '';
     let offField = null; // where a press of the primary while it is off goes, if not the body's first field
@@ -553,14 +555,22 @@ export function start() {
       band,
       foot,
       acts,
-      // The primary: its label, what it does (NEXT moves on), and why it is off, if it is.
+      // The primary: its label, what it does (NEXT moves on), and why it is off, if it is. text: the label, or two of them, the
+      // second for where the first does not fit on one line.
       // often: it is for pressing fast, again and again.
       primary(text, fn = NEXT, offText = '', { often: fast = false } = {}) {
         often = fast;
-        label.textContent = text;
+        labels = [text].flat();
+        label.textContent = labels[0];
+        c.fitLabel();
         onGo = fn;
         acts.classList.toggle('is-next', fn === NEXT);
         c.gate(offText);
+      },
+      fitLabel() {
+        if (labels.length < 2 || !go.getClientRects().length) return;
+        label.textContent = labels[0];
+        if (label.offsetHeight > 1.5 * parseFloat(getComputedStyle(label).lineHeight)) label.textContent = labels[1];
       },
       // Whether the way on is open: the primary goes to the next step, or the step is one to read or watch, which the
       // student can leave as it is (free).
@@ -574,6 +584,7 @@ export function start() {
         if (off) go.setAttribute('aria-disabled', 'true');
         else go.removeAttribute('aria-disabled');
         why.textContent = off;
+        why.classList.remove('if-room');
         if (document.activeElement === go) c.refocus(); // it may be a Continue now, which the whole lesson does not show
         if (steps[at] === step) showNext(); // the line that says what comes next waits for the way on
       },
@@ -594,8 +605,11 @@ export function start() {
         else turning.remove();
       },
       // A quiet line beside the primary, until the next change to it: where the primary takes the student.
-      aside(text) {
-        if (!off) why.textContent = text;
+      // ifRoom: only where it stands on the buttons' own line, and not over them, as on a phone.
+      aside(text, { ifRoom = false } = {}) {
+        if (off) return;
+        why.textContent = text;
+        why.classList.toggle('if-room', ifRoom);
       },
       press: () => go.click(),
       // What stands beside the primary. A button that goes away as it is pressed (a hint opened, Not yet) leaves the
@@ -610,7 +624,7 @@ export function start() {
         if (steps[at] === step) showNext(); // it stands here while the foot has no other action
       },
       // A comment under the answer: its mark and its word (head), then at most a few short lines, each text or an
-      // element. What a check says ('right', 'wrong', 'unsure') goes straight under the answer, in the place of what the
+      // element. What a check says ('right', 'wrong', 'unsure', and in a test 'open' for one left open) goes straight under the answer, in the place of what the
       // last check said. Anything else goes under the comments that are there, so none takes another away: a 'hint' (a
       // bulb), a 'note' (no mark), and what is given after a miss: the 'answer' (a ✓) or the worked 'solution' (a bulb).
       tell(kindOf, head, ...rest) {
@@ -619,7 +633,7 @@ export function start() {
         if (['right', 'answer', 'solution'].includes(kindOf)) for (const hint of band.querySelectorAll(':scope > .hint')) hint.remove();
         const mark = kind === 'hint' ? icon('hint') : kind === 'note' ? null : disc(kind);
         const comment = el('div', { className: `comment ${kind}` }, el('p', { className: 'band-h' }, mark, head), ...rest.filter((r) => r !== null && r !== undefined && r !== '').map((r) => (typeof r === 'string' ? el('p', {}, rich(r)) : r)));
-        if (!['right', 'wrong', 'unsure'].includes(kindOf)) band.append(comment);
+        if (!['right', 'wrong', 'unsure', 'open'].includes(kindOf)) band.append(comment);
         else {
           if (verdict) verdict.replaceWith(comment);
           else band.prepend(comment);
@@ -1258,10 +1272,12 @@ export function start() {
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
       picked: () => shown.find((o) => o.radio.checked)?.k ?? -1,
-      // For a test (examview.js), here and in the other views: the student's answer as it stands, null for none yet, and
-      // narrow(theirs), which leaves on the card only what still counts once it is marked: theirs and the right one, or
+      // For a test (examview.js), here and in the other views: the student's answer as it stands, null for none yet;
+      // put(answer), which gives it back to a card drawn anew (not the label's: only a lesson has one, and its test goes with it);
+      // and narrow(theirs), which leaves on the card only what still counts once it is marked: theirs and the right one, or
       // without an answer of theirs the right one alone.
       value: () => (v.ready() ? v.picked() : null),
+      put: (k) => (shown.find((o) => o.k === k).radio.checked = true),
       narrow() {
         const mine = shown.find((o) => o.radio.checked);
         v.only(...(mine ? [mine.k] : []), q.answer);
@@ -1348,6 +1364,11 @@ export function start() {
       needs: 'Change the order first',
       ready: () => moved,
       value: () => (moved ? order.slice() : null),
+      put(theirs) {
+        order.splice(0, order.length, ...theirs);
+        moved = true;
+        render();
+      },
       narrow: (theirs) => (list.hidden = !theirs), // left open, the order is the page's
       grade: () => {
         const placed = order.filter((item, k) => item === k).length;
@@ -1567,6 +1588,7 @@ export function start() {
       // What the box asks for while it holds something it can't take. Left empty it asks for nothing.
       unread: () => (field.value.trim() && !v.ready() ? v.needs : ''),
       value: () => (v.ready() ? field.value.trim() : null),
+      put: (text) => (field.value = text),
       narrow: (theirs) => [...v.node.children].slice(1).forEach((part) => (part.hidden = !theirs)), // no empty box
       grade() {
         const said = field.value.trim();
@@ -2814,6 +2836,7 @@ export function start() {
         // A test that is here is short, and starts at once. The rest goes to Claude.
         if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
         else if (ALONE && !todo) c.aside(LEAVES);
+        else if (main === 'practise' && missedFirst().length) c.aside('On what you missed', { ifRoom: true }); // beside Test me, which sounds much like it
         if (held) c.refocus();
       };
       step.refresh();
@@ -2971,6 +2994,7 @@ export function start() {
       showNext(); // a miss or a skip can put the review next
     }
     steps.find((s) => (s.kind === 'recap' || s.kind === 'results') && s.built)?.refresh();
+    keepIt();
   }
 
   function addStep(step) {
@@ -3036,6 +3060,7 @@ export function start() {
     });
     showNext();
     drawSteps();
+    keepIt();
     closeAsk(); // Ask's list goes with the step it was opened on
     // What happened to a message for the tutor stays with the step it came from only while that step is open.
     const box = $('tutor');
@@ -3308,6 +3333,7 @@ export function start() {
     if (mode && panel === 'contents') closePanel();
     fitSteps();
     fitTrack();
+    for (const s of steps) s.c.fitLabel();
     keepOn(had);
     if (Boolean(mode) === Boolean(outline)) {
       outline = mode;
@@ -3850,6 +3876,7 @@ export function start() {
     restart.focus();
   });
   clearAll.addEventListener('click', () => {
+    if (testing) forgetTest(testId);
     open(input);
     inView(() => land(steps[0]));
     focusStep(steps[0]);
@@ -4553,6 +4580,15 @@ export function start() {
     tellHost();
   };
 
+  // A test from Claude is kept in the browser as it goes: each answer, and the card that is open (kept.js).
+  let testId = null;
+  function keepIt() {
+    if (!testing || !lesson || !exam) return;
+    const state = exam.state();
+    if (state) keepTest(testId, { at, ...state });
+    else forgetTest(testId);
+  }
+
   function open(given) {
     if (!isTable(given) || !isTable(given.brief) || !Array.isArray(given.brief.sources)) return showMessage('missing', 'The result did not have both a lesson and the research it was built from (brief, with its sources).');
     // Leniently, as a page older than the lesson may be: what it cannot show is left out, with a note where it was.
@@ -4561,6 +4597,7 @@ export function start() {
     clear();
     $('wait').hidden = $('msg').hidden = true; // first, so the opening page is fitted to the room it has without this card
     input = given;
+    let kept = null;
     ({ lesson, leftOut, problems: notShown } = read);
     lesson.blocks = lesson.blocks.map((b) => (b.type === 'scene' ? asQuestion(b) : b));
     brief = cleanBrief(given.brief);
@@ -4581,12 +4618,16 @@ export function start() {
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));
       exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources }));
       exam.steps.forEach(addStep);
+      testId = testName(research, lesson);
+      kept = keptTest(testId, b.questions, exam.steps.length);
+      if (kept) exam.putBack(kept);
     } else {
       addStep(introStep());
       lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
       addStep(recapStep());
     }
-    at = 0;
+    at = kept?.at ?? 0;
+    if (at) steps[0].seen = true;
     setView(!showsWhole());
     document.documentElement.dataset.ready = 'true';
     tellHost();
