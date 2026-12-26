@@ -30,7 +30,7 @@ import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { formulas } from './formula.js';
-import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, otherForm, countsFrom, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { sameText, isAccepted, holdsRight, readNumber, isNear, isRightNumber, readsAnother, otherForm, countsFrom, hasOtherUnit, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1710,8 +1710,8 @@ export function start() {
         // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
         const justOff = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         // near: marked wrong, but it may mean the same, so in a test the student may count it as right (examview.js). Not a
-        // mistake the question names, and of a number only one close by: rounded otherwise, perhaps.
-        const near = !right && !why && (!number || Math.abs(given - q.answer) <= 0.05 * Math.abs(q.answer));
+        // mistake the question names, and of a number only the same one written another way.
+        const near = !right && !why && (!number || readsAnother(said, given, q));
         // And where the right one stands in it, with words the page can't judge, a test asks the student (may).
         const holding = right || number ? '' : holdsRight(said, q);
         return { right, said, truth: answer, why, note, counts: justOff ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '', near, may: !why && holding === 'maybe' };
@@ -3086,6 +3086,14 @@ export function start() {
   function askForTest(from) {
     const [words, more] = ofLesson().find((s) => s.kind === 'recap').testAsk();
     askTutor(sentences(words, more), steps[at], from);
+  }
+  // What the student's own notes get wrong, for a test's results: each with where it stands and what shows it. A page of a
+  // server from before has none.
+  function toChange() {
+    const list = (Array.isArray(brief.corrections) ? brief.corrections : []).filter((x) => typeof x?.text === 'string' && Array.isArray(x.sources));
+    if (!list.length) return null;
+    const types = [...new Set(list.flatMap((x) => x.sources.map(sourceOf).filter(isYours).map((s) => s.type)))];
+    return { title: `What to change in your ${types.join(' and ') || 'notes'}`, list: list.map((x) => ({ text: x.text, cites: () => cites(x.sources) })) };
   }
   // What a test's cards are made with (examview.js).
   const examKit = (own) => ({
@@ -4809,7 +4817,7 @@ export function start() {
     if (testing) {
       const [b] = lesson.blocks;
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));
-      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources }));
+      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, toChange: toChange() }));
       exam.steps.forEach(addStep);
       testId = testName(research, lesson);
       kept = keptTest(testId, b.questions, exam.steps.length);

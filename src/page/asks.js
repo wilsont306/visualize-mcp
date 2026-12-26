@@ -89,7 +89,7 @@ export function checkAsks(what, r, shown, noun = null) {
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts ? ` ${r.counts}` : ''}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
@@ -127,14 +127,14 @@ export const testAsk = ({ missed = '', results = '', alone = false } = {}) => [
   true,
 ];
 // A short lesson on one topic of a test. got: how that topic went, or '' where all of it was left open. each: its questions to
-// go over, { n, q, state, said, truth }. next: the topic to offer after it, if any.
+// go over, { n, q, state, said, truth, counts }. next: the topic to offer after it, if any.
 export function teachAsk({ topic, subject, got, each, next = null, alone = false }) {
   const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'decide' ? `I said ${quoted(clip(own, 120))}, which may mean the same.` : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
   const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
   return [
     `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
     `I took a test on ${quoted(subject)} and ${got ? `got ${got} there` : 'left its questions on this open'}.`,
-    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}`}`),
+    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}${x.counts ? ` ${x.counts}` : ''}`}`),
     `${from} with two new questions on it.`,
     next && `Then offer me ${quoted(next)} the same way.`,
   ].filter(Boolean).join(' ');

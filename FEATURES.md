@@ -143,11 +143,11 @@ Tests: `page-tests/host-fix-safe.js`, "the practice page reads as a set of probl
 
 ## Test me
 
-A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. **Teach me** asks Claude for a short lesson on one topic.
+A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. Made from your own notes, it also lists what to change in them. **Teach me** asks Claude for a short lesson on one topic.
 
-A word or a close number that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once.
+A word that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once.
 
-Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word"
+Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word" and "what the student’s own notes get wrong stands on the results"
 
 ## Looks and settings
 

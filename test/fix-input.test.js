@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
+import { readNumber, isRightNumber, holdsOne, hasOtherUnit, countOnly, isAccepted, holdsRight, readsAnother, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -246,7 +246,17 @@ test('a share typed in its other form counts, and the page says how it read it; 
 });
 
 test('what still counts as a rounded answer is said from the least to the most, in as many decimals as the lesson has', () => {
-  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4']]) assert.equal(countsFrom(answer, tolerance), says);
+  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4'], [0.047, 0.0006, '0.0464 to 0.0476'], [4.5e-7, 1e-8, '4.4e-7 to 4.6e-7']]) assert.equal(countsFrom(answer, tolerance), says);
+});
+
+test('a number marked wrong may be the right one only in another way to write it, never for being near', () => {
+  const may = (typed, q) => readsAnother(typed, readNumber(typed, { unit: q.unit, question: q.q }), { q: 'How many?', ...q });
+  const share = { q: 'What percentage is faulty?', answer: 0.5, unit: '%' };
+  for (const [typed, q] of [['1.250', { answer: 1250 }], ['7,270', { answer: 7.27, tolerance: 0.05, unit: 'g' }], ['0.005', share], ['1.5', { ...share, answer: 150 }], ['0.5', { q: 'What is the chance?', answer: 0.005 }]]) assert.equal(may(typed, q), true, `${typed} for ${q.answer}`);
+  for (const [typed, q] of [
+    ['324', { answer: 312 }], ['313', { answer: 312 }], ['55.2', { answer: 55.8, tolerance: 0.1 }], ['1.260', { answer: 1250 }], ['1250', { answer: 1.25 }], ['-5', { answer: 5 }], ['50', { answer: 0.5 }],
+    ['0.005', { ...share, wrong: [{ answer: 0.005, why: 'That is the share.' }] }], ['0.005', { ...share, q: 'Write 0.005 as a percentage. What percentage is it?' }], ['0.005 %', share], ['0', { ...share, answer: 0 }],
+  ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
 });
 
 test('what no keyboard has is typed another way, unless the lesson names that way as a wrong answer', () => {

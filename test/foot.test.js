@@ -28,14 +28,14 @@ test('a test is asked for with the results so far and what was missed; a page wi
 
 test('Teach me says what went wrong: a wrong answer, one left open and one not sure, each its own way', () => {
   const each = [
-    { n: 1, q: 'Which?', state: 'miss', said: 'a', truth: 'b' },
+    { n: 1, q: 'Which?', state: 'miss', said: 'a', truth: 'b', counts: 'Anything from 1 to 2 counts.' },
     { n: 2, q: 'Why?', state: 'open', said: '', truth: 'c' },
     { n: 3, q: 'Who?', state: 'unsure', said: 'd', truth: 'd' },
   ];
   const words = teachAsk({ topic: 'T', subject: 'S', got: '1 of 2 correct', each, next: 'U', alone: false });
   assert.equal(
     words,
-    'Please teach me “T” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “S” and got 1 of 2 correct there. Question 1: “Which?” I said “a”. The answer: “b”. Question 2: “Why?” I left it open. The answer: “c”. Question 3: “Who?” I said “d”, which is right, but I was not sure. Start from what I got wrong, and end with two new questions on it. Then offer me “U” the same way.',
+    'Please teach me “T” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “S” and got 1 of 2 correct there. Question 1: “Which?” I said “a”. The answer: “b”. Anything from 1 to 2 counts. Question 2: “Why?” I left it open. The answer: “c”. Question 3: “Who?” I said “d”, which is right, but I was not sure. Start from what I got wrong, and end with two new questions on it. Then offer me “U” the same way.',
   );
   assert.doesNotMatch(teachAsk({ topic: 'T', subject: 'S', got: '', each, next: undefined, alone: true }), /tool|and got|offer/);
 });

@@ -6,15 +6,17 @@
 // cases that nobody has been asked yet (short): it opens at once on its first question, its topics are the lesson's steps,
 // and its results lead back to them.
 import { checkAsks, teachAsk, clip, closed, quoted, sentences } from './asks.js';
+import { countsFrom } from './answers.js';
 
 const RULES = 'No help and no marks until you hand it in.';
 
 // questions: as the lesson has them (quiz questions and practice problems). topics: [{ name, step, of }], of being the places
 // of its questions among them, and step, in a short test, the number of the lesson's step. kit: the page's own parts, and for
-// this test view(i), the view of a question; sources(i), what it draws on; size, how long it is, in words; and for a short
+// this test view(i), the view of a question; sources(i), what it draws on; toChange, what the student's own notes get wrong,
+// { title, list: [{ text, cites }] }, or null; size, how long it is, in words; and for a short
 // test short: { back(step), more(from) }, back to the lesson (to a step, or to its last card), and new questions from Claude.
 export function examSteps({ questions, topics }, kit) {
-  const { el, btn, on, track, rich, plain, makeStep, jump, progress, fill, post, tutorNote, say, tell, subject, paced, short, leaves } = kit;
+  const { el, btn, on, track, rich, plain, makeStep, jump, progress, fill, post, tutorNote, say, tell, subject, paced, short, leaves, toChange = null } = kit;
   const n = questions.length;
   const all = questions.map((_, i) => i);
   // All the student has given, as plain data: each question's answer (null for none), whether they said they are not sure of
@@ -24,7 +26,7 @@ export function examSteps({ questions, topics }, kit) {
 
   // ---- How each went ----------------------------------------------------------------------------------------------
   const given = (i) => t.answers[i] !== null;
-  const results = []; // once it is handed in, for each question as the page marks it: { right, said, truth, why, near, because }
+  const results = []; // once it is handed in, for each question as the page marks it: { right, said, truth, counts, why, near, because }
   const right = (i) => results[i].right || t.counted[i];
   // 'ok', 'miss', 'decide' (a right answer is in it, with words the page can't judge: the student says whether it means the same),
   // 'unsure' (right, but they said not sure) or 'open' (not answered).
@@ -145,7 +147,7 @@ export function examSteps({ questions, topics }, kit) {
         }
         const about = checkAsks(`Question ${i + 1} of ${n}: ${quoted(q.q)}`, given(i) ? r : null, true);
         return {
-          about: given(i) ? sentences(about.about, t.counted[i] ? 'I counted it as right myself, because I think it means the same.' : '') : `Question ${i + 1} of ${n}: ${quoted(q.q)} I left it open. The answer was ${closed(quoted(clip(r.truth, 200)))}`,
+          about: given(i) ? sentences(about.about, t.counted[i] ? 'I counted it as right myself, because I think it means the same.' : '') : `Question ${i + 1} of ${n}: ${quoted(q.q)} I left it open. The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts && ` ${r.counts}`}`,
           list: [about.list[0], ...(stateOf(i) === 'miss' || t.counted[i] ? [['Could my answer be right too?', 'Check it against the sources and tell me plainly.']] : []), ...about.list.slice(1)],
         };
       };
@@ -172,7 +174,8 @@ export function examSteps({ questions, topics }, kit) {
     const state = stateOf(i);
     // Whether the right one is on the card already: among the options, by the parts of a drawing, or as their own.
     const shows = Boolean(q.options) || (q.kind === 'label' && given(i)) || r.right;
-    const answer = shows ? null : el('p', {}, el('b', {}, q.kind === 'order' ? 'The right order: ' : 'The answer: '), rich(r.truth));
+    // An order as a list, a line for each: in one line its items run into each other.
+    const answer = shows ? null : q.items ? el('div', {}, el('p', {}, el('b', {}, 'The right order:')), el('ol', {}, ...q.items.map((item) => el('li', {}, rich(item))))) : el('p', {}, el('b', {}, 'The answer: '), rich(r.truth));
     const steps = q.solution ? el('ol', {}, ...q.solution.map((line) => el('li', {}, rich(line)))) : null;
     // What a page reads of a word or a number can fall short of what was meant, and the student knows what they meant. Not where
     // it can't mean the same (near, by the question's view). They can take it back.
@@ -195,6 +198,7 @@ export function examSteps({ questions, topics }, kit) {
       state !== 'miss' ? null : q.kind === 'order' ? `${t.answers[i].filter((item, k) => item === k).length} of ${q.items.length} in the right place.` : r.why,
       r.note, // how a share in its other form was read
       answer,
+      shows ? null : r.counts,
       r.may ? mine : null, // right under what it is to be held against
       r.because ? c.reason(r.because, { lead: 'Why:' }) : null,
       steps,
@@ -267,6 +271,8 @@ export function examSteps({ questions, topics }, kit) {
         ...(summed ? [el('p', { className: 'caption score' }, shown(told(count(all)), '\u00a0· '))] : []),
         ...group('Go over these', weak.filter((x) => !x.ahead).map(row)),
         ...group('Left open', weak.filter((x) => x.ahead).map(row)),
+        // Whatever was missed: with its question right, nothing else on the way through would say it.
+        ...(toChange ? [el('h3', { className: 'eyebrow' }, toChange.title), el('ul', { className: 'to-change' }, ...toChange.list.map((x) => el('li', {}, el('p', { dir: 'auto' }, rich(x.text)), x.cites())))] : []),
         ...(short && weak.length ? [] : group('What you know', list.filter((x) => x.knows).map((x) => el('li', {}, words(x))))),
       ]);
       // The answers first, which are here already; once they were looked at, what Claude can do next.
@@ -310,9 +316,9 @@ export function examSteps({ questions, topics }, kit) {
     questions.forEach((q, i) => {
       kit.build(cards[i]);
       const r = cards[i].v.grade();
-      // Here the answer says how near is near enough, for every number: a test has no second try that it would help.
-      if (q.kind === 'number' && q.tolerance) r.truth += ` (± ${q.tolerance})`;
-      results[i] = { ...(given(i) ? r : { said: null, truth: r.truth, why: '', right: false }), because: q.because ?? null };
+      // How near is near enough is said here with every rounded answer: a test has no second try that it would help.
+      const counts = q.kind === 'number' && q.tolerance ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '';
+      results[i] = { ...(given(i) ? r : { said: null, truth: r.truth, why: '', right: false }), counts, because: q.because ?? null };
       t.counted[i] &&= !results[i].right && Boolean(results[i].near);
     });
   }
@@ -321,7 +327,7 @@ export function examSteps({ questions, topics }, kit) {
   // under what was pressed (from).
   function teach(x, from) {
     const next = byTopic().find((y) => !y.knows && y.k !== x.k);
-    const each = x.of.filter((i) => stateOf(i) !== 'ok').slice(0, 4).map((i) => ({ n: i + 1, q: questions[i].q, state: stateOf(i), said: results[i].said, truth: results[i].truth }));
+    const each = x.of.filter((i) => stateOf(i) !== 'ok').slice(0, 4).map((i) => ({ n: i + 1, q: questions[i].q, state: stateOf(i), said: results[i].said, truth: results[i].truth, counts: results[i].counts }));
     post([{ type: 'text', text: teachAsk({ topic: x.name, subject, got: x.tried ? told(x, 'me').join(', ') : '', each, next: next?.name, alone: Boolean(leaves) }) }], tutorNote(from));
   }
 
@@ -351,13 +357,13 @@ export function examSteps({ questions, topics }, kit) {
         handedIn: true,
         results: told(count(all), 'the student').join(', '),
         [short ? 'steps' : 'topics']: byTopic().map((x) => `${x.name}: ${told(x, 'the student').join(', ')}`),
-        missed: all.filter((i) => stateOf(i) === 'miss').map((i) => ({ question: i + 1, topic: topicOf(i).name, q: questions[i].q, said: results[i].said, answer: results[i].truth })),
+        missed: all.filter((i) => stateOf(i) === 'miss').map((i) => ({ question: i + 1, topic: topicOf(i).name, q: questions[i].q, said: results[i].said, answer: results[i].truth, ...(results[i].counts ? { counts: results[i].counts } : {}) })),
         // A right answer stands in these, with more words: whether they mean the same the student has not said yet.
         ...(decide.length ? { toDecide: decide.map((i) => ({ question: i + 1, said: results[i].said, answer: results[i].truth })) } : {}),
         ...(unsure.length ? { notSure: numbers(unsure) } : {}),
         ...(open.length ? { leftOpen: numbers(open) } : {}),
         // Marked wrong by the page, and right by the student's own word: worth a look.
-        ...(counted.length ? { countedRightByTheStudent: counted.map((i) => ({ question: i + 1, said: results[i].said, answer: results[i].truth })) } : {}),
+        ...(counted.length ? { countedRightByTheStudent: counted.map((i) => ({ question: i + 1, said: results[i].said, answer: results[i].truth, ...(results[i].counts ? { counts: results[i].counts } : {}) })) } : {}),
       };
     },
   };

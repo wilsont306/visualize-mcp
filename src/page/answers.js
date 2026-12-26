@@ -613,9 +613,24 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
   const as = Number((given * times).toFixed(Math.max(places(answer), said.includes('/') ? 0 : places(given) + (percent ? -2 : 2))));
   return percent ? `${said} is ${as} %.` : `${said} % is ${as}.`;
 }
+// Whether a number marked wrong is the right one in another way to write it, which the page can't tell from another number: so
+// the student says what they meant. A point where others put a comma ("1.250" for 1250), or a share in its other form where
+// the two could be mixed up ("0.005" for 0.5 %). A number that is only close is another number.
+export function readsAnother(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [] }) {
+  if (/^\D*\d{1,3}[.,]\d{3}\D*$/.test(typed) && isNear(given * (/,/.test(typed) ? 0.001 : 1000), answer, tolerance)) return true;
+  const due = unit ? unitOf(unit) : askedIn(q);
+  const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
+  if (PERCENT.test(typed) || !(percent || (!unit && due === null && asksShare(q)))) return false;
+  const times = percent ? 100 : 0.01;
+  const isGiven = (q.match(/\d*[.,]?\d+/g) ?? []).some((n) => Number(n.replace(',', '.')) === Math.abs(given));
+  return answer !== 0 && isNear(given * times, answer, tolerance) && !isGiven && !wrong.some((w) => isNear(given, w.answer, tolerance / times));
+}
 // What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
 export function countsFrom(answer, tolerance) {
-  const places = Math.max(...[answer, tolerance].map((n) => String(n).match(/\.(\d+)$/)?.[1].length ?? 0));
+  const places = Math.max(...[answer, tolerance].map((n) => {
+    const [digits, power = 0] = String(n).split('e');
+    return Math.max(0, (digits.split('.')[1] ?? '').length - power);
+  }));
   return [answer - tolerance, answer + tolerance].map((n) => Number(n.toFixed(places))).join(' to ');
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.

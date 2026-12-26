@@ -1007,12 +1007,15 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
   rows: name; its questions' marks, in their order, 16px, a ring for one left open; how many are right and at most one
   thing more ("2 of 2 correct, 1 left open": left open before not sure). A screen reader hears all of it. At the end
   of the row "Teach me", or in a short test the step to go back to ("Step 4"). Topics known come last, without a button.
+- Before those, where the student's own notes get something wrong: "What to change in your notes", a ruled row for each,
+  with its part of the notes and its source under it, whatever was missed. Nothing tells of them before.
 - Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does
   not fit on one line). In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
+- A rounded answer has the line "Anything from 7.22 to 7.32 counts." under it. A right order is a numbered list.
 - Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
   or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
-  the same", which counts it as correct, with "Undo" in its place to take it back; so has a number no further than a
-  twentieth off. A mistake the question names has it not. A word that turns the right one down or sets another beside it
+  the same", which counts it as correct, with "Undo" in its place to take it back; so has a number only where it is the
+  right one in another way to write it ("1.250" for 1250). A mistake the question names has it not. A word that turns the right one down or sets another beside it
   ("not the stroma", "reduced NADP+") is "Not quite", with that button as any other. Where else a right answer stands
   whole in what was typed ("stroma fluid"), the page doesn't call it wrong: the "?" disc, "Does yours mean the same?",
   "The answer: stroma", and right under it "Mine means the same", before the reason. Until it is pressed it isn't counted
