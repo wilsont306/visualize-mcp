@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, quicksortOf, setWidth, steady, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet, checkAs } from './harness.js';
+import { useHost, results, browser, openHost, until, now, press, at, goTo, blockOf, quicksortOf, setWidth, steady, nextLine, claude, CHATS, paintChat, show, lowContrast, innerScrolls, SHOTS, snap, saveSheet, checkAs } from './harness.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -364,6 +364,68 @@ test('the foot stays at the end of the view while its card goes on, on a ground 
       await setWidth(tab, frame, width);
       assert.deepEqual(await frame.evaluate(() => [...document.querySelectorAll('#nb *')].filter((e) => e.checkVisibility() && /sticky|fixed/.test(getComputedStyle(e).position) && !e.matches('tbody th, .steps-rig')).map((e) => e.id || e.className)), [], `at ${width}px`);
     }
+  });
+});
+
+test('while text of the step is under the foot a shade over its rule says so, and in its left slot “More below” brings it up; once the end was in sight what comes next stands there, for good; the main button is as ever', { timeout: 60000 }, async () => {
+  const text = 'It picks one name as the pivot and puts the smaller names before it. Then it does the same on each side of the pivot. A side of one name is in order.';
+  const blocks = [{ type: 'cycle', id: 'round', title: 'Round and round', loop: false, stages: ['Pick', 'Compare', 'Swap', 'Split', 'Again'].map((name) => ({ name, text: `${text} ${text}` })), sources: [1] }, blockOf('quicksort', 'quiz')];
+  const after = `Next 2 ${blocks[1].title}`;
+  const foot = (frame) =>
+    frame.evaluate(() => {
+      const card = document.querySelector('.step[data-state="now"] .cell');
+      const [acts, main, body, sources] = ['.acts', '[data-primary]', '.body', '.cites'].map((part) => card.querySelector(part).getBoundingClientRect());
+      return { shade: getComputedStyle(card.querySelector('.acts'), '::before').boxShadow !== 'none', main: [main.left, main.top, main.width].map(Math.round), under: Math.round(body.bottom - acts.top), sources: Math.round(sources.bottom - acts.top), high: acts.height };
+    });
+  await lessonIn({ width: 1280, height: 800, full: true, theme: 'light', lesson: { blocks } }, async ({ tab, frame }) => {
+    await goTo(frame, 'round');
+    await steady(frame);
+    const aloud = () => frame.locator('#announce').textContent();
+    const [first, said, line] = [await foot(frame), await aloud(), frame.locator('#next')];
+    assert.ok(first.under > 60, `a stage is under the foot: ${JSON.stringify(first)}`);
+    assert.deepEqual([await nextLine(frame), first.shade], ['More below', true]);
+    await line.focus();
+    await tab.keyboard.press('Enter');
+    await until(() => nextLine(frame), (words) => words === after, 'what comes next, with the end in sight');
+    await steady(frame);
+    const end = await foot(frame);
+    assert.ok(end.under <= 0 && !end.shade, `all of it is over the foot, with no shade: ${JSON.stringify(end)}`);
+    assert.deepEqual([await at(frame), await line.evaluate((e) => e === document.activeElement), await aloud()], ['step-round', true, said], 'the same step, the keyboard where it was, and nothing said');
+    await frame.evaluate(() => scrollTo(0, 0));
+    await until(() => foot(frame), ({ shade }) => shade, 'the shade again with the text under the foot');
+    assert.deepEqual([await nextLine(frame), (await foot(frame)).main], [after, first.main], 'what was read is not asked for again, and the main button is where it was');
+    await line.click();
+    assert.equal(await at(frame), 'step-check');
+  });
+  await lessonIn({ width: 1280, height: 800, full: true, lesson: { blocks } }, async ({ tab, frame, setContext }) => {
+    const tall = async (height) => {
+      await tab.setViewportSize({ width: 1280, height });
+      setContext({ displayMode: 'fullscreen' });
+    };
+    await goTo(frame, 'round');
+    await steady(frame);
+    // With only the sources under it there is nothing more to read.
+    await tall(Math.ceil(800 + (await foot(frame)).under + 6));
+    await until(() => foot(frame), ({ under, sources, shade }) => under <= 0 && sources > 0 && !shade, 'only the sources under the foot, with no shade');
+    assert.equal(await nextLine(frame), after);
+    await tall(800);
+    await until(() => nextLine(frame), (words) => words === 'More below', 'more to read again');
+    await now(frame).locator('.cell-h h2').focus();
+    await tab.keyboard.press('Enter');
+    assert.equal(await at(frame), 'step-check', 'Enter goes on, with text under the foot too');
+  });
+  // On a phone, where the line is under the card, the shade says it.
+  await lessonIn({ width: 390, height: 844, full: true, lesson: { blocks } }, async ({ frame }) => {
+    await goTo(frame, 'round');
+    await steady(frame);
+    assert.deepEqual([await nextLine(frame), (await foot(frame)).shade], [after, true]);
+    await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await until(() => foot(frame), ({ shade }) => !shade, 'no shade at the end');
+  });
+  await lessonIn({ width: 717, lesson: { blocks } }, async ({ frame }) => {
+    await goTo(frame, 'round');
+    await steady(frame);
+    assert.deepEqual([await nextLine(frame), (await foot(frame)).shade], [after, false], 'in the chat nothing is under it');
   });
 });
 

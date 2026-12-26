@@ -1037,8 +1037,8 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
   assert.deepEqual(styles.map((rule) => [rule.within.join(), rule.selector]), ['paper', 'bold'].map((style) => ['@layer tokens', `:root[data-style="${style}"]`]));
   assert.deepEqual(styles.flatMap((rule) => rule.lines.map(([name]) => name)).filter((name) => !MAY_SET.includes(name)), []);
 
-  // The one shadow is under what lies over the lesson: the names of the steps.
-  const LIFTED = '.nb[data-outline="over"] .ol-box::before { box-shadow: var(--ds-lift) }';
+  // The two shadows: under what lies over the lesson, the names of the steps, and of the foot on text that goes on under it.
+  const SHADOWS = ['.nb[data-outline="over"] .ol-box::before { box-shadow: var(--ds-lift) }', '.acts.stuck.more::before { box-shadow: var(--ds-shade) }'];
   // Everywhere: no !important. Outside the tokens: no token set, and no value of the rule's own.
   const TYPE = {
     font: /^(inherit|var\(--ds-(strong|regular)\) var\(--ds-(head|body|cap)\) var\(--font-ui\)|(var\(--ds-strong\) )?var\(--ds-(code|typed)\) var\(--font-mono\))$/,
@@ -1059,7 +1059,7 @@ test('the stylesheet takes every value from its tokens, a style sets tokens and 
       const line = `${selector} { ${prop}: ${value} }`;
       if (value.includes('!important')) off.push(line);
       if (within[0] === '@layer tokens') continue;
-      if (prop.startsWith('--ds-') || COLOUR.test(value) || /filter/.test(prop) || (/shadow/.test(prop) && line !== LIFTED)) off.push(line);
+      if (prop.startsWith('--ds-') || COLOUR.test(value) || /filter/.test(prop) || (/shadow/.test(prop) && !SHADOWS.includes(line))) off.push(line);
       if (TYPE[prop] && !TYPE[prop].test(value)) off.push(line);
       if ((value.match(LENGTH) ?? []).some((length) => !/^(0px|100v[wh])$/.test(length))) own.add(selector);
       if (!within.includes('@media (forced-colors: active)')) for (const word of value.replace(/var\(--[\w-]+|"[^"]*"|'[^']*'/g, ' ').match(/(?<![\w-])[a-z]+(?![\w(-])/gi) ?? []) words.add(word);

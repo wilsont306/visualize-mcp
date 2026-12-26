@@ -181,12 +181,15 @@ documented values, which are also the fallbacks when a host sends none.
 
 One thing lies over the card: the names of the steps, while they are out. They have one surface (`--ds-surface`), the
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
-dark). No veil, no blur and no other shadow. Everything else is layered by the 1px edge of the card alone.
+dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
 Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
-window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson. The rail and the steps' 3D model stay in view
-there too, beside what scrolls.
+window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
+Text cut off cleanly at the foot's hairline looks like all of it. So while more of what the step says is under it (12px or
+more; the sources don't count), the foot throws a soft shade on the text over it: the one other shadow, `--ds-shade` (24px
+wide, 8px up; 22% in the light look, 70% in the dark). It is the only sign of it on a phone; from 600px the Next line says
+it too. The rail and the steps' 3D model stay in view there too, beside what scrolls.
 
 ### Motion
 
@@ -221,7 +224,7 @@ out again as a step grows past that height.
 | Card | full width, padding 16 | fills the column after the rail and a 16px gap; padding 24 | max 880px, in the middle of the frame, or 32px after the rail where that is further right; padding 24 |
 | Prose | about 38 characters a line at 390 | about 66 at 717, 56 at 620 | about 66 (held to 34em) |
 | Main button | at the foot; it takes the row's width beside the secondary | at the foot, right | at the foot, right |
-| Next line | under the card | in the foot's left slot; under the card when the foot has a second action | as at 600 to 1049 |
+| Next line | under the card | in the foot's left slot ("More below" there first, while text is under the foot); under the card when the foot has a second action | as at 600 to 1049 |
 | Opening page | goal, photo across, caption, the steps, foot | goal across; the steps beside the photo (photo column 248) | the same, photo column 296, for any number of steps |
 | A picture and its words | the words under it | the words under it | the words beside it, a question and its answers too, unless it is a wide drawing |
 | Code | the code block runs to the card's edges | in the card | in the card |
@@ -563,6 +566,10 @@ Five kinds. One state set for all of them.
   so that one card has no two buttons of that name. The line is a link
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
+- In a foot that lies over text of the step it is "More below" (`--ds-text`/600) with a 16px arrow down: a press brings up
+  the next view of the text, less a few lines to go on from. Once the end of the text has been in sight it is "Next" again,
+  and stays so when the student goes back up; a comment that comes later is more to read. The sources don't count. Only the
+  words in the slot change: the main button, Enter and the keyboard's place are as they were, and nothing is said aloud.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
 - To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not

@@ -655,6 +655,7 @@ export function start() {
           verdict = comment;
         }
         band.hidden = false;
+        step.read = false; // there is more to read now
         if (c.leaving) return;
         if (!onShow(step)) return void (c.unsaid = comment); // it is said once the student is back there
         say(wordsShown(comment));
@@ -3135,7 +3136,8 @@ export function start() {
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
   // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
   // "Skip to 4 Name" while there is more to the step the student is on. A review card is called what stands over it, "Review
-  // 2 of 3": many have one heading.
+  // 2 of 3": many have one heading. In the foot it is "More below" first, a button that brings that up, while the foot lies
+  // over the end of what the step says; once the student has had that in sight (step.read), no more.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -3146,14 +3148,22 @@ export function start() {
     else if (!acts && line.previousElementSibling !== $('steps')) keepKeys(() => $('steps').after(line));
     if (line.hidden) return;
     const review = next.kind === 'recap' && missedItems().some((item) => !steps.some((s) => s.kind === 'review' && s.key === item.key));
+    const more = Boolean(acts) && goesUnder && !step.read && !step.c.hasMore();
     // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
     $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
-    $('next-num').textContent = next.kind === 'block' ? next.label : '';
-    $('next-text').replaceChildren(review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
+    $('next-word').hidden = more;
+    $('next-num').textContent = !more && next.kind === 'block' ? next.label : '';
+    $('next-text').replaceChildren(more ? 'More below' : review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it
+    line.lastElementChild.replaceWith(icon(more ? 'down' : 'arrow'));
+    line.classList.toggle('to-more', more);
   }
   $('next').append(icon('arrow'));
-  $('next').addEventListener('click', (e) => counts(e) && onward()); // it can come up under the second of two presses on the main button
+  $('next').addEventListener('click', (e) => {
+    if (!counts(e)) return; // it can come up under the second of two presses on the main button
+    if ($('next').matches('.to-more')) readOn();
+    else onward();
+  });
 
   // ---- The steps: every one, to go anywhere ------------------------------------------------------------------------
   // From 600px they are down the side of the card, a button a step: the rail, each number with its mark, whose names come
@@ -4225,7 +4235,7 @@ export function start() {
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
     for (const look of document.querySelectorAll('.with-look .look, .pinned > :first-child')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
-    if (!foot) return;
+    if (!foot) return markMore(false);
     // Its place: over what comes after it in the card, else at the card's end.
     const card = getComputedStyle(foot.parentElement);
     let next = foot.nextElementSibling;
@@ -4237,8 +4247,29 @@ export function start() {
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
     else delete foot.dataset.below;
+    // The words that are still under it, by at least half a line: all but the sources.
+    const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
+    foot.classList.toggle('more', more);
+    if (!panel) markMore(more);
   }
-  addEventListener('scroll', markStuck, { passive: true });
+  // What the open card says, or the panel in its place, in the parts that end it.
+  const SAYS = ':scope > .body, :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope:not(.cell) > :has(~ .acts)';
+  let goesUnder = false; // whether some of it is under the foot now
+  function markMore(more) {
+    if (more === goesUnder) return;
+    goesUnder = more;
+    if (steps[at]) showNext();
+  }
+  // One view further down, less a few lines to go on reading from. What covers the view's top, a drawing that stays there
+  // too, is in the scroll margin of the step's parts (CSS).
+  function readOn() {
+    const last = [...steps[at].c.body.querySelectorAll('*')].at(-1);
+    scrollBy(0, (viewHeight() - parseFloat(getComputedStyle(last).scrollMarginTop)) * 0.85);
+  }
+  addEventListener('scroll', () => {
+    markStuck();
+    if (scrollY > 0 && !panel && !goesUnder && steps[at] && footSticks()) steps[at].read = true;
+  }, { passive: true });
   for (const part of [$('head'), $('cards'), ...Object.values(PANELS)]) new ResizeObserver(markStuck).observe(part);
   // Brings part of the open card into view in its frame, scrolling as little as it can: from the top of first to the
   // bottom of last where that fits under what covers the top of the view, else first alone, else first's top, just

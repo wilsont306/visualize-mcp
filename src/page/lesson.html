@@ -74,8 +74,9 @@
    * that stand on the page itself, and the edges. */
   --ds-ground: none; --ds-card: none; --ds-behind: transparent;
 
-  /* The one shadow: under the steps' names while they lie over the lesson. */
+  /* The two shadows: under the steps' names while they lie over the lesson, and of the foot on text that goes on under it. */
   --ds-lift: 0 4px 24px rgb(20 20 19 / 14%);
+  --ds-shade: 0 -8px 24px rgb(20 20 19 / 22%);
 
   /* Motion: a colour, a fade, and one turn of the ring that says the page is busy. */
   --ds-dur-1: 120ms; --ds-dur-2: 200ms; --ds-turn: 900ms; --ds-ease: cubic-bezier(.2, .7, .2, 1);
@@ -104,6 +105,7 @@
   --ds-on-mark: var(--color-text-inverse, #141413);
   --ds-go: #4ADE80; --ds-on-go: #052E16;
   --ds-lift: 0 4px 24px rgb(0 0 0 / 45%);
+  --ds-shade: 0 -8px 24px rgb(0 0 0 / 70%);
   --graphite: #8C909A; --kinetic: #F0904F; --kinetic-text: #F4A673;
   --potential: #7FA6EE; --velocity: #5FC796; --force: #EE7FB0;
 }
@@ -523,6 +525,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 :root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
 .acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); border-top: var(--ds-line) solid var(--ds-hair); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
+/* Where the text ends just over the rule it looks like all of it: a shade falls on it while more is under the foot (.more, from lesson.js). */
+.acts.stuck.more::before { box-shadow: var(--ds-shade); }
 /* Answers that are still under it are said in the rule: a row that is cut off just between two could be the last (data-below, from lesson.js). */
 .acts.stuck[data-below]::after { content: attr(data-below); position: absolute; top: calc(-1 * var(--ds-line)); left: 50%; translate: -50% -50%; padding-inline: var(--ds-s3); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-round); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-surface); white-space: nowrap; }
 /* Why the main button is off, beside it; on a phone it has a line of its own over the buttons. */
@@ -537,7 +541,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media not all and (min-width: 600px) { .acts .sec:has(> .sure), .sure { flex: 1 0 100%; } .sure .seg-group { flex: 1 0 auto; } }
 
 /* What comes next: one quiet line, a link to that step. In the foot's left slot while the foot has no other action, else
- * under the card, its words on the card's text edge. */
+ * under the card, its words on the card's text edge. In the foot it is "More below" first, while the text goes on under it. */
 .next { display: flex; align-items: center; gap: var(--ds-s2); max-width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .next b { min-width: 0; color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next .num { font-variant-numeric: tabular-nums; }
