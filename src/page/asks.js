@@ -39,6 +39,7 @@ export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show 
 // How-to steps that end with Try it: on the way there, and at it, before a count and once the count fell short of its
 // target or met it.
 export const TRIES_ASKS = {
+  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
   open: ['How do I know I did it right?', 'What is the most common mistake here?'],
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
@@ -80,7 +81,7 @@ export const WHY_ASKS = {
 // list asks for a similar example instead. noun names the check in the hints ("the practice problem"), for one that
 // sits far from Ask, so they read as being about it.
 export function checkAsks(what, r, shown, noun = null) {
-  const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
+  const said = r?.said == null ? null : `I answered ${quoted(clip(r.said, 200))}${r.sure === 'guess' ? ' without being sure' : ''}`;
   const hint = noun ? `Can you give me a hint for ${noun}?` : HINT;
   const needed = noun ? `Which idea do I need for ${noun}?` : NEEDED;
   if (!said) {

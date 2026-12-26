@@ -252,8 +252,8 @@ test('a question with an answer to give: a hint first, and the lesson’s own wa
   assert.equal(right.list[0], 'Why is that the right answer?');
   assert.ok(!right.sealed);
   // A right guess: the student is asked why it is right, so until they have said it (or skipped it), a hint toward it.
-  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, false).about, `${what} I guessed “slower” and it was right. The lesson asks me to say why in my own words first.`);
-  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, true).about, `${what} I guessed “slower” and it was right.`);
+  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, false).about, `${what} I answered “slower” without being sure and it was right. The lesson asks me to say why in my own words first.`);
+  assert.equal(checkAsks(what, { right: true, said: 'slower', truth: 'slower', sure: 'guess' }, true).about, `${what} I answered “slower” without being sure and it was right.`);
 
   // The solution opened before a try; a skip leaves the answer still to give.
   assert.equal(checkAsks(what, { right: false, said: null, truth: null }, true).about, `${what} I saw the answer before I tried it.`);

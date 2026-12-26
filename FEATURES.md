@@ -64,7 +64,7 @@ Tests: `page-tests/host-questions.js`, "a question shows its drawing", "what a d
 
 ## Marks, the review and the recap
 
-A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or guessed comes back at the end, as a new case where the lesson has one. Once it is right there, its step has a ✓ too, and the words "right in review".
+A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or were not sure of comes back at the end, as a new case where the lesson has one. Once it is right there, its step has a ✓ too, and the words "right in review".
 
 The recap first asks you to explain the goal in your own words, which Claude checks in the chat. Under it is how you did, what to go over, each with a fresh try, then the key points and the sources.
 
