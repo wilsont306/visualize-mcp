@@ -1036,7 +1036,7 @@ test('without Python an answer is called sent once the chat took it and not chec
       await guessed();
       assert.deepEqual((await told()).skipped, skipped(), `${chat}: after the review`);
       await goTo(frame, 'recap');
-      await press(frame);
+      await card.getByRole('button', { name: 'Practise more' }).click(); // beside Come back tomorrow, where the chat takes messages
       await until(message, (text) => text.includes('more practice') && text.includes(`, “Grow a list, then read its end”, which I ${took ? 'sent you to check' : 'couldn’t check without Python'}.`), `${chat}: what more practice is aimed at`);
     });
   }
