@@ -1300,6 +1300,9 @@ test('a drawing that scrolls sideways and stays over its list on a phone covers 
         views.push(await seen());
       }
       for (const { stuck, png } of views) assert.deepEqual([stuck, png.equals(views[0].png)], [true, true], `${theme}: the same picture, whatever is under it`);
+      // Its bar has the room under the lowest names, and lies on none of them.
+      const under = await box.locator('.pan').evaluate((pan) => pan.getBoundingClientRect().top + pan.clientHeight - pan.querySelector('svg').getBoundingClientRect().bottom);
+      assert.ok(under >= 7.5, `${theme}: ${under}px under the drawing`);
       // At either end it fades only where there is more of it.
       const fades = () => box.evaluate((b) => ['before', 'more'].map((side) => b.classList.contains(side)));
       assert.deepEqual(await fades(), [false, true]);
