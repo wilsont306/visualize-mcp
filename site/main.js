@@ -161,8 +161,8 @@ say();
 // ---------- The lines of the sheet ----------
 // They run on from the first screen, whose height goes by the window. The lesson's part starts on one, so its words stand on them.
 
-const LINE = 28, taken = one('.taken');
-new ResizeObserver(([{ target }]) => taken.style.setProperty('--to-line', `${(LINE - target.getBoundingClientRect().height % LINE) % LINE}px`)).observe(one('.hero-first'));
+const LINE = 28, taken = one('.taken'), lines = new ResizeObserver(() => taken.style.setProperty('--to-line', `${(LINE - (taken.getBoundingClientRect().top - taken.parentElement.getBoundingClientRect().top) % LINE) % LINE}px`));
+for (const above of all('.hero-first, .sides')) lines.observe(above);
 
 // ---------- What comes in once, when it is reached ----------
 

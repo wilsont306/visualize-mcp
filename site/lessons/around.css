@@ -23,3 +23,6 @@
 /* In the frame on the home page there is no bar, and the page is only as high as its step (show.js gives the frame that height). */
 .framed .around { display: none; }
 .framed .nb[data-outline]:not(.hugged) { min-height: 0; }
+
+/* What only a chat can answer is not in a lesson on show (tools/lessons.mjs gives it this name). */
+.for-chat { display: none !important; }
