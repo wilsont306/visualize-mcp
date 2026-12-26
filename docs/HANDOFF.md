@@ -130,7 +130,7 @@ The website isn't ready for lessons with this page. With all five made again, 11
 
 **The page**
 
-- A lesson takes a ready-made 3D picture by its name, one of fourteen in `src/pictures`. Their words are English, and a lesson in another language has none. The model can't send a picture of its own: `src/scene/author.js` and `open.js` wait for that.
+- A lesson takes a ready-made 3D picture by its name, one of eighteen in `src/pictures`. Their words are English, and a lesson in another language has none. The model can't send a picture of its own: `src/scene/author.js` and `open.js` wait for that.
 - The heart and the lungs take long to draw, so on a slow device their steps can jump. On a phone 320 to 353px wide a line in the lungs touches another part's dot.
 - In a chat that caps the lesson at 600px, a run's **Next move** is below the edge when the step opens. **Expand** stands at the top.
 - In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
