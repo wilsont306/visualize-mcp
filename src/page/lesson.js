@@ -297,8 +297,8 @@ export function start() {
   let typing = null; // the field the student is typing in (see viewMoved)
   let requested = false; // the page has asked the host to move the view, and waits for its answer (see askMode)
 
-  // Lines as sentences, to say aloud: no two run together.
-  const ended = (line) => (/[.,:;!?…][)\]"”’»]*$/.test(line) ? line : `${line}.`);
+  // Lines as sentences, to say aloud: no two run together. One that ends in code with lines of its own needs no full stop.
+  const ended = (line) => (/(?:[.,:;!?…][)\]"”’»]*|\n```)$/.test(line) ? line : `${line}.`);
   const spoken = (lines) => sentences(...lines.map(ended));
   // Whether the student has this step before them: what comes late on another (a run that waited for Python) is not said.
   const onShow = (step) => !panel && (paced ? steps[at] === step : steps.includes(step));
