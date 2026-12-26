@@ -34,6 +34,16 @@ test('lines count as words apart, and spacing alone is not a difference', () => 
   assert.equal(whole(python2), '4 pear', 'trailing space is left out');
 });
 
+test('what stands between values typed on one line is no difference, and only what is missing is marked', () => {
+  const [you, python] = diffWords('asked 2, asked 1, answers 0', 'asked 2\nasked 1\nasked 0\nanswers 0');
+  assert.deepEqual([marked(you), marked(python)], [[], ['asked 0']]);
+  assert.equal(whole(you), 'asked 2, asked 1, answers 0', 'and it is shown as it was typed');
+  const [you2, python2] = diffWords('2 -> 1 -> 5', '2\n1\n0');
+  assert.deepEqual([marked(you2), marked(python2)], [['5'], ['0']]);
+  // Where the program prints commas of its own between them, one more is a difference.
+  assert.deepEqual(marked(diffWords('1, 2, 3, 4', '1, 2, 3\n4')[0]), [',']);
+});
+
 test('a line too many is marked as that line, however alike the lines are', () => {
   const [you, python] = diffWords('row 1\nrow 2\nrow 3', 'row 0\nrow 1\nrow 2');
   assert.deepEqual([marked(you), marked(python)], [['row 3'], ['row 0']]);

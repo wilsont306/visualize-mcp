@@ -85,9 +85,17 @@ function fullest(photo) {
       text: line('text'),
       step: true,
     },
+    // They go through a drawing and a rig, or through a program.
     steps: {
-      diagram: named('drawing'),
-      items: upto(LIMITS.steps, (i) => ({ text: long(LIMITS.step, i), image: image(), highlight: pointing().highlight, tip: line('tip'), mistake: line('mistake'), why: line('why'), rig: named('model'), t: LIMITS.seconds })),
+      ...(photo === 'file' ? { diagram: named('drawing') } : { code: named('code') }),
+      items: upto(LIMITS.steps, (i) => ({
+        text: long(LIMITS.step, i),
+        image: image(),
+        ...(photo === 'file' ? { highlight: pointing().highlight, rig: named('model'), t: LIMITS.seconds } : { lines: upto(LIMITS.highlight, (k) => LIMITS.codeLines - LIMITS.highlight + 1 + k) }),
+        tip: line('tip'),
+        mistake: line('mistake'),
+        why: line('why'),
+      })),
       tries: { count: LIMITS.tries, target: LIMITS.tries, what: long(LIMITS.step, 'what') },
     },
     cycle: { loop: true, stages: upto(LIMITS.stages, (i) => ({ name: long(LIMITS.short, i), text: line(i), ...pointing() })) },
@@ -103,10 +111,9 @@ function fullest(photo) {
     footage: { track: 'hands', references: upto(LIMITS.references, () => named('pro')), checkpoints: upto(LIMITS.checkpoints, (i) => ({ name: long(LIMITS.short, i), what: line(i) })) },
     code: {
       language: 'python',
-      task: 'modify',
+      ...(photo === 'file' ? { task: 'modify', solution: program('a = 2') } : { task: 'predict', because: line('because') }),
       prompt: line('prompt'),
       code: program('a = 1'),
-      solution: program('a = 2'),
       hint: line('hint'),
       notes: upto(LIMITS.notes, lastLines(LIMITS.notes)),
       also: upto(LIMITS.also, (i) => ({ language: long(LIMITS.language, `Java ${i}`), code: program('a'), match: upto(LIMITS.codeLines, (k) => ({ python: k + 1, line: k + 1 })), differs: upto(LIMITS.notes, lastLines(LIMITS.notes)) })),

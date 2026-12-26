@@ -158,7 +158,7 @@ test('every text that teaches is read, and named by the field it is in', () => {
       { type: 'rig', id: 'g', parts: [{ id: 'p', shape: 'box', size: [1, 1, 1] }], keyframes: [{ t: 0, caption: LONG_ONE }, { t: 1 }] },
       { type: 'quiz', id: 'h', questions: [{ kind: 'choice', q: 'Q?', options: ['A', 'B'], answer: 0, why: [null, LONG_ONE], because: LONG_ONE, hint: LONG_ONE, again: { q: 'R?', options: ['A', 'B'], answer: 1, why: [LONG_ONE, null], because: LONG_ONE } }], sources: [1] },
       { type: 'practice', id: 'i', problems: [{ kind: 'number', q: 'Q?', answer: 1, hint: LONG_ONE, solution: ['Fine.', LONG_ONE], wrong: [{ answer: 2, why: LONG_ONE }] }], sources: [1] },
-      { type: 'code', id: 'j', language: 'python', task: 'modify', prompt: 'P', code: 'x', solution: 'y', hint: LONG_ONE, notes: [{ line: 1, text: LONG_ONE }], also: [{ language: 'C', code: 'x', differs: [{ line: 1, text: LONG_ONE }] }], sources: [1] },
+      { type: 'code', id: 'j', language: 'python', task: 'modify', prompt: 'P', code: 'x', solution: 'y', hint: LONG_ONE, because: LONG_ONE, notes: [{ line: 1, text: LONG_ONE }], also: [{ language: 'C', code: 'x', differs: [{ line: 1, text: LONG_ONE }] }], sources: [1] },
       { type: 'footage', id: 'k', track: 'hands', references: ['r'], checkpoints: [{ name: 'N', what: LONG_ONE }] },
     ],
   };
@@ -168,7 +168,7 @@ test('every text that teaches is read, and named by the field it is in', () => {
     'blocks[3].stages[0].text', 'blocks[4].rows[0].cells[1]', 'blocks[5].cards[0].back', 'blocks[6].keyframes[0].caption',
     ...['hint', 'why[1]', 'because', 'again.why[0]', 'again.because'].map((f) => `blocks[7].questions[0].${f}`),
     ...['hint', 'solution[1]', 'wrong[0].why'].map((f) => `blocks[8].problems[0].${f}`),
-    'blocks[9].hint', 'blocks[9].notes[0].text', 'blocks[9].also[0].differs[0].text', 'blocks[10].checkpoints[0].what',
+    'blocks[9].hint', 'blocks[9].because', 'blocks[9].notes[0].text', 'blocks[9].also[0].differs[0].text', 'blocks[10].checkpoints[0].what',
   ].sort());
 });
 

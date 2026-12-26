@@ -1,6 +1,9 @@
-// Python's errors in plain words (src/page/codeview.js): the line in the student's code, and what it means.
+// Python's errors in plain words (src/page/codeview.js): the line in the student's code, and what it means. And steps that go
+// through a program of the lesson ("code", with the "lines" each step is about).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { checkLesson, lessonNotes, readLesson } from '../src/lesson/check.js';
 import { plainError } from '../src/page/codeview.js';
 
 const tb = (line, last) => `Traceback (most recent call last):\n  File "<exec>", line ${line}, in <module>\n${last}`;
@@ -20,4 +23,50 @@ test('the line is the last one in the student code, and an unknown error has no 
   assert.deepEqual(plainError(nested), { line: 2, text: 'You divided by zero.' });
   assert.deepEqual(plainError(tb(7, 'OverflowError: math range error')), { line: 7, text: null });
   assert.deepEqual(plainError('Stopped after 5 seconds: the code may loop forever.'), { line: null, text: null });
+});
+
+const { lesson: PYTHON, research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/python-basics.json', import.meta.url), 'utf8'));
+const guess = PYTHON.blocks.findIndex((b) => b.id === 'predict-list'); // three lines
+// The example with steps through its program right after it (or before it), changed by change(steps, lesson).
+const walked = (change = () => {}, where = guess + 1) => {
+  const lesson = structuredClone(PYTHON);
+  const steps = { type: 'steps', id: 'walk', title: 'Line by line', summary: 'See each line at work.', code: 'predict-list', items: [{ text: 'Make the list.', lines: [1] }, { text: 'Look at line 2, then at line 3.', lines: [2, 3] }], sources: [1] };
+  lesson.blocks.pop(); // it is as long as a lesson may be
+  lesson.blocks.splice(where, 0, steps);
+  change(steps, lesson);
+  return lesson;
+};
+const problems = (lesson) => checkLesson(lesson, { brief: BRIEF });
+
+test('steps can name the program they go through, and the lines each one is about', () => {
+  const lesson = walked();
+  assert.deepEqual(problems(lesson), []);
+  assert.deepEqual(lessonNotes(lesson).filter((n) => /walk/.test(n)), [], 'the code stands with them, after the guess at it: nothing to say');
+  const r = readLesson(lesson, { brief: BRIEF });
+  assert.deepEqual([r.problems, r.lesson], [[], lesson]);
+});
+
+test('a program the lesson does not have, a line it does not have, and a second picture are refused; the page shows the steps without', () => {
+  const at = `blocks[${guess + 1}]`;
+  for (const [what, change, said] of [
+    ['no such block', (s) => (s.code = 'nope'), `${at}.code: "nope" is not a code block in this lesson (code blocks: predict-list, predict-copy, squares, total)`],
+    ['a block that is no code', (s) => (s.code = 'intro'), `${at}.code: "intro" is not a code block in this lesson (code blocks: predict-list, predict-copy, squares, total)`],
+    ['a drawing as well', (s) => (s.diagram = 'indexes'), `${at}.code: is one picture too many: steps show a diagram, a rig or the code they go through`],
+    ['a line past the last', (s) => (s.items[1].lines = [3, 4]), `${at}.items[1].lines[1]: must be a line of the code, 1 to 3`],
+    ['a line of no code', (s) => delete s.code, `${at}.items[0].lines: needs the block to name the code block they are lines of, in "code"`],
+  ]) {
+    const lesson = walked(change);
+    assert.ok(problems(lesson).includes(said), `${what}: ${problems(lesson).join(' | ')}`);
+    const shown = readLesson(lesson, { brief: BRIEF });
+    assert.deepEqual(shown.leftOut, [], `${what}: nothing is left out`);
+    assert.equal(shown.lesson.blocks[guess + 1].code, undefined, what);
+  }
+});
+
+test('teach says so when steps speak of a line by its number with no code to see, or give away a guess', () => {
+  const unseen = (lesson) => lessonNotes(lesson).filter((n) => /walk/.test(n));
+  const bare = (s) => (delete s.code, s.items.forEach((i) => delete i.lines));
+  assert.deepEqual(unseen(walked(bare)), ['"walk" speaks of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.']);
+  assert.deepEqual(unseen(walked((s) => (bare(s), (s.items[1].text = 'Draw 3 lines.')))), [], 'a number of lines is no line');
+  assert.deepEqual(unseen(walked(undefined, guess)), ['"walk" goes through code before the student has guessed what it prints. Next time put the steps after the guess.']);
 });
