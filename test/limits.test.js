@@ -589,7 +589,7 @@ test('the model is told how a typed answer is compared, where it writes the righ
       return v;
     });
     const [number, words] = [problems.find((p) => p.tolerance), problems.find((p) => p.accept)];
-    assert.match(words.accept.description, /other names, not other spellings\. Capitals, articles, plurals, H2O for H₂O or a plain minus change nothing/, tool.name);
+    assert.match(words.accept.description, /other names, not other spellings\. Capitals, articles, H2O for H₂O or a plain minus change nothing\. Add a word's plural/, tool.name);
     assert.match(words.wrong.description, /Matched as accept is: one per mistake, not per spelling/, tool.name);
     assert.match(number.wrong.description, /A number typed within tolerance of one counts as it, also with its unit or a decimal comma/, tool.name);
   }
@@ -597,6 +597,9 @@ test('the model is told how a typed answer is compared, where it writes the righ
     assert.ok(isAccepted(typed, { q: 'What is it called?', accept: [name] }), typed);
     assert.equal(reasonFor(typed, { q: 'What is it called?', accept: ['x'], wrong: [{ answer: name, why: 'So.' }] }), 'So.', typed);
   }
+  // A word's plural has to be in the list: the page takes no short word for its plural.
+  const cell = { q: 'What is a nerve cell called?', accept: ['neuron'] };
+  assert.ok(!isAccepted('neurons', cell) && isAccepted('neurons', { ...cell, accept: ['neuron', 'neurons'] }));
   assert.deepEqual(['4,5', '4.5 kg', '4.5'].map((typed) => readNumber(typed, { unit: 'kg' })), [4.5, 4.5, 4.5]);
 });
 
