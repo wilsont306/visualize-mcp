@@ -254,7 +254,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     assert.deepEqual(reviews, ['step-check-0-review', ...practice.problems.map((_, i) => `step-practice-${i}-review`)]);
     assert.equal(await at(frame), 'step-check-0-review');
     assert.match(await now(frame).locator('.eyebrow').first().textContent(), /^Review 1 of 3/);
-    assert.equal(await now(frame).locator('.was').textContent(), `You said “${q.options[wrong]}”. Try it on a new case.`);
+    assert.equal(await now(frame).locator('.was').textContent(), `In “${blocks.find((b) => b.id === 'check').title}” you said “${q.options[wrong]}”. Try it on a new case.`);
     // It comes back as its new case.
     await now(frame).getByText(q.again.options[q.again.answer], { exact: true }).click();
     await press(frame);
@@ -454,7 +454,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await frame.locator('.chip').last().click();
     const review = frame.locator('.step[data-state="now"]');
     for (let k = 0; k < 3 && !(await at(frame)).endsWith('-review'); k++) await back(frame);
-    assert.equal(await review.locator('.was').textContent(), 'You got this one right, but weren’t sure. Try it on a new case.');
+    assert.equal(await review.locator('.was').textContent(), `In “${blocks[quiz].title}” you got it right, but weren’t sure. Try it on a new case.`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

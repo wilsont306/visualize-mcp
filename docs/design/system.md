@@ -498,9 +498,8 @@ Five kinds. One state set for all of them.
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try.
 - What the student said is in quotes, in the text's own font and colour, here and on a review card.
-- A review card's first line says what happened last time, on every round: "You said “28”. Try it on a new case.", "You
-  guessed this one right. …", "You skipped this. …"; gone over once more, it is what they did in the review, and the case is
-  no longer called new. A step with one question is named without a number.
+- A review card's first line says what happened last time, on every round (its words: The review card); gone over once more,
+  it is what they did in the review, and the case is no longer called new. A step with one question is named without a number.
 - A share typed in its other form is right, and the line under "Correct" says how it was read: "0.442 is 44.2 %." Not where
   the two could be mixed up: an answer below 1 %, or one of the problem's likely wrong ones. "44" is 0.44 only where a chance,
   a share or the like is what the problem asks for, not a ratio or a number of days.
@@ -560,6 +559,7 @@ Five kinds. One state set for all of them.
   to that step. From 600px it sits in the foot's left slot when the foot has no second action; otherwise 12px under
   the card, its words on the card's text edge.
 - It is one line: a name too long for it ends in "…", with the whole name in its tooltip.
+- To a review card it is what stands over that card, "Next Review 2 of 3", and to the first of them "Review what you missed".
 - Shown on reading and watching steps (it is the quiet way to leave a run early) and once a question is answered. Not
   while a question is open or missed (a later name can give the answer away).
 - Must not: be boxed or dashed.
@@ -946,10 +946,12 @@ stands higher in the picture than the level it has.
 ### The review card
 
 - Eyebrow "↻ Review 1 of 2"; the original step's number and its heading, or over a new case, which that heading may not be
-  true of, "The same idea, another case"; one caption line: You said "about the same". Try it on a new case.; then the
+  true of, "The same idea, another case"; one caption sentence on last time and one on what to do now; then the
   question as on any question step. In the rail, all review cards are one "Review" row with a count.
-- The caption line's other words: "You got this one right, but weren't sure. Try it on a new case.", "You skipped this. Try it on a new
-  case."; with no new case, "Try it again.", "Now show you know it.", "Try it now."
+- Over that heading's new case the caption says where last time was: In "The lamp goes off" (question 2) you said "about the
+  same". Try it on a new case. Or: In "The lamp goes off" you got it right, but weren't sure. Or: You skipped "The lamp goes off".
+- Under the step's own name it needs no other: You said "about the same". Try it again. "You got this one right, but weren't
+  sure. Now show you know it." "You skipped this. Try it now." So also when gone over once more.
 - Must not: show the earlier answer in a code chip, or add a row per review card.
 
 ### The recap

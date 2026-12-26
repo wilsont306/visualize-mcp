@@ -312,7 +312,7 @@ test('a missed question with a new case (again) gets that case in the review; wi
 
     // The quiz question's new case, with its own options.
     assert.equal(await at(frame), 'step-check-0-review');
-    assert.equal(await now(frame).locator('.was').textContent(), `You said “${q.options[wrong]}”. Try it on a new case.`);
+    assert.equal(await now(frame).locator('.was').textContent(), `In “${lesson.blocks.find((b) => b.id === 'check').title}” you said “${q.options[wrong]}”. Try it on a new case.`);
     assert.match(await now(frame).locator('.q').textContent(), /\[9, 7, 5, 3, 1\]/);
     await now(frame).locator('.opt', { hasText: q.again.options[q.again.answer] }).click();
     await checkAs(frame, 'Think so');
@@ -373,10 +373,10 @@ test('a review card says what happened last time, on every round, and has a ques
       assert.equal(await was(), 'You skipped this. Try it now.');
       await now(frame).locator('.answer').fill(String(p.answer ?? p.accept[0]));
       await press(frame);
-      assert.equal(await nextLine(frame), i ? 'Next The same idea, another case' : `Next ${practice.title} (problem 2)`, 'the next one’s name');
+      assert.equal(await nextLine(frame), i ? 'Next Review 3 of 3' : 'Next Review 2 of 3', 'which of them is next');
       await press(frame);
     }
-    assert.equal(await was(), 'You got this one right, but weren’t sure. Try it on a new case.');
+    assert.equal(await was(), `In “${quiz.title}” you got it right, but weren’t sure. Try it on a new case.`);
     await pick(wrong);
     await press(frame); // Try again
     await now(frame).locator('.opt', { hasText: wrong }).first().click();

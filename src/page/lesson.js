@@ -2480,17 +2480,19 @@ export function start() {
   const isText = (v) => typeof v === 'string' && v.trim() !== '';
   const variantOf = (q) => (q?.again ? { ...q.again, kind: q.kind } : null);
 
-  // What a review card says first, on one line: what happened last time, and what to do now. What the student said is in
+  // What a review card says first, in small print: what happened last time, and what to do now. What the student said is in
   // quotes, as text (inQuotes).
   const inQuotes = (text) => (text ? `“${plain(text)}”` : 'nothing');
   // o: the first answer to it. last: what they did on its last review card, where this is one more. fresh: it is a case they have
-  // not seen. (The lesson has one new case for each: that is new only the first time.)
-  function wasLine(o, last, fresh) {
+  // not seen. (The lesson has one new case for each: that is new only the first time.) of: what the question was called, where
+  // the card has another heading: what they said was said there, not to the case below.
+  function wasLine(o, last, fresh, of) {
     const now = (else_) => (fresh ? 'Try it on a new case.' : else_);
-    if (!last && o?.right && o.sure === 'guess') return `You got this one right, but weren’t sure. ${now('Now show you know it.')}`;
-    const { said } = last ?? o ?? {};
-    if (said) return `You said ${closed(inQuotes(said))} ${now('Try it again.')}`;
-    return `You skipped this${last ? ' in the review' : ''}. ${now('Try it now.')}`;
+    const said = (last ?? o)?.said;
+    const there = of && !last;
+    if (!last && o?.right && o.sure === 'guess') return `${there ? `In ${of} you got it` : 'You got this one'} right, but weren’t sure. ${now('Now show you know it.')}`;
+    if (said) return `${there ? `In ${of} you` : 'You'} said ${closed(inQuotes(said))} ${now('Try it again.')}`;
+    return `You skipped ${there ? of : 'this'}${last ? ' in the review' : ''}. ${now('Try it now.')}`;
   }
   // The same for a code exercise, whose answer is a program.
   function codeWas(key, o, last) {
@@ -2506,18 +2508,27 @@ export function start() {
     const round = (cardsMade.get(key) ?? 0) + 1;
     cardsMade.set(key, round);
     // Named after its step, with its number in brackets where that has several: "Sorted input: faster or slower? (question 2)".
-    const which = itemKeys(b).length > 1 ? ` (${kind === 'quiz' ? 'question' : 'problem'} ${i + 1})` : '';
+    const nth = itemKeys(b).length > 1 ? `${kind === 'quiz' ? 'question' : 'problem'} ${i + 1}` : '';
+    const which = nth && ` (${nth})`;
     // Its card has the number and the name of the step the question came from, to tie the retry back to its idea. That name
-    // may tell of the step's own case ("A new case: rubisco is blocked"), so over another case it is only the number.
+    // may tell of the step's own case ("A new case: rubisco is blocked"), so over another case it is only the number, and the
+    // name is in the line below (wasLine). A set of problems has no name to give: there it is the problem's number.
     const from = blockSteps().find((s) => s.block === b);
-    const other = variantOf(q) ? 'The same idea, another case' : null;
-    const step = makeStep({ kind: 'review', id: `${named(b.id)}-${i}-review`, title: other ?? `${titleOf(b)}${which}`, heading: other ?? from.title, label: from.label, acts: true });
+    const other = variantOf(q) !== null;
+    const of = other ? (isSet() ? nth : `${inQuotes(from.title)}${which}`) : '';
+    const step = makeStep({
+      kind: 'review',
+      id: `${named(b.id)}-${i}-review`,
+      title: other ? `The same idea${of && ` as ${of}`}, another case` : `${titleOf(b)}${which}`, // as it is read out when it opens
+      heading: other ? 'The same idea, another case' : from.title,
+      label: from.label,
+      acts: true,
+    });
     step.key = key;
     step.of = b; // the block it came from
     step.build = () => {
       const c = step.c;
-      const reviews = steps.filter((s) => s.kind === 'review');
-      const over = (kindOf = '') => c.eyebrow(icon('redo'), [`Review ${reviews.indexOf(step) + 1} of ${reviews.length}`, kindOf].filter(Boolean).join(' · '));
+      const over = (kindOf = '') => c.eyebrow(icon('redo'), [reviewName(step), kindOf].filter(Boolean).join(' · '));
       over();
       c.setOutcome('not tried', 'todo');
       if (kind === 'code') {
@@ -2529,7 +2540,7 @@ export function start() {
       const variant = kind === 'algorithm' ? algorithmAgain(b, key, o, round) : variantOf(q);
       const asked = variant ?? q;
       const last = lastReview.get(key);
-      c.body.append(el('p', { className: 'was' }, wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last))));
+      c.body.append(el('p', { className: 'was' }, wasLine(o, last, Boolean(variant) && (kind === 'algorithm' || !last), of)));
       const v = kind === 'algorithm' ? practiceView(asked, disc) : viewFor(c, b, asked, i, { again: true, fresh: Boolean(variant) });
       over(v.kind);
       c.body.append(v.node);
@@ -3075,18 +3086,19 @@ export function start() {
     const n = blockSteps().length;
     if (step.kind === 'intro') return 'goal';
     if (step.kind === 'block') return `${blockSteps().indexOf(step) + 1} of ${n}`;
-    if (step.kind === 'review') {
-      const reviews = steps.filter((s) => s.kind === 'review');
-      return `review ${reviews.indexOf(step) + 1} of ${reviews.length}`;
-    }
-    return 'recap';
+    return step.kind === 'review' ? reviewName(step).toLowerCase() : 'recap';
+  }
+  function reviewName(step) {
+    const reviews = steps.filter((s) => s.kind === 'review');
+    return `Review ${reviews.indexOf(step) + 1} of ${reviews.length}`;
   }
 
   // What comes next, a link to that step: in the open card's foot while the foot has no other action, where the frame has
   // room for it beside the main button, else under the card. It shows once the way on is open: not on the opening card,
   // which lists the steps, and not while a question is open or missed (a later step's name can give the answer away).
   // Past the last block (or check) that is the review, while something is waiting for it, else the recap. "Next 4 Name"; or
-  // "Skip to 4 Name" while there is more to the step the student is on.
+  // "Skip to 4 Name" while there is more to the step the student is on. A review card is called what stands over it, "Review
+  // 2 of 3": many have one heading.
   function showNext() {
     const step = steps[at];
     const next = lesson && step ? pathFrom(at)[0] : null;
@@ -3100,7 +3112,7 @@ export function start() {
     // While the main button leads through the step's own parts ("Next"), this one, which leaves them, says so.
     $('next-word').textContent = step.c.hasMore() ? 'Skip to' : 'Next';
     $('next-num').textContent = next.kind === 'block' ? next.label : '';
-    $('next-text').replaceChildren(review ? 'Review what you missed' : rich(next.title));
+    $('next-text').replaceChildren(review ? 'Review what you missed' : next.kind === 'review' ? reviewName(next) : rich(next.title));
     line.title = $('next-text').textContent; // whole, where the line has to cut it
   }
   $('next').append(icon('arrow'));
