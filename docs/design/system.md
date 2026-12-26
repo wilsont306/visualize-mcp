@@ -414,6 +414,8 @@ Five kinds. One state set for all of them.
   both.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
+  They come mixed, the same way on every load: at most one of four or more stands where it belongs, and none of two or
+  three, so three or more take at least two moves. In the review they are mixed again, by the same rule.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.

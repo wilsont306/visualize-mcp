@@ -25,7 +25,7 @@ import { typedRow } from './typed.js';
 import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
-import { rng, hashSeed } from './sketch/random.js';
+import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
 import { formulas, MEASURE } from './formula.js';
 import { sameText, isAccepted, readNumber, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
@@ -167,20 +167,6 @@ function askFace(button, open) {
   button.replaceChildren(icon(open ? 'x' : 'ask'), el('span', { className: 'word' }, open ? 'Close' : 'Ask'));
   nameTip(button, open ? 'Close the questions' : ASK);
   button.setAttribute('aria-expanded', String(open));
-}
-
-// The items in an order other than the one given (unless there is only one way), the same on every load.
-export function shuffle(items, seed) {
-  const rand = rng(hashSeed(seed));
-  const idx = items.map((_, i) => i);
-  for (let tries = 0; tries < 10; tries++) {
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    if (idx.some((v, i) => v !== i)) break;
-  }
-  return idx;
 }
 
 // A step without a title is named after its kind; a note after the start of its text.
@@ -1891,7 +1877,7 @@ export function start() {
     const order = () => (again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
     const v =
       q.kind === 'order'
-        ? orderView(q, name, shuffle(q.items, offerSeed))
+        ? orderView(q, name, dealt(q.items, offerSeed))
         : q.kind === 'label'
           ? labelView(q, name, offerSeed)
           : q.kind === 'number' || q.kind === 'text'

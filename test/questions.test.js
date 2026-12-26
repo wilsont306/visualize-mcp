@@ -10,6 +10,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { LIMITS, checkLesson, lessonNotes, readLesson, textTells } from '../src/lesson/check.js';
 import { againNotes } from '../src/lesson/again.js';
 import { pieces } from '../src/lesson/lines.js';
+import { dealt } from '../src/page/sketch/random.js';
 import { createLearn } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
 
@@ -162,6 +163,35 @@ test('a choice problem’s new case is held to what the problem is, and must not
   assert.deepEqual(said((l) => (choice(l).again.answer = 2)), [`${at}.answer: must be the index of the right option, 0 to 1`]);
   assert.deepEqual(said((l) => delete choice(l).again.solution), [`${at}.solution: must be a list of 1 to 8`]);
   assert.match(said((l) => (choice(l).again.q = BRIEF.examples[0].text)).join('\n'), /^blocks\[0\]\.problems\[2\]\.again\.q: copies an exercise from source 1 /);
+});
+
+test('things to put in order are given out mixed: at most one in its place, never one swap from right, the same on every load', () => {
+  // The fewest swaps that put it right: one less than there are places, for each round that a place's item, that item's
+  // place and so on make.
+  const swaps = (order) => {
+    const seen = new Set();
+    let rounds = 0;
+    for (const k of order) {
+      if (!seen.has(k)) rounds += 1;
+      for (let at = k; !seen.has(at); at = order[at]) seen.add(at);
+    }
+    return order.length - rounds;
+  };
+  assert.deepEqual([[0, 1, 2, 3], [0, 2, 1, 3], [1, 2, 0], [3, 2, 1, 0]].map(swaps), [0, 1, 2, 2]);
+  for (let count = 2; count <= 8; count++) {
+    const items = Array.from({ length: count }, (_, k) => `item ${k}`);
+    const seen = new Set();
+    for (let seed = 0; seed < 400; seed++) {
+      const order = dealt(items, `a lesson:quiz:${seed}`);
+      assert.deepEqual(order.toSorted(), items.map((_, k) => k));
+      assert.deepEqual(dealt(items, `a lesson:quiz:${seed}`), order, 'the same again');
+      const placed = order.filter((v, k) => v === k).length;
+      assert.ok(placed <= (count > 3 ? 1 : 0) && swaps(order) >= Math.min(2, count - 1), `${order}`);
+      seen.add(order.join());
+    }
+    assert.ok(seen.size >= [1, 2, 17][Math.min(count, 4) - 2], `${seen.size} ways for ${count}`); // all there are, up to four
+  }
+  assert.deepEqual([dealt(['one'], 's'), dealt([], 's')], [[0], []]);
 });
 
 // ---- On the page ------------------------------------------------------------------------------------------------------
