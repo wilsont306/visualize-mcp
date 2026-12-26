@@ -38,10 +38,12 @@ test('a photo’s credit names its author and licence, or says that they are on 
 // ---- A lesson on a page of its own ---------------------------------------------------------------------------------
 
 // The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
-// Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own.
-async function alone(context = {}, ex = 'quicksort', change = {}) {
-  const { lesson: whole, brief } = results[ex].result.structuredContent;
+// Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own;
+// sources: those of its research.
+async function alone(context = {}, ex = 'quicksort', change = {}, sources = null) {
+  const { lesson: whole, brief: research } = results[ex].result.structuredContent;
   const lesson = { ...whole, ...change };
+  const brief = { ...research, ...(sources && { sources }) };
   const html = await buildLesson({ lesson, brief, media: {} });
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: 'reduce', ...context });
   const opens = [];
@@ -116,6 +118,93 @@ test('with no chat, the recap’s explanation opens in Claude with the sources t
     await until(() => page.locator('.explain-back').textContent(), (t) => /too long to open in Claude by itself/.test(t), 'what to do instead');
     assert.ok((await page.locator('#copy-text').inputValue()).includes('Ж'.repeat(3000)), 'whole');
     assert.equal(opens.length, 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, the message of the recap names the web pages the lesson cites first, then the student’s notes with what they say, then the rest; and how many did not fit', { timeout: 60000 }, async () => {
+  // Five parts of notes, then eight pages, as research on someone's notes has them. The lesson cites both, but for the last page.
+  const parts = ['The two curves', 'A price that is off', 'Along or across', 'The coffee case', 'An exercise'].map((title, i) => ({ id: i + 1, type: 'notes', title, part: `point ${i + 1}`, note: `Point ${i + 1} in short: which way each of them goes.` }));
+  const pages = Array.from({ length: 8 }, (_, i) => ({ id: i + 6, type: 'book', title: `Chapter ${i + 1}: how a price is found, in a book for beginners`, url: `https://books.test/economics/chapter-${i + 1}/how-a-price-is-found`, note: 'Read as a search extract only.' }));
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const cited = blocks.map((b, i) => ({ ...b, sources: [(i % 5) + 1, 6 + i, 12 - i] }));
+  const { ctx, page, opens, typed } = await alone({}, 'quicksort', { blocks: cited }, [...parts, ...pages]);
+  try {
+    await page.locator('.step[data-state="now"]').waitFor();
+    await page.locator('#map-list [data-step="recap"], #chips [data-step="recap"]').first().click();
+    const send = async (words) => {
+      const before = opens.length;
+      await page.locator('#explain-text').fill(words);
+      await now(page).getByRole('button', { name: 'Open in Claude' }).click();
+      await until(() => opens.length, (n) => n > before, 'Claude to open');
+      assert.ok(opens.at(-1).href.length <= 6000, 'an address a browser takes');
+      return (await typed()).split('The lesson’s sources:\n')[1].split('\n');
+    };
+    const line = (s) => (s.url ? `- ${s.title} (${s.url})` : `- ${s.title} (my notes, ${s.part}): ${s.note}`);
+    assert.deepEqual(await send('Where the curves cross.'), [...pages.slice(0, 7), ...parts, pages[7]].map(line));
+    // A long explanation leaves room for fewer: whole ones, in the same order.
+    const some = await send('Where the two curves cross, buyers want what sellers bring. '.repeat(45));
+    const { length } = some.slice(0, -1);
+    assert.ok(length >= 2 && length < 13, `${length} sources`);
+    assert.deepEqual(some.slice(0, 2), pages.slice(0, 2).map(line));
+    assert.equal(some.at(-1), `(${13 - length} more did not fit in here.)`);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('with no chat, the line about a question goes with it as the next question or part comes; the recap’s line keeps its Copy while it speaks of it', { timeout: 60000 }, async () => {
+  const SENT = 'It’s in Claude, in the new tab: send it there.';
+  const goTo = (page, id) => page.locator(`#map-list [data-step="${id}"], #chips [data-step="${id}"]`).first().click();
+  const ask = async (page) => {
+    await page.locator('#ask-btn').click();
+    await now(page).locator('.ask-list .btn-row').first().click();
+    await until(() => note(page), (t) => t === `${SENT} No new tab? Copy it.`, 'the line about it');
+    assert.ok(await page.locator('#tutor').isVisible());
+  };
+  {
+    const { ctx, page, lesson } = await alone();
+    try {
+      // Asked about the first problem; the second is there, and nothing was asked about that.
+      await goTo(page, 'practice');
+      const [first] = lesson.blocks.find((b) => b.id === 'practice').problems;
+      await ask(page);
+      await now(page).locator('.answer').fill(String(first.answer));
+      await press(page);
+      assert.ok(await page.locator('#tutor').isVisible(), 'still about the problem on the card');
+      await press(page); // Next problem
+      assert.equal(await page.locator('#tutor').isVisible(), false, 'gone with it');
+
+      // The recap's message: away from it and back, its text is still there to copy.
+      await goTo(page, 'recap');
+      const line = now(page).locator('.explain-back .small-note').last();
+      await page.locator('#explain-text').fill('It splits the list round a pivot.');
+      await now(page).getByRole('button', { name: 'Open in Claude' }).click();
+      await until(() => line.textContent(), (t) => t === `${SENT} No new tab? Copy it.`, 'the line about it');
+      const text = await page.locator('#copy-text').inputValue();
+      await goTo(page, lesson.blocks[0].id);
+      assert.equal(await page.locator('#tutor').isVisible(), false, 'not on another step');
+      await goTo(page, 'recap');
+      assert.ok(await now(page).locator('#copy-btn').isVisible(), 'Copy is back with the line');
+      assert.equal(await line.evaluate((l) => l.nextElementSibling.id), 'tutor', 'under it');
+      assert.equal(await page.locator('#copy-text').inputValue(), text);
+      // Once another message has it, the line does not promise it.
+      await goTo(page, lesson.blocks[0].id);
+      await ask(page);
+      await goTo(page, 'recap');
+      assert.equal(await line.textContent(), SENT);
+      assert.equal(await page.locator('#tutor').isVisible(), false);
+    } finally {
+      await ctx.close();
+    }
+  }
+  const { ctx, page, lesson } = await alone({}, 'balisong-y2k');
+  try {
+    await goTo(page, lesson.blocks.find((b) => b.type === 'steps').id);
+    await ask(page);
+    await press(page);
+    assert.equal(await page.locator('#tutor').isVisible(), false, 'the next part of the how-to');
   } finally {
     await ctx.close();
   }

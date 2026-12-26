@@ -1010,6 +1010,39 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
   }
 });
 
+test('a message about a comparison of two clips leaves its text to copy under it; the next comparison takes its place, and later messages still have a place for theirs', { timeout: 90000 }, async () => {
+  const host = await lessonIn('balisong-y2k', inChat(760));
+  const { tab, frame, seen } = host;
+  try {
+    const footage = lessonOf('balisong-y2k').blocks.findIndex((b) => b.type === 'footage') + 1;
+    await trackHands(tab);
+    host.bridge.onmessage = async () => ({ isError: true }); // a chat that turns each message down
+    await press(frame);
+    await toStep(frame, footage);
+    const card = now(frame);
+    await loadClip(host);
+    await card.locator('.pro-compare > summary').click();
+    await loadClip(host, 'Load the pro clip');
+    const compared = async (tracker, end) => {
+      await frame.evaluate((t) => (globalThis.__tracker = t), tracker);
+      await card.getByRole('button', { name: 'Track and compare' }).click();
+      await until(() => card.locator('.report').innerText(), (t) => t.includes(end), `the comparison to end (${tracker})`, 40000);
+    };
+    await compared('hands', 'On average your joint angles are');
+    await card.getByRole('button', { name: 'Ask Claude about this', exact: true }).click();
+    await card.locator('.report #copy-text').waitFor();
+    await compared('none', 'too few frames');
+    assert.equal(await frame.locator('#copy-text').isVisible(), false);
+    await toStep(frame, footage - 1);
+    await frame.locator('#ask-btn').click();
+    await card.locator('.ask-list .btn-row').first().click();
+    await card.locator('#copy-text').waitFor();
+    assert.deepEqual(errorsOf(seen), []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('keys-7: when a button goes away or switches off as it is pressed, the keyboard goes on to the button that is left, not to the page', { timeout: 120000 }, async () => {
   // Presses the button named by keyboard, and checks where the keyboard is after (and what else the press changes).
   const pressed = async (host, name, focus, expect = {}) => {

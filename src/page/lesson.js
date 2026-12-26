@@ -17,7 +17,7 @@ import { footageBlock } from './footage.js';
 import { codeBlock, codeShown } from './codeview.js';
 import { createRunner } from './python.js';
 import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
-import { LEAVES, claudeAddress, background, offered } from './alone.js';
+import { LEAVES, claudeAddress, withSources, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { counter } from './presses.js';
 import { typedRow } from './typed.js';
@@ -794,6 +794,7 @@ export function start() {
     function show(i, { quiet = false, beside = [c.acts] } = {}) {
       shown = i;
       seen.add(i);
+      turned(c);
       trial?.close();
       mark(i);
       seat();
@@ -1149,6 +1150,7 @@ export function start() {
         queue.push(card);
       }
       flipped = false;
+      turned(c);
       tell({ block: b.id, type: 'flashcards', card: b.cards[card].front, knewIt: knew, left: queue.length, learnt });
       show();
     };
@@ -1916,6 +1918,7 @@ export function start() {
       c.secondary(k > proof && back);
     }
     function walk(k) {
+      turned(c);
       foot(k);
       turnTo(k);
     }
@@ -2022,6 +2025,7 @@ export function start() {
     more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
+      turned(c);
       const q = list[j];
       const v = viewFor(c, b, q, j);
       kindNow = v.kind;
@@ -2094,7 +2098,7 @@ export function start() {
     const h = host?.getHostContext?.() ?? {};
     return h.platform === 'mobile' || (h.deviceCapabilities?.touch === true && h.deviceCapabilities?.hover === false) || matchMedia('(pointer: coarse)').matches;
   };
-  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), ...late(c), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), handheld: handheld() }));
+  const footageView = (b, c) => c.body.append(...footageBlock(b, { ...ctx(), ...late(c), c, table: tableBox, reveal: (part) => inView(() => showWithActs(part)), post: postFrom(c.step), keepBox, handheld: handheld() }));
   // A code exercise: its first try is its result. In the review (review: that step) it runs again as itself, under ids
   // of its own that no block's can be (a dot is in them), and the first try there is how the review went.
   // What a block does in its own time is said and brought into view only while its step is before the student.
@@ -2566,7 +2570,8 @@ export function start() {
           : lesson.goal
             ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
             : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        await post([{ type: 'text', text: `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.${ALONE ? `\n\nThe sources: ${brief.sources.slice(0, 6).map((s) => `${clip(s.title, 80)} (${isYours(s) ? `my ${ownName(s.type, [s.part])}` : s.url})`).join('; ')}.` : ''}` }], sent);
+        const message = `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
+        await post([{ type: 'text', text: ALONE ? withSources(message, brief.sources, new Set(lesson.blocks.flatMap((b) => b.sources ?? []))) : message }], sent);
       };
       send.addEventListener('click', sendIt);
       // Ctrl or Cmd+Enter sends it, rather than pressing the recap's main button; once, however long it is held.
@@ -2821,11 +2826,7 @@ export function start() {
   // A step gives its place to a new one: in the list of steps, and on the page.
   function swapStep(old, fresh) {
     steps[steps.indexOf(old)] = fresh;
-    const box = $('tutor'); // a message's note stays on the page
-    if (old.row.contains(box)) {
-      box.hidden = true;
-      $('nb').append(box);
-    }
+    keepBox(old.row);
     old.row.replaceWith(fresh.row);
     if (paced) return;
     build(fresh);
@@ -2911,9 +2912,10 @@ export function start() {
     showNext();
     drawSteps();
     closeAsk(); // Ask's list goes with the step it was opened on
-    // What happened to a message for the tutor stays with the step it came from only while that step is open.
+    // What happened to a message for the tutor goes with the step it came from as that is left. Under a part's own line it
+    // stays there: that line is still there when the student is back, and so is the text to copy that it speaks of.
     const box = $('tutor');
-    if (box.closest('.step') && box.closest('.step') !== step.row) {
+    if (!ownLine && box.closest('.step') && box.closest('.step') !== step.row) {
       box.hidden = true;
       $('nb').append(box);
     }
@@ -4259,8 +4261,8 @@ export function start() {
     for (const s of steps) s.c.leave?.(); // a run of the lesson that goes stops with it
     // Out of the card they may be in, which goes.
     $('steps').after($('next'));
+    freeBox();
     $('nb').append(room, $('tutor'));
-    $('tutor').hidden = true;
     modeNote(null);
     $('steps').replaceChildren();
     media = {};
@@ -4576,9 +4578,29 @@ export function start() {
     closeAsk({ refocus: true, scroll: true });
   });
 
+  // The box is for one message at a time. It stands under a part of a card, and the line in it says what happened to the
+  // message (tutorNote); or under a part's own line, which says it there (boxUnder: ownLine is that line).
+  let ownLine = null; // { note, asked, bare }: asked, its words where they speak of what is in the box; bare, without that
+  // Closes the box for another message. The line it was under does not go on speaking of what is no longer there.
+  function freeBox() {
+    if (ownLine?.asked && ownLine.note.textContent === ownLine.asked) ownLine.note.textContent = ownLine.bare;
+    ownLine = null;
+    $('tutor').hidden = true;
+  }
+  // A part of the page is about to go: the box stays on the page, closed.
+  function keepBox(part) {
+    if (!part.contains($('tutor'))) return;
+    freeBox();
+    $('nb').append($('tutor'));
+  }
+  // The card turns to something else, the next question or part: what was said of a message about the last one goes.
+  function turned(c) {
+    if (!ownLine && c.step.row.contains($('tutor'))) $('tutor').hidden = true;
+  }
   // The line that says what happened to a message, put just after a part of a card or a screen's button, with the box
   // for its text closed.
   function tutorNote(after) {
+    freeBox();
     const box = $('tutor');
     if (box.previousElementSibling !== after) after.after(box);
     box.hidden = false;
@@ -4655,6 +4677,8 @@ export function start() {
   // The box right under a note that is a part's own line (the recap's, a code step's), for the way back to the chat or the
   // text to copy.
   function boxUnder(note) {
+    if (ownLine?.note !== note) freeBox();
+    ownLine = { note };
     $('tutor-note').textContent = '';
     $('copy').hidden = true;
     note.after($('tutor'));
@@ -4681,7 +4705,7 @@ export function start() {
     if (sending) return stillSending(note);
     sending = true;
     // A box left open by an earlier message belongs to that one.
-    if (!$('tutor').contains(note)) $('tutor').hidden = true;
+    if (!$('tutor').contains(note)) freeBox();
     $('tutor-back').hidden = true;
     if ($('tutor').contains($('mode-note'))) modeNote(null);
     noteOn(note, 'Sending to the chat…');
@@ -4717,7 +4741,8 @@ export function start() {
     const address = claudeAddress(text);
     if (!address) return offerCopy(text, note, 'This is too long to open in Claude by itself. Copy it, then paste it into a new chat.');
     window.open(address, '_blank', 'noopener');
-    offerCopy(text, note, 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.', { box: false });
+    const sent = 'It’s in Claude, in the new tab: send it there.';
+    offerCopy(text, note, `${sent} No new tab? Copy it.`, { box: false, bare: sent });
     return true;
   }
   // The same text, to the clipboard at once.
@@ -4729,7 +4754,7 @@ export function start() {
   // asked from while it was on its way, or closed the part of it the box was under, it shows over the actions of the
   // card they are on (the message says which step it was). held: what had the keyboard as the message went. The box takes it
   // from there, but not from what the student does since, nor the page from what they type in.
-  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true, held = null } = {}) {
+  function offerCopy(text, note, why = 'If it didn’t reach the chat, you can copy it from here.', { box: shows = true, held = null, bare = '' } = {}) {
     const box = $('tutor');
     if (!note.isConnected) note = $('tutor-note');
     const on = document.activeElement;
@@ -4741,6 +4766,7 @@ export function start() {
     $('copy').hidden = false;
     $('copy-text').hidden = !shows;
     noteOn(note, why);
+    if (ownLine) Object.assign(ownLine, { asked: why, bare });
     if (shows && free) {
       $('copy-text').focus({ preventScroll: true });
       $('copy-text').select();

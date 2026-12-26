@@ -54,8 +54,8 @@ export function atTime(url, seconds) {
 }
 
 // c: the cell; table: puts a table in a box that scrolls where the card is narrower; reveal: brings a part of the card
-// into view with its foot.
-export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, leaves = '', handheld = false }) {
+// into view with its foot; keepBox: called on a part of the card before what is in it goes.
+export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink, btn, player, choice, table, reveal, keepBox, leaves = '', handheld = false }) {
   const refs = b.references.map((id) => brief.references.find((r) => r.id === id)).filter(Boolean);
   const sourceOf = (r) => brief.sources.find((s) => s.id === r.source);
   let result = null;
@@ -215,6 +215,10 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   const compareWhy = el('span', { className: 'off-why' });
   const progress = el('progress', { max: 1, value: 0, hidden: true });
   const report = el('div', { className: 'report' });
+  const reports = (...parts) => {
+    keepBox(report); // what became of a message about the last one is in it
+    report.replaceChildren(...parts);
+  };
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
   const together = player(['Play both'], 'compact');
   const playRow = el('div', { className: 'actions play-row', hidden: true }, together, speed);
@@ -223,11 +227,11 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     result = null;
     comparing?.abort();
     playRow.hidden = true;
-    report.replaceChildren();
+    reports();
   };
   // A line in place of the report, said aloud too: what the comparison is at, or why there is none.
   const inReport = (text) => {
-    report.replaceChildren(el('p', {}, text));
+    reports(el('p', {}, text));
     say(text);
   };
   const updateCompare = () => {
@@ -327,7 +331,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     // context (tell, below).
     send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
     const note = el('p', { className: 'tutor-note' }, leaves);
-    report.replaceChildren(
+    reports(
       el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),
       el('p', {}, result.summary),
       table(

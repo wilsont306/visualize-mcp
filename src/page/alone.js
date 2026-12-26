@@ -1,7 +1,8 @@
 // A lesson opened as a page of its own (from the website, or the file on the student's disk) has no chat to send a
 // question to. There a press opens it in Claude in a new tab, typed in and ready to send. That Claude has not seen the
 // lesson, so the message says what it is about and what the step says. There is no page in here: lesson.js opens it.
-import { clip, quoted, fenced, sentences } from './asks.js';
+import { ownName } from '../research/brief.js';
+import { MESSAGE, clip, quoted, fenced, sentences } from './asks.js';
 
 export const LEAVES = 'Opens in Claude, in a new tab.';
 
@@ -11,6 +12,24 @@ const LONGEST = 6000;
 export function claudeAddress(text) {
   const address = `https://claude.ai/new?q=${encodeURIComponent(text)}`;
   return address.length <= LONGEST ? address : null;
+}
+
+// A message with the lesson's sources after it, for that Claude to check it against. First the web pages the lesson cites
+// (cited: their ids), which it can open. Then what the student gave, which it can't see, so each part comes with what it
+// says in short; then the other pages. As many go in as fit an address, or a message that is copied where the text by itself is
+// too long for one, and the last line says how many did not.
+export function withSources(text, sources, cited) {
+  const order = (s) => (!s.url ? 1 : cited.has(s.id) ? 0 : 2);
+  const room = claudeAddress(text) ? (t) => claudeAddress(t) !== null : (t) => t.length <= MESSAGE;
+  const left = (n) => `\n(${n} more did not fit in here.)`;
+  let [all, out] = [`${text}\n\nThe lesson’s sources:`, 0];
+  for (const s of [...sources].sort((a, b) => order(a) - order(b))) {
+    const [name, where] = [clip(s.title, 80), s.url ? ` (${s.url})` : ` (my ${ownName(s.type, [s.part])})`];
+    const line = [!s.url && s.note && `${name}${where}: ${clip(s.note, 200)}`, `${name}${where}`].find((says) => says && room(`${all}\n- ${says}${left(sources.length)}`));
+    if (line) all += `\n- ${line}`;
+    else out += 1;
+  }
+  return out ? all + left(out) : all;
 }
 
 // What a step that teaches says, in short; null for one that asks, whose answers are not to go along.
