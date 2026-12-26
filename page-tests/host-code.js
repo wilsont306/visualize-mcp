@@ -149,10 +149,10 @@ const GUESS = {
 };
 const WALK = {
   type: 'steps', id: 'walk', title: 'Line by line', code: 'guess', sources: [1],
-  items: [{ text: 'Print `asked 1`.', lines: [2] }, { text: 'Go on to line 4.', lines: [3, 4], why: 'One is more than 0.' }, { text: 'Start again.' }, { text: 'Print `answers 0`.', lines: [5], tip: 'The second copy ends first.' }, { text: 'Go back.', lines: [4, 5] }],
+  items: [{ text: 'Print `asked 1`.', lines: [2] }, { text: 'Go on to line 4.', lines: [3, 4], why: 'One is more than 0.' }, { text: 'Start a fresh copy at line 1. It has an `n` of its own, and the first copy waits until this one has ended.' }, { text: 'Print `answers 0`.', lines: [5], tip: 'The second copy ends first.' }, { text: 'Go back to the copy that made this call. It goes on after line 4.', lines: [4, 5], why: 'A line that calls a function waits until that function has ended.' }],
 };
 
-for (const [place, view] of [['a phone', { width: 390, alone: 844, touch: true }], ['a chat', { width: 717, theme: 'dark' }], ['a wide window', { width: 1280, alone: 800 }]]) {
+for (const [place, view] of [['a phone', { width: 390, alone: 600, touch: true }], ['a chat', { width: 717, theme: 'dark' }], ['a wide window', { width: 1280, alone: 800 }]]) {
   test(`steps through a program have it by them, with the lines of the step in play lit, and it stays in view (${place})`, async () => {
     const { tab, frame, card, seen } = await open('walk', { ...view, blocks: [GUESS, WALK] });
     const box = card.locator('.steps-figure .code-follow');
