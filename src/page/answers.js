@@ -381,12 +381,39 @@ function divided(t, question) {
   if (near && (/^ ?[/÷:] ?$|^\}\{$|\bover\b|\bdivided\b/i.test(near) || (/\bby\b/i.test(near) && /\bdivide\b/i.test(question)) || /\bdecimal\b/i.test(question))) return t;
   return `${sign}${+whole + a / b}${t.slice(all.length)}`;
 }
+// "(-3)" is -3, "zero" 0, and "10^(-5)" and "10^{-5}" are 10^-5.
+const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/^zero\b/i, '0').replace(/\^(?:\(([-+]?\d+)\)|\{([-+]?\d+)\})/g, '^$1$2');
+// "3 and a half" is 3.5, and "3 million" 3000000. But where the unit has that word, or the question asks "in millions", it is 3.
+const SCALE = { dozen: 12, hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
+const SCALED = new RegExp(`^((?:(?:\\p{L} ?)?[=≈~] ?)?(?:\\p{Sc} ?)?(?:[-+] ?)?(?:\\p{Sc} ?)?)(${NUMBER})( and a half\\b)?((?: (?:${Object.keys(SCALE).join('|')})s?\\b){0,2})(.*)$`, 'iu');
+function inFull(t, unit, question) {
+  const [, before, digits, half = '', scales, rest] = t.match(SCALED) ?? [];
+  const words = (scales ?? '').toLowerCase().split(' ').filter(Boolean).map((w) => w.replace(/s$/, ''));
+  if (!half && !words.length) return t;
+  if (words.length && asksFor(words.at(-1), unit, question)) words.pop();
+  const n = words.reduce((x, w) => x * SCALE[w], readNumber(digits) + (half ? 0.5 : 0));
+  return `${before}${Number(n.toPrecision(15))}${rest}`;
+}
+// Whether the answer is a number of these: the unit says so, or the question, "how many dozen" or "in millions of dollars".
+const asksFor = (word, unit, question) => new RegExp(unit ? `(?<!\\p{L})${word}` : `\\b(?:how many|in) (?:(?:ten|hundred)s of )?${word}`, 'iu').test(unit || question);
+// A letter that can stand for a thousand, a million or a billion is a unit only where the question has that very letter as one.
+const MULTIPLE = /^[kKMBGT]$/;
+const isOwn = (letter, unit, question) => (unit ? unit.replace(/\\[a-z]+|[{}$\\]/gi, '').trim() === letter : new RegExp(`\\b(?:how many|in|In) ${letter}(?!\\p{L})`, 'u').test(question));
+// Whether the words after a number are the question's own, or its unit's, one or many: "20 box" of boxes, or "20 of them". Not
+// one that is itself a part of a number, "3 halves", unless that is what it asks for.
+const PART = /^(?:and|hal[fv]|third|quarter|fifth|sixth|seventh|eighth|ninth|tenth|\p{L}+dth|\p{L}*illion|thousand|hundred|dozen)$/u;
+function isAbout(words, unit, question) {
+  const roots = (t) => (t.toLowerCase().replace(/[µμ]/g, 'u').match(/[\p{L}\p{M}]+/gu) ?? []).map((w) => w.replace(/(?<=\p{L}{2})(?:es|s|e)$/u, ''));
+  const known = new Set(['of', 'them', 'the', ...roots(unit || question)]);
+  return roots(words).every((w) => known.has(w) && (!PART.test(w) || asksFor(w, unit, question)));
+}
 // The one number that was typed. NaN where there is more than that, or none ("3 or 4", "2-3"), or where it comes with another
 // unit than the lesson's, or than the one the question asks for ("20 metres" for cubic metres): then the box asks again, since
-// to take the first number there would mark an answer nobody gave. Words that are no unit the page knows change nothing
-// ("20 comparisons"), but a sign or a lone letter does: "5x" is not 5.
+// to take the first number there would mark an answer nobody gave. "3 million" is read as written out. Of the words that are no
+// unit the page knows, only the question's own change nothing ("20 comparisons"): others may be part of the number, as in
+// "3 halves" or "5k", and so may a sign or a lone letter: "5x" is not 5.
 export function readNumber(text, { unit = '', question = '' } = {}) {
-  const typed = divided(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question).replace(/[\s.,;:!?]+$/, '');
+  const typed = inFull(divided(asPlain(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-'))), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return NaN;
   const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
@@ -395,7 +422,8 @@ export function readNumber(text, { unit = '', question = '' } = {}) {
   const due = unit ? unitOf(unit) : askedIn(question);
   for (const thing of things) {
     const own = unitOf(thing);
-    if (own === null ? /[\d+*^=<>√]|^\p{L}$/u.test(thing) && thing !== unit : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
+    if (MULTIPLE.test(thing) && !isOwn(thing, unit, question)) return NaN;
+    if (own === null ? thing !== unit && (/[\d+*^=<>√]|^\p{L}$/u.test(thing) || !isAbout(thing, unit, question)) : due !== null && own !== due && !(own === '°' && due.startsWith('°'))) return NaN;
   }
   return Number(`${sign.trim()}${plainly}${ten === undefined ? e : `e${ten}`}`);
 }
@@ -426,7 +454,7 @@ const [NAMED, SIGNED] = [new Map(), new Map()];
       for (const name of names.split(' ')) NAMED.set(prefix + name, size + sign);
     }
   }
-  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar', '€': 'euro', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', 'mi/h': 'mph', 'km/h': 'kmh kph' };
+  const others = { min: 'minute', h: 'hour hr', d: 'day', wk: 'week', mo: 'month', yr: 'year', K: 'kelvin', '°': 'degree deg', '°C': 'celsius centigrade', '°F': 'fahrenheit', '%': 'percent', $: 'dollar usd', '€': 'euro eur', '¢': 'cent', p: 'pence penny', ft: 'foot feet', in: 'inch inches', yd: 'yard', mi: 'mile', lb: 'lbs', oz: 'ounce', ha: 'hectare', kg: 'kilo', 'mi/h': 'mph', 'm/s': 'mps', 'km/h': 'kmh kph' };
   for (const [sign, names] of Object.entries(others)) {
     SIGNED.set(sign, sign);
     for (const name of names.split(' ')) NAMED.set(name, sign);
