@@ -73,16 +73,16 @@ test('every ready-made picture is drawn at three widths and at every step, on th
   }
 });
 
-/** Where the names stand and where everything is, at every step, in a picture so wide and at most so high. */
+/** Where the names stand and where everything is, at every step, in a picture so wide and at most so high. A long name takes two lines, as on the page. */
 function placed(m, W, high) {
-  const steps = placing(m, frame(m, W, measure, 1, high));
+  const steps = placing(m, frame(m, W, (name) => (name.length > 13 && name.includes(' ') ? { wide: Math.max(...name.split(' ').map((word) => word.length)) * 7.6 + 8, lines: 2 } : measure(name)), 1, high));
   for (;;) {
     const { done, value } = steps.next();
     if (done) return value;
   }
 }
-// As a phone, a chat and a wide window show them, the last also with four answers under them.
-const SIZES = [[230, 300], [324, 216], [345, 300], [620, 300], [828, 224], [828, 280], [828, 304]];
+// As a phone, a chat and a wide window show them, the last also with four answers under them, and as low as it gets there.
+const SIZES = [[230, 300], [324, 216], [345, 300], [620, 300], [828, 204], [828, 224], [828, 280], [828, 304]];
 let laid = null;
 const heartAtEverySize = () => (laid ??= SIZES.map(([W, H]) => ({ W, H, ...placed(model(PICTURES.heart), W, H) })));
 
@@ -121,8 +121,8 @@ test('hardly a name of a ready-made picture has a line that runs further over ot
 });
 
 test('the word on a sign of the heart stands in the middle of it, also where an arrow comes out of the sign', () => {
-  let signs = 0;
   for (const { W, H, seen } of heartAtEverySize()) {
+    let signs = 0;
     prints(seen).at.forEach((words, stage) => {
       const { page, pieces, W: wide } = seen[stage];
       for (const { id, text, page: at } of words) {
@@ -132,8 +132,8 @@ test('the word on a sign of the heart stands in the middle of it, also where an 
         signs++;
       }
     });
+    assert.ok(signs >= (H < 224 ? 5 : 7), `${W} by ${H}: ${signs} words`); // in the lowest, two signs are too small for a word
   }
-  assert.ok(signs >= 7 * SIZES.length);
 });
 
 test('what is said under a picture is true at every step: it speaks of no moment', () => {

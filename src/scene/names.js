@@ -418,6 +418,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     if (a.cost + b.cost < Infinity) tries.push({ cost: a.cost + b.cost + 30 * odd + TURNED * turned(code), put: [...a.put, ...b.put] }); // else a column has no room for them
   }
   let best = null;
+  let clear = null; // the best in which no line crosses another
   /** Where the lines end at every moment if the names stand like that; it is kept if it is the best so far. */
   const look = (t) => {
     const tips = t.put.map(() => []);
@@ -460,8 +461,9 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       over += bad;
     });
     const cost = t.cost + (1000 * faults + 2 * over) / seen.length; // lines that are long are so at every moment
-    if (best && cost >= best.cost) return;
-    best = { cost, faults, of: t, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
+    const found = { cost, faults, of: t, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
+    if (!best || cost < best.cost) best = found;
+    if (!faults && !(clear && cost >= clear.cost)) clear = found;
   };
   for (const t of tries.sort((a, b) => a.cost - b.cost).slice(0, 16)) {
     yield;
@@ -481,6 +483,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
         look({ cost: cost - total(put) + total(then), put: then });
       }
   }
+  if (best?.faults) best = clear ?? best;
   const names = (best?.put ?? []).map((l) => ({ ...l, letter: by.get(l.id) })).sort((a, b) => (a.letter < b.letter ? -1 : 1));
   return { names, faults: best?.faults ?? 0, hidden: info.filter((i) => i.first < 0).map((i) => i.p.id) };
 }

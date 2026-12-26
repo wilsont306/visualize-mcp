@@ -715,7 +715,9 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
-  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A name stands on
+  the side of its part, and of two parts beside each other the left one has its name on the left: its line runs over another part
+  that has a name only where there is no other way, or where lines would cross. A part that
   only the page or only the 3D shows has its name on that side alone. A name's line ends in a dot on its part. At something
   under 13px a dot would hide it: there the line ends at the edge, and other lines go round it.
 - **Near a part.** As soon as the thing stands in 3D, before the proof too, a press on a part goes near it, from the
