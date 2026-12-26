@@ -37,21 +37,24 @@
         "title": "8.1 Overview of Photosynthesis (OpenStax, Biology 2e)",
         "url": "https://openstax.org/books/biology-2e/pages/8-1-overview-of-photosynthesis",
         "type": "book",
-        "note": "Read as a search extract. Where each stage happens, and that ATP and NADPH leave the first one full and come back empty."
+        "extract": true,
+        "note": "Where each stage happens, and that ATP and NADPH leave the first one full and come back empty."
       },
       {
         "id": 6,
         "title": "8.3 Using Light Energy to Make Organic Molecules (OpenStax, Biology 2e)",
         "url": "https://openstax.org/books/biology-2e/pages/8-3-using-light-energy-to-make-organic-molecules",
         "type": "book",
-        "note": "Read as a search extract. ATP and NADPH last millionths of a second, and “dark reactions” is a misleading name."
+        "extract": true,
+        "note": "ATP and NADPH last millionths of a second, and “dark reactions” is a misleading name."
       },
       {
         "id": 7,
         "title": "Experiments with isotopes show that O₂ comes from H₂O (Life, 11th edition)",
         "url": "https://digfir-published.macmillanusa.com/life11e/life11e_ch10_4.html",
         "type": "book",
-        "note": "Read as a search extract. Water with heavy oxygen gave heavy oxygen gas; carbon dioxide with heavy oxygen did not."
+        "extract": true,
+        "note": "Water with heavy oxygen gave heavy oxygen gas; carbon dioxide with heavy oxygen did not."
       }
     ],
     "facts": [
@@ -159,8 +162,8 @@
     "keyPoints": [
       "Light reactions, in the thylakoids: light and water go in. Oxygen, ATP and NADPH come out.",
       "Calvin cycle, in the stroma: CO₂, ATP and NADPH go in. Sugar comes out, and ADP and NADP⁺ go back.",
-      "The oxygen comes from the water, not from the CO₂.",
-      "Each stage needs the other. No light: no charged batteries, so no sugar. No CO₂: no empty ones come back, so the light reactions slow down."
+      "Change in your notes, under Light reactions: the oxygen comes from the water, not from the CO₂.",
+      "Each stage needs what the other gives back. Now try last year’s question in your notes: the plant in the dark cupboard."
     ],
     "blocks": [
       {

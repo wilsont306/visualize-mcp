@@ -9,9 +9,11 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { LIMITS } from '../src/lesson/check.js';
 import { hostedStore } from '../src/store.js';
+import { PHOTO_RULE } from '../src/research/brief.js';
 import { COMMONS, filePath, findPhotos } from '../src/media/commons.js';
 
 const BALI = JSON.parse(await readFile(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
+const LEAF = JSON.parse(await readFile(new URL('../docs/examples/photosynthesis-notes.json', import.meta.url), 'utf8'));
 const BUSY = { code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy. Please try again later.' };
 
 // A picture's bytes: n of them, different for each seed.
@@ -331,6 +333,9 @@ test('all the pictures together stay within what a chat takes: the biggest are l
   assert.deepEqual(alone.photos[0].picture.bytes, Buffer.from(bytes(60_000, 4)));
 });
 
+// What a busy Commons needs: a pause, and then not three searches at once.
+const WAIT = /[Dd]o something else for about half a minute, then try one search at a time/;
+
 test('a search that finds nothing says so, one that fails says why, and neither hides what the others found', async () => {
   const stub = wikimedia({ searches: { 'bowline knot': [{ name: 'As de guia 5.jpg' }] }, busy: ['rope loop'] });
   const r = await look(stub, { search: ['rope loop', 'zzxqy', 'bowline knot'] });
@@ -338,11 +343,13 @@ test('a search that finds nothing says so, one that fails says why, and neither 
   assert.deepEqual(r.photos.map((p) => p.text.match(/"([^"]+)"/)[1]), ['As de guia 5.jpg']);
   assert.match(r.last, /no picture for "zzxqy"/);
   assert.match(r.last, /search for "rope loop" .*failed \(it answered cirrussearch-too-busy-error\)/);
+  assert.match(r.last, WAIT, 'and it was too busy for that one: when to ask again');
   const none = await look(stub, { search: ['zzxqy'] });
   assert.equal(none.refused, false);
   assert.equal(none.content.length, 1);
   assert.match(none.last, /no picture for "zzxqy"/);
   assert.match(none.last, /other words/);
+  assert.doesNotMatch(none.last, WAIT, 'it was not busy');
   assert.match((await look(stub, { files: ['Not there.jpg'] })).last, /^There is no file "Not there\.jpg" on Wikimedia Commons\.\nSearch with a few words instead/);
   assert.doesNotMatch(none.last, /[Ll]ook at each picture/, 'there is none to look at');
 });
@@ -353,6 +360,8 @@ test('when Commons cannot be reached, or answers 200 with an error, find_photos 
       const r = await look(stub, args);
       assert.equal(r.refused, true);
       assert.match(r.last, new RegExp(`Wikimedia Commons was too busy \\(it answered ${code}\\)`));
+      assert.match(r.last, WAIT);
+      assert.doesNotMatch(r.last, /[Tt]ry once more/, 'at once, it is as busy');
       assert.doesNotMatch(r.last, /no file|no picture for/);
     }
   }
@@ -545,7 +554,7 @@ test('the plan, teach and the photo’s own fields say to use a photo that was s
       assert.match(line[0], /call find_photos/);
       assert.match(line[0], /in place of web searches for pictures/);
       assert.match(line[0], /goal/);
-      assert.match(line[0], /abstract topic needs none/);
+      assert.ok(line[0].endsWith(` ${PHOTO_RULE}`), 'which lessons want one');
     }
     const tool = (await client.listTools()).tools.find((t) => t.name === 'teach');
     const lesson = tool.inputSchema.properties.lesson.properties;
@@ -564,6 +573,12 @@ test('the plan, teach and the photo’s own fields say to use a photo that was s
       assert.match(words, /unless the motion is the point/, where);
     }
     assert.match(teach, /"the taped tip is the tail"/);
+    // Which lessons want one is said in the same words everywhere.
+    assert.match(PHOTO_RULE, /thing one can see deserves a photo; an abstract topic needs none/);
+    assert.ok(teach.includes(PHOTO_RULE));
+    const { research } = (await client.callTool({ name: 'save_research', arguments: LEAF.research })).structuredContent;
+    const taught = await client.callTool({ name: 'teach', arguments: { research, lesson: LEAF.lesson } });
+    assert.ok(taught.content[0].text.split('\n').includes(`No photos. ${PHOTO_RULE}`), taught.content[0].text);
   } finally {
     await client.close();
   }

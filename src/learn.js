@@ -17,15 +17,15 @@ import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@model
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, LIMITS } from './lesson/check.js';
 import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, sources, text, UNCITED } from './lesson/schema.js';
-import { isFew, timeNote, SHORTEST } from './lesson/time.js';
+import { fitsNote, isFew, OWN, SHORTEST, TEN, timeNote } from './lesson/time.js';
 import { plainNotes } from './lesson/plain.js';
 import { againNotes } from './lesson/again.js';
-import { checkBrief, isOwn, ownName, KINDS, OWN_TYPES, PLAN, BRIEF_LIMITS } from './research/brief.js';
+import { checkBrief, isOwn, ownName, KINDS, OWN_TYPES, PHOTO_RULE, PLAN, BRIEF_LIMITS } from './research/brief.js';
 import { ALGORITHMS } from './engines/algorithms.js';
 import { TRACKER } from './page/tracker.js';
 import { PYTHON } from './page/python.js';
 import { clip, quoted } from './page/asks.js';
-import { COMMONS, LOOK, findPhotos, lookForPhotos, trouble } from './media/commons.js';
+import { COMMONS, LOOK, findPhotos, isBusy, lookForPhotos, trouble } from './media/commons.js';
 
 // The largest call the server takes, in bytes, over HTTP (web.js) and over stdio (server.js), and what a larger one hears. The
 // fullest lesson the limits allow, with a block of every kind, is 0.4 MB, or 1 MB in letters of three bytes.
@@ -53,8 +53,8 @@ function ownNotes(brief, lesson, { practice }) {
   const unsaid = practice ? [] : corrections.filter((c) => !lesson.blocks.some((b) => says(b, c.sources)));
   return [
     ...(left.length ? [`No block cites ${left.map((s) => `their ${ownName(s.type, [s.part])} ("${cut(s.title, 80)}")`).join('; ')}. If the lesson leaves that out, say so in the chat, and offer it as the next one.`] : []),
-    ...(unsaid.length ? ['No block cites both the part and the web page of these, so tell the student in the chat:', ...unsaid.map((c) => `- ${cut(c.text, 160)}`)] : []),
-    ...(examples.some((e) => own.has(e.source)) ? ['When they want to go through their own questions, do it in the chat, one at a time: they try first, then you say what is right and where it goes wrong, and show the way on one like it. Never write out finished answers to a sheet they hand in, even when they ask.'] : []),
+    ...(unsaid.length ? ['No block cites both the part and the web page of these, so tell the student in the chat:', ...unsaid.map((c) => `- ${c.text}`)] : []),
+    ...(examples.some((e) => own.has(e.source)) ? ['Offer their own questions as the next thing to try, in the chat and one at a time: they try first, then you say what is right and where it goes wrong, and show the way on one like it. Never write out finished answers to a sheet they hand in, even when they ask.'] : []),
   ];
 }
 
@@ -259,10 +259,12 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Step 1: what to research ------------------------------------------------------------------------------------
 
-  // minutes: how long the student has, when they say so. From 8 (isFew) to 14, a lesson fits as teach describes it.
+  // minutes: how long the student has, when they say so. From 8 (isFew) to 14, a lesson fits as teach describes it, and
+  // teach's result says when it comes out longer than they have.
   // material: what they gave of their own, which then says what to teach.
   function researchPlan({ topic, kind, minutes, material }) {
     const few = isFew(minutes);
+    const usual = material ? OWN : TEN;
     const fitting = stock.fitting(topic);
     const isSkill = kind === 'skill';
     // Their material stands in for the search and the facts it finds (the first two lines), and for what the kind needs but
@@ -272,8 +274,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       `Research plan for "${topic}" (${kind})${material ? `, from the student's own ${material}` : ''}.`,
       FIRST_WORDS,
       ...(few ? [`They have ${plural(minutes, 'minute')}: research and teach one small part of it, in 3 or 4 blocks whatever teach's text says, and offer the rest in the chat.`] : []),
-      ...(few ? [`Give save_research "minutes": ${minutes}.`] : []),
-      ...(minutes >= 15 ? [`They have ${minutes} minutes: make a lesson of about ten minutes, then the next part.`] : []),
+      ...(minutes >= usual + 5 ? [`They have ${minutes} minutes: make a lesson of about ${usual === OWN ? 'fifteen' : 'ten'} minutes, then the next part.`] : []),
+      ...(minutes ? [`Give save_research "minutes": ${minutes}.`] : []),
       '',
       ...steps.map((s, i) => `${i + 1}. ${s}`),
       ...(material
@@ -284,10 +286,12 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
         ? [
             `Ready-made 3D ${fitting.length === 1 ? 'picture that may' : 'pictures that may'} fit. The student sees a page as in a textbook and answers its question; then the page turns into 3D, and the steps show why:`,
             ...fitting.map((name) => `- ${stock.told(name)}`),
-            `Where one shows what the lesson teaches, give it a block: { "type": "scene", "id": "${fitting[0]}", "title": "…", "picture": "${fitting[0]}" }. Its words are English and can't be changed: take one only for a lesson in English. It draws, asks and explains by itself, so don't draw or ask the same elsewhere, and give its answer away nowhere before it: not in the goal, a title, a summary or a block. If none fits, leave them out.`,
+            `Where one shows what the lesson teaches, give it a block: { "type": "scene", "id": "${fitting[0]}", "title": "…", "picture": "${fitting[0]}" }. Its words are English and can't be changed: take one only for a lesson in English. It draws, asks and explains by itself: until they answer, its parts go by letters, in the options too, then by name. So don't draw or ask the same elsewhere, and give its answer away nowhere before it: not in the goal, a title, a summary or a block. If none fits, leave them out.`,
             '',
           ]
-        : []),
+        : stock.has
+          ? ['No ready-made 3D picture fits this topic.', '']
+          : []),
       'Then call save_research, with source ids on every fact and mistake.',
       `Do not invent sources or URLs: cite only ${material ? 'what they gave you and ' : ''}pages you found in this conversation.`,
     ];
@@ -296,6 +300,9 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Photos to choose from ---------------------------------------------------------------------------------------
 
+  // Commons counts the searches of the last while, so more of them at once only make it longer.
+  const LATER = 'Do something else for about half a minute, then try one search at a time';
+
   // Each photo in words, then its picture, so there is something to choose by in a chat that shows the model no pictures.
   // Last, what was not found and how to use what was.
   async function seePhotos(asked) {
@@ -303,7 +310,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     try {
       looked = await lookForPhotos(asked, { fetch: fetchImpl, store });
     } catch (err) {
-      return failure(`Wikimedia Commons ${trouble(err)}. Try once more, or go on without photos.`);
+      return failure(`Wikimedia Commons ${trouble(err)}. ${isBusy(err) ? LATER : 'Try once more'}, or go on without photos.`);
     }
     const inWords = (p) =>
       [
@@ -316,7 +323,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const next = looked.photos.length
       ? 'Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.'
       : `${asked.files ? 'Search with a few words instead' : 'Try other words (fewer find more)'}, or leave the photo out.`;
-    return { content: [...content, { type: 'text', text: [...looked.notes, next].join('\n') }] };
+    return { content: [...content, { type: 'text', text: [...looked.notes, ...(looked.busy ? [`${LATER}.`] : []), next].join('\n') }] };
   }
 
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
@@ -335,7 +342,9 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const own = sources.filter(isOwn);
     const theirs = `their ${[...new Set(own.map((s) => s.type))].join(' and ')}`;
     const wrong = own.find((s) => corrections.some((c) => c.sources.includes(s.id)))?.type; // what they have that gets something wrong
+    const exercise = own.find((s) => brief.examples?.some((e) => e.source === s.id)); // where they have one to do
     const few = isFew(brief.minutes);
+    const usual = own.length ? OWN : TEN;
     const lines = [
       `Research saved as ${id}: "${brief.topic}" (${brief.kind}), ${own.length ? `${plural(own.length, 'part')} of ${theirs}, ${sources.length - own.length} web pages` : `${brief.sources.length} sources`}, ${brief.facts.length} facts, ${brief.misconceptions.length} misconceptions${brief.examples?.length ? `, ${brief.examples.length} source exercises` : ''}${brief.references?.length ? `, ${brief.references.length} pro footage references` : ''}.`,
       `Next: call teach with research "${id}" and a lesson built from it. Suggested blocks for ${brief.kind === 'algorithm' ? 'an' : 'a'} ${brief.kind}:`,
@@ -351,7 +360,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
         concept: ['- a diagram or a cycle, compare, flashcards', '- a quiz on the misconceptions and practice problems that are not the sources\' exercises'],
       }[brief.kind],
       ...stock.fitting(brief.topic).map((name) => `- a scene with the ready-made 3D picture "${name}", if it shows what the lesson teaches (research_plan says what it asks) and the lesson is in English, as its words are`),
-      `Keep it to ${brief.minutes < SHORTEST ? `about ${SHORTEST} minutes, the shortest a lesson can be: one idea and one question` : few ? plural(brief.minutes, 'minute') : own.length ? 'about fifteen minutes, since it covers what they gave you' : 'about ten minutes'}. ${budget(brief, own.length > 0, few)}`,
+      `Keep it to ${brief.minutes < SHORTEST ? `about ${SHORTEST} minutes, the shortest a lesson can be: one idea and one question` : brief.minutes < usual ? plural(brief.minutes, 'minute') : own.length ? 'about fifteen minutes, since it covers what they gave you' : 'about ten minutes'}. ${budget(brief, Math.min(brief.minutes ?? usual, usual))}`,
       "Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course.",
       'Cite the brief\'s source ids in each written block (sources: [1, 3]).',
       ...(own.length
@@ -360,7 +369,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed on it, make most blocks quiz and practice, from the start: they have read it. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
-      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), citing both the part and the web page:`, ...corrections.map((c) => `- ${cut(c.text, 160)}`)] : []),
+      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. In "keyPoints", say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
+      ...(exercise ? [`Close "keyPoints" with an exercise of their own to try next, unsolved ("Now try the question in your ${ownName(exercise.type, [exercise.part])}").`] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
       ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
       ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
@@ -372,27 +382,35 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Step 3: teach -----------------------------------------------------------------------------------------------
 
-  // How long each thing that suits the research takes, as time.js reckons it, and how many questions that leaves room for.
-  function budget({ topic, kind, references }, own, few) {
+  // How long each thing that suits the research takes, as time.js reckons it, and how many questions that leaves room for
+  // in the minutes there are.
+  function budget({ topic, kind, references }, minutes) {
     const run = kind === 'algorithm';
+    const pictures = stock.fitting(topic).length > 0;
     const takes = [
       'the opening and the recap three',
       'a question one to one and a half',
       'a practice problem or a set of cards two',
       run ? 'a run of the algorithm three or four' : 'how-to steps two to four',
       ...(run ? [] : ['a 3D model one to two']),
-      ...(stock.fitting(topic).length ? ['a ready-made 3D picture up to three and a half'] : []),
+      ...(pictures ? ['a ready-made 3D picture up to three and a half'] : []),
       'a piece of code one to two',
       ...(references?.length ? ['footage about five'] : []),
-      'a drawing, a note, a cycle or a table under one',
+      'a cycle or a table one for every 150 words',
+      'a drawing or a note under one',
     ];
-    const left = own ? ['six', 'four'] : ['four', run ? 'two' : 'three'];
-    return `In minutes: ${takes.join('; ')}.${few ? '' : ` So about ${left[0]} questions beside notes and drawings, ${left[1]} with ${run ? 'a run' : 'how-to steps, a 3D model'} or code too${references?.length ? ', and one beside footage and how-to steps' : ''}.`}`;
+    const longer = minutes - TEN > 2; // nearer to OWN
+    const left = longer ? ['six', 'four'] : ['four', run ? 'two' : 'three'];
+    const beside = [
+      ...(pictures ? [`${longer ? 'two questions and two problems' : 'one question and one problem'} beside a ready-made 3D picture`] : []),
+      ...(references?.length ? ['one beside footage and how-to steps'] : []),
+    ];
+    return `In minutes: ${takes.join('; ')}.${isFew(minutes) ? '' : ` So about ${left[0]} questions and problems in all beside notes and drawings, ${left[1]} with ${run ? 'a run' : 'how-to steps, a 3D model'} or code too${beside.map((some) => `, and ${some}`).join('')}.`}`;
   }
   // What a lesson without a photo is told: some topics need none.
   const NO_PHOTOS = {
     skill: 'No photos. A photo of the goal, and of the steps a photo shows best, makes a lesson much faster to follow: see "image" in the lesson format.',
-    concept: 'No photos: right for an abstract topic. For a thing one can see, a photo of it helps.',
+    concept: `No photos. ${PHOTO_RULE}`,
     algorithm: null,
   };
   const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
@@ -456,6 +474,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
     const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
+    const hard = practice ? [] : plainNotes(lesson, brief);
     const lines = [
       practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -470,7 +489,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [timeNote(lesson, brief), ...lessonNotes(lesson), ...againNotes(lesson), ...plainNotes(lesson, brief)].filter(Boolean)),
+      ...(practice ? [] : [timeNote(lesson, brief) ?? fitsNote(lesson, brief, !hard.length), ...lessonNotes(lesson), ...againNotes(lesson), ...hard]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
@@ -539,7 +558,7 @@ Make a lesson someone can learn from now:
 
 A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}. Write code inside text in backticks, like \`len(x)\`: the page shows it as code.
 
-Photos make a lesson faster to follow. Give the lesson an "image" of the goal (the result, done right), and give steps an "image" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for "file". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption ("the taped tip is the tail"); "alt" is what is really in the picture. "search" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.
+Photos make a lesson faster to follow. ${PHOTO_RULE} Give the lesson an "image" of the goal (the result, done right), and give steps an "image" where a photo shows the move or the state better than words. Use photos you have seen: find_photos shows them, each with the exact name for "file". A step's photo has to show what the step says at that moment, from the student's side where that matters. When two parts could be mixed up, name them in the caption ("the taped tip is the tail"); "alt" is what is really in the picture. "search" is for when the exact picture does not matter. A GIF loops with no way to stop it, so prefer a still unless the motion is the point. A file that does not exist is refused.
 
 Blocks, shown in order (at most ${LIMITS.blocks}). Written blocks (note, steps, cycle, compare, flashcards, quiz, practice, code) must cite the research's source ids in "sources".
 - note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces, as in every text but code.

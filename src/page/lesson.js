@@ -23,6 +23,7 @@ import { counter } from './presses.js';
 import { typedRow } from './typed.js';
 import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
+import { inWords } from '../scene/sentence.js';
 import { rng, hashSeed } from './sketch/random.js';
 import { sameText, isAccepted, readNumber, isNear, isRightNumber, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
@@ -1803,7 +1804,7 @@ export function start() {
   function asQuestion(b) {
     const { guess, parts } = b.picture;
     const names = new Map(parts.map((p) => [p.id, p.name]));
-    const named = (text) => text.replace(/\{([^}]*)\}/g, (_, id) => names.get(id));
+    const named = (text) => inWords(text, names);
     return { ...b, type: 'quiz', questions: [{ kind: 'scene', q: named(guess.q), options: guess.options.map(named), answer: guess.answer, because: named(guess.because), picture: b.picture }] };
   }
   // How the page looks now, for a picture: its mode, how much larger than usual its text is, and its font.
@@ -2558,11 +2559,23 @@ export function start() {
       );
       explain.setAttribute('aria-labelledby', 'explain-title');
 
+      // Pages of which it read only what the search showed (extract): said once, of all the web pages or of some by number.
+      const partlyRead = () => {
+        const web = brief.sources.filter((s) => !isYours(s));
+        const some = web.filter((s) => s.extract === true).map((s) => s.id);
+        if (!some.length) return '';
+        if (some.length === web.length) return 'Of the web pages it read only the parts that a search shows. ';
+        const runs = []; // 1, 2, 3 and 7 are 1 to 3 and 7
+        for (const id of some.sort((a, b) => a - b)) if (runs.at(-1)?.[1] === id - 1) runs.at(-1)[1] = id;
+          else runs.push([id, id]);
+        const said = runs.flatMap(([a, b]) => (b - a > 1 ? [`${a} to ${b}`] : b > a ? [a, b] : [a]));
+        return `Of ${some.length === 1 ? 'source' : 'sources'} ${[said.slice(0, -1).join(', '), said.at(-1)].filter(Boolean).join(' and ')} it read only the parts that a search shows. `;
+      };
       const sources = el(
         'details',
         { className: 'srcs' },
         el('summary', {}, `Sources (${brief.sources.length})`),
-        el('p', { className: 'small-note' }, 'Written by the AI from these sources. Ask if something looks wrong.'),
+        el('p', { className: 'small-note' }, `Written by the AI from these sources. ${partlyRead()}Ask if something looks wrong.`),
         el(
           'ol',
           { id: 'sources' },

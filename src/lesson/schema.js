@@ -36,7 +36,8 @@ const briefSource = z.strictObject({
   url: text(BRIEF_LIMITS.url).optional().describe("A web page's full address"),
   part: text(BRIEF_LIMITS.part).optional().describe('In place of url, for the student\'s own material: where in it, e.g. "page 3", "slides 4 to 6" or "question 2" (of several files, "Lecture 5, page 3")'),
   type: z.enum([...SOURCE_TYPES, ...OWN_TYPES]).describe(`${OWN_TYPES.slice(0, -1).join(', ')} and ${OWN_TYPES.at(-1)} are only for what the student gave you (a photo of the board is notes): the page shows it to them as "Your notes, page 3"`),
-  note: said.describe('What this source contributed. If you read only a search extract of it, say so'),
+  note: said.describe('What this source contributed'),
+  extract: z.boolean().optional().describe('true for a web page of which you read only what the search showed. The page tells the student so, once for all of them: leave it out of the notes'),
 });
 const briefExample = z.strictObject({ text: said, source: z.number().int() });
 const briefReference = z.strictObject({
@@ -300,5 +301,5 @@ export const lessonSchema = z.strictObject({
   goal: text(LIMITS.goal).describe('One sentence, in words a newcomer knows: what the student will be able to do. The page opens on it'),
   image: image.describe('A photo of the goal: the result, done right. The page shows it first'),
   keyPoints: some(text(LIMITS.keyPoint), 2, LIMITS.keyPoints).optional().describe('What to remember, shown in the recap: the rule, where it stops, any limit that keeps them safe'),
-  blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, about ten minutes in all, shown in order. id, title, summary, ask and sources are the same on each as on a note'),
+  blocks: some(block, 1, LIMITS.blocks).describe('4 to 8 blocks, about ten minutes in all, or fifteen on their own notes, shown in order. id, title, summary, ask and sources are the same on each as on a note'),
 });

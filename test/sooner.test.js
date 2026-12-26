@@ -90,7 +90,7 @@ for (const kind of KINDS) {
     assert.doesNotMatch(text.replace(extra, ''), /\bvideo\b/);
     // Nothing is made up to get there faster. Where a page can't be opened, its extract in the search will do.
     assert.match(text, /Do not invent sources or URLs: cite only pages you found in this conversation\./);
-    assert.match(text, /read only as a search extract counts/);
+    assert.match(text, /read only as a search extract counts, with "extract": true\./);
     assert.ok(text.length <= LONGEST, `${text.length} characters, at most ${LONGEST}`);
     // The line on photos, the last that every kind of topic has.
     assert.ok(text.includes(PLAN.common.at(-1)) && /photo/.test(PLAN.common.at(-1)));
@@ -124,9 +124,12 @@ test('research_plan takes the minutes the student has: a small part for a few, a
     const long = await plan(kind, { minutes: 20 });
     assert.match(long, /They have 20 minutes: .*about ten minutes, then the next part/);
     assert.match(long, /[Aa]bout 6 to 10 searches are enough/);
-    // From 8 to 14 minutes a lesson fits as it is.
-    for (const minutes of [8, 14]) assert.equal(await plan(kind, { minutes }), await plan(kind), `${minutes} minutes`);
+    // From 8 to 14 minutes a lesson fits as it is: the plan only passes the minutes on.
+    for (const minutes of [8, 14]) assert.equal((await plan(kind, { minutes })).replace(`\nGive save_research "minutes": ${minutes}.\n`, '\n'), await plan(kind), `${minutes} minutes`);
   }
+  // A lesson on their own material takes fifteen as it is.
+  for (const minutes of [10, 15]) assert.doesNotMatch(await plan('concept', { minutes, material: 'notes' }), /They have/);
+  assert.match(await plan('concept', { minutes: 20, material: 'notes' }), /They have 20 minutes: make a lesson of about fifteen minutes, then the next part\./);
   assert.match(await plan('skill', { minutes: 7 }), /3 or 4 blocks/);
   assert.match(await plan('skill', { minutes: 15 }), /about ten minutes, then the next part/);
   assert.match(await plan('skill', { minutes: 1 }), /They have 1 minute: /);
@@ -203,7 +206,7 @@ NOTES.corrections = [{ text: 'The notes hold the bite handle. Hold the safe one.
 // Every length and count in the schema is the one checkBrief goes by: a value at the limit passes, one past it is named
 // by its path. The schema itself refuses neither, so the messages stay checkBrief's, with every problem at once. absent:
 // the fields each has no use for.
-for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'corrections']], ['their notes', NOTES, ['sources[0].url']]]) test(`save_research states every length and count it checks, and checks what it states: research from ${whose}`, async () => {
+for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'sources[0].extract', 'corrections']], ['their notes', NOTES, ['sources[0].url', 'sources[0].extract']]]) test(`save_research states every length and count it checks, and checks what it states: research from ${whose}`, async () => {
   assert.deepEqual(checkBrief(full), []);
   const at = (path) => path.reduce((s, k) => (typeof k === 'number' ? `${s}[${k}]` : s ? `${s}.${k}` : k), '');
   // The brief with one value changed, and what checkBrief says of that value.
@@ -249,6 +252,21 @@ for (const [whose, full, absent] of [['the web', USUAL, ['sources[0].part', 'cor
   const over = await call('save_research', { ...full, summary: 'x'.repeat(501), facts: Array(41).fill(full.facts[0]), misconceptions: [] });
   assert.equal(over.refused, true);
   for (const re of [/^- summary: must be at most 500 characters, not 501$/m, /^- facts: must have 3 to 40 entries, not 41$/m, /^- misconceptions: must have 1 to 15 entries, not 0$/m]) assert.match(over.text, re);
+});
+
+test('a page read only as a search extract is said to be one by a field of its own: true or left out, and only on a web page', async () => {
+  const problems = (k, extract) => {
+    const b = copy(NOTES);
+    b.sources[k].extract = extract;
+    return checkBrief(b);
+  };
+  assert.equal(NOTES.sources[0].type, 'notes');
+  for (const extract of [true, false]) assert.deepEqual(problems(1, extract), []);
+  for (const extract of ['yes', 1, null]) assert.deepEqual(problems(1, extract), ['sources[1].extract: must be true, or left out']);
+  assert.deepEqual(problems(0, true), ['sources[0].extract: must be left out: it is for a page on the web']);
+  const { extract, note } = (await tool('save_research')).inputSchema.properties.sources.items.properties;
+  assert.match(extract.description, /only what the search showed\. The page tells the student so, once for all of them: leave it out of the notes/);
+  assert.doesNotMatch(note.description, /extract/, 'said in one place');
 });
 
 // ---- What save_research says of what it saved ---------------------------------------------------------------------

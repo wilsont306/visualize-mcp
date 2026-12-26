@@ -123,7 +123,7 @@ export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1
 
 // What teach tells the model about a lesson that takes longer than the student has (minutes, where they said), or than
 // the ten or so any lesson should take: how long, and where the time goes, for it to cut. null for one that fits.
-const TEN = 10;
+export const TEN = 10;
 // One on the student's own material covers all of it, in its order: two halves would teach it worse than five more minutes.
 export const OWN = 15;
 // One who says they have longer may have it, up to LONGEST: no one takes in more in one go.
@@ -146,4 +146,11 @@ export function timeNote(lesson, { minutes, references, sources = [] } = {}) {
     .slice(0, 3)
     .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
   return `It takes about ${said} min, more than the ${most === usual ? `${usual === OWN ? 'fifteen' : 'ten'} or so ${usual === OWN ? 'one on their own material' : 'a lesson'} should take` : `${few ? minutes : most} ${most === LONGEST ? 'or so a lesson can hold' : 'they have'}`}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+}
+
+// What it says of one that fits: that it was checked, how long the page says it takes, and that no sentence is hard to
+// follow (easy). About as long is near enough for the lesson, but not for a student who reads more than they have.
+export function fitsNote(lesson, { minutes, references } = {}, easy) {
+  const said = minutesSaid(secondsOf(lesson, references).all);
+  return `Checked: the page says it takes about ${said} min${easy ? ', and no sentence was found hard to follow' : ''}.${said > minutes ? ` That is more than the ${minutes} they have: tell them in the chat.` : ''}`;
 }

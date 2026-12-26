@@ -12,6 +12,7 @@ import { checkScene } from '../src/scene/check.js';
 import { draw, print } from '../src/scene/draw.js';
 import { model, present } from '../src/scene/model.js';
 import { cross, layout } from '../src/scene/names.js';
+import { inWords } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
 
 const PICTURES = await readPictures();
@@ -132,23 +133,47 @@ test('what a picture says it was checked against are pages to read, and none tha
   }
 });
 
-test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it is as before', async () => {
+test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it says that none does', async () => {
   const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers' };
   assert.deepEqual(Object.keys(topics).sort(), NAMES);
   for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
   const heart = await plan(topics.heart);
-  assert.match(heart, /Which valves are open while they eject blood\?" Right: "Pulmonary valve and Aortic valve"/);
+  assert.match(heart, /Which valves are open while they eject blood\?" Right: "The pulmonary valve and the aortic valve"/);
+  assert.match(heart, /until they answer, its parts go by letters, in the options too, then by name\./);
+  assert.doesNotMatch(heart, /No ready-made/);
   assert.match(heart, /\{ "type": "scene", "id": "heart", "title": "…", "picture": "heart" \}/);
   assert.match(heart, /give its answer away nowhere before it: not in the goal, a title, a summary or a block/);
   assert.equal((await offered('Heart, eye, volcano, battery and lock')).length, 3, 'at most three');
   for (const topic of ['Quicksort', 'Baseball batters', 'How the blockchain works', 'A deadlock', 'Fractions']) {
     assert.deepEqual(await offered(topic), [], topic);
-    assert.equal(await plan(topic), await plan(topic, without), topic);
+    const said = '\nNo ready-made 3D picture fits this topic.\n';
+    assert.ok((await plan(topic)).includes(said), topic);
+    assert.equal((await plan(topic)).replace(`${said}\n`, '\n'), await plan(topic, without), topic); // a server without pictures says nothing of them
   }
   // After the search it is named once more, beside the blocks to build with, with the time it takes.
   assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /a ready-made 3D picture up to three and a half/);
   assert.match((await call('save_research', { ...BRIEF, topic: topics.heart })).text, /^- a scene with the ready-made 3D picture "heart"/m);
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
+});
+
+test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', () => {
+  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA']]);
+  for (const [text, said] of [
+    ['The blood pushes {a} and {b} shut.', 'The blood pushes the tricuspid valve and the mitral valve shut.'],
+    ['{a} and {b}', 'The tricuspid valve and the mitral valve'],
+    ['It stops: {a} is shut. {b} opens.', 'It stops: the tricuspid valve is shut. The mitral valve opens.'],
+    ['The third {pin} still stands, a stiff {pin}, on its {pin}.', 'The third upper pin still stands, a stiff upper pin, on its upper pin.'],
+    ['On this page {a} is flat', 'On this page the tricuspid valve is flat'],
+    ['Copy {dna}', 'Copy the DNA'],
+  ]) assert.equal(inWords(text, names), said);
+  // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
+  const { explained } = pictureStock(PICTURES);
+  for (const [name, { parts, guess }] of Object.entries(PICTURES)) {
+    const said = explained(name);
+    assert.doesNotMatch(said, /[{}]|undefined|\b(the|a|an|its) the\b/i, name);
+    const used = [guess.q, ...guess.options, guess.because].join(' ');
+    for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.ok(!said.includes(` ${part}`), `${name}: "${part}" inside a sentence`);
+  }
 });
 
 test('a topic finds its picture in the words that people use, and not where they mean something else', async () => {

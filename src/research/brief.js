@@ -44,16 +44,19 @@ export const BRIEF_LIMITS = {
 };
 const L = BRIEF_LIMITS;
 
+// Which lessons want photos: the same words wherever the model is told.
+export const PHOTO_RULE = 'A thing one can see deserves a photo; an abstract topic needs none.'
+
 // What to look for: what every lesson needs, what each kind of topic needs, and (extra) what to keep only if it turns
 // up on the way. research_plan returns it, with when to stop, and the save_research description repeats it short.
 const EXTRA = "Only if it turns up on the way: the sources' own exercises, what to know or have first, a fact that surprises";
 export const PLAN = {
   common: [
-    `Search the web for ${L.sources[0]} or more sources from ${L.domains} or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, if its note says so.`,
+    `Search the web for ${L.sources[0]} or more sources from ${L.domains} or more websites, expert ones first (official docs, textbooks, well-known teachers). Note each exact URL and what it gave you; a page read only as a search extract counts, with "extract": true.`,
     `Keep the facts the lesson needs (${L.facts[0]} or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.`,
     'Collect the mistakes and wrong ideas learners have.',
     'For each idea, note an everyday thing it is like, and where the likeness stops.',
-    'Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (what the result looks like done right) and of a step a photo shows better than words. It shows you the photos, each with the exact name the lesson uses. An abstract topic needs none.',
+    `Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (the result, done right) and of a step a photo shows better than words. It shows you the photos, each with its exact name. ${PHOTO_RULE}`,
   ],
   skill: [
     'Get the steps as experts teach them, in order: the grip or stance, the motion, the timing, the names of the parts.',
@@ -83,7 +86,7 @@ export const PLAN = {
     few
       ? 'Take one part of it: the one they ask about, else the first that stands on its own. Keep to its order and its terms, with examples and questions at its level, and what it says the exam asks. Say which part it is, and offer the rest.'
       : 'Cover all of it, in its order and its terms, with examples and questions at its level, and what it says the exam asks. More than about 3 pages or 15 slides is more than one lesson: take the part they ask about, else the first that stands on its own, say which it is, and offer the next.',
-    `Keep the facts it gives (${L.facts[0]} or more), each citing its part, and check them on ${L.checks} good web pages (a textbook, a university, official docs); more only where something looks wrong. When fewer than half of the facts come from it, as with a sheet of questions, it takes ${L.sources[0]} web pages from ${L.domains} websites, as any topic does. Note each exact URL; a page read only as a search extract counts, if its note says so.`,
+    `Keep the facts it gives (${L.facts[0]} or more), each citing its part, and check them on ${L.checks} good web pages (a textbook, a university, official docs); more only where something looks wrong. When fewer than half of the facts come from it, as with a sheet of questions, it takes ${L.sources[0]} web pages from ${L.domains} websites, as any topic does. Note each exact URL; a page read only as a search extract counts, with "extract": true.`,
     'Say in "corrections" what it gets wrong, leaves unclear, or leaves out though one needs it, each citing its part and the web page that shows what is right. The facts hold only what is true.',
     'Its questions and exercises go in "examples". Teach what one needs for them and ask ones like them, never the same: the page shows worked solutions. A sheet they have to hand in is theirs to do: no finished answers to it, on the page or in the chat.',
     'Leave out the names of people in it, unless the topic is about them, and anything private, such as marks.',
@@ -135,14 +138,16 @@ export function checkBrief(brief) {
     const domains = new Set();
     brief.sources.forEach((s, i) => {
       const at = `sources[${i}]`;
-      if (!fields(at, s, ['id', 'title', 'url', 'part', 'type', 'note'])) return;
+      if (!fields(at, s, ['id', 'title', 'url', 'part', 'type', 'note', 'extract'])) return;
       if (!Number.isInteger(s.id) || s.id < 1) bad(`${at}.id`, 'must be a whole number from 1');
       else if (ids.has(s.id)) bad(`${at}.id`, `${s.id} is used by another source`);
       else ids.add(s.id);
       text(`${at}.title`, s.title, L.short);
       text(`${at}.note`, s.note);
+      if (s.extract !== undefined && typeof s.extract !== 'boolean') bad(`${at}.extract`, 'must be true, or left out');
       if (isOwn(s)) {
         own.add(s.id);
+        if (s.extract) bad(`${at}.extract`, 'must be left out: it is for a page on the web');
         text(`${at}.part`, s.part, L.part);
         return;
       }
