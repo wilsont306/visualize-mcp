@@ -14,6 +14,9 @@ const END = 4; // a dot stands at least so many cells from the end of something 
 const FINE = 13; // a thing less than so many pixels wide and high is lost under a dot
 const SLIM = 0.4; // a thing that fills less than this share of the square round it is narrow
 const SPOIL = 36; // what it costs a line to run over such a thing, in pixels of its own length
+const ASTRAY = 1.5; // what each pixel costs that a line runs over another part that has a name
+const TURNED = 90; // what it costs that of two names the left one is for the part further right
+const THIN = 3; // of a part that it leaves after so many cells it only crosses the edge
 const LAST = 12000; // what a place costs that is only taken when another dot lies on the better one
 const COVERED = 0.65; // a copy behind the cut with less room for its word than this share of what another has is half covered
 const LETTERS = 'ABCDEFGH';
@@ -134,19 +137,35 @@ const isLost = (g, v) => isFine(g, v) && (!g.loops?.length || Math.abs(area(g.lo
 const fineThings = (s, v) => s.pieces.flatMap((g) => (present(g) && isFine(g, v) ? [[...v.px(g.cx, g.cy), (Math.max(g.w, g.h) / 2) * v.s]] : []));
 /** How many of them a line runs over on its way to b, where it may end at one. */
 const spoils = ([a, b], things) => things.reduce((n, [x, y, r]) => n + (Math.hypot(x - b[0], y - b[1]) > 1 && away([x, y], a, b) < r + 2 ? 1 : 0), 0);
+/** Whose part with a name each cell shows, by the place of the part's id in `ids`, from 1 on. What lies or stands in a space and has no name of its own is the space's. */
+function whoseCells({ pieces, W, page }, ids) {
+  const named = (g) => (g ? ids.indexOf(g.id) + 1 || named(g.home) : 0);
+  const of = pieces.map(named);
+  return { W, whose: page.map((w) => (w ? of[w - 1] : 0)) };
+}
+/** How far the line of a name runs over other parts that have one, on its way to b. mine: its own part. Of a skin or a wall that is thin there it only crosses the edge. */
+function strays([a, b], { whose, W }, mine) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / CELL);
+  const met = new Uint8Array(LETTERS.length + 1);
+  for (let i = 0; i < n; i++) {
+    const w = whose[Math.floor((a[1] + ((b[1] - a[1]) * i) / n) / CELL) * W + Math.floor((a[0] + ((b[0] - a[0]) * i) / n) / CELL)];
+    if (w !== mine) met[w]++;
+  }
+  return met.reduce((sum, k, w) => sum + (w && k > THIN ? 40 + k * CELL : 0), 0);
+}
 /** How badly two lines, each from a name to its dot, get in each other's way: they cross, one runs over the other's dot. Of an arrow only that a dot is on it. */
 const clash = ([a, p], [b, q, arrow]) => (!arrow && cross(a, p, b, q) ? 1 : 0) + (away(p, b, q) < OVER || (!arrow && away(q, a, p) < OVER) ? 0.5 : 0);
 const beside = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < APART;
 const onto = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < OVER;
-/** Of some places the best for a line that ends at `end`: near it, well inside, not beside another line's dot, and not across another line or over what is fine. */
-function nearest(places, end, lines = [], spoiled = () => 0) {
+/** Of some places the best for a line that ends at `end`: near it, well inside, not beside another line's dot, and not across another line. toll(line): what it costs for what it runs over. */
+function nearest(places, end, lines = [], toll = () => 0) {
   const dots = lines.filter(([, , arrow]) => !arrow);
   let [least, best] = [Infinity, null];
   for (const p of places) {
     let d = Math.hypot(p[0] - end[0], p[1] - end[1]) - p[2] * 3 + (p[3] ?? 0);
     if (d < least && dots.some(([, q]) => beside(p, q))) d += dots.some(([, q]) => onto(p, q)) ? 3e4 : 1e4;
     if (d < least) for (const l of lines) d += 300 * clash([end, p], l);
-    if (d < least) d += SPOIL * spoiled([end, p]);
+    if (d < least) d += toll([end, p]);
     if (d < least) [least, best] = [d, p];
   }
   return best;
@@ -170,25 +189,32 @@ function extents(who, W, n) {
   }
   return out;
 }
-/** The largest a word fits on a part, and where: [x, y, size of its letters], nearest to the part's middle. clear(x, y): no arrow runs there. */
+/** The largest a word fits on a part, and where: [x, y, size of its letters], nearest to the part's middle. clear(x, y, size): no arrow runs through it there. */
 function fits(text, mine, who, W, { n, x, y, x0, x1, y0, y1 }, clear) {
   if (!n) return null;
   const [w1, h1, mx, my] = [x1 - x0 + 1, y1 - y0 + 1, x / n - x0, y / n - y0];
   const sum = new Uint32Array((w1 + 1) * (h1 + 1)); // how many cells of the part lie above and left of here
   for (let r = 0; r < h1; r++) for (let c = 0, row = 0; c < w1; c++) sum[(r + 1) * (w1 + 1) + c + 1] = sum[r * (w1 + 1) + c + 1] + (row += who[(r + y0) * W + c + x0] === mine ? 1 : 0);
+  const inside = (r, c, h, w) => r >= 0 && c >= 0 && r + h <= h1 && c + w <= w1 && sum[(r + h) * (w1 + 1) + c + w] - sum[r * (w1 + 1) + c + w] - sum[(r + h) * (w1 + 1) + c] + sum[r * (w1 + 1) + c] === w * h;
   for (const size of [20, 17, 15, 13, 12, 11, 10, 9]) {
     const w = Math.ceil((size * (text.length * 0.62 + 0.4)) / CELL);
     const h = Math.ceil((size * 0.95) / CELL);
     let best = null;
     let least = Infinity;
+    const px = (r, c) => [(x0 + c + w / 2) * CELL, (y0 + r + h / 2) * CELL, size];
     for (let r = 0; r + h <= h1; r++)
       for (let c = 0; c + w <= w1; c++) {
         const d = Math.hypot(c + w / 2 - mx, r + h / 2 - my);
-        if (d >= least || sum[(r + h) * (w1 + 1) + c + w] - sum[r * (w1 + 1) + c + w] - sum[(r + h) * (w1 + 1) + c] + sum[r * (w1 + 1) + c] < w * h) continue;
-        const at = [(x0 + c + w / 2) * CELL, (y0 + r + h / 2) * CELL];
-        if (clear(...at)) [least, best] = [d, at];
+        if (d < least && inside(r, c, h, w) && clear(...px(r, c))) [least, best] = [d, [r, c]];
       }
-    if (best) return [...best, size];
+    if (!best) continue;
+    // On something as small as a sign less than a cell shows: from there on to the very middle, as far as the part goes.
+    let [r, c] = best;
+    const down = Math.sign(my - h / 2 - r);
+    const right = Math.sign(mx - w / 2 - c);
+    if (inside(r + down, c, h, w)) r = my - h / 2;
+    if (inside(Math.floor(r), c + right, h, w) && inside(Math.ceil(r), c + right, h, w)) c = mx - w / 2;
+    return clear(...px(r, c)) ? px(r, c) : px(...best);
   }
   return null;
 }
@@ -201,14 +227,14 @@ export function prints(seen) {
     const far = (run) => Array.from({ length: 41 }, (_, k) => pointAlong(run, k / 40));
     const along = s.arrows.flatMap(({ run }) => far(run));
     const sizes = {};
-    const clear = (x, y) => along.every((p) => Math.abs(p[0] - x) > 26 || Math.abs(p[1] - y) > 14);
+    const clear = (text) => (x, y, size) => along.every((p) => Math.abs(p[0] - x) > size * text.length * 0.31 + 3 || Math.abs(p[1] - y) > size * 0.5 + 3);
     /** Of a row that goes back the copies behind the first ones, and of a circle all that are not in the cut. What lies all behind the cut has none before it. */
     const further = (g) => !g.rear && s.pieces.some((q) => q.id === g.id && q.print && !q.hidden && (q.back < g.back ? q.back >= 0 : g.back < 0 && !q.back));
     const out = s.pieces.flatMap((g, i) => {
       if (!g.print || g.hidden) return [];
       const place = (side) => {
         const room = (sizes[side] ??= extents(s[side], s.W, s.pieces.length))[i + 1];
-        return fits(g.print, i + 1, s[side], s.W, room, clear) ?? fits(g.print, i + 1, s[side], s.W, room, () => true);
+        return fits(g.print, i + 1, s[side], s.W, room, clear(g.print)) ?? fits(g.print, i + 1, s[side], s.W, room, () => true);
       };
       return [{ id: g.id, text: g.print, behind: further(g), rear: g.rear, page: place('page'), solid: place('flat') ?? place('solid') }];
     });
@@ -324,8 +350,18 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     }).length;
   const places = shown.map((i) => (i.when[i.first].both.length ? i.when[i.first].both : i.when[i.first].page.out));
   const things = seen.map((s) => fineThings(s, v));
-  /** How many of them the line of a name runs over, at all the moments that it is there. */
-  const spoiled = (l, i) => things.reduce((sum, those, s) => sum + (those.length && i.when[s]?.page.most ? spoils(l, those) : 0), 0) / seen.length;
+  const by = letters(m);
+  const ids = [...by.keys()];
+  const grounds = seen.map((s) => whoseCells(s, ids));
+  /** What the line of a name costs for what it runs over at a moment: what is fine, and other parts that have a name. */
+  const toll = (l, i, s) => (things[s].length ? SPOIL * spoils(l, things[s]) : 0) + ASTRAY * strays(l, grounds[s], ids.indexOf(shown[i].p.id) + 1);
+  /** The same for all the moments that it is there. */
+  const tolls = (l, i) => seen.reduce((sum, _, s) => sum + (shown[i].when[s]?.page.most ? toll(l, i, s) : 0), 0) / seen.length;
+  /** Pairs of parts that stand clear of each other: the first left of the second. */
+  const reach = places.map((out) => [Math.min(...out.map((p) => p[0])), Math.max(...out.map((p) => p[0]))]);
+  const pairs = reach.flatMap(([, to], a) => reach.flatMap(([from], b) => (to < from ? [[a, b]] : [])));
+  /** How many of them have their names the other way round. right: which names stand on the right, a bit for each. */
+  const turned = (right) => pairs.reduce((sum, [a, b]) => sum + ((right >> a) & 1 && !((right >> b) & 1) ? 1 : 0), 0);
   const dear = (p, x) => Math.abs(p[0] - x) - p[2] * 4 + (p[3] ?? 0);
   const spot = places.map((out) => X.map((x) => out.reduce((a, b) => (dear(b, x) < dear(a, x) ? b : a))));
   const price = shown.map((_, k) =>
@@ -333,7 +369,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       Float32Array.from({ length: slots }, (_, j) => {
         const end = [x, at(j)];
         const tip = print[k].length ? nearest(places[k], end) : spot[k][side];
-        return Math.abs(tip[0] - x) + 1.6 * Math.abs(end[1] - tip[1]) + 150 * through(end, tip, print[k]) + SPOIL * spoiled([end, tip], shown[k]) + (end[1] + high[k] / 2 > v.H - FOOT || end[1] - high[k] / 2 < -4 ? 1e5 : 0);
+        return Math.abs(tip[0] - x) + 1.6 * Math.abs(end[1] - tip[1]) + 150 * through(end, tip, print[k]) + tolls([end, tip], k) + (end[1] + high[k] / 2 > v.H - FOOT || end[1] - high[k] / 2 < -4 ? 1e5 : 0);
       }),
     ),
   );
@@ -379,24 +415,24 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     if (n > 2 && odd > Math.max(2, n - 4)) continue;
     const a = column(code, 0);
     const b = column(code, 1);
-    if (a.cost + b.cost < Infinity) tries.push({ cost: a.cost + b.cost + 30 * odd, put: [...a.put, ...b.put] }); // else a column has no room for them
+    if (a.cost + b.cost < Infinity) tries.push({ cost: a.cost + b.cost + 30 * odd + TURNED * turned(code), put: [...a.put, ...b.put] }); // else a column has no room for them
   }
   let best = null;
   /** Where the lines end at every moment if the names stand like that; it is kept if it is the best so far. */
   const look = (t) => {
     const tips = t.put.map(() => []);
     let faults = 0;
-    let over = 0; // fine things under the lines
+    let over = 0; // what the lines run over
     seen.forEach((_, s) => {
       const there = t.put.flatMap(({ k, end }, i) => {
         const w = shown[k].when[s];
         tips[i][s] = null;
-        return w?.page.out.length || w?.solid.out.length ? [{ i, w, end, arrows: ink[s].filter((l) => l[2] !== shown[k].p.id), spoiled: (l) => (things[s].length ? spoils(l, things[s]) : 0) }] : [];
+        return w?.page.out.length || w?.solid.out.length ? [{ i, w, end, arrows: ink[s].filter((l) => l[2] !== shown[k].p.id), toll: (l) => toll(l, k, s) }] : [];
       });
       const line = (a) => [a.end, a.page ?? a.solid];
       const choose = (a, lines) => {
-        a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines, a.spoiled);
-        a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines, a.spoiled);
+        a.page = nearest(a.w.both.length ? a.w.both : a.w.page.out, a.end, lines, a.toll);
+        a.solid = a.w.both.length ? a.page : nearest(a.w.solid.out, a.end, lines, a.toll);
       };
       /** They choose their places one after another. */
       const inTurn = (row) => {
@@ -410,12 +446,12 @@ function* put(m, v, seen, words, { small, rim, tall }) {
         row.forEach((a, n) => {
           const [end, tip] = line(a);
           long += Math.hypot(tip[0] - end[0], tip[1] - end[1]);
-          bad += a.spoiled([end, tip]);
+          bad += a.toll([end, tip]);
           for (const b of row.slice(0, n)) wrong += clash([end, tip], line(b)) + (beside(tip, line(b)[1]) ? 0.5 : 0);
           // In 3D a line can end elsewhere than on the page.
           for (const b of row.slice(0, n)) if ((a.solid !== a.page || b.solid !== b.page) && a.solid && b.solid && a.page && b.page && cross(end, a.solid, b.end, b.solid)) wrong++;
         });
-        return { row, wrong, bad, cost: long + 300 * wrong + SPOIL * bad };
+        return { row, wrong, bad, cost: long + 300 * wrong + bad };
       };
       // Who chooses first gets the best place, and a later one may have to go far round its line: so once from the bottom up, and once from the top down.
       const [{ row, wrong, bad }] = [there, there.map((a) => ({ ...a })).reverse()].map(inTurn).sort((a, b) => a.cost - b.cost);
@@ -423,7 +459,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
       faults += wrong;
       over += bad;
     });
-    const cost = t.cost + (500 * faults + 2 * SPOIL * over) / seen.length; // lines that are long are so at every moment
+    const cost = t.cost + (1000 * faults + 2 * over) / seen.length; // lines that are long are so at every moment
     if (best && cost >= best.cost) return;
     best = { cost, faults, of: t, put: t.put.map(({ k, side, end }, i) => ({ id: shown[k].p.id, name: shown[k].p.name, side, end, tips: tips[i] })) };
   };
@@ -432,7 +468,7 @@ function* put(m, v, seen, words, { small, rim, tall }) {
     look(t);
   }
   // Where lines still cross, two names change places: whichever two help most, and again, as long as it helps.
-  const paid = ({ k, side, slot }) => price[k][side][slot];
+  const total = (put) => put.reduce((sum, { k, side, slot }) => sum + price[k][side][slot], TURNED * turned(put.reduce((right, { k, side }) => right | (side << k), 0)));
   for (let was = null; best?.faults && best !== was; ) {
     was = best;
     const { put, cost } = was.of;
@@ -441,10 +477,10 @@ function* put(m, v, seen, words, { small, rim, tall }) {
         if (high[a.k] !== high[b.k]) continue;
         const [c, d] = [{ ...b, k: a.k }, { ...a, k: b.k }];
         yield;
-        look({ cost: cost - paid(a) - paid(b) + paid(c) + paid(d), put: put.map((one) => (one === a ? c : one === b ? d : one)) });
+        const then = put.map((one) => (one === a ? c : one === b ? d : one));
+        look({ cost: cost - total(put) + total(then), put: then });
       }
   }
-  const by = letters(m);
   const names = (best?.put ?? []).map((l) => ({ ...l, letter: by.get(l.id) })).sort((a, b) => (a.letter < b.letter ? -1 : 1));
   return { names, faults: best?.faults ?? 0, hidden: info.filter((i) => i.first < 0).map((i) => i.p.id) };
 }
