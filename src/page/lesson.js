@@ -8,7 +8,6 @@
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
 import { ownName } from '../research/brief.js';
-import { pieces, onOneLine } from '../lesson/lines.js';
 import { secondsOf, examSeconds, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
 import { algorithmBlock, practiceView } from './algoview.js';
@@ -46,11 +45,6 @@ const CODE = /`([^`\n]+)`/g;
 const HYPHENED = /(\S*(?:\d-\p{L}|\p{L}-\d)\S*)/u;
 function rich(text) {
   const frag = document.createDocumentFragment();
-  // Code with lines of its own, in an option or in what is said of the answer: a block that keeps them, and folds long ones.
-  if (hasBlock(text)) {
-    frag.append(...pieces(text).map((p) => (p.code ? el('pre', { className: 'code-in', dir: 'ltr' }, p.code) : rich(p.words))));
-    return frag;
-  }
   String(text)
     .split(CODE)
     .forEach((part, i) => {
@@ -59,14 +53,7 @@ function rich(text) {
     });
   return frag;
 }
-const hasBlock = (text) => String(text).includes('```\n');
-// A question, over its answers: a paragraph, or where it holds code with lines of its own, its words and that code as any
-// other program to read.
-const asked = (text, props = {}) =>
-  hasBlock(text)
-    ? el('div', { className: 'q', ...props }, ...pieces(text).map((p) => (p.code ? codeShown(p.code, null) : el('p', {}, rich(p.words)))))
-    : el('p', { className: 'q', ...props }, rich(text));
-const plain = (text) => onOneLine(String(text)).replace(CODE, '$1');
+const plain = (text) => String(text).replace(CODE, '$1');
 // The same text after words of the page's own ("Tip: "), where it keeps its own direction.
 const own = (text) => el('bdi', {}, rich(text));
 // A button at a card's foot: a secondary one, or its smaller form ('compact') where it stands in a row of a card's body.
@@ -1256,7 +1243,7 @@ export function start() {
   // order: the order the options are shown in (indexes into q.options). keys: the letters in their rings, which pick them.
   // write, texts: how the question's words are set, and those words, where they are not just q's own (a picture's).
   function optionView(q, name, order = q.options.map((_, i) => i), { keys = LETTERS, write = rich, texts = q } = {}) {
-    const mono = write === rich && looksLikeCode(q.options.map((o) => (hasBlock(o) && pieces(o).every((p) => p.code) ? '`code`' : o)));
+    const mono = write === rich && looksLikeCode(q.options);
     let lastWrong = -1;
     // Gives an option its mark in its letter's place, where the eye already is, or with none (null) its letter back. word:
     // what its row says at its end, which stays as it is where none is given.
@@ -1280,7 +1267,7 @@ export function start() {
     const v = {
       q: q.q,
       kind: q.kind === 'predict' ? 'Predict' : '',
-      node: el('div', {}, write === rich ? asked(q.q, { id: `${name}-q` }) : el('p', { className: 'q', id: `${name}-q` }, write(texts.q)), group),
+      node: el('div', {}, el('p', { className: 'q', id: `${name}-q` }, write(texts.q)), group),
       group,
       needs: q.kind === 'predict' ? 'Make a prediction first' : 'Pick an answer first',
       ready: () => shown.some((o) => o.radio.checked),
@@ -1351,7 +1338,7 @@ export function start() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
         // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
         const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
-        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(named(o)), hasBlock(o) ? '' : ': ', rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Why each wrong answer is wrong'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, rich(named(o)), ': ', rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1373,7 +1360,7 @@ export function start() {
       narrows: true,
       q: q.q,
       kind: 'Put in order',
-      node: el('div', {}, asked(q.q), list),
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), list),
       needs: 'Change the order first',
       ready: () => moved,
       value: () => (moved ? order.slice() : null),
@@ -1519,7 +1506,7 @@ export function start() {
       q: q.q,
       kind: 'Label the diagram',
       narrows: true,
-      node: el('div', {}, asked(q.q), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
       look: { node: fig.svg, wide: fig.wide },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
@@ -1590,7 +1577,7 @@ export function start() {
     const v = {
       q: q.q,
       kind: '',
-      node: el('div', {}, asked(q.q), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
+      node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('label', { className: 'field-label', htmlFor: field.id }, 'Your answer'), typed.row),
       // A number box that holds more or other than one number asks again: that is no try.
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';

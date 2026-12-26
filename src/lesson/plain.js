@@ -14,7 +14,6 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { clip, quoted } from '../page/asks.js';
 import { isOwn } from '../research/brief.js';
 import { EVERYDAY } from './everyday.js';
-import { wordsOnly } from './lines.js';
 
 // A sentence is asked to have about twelve words. A stretch ends at a full stop, a colon, a semicolon or a dash.
 export const LONG = 20;
@@ -213,7 +212,7 @@ const LISTED = new Map([...EVERYDAY].map((w) => [w, about(w)]));
 function inOrder(lesson) {
   const texts = [];
   const review = [];
-  const teaches = (where, text, asked = '') => typeof text === 'string' && texts.push({ where, text: wordsOnly(text), asked });
+  const teaches = (where, text, asked = '') => typeof text === 'string' && texts.push({ where, text, asked });
   const asks = (text) => typeof text === 'string' && texts.push({ asks: text });
   const shows = (...names) => texts.push({ shown: names.filter((n) => typeof n === 'string').join(' ') });
   const list = (v, each) => (v ?? []).forEach(each);

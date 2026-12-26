@@ -607,8 +607,6 @@ Five kinds. One state set for all of them.
 - A program to read by itself (the worked solution, the one a review asks about) is the same block with no numbers, in
   `--ds-code`. On a phone it is as wide as the text, with 12px at its left, and 33 characters fit there too. What a
   program should print stands in such a block, and wraps.
-- Code with lines of its own in a question is such a block under the question's words. In an option, or in what is said of an
-  answer, it is `--ds-code` with its lines and no box, and a long line folds: a row that is pressed can't be scrolled.
 - On touch the numbers are labels; a "Line notes" row under the code has a 44 × 44 secondary button per noted line, from
   the start, since the notes help with the guess. A second press closes the note.
 - A line's note is a comment with a `--ds-text-2` rule: the line's number and its code, what it does, a ✕, and "Ask about

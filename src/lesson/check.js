@@ -8,7 +8,6 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, numbersIn } from '../page/answers.js';
 import { checkWords } from '../scene/words.js';
-import { keepCode, onOneLine } from './lines.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -359,16 +358,12 @@ export function cleanText(text) {
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
 // of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
-// But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
-// (lines.js).
-const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why)$/;
 function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    if (lines.has(where)) return kept;
-    return MAY_HOLD_CODE.test(where) ? keepCode(kept) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    return lines.has(where) ? kept : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
   if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
@@ -377,7 +372,7 @@ function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
 }
 
 // A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
-// is shown on one line, so it is put on one, but for code in a question. found gets where characters were taken out, worded as checkLesson words
+// is shown on one line, so it is put on one. found gets where characters were taken out, worded as checkLesson words
 // where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
 export function cleanLesson(lesson, found = []) {
   if (!isTable(lesson)) return lesson;
@@ -517,8 +512,7 @@ function findProblems(lesson, { brief, lenient = false, pictures = true, out = n
   const text = (where, v, max, { optional = false } = {}) => {
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
-    const { length } = onOneLine(v); // the rows round code don't count
-    if (length > max) return bad(where, `must be at most ${max} characters, not ${length}`), false;
+    if (v.length > max) return bad(where, `must be at most ${max} characters, not ${v.length}`), false;
     return true;
   };
   // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so

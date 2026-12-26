@@ -83,18 +83,17 @@ function moreCue(box, wrap, note) {
 }
 const moreNote = () => el('p', { className: 'small-note code-more', hidden: true }, 'Scroll the code sideways to see the rest.');
 // A program to read, in a block as the code to run is, beside its line numbers where it has them. The keyboard gets to it,
-// to scroll it. language: null where it isn't known. The code, its block, and the note under it.
+// to scroll it. The code, its block, and the note under it.
 function toRead(code, { className, language = 'Python', numbers = null }) {
-  const lines = code.split('\n').length;
-  const pre = el('pre', { className, tabIndex: 0, ariaLabel: `${language ? `${language} code` : 'Code'}, ${lines} line${lines === 1 ? '' : 's'}` }, code);
+  const pre = el('pre', { className, tabIndex: 0, ariaLabel: `${language} code, ${code.split('\n').length} lines` }, code);
   const block = el('div', { className: 'code-wrap' }, numbers, pre);
   const more = moreNote();
   moreCue(pre, block, more);
   return { pre, block, more };
 }
 // One by itself: a worked solution, the program a review asks about.
-export function codeShown(code, language = 'Python') {
-  const { block, more } = toRead(code, { className: 'code-show', language });
+export function codeShown(code) {
+  const { block, more } = toRead(code, { className: 'code-show' });
   return el('div', {}, block, more);
 }
 
