@@ -125,7 +125,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
 | `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
-| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and answers leave, and never less than 190 |
+| `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
 1.75 (`--ds-stroke`; `--ds-stroke-mark` 2.25 for marks), round caps, in the colour of their word. A mark's glyph is five
@@ -442,6 +442,8 @@ Five kinds. One state set for all of them.
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced
   items marked.
+- Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
+  ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
@@ -453,6 +455,9 @@ Five kinds. One state set for all of them.
 - A name that would give the answer away is a "?" in the name's place, so nothing moves when the name comes back with the
   answer. A skip does not bring it.
 - A drawing the question reveals lights up in the one that is there. It is not drawn twice.
+- A drawing that is no step of its own has its text, what to notice in it, under it here and wherever else it shows
+  (`--ds-cap` `--ds-text-2`): with steps, stages, an answer and on the back of a card. A text that says the right answer or a name
+  that is still a "?" comes with the answer. Only the drawing stays in view, not its text.
 - A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
 
 ### How sure
@@ -695,7 +700,9 @@ A question beside a flat page, as a textbook prints it. The press that takes the
 grows out of it. `src/scene/` works the picture out and knows no page; `src/page/scene.js` puts it on one.
 
 - **On the card**, from the top: the question, the picture, its caption (what is on it, `--ds-cap` `--ds-text-2`), the
-  answers, the comment.
+  answers, the comment. The caption stays at every step, so it says only what no step changes. Where the names are a list under
+  the picture, the list and the caption go under the comment and the words of the step from the answer on: on a phone there is no
+  room for all of it, and how it went and what the step did are what is new.
 - **Until the answer** each part has a letter in a ring, on the picture and in the texts, where a text means the part. The
   answers have numbers for that reason. No name, no switch, and nothing about what is drawn simpler than it is. The
   question has room for the names from the start, so that nothing moves the picture when they come.
@@ -713,11 +720,15 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   how it went, on the card, in the rail or in the outline. There is one try. "Show me" stands where other questions have
   "Skip": it goes the same way and counts as skipped.
 - **In view:** at each press the picture comes into view with the words of its step and the buttons. Where they don't all fit the
-  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words.
+  picture stays, at the verdict too: what the verdict rests on is not scrolled away for the verdict's own words. On a phone 844px
+  high and in a window of 1280 by 800 they do: the question with all its answers, in the review too, and the picture with the verdict
+  and its reason.
 - **The steps** after the proof are the main button, with "Back" beside it; what a step did stands under the picture, in
   the place of the answers, the first line in `--ds-strong`. A review ends with the proof.
 - **Names** stand left and right of the thing where the picture is at least 480px wide and has room for both. Elsewhere the
-  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A part that
+  letters stay, and the names are a list under the picture (`--ds-cap`), only of the parts that are there now. A name stands on
+  the side of its part, and of two parts beside each other the left one has its name on the left: its line runs over another part
+  that has a name only where there is no other way, or where lines would cross. A part that
   only the page or only the 3D shows has its name on that side alone. A name's line ends in a dot on its part. At something
   under 13px a dot would hide it: there the line ends at the edge, and other lines go round it.
 - **Near a part.** As soon as the thing stands in 3D, before the proof too, a press on a part goes near it, from the
@@ -765,7 +776,8 @@ properties of its own, and no rule outside `.scene` uses them:
 
 | Size | Value |
 |---|---|
-| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 190px, so that the question, the picture and three answers fit over the foot. It is known from the width and the window, before anything is drawn |
+| Height | 250 to 340px with names beside the thing, 190 to 300px with letters, and no more than `--ds-scene`: out of the chat a window lower than about 840px (880px on a phone) has a lower one, down to 204px, or 190px on a phone, so that the question, the picture and all its answers fit over the foot, in the review with the line over its heading too. It is known from the width and the window, before anything is drawn |
+| Words on a part, as on a sign | in the middle of it, as large as fits, 9 to 20px |
 | Names | 13px, weight 560, lines 16px apart; they grow with the Text setting. A ring is 23px, and at most 27px |
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |
@@ -808,7 +820,16 @@ stands higher in the picture than the level it has.
 - A shape inside one of solid ink is drawn over it, on a patch of the page's ground 3px larger than itself, so it shows.
 - Any other label has a line into its shape and is as near it as there is room, on the side its lesson asks for if it can
   be: between the shapes, beside them, or over and under them. The line ends in the middle of its shape, or at its edge
-  where the middle is not its alone: a house drawn round its rooms, circles that overlap.
+  where the middle is not its alone: a house drawn round its rooms, circles that overlap. A 4px dot ends it.
+- The name of a line, an axis or an arrow is right by it, 8 to 16px off, with nothing between: no pointer, and no dot,
+  which would read as a point of the line. Asked above, below, left or right it stands at the end that is farthest that
+  way: "Price" over the tip of its axis, "$4" where its dashed line meets the axis, "Supply" at the end of its curve. An
+  arrow between two boxes has its words beside its middle.
+- In boxes joined by arrows, every name is in its box and every arrow's words are by their arrow. Where a name has no room
+  the drawing is drawn taller, up to 2.2 times, no taller than 1.25 pictures, so that it has two lines. If that is not
+  enough, it is shown up to an eighth smaller, words and all; past that it is as much wider as it needs, scrolls sideways
+  and fades at the edge, as a table does, and the parts in play come into sight. Of a few boxes in a row, the names may
+  stand over and under them instead, each with its line.
 - No line runs through a word. While there is another way, none runs through another shape with a label or along its edge
   either, and a label right by such a shape (within a line's height) is as near its own. The shapes get smaller for that,
   never the words.
@@ -817,7 +838,8 @@ stands higher in the picture than the level it has.
   and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
 - A label the student is asked for is its number in a 24px ring, drawn and said alike.
-- Must not: shrink the words with the drawing, or say in its name what the question asks.
+- Must not: shrink the words with the drawing, but for the names of boxes and arrows above, or say in its name what the
+  question asks.
 
 ### Cycles, photos and flashcards
 
@@ -838,8 +860,12 @@ stands higher in the picture than the level it has.
   `--ds-stage` tall. On a phone it
   is over it, 7 by 3, on a band of `--ds-fill` as wide as the rows, so no step shows round it, and in the chat it goes with
   the step in play. Where the page scrolls in its frame the model stays in view while the list scrolls, in either place.
+- The drawing stays in view over the list too, under the head, where the page scrolls in its frame and 180px are left under it for the
+  words of a step: so the parts that light up are seen with them. Its text goes by with the list. In a lower view it scrolls
+  away. On a phone in the chat it goes with the step in play, right over it, as the model does. Stages have it the same way.
 - In a list longer than the view, the step that Next or Previous opens comes into view, with the two buttons where both
-  fit. A step pressed in the list stays where it is. One gone over again after Try it has its picture in view beside it.
+  fit, and the drawing where that fits too. A step pressed in the list stays where it is, but on a phone, where it comes under its
+  drawing or its model. One gone over again after Try it has its picture in view beside it.
 - On a phone in the chat, where no foot sticks, the buttons of a list with pictures go with the step in play: under all it
   says and shows, on its words' edge, with no hairline over them. A list with none, and Try it, keep them at the foot.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.

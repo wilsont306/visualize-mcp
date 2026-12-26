@@ -6,7 +6,7 @@
 // pro's (footage.js); Python runs in the page (codeview.js). Every written block shows the research sources it came from.
 // What the student does is kept in the host's model context, and their questions go to the chat from a short list under
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
-import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
+import { readLesson, cleanBrief, cleanText, textTells, LIMITS } from '../lesson/check.js';
 import { pieces, onOneLine } from '../lesson/lines.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, minutesSaid } from '../lesson/time.js';
@@ -468,6 +468,20 @@ export function start() {
   }
 
   const draw = (diagramId, opts = {}) => drawDiagram(diagrams.get(diagramId), { seed, ...opts });
+  // A drawing that is no step of its own has its text, what to notice in it, under it wherever it shows; the others have it
+  // on their own card. Null without one.
+  const textUnder = (diagramId) => {
+    const { step, text } = diagrams.get(diagramId);
+    return step === false && text ? el('figcaption', { className: 'caption' }, rich(text)) : null;
+  };
+  // The same at a question: there from the start, or with the answer where it says that. whole: the drawing and its text; tell:
+  // the question is answered.
+  function withText(q, drawing) {
+    const text = textUnder(q.diagram);
+    if (!text) return { whole: drawing, tell() {} };
+    const whole = el('figure', { className: 'drawn' }, drawing, textTells(q, diagrams.get(q.diagram)) ? null : text);
+    return { whole, tell: () => whole.append(text) };
+  }
 
   // What a photo's credit says before the link to its page on Commons: who made it and the licence, and which of them has
   // to be read there, where the server could not ask Commons or it does not say.
@@ -800,7 +814,7 @@ export function start() {
       // goes. show has brought the step into view, with their row where both fit.
       (prev.isConnected ? prev : c.step.cell.querySelector('[data-primary]')).focus({ preventScroll: true });
     });
-    function show(i, { quiet = false, beside = [c.acts] } = {}) {
+    function show(i, { quiet = false, beside = [figure, c.acts] } = {}) {
       shown = i;
       seen.add(i);
       trial?.close();
@@ -835,12 +849,12 @@ export function start() {
       fig?.highlight(ids);
       fig?.svg.classList.toggle('dim', ids.length > 0);
     }
-    // On a phone the model sticks under the head (CSS), so the list and Next scroll under it. The step in play, or
-    // the Try it box (first), is brought into view below the model, with Next where both fit; where they don't, the
-    // step comes first.
-    const stuck = () => Boolean(model) && !ROOMY.matches && getComputedStyle(figure).position === 'sticky';
+    // On a phone the model sticks under the head (CSS), and so does a drawing over the list that leaves the step enough room
+    // (keepsInView): the list and Next scroll under it. The step in play, or the Try it box (first), is brought into view below
+    // it, with Next where both fit; where they don't, the step comes first.
+    const stuck = () => Boolean(figure) && !(model ? ROOMY : BESIDE).matches && getComputedStyle(stickyOf(figure)).position === 'sticky';
     function reveal(first) {
-      const top = figure.getBoundingClientRect().bottom;
+      const top = stickyOf(figure).getBoundingClientRect().bottom;
       const foot = viewHeight() - 8;
       const step = first.getBoundingClientRect();
       const go = (footSticks() ? null : c.step.cell.querySelector('[data-primary]'))?.getBoundingClientRect() ?? step;
@@ -851,43 +865,44 @@ export function start() {
     }
     // Inline on a phone the chat scrolls the frame, so nothing sticks there, and a list with pictures is taller than the
     // screen: what goes with the step in play stands by it instead. Under what the step says and shows are the card's
-    // buttons, else at the card's foot, as for Try it. Just above it is the model, or above Try it while that is open; else
-    // it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
+    // buttons, else at the card's foot, as for Try it. Just above it is the model or the drawing, or above Try it while that is
+    // open; else it is at the top of the card. The model's own buttons come after it, in its figure where that stands beside the list,
     // so the two stay in view as one. The frame's width and its mode can change while the card is open: they go where they
     // belong then too (c.seat).
-    const pictured = Boolean(model) || items.some(({ extra }) => extra.querySelector('.photo'));
+    const pictured = Boolean(model ?? fig) || items.some(({ extra }) => extra.querySelector('.photo'));
     const travels = () => pictured && !ROOMY.matches && inlineInChat();
     const tryBox = () => (trial && !trial.node.hidden ? trial.node : null);
     function seat() {
       const { li, extra } = items[shown];
       const row = travels() && !extra.hidden ? li : c.step.cell;
       if (c.acts.parentElement !== row) keepKeys(() => row.append(c.acts));
-      if (!model) return;
+      if (!figure) return;
       const spot = travels() ? tryBox() ?? items[shown].open : null;
+      const beside = [figure, model?.controls].filter(Boolean);
       if (spot) {
-        if (spot.previousElementSibling !== model.controls) keepKeys(() => spot.before(figure, model.controls));
+        if (spot.previousElementSibling !== beside.at(-1)) keepKeys(() => spot.before(...beside));
         return;
       }
       const went = figure.parentElement !== body;
-      if (!went && (model.controls.parentElement === figure) === ROOMY.matches) return;
+      if (!went && (!model || (model.controls.parentElement === figure) === ROOMY.matches)) return;
       keepKeys(() => {
         if (went) body.prepend(figure);
-        if (ROOMY.matches) figure.append(model.controls);
-        else figure.after(model.controls);
+        if (model && ROOMY.matches) figure.append(model.controls);
+        else if (model) figure.after(model.controls);
       });
       // It has left the step in play for the top of the card, where it sticks: the step comes into view under it.
       if (went && steps[at] === c.step && paced && stuck() && (shown > 0 || tryBox())) inView(bring, { moved: true });
     }
     c.seat = seat;
-    // What the student is on, in view with the model and with what they press next: the step in play, or Try it while it
-    // is open. Where they don't all fit, the model and the step's words come first, and the count's field, which has the
-    // keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
+    // What the student is on, in view with the model or the drawing and with what they press next: the step in play, or Try it
+    // while it is open. Where they don't all fit, the step's words come first, with the picture where that is by them, and the
+    // count's field, which has the keyboard. With the count in, it is what the page says of it, and where it went wrong. A step pressed in the list
     // stays where it is, with what it opened; one gone over again comes with the picture of it too (beside).
-    function bring(beside = [c.acts]) {
+    function bring(beside = [figure, c.acts]) {
       const box = tryBox();
       const { li, open } = items[shown];
       if (box && !c.band.hidden) showWithActs(c.band);
-      else if (travels()) toScreen(c.acts, ...(box ? [box, model && figure, box.querySelector('input')] : [li, open, model && figure]));
+      else if (travels()) toScreen(c.acts, ...(box ? [box, figure, box.querySelector('input')] : [li, open, figure]));
       else if (box) {
         if (stuck()) reveal(box);
         else showWithActs(box);
@@ -1000,11 +1015,10 @@ export function start() {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(b.diagram));
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
-    // What scrolls into view under the model, where it sticks on a phone, stops at its height.
-    if (model) new ResizeObserver(() => body.style.setProperty('--rig-h', `${figure.offsetHeight}px`)).observe(figure);
+    if (figure) keepsInView(figure, body);
     // Ask is about the step in play, or Try it while that is open, with the last count once there is one.
     c.asks = () => {
       const { count: times, target } = b.tries ?? {};
@@ -1048,6 +1062,21 @@ export function start() {
     return names;
   }
 
+  // The 3D model or the drawing of a list that lights its parts: where it sticks over the list, what scrolls into view under it
+  // stops at its height (--rig-h). A model is low enough for that. A drawing sticks (.pinned), without its text, where it leaves
+  // the words of a step room under it, clear of what covers the view.
+  const stickyOf = (figure) => (figure.matches('.steps-rig') ? figure : figure.firstElementChild);
+  function keepsInView(figure, body) {
+    const part = stickyOf(figure);
+    const fits = () => {
+      body.style.setProperty('--rig-h', `${part.offsetHeight}px`);
+      if (part !== figure) figure.classList.toggle('pinned', viewHeight() - topClear() - part.offsetHeight >= WORDS_UNDER);
+    };
+    new ResizeObserver(fits).observe(part);
+    addEventListener('resize', fits);
+  }
+  const WORDS_UNDER = 180; // px
+
   // Stages in order, a row each. A stage pressed lights its parts in the drawing, which stands with the list as it does
   // on a card of steps.
   function cycleBlock(b, c) {
@@ -1071,7 +1100,10 @@ export function start() {
     });
     const list = el('ol', { className: 'stages' }, ...cards.map((card) => el('li', {}, card)));
     const again = b.loop ? el('p', { className: 'loop-note' }, icon('redo'), `After ${b.stages.length}, it starts again at 1.`) : null;
-    c.body.append(el('div', { className: 'steps-body' }, fig && el('figure', { className: 'steps-figure' }, fig.svg), el('div', {}, list, again)));
+    const figure = fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(withDiagram));
+    const body = el('div', { className: 'steps-body' }, figure, el('div', { className: 'steps-walk' }, list, again));
+    c.body.append(body);
+    if (figure) keepsInView(figure, body);
   }
 
   // A table in a box of its own. One wider than the card scrolls there, under its first column, which is held (CSS:
@@ -1118,7 +1150,7 @@ export function start() {
     // The card in play: its front, and under it its back once it is turned. Behind it, unseen, lies every card with its
     // back, so the box is as tall as the tallest, and the buttons stay where they are as a card is turned.
     const front = (card) => el('div', {}, eyebrow('Front'), el('p', { className: 'front' }, rich(card.front)));
-    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && draw(card.diagram, { lit: card.highlight ?? [] }).svg);
+    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && el('figure', {}, draw(card.diagram, { lit: card.highlight ?? [] }).svg, textUnder(card.diagram)));
     const face = el('div', { ariaLive: 'polite' });
     const count = el('p', { className: 'small-note' });
     c.body.append(el('div', { className: 'card-face' }, face, ...b.cards.map((card) => el('div', { className: 'sizer', ariaHidden: 'true' }, front(card), back(card)))), count);
@@ -1287,7 +1319,7 @@ export function start() {
         if (!q.reveal || q.reveal.diagram === q.diagram) return null; // it is over the question already: pictureOf
         const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
         fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
-        return fig.svg;
+        return el('figure', {}, fig.svg, textUnder(q.reveal.diagram));
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
@@ -1455,7 +1487,7 @@ export function start() {
       kind: 'Label the diagram',
       narrows: true,
       node: el('div', {}, asked(q.q), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
-      look: { node: fig.svg, wide: fig.wide },
+      look: { node: fig.svg, ...withText(q, fig.svg), wide: fig.wide },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
@@ -1749,11 +1781,14 @@ export function start() {
         fig.svg.classList.toggle('dim', ids.length > 0);
       };
       light(lit);
+      const { whole, tell } = withText(q, fig.svg);
       return {
         node: fig.svg,
+        whole,
         wide: fig.wide,
         tell() {
           fig.tell();
+          tell();
           if (q.reveal?.diagram === q.diagram) light(q.reveal.highlight ?? lit);
         },
       };
@@ -1762,7 +1797,8 @@ export function start() {
     const inWords = () => el('p', { className: 'small-note' }, 'The photo didn’t come. It shows: ', rich(q.image.alt));
     const shot = photo(media[key]);
     shot?.querySelector('img').addEventListener('error', () => shot.replaceWith(inWords()));
-    return { node: el('div', {}, shot ?? inWords()) };
+    const node = el('div', {}, shot ?? inWords());
+    return { node, whole: node };
   }
 
   // The view for a quiz question or a practice problem, with its picture. again: a copy for the review, with the options in
@@ -1784,7 +1820,7 @@ export function start() {
     v.look ??= pictureOf(q, `${b.id}:${i}${fresh ? ':again' : ''}`);
     if (v.look) {
       v.look.node.classList.add('look');
-      v.node = el('div', { className: `with-look${v.look.wide ? ' wide' : ''}` }, v.look.node, v.node);
+      v.node = el('div', { className: `with-look${v.look.wide ? ' wide' : ''}` }, v.look.whole, v.node);
     }
     return v;
   }
@@ -1799,8 +1835,9 @@ export function start() {
     const lines = b.problems.slice(0, j).map((q, k) => {
       const told = outcomes.has(keys[k]);
       const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
-      look?.node.classList.add('look-back');
-      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.node);
+      look?.whole.classList.add('look-back');
+      if (told) look?.tell?.();
+      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.whole);
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
@@ -1838,10 +1875,11 @@ export function start() {
   function sceneView(c, q, name, order, again) {
     const { guess, caption, simplified, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
-    const picture = scenePicture(q.picture, { style: pageLook, onNear: toldNear, onFault: fault });
+    const picture = scenePicture(q.picture, { style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
     const letters = lettersOf(picture.model);
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
+    let small = false; // the names are a list under the picture
     let proved = null; // what to call once the proof is there
     const part = (letter, text, named) => {
       const node = el('span', { className: 'part' }, named ? text : el('span', { className: 'sr-only' }, text));
@@ -1864,8 +1902,19 @@ export function start() {
     asked.classList.add('roomy');
     asked.replaceChildren(el('span', {}, ...asked.childNodes), el('span', { className: 'sizer', ariaHidden: 'true' }, write(guess.q, true)));
     v.group.setAttribute('aria-describedby', about.id);
-    v.group.before(picture.node, about, picture.list);
+    v.group.before(picture.node);
+    seat();
     v.node.append(told);
+
+    // Under the picture stands what it shows, and under a small one from the answer on the names too. All of that would push
+    // how the answer went, and what each step did, over the edge of a phone: there it comes after them.
+    function seat(isSmall = small) {
+      small = isSmall;
+      const held = picture.list.contains(document.activeElement) && document.activeElement;
+      if (!small || !answered) picture.node.after(about, picture.list);
+      else c.foot.prepend(picture.list, about);
+      if (held) held.focus({ preventScroll: true });
+    }
 
     // The student has gone near a part, from its name under the picture perhaps: it is read out, and the picture in view.
     function toldNear(part) {
@@ -1956,6 +2005,7 @@ export function start() {
       prove(then) {
         proved = then;
         answered = true;
+        seat();
         for (const hidden of c.body.querySelectorAll('.part > .sr-only')) hidden.replaceWith(hidden.textContent);
         if (simplified) {
           about.append(' ', rich(simplified));
@@ -2969,6 +3019,7 @@ export function start() {
   // the card's place, where they are in full.
   // drawSteps draws them all, layoutSteps picks what shows, and fitSteps and fitTrack how much of it.
   const ROOMY = matchMedia('(min-width: 600px)');
+  const BESIDE = matchMedia('(min-width: 1050px)'); // a drawing stands beside its list
   const SIGNS = { intro: 'goal', review: 'redo', recap: 'flag' };
 
   // How a step went, in a mark and a word. Null until something is done there: not started, not tried, not run yet. A step to
@@ -4031,7 +4082,7 @@ export function start() {
     nb.classList.toggle('lowest', clear < 340);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
-    for (const look of document.querySelectorAll('.with-look > .look')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.parentElement.getBoundingClientRect().top + 0.5);
+    for (const look of document.querySelectorAll('.with-look .look, .pinned > .drawing')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
     if (!foot) return;
     // Its place: over what comes after it in the card, else at the card's end.
@@ -4040,6 +4091,11 @@ export function start() {
     while (next && !isShown(next)) next = next.nextElementSibling;
     const end = next ? next.getBoundingClientRect().top - parseFloat(getComputedStyle(next).marginTop) : foot.parentElement.getBoundingClientRect().bottom - parseFloat(card.paddingBottom) - parseFloat(card.borderBottomWidth);
     foot.classList.toggle('stuck', foot.getBoundingClientRect().bottom < end - 0.5);
+    // Answers to pick from that are out of sight under it: one is in sight as long as its middle is.
+    const edge = foot.getBoundingClientRect().top;
+    const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
+    if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
+    else delete foot.dataset.below;
   }
   addEventListener('scroll', markStuck, { passive: true });
   for (const part of [$('head'), $('cards'), ...Object.values(PANELS)]) new ResizeObserver(markStuck).observe(part);

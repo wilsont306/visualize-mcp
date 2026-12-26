@@ -527,7 +527,7 @@ async function outOfSight({ tab, card }, parts, under = 0) {
     const { y, height } = await part.boundingBox();
     const covered = await part.evaluate((e) => {
       const { left, top, bottom, width } = e.getBoundingClientRect();
-      return [top + 2, bottom - 2].some((at) => !e.contains(document.elementFromPoint(left + width / 2, at)));
+      return [top + 2, bottom - 2].some((at) => !(e.closest('svg') ?? e).contains(document.elementFromPoint(left + width / 2, at)));
     });
     if (y < -1 || y + height > end + 1 || covered) hidden.push(name);
   }
@@ -908,7 +908,7 @@ test('a check that waited for Python when it fails to load ends with what to do 
 
 // Next is at the list's end, or at the view's, where the card's foot sticks there (system.md, Foot of a card): the step
 // it opens may be far from it.
-test('in a how-to longer than the view the step that Next or Previous opens comes into view, in the chat too, and Next with it where both fit, while a step pressed in the list stays where it is; its 3D model keeps in sight where the page scrolls in its frame, over the list on a phone, else beside it with its buttons, in a low window too', { timeout: 240000 }, async () => {
+test('in a how-to longer than the view the step that Next or Previous opens comes into view, in the chat too, and Next with it where both fit, while a step pressed in the list stays where it is; its 3D model or its drawing keeps in sight where the page scrolls in its frame, over the list on a phone, else a model stands beside it with its buttons, in a low window too', { timeout: 240000 }, async () => {
   const { items } = blockOf('balisong-y2k', 'steps');
   const long = Array.from({ length: 12 }, (_, k) => items[k % items.length]);
   const flat = long.map(({ rig, t, ...item }) => item);
@@ -918,7 +918,7 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       // In the chat the window is the chat's, which scrolls the frame, and the model beside the list goes with the page.
       if (!full) await tab.setViewportSize({ width: PLACES[place].width, height: 700 });
       const sticks = await card.locator('.acts').evaluate((foot) => getComputedStyle(foot).position === 'sticky');
-      const stays = !model || place === 'chat' ? [] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
+      const stays = place === 'chat' ? [] : !model ? ['.steps-figure .doodle'] : place === 'phone' ? ['.steps-rig .rig-stage'] : ['.steps-rig .rig-stage', '.rig-acts'];
       const where = `${place}, ${full ? 'full screen' : 'in the chat'}, ${model ? 'with' : 'without'} the model`;
       const seen = async (after, ...parts) => {
         await settled();
@@ -931,8 +931,8 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       };
       for (let k = 2; k <= long.length; k++) await goes('Next', k);
       for (const k of [11, 10, 9]) await goes('Previous', k);
-      // On a phone with the model the page brings the step under the model, wherever it was pressed.
-      if (place !== 'phone' || !model) {
+      // On a phone the page brings the step under the model or the drawing, wherever it was pressed.
+      if (place !== 'phone') {
         const row = card.locator('.step-list > li > button').nth(4);
         await row.evaluate((button) => button.scrollIntoView({ block: 'center' }));
         const { y } = await row.boundingBox();
@@ -943,7 +943,7 @@ test('in a how-to longer than the view the step that Next or Previous opens come
       await card.locator('.step-list > li > button').last().click();
       await press(frame);
       // Its button is off until a count is in the field, and comes into view with one (host-fix-frame.js, phone-5).
-      await seen('at Try it', '.try-it input', ...(place === 'phone' && !full && model ? [] : [MAIN]));
+      await seen('at Try it', '.try-it input', ...(place === 'phone' && !full ? [] : [MAIN]));
     });
   }
   // A phone on its side, or a low window: the model is only as tall as leaves its buttons in sight beside the list, and
@@ -1195,12 +1195,13 @@ test("a drawing's labels are the page's small text at every width, one pixel to 
 
 // The drawings of five lessons that Claude wrote, and a few everyday ones: a tree, a stack, a house.
 const DRAWINGS = JSON.parse(readFileSync(new URL('../test/drawings.json', import.meta.url), 'utf8')).map((d) => ({ type: 'diagram', title: d.id, ...d }));
-test("in the drawings of real lessons every label is whole, clear of the shapes' lines and of each other, and in its shape or on a line into it, and no line runs through a word: in the chat on a phone, with Larger text there, in full screen, in the panel and in the chat on a computer", { timeout: 240000 }, async () => {
+test("in the drawings of real lessons every label is whole, clear of the shapes' lines and of each other, and in its shape, on a line into it or, a line's name, right by it, only a line into a shape has a dot, and no line runs through a word: in the chat on a phone, with Larger text there, in full screen, in the panel and in the chat on a computer", { timeout: 240000 }, async () => {
   for (const options of [{ place: 'phone' }, { place: 'phone', choose: ['Larger'] }, { place: 'phone', full: true }, { place: 'panel' }, { place: 'chat' }]) {
     await lessonIn('quicksort', { ...options, blocks: DRAWINGS }, async ({ frame, card }) => {
-      for (const { id, labels } of DRAWINGS) {
+      for (const { id, shapes, labels } of DRAWINGS) {
         await goTo(frame, id);
-        const { faults, ...drawn } = await card.locator('svg.doodle').evaluate((svg) => {
+        const open = shapes.filter((s) => s.kind === 'arrow' || (s.kind === 'path' && !s.closed)).map((s) => s.id);
+        const { faults, scale, ...drawn } = await card.locator('svg.doodle').evaluate((svg, open) => {
           // Points along a line of the drawing, on the screen; and whether one is in a box, or up to by px outside it.
           const along = (path) => {
             const [long, m] = [path.getTotalLength(), path.getScreenCTM()];
@@ -1216,15 +1217,18 @@ test("in the drawings of real lessons every label is whole, clear of the shapes'
             });
             const leader = g.querySelector('.leader');
             const [first, last] = [lines[0], lines.at(-1)];
-            return { says: g.textContent, shape: svg.querySelector(`[data-shape="${g.dataset.label}"]`), lines, leader: leader && along(leader), middle: new DOMPoint((first.left + first.right) / 2, (first.top + last.bottom) / 2) };
+            return { says: g.textContent, open: open.includes(g.dataset.label), shape: svg.querySelector(`[data-shape="${g.dataset.label}"]`), lines, leader: leader && along(leader), dot: g.querySelector('.dot') !== null, middle: new DOMPoint((first.left + first.right) / 2, (first.top + last.bottom) / 2) };
           });
           const ink = [...svg.querySelectorAll('.shape .line')].flatMap(along);
           const room = svg.getBoundingClientRect();
           const faults = [];
           for (const a of all) {
             const ends = a.leader?.at(-1) ?? a.middle;
-            if (!isIn(ends, a.shape.getBoundingClientRect(), 3)) faults.push(`"${a.says}" is not in its shape, and no line leads there`);
             const fill = a.shape.querySelector('.fill');
+            // A line's own name has no pointer where it is right by the line.
+            const by = a.open && !a.leader && [...a.shape.querySelectorAll('.line')].flatMap(along).some((p) => a.lines.some((line) => isIn(p, line, 20)));
+            if (!by && !isIn(ends, a.shape.getBoundingClientRect(), 3)) faults.push(`"${a.says}" is not in its shape, and no line leads there`);
+            if (a.dot && a.open) faults.push(`"${a.says}" has a dot on its line, which reads as a point`);
             if (!a.leader && fill?.isPointInFill(a.middle.matrixTransform(fill.getScreenCTM().inverse()))) faults.push(`"${a.says}" has hatching behind it`);
             for (const line of a.lines) {
               if (line.left < room.left - 1 || line.right > room.right + 1 || line.top < room.top - 1 || line.bottom > room.bottom + 1) faults.push(`"${a.says}" is cut off`);
@@ -1236,11 +1240,74 @@ test("in the drawings of real lessons every label is whole, clear of the shapes'
             }
           }
           return { faults, words: all.length, scale: Math.round(svg.getScreenCTM().a * 100) / 100, size: getComputedStyle(svg.querySelector('text')).fontSize };
-        });
+        }, open);
         const where = `${id}, ${JSON.stringify(options)}`;
         assert.deepEqual(faults, [], where);
-        assert.deepEqual(drawn, { words: labels.length, scale: 1, size: options.choose ? '17.5px' : '14px' }, where);
+        assert.deepEqual(drawn, { words: labels.length, size: options.choose ? '17.5px' : '14px' }, where);
+        // Boxes with arrows may be shown a little smaller for their names to be in them.
+        assert.ok(scale === 1 || (['counts', 'joins', 'swim-lanes'].includes(id) && scale >= 0.86 && scale < 1), `${where}: at ${scale} of its size`);
       }
+    });
+  }
+});
+
+test('boxes and arrows with names too long for a phone scroll sideways: the edge fades while there is more, and the step’s part comes into sight', { timeout: 60000 }, async () => {
+  const parts = { asked: [4, 34, 'Requirements'], planned: [56, 34, 'Specification'], built: [108, 10, 'Implementation'], tested: [108, 58, 'Documentation'], delivered: [156, 34, 'Maintenance'] };
+  const joins = [[[44, 45], [56, 45]], [[96, 42], [108, 24]], [[96, 48], [108, 66]], [[148, 24], [156, 40]], [[148, 66], [156, 50]]];
+  const way = {
+    type: 'diagram',
+    id: 'way',
+    title: 'The way of the work',
+    view: [200, 90],
+    shapes: [...Object.entries(parts).map(([id, [x, y]]) => ({ id, kind: 'rect', at: [x, y], size: [40, 22] })), ...joins.map((points, i) => ({ id: `to${i}`, kind: 'arrow', points }))],
+    labels: [...Object.entries(parts).map(([on, [, , text]]) => ({ on, text })), { on: 'to1', text: 'code', side: 'above' }, { on: 'to2', text: 'text', side: 'below' }],
+  };
+  const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'way', items: [{ text: 'Ask.', highlight: ['asked'] }, { text: 'Hand it over.', highlight: ['delivered'] }], sources: [1] };
+  await lessonIn('quicksort', { place: 'phone', blocks: [way, steps] }, async ({ frame, card, settled }) => {
+    const seen = (id) =>
+      card.locator('.drawing').evaluate((box, on) => {
+        const [room, part] = [box, box.querySelector(`[data-shape="${on}"]`)].map((e) => e.getBoundingClientRect());
+        // The hand runs a little past the corners of a box.
+        const size = parseFloat(getComputedStyle(box.querySelector('text')).fontSize) * box.querySelector('svg').getScreenCTM().a;
+        return { part: part.left > room.left - 6 && part.right < room.right + 6, more: box.classList.contains('more'), size: Math.round(size * 10) / 10 };
+      }, id);
+    for (const id of ['way', 'walk']) {
+      await goTo(frame, id);
+      await settled();
+      assert.deepEqual(await seen('asked'), { part: true, more: true, size: 14 }, `${id}: the first box`);
+      assert.equal((await seen('delivered')).part, false, `${id}: the last box is out of sight`);
+      assert.ok(await frame.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), 'the page itself does not scroll sideways');
+    }
+    await press(frame);
+    await until(() => seen('delivered'), (now) => now.part && !now.more, 'the box of the second step, at the end of the drawing');
+  });
+});
+
+// A tree of ten arrows and boxes, as high as wide on a phone; each step is about one or two of its boxes.
+test('in a how-to over a drawing the parts that light up are in sight with the words of the step: under the head while the list goes by, and in the chat on a phone right over the step; in a low view the words come first', { timeout: 180000 }, async () => {
+  const tree = { ...DRAWINGS.find((d) => d.id === 'counts'), id: 'tree', step: false, text: 'Read it from left to right.' };
+  const boxes = tree.shapes.filter((s) => s.kind === 'rect').map((s) => s.id);
+  const text = 'Take the share of these people that is in the box beside it, and write down how many of them there are.';
+  const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'tree', items: [...boxes, boxes[1]].map((id) => ({ text, highlight: [id], why: 'You can add people up.' })), sources: [1] };
+  const current = '.step-list li:has([aria-current="step"]) > .btn-row';
+  for (const [place, full, height] of [['phone', true, 780], ['phone', false, 780], ['panel', true, 900], ['full', true, 700], ['phone', true, 420]]) {
+    await lessonIn('quicksort', { place, full, height, theme: 'light', blocks: [tree, steps] }, async ({ tab, frame, card, settled }) => {
+      if (!full) await tab.setViewportSize({ width: PLACES[place].width, height });
+      const where = `${place}, ${full ? 'full screen' : 'in the chat'}, ${height}px`;
+      const low = height < 500;
+      const seen = async (when) => {
+        await settled();
+        assert.deepEqual(await outOfSight({ tab, card }, [current, ...(low ? [] : ['.steps-figure .shape.lit'])]), [], `${where}, ${when}: out of sight`);
+      };
+      if (!low) await seen('step 1'); // else the card is seen from its top
+      for (let k = 2; k <= steps.items.length; k++) {
+        await press(frame);
+        await seen(`step ${k}`);
+      }
+      await button(card, 'Previous').click();
+      await seen('back a step');
+      assert.equal(await card.locator('.steps-figure .caption').innerText(), 'Read it from left to right.', 'what to notice in it stands under it');
+      if (full && place !== 'full') assert.equal(await card.locator('.steps-figure').evaluate((figure) => figure.classList.contains('pinned')), !low, `${where}: it stays where there is room for the words under it`);
     });
   }
 });
