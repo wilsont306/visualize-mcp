@@ -176,8 +176,9 @@ export function plainError(error) {
 }
 
 // The lines of a program to read about: a column of numbers beside the code (node), lined up with its rows, each a button
-// that opens its line. A row of code is too low to tap, so on touch the numbers are labels, and the lines with something
-// to read have a button each in a row under the code (notes), which opens the line and, pressed again, closes it.
+// that opens its line. On touch only the ones with something to read are, and the others are labels: a row of code is low
+// for a finger. There those lines have a larger button each, too, in a row under the code (notes), which opens the line and,
+// pressed again, closes it.
 // what() gives the lines as they are now: how many (count), those with something to read (told), and what stands out
 // (marks): 'noted' has a note, 'differs' behaves differently from the Python, 'err' is where the error was.
 const SAID = { noted: ', has a note', differs: ', differs from Python', err: ', the error is here' };
@@ -199,15 +200,13 @@ function codeLines({ btn, touch }, what, open, close) {
   }
   function draw() {
     const { count, marks, told } = what();
-    const labels = touch();
     const number = (_, i) => {
       const k = i + 1;
       const props = { className: `ln ${marks.get(k) ?? ''}`.trim() };
-      return labels ? el('span', props, String(k)) : button(el('button', { type: 'button', ...props }, String(k)), k, marks.get(k));
+      return touch() && !told.includes(k) ? el('span', { ariaHidden: 'true', ...props }, String(k)) : button(el('button', { type: 'button', ...props }, String(k)), k, marks.get(k));
     };
-    node.ariaHidden = String(labels);
     node.replaceChildren(...Array.from({ length: count }, number));
-    notes.hidden = !labels || !told.length;
+    notes.hidden = !touch() || !told.length;
     notes.replaceChildren(el('span', { ariaHidden: 'true' }, 'Line notes'), ...told.map((k) => button(btn(String(k), 'compact'), k, marks.get(k))));
     on(at);
   }
@@ -868,7 +867,7 @@ export function codeBlock(b, ctx) {
     return { about: sentences(what, here('my code'), lastRun, shown ? 'I’ve seen the worked solution.' : 'It was right.'), list: shown ? CODE_ASKS.shown : CODE_ASKS.right };
   };
 
-  // The lines are buttons with a pointer and labels on touch: drawn again when that changes.
+  // Which lines are buttons is another matter on touch: drawn again when that changes.
   let touch = ctx.touch();
   c.seat = () => {
     if (touch === ctx.touch()) return;

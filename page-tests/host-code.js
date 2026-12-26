@@ -242,6 +242,20 @@ test('a program longer than its box scrolls there to the lines of the step, with
   await tab.close();
 });
 
+test('on touch a tap on an underlined line number opens its note, as with a mouse, and no other number is a button', async () => {
+  const { tab, frame, card } = await open('guess', { width: 390, touch: true, blocks: [{ ...GUESS, task: 'run' }, WALK] });
+  assert.deepEqual(await card.locator('.code-gutter button').allTextContents(), ['3', '4']);
+  const four = card.locator('.code-gutter').getByRole('button', { name: 'Line 4, has a note' });
+  const { width, height } = await four.boundingBox();
+  assert.ok(width >= 24 && height >= 24, `${width} by ${height}`);
+  await four.tap();
+  await steady(frame);
+  assert.match(await card.locator('.line-card').innerText(), /line 4\s*person\(n - 1\)\s*It calls itself\./);
+  assert.equal(await card.getByRole('group', { name: 'Line notes' }).getByRole('button', { name: 'Line 4' }).getAttribute('aria-expanded'), 'true', 'its larger button under the code is pressed too');
+  await shoot(tab, frame, 'line-note-touch');
+  await tab.close();
+});
+
 test('a guess at what a program prints: a hint before it, why it prints that first after it and in the review', { timeout: 240000 }, async () => {
   const { tab, frame, card, seen } = await open('guess', { python: true, blocks: [GUESS, WALK] });
   const band = card.locator('.band');

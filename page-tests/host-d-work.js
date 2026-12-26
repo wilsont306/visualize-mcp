@@ -383,10 +383,16 @@ function measure({ width, touch, stands }) {
   // drawn figures, the marks and what is chosen have their colours.)
   for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
 
-  // What there is to press is as big as the system says. (Beside code, with a mouse, the numbers are as tall as its lines;
-  // on touch they are not buttons.)
+  // What there is to press is as big as the system says. (Beside code the numbers are as tall as its lines. On touch those that
+  // are underlined are buttons, and each button has a larger one under the code.)
   const least = touch ? 44 : 36;
-  if (touch) for (const e of all('.code-gutter button')) say(e, 'is a button on touch');
+  if (touch) {
+    for (const e of all('.code-gutter .ln')) if (getComputedStyle(e).textDecorationLine === 'underline' && !e.matches('button')) say(e, 'is underlined and no button');
+    for (const e of all('.code-gutter button')) {
+      if (e.offsetHeight < 24 || e.offsetWidth < 24) say(e, `is ${e.offsetWidth} by ${e.offsetHeight}px`);
+      if (!all('.line-notes .btn').some((larger) => larger.textContent === e.textContent)) say(e, 'has no larger button');
+    }
+  }
   for (const e of all('button:not(.ln), summary, select, textarea, input:not([type="radio"], [type="checkbox"], [type="file"]), .seg, .tick, a.btn-row, canvas')) {
     const { width: w, height: h } = e.getBoundingClientRect();
     if (w < least - 0.5 || h < least - 0.5) say(e, `is ${px(w)} by ${px(h)}px, under ${least}`);
