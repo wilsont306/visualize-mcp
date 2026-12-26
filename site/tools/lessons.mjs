@@ -65,9 +65,17 @@ for (const { name: lesson, data } of found) {
     photos.set(file, photo); photo.src = file;
   }
 }
-for (const file of have) if (file.startsWith('photo-') && !photos.has(file)) await rm(join(to, file));
 const terms = (license) => license.replace(/^CC0$/, 'https://creativecommons.org/publicdomain/zero/1.0/').replace(/^CC (BY\S*) (\d\.\d)$/, (_, kind, version) => `https://creativecommons.org/licenses/${kind.toLowerCase()}/${version}/`); // where what Creative Commons says of it can be read
-await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.\n\n${[...photos].map(([file, { page, author, license }]) => `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n${terms(license) === license ? '' : `  ${terms(license)}\n`}  ${page}\n`).join('\n')}`);
+const credits = new Map([...photos].map(([file, { page, author, license }]) => [file, `${file}\n  ${author.replace(/\s*\( talk \)/, '')}, ${license}\n${terms(license) === license ? '' : `  ${terms(license)}\n`}  ${page}\n`]));
+// The home page shows a photo out of this folder as well. It stays, with its credit, when no lesson has it any more.
+const credited = (await readFile(join(to, 'photos.txt'), 'utf8')).split('\n\n');
+for (const [, file] of (await readFile(join(SITE, 'index.html'), 'utf8')).matchAll(/"lessons\/(photo-[^"]+)"/g)) if (!credits.has(file)) {
+  const credit = credited.find((one) => one.startsWith(`${file}\n`));
+  if (!credit) throw new Error(`The home page shows ${file}, and photos.txt has no credit for it.`);
+  credits.set(file, `${credit.trimEnd()}\n`);
+}
+for (const file of have) if (file.startsWith('photo-') && !credits.has(file)) await rm(join(to, file));
+await writeFile(join(to, 'photos.txt'), `The photos in the lessons on this site. They are copies from Wikimedia Commons, made smaller and saved as WebP, each under the licence it has there.\n\n${[...credits.values()].join('\n')}`);
 
 /* ---- A page for each ---- */
 const home = await readFile(join(SITE, 'index.html'), 'utf8'), book = between(home, '<symbol id="i-book-open" viewBox="0 0 24 24">', '</symbol>');
