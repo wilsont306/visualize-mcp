@@ -665,6 +665,7 @@ test('a main button that waits for the student says for what beside it, and a pr
     await press(frame);
     await goTo(frame, 'predict-list');
     await now(frame).locator('.code-guess').fill('4 pear');
+    await main.focus(); // in the box ↵ makes a line, so the button shows it once the box is left
     await tab.mouse.move(0, 0);
     await steady(frame);
     const ready = await drawn(main);
