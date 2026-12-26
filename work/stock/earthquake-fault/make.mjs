@@ -164,7 +164,7 @@ const picture = {
   ] },
   caption: 'Two blocks of rock, cut open, with a slanting crack between them.',
   simplified: 'Bends, slip and houses are far too big. The layers begin unbroken. Real slips take only a piece of a fault, and the step in the ground wears away.',
-  guess: { q: 'The blocks are pushed together, but {fault} is stuck, so layers like {markf} bend. What do they do when {fault} slips at last?', options: ['They stay bent and slide past each other', 'They bend even further', 'They spring straight and no longer meet'], answer: 2, because: 'Bent rock is like a bent ruler: let go, and it springs straight. Both sides jump along the fault, so the ends of each layer now lie apart. Books call this elastic rebound.', after: 2 },
+  guess: { q: 'The blocks are pushed together, but {fault} is stuck, so {markf} bends, like all the others. What do they do when {fault} slips at last?', options: ['They stay bent and slide past each other', 'They bend even further', 'They spring straight and no longer meet'], answer: 2, because: 'Bent rock is like a bent ruler: let go, and it springs straight. Both sides jump along the fault, so the ends of each layer now lie apart. Books call this elastic rebound.', after: 2 },
   parts, stages,
 };
 writeFileSync(process.argv[2] ?? new URL('picture.json', import.meta.url), JSON.stringify(picture));

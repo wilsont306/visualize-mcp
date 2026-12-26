@@ -25,3 +25,4 @@ Look for these in your own picture before the judge does.
 15. **90 parts are the limit and slow; 60 are plenty.** A frame over 50 ms makes the page leave the movement out.
 16. **A changed state needs a source too**: grey for "dead", green for "infected".
 17. **Read every text once more against the last drawing.** After a mend the words often still tell the old one.
+18. **A part's name inside a sentence.** The texts are also printed without the drawing, and {id} then reads as "the mantle". Read each text once with "the <name>" in its place, and put no adjective straight before {id} ("The rock of {mantle}", not "Hot {mantle}").

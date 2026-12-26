@@ -131,7 +131,7 @@ const picture = {
   caption: 'The Earth, cut in half through its middle. Beside it a piece of its skin, 100 times larger.',
   simplified: 'The ball’s crust, sea and plates are much too thick. The inner core is not cut. Real flow is less tidy, the iron’s way not to scale. Field lines are invisible.',
   guess: { q: '{mantle} is solid rock, {outer} is mostly liquid iron. The small circles are paint. Which paint has moved after fifty million years?', options: ['Only the paint in {outer}', 'Only the paint in {mantle}', 'The paint in both', 'Neither'], answer: 2,
-    because: 'Rock can be solid and still creep. Toy putty snaps if you pull it fast, but left alone it sags. Hot {mantle} creeps some centimetres a year. The iron in {outer} is liquid, so it swirls.', after: 1 },
+    because: 'Rock can be solid and still creep. Toy putty snaps if you pull it fast, but left alone it sags. The rock of {mantle} creeps some centimetres a year. The iron in {outer} is liquid, so it swirls.', after: 1 },
   parts, stages,
 };
 writeFileSync(process.argv[2] ?? new URL('picture.json', import.meta.url), JSON.stringify(picture));
