@@ -204,6 +204,13 @@ const says = (text, q) => {
   return right.some((a) => holds(text, a)) && !wrong.some((a) => holds(text, a));
 };
 
+// Whether the text of a question's drawing says what the student is to find out: the right answer, a name that is a "?" or a
+// number until then, or two of the things to put in order. The page shows it with the answer then.
+export function textTells(q, { text, labels = [] }) {
+  const open = [...labelsOf(q, labels, true), ...labels.filter((l) => q.targets?.includes(l.on))];
+  return says(text, q) || open.some((l) => holds(text, l.text)) || (q.items ?? []).filter((item) => holds(text, item)).length > 1;
+}
+
 // What the student needs to read in a drawing, so that a "?" in its place would spoil the question: a number, which may be
 // one they are given ("20 N"), and the letter of a corner or a lamp ("Q", "L1"), by which they say which one it is.
 const isNumber = (l) => /^[^\p{L}]*\d/u.test(l.text);

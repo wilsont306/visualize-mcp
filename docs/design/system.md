@@ -455,6 +455,9 @@ Five kinds. One state set for all of them.
 - A name that would give the answer away is a "?" in the name's place, so nothing moves when the name comes back with the
   answer. A skip does not bring it.
 - A drawing the question reveals lights up in the one that is there. It is not drawn twice.
+- A drawing that is no step of its own has its text, what to notice in it, under it here and wherever else it shows
+  (`--ds-cap` `--ds-text-2`): with steps, stages, an answer and on the back of a card. A text that says the right answer or a name
+  that is still a "?" comes with the answer. Only the drawing stays in view, not its text.
 - A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
 
 ### How sure

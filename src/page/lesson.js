@@ -6,7 +6,7 @@
 // pro's (footage.js); Python runs in the page (codeview.js). Every written block shows the research sources it came from.
 // What the student does is kept in the host's model context, and their questions go to the chat from a short list under
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
-import { readLesson, cleanBrief, cleanText, LIMITS } from '../lesson/check.js';
+import { readLesson, cleanBrief, cleanText, textTells, LIMITS } from '../lesson/check.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, minutesSaid } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
@@ -454,6 +454,20 @@ export function start() {
   }
 
   const draw = (diagramId, opts = {}) => drawDiagram(diagrams.get(diagramId), { seed, ...opts });
+  // A drawing that is no step of its own has its text, what to notice in it, under it wherever it shows; the others have it
+  // on their own card. Null without one.
+  const textUnder = (diagramId) => {
+    const { step, text } = diagrams.get(diagramId);
+    return step === false && text ? el('figcaption', { className: 'caption' }, rich(text)) : null;
+  };
+  // The same at a question: there from the start, or with the answer where it says that. whole: the drawing and its text; tell:
+  // the question is answered.
+  function withText(q, drawing) {
+    const text = textUnder(q.diagram);
+    if (!text) return { whole: drawing, tell() {} };
+    const whole = el('figure', { className: 'drawn' }, drawing, textTells(q, diagrams.get(q.diagram)) ? null : text);
+    return { whole, tell: () => whole.append(text) };
+  }
 
   // What a photo's credit says before the link to its page on Commons: who made it and the licence, and which of them has
   // to be read there, where the server could not ask Commons or it does not say.
@@ -986,7 +1000,7 @@ export function start() {
     const trial = b.tries ? tryIt() : null;
 
     const list = el('ol', { className: 'step-list' }, ...items.map((it) => it.li));
-    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg);
+    const figure = model ? el('figure', { className: 'steps-figure steps-rig' }, ...model.view) : fig && el('figure', { className: 'steps-figure' }, fig.svg, textUnder(b.diagram));
     const body = el('div', { className: 'steps-body' }, figure, model?.controls, el('div', { className: 'steps-walk' }, list, trial?.node));
     c.body.append(body);
     // What scrolls into view under the model, where it sticks on a phone, stops at its height.
@@ -1104,7 +1118,7 @@ export function start() {
     // The card in play: its front, and under it its back once it is turned. Behind it, unseen, lies every card with its
     // back, so the box is as tall as the tallest, and the buttons stay where they are as a card is turned.
     const front = (card) => el('div', {}, eyebrow('Front'), el('p', { className: 'front' }, rich(card.front)));
-    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && draw(card.diagram, { lit: card.highlight ?? [] }).svg);
+    const back = (card) => el('div', {}, eyebrow('Back'), el('p', { className: 'back' }, rich(card.back)), card.diagram && el('figure', {}, draw(card.diagram, { lit: card.highlight ?? [] }).svg, textUnder(card.diagram)));
     const face = el('div', { ariaLive: 'polite' });
     const count = el('p', { className: 'small-note' });
     c.body.append(el('div', { className: 'card-face' }, face, ...b.cards.map((card) => el('div', { className: 'sizer', ariaHidden: 'true' }, front(card), back(card)))), count);
@@ -1273,7 +1287,7 @@ export function start() {
         if (!q.reveal || q.reveal.diagram === q.diagram) return null; // it is over the question already: pictureOf
         const fig = draw(q.reveal.diagram, { lit: q.reveal.highlight ?? [] });
         fig.svg.classList.toggle('dim', Boolean(q.reveal.highlight?.length));
-        return fig.svg;
+        return el('figure', {}, fig.svg, textUnder(q.reveal.diagram));
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
@@ -1441,7 +1455,7 @@ export function start() {
       kind: 'Label the diagram',
       narrows: true,
       node: el('div', {}, el('p', { className: 'q' }, rich(q.q)), el('div', { className: 'answers label-picks' }, ...picks.map((p) => p.row))),
-      look: { node: fig.svg, wide: fig.wide },
+      look: { node: fig.svg, ...withText(q, fig.svg), wide: fig.wide },
       needs: 'Choose a name for every number first',
       ready: () => picks.every((p) => p.select.value),
       grade: () => {
@@ -1735,11 +1749,14 @@ export function start() {
         fig.svg.classList.toggle('dim', ids.length > 0);
       };
       light(lit);
+      const { whole, tell } = withText(q, fig.svg);
       return {
         node: fig.svg,
+        whole,
         wide: fig.wide,
         tell() {
           fig.tell();
+          tell();
           if (q.reveal?.diagram === q.diagram) light(q.reveal.highlight ?? lit);
         },
       };
@@ -1748,7 +1765,8 @@ export function start() {
     const inWords = () => el('p', { className: 'small-note' }, 'The photo didn’t come. It shows: ', rich(q.image.alt));
     const shot = photo(media[key]);
     shot?.querySelector('img').addEventListener('error', () => shot.replaceWith(inWords()));
-    return { node: el('div', {}, shot ?? inWords()) };
+    const node = el('div', {}, shot ?? inWords());
+    return { node, whole: node };
   }
 
   // The view for a quiz question or a practice problem, with its picture. again: a copy for the review, with the options in
@@ -1770,7 +1788,7 @@ export function start() {
     v.look ??= pictureOf(q, `${b.id}:${i}${fresh ? ':again' : ''}`);
     if (v.look) {
       v.look.node.classList.add('look');
-      v.node = el('div', { className: `with-look${v.look.wide ? ' wide' : ''}` }, v.look.node, v.node);
+      v.node = el('div', { className: `with-look${v.look.wide ? ' wide' : ''}` }, v.look.whole, v.node);
     }
     return v;
   }
@@ -1785,8 +1803,9 @@ export function start() {
     const lines = b.problems.slice(0, j).map((q, k) => {
       const told = outcomes.has(keys[k]);
       const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
-      look?.node.classList.add('look-back');
-      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.node);
+      look?.whole.classList.add('look-back');
+      if (told) look?.tell?.();
+      return el('li', {}, rich(q.q), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.whole);
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
@@ -4018,7 +4037,7 @@ export function start() {
     nb.classList.toggle('lowest', clear < 340);
     const top = nb.getBoundingClientRect().top + parseFloat(getComputedStyle(nb).paddingTop);
     head.classList.toggle('stuck', headSticks() && head.getBoundingClientRect().top > top + 0.5);
-    for (const look of document.querySelectorAll('.with-look > .look')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.parentElement.getBoundingClientRect().top + 0.5);
+    for (const look of document.querySelectorAll('.with-look .look, .pinned > .drawing')) look.classList.toggle('stuck', look.getBoundingClientRect().top > look.closest('.with-look, .steps-body').getBoundingClientRect().top + 0.5);
     for (const other of document.querySelectorAll('.acts.stuck')) if (other !== foot) other.classList.remove('stuck');
     if (!foot) return;
     // Its place: over what comes after it in the card, else at the card's end.

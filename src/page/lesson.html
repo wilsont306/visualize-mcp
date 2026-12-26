@@ -630,6 +630,16 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
   :root:not([data-display="inline"]) .with-look:not(.wide) > .look { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); margin-inline: 0; padding: 0; }
 }
 .earlier li > .look-back { margin-block: var(--ds-s2); }
+/* What a drawing's text says to notice in it, under it: only the drawing stays in view, but where both stand beside the question. */
+figure > .drawing + .caption { margin-top: var(--ds-s2); }
+.with-look > .drawn { display: contents; }
+.drawn > .look + .caption { margin-top: calc(-1 * var(--ds-s2)); }
+@media (min-width: 1050px) {
+  .with-look:not(.wide) > .drawn { display: block; }
+  :root:not([data-display="inline"]) .with-look:not(.wide) > .drawn { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--ds-s4)); }
+  :root:not([data-display="inline"]) .with-look:not(.wide) > .drawn > .look { position: static; margin-inline: 0; padding: 0; }
+  .with-look:not(.wide) > .drawn > .look + .caption { margin-top: var(--ds-s2); }
+}
 .foot > .earlier { margin-top: var(--ds-s3); }
 
 /* An option: the whole row is what to press. One a hint ruled out is struck through, and once checked none can be
@@ -681,7 +691,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .drawing { position: relative; }
 .drawing.sideways { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ds-control) transparent; }
 .drawing.more { mask-image: linear-gradient(to left, transparent, currentColor var(--ds-s6)); }
-.ruler { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
+.ruler { height: 0; overflow: hidden; visibility: hidden; }
 .ruler span { display: inline-block; height: var(--ds-picture); white-space: nowrap; }
 .ruler, .doodle { font: var(--ds-regular) var(--ds-cap) var(--font-ui); }
 .doodle { display: block; width: 100%; height: auto; margin-inline: auto; overflow: visible; }

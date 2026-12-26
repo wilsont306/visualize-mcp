@@ -28,20 +28,22 @@ const PICK = {
   options: ['The load', 'The fulcrum', 'The push'], answer: 1, why: ['The load is the thing to lift.', null, 'The push is what you do at the other end.'],
   because: 'A lever turns round its fulcrum, which itself stays where it is.', reveal: { diagram: 'seesaw', highlight: ['pivot', 'beam'] },
 };
+const LONG = { ...PICK, options: PICK.options.map((o) => `${o}, the part that does what it does while the plank goes up and the rock with it, as far as anyone can tell`) }; // longer than a phone's view
 const ORDER = { kind: 'order', q: 'You lift a rock with a plank. Put the steps in order.', items: ['Find a small stone', 'Set it near the rock', 'Lay the plank over it', 'Push the plank under the rock', 'Press the far end down'], because: 'The stone has to lie before the plank can rest on it.' };
 const NAMES = { kind: 'label', q: 'Name the parts of the lever.', diagram: 'seesaw', targets: ['beam', 'pivot', 'load', 'push'], because: 'The load and the push are at the ends; the fulcrum is under the beam.' };
 const NUMBER = { kind: 'number', q: 'The load is 1 m from the fulcrum and you push 3 m from it. How many times lighter is your push than the load?', answer: 3, diagram: 'seesaw', highlight: ['push'], solution: ['3 ÷ 1 = 3.'] };
 const TEXT = { kind: 'text', q: 'How many turns does the same lever take to lift 4 loads, one after another?', accept: ['4'], solution: ['One each: 4.'] };
 const CHOICE = { kind: 'choice', q: 'You move the fulcrum nearer to the load. Your push gets…', options: ['lighter', 'harder'], answer: 0, why: [null, 'Your end got longer.'], solution: ['Your end of the beam is longer now.', 'A longer end needs a lighter push.'] };
 
-const lessonOf = ({ questions = [PICK], problems = [NUMBER] } = {}) => ({
+// texts: what the drawings say to notice in them, by id. steps: the drawings are steps of their own.
+const lessonOf = ({ questions = [PICK], problems = [NUMBER], texts = {}, steps } = {}) => ({
   topic: 'Levers', goal: 'Lift a rock with a plank.', keyPoints: undefined, image: undefined, pace: 'steps',
   blocks: [
     { type: 'note', id: 'idea', title: 'A plank that lifts', text: 'A long plank over a small stone lifts what you cannot.', sources: [1] },
-    seesaw,
+    { ...seesaw, text: texts.seesaw, ...(steps ? { step: undefined, title: 'The parts of a lever' } : {}) },
     { type: 'quiz', id: 'check', title: 'What turns on what', questions, sources: [1] },
     { type: 'practice', id: 'sums', title: 'How hard to push', problems, sources: [1] },
-    crane,
+    { ...crane, text: texts.crane },
   ],
 });
 // A lesson open in the chat, or full screen, at the step named.
@@ -114,6 +116,45 @@ test('a drawing that is no step of its own is in no list of steps, and a questio
   assert.equal(await card.locator('.comment .doodle').count(), 1, 'another drawing comes in the comment, as ever');
 });
 
+test('what a drawing says to notice in it stands under it at a question, or comes with the answer where it says that; only the drawing stays in view', async () => {
+  const texts = { seesaw: 'The beam lies loose on the stone.', crane: 'Here the crane fulcrum stands on a mast.' };
+  const said = (card) => card.locator('.drawing + .caption').allInnerTexts();
+  const { tab, frame, card, setContext } = await open({ texts, questions: [LONG, { ...PICK, diagram: 'crane', reveal: { diagram: 'seesaw' } }, { ...NAMES, diagram: 'crane' }] }, { width: 390, height: 640, context: FULL, touch: true });
+  assert.deepEqual(await said(card), [texts.seesaw], 'from the start');
+  await tab.setViewportSize({ width: 800, height: 640 }); // full screen, the frame has the whole tab
+  setContext({ displayMode: 'fullscreen' });
+  await until(() => frame.evaluate(() => innerHeight), (h) => h === 640, 'the frame to take its height');
+  await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await steady(frame);
+  const [head, look, text] = await Promise.all([frame.locator('#head'), card.locator('.look'), card.locator('.look + .caption')].map((part) => part.boundingBox()));
+  assert.ok(look.y >= head.y + head.height - 1, 'the drawing stays');
+  assert.ok(text.y < look.y + look.height, 'its text goes by under it');
+  await card.locator('.opt').nth(1).click();
+  await press(frame);
+  assert.deepEqual(await said(card), [texts.seesaw], 'once, also with the answer');
+  await press(frame);
+  assert.deepEqual(await said(card), [], 'this one names the part that is asked for');
+  await card.locator('.opt').nth(1).click();
+  await press(frame);
+  assert.deepEqual(await said(card), [texts.crane, texts.seesaw], 'with the answer, and under the drawing that this shows');
+  await press(frame);
+  assert.deepEqual(await said(card), [], 'one of the names to put back');
+  await beside(card, 'Skip').click();
+  assert.deepEqual(await said(card), [texts.seesaw], 'and at the problem to practise that comes next');
+  // A drawing that is a step of its own has said it there.
+  const other = await open({ texts, steps: true });
+  assert.deepEqual(await said(other.card), []);
+});
+
+test('a drawing at a question is drawn a pixel for a pixel, so that its names are the page’s small text, full screen on a phone too', async () => {
+  for (const [width, context, height] of [[390, FULL, 800], [390, CHAT, null], [620, FULL, 800], [1280, FULL, 800]]) {
+    const { tab, card } = await open({}, { width, context, height, touch: width < 600 });
+    const scale = await card.locator('.look svg').evaluate((svg) => Math.round(svg.getScreenCTM().a * 100) / 100);
+    assert.equal(scale, 1, `${width}, ${context.displayMode}`);
+    await tab.close();
+  }
+});
+
 test('the picture is over the words in a phone and the chat, and beside them full screen, but for a wide drawing', async () => {
   for (const [width, context, over] of [[390, CHAT, true], [620, FULL, true], [717, CHAT, true], [1280, FULL, false]]) {
     const shots = [];
@@ -134,8 +175,7 @@ test('the picture is over the words in a phone and the chat, and beside them ful
 });
 
 test('where the page scrolls in its frame, the picture stays in view down to the last answer', async () => {
-  const long = { ...PICK, options: PICK.options.map((o) => `${o}, the part that does what it does while the plank goes up and the rock with it, as far as anyone can tell`) };
-  const { tab, frame, card, setContext } = await open({ questions: [long] }, { width: 390, height: 640, context: FULL, touch: true });
+  const { tab, frame, card, setContext } = await open({ questions: [LONG] }, { width: 390, height: 640, context: FULL, touch: true });
   await tab.setViewportSize({ width: 800, height: 640 }); // full screen, the frame has the whole tab
   setContext({ displayMode: 'fullscreen' });
   await until(() => frame.evaluate(() => innerHeight), (h) => h === 640, 'the frame to take its height');
