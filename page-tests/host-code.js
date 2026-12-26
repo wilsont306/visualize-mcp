@@ -87,7 +87,7 @@ test('options that are programs keep their lines, and a question with none looks
   await pick(frame, next, 0);
   await press(frame);
   await steady(frame);
-  assert.equal(await now(frame).locator('p.q').evaluate((el) => el.outerHTML.replace(/ id="[^"]*"/, '')), '<p class="q">What is <code dir="ltr">len([1, 2])</code>?</p>');
+  assert.equal(await now(frame).locator('p.q').evaluate((el) => el.outerHTML.replace(/ id="[^"]*"/, '')), '<p class="q">What is <span dir="ltr" class="formula"><code dir="ltr">len([1, 2])</code>?</span></p>', 'a line of text, its short code in one piece');
   await tab.close();
 });
 
