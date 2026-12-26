@@ -333,8 +333,9 @@ test('all the pictures together stay within what a chat takes: the biggest are l
   assert.deepEqual(alone.photos[0].picture.bytes, Buffer.from(bytes(60_000, 4)));
 });
 
-// What a busy Commons needs: a pause, and then not three searches at once.
+// What a busy Commons needs: a pause, and then not three searches at once. Names are all asked for in one go.
 const WAIT = /[Dd]o something else for about half a minute, then try one search at a time/;
+const WAIT_NAMES = /Do something else for about half a minute, then ask for the same names again, or go on without photos\./;
 
 test('a search that finds nothing says so, one that fails says why, and neither hides what the others found', async () => {
   const stub = wikimedia({ searches: { 'bowline knot': [{ name: 'As de guia 5.jpg' }] }, busy: ['rope loop'] });
@@ -360,7 +361,8 @@ test('when Commons cannot be reached, or answers 200 with an error, find_photos 
       const r = await look(stub, args);
       assert.equal(r.refused, true);
       assert.match(r.last, new RegExp(`Wikimedia Commons was too busy \\(it answered ${code}\\)`));
-      assert.match(r.last, WAIT);
+      assert.match(r.last, args.files ? WAIT_NAMES : WAIT);
+      if (args.files) assert.doesNotMatch(r.last, WAIT, 'there was no search');
       assert.doesNotMatch(r.last, /[Tt]ry once more/, 'at once, it is as busy');
       assert.doesNotMatch(r.last, /no file|no picture for/);
     }

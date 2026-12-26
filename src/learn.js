@@ -300,8 +300,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
 
   // ---- Photos to choose from ---------------------------------------------------------------------------------------
 
-  // Commons counts the searches of the last while, so more of them at once only make it longer.
-  const LATER = 'Do something else for about half a minute, then try one search at a time';
+  // Commons counts the searches of the last while, so more of them at once only make it longer. Names go in one request.
+  const later = (asked) => `Do something else for about half a minute, then ${asked.files ? 'ask for the same names again' : 'try one search at a time'}`;
 
   // Each photo in words, then its picture, so there is something to choose by in a chat that shows the model no pictures.
   // Last, what was not found and how to use what was.
@@ -310,7 +310,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     try {
       looked = await lookForPhotos(asked, { fetch: fetchImpl, store });
     } catch (err) {
-      return failure(`Wikimedia Commons ${trouble(err)}. ${isBusy(err) ? LATER : 'Try once more'}, or go on without photos.`);
+      return failure(`Wikimedia Commons ${trouble(err)}. ${isBusy(err) ? later(asked) : 'Try once more'}, or go on without photos.`);
     }
     const inWords = (p) =>
       [
@@ -323,7 +323,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const next = looked.photos.length
       ? 'Use the exact name in "file". Look at each picture before you use it (where you see none, go by what Commons says), and leave the photo out where none shows what the step says.'
       : `${asked.files ? 'Search with a few words instead' : 'Try other words (fewer find more)'}, or leave the photo out.`;
-    return { content: [...content, { type: 'text', text: [...looked.notes, ...(looked.busy ? [`${LATER}.`] : []), next].join('\n') }] };
+    return { content: [...content, { type: 'text', text: [...looked.notes, ...(looked.busy ? [`${later(asked)}.`] : []), next].join('\n') }] };
   }
 
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
@@ -372,7 +372,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …, but …"), with both the part and the web page in that block's sources. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
       ...(exercise ? [`Close "keyPoints" with an exercise of their own to try next, unsolved ("Now try the question in your ${ownName(exercise.type, [exercise.part])}").`] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note:",
-      ...misconceptions.map((m) => `- ${cut(m.text, 160)}`),
+      ...misconceptions.map((m) => `- ${m.text}`),
       ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
       ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
       ...(own.length ? [`Of ${theirs} ${store.keeps?.pages ? 'this research and the pages of the lessons made from it are' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.`] : []),

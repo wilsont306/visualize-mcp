@@ -290,8 +290,7 @@ test('the reply to save_research names each saved mistake on a line of its own, 
   assert.match(lines[from], /in a wrong option, a step's mistake line or a note/);
   const named = lines.slice(from + 1, from + 4);
   assert.equal(named[0], '- It does not matter which way the first small loop is twisted.');
-  assert.match(named[1], /^- Once it is tied it stays tied\. In fact it can work loose .*[a-z]…$/, 'a long one is cut at a word');
-  assert.ok(named[1].length > 120 && named[1].length <= 162, `${named[1].length} characters`);
+  assert.equal(named[1], `- ${ROPE.misconceptions[1].text}`, 'a long one whole: what is true comes last');
   assert.equal(named[2], '- If it looks like a bowline, it is one.');
   assert.doesNotMatch(lines[from + 4] ?? '', /^- /);
 });
