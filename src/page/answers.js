@@ -325,8 +325,14 @@ const TYPED = [
 ];
 const SMALL = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋'].map((c, k) => [c, '0123456789+-'[k]]));
 const spelled = (t) => t.replace(/(\d)?([¼-¾⅐-⅞])/gu, (_, n, part) => `${n ? `${n} ` : ''}${part.normalize('NFKC').replace('⁄', '/')}`);
+// And the other way round, "NADPH₂" for "NADPH2", "H⁺" for "H+" and "cm²" for "cm2", where the small signs are a name's. x² is not
+// x2, nor 10² or 10₂ 102.
+const SMALL_IN_NAME = /(?<=[\p{L})\]])([₀-₉]*)([⁰¹²³⁴-⁹]*[⁺⁻]|[₊₋])?(?![\p{Nd}₀-₉⁰¹²³⁴-⁹])|(?<=(?<!\p{L})(?:[kcdmμn]?m|s))[²³](?![\p{Nd}⁰¹²³⁴-⁹⁺⁻])/gu;
+const asKeyed = (s) => s.replace(SMALL_IN_NAME, (all) => [...all].map((c) => SMALL[c] ?? UP[c]).join(''));
 export function sameTyped(typed, accepted) {
   if (sameText(typed, accepted)) return true;
+  const keyed = asKeyed(String(typed));
+  if (keyed !== String(typed) && sameText(keyed, accepted)) return true;
   let [t, a] = [typed, accepted].map(String);
   if (!/[^\0-\x7f]/.test(t + a)) return false;
   // Where digits are all there is to it, a lesson may ask for those of that script.
@@ -484,6 +490,7 @@ const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/\^(?:\(([-+]?\
 const SCALE = { dozen: 12, hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
 const SCALED = new RegExp(`^((?:(?:\\p{L} ?)?[=≈~] ?)?(?:\\p{Sc} ?)?(?:[-+] ?)?(?:\\p{Sc} ?)?)(${NUMBER})( and a half\\b)?((?: (?:${Object.keys(SCALE).join('|')})s?\\b){0,2})(.*)$`, 'iu');
 function inFull(t, unit, question) {
+  t = signFirst(t, unit, question);
   const [, before, digits, half = '', scales, rest] = t.match(SCALED) ?? [];
   const words = (scales ?? '').toLowerCase().split(' ').filter(Boolean).map((w) => w.replace(/s$/, ''));
   if (!half && !words.length) return t;
@@ -491,6 +498,17 @@ function inFull(t, unit, question) {
   else if (words.length && (IN_LETTERS.test(unit) || Object.keys(SCALE).some((w) => asksFor(w, unit, question)))) return '';
   const n = words.reduce((x, w) => x * SCALE[w], readNumber(digits) + (half ? 0.5 : 0));
   return `${before}${Number(n.toPrecision(15))}${rest}`;
+}
+// A sign in words or behind its number, put before it. "Minus 2" and "negative 2" are -2; "minus zero" is no answer. And a charge
+// is written "2-" and "3+": but only where the question's own words ask for a charge or an oxidation number, or its unit says
+// so. Elsewhere a dash after a number is no minus.
+const ASKS_CHARGE = /\b(?:(?:what|which)(?:['’]s| is| are| would be| will be)?|give|state|find|type|write|enter|calculate|determine|work out) (?:(?!(?:of|in|on|with|for|by|per|to|at|from|and|or|has|have|does|do|when|if|that)\b)[\p{L}'’-]+ ){0,4}?(?:charges?(?![- ]?(?:to|density|for)\b)|oxidation (?:number|state)s?)(?!\p{L})/iu;
+const isCharge = (unit, question) => ASKS_CHARGE.test(question) || /^e$|\bcharges?\b/.test(unit.trim());
+function signFirst(t, unit, question) {
+  const below = t.match(/^(?:minus|negative) (?![-+]|zero(?!\p{L}))(.*[^\s+-])$/iu)?.[1];
+  if (below) return `-${divided(below, question)}`;
+  const [, n, sign] = t.match(/^\^?(\d+)\^? ?([-+])[\s.,;:!?]*$/) ?? [];
+  return n && isCharge(unit, question) ? `${sign}${n}` : t;
 }
 // Whether the answer is a number of these: the unit says so, or the question, "how many dozen" or "in millions of dollars".
 const asksFor = (word, unit, question) =>
