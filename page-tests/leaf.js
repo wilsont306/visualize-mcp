@@ -2,7 +2,7 @@
 // (docs/examples), without the steps that take time to walk, and with two more to answer. Five of its steps ask, with a new
 // case (`again`) for eight of the nine questions.
 import assert from 'node:assert/strict';
-import { load, now, press, at } from './harness.js';
+import { load, now, press, at, checkAs } from './harness.js';
 
 const why = (answer, ...texts) => texts.map((text, k) => (k === answer ? null : text));
 
@@ -102,17 +102,21 @@ export async function give(card, q, right = true) {
   }
   for (let k = 0; k < q.items.length; k++) for (let from = (await order()).indexOf(q.items[k]); from > k; from--) await card.locator('.order-list li').nth(from).getByRole('button').first().click();
 }
+
 // Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right.
-export async function walk(frame, lesson, missed = []) {
+// sure: how sure they were of some of them, by the same places ('Sure').
+export async function walk(frame, lesson, missed = [], sure = {}) {
   await press(frame);
   let n = 0;
   for (const b of lesson.blocks) {
     const list = b.questions ?? b.problems;
     if (!list) await press(frame);
     for (const q of list ?? []) {
-      const right = !missed.includes(n++);
+      const right = !missed.includes(n);
       await give(now(frame), q, right);
-      await press(frame);
+      if (sure[n]) await checkAs(frame, sure[n]);
+      else await press(frame);
+      n++;
       if (!right) {
         // Through its hint, where it has one still to give, to the answer.
         for (const name of ['Need a hint?', b.type === 'quiz' ? 'Show answer' : 'Show solution']) {
