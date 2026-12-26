@@ -925,9 +925,10 @@ td.short, td.short .formula { white-space: nowrap; }
 .code-follow .lines:has(.on) .line:not(.on) { color: var(--ds-text-2); }
 .code-follow .line.on { font-weight: var(--ds-strong); }
 /* Code with lines of its own in an option, or in what is said of an answer: its long lines fold, as nothing in a row that is
- * pressed can be scrolled. In a question it is a block to read, under the words. */
+ * pressed can be scrolled. In a question it is a block to read, under the words: such a question is a div, whose parts stand
+ * one under the other. One of words alone is a p, and what is in it stands in its lines. */
 .code-in { font: var(--ds-code) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
+div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 /* What the code printed, and in a block what it should print: a line too long goes on below. */
 .code-out, .code-target { font: var(--ds-code) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-target { padding: var(--ds-s3) var(--ds-s4); }

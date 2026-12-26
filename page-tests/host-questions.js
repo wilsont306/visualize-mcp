@@ -223,6 +223,25 @@ test('a photo stands with its question and with its new case, with its credit; o
   assert.match(await card.innerText(), /Another board/);
 });
 
+test('things to put in order come mixed, at first and in the review: never with two of them where they belong', async () => {
+  const kinds = [['interval', ['90%, n = 400', '95%, n = 400', '99%, n = 100', '95%, n = 25']], ['planet', ['Mercury', 'Venus', 'Earth', 'Mars']], ['rate', ['Methyl', 'Primary', 'Branched', 'Secondary']], ['age', ['Stone', 'Copper', 'Bronze', 'Iron']]];
+  const { frame, card } = await open({ questions: kinds.map(([what, list]) => ({ kind: 'order', q: `Put each ${what} in its place, the first one at the top.`, items: list, because: 'So it goes.' })) });
+  const placed = async (list) => (await items(card)).filter((i, k) => i.text === list[k]).length;
+  const found = [];
+  for (const [, list] of kinds) {
+    found.push(await placed(list));
+    await beside(card, 'Skip').click();
+  }
+  await goTo(frame, 'sums');
+  await beside(card, 'Skip').click();
+  for (const [k, [what, list]] of kinds.entries()) {
+    await until(() => card.innerText(), (t) => t.includes(`Review ${k + 1} of`) && t.includes(what), 'the review');
+    found.push(await placed(list));
+    await beside(card, 'Skip').click();
+  }
+  assert.ok(found.length === 8 && Math.max(...found) <= 1, `${found}`);
+});
+
 test('an order: what is right stays and the rest moves past it; help fills in one place, and only Show answer tells the rest', async () => {
   const { frame, card } = await open({ questions: [ORDER] });
   const right = ORDER.items;

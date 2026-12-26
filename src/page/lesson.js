@@ -25,9 +25,9 @@ import { typedRow } from './typed.js';
 import { buildAhead, scenePicture } from './scene.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
-import { rng, hashSeed } from './sketch/random.js';
-import { formulas } from './formula.js';
-import { sameText, isAccepted, readNumber, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
+import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
+import { formulas, MEASURE } from './formula.js';
+import { isAccepted, isOnWords, reasonFor, readNumber, hasOtherUnit, isNear, isRightNumber, otherForm, countsFrom, holdsOne, countOnly, asTyped, looksLikeCode } from './answers.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,9 +37,9 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 // Text with code in backticks, the way the model writes it. rich: the code shown as code, and a formula, in code or in words,
-// kept on one line where it fits one. plain: without its marks, for what holds plain text only: a drawing's labels, a list to
-// pick from, a tooltip, what is read aloud. Code reads from the left in any script, and has no say in the direction of the
-// text round it.
+// kept on one line where it fits one, and a number on one line with its unit. plain: without its marks, for what holds plain
+// text only: a drawing's labels, a list to pick from, a tooltip, what is read aloud. Code reads from the left in any script,
+// and has no say in the direction of the text round it.
 const CODE = /`([^`\n]+)`/g;
 const FROM_RIGHT = /^\P{L}*[\u0590-\u08FF]/u; // the first letter is of a script that reads from the right
 const CODE_IN = /([("“«‘[]*)`([^`\n]+)`([.,;:!?…)\]"”»’]*)/; // with the brackets, quotes and punctuation that touch it
@@ -68,10 +68,11 @@ function rich(text) {
 // The parts of a formula (formula.js), a space apart, each a box that a line breaks in only where it is longer than the line
 // (CSS: .formula).
 const boxes = (parts) => parts.flatMap((part, i) => [i > 0 && ' ', el('span', {}, ...(typeof part === 'string' ? held(part, SIGNED) : boxes(part)))]);
-// The bar of "sick | positive" stays with the word before it, so that no line starts with it; and in a formula a sign stays
-// with what comes after it, so that none ends a line.
-const BARRED = /(\S{1,24} \|)(?=\s)/;
-const SIGNED = /(^\S \S{1,24}(?: \|)?(?=\s|$)|\S{1,24} \|(?=\s))/;
+// The bar of "sick | positive" stays with the word before it, so that no line starts with it, and a unit with its number; and
+// in a formula a sign stays with what comes after it, so that none ends a line.
+const TOGETHER = `\\S{1,24} \\|(?=\\s)|${MEASURE}`;
+const BARRED = new RegExp(`(${TOGETHER})`, 'u');
+const SIGNED = new RegExp(`(^\\S (?:${MEASURE}|\\S{1,24}(?: \\|)?(?=\\s|$))|${TOGETHER})`, 'u');
 const held = (text, together = BARRED) =>
   text
     .split(together)
@@ -168,20 +169,6 @@ function askFace(button, open) {
   button.setAttribute('aria-expanded', String(open));
 }
 
-// The items in an order other than the one given (unless there is only one way), the same on every load.
-export function shuffle(items, seed) {
-  const rand = rng(hashSeed(seed));
-  const idx = items.map((_, i) => i);
-  for (let tries = 0; tries < 10; tries++) {
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    if (idx.some((v, i) => v !== i)) break;
-  }
-  return idx;
-}
-
 // A step without a title is named after its kind; a note after the start of its text.
 const DEFAULT_TITLE = { diagram: 'Diagram', steps: 'How to do it', cycle: 'In order', compare: 'Side by side', flashcards: 'Flashcards', quiz: 'Quiz', practice: 'Practice', algorithm: 'Watch it run', rig: 'See the move', footage: 'You and the pro', note: '', code: 'Try it' };
 // What a finished step's line says when there was nothing to mark.
@@ -201,6 +188,7 @@ export function start() {
   let input = null; // what open() was given, to start over from
   let media = {}; // the lesson's photos, looked up on Wikimedia Commons by the server: { key: photo }
   let lesson = null;
+  let onWords = false; // whether it has code or a language in it, whose words are typed as they are
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
@@ -1619,10 +1607,8 @@ export function start() {
     const number = q.kind === 'number';
     const answer = number ? `${q.answer}${q.unit ? ` ${q.unit}` : ''}` : q.accept[0];
     const typed = typedRow(field, disc, number && q.unit ? rich(q.unit) : '');
-    // Whether what was typed is this answer of the lesson's, a right one or a likely wrong one: the server tells them apart
-    // by the same rule (lesson/check.js).
-    const same = number ? (x, a) => isNear(x, a, q.tolerance) : sameText;
     const read = (typed) => readNumber(typed, { unit: q.unit, question: q.q });
+    const words = { ...q, topic: lesson.topic, onWords };
     const v = {
       q: q.q,
       kind: '',
@@ -1631,19 +1617,20 @@ export function start() {
       get needs() {
         if (!field.value.trim()) return 'Type an answer first';
         if (/^\s*-?\d+ ?\/ ?\d+\s*$/.test(field.value) && !Number.isInteger(field.value.split('/').reduce((a, b) => a / b))) return 'Type it as a decimal';
+        if (hasOtherUnit(field.value, { unit: q.unit, question: q.q })) return `Type just the number, in ${q.unit ? plain(q.unit) : 'the unit asked for'}`;
         return holdsOne(field.value) ? 'Type just the number' : 'Type just one number';
       },
       ready: () => (number ? !Number.isNaN(read(field.value)) : Boolean(field.value.trim())),
       grade() {
         const said = field.value.trim();
-        const given = number ? read(said) : said;
-        const count = number ? given : countOnly(said, q.q);
-        const is = (a) => same(given, a) || (count !== given && same(count, a));
-        const asIs = number ? is(q.answer) || isRightNumber(said, given, q) : isAccepted(said, q) || (count !== said && isAccepted(count, q));
+        const given = number ? read(said) : null;
+        const ways = number ? [] : [...new Set([said, countOnly(said, q.q)])];
+        const asIs = number ? isRightNumber(said, given, q) : ways.some((way) => isAccepted(way, words));
         // A share typed in its other form is right too, and the page says how it read it (note).
         const note = number && !asIs ? otherForm(said, given, q) : '';
         const right = asIs || note !== '';
-        const why = (!right && q.wrong?.find((w) => is(w.answer))?.why) || '';
+        // A likely wrong answer of the lesson's is known by the rule the server tells right and wrong ones apart by (lesson/check.js).
+        const why = right ? '' : number ? q.wrong?.find((w) => isNear(given, w.answer, q.tolerance))?.why ?? '' : ways.map((way) => reasonFor(way, words)).find(Boolean) ?? '';
         // An answer just outside of what still counts, for no reason the lesson knows: with the answer goes how near is near enough.
         const near = number && q.tolerance > 0 && !right && !why && isNear(given, q.answer, 2 * q.tolerance);
         return { right, said, truth: answer, why, note, counts: near ? `Anything from ${countsFrom(q.answer, q.tolerance)} counts.` : '' };
@@ -1891,7 +1878,7 @@ export function start() {
     const order = () => (again ? shuffle(q.options, offerSeed) : q.options.map((_, k) => k));
     const v =
       q.kind === 'order'
-        ? orderView(q, name, shuffle(q.items, offerSeed))
+        ? orderView(q, name, dealt(q.items, offerSeed))
         : q.kind === 'label'
           ? labelView(q, name, offerSeed)
           : q.kind === 'number' || q.kind === 'text'
@@ -4579,6 +4566,7 @@ export function start() {
     lesson.blocks = lesson.blocks.map((b) => (b.type === 'scene' ? asQuestion(b) : b));
     brief = cleanBrief(given.brief);
     seed = lesson.topic;
+    onWords = isOnWords(lesson);
     // A drawing's name and labels are plain text wherever they show: in it, in a list to pick from, in the 3D model's key.
     for (const b of [...lesson.blocks, ...(lesson.drawings ?? [])]) if (b.type === 'diagram') diagrams.set(b.id, { ...b, title: b.title && plain(b.title), labels: b.labels?.map((l) => ({ ...l, text: plain(l.text) })) });
     showHeading(lesson.topic);

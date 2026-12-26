@@ -317,6 +317,14 @@ test('a name that fits in its shape stands there, and needs no line', () => {
   }
 });
 
+test('a name on two lines has a number and its unit on one of them', () => {
+  for (const [text, whole] of [['A flow of 4.0 µM/s goes in', '4.0 µM/s'], ['Inside: −70 mV or so', '−70 mV']]) {
+    const cell = { view: [100, 60], shapes: [{ kind: 'rect', id: 'cell', at: [30, 5], size: [40, 50] }], labels: [{ on: 'cell', text }] };
+    const { lines } = fitLabels(cell, { width: 150, height: HIGH }).labels[0];
+    assert.ok(lines.length === 2 && lines.some((line) => line.includes(whole)), JSON.stringify(lines));
+  }
+});
+
 test('four boxes of one size have their names all in them or all outside', () => {
   const names = ['fetch', 'decode', 'execute', 'write back'];
   const row = { view: [160, 40], shapes: names.map((id, i) => ({ id, kind: 'rect', at: [5 + i * 40, 12], size: [28, 16] })), labels: names.map((id) => ({ on: id, text: id })) };

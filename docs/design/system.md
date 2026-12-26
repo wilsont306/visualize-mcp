@@ -68,6 +68,9 @@ Type follows the Text setting (`--k`: 1, 1.12, 1.25) and the font's own factor
   line where it fits one: the line breaks before it. A longer one breaks before its "=", then before "+" and "−", then
   before "×" and "÷", and in a bracket last. No line ends with a sign, and none starts with "|". It takes in the number that
   counts its first or last thing ("2 H₂ + O₂", "= 70 mL"), and what touches it: a full stop stands at the end of its last line.
+  It stands in its line as a word does: the 12px between the parts of a question are for its blocks (its words, a program).
+- A number and the sign of its unit are on one line, in the text and in the names of a drawing: "−40 mV", "10 %", "4.0 µM/s",
+  "5 m s⁻¹". What a number only counts, and a unit by its long name, go on the next line as any word does: "3 apples".
 - The lesson's text reads in its own direction, a paragraph at a time: in a right-to-left script it starts at the right of
   its column (a heading, beside its number) and its full stop is at its left. Code in it, and an answer in code, reads from
   the left. The numbers, the marks and the margin rule stay at the left.
@@ -411,6 +414,8 @@ Five kinds. One state set for all of them.
   both.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
+  They come mixed, the same way on every load: at most one of four or more stands where it belongs, and none of two or
+  three, so three or more take at least two moves. In the review they are mixed again, by the same rule.
 - Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
@@ -441,8 +446,11 @@ Five kinds. One state set for all of them.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
   on a missed practice problem, "Change your answer first". A number box takes no first number out of a text: with more
-  than one in it, or none, it says "Type just one number", and with another unit than the one asked for "Type just the
-  number". That is no try.
+  than one in it, or none, it says "Type just one number"; with another unit than the one asked for "Type just the
+  number, in cubic metres", or "in the unit asked for" where only the question names it; and with something else beside it
+  ("at least 20") "Type just the number". That is no try. The same unit written another way, and the question's own rate
+  ("$120 an hour" for what it takes in an hour), are no other unit. A long word typed with a letter or two wrong is a miss,
+  and the comment asks whether it is the spelling or another word.
 - After a miss, an order and a drawing's parts keep what is right: those rows stay, with their mark and no tools, and an
   item that moves goes past them. A name in place is in no other list. A second miss does not end them: "Need a hint?"
   fills in the first wrong place, once and while more than two are left, and Show answer says the rest, with the misplaced

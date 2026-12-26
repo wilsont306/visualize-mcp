@@ -136,8 +136,8 @@ const question = z.discriminatedUnion('kind', [
 
 const solution = some(line, 1, LIMITS.solution).describe('The worked solution, a line per step');
 const wrong = (answer, near = '') => some(z.strictObject({ answer, why: line }), 1, LIMITS.wrong).optional().describe(`Likely wrong answers.${near} why: what went wrong on the way there, without the right answer`);
-const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number(), ' What they type counts as one when it is no further off than tolerance.'), hint: line.optional(), solution };
-const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers; how they are typed is ignored'), wrong: wrong(text(LIMITS.short)), hint: line.optional(), solution };
+const numberFields = { q: line, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be; default 0'), unit: text(LIMITS.short).optional(), wrong: wrong(z.number(), ' A number typed within tolerance of one counts as it, also with its unit or a decimal comma.'), hint: line.optional(), solution };
+const textFields = { q: line, accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers: other names, not other spellings. Capitals, articles, H2O for H₂O or a plain minus change nothing. Add a word\'s plural'), wrong: wrong(text(LIMITS.short), ' Matched as accept is: one per mistake, not per spelling.'), hint: line.optional(), solution };
 const pickFields = { q: line, options, answer, why, hint: line.optional(), solution };
 // shown: what a problem may show with its words. A set from the practice tool has no drawings to show, and its page loads
 // no photos.

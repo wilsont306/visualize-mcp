@@ -65,7 +65,13 @@ const plainly = (text) => text.replace(/`[^`\n]+`/g, 'x').replace(/\d[\d.,]*(?:[
 // Hindi and Bengali, the Urdu full stop, the Arabic question mark, those of Armenian, Burmese, Khmer and Ethiopic, and the
 // wide ones of Chinese and Japanese, which no space follows.
 const STOPS = '।॥۔؟։။។៕።。！？';
-const ENDS = new RegExp(`\\n+|(?<=[.!?…]["”’')\\]]?)\\s+(?=["“‘'([]?[\\p{Lu}\\p{Lo}\\p{N}\`])|(?<=[${STOPS}]["”’')\\]」』）]?)(?![${STOPS}"”’')\\]」』）])\\s*`, 'u');
+// What one starts with in place of a capital: a number ("5 cells", "−50 mV"), code, a sign ("√x"), the name of a quantity, one
+// small letter with what is on it ("μ is", "p̂ =", "x₁ is", but not the word "a"), a name with a small letter before its
+// capital ("mRNA", "pH"), or the letter of an item ("(b) the rate").
+const OPENS = /[\p{Lu}\p{Lo}\p{N}\p{Sm}\p{Sc}`]|[-–]\p{N}|(?!a\s)\p{Ll}[\p{M}\p{N}′']*[\s,]|\p{Ll}{1,2}\p{Lu}|(?:\p{Ll}|[ivx]+)\)/.source;
+// None ends after a word cut short, "e.g. x" or "Fig. (a)".
+const CUT_SHORT = /(?<!(?:^|[\s(])(?:(?:e\.g|i\.e|cf|vs|viz|approx|ca|[Ff]igs?|[Ee]qs?|Dr|Mrs?|Ms|Prof|St)\.|[Nn]os?\.(?=\s+\p{N})))/.source;
+const ENDS = new RegExp(`\\n+|(?<=[.!?…]["”’')\\]]?)${CUT_SHORT}\\s+(?=["“‘'([]?(?:${OPENS}))|(?<=[${STOPS}]["”’')\\]」』）]?)(?![${STOPS}"”’')\\]」』）])\\s*`, 'u');
 const sentencesOf = (text) =>
   text
     .split(ENDS)

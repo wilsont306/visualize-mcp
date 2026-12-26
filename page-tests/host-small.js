@@ -498,12 +498,90 @@ test('after a hint and then a right answer, the hint is gone: only “Correct”
   }
 });
 
+// Types into each problem in turn: what is typed, the head of what the page says of it (null: it asks again) and the words under it.
+async function typing(problems, said, ...others) {
+  const { tab, frame } = await showing([{ type: 'practice', id: 'words', title: 'Words', problems }, ...others]);
+  try {
+    const card = now(frame);
+    for (const tries of said) {
+      for (const [typed, head, why = ''] of tries) {
+        await card.locator('.answer').fill(typed);
+        const off = (await primary(frame).getAttribute('aria-disabled')) === 'true';
+        assert.equal(off, head === null, typed);
+        if (off) assert.ok((await card.locator('.acts').innerText()).includes(why), typed);
+        else {
+          await press(frame);
+          const comment = card.locator('.comment').first();
+          assert.equal(await comment.locator('.band-h').textContent(), head, typed);
+          const words = (await comment.locator('p:not(.band-h)').allTextContents()).join(' ').replace(/ ?The worked solution is there when you want it\.| ?This problem comes back at the end\./g, '');
+          if (head !== 'Correct') assert.equal(words.trim(), why, typed);
+        }
+      }
+      if (tries !== said.at(-1)) await press(frame);
+    }
+  } finally {
+    await tab.close();
+  }
+}
+
+test('what is typed another way than the lesson has it is right all the same, or gets the reason written for it; a slip of spelling and another unit are named', { timeout: 60000 }, async () => {
+  const solution = ['The steps.'];
+  const problems = [
+    { kind: 'text', q: 'What breaks away from the carbon? Type its name or formula.', accept: ['water', 'H2O'], wrong: [{ answer: 'OH⁻', why: 'It leaves as water.' }], solution },
+    { kind: 'text', q: 'Which kind of cell made the myelin in the brain?', accept: ['oligodendrocytes', 'oligodendroglial cells'], wrong: [{ answer: 'glial cells', why: 'True, but too wide.' }], solution },
+    { kind: 'number', q: 'At most how many action potentials per second can it fire?', answer: 500, unit: 'action potentials per second', wrong: [{ answer: 2000, why: 'That is 1000 × 2.' }], solution },
+    { kind: 'number', q: 'Work out the margin of error.', answer: 0.047, tolerance: 0.0006, solution },
+  ];
+  const said = [
+    [['HO-', 'Not quite', 'It leaves as water.'], ['water, OH-', 'Not quite', ''], ['water, H2O', 'Correct']],
+    [['glial cell', 'Not quite', 'True, but too wide.'], ['oligodendrocite', 'Not quite', 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?'], ['oligodendroglial cell', 'Correct']],
+    [['500 per minute', null, 'Type just the number, in action potentials per second'], ['500 ms', null, 'Type just the number, in action potentials per second'], ['at most 2000', 'Not quite', 'That is 1000 × 2.'], ['at most 500 s^-1', 'Correct']],
+    [['±0.074', 'Not quite', ''], ['±0.047', 'Correct']],
+  ];
+  await typing(problems, said);
+});
+
+test('a unit of several parts, and the rate the question names, are read as they are meant; another one is asked again, and “at most” only passes where it is asked for', { timeout: 60000 }, async () => {
+  const solution = ['The steps.'];
+  await typing(
+    [
+      { kind: 'number', q: 'What is the gas constant?', answer: 8.314, unit: 'J K⁻¹ mol⁻¹', solution },
+      { kind: 'number', q: 'What is the rate constant?', answer: 0.3, unit: 'M⁻¹ s⁻¹', solution },
+      { kind: 'number', q: 'A shop sells 40 cups an hour at $3. How much does it take in an hour, in dollars?', answer: 120, solution },
+      { kind: 'number', q: 'What does the flat cost?', answer: 900, unit: '$ per month', solution },
+      { kind: 'number', q: 'How many minutes a day does she practise?', answer: 30, solution },
+      { kind: 'number', q: 'What is the smallest sample that keeps the margin of error at most 0.03, with p = 0.5 and z* = 1.96?', answer: 1068, solution },
+    ],
+    [
+      [['8.314 kJ K^-1 mol^-1', null, 'Type just the number, in J K⁻¹ mol⁻¹'], ['8.314 mol^-1', null, 'Type just the number, in J K⁻¹ mol⁻¹'], ['8.314 J/mol/K', 'Correct']],
+      [['0.3 s^-1', null, 'Type just the number, in M⁻¹ s⁻¹'], ['0.3 L mol^-1 s^-1', 'Correct']],
+      [['$120 a day', null, 'Type just the number, in the unit asked for'], ['$120 an hour', 'Correct']],
+      [['$900 per week', null, 'Type just the number, in $ per month'], ['$900 per month', 'Correct']],
+      [['30 minutes a week', null, 'Type just the number, in the unit asked for'], ['30 minutes', 'Correct']],
+      [['at most 1068', null, 'Type just the number'], ['at least 1068', 'Correct']],
+    ],
+  );
+});
+
+test('in a lesson on a language or on code, a word is wrong without its s, wherever in the lesson that shows', { timeout: 90000 }, async () => {
+  const solution = ['The steps.'];
+  const problems = [
+    { kind: 'text', q: 'What does Lea ask for at the counter?', accept: ['tortillas grandes'], solution },
+    { kind: 'text', q: 'What has the Counter in it?', accept: ['collections'], solution },
+  ];
+  const wrong = [[['tortillas grande', 'Not quite', ''], ['tortillas grandes', 'Correct']], [['collection', 'Not quite', ''], ['collections', 'Correct']]];
+  const note = (text) => ({ type: 'note', id: 'read', title: 'Read', text });
+  await typing(problems, wrong, note('They say “grandes” in Spanish.'));
+  await typing(problems, wrong, { type: 'code', id: 'run', title: 'Run', language: 'python', task: 'run', prompt: 'Run it.', code: 'print(1)' });
+  await typing([{ ...problems[1], q: 'What are many of them together called?' }], [[['collection', 'Correct']]], note('They are kept in one place.'));
+});
+
 test('a number box takes one number, with its own unit or none; anything else is asked for again, and is no try', { timeout: 60000 }, async () => {
   const problem = { kind: 'number', q: 'A tank is 5 metres long, 2 metres wide and 2 metres deep. How much does it hold?', answer: 20, unit: 'cubic metres', solution: ['5 × 2 × 2 = 20.'] };
   const { tab, frame } = await showing([{ type: 'practice', id: 'tank', title: 'The tank', problems: [problem] }]);
   try {
     const why = () => now(frame).locator('.acts').innerText();
-    for (const [typed, says] of [['20 metres', 'Type just the number'], ['20 or 21', 'Type just one number'], ['5 × 4', 'Type just one number'], ['twenty', 'Type just one number']]) {
+    for (const [typed, says] of [['20 metres', 'Type just the number, in cubic metres'], ['at least 20', 'Type just the number'], ['20 or 21', 'Type just one number'], ['5 × 4', 'Type just one number'], ['twenty', 'Type just one number']]) {
       await now(frame).locator('.answer').fill(typed);
       assert.equal(await primary(frame).getAttribute('aria-disabled'), 'true', typed);
       assert.ok((await why()).includes(says), typed);

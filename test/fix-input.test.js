@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, isRightNumber, holdsOne, countOnly, isAccepted, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
+import { readNumber, hasOtherUnit, isRightNumber, holdsOne, countOnly, isAccepted, isOnWords, reasonFor, sameText, straighten, samePrediction, otherForm, countsFrom } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -48,6 +48,105 @@ test('a number may have its unit with it, however that is written, or words that
     assert.equal(readNumber(right, { question }), 20, `${right}: ${question}`);
     if (wrong) assert.ok(Number.isNaN(readNumber(wrong, { question })), `${wrong}: ${question}`);
   }
+});
+
+test('what is counted by the second is not counted by the minute, nor a time, however either is written', () => {
+  const fires = { unit: 'action potentials per second', question: 'At most how many action potentials per second can it fire?' };
+  for (const [q, right, other] of [
+    [fires, '20|20 s^-1|20 s⁻¹|20/s|20 /s|20 per second|20 a second|20 each second|20 Hz|20 action potentials|20 action potentials per second|20 spikes a second', '20 per minute|20/min|20 ms|20 s|20 action potentials per minute|20 min^-1|20 kHz|20 mV'],
+    [{ unit: 'Hz' }, '20 per second|20/s|20 swings a second|20 s^-1', '20 per minute|20 kHz|20 s'],
+    [{ unit: 'm/s' }, '20 per second|20 m s^-1', '20 per minute|20 Hz|20 km/h'],
+    [{ question: 'How many eggs a day does she sell?' }, '20 a day|20 eggs|20 eggs a day|20 per day', '20 a week|20 eggs per hour'],
+    [{ unit: 'µM/s' }, '20 uM/s|20 µM/s|20 micromolar per second', '20 mM/s|20 millimolar per second|20 µM/min|20 micromolar per minute|20 µM'],
+    [{ unit: 'mg' }, '20 mg', '20 ug|20 mcg|20 µg'],
+    [{ unit: 'mm' }, '20 mm|20 millimetres', '20 mM'],
+  ]) {
+    for (const typed of right.split('|')) assert.equal(readNumber(typed, q), 20, `${typed} for ${JSON.stringify(q)}`);
+    for (const typed of other.split('|')) assert.ok(Number.isNaN(readNumber(typed, q)) && hasOtherUnit(typed, q), `${typed} for ${JSON.stringify(q)}`);
+  }
+  for (const typed of ['20', '20 or 21', 'about', '20x', '-20 or so mV or 3']) assert.ok(!hasOtherUnit(typed, fires), typed);
+});
+
+test('a unit is read by all its parts, in whatever order and way they are written; with one of them left out or another, it is another unit', () => {
+  for (const [unit, right, other] of [
+    ['J K⁻¹ mol⁻¹', '20 J K^-1 mol^-1|20 J mol⁻¹ K⁻¹|20 J/mol/K|20 J/(mol K)|20 J/(mol·K)|20 J per mol per K|20 J.K^-1.mol^-1', '20 kJ K^-1 mol^-1|20 cal K⁻¹ mol⁻¹|20 kJ/mol/K|20 J/K|20 mol^-1|20 per mol|20 L atm K^-1 mol^-1'],
+    ['J/(mol·K)', '20 J K⁻¹ mol⁻¹|20 J/mol/K', '20 kJ/(mol·K)|20 mol^-1'],
+    ['M⁻¹ s⁻¹', '20 M^-1 s^-1|20 /M/s|20 L mol^-1 s^-1|20 L/(mol s)|20 dm³ mol⁻¹ s⁻¹', '20 s^-1|20 per second|20 M^-2 s^-1|20 mM^-1 s^-1|20 M^-1 min^-1|20 M/s'],
+    ['W m⁻² K⁻¹', '20 W/m²/K|20 W/(m^2 K)|20 W m^-2 K^-1', '20 W/K|20 K^-1|20 W m^-2|20 W/m/K'],
+    ['µM/s', '20 uM s^-1|20 per second', '20 s^-1|20 1/s|20 s⁻¹'],
+    ['m/s', '20 m s⁻¹|20 per second', '20 s^-1|20 s⁻¹|20 m/s²'],
+    ['g/cm³', '20 g cm^-3|20 g/mL', '20 g/L|20 kg/m³|20 g/m³'],
+    ['mol/L', '20 mol dm⁻³|20 mol per litre', '20 mmol/L|20 mol'],
+    ['g protein per day', '20 g per day|20 g|20 g of protein a day|20 per day', '20 mg per day|20 g per week'],
+    ['beats per minute', '20 beats in a minute|20 min⁻¹', '20 beats in a second|20 s⁻¹'],
+    ['$ per month', '$20 per month|$20 a month|$20/month|$20|20 dollars', '$20 a year|€20 per month'],
+    ['%', '20 %|20 percent', '20 ‰|20 per mille|20 percentage points'],
+    ['ms', '20 ms|20 MS', '20 mS|20 µS'],
+    ['per second', '20 s⁻¹', '20 per second squared'],
+  ]) {
+    for (const typed of right.split('|')) assert.equal(readNumber(typed, { unit }), 20, `${typed} for ${unit}`);
+    for (const typed of other.split('|')) assert.ok(Number.isNaN(readNumber(typed, { unit })) && hasOtherUnit(typed, { unit }), `${typed} for ${unit}`);
+  }
+  // As it stands beside the box it is always taken, also one the page does not know; beside such a one, "s⁻¹" may be another.
+  for (const unit of 'mol dm⁻³ s⁻¹|kg m² s⁻²|N m² kg⁻²|µmol photons m⁻² s⁻¹|cells mL⁻¹|deaths per 1,000 people per year|mL/min/1.73 m²|mg per kg per day|mEq/L|IU/mL|rad/s|°C per minute|% per year|€/kWh|bits per symbol|$\\text{J K}^{-1}\\,\\text{mol}^{-1}$|$\\text{m s}^{-2}$'.split('|')) {
+    assert.equal(readNumber(`20 ${unit}`, { unit }), 20, unit);
+    assert.equal(readNumber(`20 ${unit.replace(/⁻/g, '^-').replace(/¹/g, '1')}`, { unit }), 20, unit);
+  }
+  for (const typed of ['20 s^-1', '20 kg⁻¹']) assert.ok(Number.isNaN(readNumber(typed, { unit: 'rem' })), typed);
+  assert.ok(hasOtherUnit(`20 ${'m s^-1 '.repeat(12)}`, { unit: 'm/s' }), 'nor does a long one stop the page');
+});
+
+test('a percentage of a year is no hundredth, however large', () => {
+  for (const unit of ['% per year', '%']) assert.ok(!isRightNumber('500 %', 500, { answer: 5, unit }) && isRightNumber('5 %', readNumber('5 %', { unit }), { answer: 5, unit }), unit);
+  assert.ok(isRightNumber('50 %', 50, { answer: 0.5 }));
+});
+
+test('a number may come with the rate the question names in its own words, but not with another, nor as a speed where a way is asked for', () => {
+  for (const [question, unit, right, other] of [
+    ['A shop sells 40 cups an hour at $3. How much does it take in an hour, in dollars?', '', '$20 an hour|$20/h|$20 per hour|20 dollars an hour|20 an hour', '$20 a day|€20|$20 per week'],
+    ['What does one week cost at $2.50 a day?', '$', '$20 a week|$20 per week|20 a week', '$20 a day|$20/day|20 per day'],
+    ['What does he get at $5 an hour in a week?', '$', '$20 a week|$20 per week', '$20 an hour|$20 per hour'],
+    ['How many litres does the tap lose per hour?', '', '20 per hour|20 an hour|20 litres per hour|20 L/h|20 L', '20 per minute|20 L/min|20 mL'],
+    ['How many hours a week does he train?', 'hours', '20 hours a week|20 per week|20 h', '20 hours a day|20 per day'],
+    ['How many minutes a day does she practise?', '', '20 minutes|20 min|20 minutes a day|20 a day', '20 hours|20 a week|20 minutes a week'],
+    ['A pump moves 5 litres a second. How many litres is that in a minute?', '', '20 litres a minute|20 per minute', '20 litres per second|20 per second|20 a second'],
+    ['How many days are there in a week?', '', '20 days in a week', '20 weeks'],
+    ['How much runs in each hour?', '', '20 mL|20 mL an hour', null],
+    ['How many metres does it fall in one second?', 'm', '20 m', '20 m/s|20 metres per second'],
+    ['What does a second kilo cost?', '$', '$20', '$20 per second'],
+  ]) {
+    for (const typed of right.split('|')) assert.equal(readNumber(typed, { question, unit }), 20, `${typed}: ${question}`);
+    for (const typed of other?.split('|') ?? []) assert.ok(Number.isNaN(readNumber(typed, { question, unit })) && hasOtherUnit(typed, { question, unit }), `${typed}: ${question}`);
+  }
+});
+
+test('what says no more than the number may stand before it; what says more, or something else, is asked again', () => {
+  const [most, least] = [{ question: 'At most how many can it fire?' }, { question: 'What is the least she needs?' }];
+  const margins = ['Work out the margin of error of the 95% interval.', 'What is the 95% margin of error?', 'Find the uncertainty of the mean.', 'What is the error margin?'].map((question) => ({ question }));
+  const other = ['How many are there?', 'What is the mean, if the margin of error is 3?', 'What is the standard error?'].map((question) => ({ question }));
+  for (const q of [most, least, ...margins, ...other]) for (const typed of ['about 5', 'around 5', 'approximately 5', 'approx. 5', 'roughly 5', 'ca. 5']) assert.equal(readNumber(typed, q), 5, typed);
+  for (const typed of ['±5', '± 5', '+/- 5', '+-5', '+/−5']) {
+    for (const q of margins) assert.equal(readNumber(typed, q), 5, `${typed}: ${q.question}`);
+    for (const q of [most, ...other]) assert.ok(Number.isNaN(readNumber(typed, q)), `${typed}: ${q.question}`);
+  }
+  assert.equal(readNumber('at most $5', { unit: '$', ...most }), 5);
+  for (const [says, q, never] of [['at most|max|max.|maximum|up to|no more than|≤|<=', most, least], ['at least|min|minimum|no fewer than|≥|>=', least, most]]) {
+    for (const how of says.split('|')) {
+      assert.equal(readNumber(`${how} 5`, q), 5, how);
+      for (const elsewhere of [never, other[0]]) assert.ok(Number.isNaN(readNumber(`${how} 5`, elsewhere)), `${how}: ${elsewhere.question}`);
+    }
+  }
+  // The words may stand in the question for something else than what it asks for.
+  for (const [question, says, never] of [
+    ['What is the smallest sample that keeps the margin of error at most 0.03, with p = 0.5 and z* = 1.96?', 'at least', 'at most|up to|max'],
+    ['What is the largest number of guests, if each needs at least 2 chairs and there are 30?', 'at most', 'at least|min|no fewer than'],
+    ['How many guests can come at the most?', 'at most', 'at least'],
+    ...['How many must she sell to lose at most $20?', 'How many can go if at most half may stay?', 'How many scored at least a B?', 'What is the lower end of the interval?', 'What is the most common value?', 'What is the greatest common divisor of 10 and 15?', 'How many boats are needed if the largest holds 9?'].map((question) => [question, '', 'at most|at least|up to|max|min']),
+  ]) {
+    if (says) assert.equal(readNumber(`${says} 5`, { question }), 5, question);
+    for (const how of never.split('|')) assert.ok(Number.isNaN(readNumber(`${how} 5`, { question })), `${how}: ${question}`);
+  }
+  for (const typed of ['not 5', 'more than 5', '< 5', 'about 5 or 6', 'about', 'at most', '4 ± 5', 'almost 5']) for (const q of [most, margins[0]]) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
 });
 
 test('a number may be typed as a fraction, but not as the sum the question sets, and in the digits of any script', () => {
@@ -245,6 +344,74 @@ test('words round an accepted answer that say anything more leave it wrong', () 
     ['Which phrase says it is cold in the text?', ['cold'], [], 'it is cold'],
     ['Which side is it?', ['left'], ['left side'], 'left side|the left side|it is the left side'],
   ]) for (const t of typed.split('|')) assert.ok(!isAccepted(t, { q, accept, wrong: wrong.map((answer) => ({ answer })) }), `${t}: ${q}`);
+});
+
+const LEAVES = { q: 'What breaks away from the carbon? Type its name or formula.', accept: ['water', 'H2O', 'H₂O', 'water molecule'], wrong: [{ answer: 'hydroxide', why: 'A strong base is bad at leaving.' }, { answer: 'OH⁻', why: 'It leaves as water.' }, { answer: 'H⁺', why: 'This one joins.' }] };
+const MYELIN = { q: 'Which kind of cell in the brain made the myelin? Give its name.', accept: ['oligodendrocytes', 'oligodendrocyte', 'oligodendroglial cells'], wrong: [{ answer: 'Schwann cells', why: 'These are not in the brain.' }, { answer: 'glial cells', why: 'True, but too wide.' }, { answer: 'astrocytes', why: 'They make no myelin.' }] };
+
+test('two answers that are each right by themselves are right together; with a wrong one, or the same one twice, they are not', () => {
+  for (const [typed, q] of [['water, H2O', LEAVES], ['H2O/water', LEAVES], ['water = H2O', LEAVES], ['water; H2O.', LEAVES], ['Water / H₂O', LEAVES], ['oligodendrocytes, oligodendroglial cells', MYELIN]]) assert.ok(isAccepted(typed, q), typed);
+  for (const typed of ['water, OH-', 'water/hydroxide', 'water = H+', 'water, water', 'H2O/H2O', 'water, bromide', '= water, not H2O', 'water / H2O2']) assert.ok(!isAccepted(typed, LEAVES), typed);
+  for (const typed of ['1, 1', '1/1', '1 = 1', '1, 1.0']) assert.ok(!isAccepted(typed, { q: 'What does it print?', accept: ['1', '1.0'] }), typed);
+  assert.ok(!isAccepted('water, H2O', { ...LEAVES, wrong: [{ answer: 'water, H2O', why: 'Give one.' }] }), 'not where the lesson names it as wrong');
+});
+
+test('the reason for a likely wrong answer is told however that is typed: on a plain keyboard, or in the singular or plural', () => {
+  for (const [typed, q, why] of [
+    ...['OH-', 'OH−', 'OH^-', 'oh-', 'HO-', 'HO⁻', 'OH⁻'].map((typed) => [typed, LEAVES, 'It leaves as water.']), ['H+', LEAVES, 'This one joins.'], ['H^+', LEAVES, 'This one joins.'], ['hydroxides', LEAVES, 'A strong base is bad at leaving.'],
+    ['glial cell', MYELIN, 'True, but too wide.'], ['Schwann cell', MYELIN, 'These are not in the brain.'], ['a Schwann cell', MYELIN, 'These are not in the brain.'], ['astrocyte', MYELIN, 'They make no myelin.'],
+    ['neurons', MYELIN, ''], ['OH', LEAVES, ''], ['H-', LEAVES, ''],
+  ]) {
+    assert.equal(reasonFor(typed, q), why, typed);
+    assert.ok(!isAccepted(typed, q), `${typed} stays wrong`);
+  }
+  assert.ok(isAccepted('HO-', { accept: ['OH⁻'] }) && !isAccepted('HO', { accept: ['OH⁻'] }));
+});
+
+test('an accepted answer may be in the singular or plural, where the question is in English and asks what something is', () => {
+  const ask = (accept, more) => ({ q: 'What is it called?', accept: [accept], ...more });
+  for (const [accept, typed] of [['oligodendroglial cells', 'oligodendroglial cell'], ['oligodendroglial cell', 'Oligodendroglial cells.'], ['sister chromatids', 'the sister chromatid'], ['difference of squares', 'differences of squares'], ['magnifying glass', 'magnifying glasses'], ['refraction', 'refractions'], ['chromatid', 'chromatids'], ['outliers', 'outlier'], ['outlier', 'outliers'], ['diseases', 'disease'], ['intermolecular forces', 'intermolecular force'], ['public goods', 'public good']]) assert.ok(isAccepted(typed, ask(accept)), typed);
+  for (const [accept, typed] of [
+    ['neuron', 'neurons'], ['nitrate ion', 'nitrate ions'], // too short to be sure of
+    ['goods train', 'good train'], ['sister chromatids', 'sisters chromatids'], ['sister chromatids', 'sister chromosome'], ['Bartolomeu Dias', 'Bartolomeu Dia'],
+    ['descriptive statistics', 'descriptive statistic'], ['meiosis analysis', 'meiosis analysi'], ['mitochondria', 'mitochondrias'], ['rare species', 'rare specie'], ['glass process', 'glass proces'],
+    ['hypotheses', 'hypothese'], ['analyses', 'analyse'], ['diagnoses', 'diagnose'], ['diabetes', 'diabete'], ['isosceles', 'isoscele'], ['quadriceps', 'quadricep'],
+    ['punitive damages', 'punitive damage'], ['armed forces', 'armed force'], ['premises', 'premise'], ['reading glasses', 'reading glass'], ['sample mean', 'sample means'], // with an s they are another thing
+  ]) assert.ok(!isAccepted(typed, ask(accept)), `${typed} for ${accept}`);
+  // Not where the form of the word is what is asked, or the lesson tells the two apart, nor in code or another language.
+  for (const more of [{ q: 'What is the plural of it?' }, { q: 'What is the word for it in Spanish?' }, { q: 'What goes in the gap: the two ___ part?' }, { q: 'Is it one chromatid or two chromatids?' }, { q: 'What does `split()` give?' }, { q: 'Wie heißt das?' }, { topic: 'Spanish at the market' }, { topic: 'Python for beginners' }, { wrong: [{ answer: 'chromatids', why: 'It is one.' }] }]) assert.ok(!isAccepted('chromatids', ask('chromatid', more)), JSON.stringify(more));
+  assert.ok(!isAccepted('align-item', ask('align-items')) && !isAccepted('list.appends', ask('list.append')));
+  // Nor where a language or code shows in the answer or the question only, the topic being a town or a task.
+  for (const [q, accept, typed] of [
+    ['What does Lea ask for when she wants two baguettes?', 'deux baguettes', 'deux baguette'], ['Which words do you use to ask for the croissants?', 'les croissants', 'les croissant'], ['What is “the books” in Catalan?', 'els llibres', 'els llibre'], ['What does he order for the four of them?', 'cuatro cervezas', 'cuatro cerveza'], ['What are “big cars” in Catalan?', 'cotxes grans', 'cotxes gran'],
+    ['Which module do you import Counter from?', 'collections', 'collection'], ['What do you import Counter from?', 'collections', 'collection'], ['Which module do you take the decorator from that writes the set-up of a class?', 'dataclasses', 'dataclass'], ['Which library do you need to fetch the page?', 'requests', 'request'], ['Which method tells whether a string is only digits?', 'isdecimal', 'isdecimals'],
+  ]) assert.ok(isAccepted(accept, { q, accept: [accept] }) && !isAccepted(typed, { q, accept: [accept] }), typed);
+});
+
+test('a lesson is on code or a language wherever in it that shows, and then its words are not taken in another form', () => {
+  const note = (text) => ({ blocks: [{ type: 'note', text }] });
+  for (const text of ['“Deux” is two in French.', 'A Spanish word for it is this one.', 'Put it so:\n```python\nx = 5\n```', 'With `import re` you have it.', 'So `counts.get(word, 0)` gives the count.', 'Here `len(x)` is 3.']) assert.ok(isOnWords(note(text)), text);
+  assert.ok(isOnWords({ blocks: [{ type: 'note', text: 'Run it.' }, { type: 'code', code: 'x = 5' }] }));
+  for (const text of ['The price is `P = 4` and the return is `r`; print the import price `Qd = 100 − 2P` in it.', 'So `y = log(x)` and `P(A | B)`.', 'The French Revolution and a German physicist.', 'It is Greek for light.', 'Glial cells hold the neurons.']) assert.ok(!isOnWords(note(text)), text);
+  const glia = { q: 'What holds the neurons?', accept: ['glial cells', 'oligodendrocytes'] };
+  assert.ok(isAccepted('glial cell', glia) && !isAccepted('glial cell', { ...glia, onWords: true }));
+  assert.ok(reasonFor('oligodendrocites', glia) && !reasonFor('oligodendrocites', { ...glia, onWords: true }));
+});
+
+test('one long word with a letter or two wrong stays wrong, and the page says that it may be the spelling', () => {
+  const slip = /one or two letters away/;
+  assert.match(reasonFor('resistence', { q: 'What is it called?', accept: ['resistance'] }), slip);
+  for (const typed of ['oligodendrocite', 'oligodentrocyte', 'oligodendrocyt', 'oligodednrocyte', 'oligodendrogliel cells']) {
+    assert.ok(!isAccepted(typed, MYELIN), typed);
+    assert.match(reasonFor(typed, MYELIN), slip, typed);
+  }
+  const ask = (accept, more) => ({ q: 'What is it called?', accept: [accept], ...more });
+  for (const [accept, typed, more] of [
+    ['hypertonic', 'hypotonic'], ['endothermic', 'exothermic'], ['inflation', 'deflation'], ['sulfate ion', 'sulfite ion'], ['nitrites', 'nitrates'], ['variables', 'variances'], ['variable', 'variance'], ['adsorption', 'absorption'], // two things, not a slip
+    ['chromatid', 'chromatin', { wrong: [{ answer: 'chromatin', why: '' }] }], ['refraction', 'reflecton', { wrong: [{ answer: 'reflection', why: '' }] }], ['chromatid', 'chromatin', { q: 'What is made of chromatin?' }],
+    ['neuron', 'nueron'], ['photosynthesis', 'photosintesys'], ['align-items', 'aling-items'],
+    ['mariposas', 'maripozas', { q: 'How do you say what flies there?' }], ['phenomena', 'phenomina', { q: 'What is the plural?' }], ['phenomena', 'phenomina', { topic: 'French words' }], ['continue', 'contniue', { q: 'Which keyword goes on with the next round?' }],
+  ]) assert.doesNotMatch(reasonFor(typed, ask(accept, more)), slip, `${typed} for ${accept}`);
 });
 
 test('a count typed as words has the thing the question counts with it: seats in seats per row, but not metres in metres per second', () => {

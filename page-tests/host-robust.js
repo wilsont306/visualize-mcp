@@ -243,7 +243,7 @@ const spillPast = (cell) =>
     let worst = 0;
     const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll') || !n.parentElement.checkVisibility()) continue;
+      if (!n.textContent.trim() || n.parentElement.closest('.table-scroll, .sr-only') || !n.parentElement.checkVisibility()) continue;
       const r = document.createRange();
       r.selectNodeContents(n);
       for (const box of r.getClientRects()) worst = Math.max(worst, box.right - edge);
@@ -401,6 +401,120 @@ test('a formula is on one line where it fits one, and else breaks at “=” fir
       return [bottom(document.createTreeWalker(li, NodeFilter.SHOW_TEXT).nextNode()), bottom(word)];
     });
     assert.equal(beside, first);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a formula stands in its line in every text of a step: a question, its answers, what is said of them, a note, a step to follow; a question with a program has room round that', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what}: H₀: μ = 5 against Hₐ: μ ≠ 5 at the level α = 0.01, and P(sick | positive) = 0.5.`;
+    const [options, why] = [[says('One'), says('Another'), says('A third')], [null, says('No'), says('Nor this')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: 'Read', text: `${says('First')}\n\n${says('Then')}`, sources: [1] },
+      { type: 'steps', id: 'do', title: 'Do', items: [{ text: says('Do it'), tip: says('Do'), mistake: says('Not so'), why: says('So') }, { text: says('Go on') }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [
+        { kind: 'choice', q: says('Which is it'), options, answer: 0, why, hint: says('Look'), because: says('It is') },
+        { kind: 'choice', q: `${says('What is x')}\n\`\`\`\nx = 1\nx += 1\n\`\`\`\n${says('And then')}`, options, answer: 0, why },
+      ] },
+      { type: 'practice', id: 'work', title: 'Work', sources: [1], problems: [{ kind: 'number', q: says('How many'), answer: 5, hint: says('Look'), solution: [says('First'), says('Then')], wrong: [{ answer: 4, why: says('No') }] }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    // The words on the open card that stand part of a line under or over the word before them.
+    const adrift = () =>
+      now(frame).locator('.cell').evaluate((cell) => {
+        const found = [];
+        const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        let last = null;
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.parentElement.closest('p, li, .opt, .btn-row') || !n.parentElement.checkVisibility()) continue;
+          for (const m of n.data.matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index);
+            r.setEnd(n, m.index + m[0].length);
+            const { left, bottom } = r.getClientRects()[0];
+            const off = last && left > last.left ? Math.abs(bottom - last.bottom) : 0;
+            if (off >= 8 && off < 17) found.push(m[0]);
+            last = { left, bottom };
+          }
+        }
+        return found;
+      });
+    const button = (name) => now(frame).getByRole('button', { name, exact: true });
+    for (const width of [760, 390]) {
+      await setWidth(tab, frame, width);
+      const inLine = async (what) => assert.deepEqual(await adrift(), [], `${what} at ${width}px`);
+      for (const id of ['read', 'do', 'pick']) {
+        await jump(frame, id);
+        await inLine(id);
+      }
+    }
+    for (const what of ['a second box in the line', 'a third']) await now(frame).locator('.q').evaluate((q, x) => q.append(' ', Object.assign(document.createElement('i'), { textContent: x, style: 'display: inline-block' })), what);
+    assert.deepEqual(await adrift(), [], 'whatever kind of box it is');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show answer').click();
+    await now(frame).getByText('Notes on the wrong answers').click();
+    assert.deepEqual(await adrift(), [], 'the reason, the hint, the answer and the notes');
+    await press(frame);
+    const gaps = await now(frame).locator('.q').evaluate((q) => [...q.children].slice(1).map((part, k) => part.getBoundingClientRect().top - q.children[k].getBoundingClientRect().bottom));
+    assert.deepEqual([await adrift(), gaps], [[], [12, 12]], 'round a program');
+    await jump(frame, 'work');
+    await now(frame).locator('.answer').fill('4');
+    await press(frame);
+    await button('Need a hint?').click();
+    await button('Show solution').click();
+    assert.deepEqual(await adrift(), [], 'a problem, its reason, hint and solution');
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a number and its unit are on one line at every width, in every text of a step; its words are as the lesson has them, and a word that a number counts goes on the next line', { timeout: 120000 }, async () => {
+  const { tab, frame, bridge, seen } = await openHost({ updateModelContext: { text: {} } });
+  try {
+    const base = results.quicksort.result.structuredContent;
+    const says = (what) => `${what} an axon rests at −70 mV and gets to −40 mV by 3 pushes or 12 pushes, a bag of 503 g is 10 % off at 20 °C, and a rate is 4.0 µM/s: 2.5 × 4.0 = 10 µM/s or more.`;
+    const UNITS = ['mV', 'g', '%', '°C', 'µM/s'];
+    const [options, why] = [[says('Here'), says('There')], [null, says('No, as')]];
+    const blocks = [
+      { type: 'note', id: 'read', title: says('Read how').slice(0, 76), text: says('At first'), sources: [1] },
+      { type: 'compare', id: 'both', title: 'Both', columns: ['Now', 'Then'], rows: [{ aspect: 'Rest', cells: [says('Now'), says('Then')] }], sources: [1] },
+      { type: 'quiz', id: 'pick', title: 'Pick', sources: [1], questions: [{ kind: 'choice', q: says('Look:'), options, answer: 0, why, hint: says('A hint:'), because: says('Because') }] },
+    ];
+    await bridge.sendToolResult({ ...results.quicksort.result, structuredContent: { ...base, lesson: { ...base.lesson, blocks } } });
+    await opened(frame);
+    await jump(frame, 'pick');
+    await now(frame).locator('.opt').nth(1).click();
+    await press(frame);
+    await now(frame).getByRole('button', { name: 'Need a hint?', exact: true }).click();
+    let apart = 0; // how often a line ends between a number and what it only counts
+    for (let width = 390; width >= 320; width -= 10) {
+      await setWidth(tab, frame, width);
+      for (const id of ['read', 'both', 'pick']) {
+        await jump(frame, id);
+        const lines = [];
+        for (const part of await now(frame).locator(':is(h2 .words, .body p, td, .opt, .comment p):visible').all()) lines.push(...(await linesOf(part)));
+        const starts = lines.filter((line, k) => k && UNITS.includes(line.split(' ')[0].replace(/[.,:]$/, '')) && /\d$/.test(lines[k - 1]));
+        assert.deepEqual(starts, [], `${id} at ${width}px: ${JSON.stringify(lines)}`);
+        apart += lines.filter((line, k) => k && line.startsWith('pushes') && /\d$/.test(lines[k - 1])).length;
+        assert.equal(await spillPast(now(frame).locator('.cell')), 0, `${id}, inside the card at ${width}px`);
+      }
+    }
+    assert.ok(apart > 0);
+    await jump(frame, 'read');
+    // What is copied is the page's own selection.
+    const copied = await now(frame).locator('.body p').evaluate((p) => {
+      getSelection().selectAllChildren(p);
+      return getSelection().toString();
+    });
+    assert.equal(copied, says('At first'));
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
