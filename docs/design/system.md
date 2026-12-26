@@ -105,10 +105,10 @@ rows. It is the only spacing outside the scale.
 
 | Token | Value | Used for |
 |---|---|---|
-| `--ds-r-sm` | 4px | inline code, bars in the run, swatches |
+| `--ds-r-sm` | 4px | inline code, bars in the run, swatches, the number of a part to name |
 | `--ds-r-md` | 8px | buttons, segments, fields, code blocks, photos, hover fills, rail rows |
 | `--ds-r-lg` | 12px | the card, and the ground of the steps' names |
-| `--ds-r-round` | 999px | answer rings, mark discs |
+| `--ds-r-round` | 999px | answer rings, the rings of stages to press, mark discs |
 | `--ds-line` | 1px | every edge: card, rows, rings, fields, buttons, segments, the foot's rule |
 | `--ds-rule` | 3px | every "this one": the margin rule, the current step, the current pseudocode line, the diff's underline, the focus ring |
 | `--ds-ring-gap` | 2px | from a control to its focus ring |
@@ -415,7 +415,8 @@ Five kinds. One state set for all of them.
   both.
 - Items to put in order are the same rows, the ring with the item's place in it. At the row's end, a tool to move it up
   and one to move it down; one that would move it nowhere does not show.
-- Parts to name are the same rows, the ring with the part's number in the drawing, then a list to pick the name from. A name
+- Parts to name are the same rows with, in the ring's place, the part's number in a square (radius 4) as it is in the
+  drawing, then a list to pick the name from. A name
   longer than its list ends in "…", with the whole name in the list's tooltip. Once checked, the name stands in the list's
   place as text, all of it; a part with none (skipped, or the answer shown) says "Not named" in `--ds-text-2`.
 - The part whose list has the keyboard is lit in the drawing, its number too, and nothing steps back: the rest is what
@@ -440,7 +441,7 @@ Five kinds. One state set for all of them.
   row too.)
 - The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
   and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
-  to name: its number stays in its ring, for the drawing, and the disc comes after the name, then "Answer: …" once the
+  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Answer: …" once the
   answer is shown, under the name where the row has no room for it. A typed answer: the disc stands in the field's end, and
   the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
@@ -895,14 +896,16 @@ stands higher in the picture than the level it has.
   answering. A dozen labels need less than a third of them. With about 20 or more on a phone the best way may not be found,
   and a line may run through a word: so many parts are better as two drawings.
 - Shapes of one size are labelled alike, all in them or all outside, where that takes no long lines.
-- A label the student is asked for is its number in a 24px ring, drawn and said alike.
+- A label the student is asked for is its number in a 24px square (`--ds-surface`, 1px `--ds-control`, radius 4), the same
+  in the drawing and on its row. Not in a ring: on this page a ring is to press.
 - Must not: shrink the words with the drawing, but for the names of boxes and arrows above, or say in its name what the
   question asks.
 
 ### Cycles, photos and flashcards
 
 - A cycle is a list of rows: number, name at 600, what happens. The one pressed has the margin rule and lights its part of
-  the drawing. After the last, one caption line with ↻ says that it starts again.
+  the drawing. A number whose press does that is in the ring of an answer to pick (24px), filled while its part is lit; with
+  no drawing, or nothing in it to light, the number is plain, as in steps. After the last, one caption line with ↻ says that it starts again.
 - A photo keeps its own shape: across the card, or on the text edge at `--ds-picture` where it is tall. What to notice is
   the figure's caption; who took it is a caption line in `--ds-text-2`, its link underlined.
 - A flashcard is the one block on a card with an edge (1px `--ds-edge`, radius 8), since it is a card. The front in

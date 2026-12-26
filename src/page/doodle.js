@@ -715,7 +715,7 @@ function shoved(names, L, size, work) {
 // shape, all from the shapes' corner, which is ML, MT into the drawing; and the drawing's size W by H. Where the names of
 // boxes with arrows fit in no other way it is by times as wide as the column: it is shown that much smaller, or it scrolls
 // (sideways). type: the text they are in (without a page, PLAIN). numbered: the shapes whose labels are numbers, each in a
-// disc. compared: how much looking it took (see MOST).
+// square. compared: how much looking it took (see MOST).
 export function fitLabels(diagram, { width, height, type = PLAIN, numbered = [] }) {
   const given = trimmed(diagram);
   const words = (given.labels ?? []).map((l, i) => {
@@ -972,7 +972,8 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
       }
       const anchor = l.number || l.side === 'in' || l.side === 'above' || l.side === 'below' ? 'middle' : l.side === 'left' ? 'end' : 'start';
       const x = ML + (anchor === 'middle' ? (x0 + x1) / 2 : anchor === 'end' ? x1 : x0);
-      if (l.number) g.append(svgEl('circle', { cx: x, cy: MT + (y0 + y1) / 2, r: (x1 - x0) / 2, class: 'badge' }));
+      // In a square: a number in a ring is one to press on this page.
+      if (l.number) g.append(svgEl('rect', { x: ML + x0, y: MT + y0, width: x1 - x0, height: y1 - y0, rx: 4, class: 'badge' }));
       const lines = hidden.includes(l.on) ? ['?'] : l.lines;
       const text = svgEl('text', { x, y: MT + y0 + (y1 - y0 - lines.length * type.line) / 2 + type.base, 'text-anchor': anchor });
       lines.forEach((line, i) => {

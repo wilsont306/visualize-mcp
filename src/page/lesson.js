@@ -1136,18 +1136,17 @@ export function start() {
   function cycleBlock(b, c) {
     const withDiagram = b.stages.find((s) => s.diagram)?.diagram;
     const fig = withDiagram ? draw(withDiagram) : null;
+    const lights = (s) => Boolean(fig && s.diagram === withDiagram && s.highlight?.length);
     let picked = -1; // the stage last pressed: what Ask is about
     c.asks = () => (picked < 0 ? null : { about: `I’m looking at stage ${picked + 1}, ${quoted(b.stages[picked].name)}.` });
     const cards = b.stages.map((s, i) => {
-      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: 'n' }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
+      const card = el('button', { type: 'button', className: 'btn-row stage-card' }, el('span', { className: `n${lights(s) ? ' key' : ''}` }, String(i + 1)), ' ', el('span', {}, el('b', { className: 'name' }, rich(s.name)), ' ', el('span', { className: 'text' }, rich(s.text))));
       card.setAttribute('aria-pressed', 'false');
       card.addEventListener('click', () => {
         picked = i;
         cards.forEach((x, k) => x.setAttribute('aria-pressed', String(k === i)));
-        if (fig && s.diagram === withDiagram) {
-          fig.highlight(s.highlight ?? []);
-          fig.svg.classList.toggle('dim', Boolean(s.highlight?.length));
-        }
+        fig?.highlight(lights(s) ? s.highlight : []);
+        fig?.svg.classList.toggle('dim', lights(s));
         tell({ block: b.id, type: 'cycle', stage: i + 1, name: s.name });
       });
       return card;

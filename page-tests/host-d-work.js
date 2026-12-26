@@ -1490,6 +1490,41 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
   });
 });
 
+test('the number of a stage whose press lights its part of the drawing is in the ring of an answer to pick, filled while it is lit; where a press lights nothing it is plain; and a number in a drawing is in a square, as on its row', { timeout: 60000 }, async () => {
+  const text = 'It goes on from there.';
+  const cycle = (id, stages) => ({ type: 'cycle', id, title: 'One after another', loop: true, stages: stages.map((more, i) => ({ name: `Part ${i + 1}`, text, ...more })), sources: [1] });
+  const quiz = { type: 'quiz', id: 'ask', title: 'Which is it?', questions: [{ kind: 'choice', q: 'Which comes first?', options: ['Asked', 'Built'], answer: 0, why: [null, 'It is the last.'] }, { kind: 'label', q: 'Put the names back.', diagram: 'way', targets: ['asked', 'built'] }], sources: [1] };
+  const blocks = [WAY, cycle('lit', [{ diagram: 'way', highlight: ['asked'] }, {}, { diagram: 'way', highlight: ['built'] }]), cycle('told', [{}, {}, {}]), quiz];
+  await lessonIn('quicksort', { place: 'full', blocks }, async ({ frame, card }) => {
+    const looks = (sel) =>
+      card.locator(sel).evaluateAll((all) =>
+        all.map((e) => {
+          const style = getComputedStyle(e);
+          const [width, height] = ['width', 'height'].map((side) => Math.round(e.getBoundingClientRect()[side]));
+          if (e.localName === 'rect') return [width === height && e.rx.baseVal.value < width / 4 ? 'square' : 'other', style.fill === getComputedStyle(e.ownerSVGElement).color];
+          const round = parseFloat(style.borderTopLeftRadius) >= width / 2 ? 'ring' : 'square';
+          return [style.borderTopWidth === '0px' ? 'plain' : width === height ? round : 'other', style.backgroundColor === style.borderTopColor];
+        }),
+      );
+    const [ring, filled, plain, square] = [['ring', false], ['ring', true], ['plain', false], ['square', false]];
+    await goTo(frame, 'lit');
+    assert.deepEqual(await looks('.stage-card .n'), [ring, plain, ring]);
+    await card.locator('.stage-card').nth(2).click();
+    assert.deepEqual(await looks('.stage-card .n'), [ring, plain, filled], 'a stage pressed');
+    await card.locator('.stage-card').nth(1).click();
+    assert.deepEqual([await looks('.stage-card .n'), await card.locator('.shape.lit, .drawing.dim').count()], [[ring, plain, ring], 0], 'one that lights nothing puts the light out');
+    await goTo(frame, 'told');
+    await card.locator('.stage-card').first().click();
+    assert.deepEqual(await looks('.stage-card .n'), [plain, plain, plain], 'with no drawing');
+    await goTo(frame, 'ask');
+    await card.locator('.opt').first().click();
+    assert.deepEqual(await looks('.opt .key'), [filled, ring], 'the answers to pick');
+    await press(frame);
+    await press(frame);
+    assert.deepEqual([await looks('.label-picks .key'), await looks('.doodle .badge')], [[square, square], [square, square]]);
+  });
+});
+
 test('a deck lays a drawing that its cards share out once, however many cards there are, and not again as one is turned', { timeout: 60000 }, async () => {
   const [drawing] = DRAWINGS.filter((d) => d.id === 'cell-three');
   const measured = {};

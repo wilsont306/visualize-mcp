@@ -623,11 +623,11 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .answers { display: grid; list-style: none; margin-inline: calc(-1 * var(--ds-s3)); padding: 0; border-top: var(--ds-line) solid var(--ds-hair); }
 .answers > * { --ring: var(--ds-mark); --row: var(--ds-body-row); position: relative; display: grid; grid-template-columns: var(--ring) minmax(0, 1fr) auto; column-gap: var(--ds-s3); align-items: start; align-content: center; min-height: var(--ds-tap-main); padding: var(--ds-s2) var(--ds-s3); border-bottom: var(--ds-line) solid var(--ds-hair); }
 :is(.order-list, .label-picks) > * { --ring: var(--ds-num); }
-.answers .key { display: grid; place-content: center; width: var(--ring); height: var(--ring); margin-block: calc((var(--row) - var(--ring)) / 2); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+:is(.answers, .stages) .key { display: grid; place-content: center; width: var(--ring); height: var(--ring); margin-block: calc((var(--row) - var(--ring)) / 2); border: var(--ds-line) solid var(--ds-control); border-radius: var(--ds-r-round); font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 /* Picked, a row's ring is filled and the row has the rule at its side; once checked, the ring is the mark and the rule
  * takes the result's colour. A typed answer has them too, its mark at the end of its box. */
 .opt:has(input:checked)::before, :is(.answers > *, .typed):is(.right, .wrong, .unsure)::before { content: ''; position: absolute; inset-block: 0; left: 0; border-left: var(--ds-rule) solid var(--of, var(--ds-text)); }
-.opt:has(input:checked) .key:not(:has(.disc)) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
+:is(.opt:has(input:checked) .key:not(:has(.disc)), .stage-card[aria-pressed="true"] .key) { border-color: var(--ds-text); background: var(--ds-text); color: var(--ds-on-mark); }
 .answers .key:has(.disc) { border: 0; background: none; }
 /* With nothing said under the answers yet, the foot's rule ends the list too: one line, not two close together. */
 .body:has(+ .band[hidden] + .foot:empty) .answers > :last-child { border-bottom-color: transparent; }
@@ -676,10 +676,11 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
  * would move it nowhere does not show, and once checked none does. */
 .order-list .moves { display: flex; margin-block: calc((var(--row) - var(--ds-tap)) / 2); margin-right: calc((var(--ds-icon-tool) - var(--ds-tap)) / 2); }
 .order-list .moves > :disabled { visibility: hidden; }
-/* A number in the drawing and the list to name it from. Once checked, the name stands in the list's place as text, all of
- * it. The number stays in its ring, for the drawing: the mark comes after the name, which makes room for it, then the
- * answer, or under it where the row has no more room. */
+/* A number in the drawing and the list to name it from. Its number is in a square, as in the drawing: a ring is to press.
+ * Once checked, the name stands in the list's place as text, all of it. The number stays as it is, for the drawing: the mark
+ * comes after the name, which makes room for it, then the answer, or under it where the row has no more room. */
 .label-picks > * { --row: var(--ds-tap-main); grid-template-columns: var(--ring) minmax(0, 1fr); padding-block: var(--ds-s1); }
+.label-picks .key { border-radius: var(--ds-r-sm); }
 .pick { display: flex; flex-wrap: wrap; column-gap: var(--ds-s2); }
 .pick > select { text-overflow: ellipsis; }
 .pick > .name { max-width: calc(100% - var(--ds-mark) - var(--ds-s2)); margin-block: calc((var(--row) - var(--ds-body-row)) / 2); }
@@ -765,6 +766,8 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
 .step-list .btn-row::before { content: counter(s); }
 :is(.step-list, .stages) .btn-row:is([aria-current="step"], [aria-pressed="true"]) { border-left-color: var(--ds-text); }
 .stage-card .name { display: block; }
+/* A stage whose press lights its part of the drawing has its number in the ring of an answer to pick, filled while it is lit. */
+.stages { --ring: var(--ds-num); --row: var(--ring); }
 .loop-note { display: flex; align-items: center; gap: calc(var(--ds-num) - var(--ds-icon) + var(--ds-s3)); }
 .step-extra { margin: var(--ds-s1) 0 var(--ds-s3) calc(var(--ds-num) + var(--ds-s3)); }
 .step-extra > * + * { margin-top: var(--ds-s1); }
@@ -1333,7 +1336,7 @@ progress { width: 100%; }
 @media (forced-colors: active) {
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
-  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
+  .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .stage-card[aria-pressed="true"] .key, .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
   .disc:not(.done, .now) { forced-color-adjust: none; background: CanvasText; color: Canvas; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] { forced-color-adjust: none; outline-color: HighlightText; background: Highlight; color: HighlightText; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] :is(span, code) { border-color: HighlightText; background: none; color: inherit; }
