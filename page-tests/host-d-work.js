@@ -1043,7 +1043,7 @@ test('without Python an answer is called sent once the chat took it and not chec
 });
 
 test('a missed code step says that it comes back at the end, once: with the first miss, and not in the review, where it is back', { timeout: 120000 }, async () => {
-  const again = 'It comes back at the end.';
+  const again = 'This exercise comes back at the end.';
   await lessonIn('python-basics', { python: 'runs', only: ['predict-copy', 'squares'] }, async ({ frame, card }) => {
     const band = () => card.locator('.band').textContent();
     const missed = (what) => until(band, (said) => said.startsWith('Not quite'), what, 40000);
@@ -1116,7 +1116,7 @@ test("on a phone a line of 33 characters shows whole and on one row, in the iPho
       // The worked solution, after two misses and beside one's own that matched.
       await goTo(frame, 'squares');
       await says(card.locator('.code-edit'), whole, 'code to change');
-      for (const last of ['Try once more. It comes back at the end.', 'The worked solution is there when you want it.']) {
+      for (const last of ['Try once more. This exercise comes back at the end.', 'The worked solution is there when you want it.']) {
         await press(frame);
         await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
       }

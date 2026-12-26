@@ -215,7 +215,7 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   const proved = await at(frame, proof);
   const on = review || proof === stages.length ? 'Continue' : stages[proof].do;
   const why = words.named(guess.because);
-  const back = review || way === 'right' ? '' : ' It comes back at the end.';
+  const back = review || way === 'right' ? '' : ' This question comes back at the end.';
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
   is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), side: '3D', told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
@@ -287,7 +287,7 @@ for (const [k, [theme, width]] of [['light', 717], ['dark', 390], ['dark', 717],
         await nameOf(frame, part.id).click();
         assert.equal((await rests(frame, true)).near, slipOf(name, part.id));
         await press(frame);
-        assert.match(await went(frame, `step-${name}`), / · 1 put right in review$/);
+        assert.match(await went(frame, `step-${name}`), / · 1 right in review$/);
       }
     });
     if (SHOTS) await saveSheet(width < 600 ? `scene-phone-${theme}` : `scene-${theme}`, [...shots.values()], width < 600 ? width : 560);
@@ -642,7 +642,7 @@ test('an answer that is left before its proof counts as it was given, says nothi
     assert.deepEqual([state.answers, state.told, state.said, state.buttons, state.side], [
       [`right: ${named(guess.options[0])} Answer`, `wrong: ${named(guess.options[1])}`],
       stages[0].then,
-      [`Not quite Why: ${named(guess.because)} It comes back at the end. Source 1`],
+      [`Not quite Why: ${named(guess.because)} This question comes back at the end. Source 1`],
       [stages[1].do],
       '3D',
     ]);
@@ -1946,7 +1946,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     // the verdict comes all the same.
     const { guess } = PICTURES.lock;
     const lock = wordsOf('lock');
-    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} It comes back at the end. Source 1`] };
+    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
     for (const [n, id, what] of [[2, 'grows', 'while it grows'], [3, 'lock', 'before the proof']]) {
       await at(frame, 0);
       await now(frame).locator('.opt').nth(1).click();

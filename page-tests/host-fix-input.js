@@ -871,7 +871,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     const result = (await said(frame)).filter((x) => /Not quite/.test(x.text));
     const { why, because } = blocks[quiz].questions[0];
     // Its lines are said as they show: each on its own, not run into the next.
-    assert.deepEqual(result.map((x) => x.text), [`Not quite. ${plainText(why[wrong])} It comes back at the end.`], 'said once');
+    assert.deepEqual(result.map((x) => x.text), [`Not quite. ${plainText(why[wrong])} This question comes back at the end.`], 'said once');
     // Right the second time: the reason, and not the line under it (why each wrong answer is wrong, folded).
     await press(frame);
     await now(frame).locator('.opt').nth(blocks[quiz].questions[0].answer).click();
@@ -1713,21 +1713,23 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
   const quiz = lesson.blocks.findIndex((b) => b.type === 'quiz');
   const long = 'Sortedinputfasterorslower'.repeat(4);
   lesson.blocks[quiz].title = long;
+  const [one] = lesson.blocks[quiz].questions;
+  lesson.blocks[quiz].questions = [one, { ...one, q: `Once more: ${one.q}` }];
   for (const width of [1280, 390]) {
     const host = await lessonIn('quicksort', width < 600 ? inChat(width) : filled(width, 800), { width, height: 800, lesson });
     const { frame } = host;
     try {
       await press(frame);
       await toStepByChips(frame, quiz + 1);
-      await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-      // The review card of the skipped question comes just before the recap.
+      for (const _ of lesson.blocks[quiz].questions) await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
+      // The review cards of the skipped questions come just before the recap.
       await frame.locator('#chips .chip, #map-list .map-row, #segs').filter({ visible: true }).last().click();
       if (await frame.locator('#segs').isVisible()) await frame.locator('#map-list .map-row').last().click();
       await until(() => state(frame), (st) => st.step === 'step-recap', 'the recap');
       await listen(frame);
       await back(frame);
       await until(() => frame.locator('.step[data-state="now"][id$="-review"]').count(), (n) => n === 1, 'the review card');
-      await until(() => said(frame), (s) => s.some((x) => new RegExp(`^Review 1 of 1, ${long} \\(question 1\\)$`).test(x.text)), 'the question named as its card opens');
+      await until(() => said(frame), (s) => s.some((x) => new RegExp(`^Review 2 of 2, ${long} \\(question 2\\)$`).test(x.text)), 'the question named as its card opens');
       const card = now(frame);
       assert.equal(await card.count(), 1);
       const fits = await card.evaluate((step) => {
@@ -1739,7 +1741,7 @@ test('wide-6, wide-11: a review card names its question in brackets, and its lin
       });
       assert.ok(fits.right <= fits.cell, `at ${width}px the line stays in the card: ${JSON.stringify(fits)}`);
       const named = await frame.locator('#chips .chip[aria-current="step"], #map-list .map-row[aria-current="step"]').first().getAttribute('aria-label');
-      assert.equal(named, 'Review, 1 to go over', 'the steps have the review as one row');
+      assert.equal(named, 'Review, 2 to go over', 'the steps have the review as one row');
       if (width === 390) await shoot(host.tab, frame, 'fix-input-review');
     } finally {
       await host.tab.close();

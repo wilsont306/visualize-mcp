@@ -186,7 +186,7 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
   assert.match(text, /^Not quite/);
   assert.match(text, /You\s*\[70, 85, 90\] \[70, 85, 90\]\s*Python\s*\[70, 85\] \[70, 85, 90\]/);
   assert.ok((await band().locator('mark').count()) > 0, 'the difference is marked');
-  assert.match(text, /It comes back at the end\.$/, 'the last thing it says is that the review asks it again');
+  assert.match(text, /This exercise comes back at the end\.$/, 'the last thing it says is that the review asks it again');
   await primary().click(); // Continue
   assert.match(await went('predict-copy'), /Python said/);
 });
@@ -197,7 +197,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. It comes back at the end\.$/s);
+  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. This exercise comes back at the end\.$/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -366,16 +366,16 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   assert.match(await band().textContent(), /^Correct/);
   await primary().click();
 
-  // The quiz question, then the recap: two put right in the review, and the prediction explained ("I had it" is the
-  // student's own word, so it is not counted as put right); each step's row in the outline says so.
+  // The quiz question, then the recap: two answered right in the review, and the prediction explained ("I had it" is the
+  // student's own word, so it is not counted as right); each step's row in the outline says so.
   assert.equal(await now().getAttribute('id'), 'step-check-0-review');
   await now().getByText('5', { exact: true }).click();
   await primary().click(); // Check
   await primary().click();
   assert.equal(await now().getAttribute('id'), 'step-recap');
-  assert.match(await now().locator('.tally').textContent(), /^1 correct 2 put right in the review 1 explained in the review 8 not tried $/);
+  assert.match(await now().locator('.tally').textContent(), /^1 correct 2 answered right in the review 1 explained in the review 8 not tried $/);
   assert.match(await went('predict-copy'), /Python said .* · 1 explained in review/);
-  assert.match(await went('squares'), /1 put right in review/);
+  assert.match(await went('squares'), /1 right in review/);
 });
 
 test('in the review and at the recap, Ask says which step a card came from, what was predicted and printed, and how the lesson went', { timeout: 60000 }, async () => {

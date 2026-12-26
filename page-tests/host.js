@@ -226,7 +226,7 @@ test('a missed question and skipped problems come back one per cell, then the re
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^Not quite/);
     assert.equal(await now(frame).locator('.opt.wrong .key .disc.wrong').count(), 1, 'a cross on the wrong pick');
-    assert.match(await now(frame).locator('.band').textContent(), /It comes back at the end\.$/);
+    assert.match(await now(frame).locator('.band').textContent(), /This question comes back at the end\.$/);
     assert.equal(await label(frame), 'Try again');
     assert.equal(await now(frame).locator('.opt.wrong').count(), 1, 'the wrong pick is marked');
     // One button beside Try again: the hint first, then Show answer.
@@ -265,9 +265,9 @@ test('a missed question and skipped problems come back one per cell, then the re
     // The recap: what happened, then an explanation in the student's own words goes to the chat.
     assert.equal(await at(frame), 'step-recap');
     const text = await now(frame).textContent();
-    // The counts: the problems, skipped in the lesson and in the review; the quiz put right when it came back; the run's
+    // The counts: the problems, skipped in the lesson and in the review; the quiz right when it came back; the run's
     // own practice, walked past. None was right first time, so nothing says "correct".
-    assert.match(text, /\D2 skipped 1 put right in the review 1 not tried /);
+    assert.match(text, /\D2 skipped 1 answered right in the review 1 not tried /);
     assert.doesNotMatch(text, /\d correct|\d not quite/);
     // Explaining it back comes first, open, and beside the recap's main button rather than in its place.
     await now(frame).locator('#explain-text').fill('Quicksort picks a pivot and splits the list around it, then sorts each side.');
