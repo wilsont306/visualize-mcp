@@ -163,15 +163,16 @@ const drawn = (page, subject) => page.waitForFunction((it) => document.documentE
 const said = (page, asks) => page.waitForFunction((words) => document.querySelector('.question').textContent === words, asks);
 const boxOf = (page, subject) => page.locator(`.hero-frame[data-of=${subject}]`);
 
-// Where the line in the box has come to rest, in hundredths of the way across.
-const rests = (line, below = 100) => line.evaluate((range, below) => new Promise((done) => {
-  let was = range.value, since = performance.now();
+// Where the line in the box has come to rest, in hundredths of the way across: it stays there for a while, and for some frames, since on a busy computer one alone can take that long.
+const STAYS = 400, FRAMES = 8;
+const rests = (line, below = 100) => line.evaluate((range, [below, stays, frames]) => new Promise((done) => {
+  let was = range.value, since = performance.now(), still = 0;
   requestAnimationFrame(function look(now) {
-    if (range.value !== was) [was, since] = [range.value, now];
-    if (was < below && now - since > 400) done(Number(was));
+    if (range.value !== was) [was, since, still] = [range.value, now, 0];
+    if (was < below && now - since > stays && still++ > frames) done(Number(was));
     else requestAnimationFrame(look);
   });
-}), below);
+}), [below, STAYS, FRAMES]);
 
 // When the way there is over, also a moment after: until then what has come up cannot be pressed.
 const there = (box, what = ':not(.near, .telling)') => box.locator(`.hero-stage${what}:not(.flies, .fresh)`).waitFor();
@@ -322,14 +323,14 @@ const firstScreen = () => {
   for (const reducedMotion of ['reduce', 'no-preference']) check(`the line comes in from the right when one comes to the page, and with another subject once more (${reducedMotion})`, { three: true, viewport: SMALL, reducedMotion }, async (page) => {
     for (const { subject } of SUBJECTS.slice(0, 2)) {
       if (subject !== SUBJECTS[0].subject) await page.locator(`.subjects [data-subject=${subject}]`).click();
-      const stood = await page.evaluate((subject) => new Promise((done) => {
-        const at = []; let since = performance.now();
+      const stood = await page.evaluate(([subject, stays, frames]) => new Promise((done) => {
+        const at = []; let since = performance.now(), still = 0;
         requestAnimationFrame(function look(now) {
           const range = document.querySelector(`[data-of=${subject}] .seam-range`), to = range && !range.hidden ? Number(range.value) : null;
-          if (to !== null && to !== at.at(-1)) { at.push(to); since = now; }
-          if (at.at(-1) < 100 && now - since > 400) done(at); else requestAnimationFrame(look);
+          if (to !== null && to !== at.at(-1)) { at.push(to); since = now; still = 0; }
+          if (at.at(-1) < 100 && now - since > stays && still++ > frames) done(at); else requestAnimationFrame(look);
         });
-      }), subject);
+      }), [subject, STAYS, FRAMES]);
       assert.ok(stood[0] === 100 && stood.length > 5 && stood.every((to, i) => !i || to < stood[i - 1]) && stood.at(-1) > 10 && stood.at(-1) < 90, `${subject}: ${stood.join(' ')}`);
     }
   });
