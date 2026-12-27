@@ -16,7 +16,7 @@ test('see', async () => {
   await show(host, { lesson: { blocks: [{ id: 'p', type: 'scene', title: ID, picture, sources: [1] }] } });
   await press(frame); await tab.waitForTimeout(700);
   const shot = async (n) => { if (SIDE) return now(frame).locator('.solid').screenshot({ path: `${OUT}-${n}.png` }); return tab.screenshot({ path: `${OUT}-${n}.png` }); };
-  if (!SIDE) await shot('q');
+  if (!SIDE) { await until(() => frame.evaluate(() => document.querySelectorAll('svg .letter').length), Boolean, 'letters').catch(() => console.warn('no letters on the page')); await tab.waitForTimeout(300); await shot('q'); }
   const free = async () => { await until(() => primary(frame).getAttribute('aria-busy'), (b) => b === null, 'free'); await tab.waitForTimeout(600); };
   await now(frame).locator('.opt').nth(picture.guess.answer ?? 0).click(); await press(frame); await free();
   for (let s = 0; s <= Math.max(...STEPS.split('').map(Number)); s++) { if (s) { await press(frame); await free(); } if (STEPS.includes(s)) await shot(s); }

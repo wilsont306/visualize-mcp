@@ -36,3 +36,7 @@ Claude-Session: https://claude.ai/code/session_01Q5p1tzoRZ9WGpsWfLgRkxo
 - Comments in the code are short and plain. No names of people, no model names.
 
 Report at the end: the commit, size zipped, what each step shows, what you simplified, which sources you opened and what you checked in them, what you are not happy with, and the paths of four pictures: wide at the step that says most, phone, one from near, one dark.
+
+Newer things (after the second four): `at` of a `small` name may be a function of the step, so the name goes along with a thing that moves. `beside` with `wide` gives a
+moving thing or a second view its name on the whole wide picture. `models/kit/solids.js` has solids with clean cut faces and tubes. Read models/plant-cell.js, models/lungs.js and
+models/roman-bath.js as good examples. `page-tests/zz-see.js` lies ready in your worktree, never commit it.
