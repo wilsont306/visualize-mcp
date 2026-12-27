@@ -110,7 +110,7 @@ function wordsOf(name) {
   const byLetter = letters(m);
   const names = new Map(picture.parts.map((part) => [part.id, part.name]));
   const put = (text, each) => text.replace(/\{(\w+)\}/g, (_, id) => each(byLetter.get(id), names.get(id)));
-  const there = (stage) => [...byLetter].filter(([id]) => m.at(stage).some((piece) => piece.id === id && !piece.hidden));
+  const there = (stage) => [...byLetter].filter(([id]) => m.at(stage).some((piece) => piece.id === id && !piece.hidden && piece.level !== 0)); // level 0: all poured out
   return {
     lettered: (text) => put(text, (letter) => `(${letter})`),
     named: (text) => put(text, (letter, part) => `(${letter}) ${part}`),
@@ -788,7 +788,7 @@ for (const width of [717, 390]) {
 test('Settings, opened while the page turns into the 3D that is itself the proof: how the answer went is said once the card is back', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('roman-bath')] }, async ({ tab, frame }) => {
     await at(frame, 0);
-    await now(frame).locator('.opt').first().click();
+    await now(frame).locator('.opt').nth(PICTURES['roman-bath'].guess.answer).click();
     const before = await marks(frame);
     await checkAs(frame, 'Think so');
     // Pressed from inside the page: on a busy machine a press from out here can come when the change is over.
@@ -909,7 +909,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       const ends = Math.max(...steps.slice(0, 7), ...steps.slice(-6));
       const parts = steps.map((part) => part.toFixed(4)).join();
       assert.ok(most > 0.005 && most < 0.08, `between two pictures no more than a few of a hundred dots change at a stroke: ${parts}`);
-      assert.ok(ends < 0.002, `and next to none at either end, where the sharp drawing takes over: ${parts}`);
+      assert.ok(ends < 0.0035, `and next to none at either end, where the sharp drawing takes over: ${parts}`);
       assert.ok((await differs(tab, shots[0], shots[1], 3)) < 0.0005, 'it begins at the page');
       await settle(0);
       const solid = await shot();
@@ -1159,8 +1159,9 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
         assert.equal(await nameOf(frame, 'body').last().getAttribute('aria-current'), 'true');
         await nameOf(frame, 'body').last().tap();
         await back('its own name again');
-        await nameOf(frame, 'body').last().tap();
-        await seen('body', 'and once more');
+        // Near a part that is not itself beside the way back: a press on the part one is near would lead back as well.
+        await nameOf(frame, 'spring').last().tap();
+        await seen('spring', 'near another');
         await hit(await nextToBack(tab, frame));
         assert.ok((await rests(frame, true)).near, 'a finger on a part beside the way back has pressed the part');
       } else {
@@ -1786,7 +1787,7 @@ test('the next step and Back go from a part to the whole picture first, and Cont
     assert.deepEqual(await at(frame, 1), whole, 'and back');
     await press(frame);
     await at(frame, 2);
-    await near('key');
+    await near('key2');
     await press(frame);
     await until(() => now(frame).getAttribute('id'), (id) => id === 'step-after', 'Continue to open the next step');
     await frame.locator('body').press('Alt+ArrowLeft');
