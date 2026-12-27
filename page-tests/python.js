@@ -394,7 +394,7 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   assert.match(await band().textContent(), /^Not quite/);
   await q.getByRole('button', { name: 'Need a hint?' }).click();
   assert.equal(await q.locator('.opt.out').count(), 1, 'one more wrong option ruled out');
-  assert.match(await band().textContent(), /^Not quite.*Hint\s*It isn't [A-D] either:/s, 'the hint comes under what was said');
+  assert.match(await band().textContent(), /^Not quite.*Hint\s*It isn't [A-D] either\./s, 'the hint comes under what was said');
   assert.equal(await q.locator('.opt.out input').isDisabled(), true);
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
@@ -414,7 +414,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   // The lesson's own reason, then its note on the line, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*The slice makes a second list, with 70 and 85 in it\..*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list, like a photocopy/s);
+  assert.match(await band().textContent(), /^Why it printed that\s*The slice makes a second list, with 70 and 85 in it\..*Line 2 backup = scores\[:\]\s*scores\[:\] is a slice of the whole list, like a photocopy/s);
   assert.equal(await label(), 'I had it');
   await primary().click();
 
