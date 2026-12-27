@@ -41,7 +41,7 @@ function posesList(frames, rich, mayAsk) {
 const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
 // The rig in its own card (c), as a figure: the drawing, with the pose's number in its corner, the pose's caption, and
-// the key to the parts it does not name; then the time in the move, the speed, and a pose back or on. The card's main button plays it,
+// the key to the parts it does not name; then the time in the move, the speed, and a pose back or on (on a phone right under the drawing). The card's main button plays it,
 // and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
 // steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps move it with
 // go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
@@ -469,9 +469,18 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   show(0);
   stop();
   stage.append(count, hint);
-  const nodes = [
-    el('figure', { className: 'figure' }, stage, captions, key),
-    el('div', { className: 'rig-scrub' }, scrub, speed, el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next)),
-  ];
-  return { nodes, drawn: true };
+  const figure = el('figure', { className: 'figure' }, stage, captions, key);
+  const row = el('div', { className: 'rig-scrub' }, scrub, speed);
+  // On a phone the drawing would be out of sight by the time one gets down to the row, so there the two are right under it.
+  const poses = el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next);
+  const roomy = matchMedia('(min-width: 600px)');
+  const putPoses = () => {
+    const on = document.activeElement;
+    if (roomy.matches) row.append(poses);
+    else stage.after(poses);
+    if (poses.contains(on)) on.focus({ preventScroll: true });
+  };
+  roomy.addEventListener('change', putPoses);
+  putPoses();
+  return { nodes: [figure, row], drawn: true };
 }

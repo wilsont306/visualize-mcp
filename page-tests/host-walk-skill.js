@@ -450,6 +450,10 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       for (const [what, [top, bottom]] of [['the model', stage], ['the caption', caption], ['Play', play]]) assert.ok(top >= 0 && bottom <= view, `${what} is in the first screen: ${top} to ${bottom} of ${view}`);
       assert.ok(stage[1] <= caption[0] && caption[1] <= play[0], `the model, its caption, then Play: ${JSON.stringify({ caption, play, stage })}`);
       assert.ok(stage[1] - stage[0] <= 222, `the model's stage is kept short in the chat: ${stage[1] - stage[0]}px tall`);
+      // On a phone a pose back or on stands right under the model, so that one sees what it changes; else in a row with the time.
+      const poses = await box(now(frame).locator('.rig-poses-acts'));
+      if (width < 600) assert.ok(stage[1] <= poses[0] && poses[1] <= caption[0], `the pose buttons are between the model and its caption: ${JSON.stringify({ stage, poses, caption })}`);
+      else assert.equal(await now(frame).locator('.rig-scrub .rig-poses-acts').count(), 1, 'the pose buttons are in the row under the caption');
       // The pose buttons say what they move: a pose, not the lesson.
       const names = (await now(frame).locator('.body button').allInnerTexts()).map((t) => t.trim());
       for (const name of ['Previous pose', 'Next pose']) assert.ok(names.includes(name), `${name}: ${names}`);

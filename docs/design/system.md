@@ -959,8 +959,8 @@ stands higher in the picture than the level it has.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
 - The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
   corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
-  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. A speed beside its slider has
-  no label.
+  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. Under 600px the two poses are
+  right under the drawing, over the caption, so that one sees what they change. A speed beside its slider has no label.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
   a dark look it has a rim in the same line.

@@ -961,6 +961,30 @@ const lessons = () => {
     if (!seen) t.diagnostic('none of the lessons has such a step');
   });
 
+  check('in the low window of a phone a 3D model is in sight with the buttons that show its next pose', { path: LESSONS.biology.page, three: true, viewport: SMALL, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, async (page, t) => {
+    let seen = 0;
+    for (const { page: path, title } of Object.values(LESSONS)) {
+      const blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
+      if (!blocks.some(({ type }) => type === 'rig')) continue;
+      await afresh(page, `${path}#go`);
+      for (const [i, block] of blocks.entries()) {
+        const step = page.locator('.step[data-state=now]');
+        await step.locator('h2', { hasText: block.title }).waitFor();
+        if (block.type === 'rig') {
+          await page.evaluate(stands, 3);
+          await step.getByRole('button', { name: 'Next pose' }).tap();
+          await step.getByText(`Pose 2 of ${block.keyframes.length}`).waitFor();
+          const [head, model, buttons, foot] = await page.evaluate(() => ['#head', '.step[data-state=now] .rig-stage', '.step[data-state=now] .rig-poses-acts', '.step[data-state=now] .cell > .acts'].map((one) => { const { top, bottom } = document.querySelector(one).getBoundingClientRect(); return { top, bottom }; }));
+          assert.ok(head.bottom <= model.top && model.bottom <= buttons.top && buttons.bottom <= foot.top, `step ${i + 1} of “${title}”: ${JSON.stringify({ head, model, buttons, foot })}`);
+          seen++;
+        }
+        await step.locator('h2').focus(); // a key pressed on a button is that button's
+        await page.keyboard.press('Alt+ArrowRight');
+      }
+    }
+    if (!seen) t.diagnostic('none of the lessons has a 3D model');
+  });
+
   check('in its frame nothing of a lesson sticks to an edge, and the names of its steps and its settings come out whole, in sight', { reducedMotion: 'reduce' }, async (page) => {
     for (const [width, height] of [[1866, 860], [1280, 800], [1024, 768], [820, 1180], [1366, 560]]) for (const [subject, { title, steps }] of Object.entries(LESSONS)) {
       const where = `“${title}”, ${width}x${height}`, lesson = running(page), under = 61;
