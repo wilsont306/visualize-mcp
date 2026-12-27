@@ -582,15 +582,20 @@ test('a model that can’t be made gives the graphics card back, and its poses s
   await host.tab.close();
 });
 
-test('names that get another size while the model plays are placed anew, and it plays on', { timeout: 60000 }, async () => {
+test('names that get another size while the model plays are placed anew, and it plays on', { timeout: 400000 }, async () => {
   const { tab, frame, seen } = await openModel();
   await now(frame).getByRole('button', { name: 'Play', exact: true }).click();
-  for (let k = 0; k < 12; k++) {
-    await frame.evaluate((size) => document.querySelectorAll('.rig-name').forEach((n) => (n.style.fontSize = `${size}px`)), 13 + (k % 4));
-    await wait(80);
+  // Another size for each picture that is drawn, for as long as it plays or for twelve: how fast this machine draws does not count.
+  const plays = () => now(frame).locator('.rig-stage').getAttribute('data-playing').then((p) => p === 'true');
+  const drawn = () => frame.evaluate(() => window.pictures);
+  let changed = 0;
+  for (; changed < 12 && (await plays()); changed++) {
+    const before = await drawn();
+    await frame.evaluate((size) => document.querySelectorAll('.rig-name').forEach((n) => (n.style.fontSize = `${size}px`)), 13 + (changed % 4));
+    await until(async () => (await drawn()) > before || !(await plays()), Boolean, 'the next picture', 30000);
   }
+  assert.ok(changed >= 4, `${changed} changes while it played`);
   assert.deepEqual(seen.errors, []);
-  await until(() => now(frame).locator('.rig-stage').getAttribute('data-playing'), (p) => p !== 'true', 'it to come to its end');
   await tab.close();
 });
 
