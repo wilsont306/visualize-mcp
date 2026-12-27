@@ -53,7 +53,7 @@ test('every ready-made picture passes the check, has the name of its file, words
     assert.deepEqual(cleanLesson(lessonWith(picture)), lessonWith(picture), `${name}: nothing in its texts that a reader can’t see`);
     assert.ok(FORMAT.includes(`\`${name}\``), `docs/lesson-format.md lists ${name}`);
   }
-  for (const name of ['heart', 'eye', 'volcano', 'battery', 'ear', 'animal-cell', 'lungs', 'tooth', 'skin', 'leaf', 'earth-layers', 'earthquake-fault', 'car-engine']) assert.ok(PICTURES[name].checked.sources.length >= 2, `${name} says what it was checked against`);
+  for (const name of NAMES) assert.ok(PICTURES[name].checked?.sources.length >= 2, `${name} says what it was checked against`);
 });
 
 test('every ready-made picture is drawn at three widths and at every step, on the page and in 3D, with its names clear of each other', () => {

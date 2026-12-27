@@ -1,8 +1,9 @@
 {
   "v": 1,
   "id": "cone",
+  "checked": {"on": "2026-12-27", "sources": [{"title": "OpenStax, Prealgebra 2e: 9.6 Solve Geometry Applications: Volume and Surface Area", "url": "https://openstax.org/books/prealgebra-2e/pages/9-6-solve-geometry-applications-volume-and-surface-area"}, {"title": "OpenStax, Calculus Volume 1: 6.2 Determining Volumes by Slicing (why it is a third)", "url": "https://openstax.org/books/calculus-volume-1/pages/6-2-determining-volumes-by-slicing"}]},
   "caption": "A cone and a can, as wide and as high as each other, cut down the middle.",
-  "guess": {"q": "How often can you pour {cone}, full of water, into {can} before it is full?", "options": ["2 times", "3 times", "4 times"], "answer": 1, "because": "On paper the triangle is half of the can. But both are round, and a cone gets narrower on all sides. So it holds a third.", "after": 2},
+  "guess": {"q": "How many times must you pour {cone}, full of water, into {can} to fill it to the top?", "options": ["2 times", "3 times", "4 times"], "answer": 1, "because": "On paper the triangle is half of the can. But the cone gets narrower from front to back too, not just from side to side. That brings it down from half to a third.", "after": 2},
   "parts": [
     {"id": "cone", "name": "Cone", "about": "Halfway down it is half as wide, so a slice there is only a quarter as large.", "shape": "path", "points": [[-9, 10], [-5, 0], [-1, 10]], "round": "standing", "tone": "straw"},
     {"id": "in", "empty": true, "in": "cone", "shape": "path", "points": [[-8.6, 10], [-5, 1], [-1.4, 10]]},
@@ -12,7 +13,7 @@
     {"id": "poured", "small": "Water in the can", "about": "What you have poured from the cone so far.", "in": "room", "shape": "fill", "level": 0, "tone": "blue"}
   ],
   "stages": [
-    {"do": "Pour once", "then": "A third of the can is full", "say": "Fill the cone again.", "change": {"poured": {"level": 0.333}}},
+    {"do": "Pour once", "then": "A third of the can is full", "say": "The cone has been filled again.", "change": {"poured": {"level": 0.333}}},
     {"do": "Pour twice more", "then": "The can is full", "change": {"poured": {"level": 1}}}
   ]
 }

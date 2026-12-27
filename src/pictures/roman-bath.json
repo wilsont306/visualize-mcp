@@ -1,8 +1,9 @@
 {
   "v": 1,
   "id": "roman-bath",
+  "checked": {"on": "2026-12-27", "sources": [{"title": "Vitruvius, The Ten Books on Architecture, translated by M. H. Morgan: Book V, chapter 10, Baths", "url": "https://www.gutenberg.org/files/20239/20239-h/20239-h.htm"}, {"title": "NOVA, Secrets of Lost Empires: Roman Bath (how the chimneys draw the smoke)", "url": "https://www.pbs.org/wgbh/nova/transcripts/27rbroman.html"}, {"title": "NOVA, Roman Bath: the caldarium (the fire, and the tank for the water)", "url": "https://www.pbs.org/wgbh/nova/lostempires/roman/caldarium.html"}, {"title": "English Heritage, Baths and Bathing in Roman Britain", "url": "https://www.english-heritage.org.uk/learn/story-of-england/romans/roman-bathing/"}, {"title": "The Roman Baths, Bath: How the people of Aquae Sulis kept warm", "url": "https://www.romanbaths.co.uk/how-people-aquae-sulis-kept-warm"}, {"title": "Avalon Archaeology: Hypocaust Heating System (how slowly it warms)", "url": "https://swheritage.org.uk/avalon-archaeology/wp-content/uploads/sites/7/2023/05/7.-Hypocaust-Heating-System.pdf"}, {"title": "Wikipedia: Hypocaust (what the floor is made of)", "url": "https://en.wikipedia.org/wiki/Hypocaust"}, {"title": "An Experiment Measuring Water Consumption in Roman Hydrophobic Mortar, Cambridge University Press, 2024 (what lined the tubs)", "url": "https://www.cambridge.org/core/product/76A26D872FE7B429E7AAA5BC2A8EB3C0/core-reader"}]},
   "caption": "A Roman bath, cut from the furnace to the wall.",
-  "simplified": "A real bath was much wider, on many more stacks. A boiler over the fire heated its water.",
+  "simplified": "A real bath had warm and cold rooms too. This is the hot one, and it stood on many more stacks. A boiler over the fire heated its water.",
   "guess": {"q": "On this page {stacks} look like a fence. What is between them in a real bath?", "options": ["Free room on all sides", "Walls that go to the back", "Water"], "answer": 0, "because": "They are stacks of tiles that stand free, so hot air reaches the whole floor from below.", "after": 0},
   "parts": [
     {"id": "earth", "shape": "box", "at": [0, -0.4], "size": [11, 0.8], "deep": 5, "tone": "straw"},
@@ -22,7 +23,7 @@
     {"id": "up", "hide": true, "shape": "arrow", "points": [[3.85, 0.6], [3.85, 3.9]]}
   ],
   "stages": [
-    {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "The smoke has no other way out, so it passes every stack before it can leave.", "show": ["flames", "core", "air", "up"]},
-    {"do": "Keep it burning for a day", "then": "The floor is hot now and keeps the water warm", "say": "Thick stone warms slowly. It also stays warm for hours after the fire is out.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
+    {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "Hot smoke goes up in the wall like in a chimney. That pulls more hot smoke in behind it, under the whole floor.", "show": ["flames", "core", "air", "up"]},
+    {"do": "Keep it burning for a day", "then": "The floor is hot now and keeps the water warm", "say": "The floor is thick tile and concrete, and that warms slowly. So the fire was kept burning.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
   ]
 }

@@ -1,9 +1,10 @@
 {
   "v": 1,
   "id": "geyser",
+  "checked": {"on": "2026-12-27", "sources": [{"title": "OpenStax, Chemistry 2e: chapter 16, Introduction (how a geyser erupts)", "url": "https://openstax.org/books/chemistry-2e/pages/16-introduction"}, {"title": "Wikipedia: Geyser", "url": "https://en.wikipedia.org/wiki/Geyser"}, {"title": "Wikipedia: Old Faithful (how deep its tube is, and how hot the water in it)", "url": "https://en.wikipedia.org/wiki/Old_Faithful"}, {"title": "Exploratorium, Science Snacks: Geyser (how much room steam takes)", "url": "https://www.exploratorium.edu/snacks/geyser"}]},
   "caption": "A geyser, cut through the ground.",
   "simplified": "Real tubes are crooked and can be more than 20 m deep.",
-  "guess": {"q": "Bubbles push a little water out of {tube}. What does {low}, hotter than 100 °C, do then?", "options": ["It cools down slowly", "Part of it bursts into steam", "All of it stays liquid"], "answer": 1, "because": "Only the weight of the water above kept it liquid. With less weight on it, it is too hot for that. Part of it bursts into steam, and the steam throws the rest out.", "after": 2},
+  "guess": {"q": "Bubbles push a little water out of {tube}. What does {low}, hotter than 100 °C, do then?", "options": ["It cools down slowly", "Part of it bursts into steam", "All of it stays liquid"], "answer": 1, "because": "Only the weight of the water above kept it liquid. With less weight on it, it is too hot for that. Part of it bursts into steam, and the steam throws most of the water out.", "after": 2},
   "parts": [
     {"id": "rock", "name": "Rock", "about": "Rain and melted snow sink down through its cracks.", "shape": "box", "at": [0, -7], "size": [20, 14], "tone": "grey"},
     {"id": "heat", "name": "Hot rock", "about": "Magma far below heats it, and it heats the water.", "in": "rock", "shape": "box", "at": [0, -12.5], "size": [20, 3], "tone": "red"},
@@ -16,6 +17,7 @@
   ],
   "stages": [
     {"do": "Let the first bubbles rise", "then": "They push some water out at the top", "say": "Now less water presses on the hot water below.", "change": {"high": {"level": 0.6}}},
-    {"do": "Wait one second", "then": "Steam bursts out and throws the water up", "show": ["jet", "rise"], "hide": "high", "change": {"low": {"level": 0.35}}}
+    {"do": "Wait a moment", "then": "Steam bursts out and throws the water up", "show": ["jet", "rise"], "hide": "high", "change": {"low": {"level": 0.35}}},
+    {"do": "Wait until it is over", "then": "New water seeps in through cracks in the rock", "say": "It heats up, and it all starts again.", "show": "high", "hide": ["jet", "rise"], "change": {"low": {"level": 1}, "high": {"level": 1}}}
   ]
 }

@@ -1,8 +1,9 @@
 {
   "v": 1,
   "id": "speaker",
-  "caption": "A loudspeaker, cut down the middle and seen from the side.",
-  "simplified": "The frame and the soft rings that hold the paper cone are left out.",
+  "checked": {"on": "2026-12-27", "sources": [{"title": "Kuphaldt, Lessons in Electric Circuits, Volume III: chapter 4, Input and Output Coupling (how a speaker works)", "url": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/input-and-output-coupling/"}, {"title": "OpenStax, University Physics Volume 1: 17.1 Sound Waves", "url": "https://openstax.org/books/university-physics-volume-1/pages/17-1-sound-waves"}, {"title": "OpenStax, Physics: 20.1 Magnetic Fields, Field Lines, and Force", "url": "https://openstax.org/books/physics/pages/20-1-magnetic-fields-field-lines-and-force"}, {"title": "M. Zollner, Physics of the Electric Guitar: chapter 11, Loudspeakers", "url": "https://www.gitec-forum-eng.de/wp-content/uploads/2019/03/poteg-11-loudspeakers.pdf"}]},
+  "caption": "A loudspeaker, cut open and seen from the side.",
+  "simplified": "The frame, the soft rings that hold the cone, the wires to the coil and the magnet’s iron plates are left out. The gap is drawn far too wide.",
   "guess": {"q": "On this page {coil} is two small bars, one above and one below. What is it really?", "options": ["Two springs", "Two small magnets", "One ring of wire"], "answer": 2, "because": "The cut goes through the ring twice. On paper only the two places it was cut are left.", "after": 0},
   "parts": [
     {"id": "magnet", "name": "Magnet", "about": "It stays where it is. Its field fills the gap round the coil.", "shape": "box", "at": [-3, 0], "size": [4, 8], "round": "lying", "tone": "red"},
@@ -14,6 +15,6 @@
   ],
   "stages": [
     {"do": "Send current one way", "then": "The coil and the cone jump out", "say": "Current turns the coil into a magnet, and the big magnet pushes it away.", "change": {"coil": {"at": [-0.6, 0]}}},
-    {"do": "Turn the current round", "then": "Both are pulled back in", "say": "Now the coil pulls the other way. Hundreds of times a second, and you hear a tone.", "change": {"coil": {"at": [-1.5, 0]}}}
+    {"do": "Turn the current round", "then": "Both are pulled back in", "say": "The coil is now a magnet the other way round, so the big magnet pulls it in. In and out hundreds of times a second makes a tone.", "change": {"coil": {"at": [-1.5, 0]}}}
   ]
 }
