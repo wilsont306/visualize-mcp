@@ -21,10 +21,11 @@ const POLE = 4.3; // the hollow of the magnets: the coil sweeps 4.1
 const RING = { r0: 0.74, r: 1.4, back: 2.35, front: 3.55 };
 const GAP = 0.24, TIP = 0.15; // half the gap in the ring, and half of what a brush touches it with: so narrow that it never touches both halves
 const BRUSH = { z: 2.95, end: 1.82, stop: 2.1 };
+const FIELD = [[3.3, 0.4], [1.1, 2.1], [-0.7, 2.1], [-2.4, 2.1]], FAR = -2.15; // the field's lines: how high, and where the head is
 const CELL = { z: 6.65, half: 1.92, high: 1.5, deep: 1.2, pole: 1.3 };
 
 // ---- how it goes: everything that shows follows from the angle, the battery and the gaps
-const KEYS = [[0, 0], [1, 45], [2, 90], [2.28, 99], [3, 151], [4, 193], [4.3, 198], [4.6, 196], [5, 141.8], [5.42, 134], [5.8, 130]];
+const KEYS = [[0, 0], [1, 45], [2, 90], [2.28, 99], [3, 151], [4, 193], [4.3, 198], [4.6, 196], [5, 146], [5.42, 136], [5.8, 130]];
 /** How far the coil has turned since the start, in degrees, clockwise as we see it. */
 export function angle(t) {
   // Within a step it goes evenly: the page itself lets each step begin and end softly.
@@ -74,7 +75,7 @@ export function make() {
   const green = paint(C.green, { rough: 0.5, coat: 0.35 }), violet = paint(C.violet, { rough: 0.5, coat: 0.35 }), copper = paint('#d98a54', { metal: 0.3, rough: 0.36, coat: 0.2 }), wire = paint('#cf7f49', { metal: 0.2, rough: 0.4, coat: 0.3 });
   const cream = paint(C.cream, { rough: 0.6, coat: 0.2 }), steel = paint('#bcc5d2', { metal: 0.45, rough: 0.34, coat: 0 }), iron = paint('#8f99a9', { metal: 0.3, rough: 0.5, coat: 0 }), brass = paint('#dcb05e', { metal: 0.45, rough: 0.35, coat: 0 }), coal = paint('#4a5264', { rough: 0.8, coat: 0 }), grey = paint('#98a2b3', { rough: 0.55, coat: 0.3 });
 
-  const now = paint('#35478a', { rough: 0.45, coat: 0.3 }); // the current, as dark as on the page of the book
+  const now = new THREE.MeshPhysicalMaterial({ color: '#4964ea', roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.4, envMapIntensity: 0.55, emissive: '#4964ea', emissiveIntensity: 0.3 }); // the current: to be read on white and on black
 
   // ---- the board, and the feet of the magnets
   const grain = (x, y, z) => mixed('#ead7b4', '#d3b684', 0.5 + 0.5 * sin(8 * z + 1.2 * sin(0.7 * x)));
@@ -92,7 +93,11 @@ export function make() {
     const S = [ribbon([...range(15, (i) => { const a = (28 + (i / 14) * 242) * TURN; return [0.37 * cos(a), 0.31 + 0.29 * sin(a)]; }), ...range(15, (i) => { const a = (90 - (i / 14) * 242) * TURN; return [0.37 * cos(a), -0.29 + 0.31 * sin(a)]; })], 0.27)];
     const letter = flatSign(s < 0 ? N : S, WHITE, 0.04); letter.scale.setScalar(1.05); letter.position.set(s * 4.6, 3.45, 1.395); put(s < 0 ? 'north' : 'south', letter);
   }
-  const sky = paint('#7cc0ea', { rough: 0.5, coat: 0.3 }), across = quiet(arrow(V(-2.72, 4.5, -0.5), V(2.72, 4.5, -0.5), sky, { r: 0.13, head: 0.34, long: 0.75 })); put('field', across);
+  // the field: thin lines from pole to pole, spread over the whole space, behind the sides of the coil. Their heights are such that no push ends at one
+  const sky = paint('#a5d6f3', { rough: 0.5, coat: 0.2 });
+  for (const [y, tip] of FIELD) {
+    const end = bow(y) + 0.03, P = [[1e-4, -end], [0.055, -end], [0.055, tip - 0.5], [0.18, tip - 0.5], [0.055, tip], [0.055, end], [1e-4, end]].map(([a, b]) => new THREE.Vector2(a, b)), g = new THREE.LatheGeometry(P, 20); g.rotateZ(-PI / 2); g.translate(0, y, FAR); put('field', quiet(solid(g, sky, { crease: 0.5, line: THIN })));
+  }
 
   // ---- the shaft in its two bearings
   for (const [a, b] of [[-4.8, 3.6], [3.5, 5.4]]) { const shaft = rod(0.27, b - a, steel); shaft.rotation.x = PI / 2; shaft.position.z = (a + b) / 2; spin('shaft', shaft); }
@@ -171,15 +176,16 @@ export function make() {
   }
   // the cables: the end on the battery can be lifted off
   const LIFT = 0.75, cables = [-1, 1].map((s) => {
-    const id = s < 0 ? 'wire1' : 'wire2', on = V(s * CELL.pole, lid + 0.42, CELL.z), way = (up) => new THREE.CatmullRomCurve3([on.clone().add(V(0, up, 0)), on.clone().add(V(0, 0.42 + up, -0.12)), V(s * 1.38, -1.7 + 0.4 * up, 4.7), V(s * 1.47, -0.95, 3.75), V(s * 1.5, -0.36, 3.4)], false, 'centripetal');
+    const id = s < 0 ? 'wire1' : 'wire2', on = V(s * CELL.pole, lid + 0.42, CELL.z), way = (up) => new THREE.CatmullRomCurve3([on.clone().add(V(0, up, 0)), on.clone().add(V(0, 0.45 + up, -0.08)), V(s * 1.36, -1.2 + 0.45 * up, 6.05), V(s * 1.44, -0.55 + 0.1 * up, 4.9), V(s * 1.5, -0.36, 3.4)], false, 'centripetal');
     const tube = (up) => new THREE.TubeGeometry(way(up), 60, 0.125, 12, false), m = solid(tube(0), grey, { crease: 3, line: THIN }), far = tube(LIFT).toNonIndexed().attributes.position.array, base = Float32Array.from(m.geometry.attributes.position.array);
     const boot = rod(0.23, 0.42, paint('#5b6577', { rough: 0.5, coat: 0.3 }), { line: THIN }, 0.06), lug = rod(0.17, 0.16, steel, { line: THIN }, 0.03); lug.rotation.x = PI / 2; lug.position.set(s * 1.5, -0.335, 3.42);
-    put(id, m, boot, lug); return (up) => { const p = m.geometry.attributes.position.array, k = up / LIFT; for (let i = 0; i < p.length; i++) p[i] = base[i] + (far[i] - base[i]) * k; boot.position.copy(on).add(V(0, up - 0.02, 0)); };
+    put(id, m, boot, lug); const set = (up) => { const p = m.geometry.attributes.position.array, k = up / LIFT; for (let i = 0; i < p.length; i++) p[i] = base[i] + (far[i] - base[i]) * k; boot.position.copy(on).add(V(0, up - 0.02, 0)); }; return { set, way: way(0) };
   });
 
   // ---- arrows: the current in the cables, on the coil and round the ring, and the push
   const push = paint('#d4307f', { rough: 0.45, coat: 0.3 }), small = { r: 0.075, head: 0.21, long: 0.42, line: THIN };
-  const runs = [-1, 1].map((s) => [1, -1].map((up) => { const a = V(s * 0.66, -2.95, 5.6), b = V(s * 0.7, -1.85, 3.9), m = quiet(up > 0 ? arrow(a, b, now, { r: 0.13, head: 0.33, long: 0.7 }) : arrow(b, a, now, { r: 0.13, head: 0.33, long: 0.7 })); put(s < 0 ? 'flow1' : 'flow2', m); return { m, s, up }; })).flat();
+  // in each cable a piece of it is the arrow
+  const runs = [-1, 1].map((s, k) => [1, -1].map((up) => { const P = range(9, (i) => cables[k].way.getPoint(0.14 + 0.43 * (i / 8))); if (up < 0) P.reverse(); const m = quiet(bent(P, now, { r: 0.18, head: 0.33, long: 0.62 })); put(s < 0 ? 'flow1' : 'flow2', m); return { m, s, up }; })).flat();
   // on the coil, two sets: 1 where the current in side 1 runs toward us, -1 where it runs away
   const loop = [1, -1].map((d) => {
     const g = new THREE.Group(), add = (a, b) => own(g, 'flow2', quiet(d > 0 ? arrow(a, b, now, small) : arrow(b, a, now, small))); turns.add(g);
@@ -187,7 +193,7 @@ export function make() {
     for (const [c, way] of [[leads[0], -1], [leads[1], 1]]) { const [a, b] = way > 0 ? [0.42, 0.72] : [0.72, 0.42], p = c.getPoint(a), q = c.getPoint(b), e = V(0, 0, 0.2); add(p.add(e), q.add(e)); }
     g.userData.dir = d; return g;
   });
-  const pushes = names12.flatMap((side, k) => [1, -1].map((up) => { const m = quiet(arrow(V(0, up * (SIDE.r + 0.08), SIDE.front + 0.12), V(0, up * (SIDE.r + 1.62), SIDE.front + 0.12), push, { r: 0.21, head: 0.5, long: 0.78 })); m.userData.push = { side, up }; put(k ? 'push2' : 'push1', m); return { m, k, up }; }));
+  const pushes = names12.flatMap((side, k) => [1, -1].map((up) => { const m = quiet(arrow(V(0, up * (SIDE.r + 0.08), SIDE.front + 0.12), V(0, up * (SIDE.r + 1.42), SIDE.front + 0.12), push, { r: 0.21, head: 0.5, long: 0.72 })); m.userData.push = { side, up }; put(k ? 'push2' : 'push1', m); return { m, k, up }; }));
   const z = zf + 0.24, short = [1, -1].map((up) => { const m = quiet(bent(range(13, (i) => { const a = (166 - (152 * i) / 12) * TURN; return V(1.07 * cos(a), up * 1.07 * sin(a), z); }), now, { r: 0.085, head: 0.23, long: 0.42 })); put('flow2', m); return m; });
 
   const spot = (t, k, out = 0, up = 0, dz = 0) => { const a = angle(t) * TURN, s = k ? 1 : -1; return V(s * (SIDE.far + out) * cos(a), -s * (SIDE.far + out) * sin(a) + up, SIDE.front + dz); };
@@ -205,25 +211,25 @@ export function make() {
       for (const g of loop) g.visible = g.userData.dir === dir1;
       for (const { m, s, up } of runs) m.visible = cable && (s === plus) === up > 0; // out of plus, up to the brush there
       for (const m of short) m.visible = whole;
-      cell.rotation.y = turnedBy(t); for (const set of cables) set(lifted(t));
+      cell.rotation.y = turnedBy(t); for (const { set } of cables) set(lifted(t));
       for (const m of plugs) { m.visible = t > 5.02; m.position.z = slid(t); }
     },
     small: {
       north: { at: V(-5.55, 2.0, 1.4), room: 0.6, beside: [-105, -25], wide: true },
-      side2: { at: (t) => spot(t, 1).add(V(0.62 * cos(angle(t) * TURN), -0.42, 0.02)), room: 0.4, beside: (t) => pair([[0, 200, -60], [1, 220, 30], [2, 100, 60], [3, -230, 60], [4, -240, -30], [5, -230, 60], [6, -235, 8]], t), wide: true },
-      push1: { at: (t) => spot(t, 0, 0, (angle(t) < 90 || t > 4.3 ? 1 : -1) * 1.35, 0.3), room: 0.4, beside: (t) => pair([[0, 90, -50], [1, 100, 40], [2, 100, 40], [2.3, 120, 60], [3, 140, 60], [4, 130, 50], [5, -110, 30]], t), wide: [[0.4, 1.6], [2.4, 3.4], [4.7, 5.3]] },
+      side2: { at: (t) => spot(t, 1).add(V(0.62 * cos(angle(t) * TURN), -0.42, 0.02)), room: 0.4, beside: (t) => pair([[0, 200, -60], [1, 215, 8], [2, 100, 60], [3, -230, 60], [4, -240, -30], [5, -230, 60], [6, -235, 8]], t), wide: true },
+      push1: { at: (t) => spot(t, 0, 0, (angle(t) < 90 || t > 4.3 ? 1 : -1) * 1.35, 0.3), room: 0.4, beside: (t) => pair([[0, 90, -50], [1, 100, 40], [2, 100, 40], [2.3, 120, 60], [3, 140, 60], [4, 140, -5], [5, -108, 6]], t), wide: [[0.4, 1.6], [2.4, 3.4], [4.7, 5.3]] },
       shaft: { at: V(0, 0, 5.4), room: 0.3 },
     },
     names(t) {
-      const w = at([[0, 217], [1, 205], [2, 62], [3, 48], [4, 50], [5, 48], [6, 62]], t) * TURN, c = cos(angle(t) * TURN);
-      const a1 = pair([[0, -240, -40], [1, -240, 30], [2, -95, 30], [3, 190, 30], [4, 200, -50], [5, 190, 30], [6, 200, 30]], t), a2 = pair([[0, -110, 95], [1, -110, 105], [2, 190, 60], [3, -60, -125], [4, 40, -115], [5, 190, 60], [6, 190, 60]], t);
+      const w = (90 - angle(t) + (t > 3.5 && t < 4.5 ? 180 : 0)) * TURN, c = cos(angle(t) * TURN); // w: a gap of the ring, for there both halves are seen
+      const a1 = pair([[0, -240, -40], [1, -240, 30], [2, -95, 30], [3, 190, 30], [4, 200, -50], [5, 190, 30], [6, 200, 30]], t), a2 = pair([[0, 130, -66], [1, 130, -60], [2, 190, 30], [3, 185, 40], [3.5, 185, 40], [3.55, 20, -90], [4.45, 20, -90], [4.5, 185, 30], [6, 185, 30]], t);
       return [
         { id: 'side1', at: spot(t, 0).add(V(-0.62 * c, 0.42, 0.02)), dx: a1[0], dy: a1[1], near: 12 },
-        { id: 'half1', at: V(1.07 * cos(w), 1.07 * sin(w), zf + 0.13), dx: a2[0], dy: a2[1], near: 10 },
+        { id: 'half1', at: V(1.05 * cos(w), 1.05 * sin(w), zf + 0.13), dx: a2[0], dy: a2[1], near: 10 },
         { id: 'battery', at: V(-1.75, cy + 0.3, CELL.z + CELL.deep / 2), dx: -170, dy: -25, near: 13 },
         { id: 'brush1', at: V(-1.55, 0.1, BRUSH.z + 0.41), dx: -200, dy: 60, near: 9 },
-        { id: 'field', at: V(1.0, 4.5, -0.37), dx: 230, dy: -20, near: 15 },
-        { id: 'flow2', at: V(0.64, -2.3, 4.85), dx: 200, dy: 40, near: 13 },
+        { id: 'field', at: V(at([[0, 0.9], [1, 0.9], [2, 1.7], [3, 0.9], [5, 0.9], [6, 0.8]], t), 3.3, FAR + 0.06), dx: 0, dy: -66, near: 15 },
+        { id: 'flow2', at: cables[1].way.getPoint(0.34).add(V(0, 0, 0.19)), dx: 170, dy: 30, near: 13 },
       ];
     },
   };
