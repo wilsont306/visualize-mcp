@@ -24,7 +24,7 @@
     {"id": "tub", "small": "Tub", "about": "Lined with a mortar that lets no water through.", "on": "floor", "x": -1.46, "shape": "box", "size": [4, 1], "deep": 3, "tone": "white"},
     {"id": "basin", "empty": true, "in": "tub", "shape": "box", "at": [-1.46, 1.7], "size": [3.6, 0.8]},
     {"id": "bath", "name": "Water", "about": "It comes hot from a boiler. The warm floor helps to keep it so.", "in": "basin", "shape": "fill", "level": 0.85, "tone": "blue"},
-    {"id": "air", "name": "Hot air", "about": "Hot smoke from the fire. The chimneys in the wall draw it along.", "shape": "arrow", "points": [[-4.05, 0.4], [3.95, 0.4]], "hide": true},
+    {"id": "air", "name": "Hot air", "about": "Hot smoke from the fire. The chimneys in the wall draw it along.", "shape": "arrow", "points": [[-4.4, 0.4], [3.95, 0.4]], "hide": true},
     {"id": "up", "shape": "arrow", "points": [[3.93, 0.7], [3.93, 4.35]], "hide": true}
   ],
   "stages": [
