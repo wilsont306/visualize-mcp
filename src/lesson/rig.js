@@ -2,7 +2,7 @@
 // mend it (checkRig, called from check.js). What the page can't show of a model from a newer server it leaves out, and shows
 // the rest (mendRig, for readLesson). What a model that holds to the rules could still do better is remarked on in
 // rignotes.js. The format is in docs/lesson-format.md, and the maths of a pose in engines/rig.js.
-import { goneWith, isRoot } from '../engines/rig.js';
+import { goneWith, isRoot, turnsWith } from '../engines/rig.js';
 
 export const PART_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'ring', 'tube', 'coil', 'spring', 'gear', 'wheel', 'bolt', 'battery', 'magnet', 'atom', 'arrow', 'hand', 'lens', 'pulley', 'bulb', 'beaker'];
 export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper', 'blue', 'green', 'red', 'yellow', 'violet', 'copper', 'brass', 'glass'];
@@ -198,7 +198,7 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       const way = isTriple(a.way) && a.way.some(Boolean);
       if (a.kind !== 'turn') way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the way it points, as long as the arrow is');
       else if (a.way !== undefined) way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the axis it turns about');
-      else if (!hiddenOn && (isRoot(parts.get(a.on)) || parts.get(a.on).axis === undefined)) bad(`${spot}.way`, `is needed, as "${a.on}" has no "axis" of its own: [x, y, z], the axis it turns about`);
+      else if (!hiddenOn && !turnsWith([...parts.values()], a.on)) bad(`${spot}.way`, `is needed, as "${a.on}" has no "axis", nor has a part it hangs from: [x, y, z], the axis it turns about`);
       leaving(['keyframes', k, 'arrows', n, 'kind'], () => oneOf(`${spot}.kind`, a.kind, POSE_ARROWS, { optional: true }));
       leaving(['keyframes', k, 'arrows', n, 'says'], () => text(`${spot}.says`, a.says, limits.says, { optional: true }));
     })));

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { boxesAt, framesAt, goneWith, linkEnds, outOf, partBox, partOrder, poseAt } from '../src/engines/rig.js';
+import { boxesAt, framesAt, goneWith, linkEnds, outOf, partBox, partOrder, poseAt, turnsWith } from '../src/engines/rig.js';
 import { checkLesson, cleanLesson, readLesson } from '../src/lesson/check.js';
 
 const near = (is, should, what = '') => should.forEach((v, i) => assert.ok(Math.abs(is[i] - v) < 1e-6, `${what}: ${is.map((x) => x.toFixed(4))}, not ${should}`));
@@ -170,7 +170,7 @@ const WRONG = [
   ['four names', model(['a', 'b', 'c', 'd'].map((id) => box(id)), { names: { a: '', b: '', c: '', d: '' } }), /names: must name 3 parts at most/],
   ['a name that is a sentence', model([box('a')], { names: { a: 'x'.repeat(29) } }), /names\.a: must be at most 28 characters/],
   ['a name of no part', model([], { names: { z: '' } }), /names\.z: is not a part/],
-  ['a turn arrow with no axis to go round', model([box('a')], { arrows: [{ on: 'a', kind: 'turn' }] }), /arrows\[0\]\.way: is needed, as "a" has no "axis" of its own/],
+  ['a turn arrow with no axis to go round', model([box('a')], { arrows: [{ on: 'a', kind: 'turn' }] }), /arrows\[0\]\.way: is needed, as "a" has no "axis", nor has a part it hangs from/],
   ['a push with no way', model([box('a')], { arrows: [{ on: 'a' }] }), /arrows\[0\]\.way: must be \[x, y, z\], not all 0: the way it points/],
   ['a name of what is gone', model([box('a')], { names: { a: '' }, hide: ['a'] }), /names\.a: is hidden in this pose/],
   ['five arrows', model([box('a')], { arrows: Array(5).fill({ on: 'a', way: [1, 0, 0] }) }), /arrows: .*4/],
@@ -246,5 +246,9 @@ test('a turn arrow needs a way only where its part has no axis', () => {
   const turn = (more, part = {}) => model([box('a', part)], { arrows: [{ on: 'a', kind: 'turn', ...more }] });
   fine(turn({}, { axis: 'z' }));
   fine(turn({ way: [0, 0, -1] }));
+  const crank = model([box('crank', { axis: 'z' }), box('arm', { parent: 'crank' }), box('flywheel', { parent: 'arm' })], { arrows: [{ on: 'flywheel', kind: 'turn' }] });
+  fine(crank, 'it turns with the crank it is fixed to');
+  assert.equal(turnsWith(crank.parts, 'flywheel').id, 'crank');
+  assert.equal(turnsWith(crank.parts, 'board'), undefined);
   assert.match(problems(turn({ way: [0, 0, 0] })), /way: must be \[x, y, z\], not all 0: the axis it turns about/);
 });

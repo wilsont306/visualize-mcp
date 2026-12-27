@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkLesson, LIMITS } from '../src/lesson/check.js';
-import { modelNotes, rigNotes } from '../src/lesson/rignotes.js';
+import { modelNotes, rigNotes, turnModels } from '../src/lesson/rignotes.js';
 
 const box = (id, at, size = [1, 1, 1], more = {}) => ({ id, parent: 'board', shape: 'box', size, at, ...more });
 const model = (parts, frame = {}, more = {}) => ({ type: 'rig', id: 'm', parts: [{ id: 'board', shape: 'box', size: [12, 0.4, 8], tone: 'wood' }, ...parts], keyframes: [{ t: 0, names: { board: '' } }, { t: 1, names: { board: '' }, move: [0, 0, 1], ...frame }], ...more });
@@ -58,12 +58,38 @@ test('a named part that others hide where the model is first seen from is told, 
   quiet(model([wall, lamp], named, { view }), 'from the side it advises');
   quiet(model([{ ...wall, tone: 'glass' }, lamp], named, { view: [0, 10] }), 'glass hides nothing');
   assert.doesNotMatch(said(model([wall, lamp], {}, { view: [0, 10] })), /mostly behind/, 'no pose speaks of it');
-  assert.match(said(model([wall, lamp], { names: {}, arrows: [{ on: 'lamp', way: [1, 0, 0], says: 'Here' }] }, { view: [0, 10] })), /the arrow on "lamp" is mostly behind "wall"/, 'so is an arrow');
+  assert.doesNotMatch(said(model([wall, lamp], { names: {}, arrows: [{ on: 'lamp', way: [1, 0, 0], says: 'Here' }] }, { view: [0, 10] })), /mostly behind/, 'an arrow and its words are drawn over what is before them');
   quiet(model([wall, lamp], { ...named, hide: ['wall'] }, { view: [0, 10] }), 'the wall is not there');
   assert.match(said(model([wall, lamp], named)), /^$|behind/, 'without a view it is seen as the page shows it');
   // Shut in on all sides there is no better view to name.
   const shut = said(model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } }));
   assert.match(shut, /"gem" is mostly behind "chest" at 1 s .*Next time move them apart, or give what is before them the tone "glass", as no other view/);
+});
+
+test('a model is turned a little where that shows what a pose names, and stays where it is seen', () => {
+  const wall = (more) => box('wall', [0, 1.7, 2], [1.6, 3, 0.4], more);
+  const lamp = box('lamp', [0, 1.2, 0], [1, 2, 1]);
+  const b = (wide = wall(), view = [0, 10], frame = {}) => model([wide, lamp], { names: { lamp: '' }, ...frame }, { view });
+  const turned = (rig) => turnModels({ topic: 'T', goal: 'G', blocks: [rig] });
+  const given = b();
+  const before = structuredClone(given);
+  const { lesson, said: lines } = turned(given);
+  assert.deepEqual(given, before, 'the lesson given is not changed');
+  const [{ view }] = lesson.blocks;
+  assert.ok(Math.abs(view[0]) <= 40 && Math.abs(view[1] - 10) <= 25, `${view}`);
+  assert.deepEqual(lines, [`The view of the 3D model "m" was turned from [0, 10] to [${view.join(', ')}] so that "lamp" can be seen.`]);
+  quiet(lesson.blocks[0], 'nothing is left to say');
+  assert.equal(turnModels(lesson).lesson, lesson, 'and it is not turned again');
+  for (const good of [b(wall({ tone: 'glass' })), b(wall(), [60, 10]), b(wall(), [0, 10], { names: {} })]) {
+    const lesson = { topic: 'T', goal: 'G', blocks: [good] };
+    assert.equal(turnModels(lesson).lesson, lesson, 'a good view stays');
+  }
+  const shut = model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } });
+  assert.deepEqual(turned(shut).said, [], 'no side is better');
+  // A thin disc that faces the student would be seen on its edge from the side.
+  const disc = box('lamp', [0, 1.7, 0], [2, 2, 0.1], { shape: 'gear' });
+  const near = model([wall({ size: [3.4, 6, 0.4] }), disc], { names: { lamp: '' } }, { view: [30, 10] });
+  assert.ok(turned(near).said.length === 0 || turned(near).lesson.blocks[0].view[0] < 55, 'not that far');
 });
 
 test('letters that others are before are told, on a named part and on the middle atom of a molecule', () => {
@@ -131,6 +157,7 @@ test('a pose that names nothing, in the picture or in its caption, is told', () 
   const clean = (b) => JSON.parse(JSON.stringify(b));
   assert.match(said(clean(at({ caption: 'Now it goes on.' }))), /the pose at 1 s names no part, in the picture or in the caption\. Next time say with "names" what to look at/);
   quiet(clean(at({ caption: 'Now the legs carry it.' })), 'the caption speaks of a leg');
+  quiet(clean(at({ caption: undefined })), 'one with no caption is there for the move only');
   quiet(clean(at({ arrows: [{ on: 'leg', way: [-1, 0, 0] }] })));
   // Called as on the drawing of the steps that play it.
   const blocks = [
