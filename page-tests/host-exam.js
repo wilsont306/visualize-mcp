@@ -842,7 +842,7 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     assert.equal(await label(frame), 'Ten new ones from Claude');
     await button(frame, 'Go to step 4: What happens at night').click();
     assert.equal(await at(frame), 'step-night');
-    assert.match(await now(frame).innerText(), /Put what happens in order/, 'the step as it was');
+    assert.match(await now(frame).innerText(), /The sun goes down\. Which of the two runs out first\?/, 'both of its two were missed: on the first');
     // The lesson's last card has a line for it, and more tests come from Claude.
     await toStep(frame, -1);
     assert.equal((await now(frame).locator('.tally').innerText()).replace(/\s+/g, ' '), '9 correct');
