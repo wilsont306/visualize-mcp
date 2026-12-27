@@ -31,8 +31,7 @@ const AX = -1.9, VX = 3.4;
 const RED = [[-7.6, 1.15, 0, 0.5, 0.12], [-4.6, 1.15, 0, 0.5, 0.12], [-2.75, 1.17, 0, 0.49, 0.12], [-2.1, 1.5, 0, 0.42, 0.11], [AX, 2.2, 0, 0.32, 0.09], [AX, 3.2, 0, 0.31, 0.08], [AX, 4.2, 0, 0.3, 0.08], [AX + 0.13, 4.66, 0, 0.29, 0.08], [-1.35, 4.82, 0, 0.23, 0.065], [-0.3, 4.84, 0, 0.21, 0.06], [1.0, 4.84, 0, 0.2, 0.06], [1.86, 4.9, 0, 0.18, 0.05]];
 const BLUE = [[7.6, 1.15, 0, 0.5, 0.12], [5.8, 1.15, 0, 0.5, 0.12], [4.25, 1.17, 0, 0.49, 0.12], [3.6, 1.5, 0, 0.42, 0.11], [VX, 2.2, 0, 0.32, 0.09], [VX, 3.2, 0, 0.31, 0.08], [VX - 0.02, 3.8, 0, 0.3, 0.08], [VX - 0.18, 4.14, 0, 0.28, 0.08], [2.75, 4.26, 0, 0.23, 0.065], [1.6, 4.27, 0, 0.21, 0.06], [-0.1, 4.27, 0, 0.19, 0.055], [-0.33, 4.36, 0.08, 0.185, 0.055]];
 const loopAt = (x) => [[x - 0.24, 4.9, 0, 0.185, 0.055], [x - 0.24, 5.4, 0, 0.185, 0.055], [x - 0.15, 5.78, 0, 0.185, 0.055], [x, 5.88, 0, 0.185, 0.055], [x + 0.15, 5.78, 0, 0.185, 0.055], ...(x > 2 ? [[x + 0.24, 5.4, 0, 0.185, 0.055], [x + 0.25, 4.85, 0, 0.185, 0.055], [x + 0.25, 4.3, 0, 0.185, 0.055]] : [[x + 0.24, 5.42, 0.1, 0.185, 0.055], [x + 0.25, 5.14, 0.42, 0.185, 0.055], [x + 0.25, 4.86, 0.54, 0.185, 0.055], [x + 0.25, 4.6, 0.4, 0.185, 0.055], [x + 0.26, 4.34, 0.06, 0.185, 0.055]])];
-const SHORT = [[AX, 3.62, 0, 0.21, 0.055], [-0.9, 3.66, 0, 0.19, 0.05], [2.4, 3.66, 0, 0.19, 0.05], [VX, 3.62, 0, 0.21, 0.055]];
-const VESSELS = [['artery', RED], ['vein', BLUE], ['shunt', SHORT], ...LOOPS.map((x) => ['caps', loopAt(x)])];
+const VESSELS = [['artery', RED], ['vein', BLUE], ...LOOPS.map((x) => ['caps', loopAt(x)])];
 const sampled = (pts, n = 9) => { const c = curve(pts), m = pts.length - 1; return range(m * n + 1, (i) => { const u = i / n, j = min(m - 1, floor(u)), f = u - j, p = c.getPoint(i / (m * n)), k = (q) => pts[j][q] + (pts[j + 1][q] - pts[j][q]) * f; return [p.x, p.y, p.z, k(3), k(4)]; }); };
 const RUNS = VESSELS.map(([id, pts]) => ({ id, P: sampled(pts) }));
 /** The nearest place on a run: { d, x, y, z, R, wall } */
@@ -46,16 +45,29 @@ function nearest(P, x, y, z, flat = false) {
 const HOT = 0.92; // so much wider they get
 const share = (x, y) => step(1.5, 2.5, y) * (abs(x - (AX + VX) / 2) > 2.4 ? 1 : 0.4 + 0.6 * step(1.75, 2.4, abs(x - (AX + VX) / 2)));
 const bump = (x, z) => HAIRS.reduce((s, [hx, hz]) => s + exp(-(((x - hx) ** 2 + (z - hz) ** 2) / 0.36)), 0);
+/** The nearest place on a run, but inside a bend it goes over softly from one leg to the other, so the wall doesn't tear there. */
+function middle(P, p, d) {
+  let [X, Y, all] = [0, 0, 0];
+  for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, floor(l / 0.05)); for (let j = 0; j < n; j++) { const u = (j + 0.5) / n, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, w = (l / n) * exp((d * d - (x - p.x) ** 2 - (y - p.y) ** 2) / 0.1); X += w * x; Y += w * y; all += w; } }
+  return [X / all, Y / all];
+}
 function wide(p) { // the way each point goes when the vessels get wide
   const out = V(0, 0, 0); if (p.y < 1.2 || p.y > 5.9 || p.z < -1.6 || p.z > 1.2) return out;
-  for (const { P } of RUNS.slice(0, 2)) { const q = nearest(P, p.x, p.y, 0, true); if (q.d > q.R + 0.45) continue; const f = q.d < q.R ? 1 : (1 - step(0, 0.45, q.d - q.R)) * (q.R / q.d), k = HOT * share(q.x, q.y) * f, deep = p.z - q.z; out.add(V(p.x - q.x, p.y - q.y, deep * step(0.75, 0.55, abs(deep))).multiplyScalar(k)); }
+  for (const { P } of RUNS.slice(0, 2)) { const q = nearest(P, p.x, p.y, 0, true); if (q.d > q.R + 0.45) continue; const f = q.d < q.R ? 1 : (1 - step(0, 0.45, q.d - q.R)) * (q.R / q.d), near = 1 - step(0.75, 1.1, min(hypot(p.x - AX - 0.2, p.y - 4.6), hypot(p.x - VX + 0.2, p.y - 4.1))), soft = near ? middle(P, p, q.d) : [q.x, q.y], mx = q.x + (soft[0] - q.x) * near, my = q.y + (soft[1] - q.y) * near, k = HOT * share(mx, my) * f, deep = p.z - q.z; out.add(V(p.x - mx, p.y - my, deep * step(0.75, 0.55, abs(deep))).multiplyScalar(k)); }
   return out;
+}
+// in the cold the loops get narrow too, and the small vessels are narrow all along: what `wide` backwards leaves of them, down to TIGHT
+const TIGHT = { artery: 0.58, vein: 0.64, caps: 0.72 }, LIMBS = RUNS.flatMap(({ id, P }) => (id === 'caps' ? [P.slice(0, 28), P.slice(27)] : [P]).map((q) => ({ id, P: q })));
+function tight(p) {
+  const out = V(0, 0, 0); if (p.y < 1.2 || p.y > 6.3 || p.z < -1.6 || p.z > 1.2) return out; let all = 1e-9;
+  for (const { id, P } of LIMBS) { const q = nearest(P, p.x, p.y, p.z), o = q.d - q.R; if (o > 0.4) continue; const w = exp(-34 * max(0, o)), left = id === 'caps' ? 1 : 1 - 0.4 * HOT * share(q.x, q.y), f = o < 0 ? 1 : (1 - step(0, 0.4, o)) * (q.R / q.d); all += w; out.add(V(p.x - q.x, p.y - q.y, p.z - q.z).multiplyScalar(-w * f * max(0, left - TIGHT[id]) * step(1.5, 2.5, q.y))); }
+  return out.multiplyScalar(1 / all);
 }
 function stand(p) { // and when the hairs stand up: the root swings to the right, below its mouth, and the skin round each hair rises
   const up = 0.62 * bump(p.x, p.z) * step(5.4, 7.6, p.y), ax = axis(min(p.y, TOP)), d = p.x - ax, w = (d > 0 ? 1 - step(ax + 0.45, -2.62, p.x) : 1 - step(0.45, max(0.5, ax + 6.66), -d)) * step(-2.6, -1.1, p.z) * step(1.9, 2.8, p.y);
   return V(0.26 * max(0, TOP - p.y) * w, up, 0);
 }
-const goes = (p, a, b) => { const q = p.clone(); if (a) q.addScaledVector(wide(p), a); if (b) q.addScaledVector(stand(p), b); return q; };
+const goes = (p, a, b) => { const q = p.clone(); if (a) q.addScaledVector(wide(p), a); if (b) q.addScaledVector(stand(p), b).addScaledVector(tight(p), b); return q; };
 
 /** What has one id and one paint, gathered into one mesh. */
 class Bag {
@@ -163,9 +175,9 @@ function vessels(model) {
   const { pos, tri } = skin(value, [-7.3, 0.55, -0.74], [7.3, 6.17, 0.8], 0.037), sets = VESSELS.map(() => []);
   for (let i = 0; i < tri.length; i += 3) { const c = [0, 1, 2].map((k) => (pos[3 * tri[i] + k] + pos[3 * tri[i + 1] + k] + pos[3 * tri[i + 2] + k]) / 3), q = tell(...c); sets[q?.who ?? 0].push(tri[i], tri[i + 1], tri[i + 2]); }
   const red = '#de4f43', blue = '#4a78dc', violet = '#9a7fe0';
-  const base = (x, y, who) => { const id = VESSELS[who][0]; if (id === 'artery') return rgb(red); if (id === 'vein') return rgb(blue); if (id === 'shunt') return mixed(mixed(red, violet, step(-1.7, -0.3, x)), blue, step(1.8, 3.2, x)); const c = LOOPS[who - 3], left = x < c; return mixed(violet, left ? red : blue, 1 - step(4.85, 5.5, y)); };
+  const base = (x, y, who) => { const id = VESSELS[who][0]; if (id === 'artery') return rgb(red); if (id === 'vein') return rgb(blue); const c = LOOPS[who - 2], left = x < c; return mixed(violet, left ? red : blue, 1 - step(4.85, 5.5, y)); };
   const colour = (x, y, z) => { const q = tell(x, y, z); if (!q) return rgb(red); const c = base(x, y, q.who); if (q.cut > -0.022 || abs(x) > 7.17) return c.lerp(rgb('#ffffff'), 0.66); return q.room < 0.022 ? c.lerp(rgb('#ffffff'), 0.24) : c; };
-  const groups = [['artery', [0]], ['vein', [1]], ['shunt', [2]], ['caps', [3, 4, 5]]], looks = (x, y, z) => outward(value, [x, y, z], 0.012);
+  const groups = [['artery', [0]], ['vein', [1]], ['caps', [2, 3, 4]]], looks = (x, y, z) => outward(value, [x, y, z], 0.012);
   const mat = soft({ roughness: 0.42, clearcoat: 0.4 });
   for (const [id, of] of groups) { const T = of.flatMap((k) => sets[k]), put = (t, name) => { if (!t.length) return; const m = shape(pos, t, mat, { looks, colour, line: RIM }); model.add(own(name, m)); };
     // the large vessels deep down are not what gets wide
@@ -232,16 +244,14 @@ function movers(model) {
 export function make() {
   const model = new THREE.Group(), body = new THREE.Group(); block(body); vessels(body); touch(body); bends(body, goes); model.add(body);
   hairs(model); const sweat = gland(model), rising = movers(model);
-  // ---- blood cells: small discs with a dip on both faces. Each goes one of three ways, through one of the loops
+  // ---- blood cells: small discs with a dip on both faces. Each goes through one of the three loops
   const disc = new THREE.LatheGeometry([[0, 0.02], [0.08, 0.045], [0.122, 0.02], [0.122, -0.02], [0.08, -0.045], [0, -0.03]].map(([x, y]) => new THREE.Vector2(max(x, 1e-4), -y)), 10).rotateX(PI / 2 - 0.25), reds = paint('#b81f1a', { rough: 0.4, coat: 0.4 }), blues = paint('#24449f', { rough: 0.4, coat: 0.4 });
   const bead = (id, mat) => { const m = own(id, new THREE.Mesh(disc, mat)); m.add(new THREE.Mesh(disc, HAIR)); m.castShadow = false; m.receiveShadow = true; model.add(m); return m; };
   const way = LOOPS.map((x) => { const l = loopAt(x), before = RED.filter((p) => p[0] < x - 0.45), after = [...BLUE].reverse().filter((p) => p[0] > x + 0.5); return curve([...before, ...l, ...after].map((p) => [p[0], p[1], p[2]])); }), half = LOOPS.map((x, i) => { const c = way[i]; let best = 0, y = 0; range(400, (k) => { const p = c.getPointAt(k / 400); if (p.y > y) [y, best] = [p.y, k / 400]; }); return best; });
   const lane = (c, s, off, a) => { const p = c.getPointAt(s), T = c.getTangentAt(s), N = V(-T.y, T.x, 0).normalize(), q = min(...RUNS.slice(0, 2).map(({ P }) => { const o = nearest(P, p.x, p.y, p.z); return o.d < 0.05 ? -o.R : 0; })), R = -q; p.addScaledVector(N, off * max(0, R - 0.22) * (1 + 2.2 * HOT * max(0, a) * share(p.x, p.y))); p.z += 0.03; return p; };
   const blood = [], N1 = 11, N2 = 24; range(N1, (i) => blood.push({ i, s0: (i + 0.5) / N1, k: i % 3, off: [0, 0.5, -0.5][i % 3], id: 'cells' })); range(N2, (i) => blood.push({ i, s0: (i + 0.3) / N2, k: (i + 1) % 3, off: [-0.95, 0.9, 0.1, -0.4, 0.55][i % 5], id: 'more' })); for (const b of blood) { b.red = bead(b.id, reds); b.blue = bead(b.id, blues); }
-  const flown = (t) => 0.3 * step(0, 1, t) + 0.36 * step(1, 2, t) + 0.12 * step(2, 3, t) + 0.12 * step(3, 4, t) + 0.3 * step(5.4, 6, t); // how far the blood has gone on its way
-  const COLD = 14, shortWay = curve([...RED.slice(0, 5), [AX, 3.1, 0], [AX + 0.12, 3.5, 0], [AX + 0.5, 3.65, 0], [0.75, 3.66, 0], [VX - 0.5, 3.65, 0], [VX - 0.12, 3.5, 0], [VX, 3.1, 0], ...BLUE.slice(0, 5).reverse()].map((p) => p.slice(0, 3))), cold = range(COLD, (i) => ({ s0: (i + 0.5) / COLD, red: bead('low', reds), blue: bead('low', blues) }));
-  // a place on the short way with no cell on it, once it is cold
-  const calm = (() => { const x = range(COLD, (i) => shortWay.getPointAt(((i + 0.5) / COLD + 0.42) % 1)).filter((p) => p.y > 3.5 && p.x > AX + 0.6 && p.x < VX - 0.6).map((p) => p.x).sort((a, b) => a - b), k = x.length - 2; return (x[k] + x[k + 1]) / 2; })();
+  const flown = (t) => 0.3 * step(0, 1, t) + 0.36 * step(1, 2, t) + 0.16 * step(2, 3, t) + 0.16 * step(3, 4, t) + 0.12 * step(4.15, 5, t) + 0.3 * step(5.4, 6, t); // how far the blood has gone on its way
+  const STAY = [2, 4, 6]; // these few still go round in the cold, a little smaller, to fit the narrow vessels
   // ---- heat, drops and vapour
   const hot = paint('#ee7340', { rough: 0.5, coat: 0.3 }), heats = LOOPS.map((x, i) => { const y0 = i === 1 ? 5.75 : 5.6, L = i === 1 ? 4.5 : 4.1, m = bent(range(9, (k) => V(x + 0.16 * sin((k / 8) * 2.2 * PI), y0 + (L * k) / 8, 0.55)), hot, { r: 0.14, head: 0.36, long: 0.6 }); m.traverse((o) => { o.castShadow = o.receiveShadow = false; }); model.add(own(`heat${i + 1}`, m)); return m; });
   const lost = [[0.35, -2.1], [3.85, -1.5]].map(([x, z], i) => { const m = bent(range(7, (k) => V(x + 0.1 * sin((k / 6) * 2 * PI), TOP + 0.35 + (1.75 * k) / 6, z)), hot, { r: 0.1, head: 0.26, long: 0.44 }); m.traverse((o) => { o.castShadow = o.receiveShadow = false; }); model.add(own(`mist${i + 2}a`, m)); return m; }); // drying takes heat along
@@ -254,14 +264,13 @@ export function make() {
   const state = (t) => ({ a: step(0.05, 0.6, t) - 1.4 * step(4.05, 4.6, t) + 0.4 * step(5.02, 5.4, t), b: step(4.2, 4.85, t) - step(5.02, 5.4, t) });
   const here = (x, y, z, t) => { const { a, b } = state(t); return goes(V(x, y, z), a, b).add(V(0, LOW, 0)); };
   return {
-    model, steps: 6, squeeze, also, floor: LOW - 0.02, times: [3000, 2600, 2800, 2600, 2800, 3600], lit: { artery: 0.12, vein: 0.12, lumA: 0.12, lumV: 0.12, muscle: 0.12, hair: 0.1, hair2: 0.1, hair3: 0.1, hair4: 0.1, hair5: 0.1, follicle: 0.06, oil: 0.1, sweat: 0.1, sweat0: 0.1, drop1: 0.1, drop2: 0.1, drop3: 0.1, drop4: 0.1, ...Object.fromEntries(mist.map(({ i, k }) => [`mist${i + 1}${k % 2 ? 'b' : 'a'}`, 0.1])), ...Object.fromEntries([1, 2].flatMap((n) => ['new', 'mid', 'high', 'flake'].map((k) => [k + n, k === 'flake' ? 0.12 : 0.2]))), heat1: 0.15, heat2: 0.15, heat3: 0.15, cells: 0.05, more: 0.05, low: 0.05 },
+    model, steps: 6, squeeze, also, floor: LOW - 0.02, times: [3000, 2600, 2800, 2600, 2800, 3600], lit: { artery: 0.12, vein: 0.12, lumA: 0.12, lumV: 0.12, muscle: 0.12, hair: 0.1, hair2: 0.1, hair3: 0.1, hair4: 0.1, hair5: 0.1, follicle: 0.06, oil: 0.1, sweat: 0.1, sweat0: 0.1, drop1: 0.1, drop2: 0.1, drop3: 0.1, drop4: 0.1, ...Object.fromEntries(mist.map(({ i, k }) => [`mist${i + 1}${k % 2 ? 'b' : 'a'}`, 0.1])), ...Object.fromEntries([1, 2].flatMap((n) => ['new', 'mid', 'high', 'flake'].map((k) => [k + n, k === 'flake' ? 0.12 : 0.2]))), heat1: 0.15, heat2: 0.15, heat3: 0.15, cells: 0.05, more: 0.05 },
     view: { yaw: -0.42, pitch: 0.32, dist: 31, look: V(0, 0.85, -1.2), reach: 8.6 },
     simplified: 'Not to scale. The outer layer, tubes, blood cells and sweat are far too big. The dermis is hollowed out in front to show what lies in it. Three loops stand for a fine net, and much is left out. Red stands for fresh blood and blue for used blood, not for hot and cold. Real blood is always red, and real vapour can’t be seen.',
     pose(t) {
       const { a, b } = state(t); squeeze.value = a; also.value = b;
       const flow = flown(t), surge = 1.0 * (1 - step(0.12, 1, t));
-      for (const { i, s0, k, off, id, red, blue } of blood) { const more = id === 'more', s = more ? ((s0 + flow) % 1) - surge : (s0 + flow) % 1, there = s > 0.015 && s < 0.985 && (more ? t > 0.1 && t < 4.08 + 0.4 * ((i * 0.618) % 1) : t < 4.08 + 0.4 * ((i * 0.618) % 1) || t > 5.35), p = lane(way[k], clamp(s), off, a); red.position.copy(p); blue.position.copy(p); red.visible = there && s < half[k]; blue.visible = there && s >= half[k]; }
-      const creep = 0.42 * step(4.2, 5, t); for (const { s0, red, blue } of cold) { const s = (s0 + creep) % 1, on = t > 4.3 && t < 5.3 && s > 0.015 && s < 0.985; const p = shortWay.getPointAt(s); p.z += 0.03; red.position.copy(p); blue.position.copy(p); red.visible = on && s < 0.76; blue.visible = on && s >= 0.76; }
+      for (const { i, s0, k, off, id, red, blue } of blood) { const more = id === 'more', s = more ? ((s0 + flow) % 1) - surge : (s0 + flow) % 1, there = s > 0.015 && s < 0.985 && (more ? t > 0.1 && t < 4.08 + 0.4 * ((i * 0.618) % 1) : STAY.includes(i) || t < 4.08 + 0.4 * ((i * 0.618) % 1) || t > 5.35), p = lane(way[k], clamp(s), off * (1 - b), a); for (const m of [red, blue]) { m.position.copy(p); m.scale.setScalar(1 - 0.28 * b * step(1.7, 2.4, p.y)); } red.visible = there && s < half[k]; blue.visible = there && s >= half[k]; }
       heats.forEach((m, i) => { const s = step(1.05 + 0.08 * i, 1.7 + 0.08 * i, t); m.visible = t > 1.05 && t < 2.08; m.position.y = -1.3 * (1 - s); });
       const up = step(2.08, 2.62, t) * sweat.length; sweat.forEach((m, i) => { m.visible = i < up - 0.01 && t > 2.08 && t < 4.15; });
       drops.forEach((m, i) => { const s = step(2.55 + 0.06 * i, 2.97, t), dry = step(3.1, 3.95, t); m.visible = s > 0.01 && t < 4.15; const k = t < 2 ? 1 : max(0.02, s); m.scale.set(k * (1 - 0.32 * dry), k * (1 - 0.55 * dry), k * (1 - 0.32 * dry)); });
@@ -271,7 +280,7 @@ export function make() {
     },
     small: {
       drop1: { at: at(PORE[0], TOP + 0.25, 0.4), room: 0.4, during: [[2.7, 4.1]], beside: [110, -90], wide: [[2.9, 4.1]] },
-      shunt: { at: at(calm, 3.66, 0.05), room: 0.25, beside: [75, 205], wide: [[4.95, 5.05]] }, caps: { at: (t) => here(LOOPS[2], 5.86, 0.05, t), room: 0.25, beside: [120, -205], whole: [[0.95, 2.05]] }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: [[0, 0.05]] },
+      caps: { at: (t) => here(LOOPS[2], 5.86, 0.05, t), room: 0.25, beside: [120, -205], whole: [[0.95, 2.05]] }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: [[0, 0.05]] },
       oil: { at: (t) => here(OIL.x + 0.12, OIL.y + 0.05, 0.36, t), room: 0.3, beside: [-240, -170], wide: true }, dead: { at: at(-1.0, TOP, -0.7), room: 0.6, beside: [40, -150], whole: [[5.95, 6]] }, basal2: { at: at(LOWEST[0], LOWEST[1], 0.06), room: 0.2, beside: [-150, -60], whole: [[5.95, 6]] },
       cells: { at: (t) => { const s = (6.5 / N1 + flown(t)) % 1; return lane(way[0], clamp(s), 0, 0).add(V(0, LOW, 0.05)); }, room: 0.2 },
     },
