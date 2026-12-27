@@ -662,7 +662,7 @@ export const HandLandmarker = {
     globalThis.__starts = (globalThis.__starts ?? 0) + 1;
     await globalThis.__hold;
     if (globalThis.__tracker === 'down') throw new Error('The model did not load');
-    return { detectForVideo: () => ({ landmarks: globalThis.__tracker === 'none' ? [] : [hand(n++)] }), close() {} };
+    return { detectForVideo: () => { const found = globalThis.__tracker === 'none' ? [] : [hand(n++)]; return { landmarks: found, worldLandmarks: found }; }, close() {} };
   },
 };
 export const PoseLandmarker = HandLandmarker;`;

@@ -102,9 +102,9 @@ Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before
 
 ## Your try beside a professional's
 
-You film your try, or load a clip of it, and watch it slowly. With a clip of a professional too, the page tracks the hands or the body in both, lines the two up and says where they differ. Both clips stay on your device.
+You film your try, or load a clip of it, and watch it slowly. With a clip of a professional too, the page tracks the hands or the body in both, lines the two up and says where they differ. It does not matter if one was filmed upright and the other sideways. A camera in another place does: film from the side the professional was filmed from. Both clips stay on your device.
 
-Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "Film my try records the student"; `page-tests/host-d-work.js`, "d-work driver"; `test/engines.test.js`, "a slower attempt with straighter fingers mid-move is reported as both"
+Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "Film my try records the student"; `page-tests/host-d-work.js`, "d-work driver"; `test/engines.test.js`, "a slower attempt with straighter fingers mid-move is reported as both", "a hand has the same angles in an upright, a square and a sideways video", "a body is measured from the positions in metres, whatever the shape of the video" and "the same move filmed upright and sideways matches fully, from the video to the report"
 
 <img src="docs/screenshots/skill-footage.webp" width="400" alt="What to look for, two moments of a professional to watch, and a clip loaded, here a made-up one">
 

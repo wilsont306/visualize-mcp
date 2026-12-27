@@ -2,6 +2,8 @@
 // student presses Compare (the library is some 10 MB with its WebAssembly, too big to inline in every lesson). The
 // server lists these domains in the page's content security policy. The rest of the page works without them.
 
+import { jointsOf } from '../engines/motion.js';
+
 const VERSION = '1.4.0';
 export const TRACKER = {
   lib: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/vision_bundle.mjs`,
@@ -49,10 +51,11 @@ const seek = (video, t, signal) =>
     video.currentTime = t;
   });
 
-// Tracks a video from start to end (s), fps frames a second. Returns [{ t, landmarks }] (landmarks null where nothing
-// was found). progress(share) is told how far it has got. It rejects once signal is aborted.
+// Tracks a video from start to end (s), fps frames a second. Returns [{ t, landmarks, joints }]: landmarks to draw over
+// the picture and joints to measure (jointsOf), both null where nothing was found. progress(share) is told how far it
+// has got. It rejects once signal is aborted.
 let clock = 0; // landmarkers need timestamps that only go up
-export async function trackVideo(tracker, video, { start = 0, end = video.duration, fps = 15, progress = () => {}, signal } = {}) {
+export async function trackVideo(track, tracker, video, { start = 0, end = video.duration, fps = 15, progress = () => {}, signal } = {}) {
   const frames = [];
   const n = Math.max(2, Math.floor((end - start) * fps));
   for (let k = 0; k <= n; k++) {
@@ -60,7 +63,7 @@ export async function trackVideo(tracker, video, { start = 0, end = video.durati
     await seek(video, t, signal);
     clock += 1000 / fps;
     const result = tracker.detectForVideo(video, clock);
-    frames.push({ t, landmarks: result.landmarks?.[0] ?? null });
+    frames.push({ t, landmarks: result.landmarks?.[0] ?? null, joints: jointsOf(track, result, { width: video.videoWidth, height: video.videoHeight }) });
     progress(k / n);
   }
   return frames;

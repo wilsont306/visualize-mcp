@@ -15,7 +15,7 @@ const angleAt = (a, b, c) => {
   return deg(Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (norm(u) * norm(v))))));
 };
 
-// Each feature: what it is called in feedback, how to read it, and how it is measured from the landmarks.
+// Each feature: what it is called in feedback, how to read it, and how it is measured from the joints.
 export const FEATURES = {
   hands: {
     tilt: { name: 'hand tilt', circular: true, more: 'turned further clockwise', less: 'turned further anticlockwise', of: (p, mirror) => {
@@ -46,10 +46,20 @@ export const FEATURES = {
   },
 };
 
-// One frame's features from its landmarks (null when nothing was tracked in it).
-export function frameFeatures(track, landmarks, { mirror = false } = {}) {
-  if (!landmarks) return null;
-  return Object.fromEntries(Object.entries(FEATURES[track]).map(([k, f]) => [k, f.of(landmarks, mirror)]));
+// Where the joints are, for measuring angles, from what the tracker returned for one frame of a video of this width
+// and height (null when nothing was tracked). Its landmarks are shares of the width and of the height, so that angles
+// between them change with the shape of the video: hands are scaled back (z is in shares of the width too). A body's
+// depth in them is too rough even then, and its worldLandmarks, in metres, are nearer. A hand's are not: they bend
+// fingers that are straight.
+export function jointsOf(track, { landmarks, worldLandmarks }, { width, height }) {
+  if (track === 'body') return worldLandmarks?.[0] ?? null;
+  return landmarks?.[0]?.map((p) => ({ x: p.x * width, y: p.y * height, z: (p.z ?? 0) * width })) ?? null;
+}
+
+// One frame's features from its joints (null when nothing was tracked in it).
+export function frameFeatures(track, joints, { mirror = false } = {}) {
+  if (!joints) return null;
+  return Object.fromEntries(Object.entries(FEATURES[track]).map(([k, f]) => [k, f.of(joints, mirror)]));
 }
 
 const wrap180 = (d) => ((((d + 180) % 360) + 360) % 360) - 180;

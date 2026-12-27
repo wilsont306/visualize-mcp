@@ -306,9 +306,9 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
         const s = sides[n];
         const [start, end] = s.range();
         inReport(`Tracking ${n ? 'your clip' : 'the pro clip'}…`);
-        s.frames = await trackVideo(tracker, s.video, { start, end, signal, progress: (k) => (progress.value = (n + k) / 2) });
+        s.frames = await trackVideo(b.track, tracker, s.video, { start, end, signal, progress: (k) => (progress.value = (n + k) / 2) });
       }
-      const toFeatures = (s, flip) => s.frames.map((f) => ({ t: f.t, features: frameFeatures(b.track, f.landmarks, { mirror: flip }) }));
+      const toFeatures = (s, flip) => s.frames.map((f) => ({ t: f.t, features: frameFeatures(b.track, f.joints, { mirror: flip }) }));
       result = compareAttempts(b.track, toFeatures(pro, false), toFeatures(you, mirror.checked));
       showReport();
     } catch (err) {

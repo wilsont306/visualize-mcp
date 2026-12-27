@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALGORITHMS, trace, freshArray, practiceProblem, checkAnswer } from '../src/engines/algorithms.js';
 import { poseAt, partOrder } from '../src/engines/rig.js';
-import { compareAttempts, frameFeatures, dtw } from '../src/engines/motion.js';
+import { compareAttempts, frameFeatures, jointsOf, dtw } from '../src/engines/motion.js';
+import { trackVideo } from '../src/page/tracker.js';
 import { rng } from '../src/page/sketch/random.js';
 
 const rand = rng(42);
@@ -108,6 +109,52 @@ test('a slower attempt with straighter fingers mid-move is reported as both', ()
   assert.match(r.feedback[0].text, /straighter/);
   const mid = r.feedback[0].proTime / pro.at(-1).t;
   assert.ok(mid > 0.25 && mid < 0.75, 'the difference is found in the middle of the move');
+});
+
+// What the tracker returns for points in pixels, in a video of this shape: shares of its width and height, with z in
+// shares of the width.
+const seenIn = ({ width, height }, points) => ({ landmarks: [points.map((p) => ({ x: p.x / width, y: p.y / height, z: p.z / width }))] });
+const SHAPES = [{ width: 1080, height: 1920 }, { width: 1080, height: 1080 }, { width: 1920, height: 1080 }];
+
+test('a hand has the same angles in an upright, a square and a sideways video', () => {
+  // Turned on its side and tipped away from the camera, so that x, y and z all count.
+  const points = hand(70).map((p) => ({ x: 400 + p.y * 300, y: 900 - p.x * 250 + p.y * 120, z: p.x * 200 }));
+  const [upright, ...others] = SHAPES.map((shape) => frameFeatures('hands', jointsOf('hands', seenIn(shape, points), shape)));
+  for (const other of others) for (const [name, a] of Object.entries(upright)) assert.ok(Math.abs(other[name] - a) < 1e-6, `${name}: ${a}° and ${other[name]}°`);
+  assert.equal(jointsOf('hands', { landmarks: [], worldLandmarks: [] }, SHAPES[0]), null);
+});
+
+test('a body is measured from the positions in metres, whatever the shape of the video', () => {
+  // The left leg bent at a right angle, in metres; its landmarks on the picture say something else.
+  const metres = Array.from({ length: 33 }, (_, i) => ({ x: i / 40, y: i / 30, z: 0 }));
+  metres[23] = { x: 0, y: 0, z: 0 };
+  metres[25] = { x: 0, y: 0.4, z: 0 };
+  metres[27] = { x: 0, y: 0.4, z: 0.4 };
+  const flat = Array.from({ length: 33 }, (_, i) => ({ x: 0.5, y: i / 33, z: 0 }));
+  for (const shape of SHAPES) assert.equal(Math.round(frameFeatures('body', jointsOf('body', { landmarks: [flat], worldLandmarks: [metres] }, shape)).leftKnee), 90);
+  assert.equal(jointsOf('body', { landmarks: [], worldLandmarks: [] }, SHAPES[0]), null);
+});
+
+test('the same move filmed upright and sideways matches fully, from the video to the report', async () => {
+  // A video that gets to any time at once, and a tracker that finds the hand in it, but for one frame.
+  const film = async (shape) => {
+    const video = new (class extends EventTarget {
+      videoWidth = shape.width;
+      videoHeight = shape.height;
+      at = 0;
+      get currentTime() { return this.at; }
+      set currentTime(t) { this.at = t; queueMicrotask(() => this.dispatchEvent(new Event('seeked'))); }
+    })();
+    let n = 0;
+    const tracker = { detectForVideo: (v) => (n++ === 5 ? { landmarks: [] } : seenIn(shape, hand(60 * Math.sin((Math.PI * v.currentTime) / 2)).map((p) => ({ x: p.x * 900, y: p.y * 900, z: p.y * 300 })))) };
+    return trackVideo('hands', tracker, video, { end: 2 });
+  };
+  const [upright, sideways] = [await film(SHAPES[0]), await film(SHAPES[2])];
+  assert.equal(upright[5].landmarks, null);
+  assert.equal(upright[5].joints, null);
+  assert.ok(upright[6].landmarks[8].y < 1, 'the landmarks stay shares of the picture, to draw over it');
+  const features = (frames) => frames.map((f) => ({ t: f.t, features: frameFeatures('hands', f.joints) }));
+  assert.equal(compareAttempts('hands', features(upright), features(sideways)).similarity, 100);
 });
 
 test('too little tracked footage is refused with advice, not compared', () => {
