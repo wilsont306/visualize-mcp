@@ -15,6 +15,7 @@ const FINE = 13; // a thing less than so many pixels wide and high is lost under
 const FEW = 6; // what is not so many cells thick from its edge to its middle has hardly a place beside a word on it
 const SLIM = 0.4; // a thing that fills less than this share of the square round it is narrow
 const SPOIL = 36; // what it costs a line to run over such a thing, in pixels of its own length
+const UNREAD = 90; // and what to run over a letter or a sign on another part
 const ASTRAY = 1.5; // what each pixel costs that a line runs over another part that has a name
 const TURNED = 90; // what it costs that of two names the left one is for the part further right
 const THIN = 3; // of a part that it leaves after so many cells it only crosses the edge
@@ -22,6 +23,9 @@ const LAST = 12000; // what a place costs that is only taken when another dot li
 const COVERED = 0.65; // a copy behind the cut with less room for its word than this share of what another has is half covered
 const WHOLE = 0.8; // of a thing that shows less than this share of what another like it shows, something covers a good part
 const DOT = 3; // half as wide as a dot
+const IN = 2; // a line without a dot ends so many pixels inside its part
+const RING = Array.from({ length: 8 }, (_, i) => [5 * Math.cos((i * Math.PI) / 4), 5 * Math.sin((i * Math.PI) / 4)]); // and so far from another part, as a dot does
+const TURN = Math.PI / 15; // else it looks for a place so much further round
 const NEAR = 14; // a dot that would lie on a word goes no further than so many pixels
 const BESIDE = 4; // the middle of a dot is so many pixels clear of a word printed on its part
 const LETTERS = 'ABCDEFGH';
@@ -270,18 +274,20 @@ export function prints(seen) {
       };
       const word = { id: g.id, text: g.print, behind: further(g), rear: g.rear, page: place('page'), solid: place('flat') ?? place('solid') };
       word.one = twins.get(kindOf(g)).size > 1 && s.pieces.filter((q) => q.id === g.id).length === 1; // one of many like it, each a part of its own
-      // What stands further back is smaller in 3D. It would be the only one of them without its word, for want of less than a cell: the
-      // space left round a word is wider than that.
-      if (word.one && word.page && !word.solid) {
-        word.solid = fits(g.print, i + 1, s.solid, s.W, sizes.solid[i + 1], () => true, Math.floor);
-        word.tight = !!word.solid;
-      }
+      // What stands further back is smaller in 3D, and by chance less whole cells lie on one than on another like it. It would be the only
+      // one of them without its word, for want of less than a cell: the space left round a word is wider than that.
+      const least = (side) => WHOLE * Math.max(...s.pieces.map((q, k) => (q.print && !q.hidden && kindOf(q) === kindOf(g) ? sizes[side][k + 1].n : 0)));
+      for (const side of word.one ? ['page', 'solid'] : [])
+        if (!word[side] && ((side === 'solid' && word.page) || sizes[side][i + 1].n >= least(side))) {
+          word[side] = fits(g.print, i + 1, s[side], s.W, sizes[side][i + 1], () => true, Math.floor);
+          word.tight ||= !!word[side];
+        }
       return [word];
     });
     for (const id of new Set(out.map((w) => w.id))) {
       const row = out.filter((w) => w.id === id);
       const front = row.filter((w) => !w.behind);
-      if (front.some((w) => !w.rear && (!w.page || !w.solid))) small.add(id);
+      if (front.some((w) => !w.rear && !w.one && (!w.page || !w.solid))) small.add(id); // one of many like it only goes without where something covers it
       const room = front.flatMap((w) => [w.page, !w.tight && w.solid].filter(Boolean).map((p) => ({ size: p[2], rear: w.rear })));
       const most = Math.max(...room.map((r) => r.size));
       const size = Math.min(...room.filter((r) => !r.rear || r.size > COVERED * most).map((r) => r.size));
@@ -367,14 +373,15 @@ function* points(m, v, seen, words) {
  *  as its line comes. tip: where they are, and it is changed. from: where the line comes from. free(side, p, was): no other line is in the
  *  way there, and no dot nearer than it was. Where there is no such place the line ends at the edge of the part, without a dot. */
 function besideWords(tip, from, words, s, id, free) {
-  const at = (side, x, y) => {
-    const p = s.pieces[s[side][Math.floor(y / CELL) * s.W + Math.floor(x / CELL)] - 1];
-    return p?.id === id || (p?.shape === 'fill' && p.home?.id === id);
-  };
+  const there = (side, x, y) => s.pieces[s[side][Math.floor(y / CELL) * s.W + Math.floor(x / CELL)] - 1];
+  const its = (p) => p?.id === id || (p?.shape === 'fill' && p.home?.id === id);
+  const at = (side, x, y) => its(there(side, x, y));
   const lies = (side, [x, y]) => words.some(({ text, [side]: w }) => w && Math.abs(x - w[0]) < w[2] * text.length * 0.31 + BESIDE && Math.abs(y - w[1]) < w[2] * 0.37 + BESIDE);
   const on = (side, [x, y]) => at(side, x - DOT, y) && at(side, x + DOT, y) && at(side, x, y - DOT) && at(side, x, y + DOT);
   const sides = ['page', 'solid'].filter((side) => tip[side] && tip[side][4] === undefined && lies(side, tip[side]));
-  const place = ([x, y], where) => {
+  /** Something else begins there: a line that ended there would seem to mean the seam, or that. */
+  const seam = (side, [x, y]) => RING.some(([a, b]) => ((p) => p && !its(p))(there(side, x + a, y + b)));
+  const place = ([x, y], where, ok = () => true) => {
     const long = Math.hypot(x - from[0], y - from[1]) - DOT; // on the side that the line comes from: on another it could mean what lies there
     let [least, best] = [Infinity, null];
     for (let b = y - NEAR; b <= y + NEAR; b++)
@@ -382,22 +389,52 @@ function besideWords(tip, from, words, s, id, free) {
         const p = [a, b, 1];
         const way = Math.hypot(a - from[0], b - from[1]);
         const d = way + Math.hypot(a - x, b - y);
-        if (way < long && d < least && where.every((side) => on(side, p) && !lies(side, p) && free(side, p, [x, y]))) [least, best] = [d, p];
+        if (way < long && d < least && where.every((side) => on(side, p) && !lies(side, p) && ok(side, p) && free(side, p, [x, y]))) [least, best] = [d, p];
       }
     return best;
   };
   const edge = (was, side) => {
     // It runs at the middle of the word: so it ends clear of what covers a good part of the thing.
-    const [x, y] = words.flatMap((w) => (w.id === id && w[side] ? [w[side]] : [])).reduce((a, b) => (!a || Math.hypot(b[0] - was[0], b[1] - was[1]) < Math.hypot(a[0] - was[0], a[1] - was[1]) ? b : a), null) ?? was;
+    const [x, y, size = 0, text = ''] = words.flatMap((w) => (w.id === id && w[side] ? [[...w[side], w.text]] : [])).reduce((a, b) => (!a || Math.hypot(b[0] - was[0], b[1] - was[1]) < Math.hypot(a[0] - was[0], a[1] - was[1]) ? b : a), null) ?? was.slice(0, 2);
     const long = Math.hypot(from[0] - x, from[1] - y);
-    let far = 0;
-    while (far < long && at(side, x + ((from[0] - x) * far) / long, y + ((from[1] - y) * far) / long)) far++;
-    return [x, y, 1, 0, far - 1];
+    const came = Math.atan2(from[1] - y, from[0] - x);
+    /** From the middle on that way: where the part ends, and from there a little way in, so that one sees on what the line ends. Not into the word. */
+    const rim = (way) => {
+      const [c, d] = [Math.cos(way), Math.sin(way)];
+      let far = 0;
+      while (far < long && at(side, x + c * far, y + d * far)) far++;
+      const word = Math.min((size * text.length * 0.31) / Math.abs(c || 1e-9), (size * 0.37) / Math.abs(d || 1e-9)) + IN;
+      return { out: [x + c * far, y + d * far], end: Math.max(Math.min(far, word), far - IN), c, d };
+    };
+    const first = rim(came);
+    /** How far a line to there runs over the drawing on its way. */
+    const over = ([a, b]) => {
+      const n = Math.ceil(Math.hypot(a - from[0], b - from[1]));
+      let k = 0;
+      for (let i = 0; i < n - CELL; i++) if (there(side, from[0] + ((a - from[0]) * i) / n, from[1] + ((b - from[1]) * i) / n)) k++;
+      return k;
+    };
+    const last = [x, y, 1, 0, first.end - 1];
+    if (!seam(side, first.out)) return [last, last];
+    const most = over(first.out);
+    for (let turn = 1; turn <= 8; turn++)
+      for (const way of [came - turn * TURN, came + turn * TURN]) {
+        const { out, end, c, d } = rim(way);
+        const p = [x + c * end, y + d * end, 1, 0, 0];
+        if (!seam(side, out) && over(out) <= most && free(side, p, was)) return [p, last];
+      }
+    return [null, last];
   };
-  // One place for both, if there is one: then the dot stays where it is when the page turns into 3D.
-  const both = sides.length && tip.page === tip.solid && place(tip.page, ['page', 'solid']);
+  // One place for both, if there is one: then the dot stays where it is when the page turns into 3D. Best is one that touches nothing else.
+  const clear = (side, p) => !seam(side, p);
+  const both = sides.length && tip.page === tip.solid && place(tip.page, ['page', 'solid'], clear);
   if (both) tip.page = tip.solid = both;
-  else for (const side of sides) tip[side] = place(tip[side], [side]) ?? edge(tip[side], side);
+  else
+    for (const side of sides) {
+      const was = tip[side];
+      const [good, last] = (tip[side] = place(was, [side], clear)) ? [] : edge(was, side);
+      tip[side] ??= good ?? place(was, [side]) ?? last;
+    }
 }
 /** The line of a name, straight on from its end and then to its part, and the dot there, if any. way: 1 to the left, -1 to the right, 0 not
  *  at all. to: a place from above. At something fine it ends at the edge and has no dot, which would hide it. */
@@ -432,8 +469,11 @@ function* put(m, v, seen, words, { small, rim, tall }) {
   const by = letters(m);
   const ids = [...by.keys()];
   const grounds = seen.map((s) => whoseCells(s, ids));
-  /** What the line of a name costs for what it runs over at a moment: what is fine, and other parts that have a name. */
-  const toll = (l, i, s) => (things[s].length ? SPOIL * spoils(l, things[s]) : 0) + ASTRAY * strays(l, grounds[s], ids.indexOf(shown[i].p.id) + 1);
+  /** The letters and signs on other parts that it runs over at a moment. */
+  const signs = words.map((list) => list.filter((w) => w.page && w.text.trim().length === 1));
+  const over = ([a, b], id, s) => signs[s].reduce((n, w) => n + (w.id !== id && away(w.page, a, b) < w.page[2] * 0.45 ? 1 : 0), 0);
+  /** What the line of a name costs for what it runs over at a moment: what is fine, a letter, and other parts that have a name. */
+  const toll = (l, i, s) => (things[s].length ? SPOIL * spoils(l, things[s]) : 0) + UNREAD * over(l, shown[i].p.id, s) + ASTRAY * strays(l, grounds[s], ids.indexOf(shown[i].p.id) + 1);
   /** The same for all the moments that it is there. */
   const tolls = (l, i) => seen.reduce((sum, _, s) => sum + (shown[i].when[s]?.page.most ? toll(l, i, s) : 0), 0) / seen.length;
   /** Pairs of parts that stand clear of each other: the first left of the second. */
