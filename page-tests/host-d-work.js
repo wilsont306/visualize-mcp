@@ -289,7 +289,7 @@ const WALKS = [
 // edge. Each of them is seen on the way: the Line notes on a touch screen only.
 const LINE_NOTES = '.line-notes > span';
 const STANDS = {
-  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-key, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
+  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-stage, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
   words: [0, `.card-title > *, .algo-note, .algo-controls .count, .algo-ask p, .algo-code h3, .algo-folds > :first-child summary, figcaption, ${LINE_NOTES}, .lc-h, .field-label, .code-out, .err-card p, .py-down p, .stages .n, .compare tbody th, .try-it p, .went-wrong .n, .checkpoints li, .refs b, .try-note, .pro-compare summary`],
   margin: [-12, '.pseudo, .table-scroll, .line-card, .code-out, .err-card, .stages .btn-row, .step-list .btn-row, .try-it, .went-wrong .btn-row, .refs .btn-row'],
 };
@@ -464,8 +464,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
       for (const line of off.values()) t.diagnostic(line);
       assert.deepEqual([...off.values()], []);
       const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
-      // (On a phone each part of the 3D model has its name in the picture, and there is no key to them.)
-      assert.deepEqual(parts.filter((part) => !stood.has(part)), [touch ? '.rig-key' : LINE_NOTES], 'every part was seen');
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
     });
   }
 }

@@ -454,8 +454,8 @@ export async function modelOf(b, studio) {
     meets,
     points,
     flowing: () => flows.some(({ ways }) => ways.has(now.index)),
-    // The arrows of the pose that say something: { part: its number among the sights, says, kind, ends: where it is from and to }.
-    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says, entry }) => ({ part: number, says, kind: entry.kind, ends: entry.ends })),
+    // The arrows of the pose that say something: { part: its number among the sights, on: the part it is on, says, kind, ends: where it is from and to }.
+    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says, entry }) => ({ part: number, on: at.get(entry.part.p.id), says, kind: entry.kind, ends: entry.ends })),
     // The place that some words about a hand mean, in the world: its thumb or its fingers. Null for any other part or words.
     spotOf(i, text) {
       const { p, body } = parts[i] ?? { p: {} };

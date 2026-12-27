@@ -229,8 +229,9 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     return found.length ? found : one.length <= NAMES ? one : []; // a model of a few parts has them named whatever is said
   });
   function wanted() {
+    const arrows = model.saying(); // a part whose arrow says something needs no name beside that
     const own = Object.entries(shownPose.names).filter(([id]) => at.has(id)).map(([id, text], k) => ({ text: text ? capital(plain(text)) : nameOf(b.parts[at.get(id)]), parts: [at.get(id)], now: k === 0, must: k === 0, wish: true }));
-    let list = own.length ? own : spoken[lastIndex].map((l) => ({ text: l.name, parts: l.parts }));
+    let list = own.length ? own : spoken[lastIndex].map((l) => ({ text: l.name, parts: l.parts.filter((i) => !arrows.some((a) => a.on === i)) }));
     if (lit.size) {
       const its = (n) => n.parts.some((i) => lit.has(b.parts[i].id));
       const named = list.filter(its);
@@ -238,7 +239,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       list = [...named, ...rest.map((l) => ({ text: l.name, parts: l.parts.filter((i) => lit.has(b.parts[i].id)) }))];
     }
     list = list.map((n) => ({ ...n, parts: n.parts.filter(model.there) })).filter((n) => n.parts.length).slice(0, NAMES);
-    list.splice(1, 0, ...model.saying().map(({ part, says, kind, ends }) => ({ arrow: { kind, ends }, text: capital(plain(says)), parts: [part], must: true })));
+    list.splice(1, 0, ...arrows.map(({ part, says, kind, ends }) => ({ arrow: { kind, ends }, text: capital(plain(says)), parts: [part], must: true })));
     for (const i of new Set([pointed, pressed])) {
       if (i >= 0 && model.there(i) && !list.some((n) => n.parts.includes(i))) list.push({ text: kindOf(i).name, parts: [i], must: true, asked: true });
     }

@@ -5,7 +5,8 @@
 // three.js has it, and what is drawn is counted at the graphics card.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, show, now, press, at, primary, steady, claude, goTo, until, blockOf } from './harness.js';
+import { EXAMPLE } from '../src/lesson/rigguide.js';
+import { client, results, useHost, openHost, show, now, press, at, primary, steady, claude, goTo, until, blockOf } from './harness.js';
 
 useHost(['quicksort']);
 
@@ -22,7 +23,7 @@ const machine = (over = {}) => ({
   title: 'The machine',
   view: [0, 20],
   parts: [
-    { id: 'board', shape: 'box', size: [12, 0.3, 7], tone: 'wood' },
+    { id: 'board', shape: 'box', size: [20, 0.3, 11], tone: 'wood' },
     { id: 'cart', parent: 'board', shape: 'box', size: [1.4, 1, 1], at: [-4, 0.65, 1.8], tone: 'blue' },
     { id: 'loop', parent: 'board', shape: 'ring', size: [2.4, 2.4, 0.3], hole: 0.8, at: [0, 1.4, -2], tone: 'copper' },
     { id: 'ball-a', parent: 'board', shape: 'sphere', size: [0.8, 0.8, 0.8], at: [-4.6, 2.6, -1], tone: 'red' },
@@ -33,7 +34,7 @@ const machine = (over = {}) => ({
     { id: 'mast', parent: 'board', shape: 'box', size: [0.3, 3, 0.3], tilt: [0, 0, 90], at: [0, 3.4, -2], tone: 'metal' },
   ],
   keyframes: [
-    { t: 0, caption: 'All of it stands still.', names: { loop: 'the wire loop', cart: '' }, arrows: [{ on: 'cart', way: [1.5, 0, 0], says: 'pushed along' }] },
+    { t: 0, caption: 'All of it stands still.', names: { loop: 'the wire loop', 'ball-a': '' }, arrows: [{ on: 'cart', way: [1.5, 0, 0], says: 'pushed along' }] },
     { t: 2, caption: 'The cart has gone, and something runs.', slide: { cart: [3, 0, 0], 'ball-b': [1, 0, 0] }, flow: { loop: 1 }, half: ['joint'], hide: ['mast'], names: { loop: '' } },
     { t: 4, caption: 'Look behind the screen.', names: { prize: 'The prize' } },
   ],
@@ -123,7 +124,7 @@ test('the names a pose gives are in the picture, the first of them marked, each 
   const { tab, frame, seen } = await openModel();
   assert.deepEqual((await names(frame)).sort((a, b) => b.first - a.first || a.text.localeCompare(b.text)), [
     { text: 'The wire loop', first: true, sign: null },
-    { text: 'Cart', first: false, sign: null },
+    { text: 'Ball a', first: false, sign: null },
     { text: 'Pushed along', first: false, sign: '#4fae8a' },
   ]);
   const marked = await now(frame).locator('.rig-name.first').evaluate((n) => getComputedStyle(n).backgroundColor);
@@ -247,6 +248,16 @@ test('what flows glides on by itself, three heads to a ring, 30 pictures a secon
   await far('4000px');
   await wait(200);
   assert.equal(await drawnIn(frame, 600), 0, 'scrolled out of sight nothing is drawn');
+  const asked = await frame.evaluate(() => new Promise((done) => {
+    const own = window.requestAnimationFrame;
+    let times = 0;
+    window.requestAnimationFrame = (go) => ((times += 1), own(go));
+    setTimeout(() => {
+      window.requestAnimationFrame = own;
+      done(times);
+    }, 400);
+  }));
+  assert.equal(asked, 0, 'and nothing waits for the next frame');
   await far('');
   await until(() => drawnIn(frame, 300), (n) => n > 0, 'it to go on as it comes into sight');
   // The tab is hidden.
@@ -290,7 +301,9 @@ test('the card stands there with its words and its buttons before the model is m
       const stage = document.querySelector('#step-machine[data-state="now"] .rig-stage');
       if (!stage || window.first) return;
       const step = stage.closest('.step');
-      window.first = { drawn: stage.dataset.drawn ?? null, caption: step.querySelector('.rig-caption .now')?.textContent, buttons: step.querySelectorAll('.rig-poses-acts button').length };
+      window.first = {};
+      // In the first frame the card is seen in.
+      requestAnimationFrame(() => (window.first = { drawn: stage.dataset.drawn ?? null, caption: step.querySelector('.rig-caption .now')?.textContent, buttons: step.querySelectorAll('.rig-poses-acts button').length }));
     }).observe(document.body, { childList: true, subtree: true, attributes: true });
   });
   await show(host, { example: 'quicksort', lesson: { blocks: [machine(), note(1)], keyPoints: undefined, image: undefined, pace: 'steps' } });
@@ -298,6 +311,45 @@ test('the card stands there with its words and its buttons before the model is m
   await steady(frame);
   assert.deepEqual(await frame.evaluate(() => window.first), { drawn: null, caption: 'All of it stands still.', buttons: 2 });
   assert.equal(await now(frame).locator('.rig-stage').getAttribute('data-drawn'), 'true');
+  await tab.close();
+});
+
+test('a model as the guide shows one goes through teach and is played to its end, with the names of each pose', { timeout: 90000 }, async () => {
+  const { args } = results.quicksort;
+  const lesson = { ...args.lesson, blocks: [EXAMPLE, ...args.lesson.blocks] };
+  const result = await client.callTool({ name: 'teach', arguments: { ...args, lesson } });
+  assert.notEqual(result.isError, true, result.content?.[0]?.text);
+  results.crank = { args: { ...args, lesson }, result };
+  const host = await openHost(CAPS, FULL, { width: 900 });
+  const { tab, frame, seen } = host;
+  await show(host, { example: 'crank', lesson: { pace: 'steps' } });
+  await press(frame);
+  await goTo(frame, 'crank');
+  for (const [k, pose] of EXAMPLE.keyframes.entries()) {
+    if (k) await next(frame);
+    await steady(frame);
+    const capital = (text) => text[0].toUpperCase() + text.slice(1);
+    const given = Object.entries(pose.names ?? {}).map(([id, says]) => capital(says || id));
+    const said = (pose.arrows ?? []).map((a) => a.says);
+    const there = (await names(frame)).map((n) => n.text);
+    assert.deepEqual(said.filter((text) => !there.includes(text)), [], `pose ${k + 1}: what its arrows say`);
+    const others = there.filter((text) => !said.includes(text));
+    if (given.length) assert.deepEqual(others.sort(), given.sort(), `pose ${k + 1}`);
+    else assert.ok(others.length <= 3 && others.every((text) => pose.caption.toLowerCase().includes(text.toLowerCase()) && !pose.arrows?.some((a) => capital(a.on) === text)), `pose ${k + 1}: ${others}`);
+  }
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('a field of a pose that can’t be read costs only itself: the model is there with all the rest', { timeout: 60000 }, async () => {
+  const wrong = machine();
+  wrong.keyframes[0] = { ...wrong.keyframes[0], names: { loop: 'the wire loop', nobody: 'Nobody' }, flow: { cart: 7 }, view: 'left' };
+  const { tab, frame, seen } = await open([wrong, note(1)]);
+  await steady(frame);
+  const said = (await names(frame)).map((n) => n.text);
+  assert.ok(said.includes('The wire loop') && said.includes('Pushed along') && !said.includes('Nobody'), said.join());
+  assert.equal(await now(frame).locator('.rig-canvas').count(), 1);
+  assert.deepEqual(seen.errors, []);
   await tab.close();
 });
 
