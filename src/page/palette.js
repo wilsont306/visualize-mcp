@@ -29,17 +29,17 @@ export function cssTokens() {
 export const TONES = {
   ink: '#3b4763',
   metal: '#ccd4e0',
-  wood: '#d3a466',
-  skin: '#f0c3a2',
-  accent: '#e8703f',
+  wood: '#94613a',
+  skin: '#e2b78f',
+  accent: '#f0762b',
   paper: '#f6ecd4',
   blue: '#5180df',
   green: '#3d9c7a',
   red: '#e4695a',
-  yellow: '#f6c945',
+  yellow: '#fbd23c',
   violet: '#a596ea',
-  copper: '#dd8d55',
-  brass: '#e8b956',
+  copper: '#c4603f',
+  brass: '#b3902f',
   glass: '#cfe3f5',
 };
 // What a builder of parts asks for by what it is, not by a tone of the lesson (rig/parts.js).
@@ -93,8 +93,8 @@ export const PRINT = { dark: '#1d2433', pale: '#ffffff' };
 // above and off the paper, the sun, and the light from behind that parts a thing from its ground. How strong each is stands beside
 // its colour. The paper itself is a token (--ds-paper).
 export const SHEETS = {
-  light: { line: '#1d2433', rule: '#c9d8f1', rules: 0.9, shade: '#24345e', shadow: 0.2, sky: '#ffffff', bounce: '#cfd3e4', fill: 1.15, sun: '#fff8ee', strong: 2.3, rim: '#dbe6ff', back: 0.7, shine: 1 },
-  dark: { line: '#c3c8d6', rule: '#4a5268', rules: 0.62, shade: '#000000', shadow: 0.5, sky: '#e9edf8', bounce: '#6d7488', fill: 0.85, sun: '#fff3e2', strong: 1.9, rim: '#b9ccff', back: 1.3, shine: 0.75 },
+  light: { line: '#1d2433', rule: '#c9d8f1', rules: 0.72, shade: '#24345e', shadow: 0.2, sky: '#ffffff', bounce: '#cfd3e4', fill: 1.15, sun: '#fff8ee', strong: 2.3, rim: '#dbe6ff', back: 0.7, shine: 1 },
+  dark: { line: '#c3c8d6', rule: '#4a5268', rules: 0.5, shade: '#000000', shadow: 0.5, sky: '#e9edf8', bounce: '#6d7488', fill: 0.85, sun: '#fff3e2', strong: 1.9, rim: '#b9ccff', back: 1.3, shine: 0.75 },
 };
 // What shines in the metal: a pale room with a window over it, one at its left and a warm one behind who looks. [colour, how bright].
 export const ROOM = { walls: ['#c9d2e4', 0.75], floor: ['#8b8f9c', 0.6], above: ['#ffffff', 6], left: ['#ffffff', 3.2], warm: ['#fff3df', 2.2] };

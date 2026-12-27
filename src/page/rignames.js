@@ -15,6 +15,7 @@ const PAST = STEP; // and for each point where its line goes over another part
 const CROSS = 400; // and for each line it goes across
 const WHOLE = 0.85; // how much of a part shows for it to count as all of it
 const FAITH = 1; // how much another place loses for each pixel it is from the one a name had
+const HIDDEN = 0.4; // how much of a named part may be hidden before what hides it is seen through
 const WAYS = 16; // the directions tried round a part
 const TOUCH = 1.5 * STEP; // two lines that end nearer than this look like one: whose name is whose can't be told
 const KEEP = 30 * STEP; // how much better another place must be for a name to go there
@@ -46,22 +47,11 @@ const span = (parts) => {
 const inOwn = ({ size, inverse: m }) => ([x, y, z], at) => [0, 1, 2].map((k) => ((m[k] * x + m[k + 4] * y + m[k + 8] * z + at * m[k + 12]) * 2) / size[k]);
 const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 
-// What the camera sees. solids: { shape, size, inverse } with inverse the matrix from the world to the solid's own space, 16
-// numbers by columns; part: which part it belongs to, where a part is made of several, which stand together in the list (else each
-// is a part of its own); clear: a part that is faded, seen through by those that are not. eye: where the camera is; ahead,
-// right, up: from it to the middle of the picture, and on to its right edge and its top. Gives, for each point of the grid,
-// the part in front (-1 for none); for each part how many points it shows at (shown) and would without the others (all); and
-// where its middle is in the picture (of several solids, that of the one in the middle), null where another part is before that
-// (middles).
-export function look({ solids, eye, ahead, right, up, w, h }) {
+// The rays through the points of the grid: visit(i, tell) tells of each that meets solid i, where on the grid and how far along.
+function rays({ solids, eye, ahead, right, up, w, h }) {
   const [cols, rows] = [Math.max(1, Math.floor(w / STEP)), Math.max(1, Math.floor(h / STEP))];
   const partOf = solids.map((solid, i) => solid.part ?? i);
   const parts = Math.max(-1, ...partOf) + 1;
-  const front = new Int16Array(cols * rows).fill(-1);
-  const near = new Float64Array(cols * rows).fill(Infinity);
-  const counted = new Int16Array(cols * rows).fill(-1); // the part last counted at a point, so that two solids of one count once
-  const [shown, all, faded] = [new Array(parts).fill(0), new Array(parts).fill(0), new Array(parts).fill(false)];
-  solids.forEach(({ clear }, i) => clear && (faded[partOf[i]] = true));
   // Where the middle of each solid is, from the eye. (The matrix only turns and moves, so its turn back is its rows.)
   const tos = solids.map(({ inverse: m }) => [0, 1, 2].map((k) => -(m[4 * k] * m[12] + m[4 * k + 1] * m[13] + m[4 * k + 2] * m[14]) - eye[k]));
   const [aa, rr, uu] = [dot(ahead, ahead), dot(right, right), dot(up, up)];
@@ -78,10 +68,7 @@ export function look({ solids, eye, ahead, right, up, w, h }) {
     const [[x0, x1], [y0, y1]] = [edge(right, rr), edge(up, uu)];
     return [Math.max(0, Math.floor(((x0 + 1) / 2) * cols)), Math.min(cols, Math.ceil(((x1 + 1) / 2) * cols)), Math.max(0, Math.floor(((1 - y1) / 2) * rows)), Math.min(rows, Math.ceil(((1 - y0) / 2) * rows))];
   };
-  // A part that is not faded is in front of any that is, whatever the distance.
-  const order = solids.map((_, i) => i).sort((a, b) => Number(faded[partOf[a]]) - Number(faded[partOf[b]]));
-  for (const i of order) {
-    const part = partOf[i];
+  function visit(i, tell) {
     const own = inOwn(solids[i]);
     const [o, a, r, u] = [own(eye, 1), own(ahead, 0), own(right, 0), own(up, 0)];
     const enter = ENTER[solids[i].shape];
@@ -97,13 +84,80 @@ export function look({ solids, eye, ahead, right, up, w, h }) {
         if (od * od < dd * (oo - 3)) continue;
         const t = enter(o, dx, dy, dz);
         if (!(t > 0) || t === Infinity) continue;
-        if (counted[k] !== part) all[part] += 1;
-        counted[k] = part;
-        if (t >= near[k] || (faded[part] && front[k] >= 0 && !faded[front[k]])) continue;
-        near[k] = t;
-        front[k] = part;
+        tell(k, t);
       }
     }
+  }
+  return { cols, rows, partOf, parts, tos, visit };
+}
+
+// Which parts to see through, so that enough shows of those in watch: the ones before a part of which less than so much is free, and
+// each hides some of it. before: those that are seen through already. They stay so a little longer, so that none comes and goes.
+export function hiders(view, watch, before = new Set()) {
+  const { cols, rows, partOf, visit } = rays(view);
+  const found = new Set();
+  const its = view.solids.map((_, i) => i);
+  for (const part of watch) {
+    const near = new Float64Array(cols * rows).fill(Infinity);
+    for (const i of its) if (partOf[i] === part) visit(i, (k, t) => (near[k] = Math.min(near[k], t)));
+    const all = near.reduce((sum, t) => sum + Number(t < Infinity), 0);
+    const hidden = new Set();
+    const by = new Map(); // what hides it -> where
+    for (const i of its) {
+      const other = partOf[i];
+      if (watch.includes(other)) continue;
+      visit(i, (k, t) => {
+        if (t >= near[k] || near[k] === Infinity) return;
+        hidden.add(k);
+        (by.get(other) ?? by.set(other, new Set()).get(other)).add(k);
+      });
+    }
+    const was = [...by.keys()].some((other) => before.has(other));
+    if (hidden.size <= all * (was ? HIDDEN - 0.12 : HIDDEN)) continue;
+    for (const [other, at] of by) if (at.size > all * 0.08) found.add(other);
+  }
+  return found;
+}
+
+// What the camera sees. solids: { shape, size, inverse } with inverse the matrix from the world to the solid's own space, 16
+// numbers by columns; part: which part it belongs to, where a part is made of several, which stand together in the list (else each
+// is a part of its own); clear: a part that is faded, seen through by those that are not; through: a part that shows through those before it. eye: where the camera is; ahead,
+// right, up: from it to the middle of the picture, and on to its right edge and its top. Gives, for each point of the grid,
+// the part in front (-1 for none); for each part how many points it shows at (shown) and would without the others (all); and
+// where its middle is in the picture (of several solids, that of the one in the middle), null where another part is before that
+// (middles).
+export function look(view) {
+  const { solids, eye, ahead, right, up, w, h } = view;
+  const { cols, rows, partOf, parts, tos, visit } = rays(view);
+  const front = new Int16Array(cols * rows).fill(-1);
+  const near = new Float64Array(cols * rows).fill(Infinity);
+  const counted = new Int16Array(cols * rows).fill(-1); // the part last counted at a point, so that two solids of one count once
+  const [shown, all, faded] = [new Array(parts).fill(0), new Array(parts).fill(0), new Array(parts).fill(false)];
+  const over = new Map(); // where the parts are that show through what is before them
+  solids.forEach(({ clear, through }, i) => {
+    if (clear) faded[partOf[i]] = true;
+    if (through && !over.has(partOf[i])) over.set(partOf[i], new Set());
+  });
+  const [aa, rr, uu] = [dot(ahead, ahead), dot(right, right), dot(up, up)];
+  // A part that is not faded is in front of any that is, whatever the distance.
+  const order = solids.map((_, i) => i).sort((a, b) => Number(faded[partOf[a]]) - Number(faded[partOf[b]]));
+  for (const i of order) {
+    const part = partOf[i];
+    visit(i, (k, t) => {
+      if (counted[k] !== part) all[part] += 1;
+      counted[k] = part;
+      over.get(part)?.add(k);
+      if (t >= near[k] || (faded[part] && front[k] >= 0 && !faded[front[k]])) return;
+      near[k] = t;
+      front[k] = part;
+    });
+  }
+  // One that shows through is where it is, though others are before it, once they hide most of it.
+  const faint = new Set();
+  for (const [part, points] of over) {
+    if (front.reduce((sum, i) => sum + Number(i === part), 0) >= 0.4 * all[part]) continue;
+    faint.add(part);
+    for (const k of points) front[k] = part;
   }
   for (const i of front) if (i >= 0) shown[i] += 1;
   // Each part is looked at once more, straight at its middle: a small one can fall between the points of the grid, and what
@@ -123,7 +177,7 @@ export function look({ solids, eye, ahead, right, up, w, h }) {
       const t = ENTER[solid.shape](own(eye, 1), ...own(to, 0));
       if (t > 0 && t < first) [first, who] = [t, partOf[k]];
     });
-    return who === part ? at : null;
+    return who === part || faint.has(part) ? at : null;
   });
   return { cols, rows, dx: w / cols, dy: h / rows, w, h, front, shown, all, middles };
 }
@@ -145,10 +199,11 @@ const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p
 
 // Where the names stand. names: { parts, w, h, must, aside }: the parts it names (it goes to the one that shows most), its size as a
 // tag, and whether it has to be there: such a name is given even to a part of which a sliver shows, and lies on its own part where
-// there is no other way. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
+// there is no other way; wish: so is this one, but it gives way where there is no room for all. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
 // keeps its place by its part while it can. Gives for each name null where none of its parts shows, else { on, box, line }: the
 // part it is at, its box (null where there is no room for it), and the line from its part to it.
-export function place(names, seen, taken = [], was = []) {
+// touches(part, point): whether one sees the part itself there, where that can be asked: a line never ends on nothing.
+export function place(names, seen, taken = [], was = [], touches = () => true) {
   const { cols, rows, dx, dy, w, h, front, all, middles } = seen;
   const shown = seen.shown.map((n, i) => (middles[i] ? Math.max(1, n) : n));
   const cells = (box, pad = 0) => [Math.floor((box.x - pad) / dx), Math.ceil((box.x + box.w + pad) / dx), Math.floor((box.y - pad) / dy), Math.ceil((box.y + box.h + pad) / dy)];
@@ -174,7 +229,7 @@ export function place(names, seen, taken = [], was = []) {
     const had = was[i]?.box && shown[was[i].on] >= Math.max(1, all[was[i].on] * 0.2) ? was[i].on : null;
     const on = had ?? name.parts.reduce((best, k) => (shown[k] > shown[best] ? k : best), name.parts[0]);
     // A part that shows a sliver from behind others is not one to name; one that had its name keeps it a little longer.
-    if (!shown[on] || shown[on] < all[on] * (name.must ? 0.02 : was[i]?.box ? 0.2 : 0.3)) return null;
+    if (!shown[on] || shown[on] < all[on] * (name.must || name.wish ? 0.05 : was[i]?.box ? 0.2 : 0.3)) return null;
     const own = [];
     front.forEach((k, at) => k === on && own.push({ x: ((at % cols) + 0.5) * dx, y: (Math.floor(at / cols) + 0.5) * dy }));
     if (middles[on] && !own.length) own.push(middles[on]);
@@ -183,9 +238,16 @@ export function place(names, seen, taken = [], was = []) {
     // The point of the part that is nearest its middle, which can be off it, or behind another part. In what shows of a wide part it
     // stands well on it, not on its edge.
     const within = own.filter((p) => [[dx, 0], [-dx, 0], [0, dy], [0, -dy]].every(([x, y]) => p.x + x > 0 && p.x + x < w && front[Math.floor((p.y + y) / dy) * cols + Math.floor((p.x + x) / dx)] === on));
-    const heart = (middle !== middles[on] && within.length > own.length * 0.3 ? within : own).reduce((best, p) => (Math.hypot(p.x - middle.x, p.y - middle.y) < Math.hypot(best.x - middle.x, best.y - middle.y) ? p : best));
+    const off = (p) => Math.hypot(p.x - middle.x, p.y - middle.y);
     const held = (at, by, step) => Math.min(Math.max(at, by - step / 2.1), by + step / 2.1);
-    return { on, own, heart: { x: held(middle.x, heart.x, dx), y: held(middle.y, heart.y, dy) }, box: null, line: null };
+    const near = (middle !== middles[on] && within.length > own.length * 0.3 ? within : own).sort((p, q) => off(p) - off(q));
+    let heart = null;
+    for (let k = 0; k < near.length && !heart; k += k < 8 ? 1 : Math.ceil(near.length / 24)) {
+      const at = { x: held(middle.x, near[k].x, dx), y: held(middle.y, near[k].y, dy) };
+      if (touches(on, at)) heart = at;
+    }
+    if (!heart) return null;
+    return { on, own, heart, box: null, line: null };
   });
   const boxAt = ({ x, y }, name) => ({ x: x - name.w / 2, y: y - name.h / 2, w: name.w, h: name.h });
   const free = (box) => inside(box) && boxes.every((other) => apart(box, other)) && lines.every(([p, q]) => !crosses(p, q, box));
@@ -269,9 +331,10 @@ export function place(names, seen, taken = [], was = []) {
       }
     };
     search(false);
-    if (!best && names[i].must) search(true);
+    if (!best && (names[i].must || names[i].wish)) search(true);
     if (!best) return;
-    if (names[i].aside) best.line = [nearEdge(best.line, out[i].on), best.line[1]];
+    const edge = names[i].aside && nearEdge(best.line, out[i].on);
+    if (edge && touches(out[i].on, edge)) best.line = [edge, best.line[1]];
     Object.assign(out[i], { box: best.box, line: best.line, way: best.way, far: best.far, over: best.over });
     hold(best);
   }

@@ -12,6 +12,7 @@ const rad = (d) => (d * Math.PI) / 180;
 const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
 const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
 
+const PALE = 0.4; // how much one sees of a part that stands before what a pose is about
 const DIM = 0.2; // how much one sees of a part that a step is not about
 const ROUND = new Set(['sphere', 'atom']);
 // The ways one can go from the middle of a box to a corner, an edge or a side of it, and ways all round a ball: a thing reaches as
@@ -90,7 +91,7 @@ export async function modelOf(b, studio) {
   };
 
   // ---- The parts. Each has a hinge, which holds the part itself (body) at its offset, and the hinges of what hangs from it.
-  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, there: 1, middle: vector(), set: turned(p.tilt) }));
+  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, there: 1, pale: 1, middle: vector(), set: turned(p.tilt) }));
   const partOf = (id) => parts[at.get(id)];
   let root = null;
   for (const p of partOrder(b)) {
@@ -153,6 +154,7 @@ export async function modelOf(b, studio) {
 
   // ---- A moment of the move
   let lit = new Set();
+  let aside = new Set();
   let now = null;
   function pose(t) {
     now = poseAt(b, t);
@@ -183,7 +185,10 @@ export async function modelOf(b, studio) {
   const gone = (part) => Math.max(now.hidden?.[part.p.id] ?? 0, part.up ? gone(part.up) : 0);
   // How much one sees of each: less of what is going, and of what the step in play is not about.
   function shade() {
-    for (const part of parts) studio.fade(part.body, part.there * (lit.size && !lit.has(part.p.id) ? DIM : 1));
+    for (const part of parts) {
+      const dim = part.there * (lit.size && !lit.has(part.p.id) ? DIM : 1);
+      studio.fade(part.body, dim * part.pale, dim > 0.5);
+    }
     for (const { index, link } of arrows) link.group.visible = index === now.index;
     for (const { part, ways, cones } of flows) for (const cone of cones) cone.visible = ways.has(now.index) && part.there > 0.5;
   }
@@ -247,6 +252,16 @@ export async function modelOf(b, studio) {
     corners.push(part.link ? [] : cornersOf(part.body));
     await breathe();
   }
+  // A board or a table that nothing is said of may run out of the picture: the camera goes by the rest.
+  const said = new Set(frames.flatMap((f) => [...Object.keys(f.names), ...Object.keys(f.flow), ...f.arrows.map((a) => a.on)]));
+  const moves = (p) => frames.some((f) => (f.joints[p.id] ?? 0) !== (frames[0].joints[p.id] ?? 0) || String(f.slide?.[p.id] ?? [0, 0, 0]) !== String(frames[0].slide?.[p.id] ?? [0, 0, 0]));
+  const longest = Math.max(...parts.map(({ p }) => (p.size ? Math.max(...p.size) : 0)));
+  const ground = new Set(said.size ? parts.filter(({ p }) => {
+    if (!p.size || said.has(p.id) || moves(p)) return false;
+    const [least, middle, most] = [...p.size].sort((x, y) => x - y);
+    return p.shape === 'box' && least < 0.2 * middle && middle > 0.35 * most && most > 0.8 * longest;
+  }) : []);
+  if (ground.size === parts.length) ground.clear();
   const point = vector();
   await through(() => true, () => parts.forEach((part, n) => {
     if (part.there < 0.02) return;
@@ -254,7 +269,7 @@ export async function modelOf(b, studio) {
       point.copy(corner).applyMatrix4(part.body.matrixWorld);
       if (!low || point.y < low.y) low = { y: point.y, part };
       box.expandByPoint(point);
-      furthest(point);
+      if (!ground.has(part)) furthest(point);
     }
   }));
   const reach = Math.max(1e-6, box.getSize(vector()).length() / 2); // half of the way across all of it
@@ -280,6 +295,7 @@ export async function modelOf(b, studio) {
     const thick = Math.min(0.055 * reach, 0.24 * long);
     const link = buildLink({ shape: 'arrow', kind: a.kind ?? 'push', thick }, kit);
     root.hinge.add(link.group);
+    studio.through(link.group);
     const number = parts.length + k;
     const sight = see(number, root.hinge, { shape: 'cylinder', size: [2 * thick, long, 2 * thick] });
     const entry = { part: partOf(a.on), link, long, push: push.normalize(), thick, sight };
@@ -288,18 +304,20 @@ export async function modelOf(b, studio) {
   for (const { index, entry } of arrows) entry.sight.index = index;
 
   // ---- What flows: small arrowheads on the path of a part, as far from one another as they are along all of it
-  const cone = { wide: 0.042 * reach, long: 0.092 * reach };
-  const GAP = 0.34 * reach;
-  let head = null;
+  // They are twice as wide as the wire they run along, and never large.
+  const GAP = 0.6 * reach;
   flows = parts.flatMap((part) => {
     const { p } = part;
     const ways = new Map(frames.flatMap((f, k) => (f.flow[p.id] ? [[k, f.flow[p.id]]] : [])));
     if (!ways.size) return [];
-    head ??= lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
     const path = p.between ? null : pathOf(p);
     if (!path && !p.between) return []; // nothing runs in such a part
     const long = path ? path.getLength() : 1.2 * reach;
-    const count = Math.max(1, Math.min(6, Math.round(long / GAP)));
+    const thick = path?.thick ?? p.thick;
+    const cone = { wide: Math.max(0.016 * reach, Math.min(0.03 * reach, thick)) };
+    cone.long = 2.3 * cone.wide;
+    const head = lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
+    const count = Math.max(1, Math.min(12, Math.round(long / GAP)));
     const cones = Array.from({ length: count }, () => {
       const mesh = kit.solid(head, kit.paint('current'), { line: 'fine' });
       mesh.castShadow = mesh.receiveShadow = false;
@@ -307,7 +325,6 @@ export async function modelOf(b, studio) {
       part[p.between ? 'hinge' : 'body'].add(mesh);
       return mesh;
     });
-    const thick = path?.thick ?? p.thick;
     const round = Boolean(path) && path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
     // On a thin wire the arrowhead is round the wire. On a thick part it lies on the side one sees.
     const off = thick < 1.5 * cone.wide ? 0 : thick / 2 + 0.3 * cone.wide;
@@ -346,14 +363,24 @@ export async function modelOf(b, studio) {
   const floor = box.min.y - (still ? 0.002 : 0.09) * reach;
   studio.stand({ middle: box.getCenter(vector()), reach: 1.05 * reach, floor });
 
+  const solidsIn = (body) => {
+    const meshes = [];
+    body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && !o.userData.through && meshes.push(o));
+    return meshes;
+  };
+  // Whether a ray meets this part, or arrow, before any that hides it.
+  function meets(ray, who) {
+    const arrow = who >= parts.length ? arrows.find(({ index, number }) => index === now.index && number === who) : null;
+    const [found] = ray.intersectObjects(solidsIn(arrow ? arrow.link.group : parts[who].body), false);
+    if (!found || arrow) return Boolean(found);
+    return !parts.some((part, i) => i !== who && part.there > 0.5 && part.pale === 1 && !(lit.size && !lit.has(part.p.id)) && ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach);
+  }
   // Which part is under a ray, or -1.
   function hit(ray) {
     let [first, who] = [Infinity, -1];
     for (const [i, part] of parts.entries()) {
       if (part.there < 0.5) continue;
-      const meshes = [];
-      part.body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && meshes.push(o));
-      const [found] = ray.intersectObjects(meshes, false);
+      const [found] = ray.intersectObjects(solidsIn(part.body), false);
       if (found && found.distance < first) [first, who] = [found.distance, i];
     }
     return who;
@@ -363,16 +390,32 @@ export async function modelOf(b, studio) {
     pose,
     glide,
     hit,
+    meets,
     points,
     flowing: () => flows.some(({ ways }) => ways.has(now.index)),
     // The arrows of the pose that say something: { part: its number among the sights, says }.
     saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says }) => ({ part: number, says })),
+    // The numbers of all its arrows.
+    pointing: () => arrows.filter(({ index }) => index === now.index).map(({ number }) => number),
     // What stands in for each part that is there now, for the names. clear: a pale one.
     sights: () => sights
       .filter(({ part, index }) => (part < parts.length ? parts[part].there > 0.5 : index === now.index))
-      .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, clear: part < parts.length && lit.size > 0 && !lit.has(parts[part].p.id) })),
+      .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, through: part >= parts.length, clear: part < parts.length && (aside.has(part) || (lit.size > 0 && !lit.has(parts[part].p.id))) })),
     there: (i) => parts[i].there > 0.5,
     lettered: (i) => i < parts.length && Boolean(parts[i].p.print || parts[i].p.shape === 'atom'),
+    // What stands before the parts a pose is about, and is seen through (a set of their numbers). They go pale a little at a time, by
+    // so much each time this is asked; says whether they are there yet.
+    part(before, by = 1) {
+      aside = before;
+      let done = true;
+      parts.forEach((part, i) => {
+        const to = before.has(i) ? PALE : 1;
+        part.pale = Math.abs(to - part.pale) <= by ? to : part.pale + Math.sign(to - part.pale) * by;
+        done &&= part.pale === to;
+      });
+      shade();
+      return done;
+    },
     highlight(ids) {
       lit = new Set(ids);
       shade();

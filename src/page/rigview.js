@@ -4,7 +4,7 @@
 // most, and a press on any other part says its name. Where the device can't draw 3D (no WebGL), the poses' captions show as a
 // numbered list instead. THREE is the inlined three.js (a classic script before this one).
 import { poseAt, duration, filled } from '../engines/rig.js';
-import { look, place, kinds } from './rignames.js';
+import { look, place, kinds, hiders } from './rignames.js';
 import { studio } from './rig/studio.js';
 import { modelOf } from './rig/model.js';
 
@@ -15,7 +15,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const NAMES = 3; // the most names in a picture; an arrow's words come on top of them
-const START = [0.5, 0.4]; // the side it is seen from as it opens: how far round, how far from above
+const START = [29, 23]; // the side it is seen from as it opens, where the lesson gives none: how far round and how far from above, in degrees
 const OPEN = 26; // how wide the camera sees, in degrees: from afar, so that what is near does not look too large
 const FILL = 0.92; // how much of the picture the move may take, across and up
 const SLOW = 55; // a picture that takes longer than this to draw, in milliseconds, is made simpler
@@ -54,6 +54,9 @@ function posesList(frames, rich, mayAsk) {
 // A part's id in words, where it has no better name: "bite-handle" and "biteHandle" read "bite handle".
 const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
+// A name begins with a capital letter, but for one with a capital of its own further on (pH).
+const capital = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (first) => first.toUpperCase());
+
 // The rig in its own card (c), as a figure: the drawing, with the pose's number in its corner, and the pose's caption; then the time in
 // the move, the speed, and a pose back or on (on a phone right under the drawing). The card's main button plays it,
 // and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
@@ -64,7 +67,7 @@ const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $
 // instead, and a steps card keeps its flat diagram.
 export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
   const frames = filled(b);
-  const nameOf = (p) => plain(names[p.id] ?? words(p.id));
+  const nameOf = (p) => capital(plain(names[p.id] ?? words(p.id)));
   const parts = kinds(b.parts, nameOf, said);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
@@ -87,7 +90,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // of what there is to see from that side. Turning the model takes the camera back only where the move would not fit from that side,
   // and never nearer, so a drag turns the model and does not zoom.
   const camera = new THREE.PerspectiveCamera(OPEN, 16 / 10, 0.01, 1000);
-  let [yaw, pitch] = START;
+  let [yaw, pitch] = (b.view ?? START).map((degrees) => (degrees * Math.PI) / 180);
   let dist = 0;
   function aim() {
     const from = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -222,7 +225,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     return found.length ? found : one.length <= NAMES ? one : []; // a model of a few parts has them named whatever is said
   });
   function wanted() {
-    const own = Object.entries(shownPose.names).filter(([id]) => at.has(id)).map(([id, text], k) => ({ text: text ? plain(text) : nameOf(b.parts[at.get(id)]), parts: [at.get(id)], now: k === 0, must: true }));
+    const own = Object.entries(shownPose.names).filter(([id]) => at.has(id)).map(([id, text], k) => ({ text: text ? capital(plain(text)) : nameOf(b.parts[at.get(id)]), parts: [at.get(id)], now: k === 0, must: k === 0, wish: true }));
     let list = own.length ? own : spoken[lastIndex].map((l) => ({ text: l.name, parts: l.parts }));
     if (lit.size) {
       const its = (n) => n.parts.some((i) => lit.has(b.parts[i].id));
@@ -231,7 +234,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       list = [...named, ...rest.map((l) => ({ text: l.name, parts: l.parts.filter((i) => lit.has(b.parts[i].id)) }))];
     }
     list = list.map((n) => ({ ...n, parts: n.parts.filter(model.there) })).filter((n) => n.parts.length).slice(0, NAMES);
-    list.push(...model.saying().map(({ part, says }) => ({ text: plain(says), parts: [part], must: true })));
+    list.splice(1, 0, ...model.saying().map(({ part, says }) => ({ text: capital(plain(says)), parts: [part], must: true })));
     for (const i of new Set([pointed, pressed])) {
       if (i >= 0 && model.there(i) && !list.some((n) => n.parts.includes(i))) list.push({ text: kindOf(i).name, parts: [i], must: true, asked: true });
     }
@@ -256,11 +259,28 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     const box = stage.getBoundingClientRect();
     taken = [...stage.querySelectorAll(':scope > .caption')].map((n) => n.getBoundingClientRect()).map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }));
   }
-  function seenNow() {
+  function viewNow() {
     const m = camera.matrixWorld.elements;
     const tall = Math.tan((OPEN * Math.PI) / 360);
     const axis = (k, by) => [m[k] * by, m[k + 1] * by, m[k + 2] * by];
-    return look({ solids: model.sights(), eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w: canvas.clientWidth, h: canvas.clientHeight });
+    return { solids: model.sights(), eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w: canvas.clientWidth, h: canvas.clientHeight };
+  }
+  const touches = (part, { x, y }) => {
+    ray.setFromCamera(new THREE.Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2), camera);
+    return model.meets(ray, part);
+  };
+  // What stands before a part that the pose names, or before an arrow, goes pale, so that one sees what is spoken of.
+  let before = new Set();
+  let paling = 0;
+  function makeWay(list) {
+    const about = list.filter((n) => n.must || n.wish);
+    const watch = [...new Set([...about.map((n) => n.parts.length === 1 ? n.parts[0] : -1).filter((i) => i >= 0), ...model.pointing()])];
+    before = watch.length ? hiders(viewNow(), watch, before) : new Set();
+    if (model.part(before, calm.matches || !drawn ? 1 : 0.12) || paling || playing) return;
+    paling = requestAnimationFrame(() => {
+      paling = 0;
+      draw();
+    });
   }
   let spots = new Map(); // where each tag stands now, by its key
   function nameParts() {
@@ -269,8 +289,9 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       const key = `${n.parts.join(' ')} ${n.text}`;
       return { ...n, key, tag: tagOf(key, n.text) };
     });
+    makeWay(list);
     findTaken();
-    const found = list.length ? place(list.map(({ parts: of, must, tag }) => ({ parts: of, must, aside: of.some(model.lettered), w: tag.w, h: tag.h })), seenNow(), taken, list.map(({ key }) => spots.get(key))) : [];
+    const found = list.length ? place(list.map(({ parts: of, must, wish, tag }) => ({ parts: of, must, wish, aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches) : [];
     spots = new Map(list.map(({ key }, k) => [key, found[k]]));
     for (const [key, { node, line }] of tags) {
       const spot = spots.get(key);

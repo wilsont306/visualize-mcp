@@ -141,7 +141,7 @@ export function studio(renderer) {
       sheet.position.set(middle.x, floor, middle.z);
       sheet.scale.setScalar(reach * 10);
     }
-    squares.material.uniforms.square.value = reach / 7;
+    squares.material.uniforms.square.value = reach / 9;
     squares.material.uniforms.far.value = reach * 3.4;
     squares.material.uniforms.middle.value.copy(middle);
     sun.target.position.copy(middle);
@@ -211,13 +211,15 @@ export function studio(renderer) {
     }
     return kept[level];
   }
-  function fade(group, there) {
+  // dark: whether it still has its shadow.
+  function fade(group, there, dark = there > 0.5) {
     const level = Math.round(there * LEVELS);
     group.visible = level > 0;
-    if (group.userData.level === level) return;
-    group.userData.level = level;
+    const now = `${level} ${dark}`;
+    if (group.userData.level === now) return;
+    group.userData.level = now;
     group.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.through) return;
       o.userData.whole ??= { material: o.material, order: o.renderOrder, casts: o.castShadow, takes: o.receiveShadow };
       const { material, order, casts, takes } = o.userData.whole;
       const all = level === LEVELS;
@@ -225,10 +227,22 @@ export function studio(renderer) {
       if (o.userData.print) o.renderOrder = all ? order : 4;
       else if (!material.transparent) o.renderOrder = all ? order : 2 + Number(Boolean(o.userData.line));
       // With soft shadows whatever takes a shadow casts one too.
-      const dark = 2 * level > LEVELS;
       o.castShadow = casts && dark;
       o.receiveShadow = takes && dark;
     });
+  }
+
+  // An arrow says something wherever it is: where a part is before it, it shows through, faintly.
+  function through(group) {
+    const seen = [];
+    group.traverse((o) => o.isMesh && !o.userData.line && seen.push(o));
+    for (const o of seen) {
+      const material = Object.assign(o.material.clone(), { transparent: true, opacity: 0.45, depthWrite: false, depthFunc: THREE.GreaterDepth });
+      const mesh = new THREE.Mesh(o.geometry, material);
+      mesh.userData.through = true;
+      mesh.renderOrder = 5;
+      o.add(mesh);
+    }
   }
 
   function look(dark) {
@@ -280,5 +294,5 @@ export function studio(renderer) {
     shining?.dispose();
     renderer.renderLists.dispose();
   }
-  return { scene, kit: { paint, solid, print, inkOn }, stand, look, fade, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
+  return { scene, kit: { paint, solid, print, inkOn }, stand, look, fade, through, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
 }
