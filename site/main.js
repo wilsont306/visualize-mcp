@@ -31,7 +31,7 @@ for (const button of all('.copy')) {
     const text = one(button.dataset.copy).textContent;
     const copied = await copy(text);
     button.focus({ preventScroll: true });
-    if (!copied) return prompt('Copy this:', text);
+    if (!copied) return prompt('Copy this', text);
     button.classList.add('copied');
     if (label) label.textContent = 'Copied';
     heard.textContent = '';

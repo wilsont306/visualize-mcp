@@ -4,9 +4,9 @@ import { EDGE, END, EXACT, FIRST, STEEP, THIN, height, marked, missed, over, pla
 import { story } from './area-story.js';
 
 const PARTS = {
-  curve: ['The curve', 'It says how tall each slice is'], slice: ['One slice', 'As tall as the curve at its left side'], missed: ['Missed', `${told(missed(FIRST))} in all: too short, for the curve still climbs`], over: ['Too much', `${told(over(FIRST))} in all: too tall, for the curve already falls`],
-  sum: [`Six slices ${told(sum(FIRST))}`, 'All six put together; the first has no height'], exact: [`Integral ${told(EXACT)}`, 'The exact area: what slices without end would add up to'],
-  next: ['The next cut', 'Twelve slices would fill this as well'], off: ['The next cut', 'Twelve slices would not have this corner'], gap: [`Off by ${told(EXACT - sum(FIRST))}`, `Missed ${told(missed(FIRST))}, too much ${told(over(FIRST))}`], leaf: ['A thin slice', `One of ${THIN}: their sum rounds to ${told(sum(THIN))}`], stud: ['Left side', 'Here a slice takes its height from the curve'],
+  curve: ['The curve', 'It says how tall each slice is'], slice: ['One slice', 'As tall as the curve at its left side'], missed: ['Missed', `${told(missed(FIRST))} in all. Too short, because the curve still climbs`], over: ['Too much', `${told(over(FIRST))} in all. Too tall, because the curve already falls`],
+  sum: [`Six slices ${told(sum(FIRST))}`, 'All six put together. The first has no height'], exact: [`Integral ${told(EXACT)}`, 'The exact area. Slices without end would add up to it'],
+  next: ['The next cut', 'Twelve slices would fill this as well'], off: ['The next cut', 'Twelve slices would not have this corner'], gap: [`Off by ${told(EXACT - sum(FIRST))}`, `Missed ${told(missed(FIRST))}, too much ${told(over(FIRST))}`], leaf: ['A thin slice', `One of ${THIN}. Their sum rounds to ${told(sum(THIN))}`], stud: ['Left side', 'Here a slice takes its height from the curve'],
 };
 // From far the small parts count as the one they belong to.
 const OWN = { next: 'missed', off: 'over', gap: 'exact', leaf: 'slice', stud: 'curve' };
