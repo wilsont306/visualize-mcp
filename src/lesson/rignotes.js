@@ -1,6 +1,6 @@
 // What a 3D model that holds to the rules (rig.js) could still do better, for teach's reply: a part that hangs in the air,
-// one that turns into another, gears that don't mesh, a colour no part has, a part nobody can see, a pose that points at
-// nothing. A remark can cost the student a lesson written again, so each is made only where it is sure: the shapes are
+// one that turns into another, gears that don't mesh, a named part behind others, a colour no part has, a part nobody can
+// see, a pose that points at nothing. A remark can cost the student a lesson written again, so each is made only where it is sure: the shapes are
 // taken as larger than they are to say that two are apart, and as smaller to say that one is in the other.
 // Server only: the page does not load it.
 import { boxesAt, filled, framesAt, HOLE, isRoot, linkEnds, outOf, partBox, poseAt } from '../engines/rig.js';
@@ -16,6 +16,15 @@ const minus = (a, b) => a.map((v, i) => v - b[i]);
 const far = (a, b) => Math.hypot(...minus(a, b));
 const rad = (d) => (d * Math.PI) / 180;
 
+/** The remarks on every 3D model of a lesson that checkLesson passed. A part is called as on the drawing of the steps that play the model. */
+export function modelNotes(lesson) {
+  return lesson.blocks.filter((b) => b.type === 'rig').flatMap((b) => {
+    const drawn = new Set(lesson.blocks.filter((s) => s.type === 'steps' && s.items.some((i) => i.rig === b.id)).map((s) => s.diagram));
+    const labels = lesson.blocks.filter((d) => d.type === 'diagram' && drawn.has(d.id)).flatMap((d) => d.labels ?? []);
+    return rigNotes(b, Object.fromEntries(labels.map((l) => [l.on, l.text])));
+  });
+}
+
 /** The remarks on a rig block that checkLesson passed, the worst first. names: what a part is called elsewhere in the lesson, by its id. */
 export function rigNotes(b, names = {}) {
   const frames = filled(b);
@@ -23,7 +32,7 @@ export function rigNotes(b, names = {}) {
   const times = [...new Set(Array.from({ length: Math.min(POSES, frames.length) }, (_, i) => frames[Math.round(i * step)].t))];
   const poses = times.map((t) => stand(b, t));
   const between = times.slice(1).map((t, i) => stand(b, (times[i] + t) / 2));
-  const notes = [...into(b, poses, between), ...gears(b), ...afloat(b, poses), ...hands(b), ...colours(b), ...unseen(b, poses), ...pointless(b, names), ...idle(b)];
+  const notes = [...into(b, poses, between), ...gears(b), ...behind(b), ...afloat(b, poses), ...hands(b), ...colours(b), ...unseen(b, poses), ...pointless(b, names), ...idle(b)];
   return notes.slice(0, MOST).map((note) => `In the 3D model "${b.id}" ${note}`);
 }
 
@@ -129,6 +138,77 @@ const span = (poses) => {
   return Math.max(...[0, 1, 2].map((i) => Math.max(...points.filter((q) => q[0] === i).map((q) => q[2])) - Math.min(...points.filter((q) => q[0] === i).map((q) => q[1]))));
 };
 
+// ---- What is before what ------------------------------------------------------------------------------------------
+
+const VIEW = [29, 20]; // where a model that does not say is first seen from, as the page has it: degrees round and up
+const toViewer = ([round, up]) => [Math.sin(rad(round)) * Math.cos(rad(up)), Math.sin(rad(up)), Math.cos(rad(round)) * Math.cos(rad(up))];
+const isClear = (p) => p.tone === 'glass' || ['beaker', 'bulb', 'lens'].includes(p.shape); // seen through
+
+// How far from a point, the way given, a box (or the ball or the rod in it) begins that lies further on: 0 from inside it,
+// Infinity where it is missed.
+function enters({ middle, axes, half, round }, point, way) {
+  const own = minus(point, middle);
+  const o = axes.map((axis, j) => dot(own, axis) / half[j]);
+  const d = axes.map((axis, j) => dot(way, axis) / half[j]);
+  let [from, to] = [0, Infinity];
+  const flat = round === undefined ? [0, 1, 2] : round === 'ball' ? [] : [round];
+  for (const j of flat) {
+    if (Math.abs(d[j]) < 1e-9) {
+      if (Math.abs(o[j]) > 1) return Infinity;
+      continue;
+    }
+    const [a, c] = [(-1 - o[j]) / d[j], (1 - o[j]) / d[j]];
+    from = Math.max(from, Math.min(a, c));
+    to = Math.min(to, Math.max(a, c));
+  }
+  const curved = [0, 1, 2].filter((j) => !flat.includes(j));
+  if (curved.length) {
+    const sum = (u, v) => curved.reduce((all, j) => all + u[j] * v[j], 0);
+    const [a, h, c] = [sum(d, d), sum(o, d), sum(o, o) - 1];
+    if (a < 1e-12) {
+      if (c > 0) return Infinity;
+    } else {
+      const k = h * h - a * c;
+      if (k < 0) return Infinity;
+      from = Math.max(from, (-h - Math.sqrt(k)) / a);
+      to = Math.min(to, (-h + Math.sqrt(k)) / a);
+    }
+  }
+  return to > from + 1e-9 ? from : Infinity;
+}
+// A part as it is seen: round where it is round. A shape one sees past (a wheel's spokes, a spring) hides nothing.
+const ROUND = { sphere: 'ball', atom: 'ball', cylinder: 1, battery: 1, bolt: 1, cone: 1, gear: 2, pulley: 2, wheel: 2, lens: 2 };
+const SLIM = { cone: 0.6, bolt: 0.7, hand: 0.5, arrow: 0.6 }; // what of the box is there, about
+const OPEN = ['wheel', 'spring'];
+const looks = ({ p, outer }) => outer.map((q) => {
+  const by = SLIM[p.shape] && !p.between ? SLIM[p.shape] : 1;
+  return { ...q, half: q.half.map((v) => v * by), round: p.between || p.path ? 1 : ROUND[p.shape] };
+});
+// How much of a part others hide from there, 0 to 1.
+const DOTS = 11; // looked at, across the part
+function hiddenShare(parts, i, view) {
+  const [mine, ahead] = [looks(parts[i]), toViewer(view)];
+  const right = toViewer([view[0] + 90, 0]);
+  const up = [ahead[1] * right[2] - ahead[2] * right[1], ahead[2] * right[0] - ahead[0] * right[2], ahead[0] * right[1] - ahead[1] * right[0]];
+  const { middle, reach } = parts[i];
+  const beside = ({ middle: m, reach: r }) => Math.hypot(dot(minus(m, middle), right), dot(minus(m, middle), up)) < r + reach;
+  const walls = parts.filter((q, j) => j !== i && !q.gone && !isClear(q.p) && !OPEN.includes(q.p.shape) && beside(q)).flatMap(looks);
+  const corners = mine.flatMap((q) => cornersOf(q)).map((c) => [dot(minus(c, middle), right), dot(minus(c, middle), up)]);
+  const [x, y] = [0, 1].map((k) => [Math.min(...corners.map((c) => c[k])), Math.max(...corners.map((c) => c[k]))]);
+  const away = 2 * Math.max(...parts.map((q) => far(q.middle, middle) + q.reach)); // from further off than all of it
+  const back = ahead.map((v) => -v);
+  let [all, gone] = [0, 0];
+  for (let k = 0; k < DOTS * DOTS; k++) {
+    const [u, v] = [x[0] + ((x[1] - x[0]) * ((k % DOTS) + 0.5)) / DOTS, y[0] + ((y[1] - y[0]) * (Math.floor(k / DOTS) + 0.5)) / DOTS];
+    const eye = middle.map((m, n) => m + u * right[n] + v * up[n] + away * ahead[n]);
+    const at = Math.min(...mine.map((q) => enters(q, eye, back)));
+    if (at === Infinity) continue;
+    all++;
+    if (walls.some((q) => enters(q, eye, back) < at - 1e-6)) gone++;
+  }
+  return all ? gone / all : 0;
+}
+
 // ---- The remarks --------------------------------------------------------------------------------------------------
 
 // Two solid parts that are clear of each other in one pose and deep in each other in another, as one of them has turned. What
@@ -214,10 +294,8 @@ function afloat(b, poses) {
   b.parts.forEach((_, i) => sizes.set(root(i), (sizes.get(root(i)) ?? 0) + 1));
   const [main, most] = [...sizes].sort((x, y) => y[1] - x[1])[0];
   if (most < 3 || most <= b.parts.length / 2) return [];
-  const own = (pose, i) => minus(pose.parts[i].middle, outOf(pose.frames.get(b.parts.find(isRoot).id), [0, 0, 0])).map(Math.abs);
-  const still = (i) => b.keyframes.every((k) => !k.turn && !k.move) ? poses.every((pose) => far(own(pose, i), own(poses[0], i)) < room) : true;
   const loose = b.parts.map((_, i) => i).filter((i) => root(i) !== main);
-  const hanging = loose.filter((i) => !loose.some((j) => root(j) === root(i) && (MAY_HANG.includes(b.parts[j].shape) || b.keyframes.some((k) => k.flow?.[b.parts[j].id]) || !still(j) || poses.every((pose) => pose.parts[j].gone) || moves(b, b.parts[j]))));
+  const hanging = loose.filter((i) => !loose.some((j) => root(j) === root(i) && (MAY_HANG.includes(b.parts[j].shape) || b.keyframes.some((k) => k.flow?.[b.parts[j].id]) || poses.every((pose) => pose.parts[j].gone) || moves(b, b.parts[j]))));
   const ids = hanging.map((i) => b.parts[i].id);
   return ids.length ? [`${quoted(ids)} ${ids.length === 1 ? 'hangs' : 'hang'} in the air and ${ids.length === 1 ? 'touches' : 'touch'} no other part. Next time give ${ids.length === 1 ? 'it' : 'them'} a stand, or a board under the whole model.`] : [];
 }
@@ -243,41 +321,42 @@ function colours(b) {
   return [...missing].slice(0, 1).map(([colour, t]) => `the caption at ${at(t)} speaks of something ${colour}, and no part is ${colour}. Next time give the part it means that "tone".`);
 }
 
+// Parts that a pose names and that are mostly behind others where the model is first seen from. If all that is named can be
+// seen well from another side, the remark says which.
+const HIDDEN = 0.4;
+function behind(b) {
+  const named = b.keyframes.flatMap((k) => {
+    const ids = [...new Set([...Object.keys(k.names ?? {}), ...(k.arrows ?? []).filter((a) => a.says).map((a) => a.on)])];
+    if (!ids.length) return [];
+    const { parts } = stand(b, k.t);
+    return ids.map((id) => ({ id, t: k.t, parts, i: b.parts.findIndex((p) => p.id === id) }));
+  });
+  const bad = named.filter(({ parts, i }) => hiddenShare(parts, i, b.view ?? VIEW) > HIDDEN);
+  if (!bad.length) return [];
+  const ids = [...new Set(bad.map(({ id }) => id))].slice(0, 3);
+  const views = [15, 30, 45, 60].flatMap((up) => [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].map((round) => [round, up]));
+  const better = views.find((view) => [...bad, ...named].every(({ parts, i }) => hiddenShare(parts, i, view) < 0.75 * HIDDEN));
+  return [`other parts hide much of ${quoted(ids)} at ${at(bad[0].t)}, just when the pose speaks of ${ids.length === 1 ? 'it' : 'them'}. Next time ${better ? `try "view": [${better.join(', ')}], or ` : ''}spread the parts so that air is between them.`];
+}
+
 // Parts that stand behind others, or in them, from all the ways one may see the model as it opens, in every pose.
-const VIEWS = [0, 0.3, 0.5].flatMap((yaw) => [0.25, 0.45, 0.65].map((pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]));
-const CLEAR = ['beaker', 'bulb', 'lens']; // seen through
 function unseen(b, poses) {
+  const [round, up] = b.view ?? VIEW;
+  const views = [-20, 0, 20].flatMap((x) => [-12, 0, 12].map((y) => toViewer([round + x, Math.max(0, up + y)])));
   const ids = b.parts.flatMap((p, i) => {
     if (p.between || p.path) return [];
     const there = poses.filter(({ parts }) => !parts[i].gone);
     const covered = ({ parts }) => {
-      const walls = parts.filter((q, j) => j !== i && !q.gone && q.p.tone !== 'glass' && !CLEAR.includes(q.p.shape)).flatMap((q) => q.inner);
+      const walls = parts.filter((q, j) => j !== i && !q.gone && !isClear(q.p)).flatMap((q) => q.inner);
       const spots = parts[i].outer.flatMap((x) => [...cornersOf(x, 0.98), x.middle, ...[0, 1, 2].flatMap((j) => [1, -1].map((way) => x.middle.map((v, k) => v + way * x.half[j] * x.axes[j][k])))]);
-      return spots.every((spot) => VIEWS.every((view) => walls.some((wall) => blocks(wall, spot, view))));
+      return spots.every((spot) => views.every((view) => walls.some((wall) => enters(wall, spot, view) !== Infinity)));
     };
     return there.length && there.every(covered) ? [p.id] : [];
   });
   return ids.length ? [`${quoted(ids.slice(0, 3))} can't be seen in any pose, as other parts are in the way. Next time leave ${ids.length === 1 ? 'it' : 'them'} out, or give what is before ${ids.length === 1 ? 'it' : 'them'} the tone "glass".`] : [];
 }
-// Whether the way from a spot to the viewer goes through a box.
-function blocks({ middle, axes, half }, spot, view) {
-  let [from, to] = [0, Infinity];
-  const own = minus(spot, middle);
-  for (let j = 0; j < 3; j++) {
-    const [o, d] = [dot(own, axes[j]), dot(view, axes[j])];
-    if (Math.abs(d) < 1e-9) {
-      if (Math.abs(o) > half[j]) return false;
-      continue;
-    }
-    const [a, c] = [(-half[j] - o) / d, (half[j] - o) / d];
-    from = Math.max(from, Math.min(a, c));
-    to = Math.min(to, Math.max(a, c));
-  }
-  return to > from + 1e-9;
-}
-
 // A hand drawn out of its form: its box has to have the proportions of its pose (page/rig/hand.js), which are these.
-export const HANDS = { open: [4.5, 1.25, 2.6], flat: [4.55, 1.1, 2.55], fist: [3.05, 1.7, 1.55], point: [4.3, 1.7, 1.55], grip: [3.45, 2, 2.55], thumb: [3.05, 1.65, 2.55] };
+export const HANDS = { open: [4.5, 1.25, 2.6], flat: [4.55, 1.1, 2.55], fist: [3.05, 1.7, 1.55], point: [4.3, 1.7, 1.55], grip: [3.4, 1.95, 2.7], thumb: [3.05, 1.65, 2.7] };
 function hands(b) {
   for (const p of b.parts) {
     if (p.shape !== 'hand') continue;
@@ -303,7 +382,8 @@ function idle(b) {
 
 // Poses that point at nothing: no name, no arrow with words, no flow, and a caption that speaks of no part by its name.
 function pointless(b, names) {
-  const called = b.parts.map((p) => (names[p.id] ?? p.id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ \d+$/, '')).toLowerCase());
+  // By its id in words, or its label without what stands in brackets; and by the last word of either.
+  const called = b.parts.flatMap((p) => [p.id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ \d+$/, ''), names[p.id]?.replace(/\(.*/, '').trim() ?? '']).map((name) => name.toLowerCase());
   const said = called.flatMap((name) => [name, name.split(/\s+/).at(-1)]).filter((w) => w.length > 1).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const speaks = said.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(said)].join('|')})(?:e?s)?(?![\\p{L}\\p{N}])`, 'iu') : /(?!)/;
   const none = b.keyframes.filter((k) => !Object.keys(k.names ?? {}).length && !(k.arrows ?? []).length && !Object.keys(k.flow ?? {}).length && !speaks.test(k.caption ?? ''));

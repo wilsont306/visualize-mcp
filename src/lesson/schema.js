@@ -191,7 +191,7 @@ export const examTaken = {
 // A 3D model. Its fields are told in few words: research_plan's guide (rigguide.js) shows how to build one.
 const part = z.strictObject({
   id: name,
-  parent: name.optional().describe('The part it hangs from; only the root has none'),
+  parent: name.optional().describe('What it hangs from. Only the root has none'),
   shape: z.enum(PART_SHAPES),
   size: triple.optional().describe('[x, y, z], the box it fills. Long shapes lie along y (tip and plus up), flat round ones face z'),
   at: triple.optional().describe("Its hinge, in the parent's frame"),
@@ -200,11 +200,11 @@ const part = z.strictObject({
   axis: z.enum(AXES).optional().describe("What it turns about, in the parent's frame (y up, z towards the viewer). Without, it is fixed"),
   tone: z.enum(TONES).optional(),
   kind: text(LIMITS.kind).optional().describe('An atom needs its element. A hand needs left or right and open, flat, fist, point, grip or thumb. A magnet of one pole is N or S. An arrow is push, move or current, a coil round or square'),
-  n: z.number().optional().describe('How many teeth (gear), turns (coil, spring) or spokes (wheel)'),
+  n: z.number().optional().describe('Teeth of a gear, turns of a coil or spring, spokes of a wheel'),
   arc: pair.optional().describe('Only a piece of a ring or magnet, [from, to] in degrees, anticlockwise from +x'),
   hole: z.number().meta({ minimum: LIMITS.hole[0], maximum: LIMITS.hole[1] }).optional().describe("A ring's opening, as a share of its width"),
   path: some(triple, ...LIMITS.path).optional().describe("A tube's points, in the parent's frame, in place of size and at"),
-  between: some(name, 2, 2).optional().describe('The two parts a cylinder, tube, spring or arrow joins and follows (a bond, a rod), in place of size and at'),
+  between: some(name, 2, 2).optional().describe('The two parts a cylinder, tube, spring or arrow joins and follows, in place of size and at'),
   thick: z.number().optional().describe('With path or between'),
   print: text(LIMITS.print).optional().describe('Letters on it'),
 });
@@ -217,12 +217,12 @@ const keyframe = z.strictObject({
   t: moment.describe('s; the first is 0'),
   caption: line.optional(),
   joints: byPart(angle, LIMITS.parts).optional().describe('Degrees, by part id. One left out stays'),
-  slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed from its place. One left out stays'),
+  slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed from its place. It stays too'),
   turn: triple.optional().describe("The root's turn, in degrees about x, y, z"),
   move: triple.optional().describe("The root's position"),
   names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. Names, arrows, flow and hide are for this pose alone`),
   arrows: some(z.strictObject({ on: name, way: triple.describe('Also its length'), kind: z.enum(ARROWS).optional(), says: says.optional() }), 1, LIMITS.arrows).optional(),
-  flow: byPart(z.number(), LIMITS.parts).optional().describe('1 or -1, where something runs in a tube, coil, ring or rod'),
+  flow: byPart(z.number(), LIMITS.parts).optional().describe('1 or -1, for what runs in a tube, coil, ring or rod'),
   hide: some(name, 1, LIMITS.parts - 1).optional().describe('Parts not there, with what hangs from them'),
 });
 
@@ -305,9 +305,10 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('rig'),
     ...more,
+    view: pair.optional().describe('Degrees round and up it is first seen from'),
     parts: some(part, 1, LIMITS.parts),
-    keyframes: some(keyframe, 2, LIMITS.keyframes).describe('The move, pose by pose. The page eases between them'),
-  }).describe('A 3D model of solid parts that turn, slide and follow each other, played pose by pose'),
+    keyframes: some(keyframe, 2, LIMITS.keyframes).describe('The page eases between them'),
+  }).describe('A 3D model of stiff parts that turn, slide or join two others, played pose by pose'),
   z.strictObject({
     type: z.literal('footage'),
     ...more,

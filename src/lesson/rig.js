@@ -49,6 +49,12 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
   const given = list(`${at}.parts`, b.parts, 1, limits.parts);
   const roots = all.filter(isRoot);
 
+  // Where the model is first seen from.
+  if (b.view !== undefined) leaving(['view'], () => {
+    const [round, up] = Array.isArray(b.view) && b.view.length === 2 && b.view.every(isNum) ? b.view : [];
+    if (!(Math.abs(round) <= 180 && up >= 0 && up <= 80)) bad(`${at}.view`, 'must be [round, up] in degrees: round to the right from the front, -180 to 180, and up, 0 to 80');
+  });
+
   const seen = new Set();
   given.forEach((p, k) => leaving(['parts', k], () => checkPart(p, k)));
   function checkPart(p, k) {

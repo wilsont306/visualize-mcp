@@ -120,7 +120,6 @@ function shapeBox(s) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 
 // Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
 // list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
@@ -823,7 +822,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     note: ['title', 'text', 'image'],
     practice: ['title', 'problems'],
     algorithm: ['title', 'algorithm', 'input'],
-    rig: ['title', 'parts', 'keyframes'],
+    rig: ['title', 'view', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
     code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'because', 'notes', 'also'],
     scene: ['title', 'picture'],

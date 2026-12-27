@@ -108,6 +108,7 @@ function fullest(photo) {
     algorithm: { algorithm: 'quick', input: upto(LIMITS.array[1], () => 99) },
     // One part of each way to be there: a box on a hinge, a piece of a ring, a hand, a tube along a path, a rod between two.
     rig: {
+      view: [180, 80],
       parts: [
         { id: named('p0'), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tilt: [0, 0, 0], tone: 'ink', print: 'xxx' },
         ...upto(LIMITS.parts - 5, (i) => ({ id: named(`p${i + 1}`), parent: named('p0'), shape: 'gear', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tilt: [0, 0, 0], axis: 'x', tone: 'ink', n: 80, print: 'xxx' })),
