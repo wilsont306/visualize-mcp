@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { useHost, openHost, until, now, primary, press, said, claude, paintChat, show, results, client, browser, SHOTS } from './harness.js';
+import { MODELS } from '../src/page/solid/unpack.js';
 
 useHost(['quicksort']);
 
@@ -234,6 +235,39 @@ test('a slow line: the model that takes longer than the wait for each way still 
     await answer(frame);
     assert.equal((await settled(frame)).solid, true);
   });
+});
+
+for (const id of MODELS.filter((it) => it !== 'heart')) test(`${id}: every step has its picture, and no name lies on another or over the edge, wide and on a phone`, { timeout: 120000 }, async () => {
+  const picture = JSON.parse(await readFile(new URL(`../src/pictures/${id}.json`, import.meta.url), 'utf8'));
+  const wrong = [];
+  for (const width of [1200, 390]) await heartIn({ width, picture }, async ({ frame }) => {
+    await answer(frame, picture.guess.answer);
+    for (let k = 0; k <= picture.stages.length; k++) {
+      if (k) await press(frame);
+      await free(frame);
+      const is = await settled(frame);
+      if (!is.on || !is.solid || is.side !== 'solid' || !is.names.length) wrong.push(`${width}px, step ${k}: no model`);
+      wrong.push(...is.touch.map((it) => `${width}px, step ${k}: ${it}`), ...is.out.map((it) => `${width}px, step ${k}: ${it} is over the edge`));
+    }
+  });
+  assert.deepEqual(wrong, []);
+});
+
+test('a small name that belongs to one step stands on the whole picture only then, on a phone or everywhere', async () => {
+  const tooth = JSON.parse(await readFile(new URL('../src/pictures/tooth.json', import.meta.url), 'utf8'));
+  const bacteria = async (width) => {
+    const on = [];
+    await heartIn({ width, picture: tooth }, async ({ frame }) => {
+      await answer(frame, tooth.guess.answer);
+      for (let k = 0; k <= 3; k++) {
+        if (k) await press(frame);
+        await free(frame);
+        if ((await settled(frame)).names.includes('Bacteria')) on.push(k);
+      }
+    });
+    return on;
+  };
+  assert.deepEqual([await bacteria(1200), await bacteria(390)], [[2], []]);
 });
 
 test('on a phone each letter on the model says its name and state to who hears the page', async () => {
