@@ -3941,10 +3941,10 @@ export function start() {
     for (const go of forCard.splice(0)) go();
     if (steps[at]) sayLate(steps[at]); // none as the lesson is cleared
     if (!back) return;
-    const place = () => (y ? scrollY + cardTop() - top : 0);
-    if (paced) inView(() => land(steps[at], place()));
+    const goesTo = () => (y ? scrollY + cardTop() - top : 0);
+    if (paced) inView(() => land(steps[at], goesTo()));
     else if (y === null) bringUp();
-    else inView(() => scrollTo(0, place()));
+    else inView(() => scrollTo(0, goesTo()));
     place.read = null; // the page moved, and not the student (follow)
   }
   function placePanels() {

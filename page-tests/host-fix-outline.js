@@ -1423,6 +1423,36 @@ test('the whole lesson opened after steps were skipped has the student’s card 
   }
 });
 
+test('in the whole lesson, "you are here" stays on the card the student picked when the settings close over larger text', { timeout: 60000 }, async () => {
+  const { tab, frame, bridge, setContext } = await openHost(CAPS, FILLED, { width: 1000 });
+  try {
+    await windowed({ tab, setContext }, { width: 1000, height: 1800 });
+    await teach(bridge, 'quicksort');
+    await opened(frame);
+    await press(frame);
+    const settings = async (words) => {
+      await frame.locator('#settings-btn').click();
+      await frame.locator('#settings label.seg', { hasText: words }).first().click();
+      await frame.locator('#settings-done').click();
+      await steady(frame);
+    };
+    await settings('Whole lesson');
+    // A short card near the view's top: the line they read at is on the one after it.
+    const card = frame.locator('#step-idea');
+    await card.evaluate((row) => scrollBy(0, row.getBoundingClientRect().top - 150));
+    await steady(frame);
+    assert.ok((await card.evaluate((row) => row.getBoundingClientRect().bottom)) < 600, 'it ends in the first third of the view');
+    await card.locator('h2').click();
+    const here = () => frame.locator('#chips [aria-current]').getAttribute('data-step');
+    assert.equal(await here(), 'idea');
+    await settings('Larger');
+    await drawnTwice(frame);
+    assert.equal(await here(), 'idea');
+  } finally {
+    await tab.close();
+  }
+});
+
 test('in the whole lesson, steps that were not on the screen are not marked done: opened again, or left by the keyboard for the page’s top', { timeout: 90000 }, async () => {
   const host = await openHost(CAPS, { ...FILLED, ...CLAUDE.dark.context }, { width: 1280 });
   const { tab, frame, bridge, seen, setContext } = host;
