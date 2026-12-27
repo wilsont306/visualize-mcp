@@ -152,7 +152,7 @@ function bentMagnet(p, kit, one) {
       // not where it would be cut by the edge of what one sees as the model opens
       const half = high / 2 / (0.5 * big);
       const ways = [at - half, at, at + half].map((a) => [cos(a) / x, sin(a) / y, 0]);
-      if (wholeOrHidden(ways)) spots.push(beside ? (u, v) => onto(v, -u) : (u, v) => onto(u, v));
+      if (wholeOrHidden(kit, ways)) spots.push(beside ? (u, v) => onto(v, -u) : (u, v) => onto(u, v));
     }
     g.add(printed(kit, pole, { high, color: 'pale', fine: 2, spots }));
   }
@@ -185,7 +185,7 @@ export function battery(p, kit) {
   g.add(kit.solid(plus, kit.paint('cellPlus', { metal: 0.62, rough: 0.34, coat: 0 }), { crease: 0.6 }));
   g.add(kit.solid(steel, kit.paint('metal', { metal: 0.62, rough: 0.34 }), { line: 'fine', crease: 0.6 }));
   // plus and minus on three sides, so that one of each shows from wherever one looks
-  const signs = (at, { turns } = around(x, z, 1)) => turns.map((turn) => roundY((x / 2) * (1 + HAIR), (z / 2) * (1 + HAIR), at, turn));
+  const signs = (at, { turns } = around(kit, x, z, 1)) => turns.map((turn) => roundY((x / 2) * (1 + HAIR), (z / 2) * (1 + HAIR), at, turn));
   const tall = min(0.27 * long, 0.62 * d);
   if (y < 0.7 * d) {
     // a flat cell has no room at its side: plus on its knob, minus under it
@@ -197,7 +197,7 @@ export function battery(p, kit) {
   g.add(printed(kit, '+', { high: 1.25 * tall, color: 'dark', fine: 2, spots: signs((split + high) / 2 - 0.01 * long) }));
   g.add(printed(kit, '–', { high: 1.25 * tall, color: 'pale', fine: 2, spots: signs(low + 0.15 * long) }));
   if (p.print) {
-    const room = around(x, z, p.print.length);
+    const room = around(kit, x, z, p.print.length);
     g.add(printed(kit, p.print, { high: min(0.34 * long, 0.7 * d), wide: (room.wide * (x + z)) / 4, color: 'pale', fine: 2, spots: signs(low + 0.44 * long, room) }));
   }
   return g;

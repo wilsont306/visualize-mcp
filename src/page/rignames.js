@@ -92,8 +92,8 @@ function rays({ solids, eye, ahead, right, up, w, h }) {
 }
 
 // Which parts to see through, so that enough shows of those in watch: the ones before a part of which less than so much is free, and
-// each hides some of it. before: those that are seen through already. They stay so a little longer, so that none comes and goes.
-export function hiders(view, watch, before = new Set()) {
+// each hides some of it. never: parts that stay as they are. before: those that are seen through already. They stay so a little longer, so that none comes and goes.
+export function hiders(view, watch, never = new Set(), before = new Set()) {
   const { cols, rows, partOf, visit } = rays(view);
   const found = new Set();
   const its = view.solids.map((_, i) => i);
@@ -105,7 +105,7 @@ export function hiders(view, watch, before = new Set()) {
     const by = new Map(); // what hides it -> where
     for (const i of its) {
       const other = partOf[i];
-      if (watch.includes(other)) continue;
+      if (watch.includes(other) || never.has(other)) continue;
       visit(i, (k, t) => {
         if (t >= near[k] || near[k] === Infinity) return;
         hidden.add(k);

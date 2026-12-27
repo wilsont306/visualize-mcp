@@ -9,10 +9,12 @@ import { lathe } from './solids.js';
 
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const rad = (d) => (d * Math.PI) / 180;
+const glass = (p) => p.tone === 'glass' || GLASS.has(p.shape);
 const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
 const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
 
 const PALE = 0.4; // how much one sees of a part that stands before what a pose is about
+const GLASS = new Set(['lens', 'beaker', 'bulb']); // one sees through them, so they hide nothing
 const DIM = 0.2; // how much one sees of a part that a step is not about
 const ROUND = new Set(['sphere', 'atom']);
 // The ways one can go from the middle of a box to a corner, an edge or a side of it, and ways all round a ball: a thing reaches as
@@ -59,6 +61,26 @@ function sightsOf(p) {
   return (SIGHTS[p.shape] ?? SIGHTS[LIKE[p.shape]] ?? (({ size }) => [{ shape: 'box', size }]))(p);
 }
 
+// What stands in for a hand, which fills little of its box: the cells of the box in which some of its skin is.
+function cellsOf(body, size) {
+  const count = [10, 4, 6];
+  const cells = new Map();
+  const point = vector();
+  body.updateMatrixWorld(true);
+  const inverse = body.matrixWorld.clone().invert();
+  body.traverse((o) => {
+    if (!o.isMesh || o.userData.line) return;
+    const own = inverse.clone().multiply(o.matrixWorld);
+    const { position } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(own);
+      const cell = point.toArray().map((v, k) => Math.max(0, Math.min(count[k] - 1, Math.floor((v / size[k] + 0.5) * count[k]))));
+      cells.set(cell.join(' '), cell);
+    }
+  });
+  return [...cells.values()].map((cell) => ({ shape: 'box', size: size.map((v, k) => v / count[k]), at: cell.map((n, k) => ((n + 0.5) / count[k] - 0.5) * size[k]) }));
+}
+
 // Lets the page go on for a moment where the work so far has taken long: a hand or a model of many parts takes longer to make than a
 // page may stand still.
 function breather() {
@@ -98,6 +120,7 @@ export async function modelOf(b, studio) {
     const part = partOf(p.id);
     const { hinge } = part;
     part.up = p.parent ? partOf(p.parent) : null;
+    if (p.between && !p.parent) continue; // it goes with the root, below
     if (!p.parent) root = part;
     (part.up?.hinge ?? spin).add(hinge);
   }
@@ -114,7 +137,7 @@ export async function modelOf(b, studio) {
       part.body.position.fromArray(p.offset ?? [0, 0, 0]);
       hinge.position.fromArray(p.at ?? [0, 0, 0]);
       if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5)); // its box is not centred on it
-      for (const sight of sightsOf(p)) see(i, part.body, sight);
+      for (const sight of p.shape === 'hand' ? cellsOf(part.body, p.size) : sightsOf(p)) see(i, part.body, sight);
     }
     part.base = hinge.position.clone();
     hinge.add(part.body);
@@ -373,7 +396,7 @@ export async function modelOf(b, studio) {
     const arrow = who >= parts.length ? arrows.find(({ index, number }) => index === now.index && number === who) : null;
     const [found] = ray.intersectObjects(solidsIn(arrow ? arrow.link.group : parts[who].body), false);
     if (!found || arrow) return Boolean(found);
-    return !parts.some((part, i) => i !== who && part.there > 0.5 && part.pale === 1 && !(lit.size && !lit.has(part.p.id)) && ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach);
+    return !parts.some((part, i) => i !== who && part.there > 0.5 && part.pale === 1 && !glass(part.p) && !(lit.size && !lit.has(part.p.id)) && ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach);
   }
   // Which part is under a ray, or -1.
   function hit(ray) {
@@ -397,10 +420,12 @@ export async function modelOf(b, studio) {
     saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says }) => ({ part: number, says })),
     // The numbers of all its arrows.
     pointing: () => arrows.filter(({ index }) => index === now.index).map(({ number }) => number),
+    // What an arrow of the pose is on, and what that hangs from: they stay as they are, it is them that it pushes.
+    pushed: () => arrows.filter(({ index }) => index === now.index).flatMap(({ entry: { part } }) => [part, part.up]).map((part) => parts.indexOf(part)),
     // What stands in for each part that is there now, for the names. clear: a pale one.
     sights: () => sights
       .filter(({ part, index }) => (part < parts.length ? parts[part].there > 0.5 : index === now.index))
-      .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, through: part >= parts.length, clear: part < parts.length && (aside.has(part) || (lit.size > 0 && !lit.has(parts[part].p.id))) })),
+      .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, through: part >= parts.length, clear: part < parts.length && (glass(parts[part].p) || aside.has(part) || (lit.size > 0 && !lit.has(parts[part].p.id))) })),
     there: (i) => parts[i].there > 0.5,
     lettered: (i) => i < parts.length && Boolean(parts[i].p.print || parts[i].p.shape === 'atom'),
     // What stands before the parts a pose is about, and is seen through (a set of their numbers). They go pale a little at a time, by
@@ -409,7 +434,7 @@ export async function modelOf(b, studio) {
       aside = before;
       let done = true;
       parts.forEach((part, i) => {
-        const to = before.has(i) ? PALE : 1;
+        const to = before.has(i) && !glass(part.p) ? PALE : 1;
         part.pale = Math.abs(to - part.pale) <= by ? to : part.pale + Math.sign(to - part.pale) * by;
         done &&= part.pale === to;
       });

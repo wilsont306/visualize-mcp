@@ -29,7 +29,7 @@ export function cssTokens() {
 export const TONES = {
   ink: '#3b4763',
   metal: '#ccd4e0',
-  wood: '#94613a',
+  wood: '#8a6444',
   skin: '#e2b78f',
   accent: '#f0762b',
   paper: '#f6ecd4',
@@ -38,8 +38,8 @@ export const TONES = {
   red: '#e4695a',
   yellow: '#fbd23c',
   violet: '#a596ea',
-  copper: '#c4603f',
-  brass: '#b3902f',
+  copper: '#de8662',
+  brass: '#d8b04a',
   glass: '#cfe3f5',
 };
 // What a builder of parts asks for by what it is, not by a tone of the lesson (rig/parts.js).
@@ -54,6 +54,8 @@ export const ROLES = {
   nail: '#fbe3d6',
   cuff: '#38435f',
 };
+// What a hand has over its skin.
+export const HAND = { rose: '#dd8468', fold: '#a8603f', line: '#a56c55' };
 // The balls of a molecule, by the sign of the element, as models of plastic have them; "other" for the rest.
 export const ATOMS = {
   H: '#fbfbf9',

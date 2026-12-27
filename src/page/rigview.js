@@ -7,6 +7,7 @@ import { poseAt, duration, filled } from '../engines/rig.js';
 import { look, place, kinds, hiders } from './rignames.js';
 import { studio } from './rig/studio.js';
 import { modelOf } from './rig/model.js';
+import { handsReady } from './rig/hand.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -80,7 +81,8 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const captions = el('figcaption', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, rich(f.caption))));
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
-  const place3d = studio(renderer);
+  const seenFrom = (b.view ?? START).map((degrees) => (degrees * Math.PI) / 180);
+  const place3d = studio(renderer, seenFrom);
   const T = duration(b);
   let model = null; // it comes once the card has shown its frame (build)
   const dark = () => document.documentElement.dataset.theme === 'dark';
@@ -90,7 +92,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // of what there is to see from that side. Turning the model takes the camera back only where the move would not fit from that side,
   // and never nearer, so a drag turns the model and does not zoom.
   const camera = new THREE.PerspectiveCamera(OPEN, 16 / 10, 0.01, 1000);
-  let [yaw, pitch] = (b.view ?? START).map((degrees) => (degrees * Math.PI) / 180);
+  let [yaw, pitch] = seenFrom;
   let dist = 0;
   function aim() {
     const from = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -275,7 +277,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   function makeWay(list) {
     const about = list.filter((n) => n.must || n.wish);
     const watch = [...new Set([...about.map((n) => n.parts.length === 1 ? n.parts[0] : -1).filter((i) => i >= 0), ...model.pointing()])];
-    before = watch.length ? hiders(viewNow(), watch, before) : new Set();
+    before = watch.length ? hiders(viewNow(), watch, new Set(model.pushed()), before) : new Set();
     if (model.part(before, calm.matches || !drawn ? 1 : 0.12) || paling || playing) return;
     paling = requestAnimationFrame(() => {
       paling = 0;
@@ -503,6 +505,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       setTimeout(go, 250); // out of sight there is no frame to wait for
     });
     place3d.renew();
+    await handsReady(b.parts); // a hand takes longest
     const made = await modelOf(b, place3d);
     made.highlight(lit);
     made.pose(t);

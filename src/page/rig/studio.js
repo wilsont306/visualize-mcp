@@ -6,6 +6,7 @@
 //   kit.paint(tone or role, { metal, rough, coat, clear })  a paint, the same one each time it is asked for
 //   kit.solid(geometry, paint, { line, crease })            a mesh with its ink line
 //   kit.print(words, height, { color, facing })             letters, a flat sheet (rig/print.js)
+//   kit.eye                                                 the side a model is first seen from: [round, up], in radians
 //   kit.inkOn(tone or role)                                 which letters read on it, "dark" or "pale"
 import { TONES, ROLES, ATOMS, SHEETS, ROOM } from '../palette.js';
 import { creased, skin } from './solids.js';
@@ -92,7 +93,8 @@ function room() {
   return scene;
 }
 
-export function studio(renderer) {
+// eye: the side it is first seen from, how far round and how far from above: what is printed on round parts stands there.
+export function studio(renderer, eye) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap;
   renderer.shadowMap.autoUpdate = false; // it is drawn anew only when a part has moved (moved)
@@ -294,5 +296,5 @@ export function studio(renderer) {
     shining?.dispose();
     renderer.renderLists.dispose();
   }
-  return { scene, kit: { paint, solid, print, inkOn }, stand, look, fade, through, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
+  return { scene, kit: { paint, solid, print, inkOn, eye }, stand, look, fade, through, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
 }

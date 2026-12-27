@@ -4,14 +4,12 @@
 //
 // Its own frame, for the right one: the fingers along +x, the palm looks along +y, the thumb is at +z. (thumb × fingers =
 // palm: that makes it a right hand.) The left one is its mirror image: its thumb is at -z.
-import { TONES } from '../palette.js';
+import { TONES, HAND as COLOURS } from '../palette.js';
 import { creased } from './solids.js';
 import { loft, merged, turned, rounded } from './shapes.js';
 
 const { PI, abs, ceil, cos, hypot, max, min, sin, sqrt } = Math;
 const DEG = PI / 180;
-
-const COLOURS = { rose: '#dd8468', fold: '#a8603f', line: '#a56c55' }; // over the skin's own: tips and pads, the shade between, creases
 
 // ---------- vectors ----------
 
@@ -534,7 +532,7 @@ export function hand(p, kit) {
   const { solids, box } = solidsOf(pose);
   const body = new THREE.Group();
   const flesh = paint.clone();
-  flesh.color.set('#ffffff'); // the skin's colours are in its points
+  flesh.color.setScalar(1); // the skin's colours are in its points
   flesh.vertexColors = true;
   const plain = new THREE.MeshBasicMaterial({ color: COLOURS.line, side: THREE.DoubleSide, toneMapped: false });
   body.add(

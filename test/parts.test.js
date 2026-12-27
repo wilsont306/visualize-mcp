@@ -13,6 +13,7 @@ const { pitchRadius, halfTooth } = await import('../src/page/rig/machine.js');
 
 // The kit without a screen: the same meshes, letters of a guessed width.
 const kit = {
+  eye: [0.5, 0.4],
   paint: (name, how = {}) => new THREE.MeshPhysicalMaterial({ name, opacity: how.clear ?? 1, transparent: how.clear < 1 }),
   solid(geometry, material, { line = 'line', crease } = {}) {
     const mesh = new THREE.Mesh(crease === undefined && geometry.userData.smooth ? geometry : creased(geometry, crease ?? 0.6), material);

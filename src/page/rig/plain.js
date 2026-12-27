@@ -49,19 +49,18 @@ export const roundY = (rx, rz, y = 0, turn = 0) => (u, v) => {
   return [rx * sin(a), y + v, rz * cos(a)];
 };
 
-// The side a model is seen from as it opens (START in rigview.js): how far round, how far from above. A print on a round body
+// The side a model is seen from as it opens (kit.eye): how far round, how far from above. A print on a round body
 // stands there whole, and again further round it, so that one meets it from most sides: a narrow one three times, else twice.
-const EYE = [0.5, 0.4];
 const NARROW = 1.1; // radians a print may take of a round body to stand there three times
-export function around(rx, rz, letters) {
+export function around({ eye }, rx, rz, letters) {
   if (max(rx, rz) > 1.4 * min(rx, rz)) return { turns: [0, PI], wide: 1.5 }; // pressed flat: it has a front and a back
   const count = letters < 3 ? 3 : 2;
-  return { turns: Array.from({ length: count }, (_, i) => EYE[0] + (i * 2 * PI) / count), wide: count === 3 ? NARROW : 1.5 };
+  return { turns: Array.from({ length: count }, (_, i) => eye[0] + (i * 2 * PI) / count), wide: count === 3 ? NARROW : 1.5 };
 }
 // Whether a print facing these ways (normals at its corners) is whole or not to be seen at all from that side.
-export function wholeOrHidden(normals) {
-  const eye = [sin(EYE[0]) * cos(EYE[1]), sin(EYE[1]), cos(EYE[0]) * cos(EYE[1])];
-  const seen = normals.map((n) => (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2]) / hypot(...n));
+export function wholeOrHidden({ eye: [yaw, pitch] }, normals) {
+  const way = [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)];
+  const seen = normals.map((n) => (n[0] * way[0] + n[1] * way[1] + n[2] * way[2]) / hypot(...n));
   return seen.every((v) => v > 0.35) || seen.every((v) => v < -0.1);
 }
 
@@ -127,6 +126,9 @@ export function noShadow(mesh) {
   return mesh;
 }
 
+// A plain part of a tone one sees through is made as glass is.
+const whole = (kit, geometry, material, options) => (material.transparent ? clearSolid(kit, geometry, material, options) : kit.solid(geometry, material, options));
+
 // ---------- the parts ----------
 
 export function box(p, kit) {
@@ -134,7 +136,7 @@ export function box(p, kit) {
   const [least, middle] = [...p.size].sort((a, b) => a - b);
   const tone = p.tone ?? 'metal';
   const g = new THREE.Group();
-  g.add(kit.solid(bar(x, y, z, min(0.3 * least, 0.075 * middle), { steps: 4 }), kit.paint(tone, { rough: 0.5, coat: 0.3 }), { crease: 0.7 }));
+  g.add(whole(kit, bar(x, y, z, min(0.3 * least, 0.075 * middle), { steps: 4 }), kit.paint(tone, { rough: 0.5, coat: 0.3 }), { crease: 0.7 }));
   if (p.print) g.add(printed(kit, p.print, { high: 0.62 * y, wide: 0.8 * x, color: kit.inkOn(tone), spots: [front(z / 2 + HAIR * z), back(z / 2 + HAIR * z)] }));
   return g;
 }
@@ -146,9 +148,9 @@ export function cylinder(p, kit) {
   const b = min(0.055 * d, 0.3 * y);
   const g = new THREE.Group();
   const solid = turned(rounded([[0, -y / 2], [d / 2, -y / 2, b], [d / 2, y / 2, b], [0, y / 2]]), { segs: 56 });
-  g.add(kit.solid(fit([solid], p.size)[0], kit.paint(tone, { rough: 0.45, coat: 0.3 }), { crease: 0.6 }));
+  g.add(whole(kit, fit([solid], p.size)[0], kit.paint(tone, { rough: 0.45, coat: 0.3 }), { crease: 0.6 }));
   if (p.print) {
-    const { turns, wide } = around(x, z, p.print.length);
+    const { turns, wide } = around(kit, x, z, p.print.length);
     const spots = turns.map((turn) => roundY((x / 2) * (1 + HAIR), (z / 2) * (1 + HAIR), 0, turn));
     g.add(printed(kit, p.print, { high: min(0.62 * y, 0.9 * d), wide: (wide * (x + z)) / 4, color: kit.inkOn(tone), fine: 2, spots }));
   }
@@ -159,10 +161,10 @@ export function sphere(p, kit) {
   const [x, y, z] = p.size.map((v) => v / 2);
   const tone = p.tone ?? 'metal';
   const g = new THREE.Group();
-  g.add(kit.solid(ball(p.size), kit.paint(tone, { rough: 0.35, coat: 0.6 }), { crease: 3 }));
+  g.add(whole(kit, ball(p.size), kit.paint(tone, { rough: 0.35, coat: 0.6 }), { crease: 3 }));
   if (p.print) {
-    const { turns, wide } = around(x, z, p.print.length);
-    const up = 0.75 * EYE[1]; // a little over the middle, as one looks from above
+    const { turns, wide } = around(kit, x, z, p.print.length);
+    const up = 0.75 * kit.eye[1]; // a little over the middle, as one looks from above
     const k = 1 + 1.5 * HAIR;
     const onto = (turn) => (u, v) => {
       // on a ball of 1: first about its front, then lifted, then turned round
@@ -181,7 +183,7 @@ export function cone(p, kit) {
   const d = min(x, z);
   const solid = turned(rounded([[0, -y / 2], [d / 2, -y / 2, min(0.05 * d, 0.2 * y)], [0.02 * d, y / 2 - 0.01 * y], [0, y / 2]]), { segs: 56 });
   const g = new THREE.Group();
-  g.add(kit.solid(fit([solid], p.size)[0], kit.paint(p.tone ?? 'accent', { rough: 0.45, coat: 0.35 }), { crease: 0.6 }));
+  g.add(whole(kit, fit([solid], p.size)[0], kit.paint(p.tone ?? 'accent', { rough: 0.45, coat: 0.35 }), { crease: 0.6 }));
   return g;
 }
 
@@ -201,7 +203,7 @@ export function ring(p, kit) {
   const arc = arcOf(p);
   const solid = band(hole / 2, 0.5, z / min(x, y), 0.06 * min(1 - hole, (2 * z) / min(x, y)) + 0.012 * min(1, z / min(x, y)), { ...arc, segs: 96 }).scale(x, y, min(x, y));
   const g = new THREE.Group();
-  g.add(kit.solid(solid, kit.paint(tone, { rough: 0.4, coat: 0.3 }), { crease: 0.6 }));
+  g.add(whole(kit, solid, kit.paint(tone, { rough: 0.4, coat: 0.3 }), { crease: 0.6 }));
   if (p.print) {
     const at = arc ? (arc.from + arc.to) / 2 : PI / 2;
     const r = (1 + hole) / 4;
@@ -220,7 +222,7 @@ export function tube(p, kit) {
   const n = min(150, 14 * (p.path.length - 1) + 6);
   const points = p.path.length === 2 ? [0, 1].map((u) => line.getPoint(u)) : line.getSpacedPoints(n);
   const g = new THREE.Group();
-  g.add(kit.solid(wire(points.map((q) => q.toArray()), p.thick / 2, { sides: 14 }), kit.paint(p.tone ?? 'copper', { rough: 0.4, coat: 0.3 }), { line: 'fine', crease: 1 }));
+  g.add(whole(kit, wire(points.map((q) => q.toArray()), p.thick / 2, { sides: 14 }), kit.paint(p.tone ?? 'copper', { rough: 0.4, coat: 0.3 }), { line: 'fine', crease: 1 }));
   return g;
 }
 
@@ -242,6 +244,6 @@ export function arrow(p, kit) {
   const solid = turned(arrowOutline(y, 0.21 * wide, wide / 2, head), { segs: 48 });
   const kind = ARROWS.includes(p.kind) ? p.kind : 'push';
   const g = new THREE.Group();
-  g.add(kit.solid(fit([solid], p.size)[0], kit.paint(p.tone ?? kind, { rough: 0.45, coat: 0.4 }), { crease: 0.5 }));
+  g.add(whole(kit, fit([solid], p.size)[0], kit.paint(p.tone ?? kind, { rough: 0.45, coat: 0.4 }), { crease: 0.5 }));
   return g;
 }
