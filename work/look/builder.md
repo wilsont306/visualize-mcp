@@ -40,3 +40,6 @@ Report at the end: the commit, size zipped, what each step shows, what you simpl
 Newer things (after the second four): `at` of a `small` name may be a function of the step, so the name goes along with a thing that moves. `beside` with `wide` gives a
 moving thing or a second view its name on the whole wide picture. `models/kit/solids.js` has solids with clean cut faces and tubes. Read models/plant-cell.js, models/lungs.js and
 models/roman-bath.js as good examples. `page-tests/zz-see.js` lies ready in your worktree, never commit it.
+From the second readers: yellow light must not change a part's own colour where the colour means something (blood, metal, water): keep `lit` for
+such parts at 0.02 to 0.12, the name turns yellow anyway. `wide: [[from, to]]` on a small name leaves it out on a phone but for those moments: use it so that each step has on the phone the
+name it talks about. A name's dot must not cover the very change a step is about. Two arrows of the same thing have the same colour.
