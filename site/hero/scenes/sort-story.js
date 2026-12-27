@@ -5,7 +5,7 @@ import { CARD, COMPARED, LAST, LINES, LIST, MANY, MARKS, ORDER, ROWS, SECTIONS, 
 
 // When each step begins, what is said (of several, another one each time; where a phone needs two lines, \u00a0 keeps words on one of them), and the moment that shows it best, where it waits.
 const [{ n: FIRST, against: OTHER }] = ROWS[LAST].merges[0], STEPS = [
-  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 5.2], [6.1, 'In round two, compare only the two in front', 7.55],
+  [0, 'Eight numbers, in any order', 1.3], [1.5, 'One number alone is always in order', 3.8], [3.9, 'Merge two at a time, the smaller first', 5.2], [6.1, 'Round two compares only the two in front', 7.55],
   [9.1, `${OTHER} or ${FIRST}? ${FIRST}\u00a0goes\u00a0first, as it is smaller`, 10.36], [11.3, 'And so on, until no number is left', 12.9], [15, [`In order, after ${COMPARED} comparisons`, 'Twice as many take only one round more', 'Python and Chrome sort by merging, too', `Comparing every pair would take ${MANY * (MANY - 1) / 2}`], 16.05],
 ], END = 17.6;
 // From each row to the next: when the merging begins, and when the numbers set out, in the order in which they are taken (out of the list the outer ones first).
