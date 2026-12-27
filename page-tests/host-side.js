@@ -775,7 +775,7 @@ test('About this view, at the foot of the settings, lists what the host told the
     await settled(host, told); // the frame grows as the fold opens, and the rows follow it
     const rows = await about(frame);
     assert.deepEqual(rows, {
-      Page: `learn lesson page ${bridge.getAppVersion().version}`,
+      Page: `Visualize lesson page ${bridge.getAppVersion().version}`,
       Address: teach._meta.ui.resourceUri,
       'Opened by': 'teach',
       'Page can show': 'inline, fullscreen',

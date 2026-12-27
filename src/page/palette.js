@@ -91,6 +91,9 @@ export const ATOMS = {
 };
 // Letters printed on a part: ink on a pale one, white on a dark one.
 export const PRINT = { dark: '#1d2433', pale: '#ffffff' };
+// A ready-made picture's model, whose own paints come with it: what a part that a step is about goes over to, a part with no
+// colour given, which its tints then colour, and one that does not glow.
+export const SOLID = { lit: '#ffd84f', bare: '#ffffff', off: '#000000' };
 // The sheet a model stands on, in each look: the line round each part, the squares of the paper, the shadow on it, the light from
 // above and off the paper, the sun, and the light from behind that parts a thing from its ground. How strong each is stands beside
 // its colour. The paper itself is a token (--ds-paper).

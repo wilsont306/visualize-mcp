@@ -1,11 +1,10 @@
 // A ready-made picture's 3D model as things to draw: its parts with their paints and their ink line, moved to any time between two
 // steps, and lit where a step is about them. It stands in the studio that the 3D models of a lesson stand in (rig/studio.js).
 // THREE is the page's inlined three.js.
-import { SHEETS } from '../palette.js';
+import { SHEETS, SOLID } from '../palette.js';
 import { moved, shows } from './unpack.js';
 
-const LIT = '#ffd84f'; // a part that a step is about goes over to this,
-const HOW = 0.6; // so far, where its paint doesn't say otherwise: water has to stay blue, and steam white
+const HOW = 0.6; // so far a part that a step is about goes over to its lit colour, where its paint doesn't say otherwise: water has to stay blue, and steam white
 const COLOUR = `
 uniform vec3 color;
 void main() {
@@ -52,7 +51,7 @@ export function bodyOf(model) {
   const group = new THREE.Group();
   const size = { value: new THREE.Vector2(1, 1) };
   const ink = { value: new THREE.Color() };
-  const litTo = { value: new THREE.Color(LIT) };
+  const litTo = { value: new THREE.Color(SOLID.lit) };
   const paints = new Map();
   const inks = new Map();
   const gone = []; // what is given back at the end
@@ -61,10 +60,10 @@ export function bodyOf(model) {
   function paintOf({ id, copy, paint, tints, over = false }) {
     const key = JSON.stringify([id, copy, paint, tints.length, over]);
     if (paints.has(key)) return paints.get(key).material;
-    const { color = '#ffffff', rough, coat = 0, metal = 0, shine, glow = 0, both } = paint;
+    const { color = SOLID.bare, rough, coat = 0, metal = 0, shine, glow = 0, both } = paint;
     const material = new THREE.MeshPhysicalMaterial({
       color, roughness: rough, metalness: metal, clearcoat: coat, clearcoatRoughness: 0.4, envMapIntensity: shine,
-      vertexColors: tints.length > 0, emissive: glow ? color : '#000000', emissiveIntensity: glow, side: both ? THREE.DoubleSide : THREE.FrontSide,
+      vertexColors: tints.length > 0, emissive: glow ? color : SOLID.off, emissiveIntensity: glow, side: both ? THREE.DoubleSide : THREE.FrontSide,
       depthTest: !over, transparent: over, // over: it shows through what stands before it, as dashes do in a book
     });
     // Two colours at a point: the second one from where the mouth of a pipe begins, with a sharp edge at any size. And over all of it, as far
