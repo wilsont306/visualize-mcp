@@ -863,12 +863,83 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
   }
 });
 
+test('from the results a press goes to the step on the question whose new case was missed, as it stands answered, and the card says why; the way on goes through those after it', { timeout: 150000 }, async () => {
+  const { tab, frame, seen } = await show('lesson');
+  const over = () => now(frame).locator('.body .eyebrow').first().evaluate((line) => line.firstChild.data);
+  const asked = () => now(frame).locator('.q').innerText();
+  const [night, count] = ['night', 'count'].map((id) => given.lesson.args.lesson.blocks.find((b) => b.id === id));
+  try {
+    await walk(frame);
+    await press(frame);
+    // The first of night's two is missed, count's second is left open, and its third is right, but not sure.
+    for (const q of CASES) {
+      if (q.step === 6 && q.turn === 2) await now(frame).locator('.doubt input').check();
+      if (!(q.step === 6 && q.turn === 1)) await give(now(frame), q, !(q.step === 4 && q.turn === 0));
+      await press(frame);
+    }
+    await press(frame);
+    await button(frame, 'Go to step 4: What happens at night').click();
+    assert.equal(await at(frame), 'step-night');
+    assert.equal(await asked(), night.questions[0].q);
+    assert.equal(await over(), 'Question 1 of 2 · You missed one like this in the short test');
+    assert.equal(await now(frame).locator('.opt input:checked').count(), 1, 'as they answered it');
+    assert.match(await now(frame).locator('.band').innerText(), /Correct[^]*Only light charges ATP/);
+    assert.match(await frame.locator('#next').innerText(), /Skip to\s*5/, 'the way past the rest of the step is there too');
+    assert.equal(await label(frame), 'Next question');
+    await press(frame);
+    assert.equal(await asked(), night.questions[1].q);
+    assert.equal(await over(), 'Question 2 of 2 · Put in order');
+    assert.match(await now(frame).locator('.band').innerText(), /Correct[^]*Splitting water needs light/);
+    assert.equal(await label(frame), 'Continue');
+    await press(frame);
+    assert.equal(await at(frame), 'step-exam');
+    await toStep(frame, -1);
+    await now(frame).locator('.look-again .btn-row').click();
+    await button(frame, 'Go to step 6: Count with the equation').click();
+    assert.equal(await asked(), count.problems[1].q);
+    assert.match(await over(), /^Problem 2 of 3 · You left one like this open in the short test$/);
+    assert.equal(await now(frame).locator('.answer').inputValue(), count.problems[1].accept[0]);
+    assert.equal(await now(frame).locator('.earlier').count(), 1, 'with the problems before it to look up');
+    await press(frame);
+    assert.equal(await asked(), count.problems[2].q);
+    assert.match(await over(), /^Problem 3 of 3 · You weren’t sure of one like this in the short test$/);
+    // The step opens there again however it was left; and Ask is on the question it shows.
+    await toStep(frame, -1);
+    await now(frame).locator('.look-again .btn-row').click();
+    await button(frame, 'Go to step 6: Count with the equation').click();
+    assert.equal(await asked(), count.problems[1].q);
+    const before = seen.messages.length;
+    await frame.locator('#ask-btn').click();
+    await now(frame).locator('.ask-list .btn-row').first().click();
+    await until(() => seen.messages.length, (n) => n === before + 1, 'the message');
+    assert.ok(seen.messages.at(-1).includes(`Problem 2 of 3: “${count.problems[1].q}”`), seen.messages.at(-1));
+    // On one page too.
+    await toStep(frame, -1);
+    await now(frame).locator('.look-again .btn-row').click();
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#settings label.seg', { hasText: 'Whole' }).click();
+    await frame.locator('#settings-btn').click();
+    await frame.locator('#step-results').getByRole('button', { name: 'Go to step 4: What happens at night', exact: true }).click();
+    assert.equal(await frame.locator('#step-night .q').innerText(), night.questions[0].q);
+    assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
 test('with something missed, also once the review has put it right, Come back tomorrow comes first and Practise more is aimed at it; then Test me, whose short test leaves out what the review asked', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await show('lesson');
   try {
     await walk(frame, [1, 7]); // the first question of step 4, the second problem of step 6
     assert.equal(await label(frame), 'Come back tomorrow');
     assert.deepEqual(await beside(frame), ['Practise more']);
+    // The short test is ready too, though the two buttons are for something else first: a row opens it.
+    const ready = now(frame).locator('.look-again .btn-row');
+    assert.equal((await ready.innerText()).replace(/\s+/g, ' ').trim(), 'Short test 6 questions · about 4 min');
+    await ready.click();
+    assert.equal(await heading(frame), 'Question 1 of 6');
+    await button(frame, 'Back to the lesson').click();
+    assert.equal(await at(frame), 'step-recap');
     const missed = 'step 4, “What happens at night”, question 1, where I answered “The CO₂ in the air”; step 6, “Count with the equation”, problem 2, where I answered “chlorophyll”';
     const went = 'questions: 5 of 6 right first time; practice problems: 2 of 3 right first time; in the review: 2 of 2 right';
     // Two quick presses are one.
@@ -890,6 +961,7 @@ test('with something missed, also once the review has put it right, Come back to
     assert.match(seen.messages[2], /^Please remind me on /);
     assert.equal(await label(frame), 'Practise more');
     assert.deepEqual(await beside(frame), ['Test me']);
+    assert.equal(await ready.count(), 0, 'its button is there now');
     await button(frame, 'Test me').click();
     assert.equal(await heading(frame), 'Question 1 of 6');
     const asked = [];

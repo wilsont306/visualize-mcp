@@ -15,7 +15,8 @@ const RULES = 'No help and no marks until you hand it in.';
 // this test view(i), the view of a question; sources(i), what it draws on; toChange, what the student's own notes get wrong,
 // { title, list: [{ text, cites }] }, or null; size, how long it is, in words; for one from Claude
 // ways(c), the ways back tomorrow from its last card (backview.js); and for a short
-// test short: { back(step), more(from) }, back to the lesson (to a step, or to its last card), and new questions from Claude.
+// test short: { back(i), more(from) }, back to the lesson (to its last card, or to the step that has the question i is a new case
+// of, on that question), and new questions from Claude.
 export function examSteps({ questions, topics }, kit) {
   const { el, btn, on, track, rich, plain, makeStep, jump, progress, fill, post, tutorNote, say, tell, subject, paced, short, leaves, toChange = null } = kit;
   const n = questions.length;
@@ -266,7 +267,7 @@ export function examSteps({ questions, topics }, kit) {
       // On to a short lesson from Claude; or, after a lesson, back to its step, which is still here.
       const row = (x) => {
         const to = short
-          ? button(`topic-${x.k}`, `Step ${x.step}`, `Go to step ${x.step}: ${plain(x.name)}`, () => short.back(x.step))
+          ? button(`topic-${x.k}`, `Step ${x.step}`, `Go to step ${x.step}: ${plain(x.name)}`, () => short.back(x.of.find((i) => stateOf(i) === 'miss') ?? x.of.find((i) => stateOf(i) !== 'ok')))
           : button(`topic-${x.k}`, 'Teach me', `Teach me: ${plain(x.name)}`, (e) => teach(x, e.currentTarget));
         return el('li', {}, words(x), to);
       };

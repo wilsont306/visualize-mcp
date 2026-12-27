@@ -776,6 +776,7 @@ export function start() {
       // What Ask offers, when the block knows what the student is on better than its kind does: a function that gives
       // { about, list, sealed } (see asks.js; a part left out is the kind's own), or null.
       asks: null,
+      turnBack: null, // brings one of its questions up again, as it stands answered (questionsBlock)
       seat: null, // puts right a part that goes by where the page is shown (the steps' 3D model, how tall a picture in 3D is) or by touch (lines of code)
       next: () => advance(step),
     };
@@ -2257,11 +2258,15 @@ export function start() {
     c.body.append(asked);
     let k = 0;
     let kindNow = '';
+    const kept = []; // each as its card was left, for the student to look at again (turnBack)
     const right = () => [...results.values()].filter(Boolean).length;
     const tally = () => `${right()} of ${list.length} right first time`;
+    // How its new case went in the short test, where that is why the student is back on it.
+    const NEW_CASE = { miss: 'You missed one like this in the short test', unsure: 'You weren’t sure of one like this in the short test', open: 'You left one like this open in the short test', decide: 'One like this in the short test is yours to decide' };
     c.redraw = () => {
       const several = list.length > 1;
-      const said = [several && `${kind === 'quiz' ? 'Question' : 'Problem'} ${k + 1} of ${list.length}`, kindNow].filter(Boolean).join(' · ');
+      const inTest = shortTest?.exam.missed().find(({ i }) => shortTest.list[i].key === keys[k]);
+      const said = [several && `${kind === 'quiz' ? 'Question' : 'Problem'} ${k + 1} of ${list.length}`, (finished.has(k) && NEW_CASE[inTest?.state]) || kindNow].filter(Boolean).join(' · ');
       over.hidden = !said;
       over.replaceChildren(said, several ? track(keys.map(itemState), finished.has(k) ? -1 : k) : '');
     };
@@ -2278,7 +2283,37 @@ export function start() {
     };
     const more = kind === 'practice' && MAY_ASK ? btn('More problems like these') : null;
     more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
+    const keep = () => (kept[k] = { node: holder.firstChild, kind: kindNow, said: [...c.band.childNodes], foot: [...c.foot.childNodes], asks: c.asks });
+    // The way on from one that is over: to the next, which is there as it was left where it was answered already.
+    function wayOn(j) {
+      const last = j === list.length - 1;
+      c.secondary(...(last && more ? [more, leaves()] : []));
+      c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => {
+        if (!kept[j + 1]) return show(j + 1);
+        turnBack(j + 1);
+        say(plain(list[j + 1].q));
+        inView(() => (paced ? land(c.step) : showWithActs(asked)));
+      });
+    }
+    // Question j again, as it stands answered: once all of them are over, so that none is left half done.
+    function turnBack(j) {
+      if (j === k || finished.size < list.length) return;
+      keep();
+      turned(c);
+      const page = kept[j];
+      [k, kindNow, c.asks] = [j, page.kind, page.asks];
+      holder.replaceChildren(page.node);
+      c.clear();
+      c.band.append(...page.said);
+      c.band.hidden = !page.said.length;
+      c.foot.replaceChildren(...page.foot);
+      c.redraw();
+      c.free = true; // the step is done: the way past the rest of it is open too
+      wayOn(j);
+    }
+    c.turnBack = turnBack;
     function show(j) {
+      if (holder.firstChild) keep();
       k = j;
       turned(c);
       const q = list[j];
@@ -2305,11 +2340,9 @@ export function start() {
           finished.add(j);
           if (state === 'skipped' || state === 'seen') skippedKeys.add(keys[j]);
           progress();
-          const last = j === list.length - 1;
           // A skip shows nothing to read, so it moves straight on; the question comes back in the review.
-          if (state === 'skipped' && !last) return show(j + 1);
-          c.secondary(...(last && more ? [more, leaves()] : []));
-          c.primary(last ? 'Continue' : kind === 'quiz' ? 'Next question' : 'Next problem', last ? NEXT : () => show(j + 1));
+          if (state === 'skipped' && j < list.length - 1) return show(j + 1);
+          wayOn(j);
           if (state === 'skipped') c.next();
         },
       });
@@ -3012,9 +3045,12 @@ export function start() {
       const FOOT = { test: ['Test me', test], practise: ['Practise more', practise] };
       const ways = waysFor(c, () => [...missedFirst(surest).map((item) => ({ list: backList(item), q: questionIn(item), rank: rankOf(item) })), ...(shortTest?.exam.toComeBack() ?? [])]);
       const second = Object.fromEntries(Object.entries(FOOT).map(([key, [words, press]]) => [key, on(btn(words), press)]));
-      // How the short test went, a press away for as long as the lesson is open.
+      // The short test, a press away for as long as the lesson is open: how it went; and before it is handed in how long it is,
+      // where the card's foot has other things to offer first.
+      const handedIn = () => Boolean(shortTest && !shortTest.exam.running());
+      const sizeLeft = () => (shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
       const shortRow = () => {
-        const to = el('button', { type: 'button', className: 'btn-row', title: 'See how it went' }, el('span', { className: 'n' }, icon('flag')), el('span', { className: 'words' }, el('span', { className: 't' }, 'Short test'), el('span', { className: 'caption' }, shortTest.exam.score())));
+        const to = el('button', { type: 'button', className: 'btn-row', title: handedIn() ? 'See how it went' : 'Take it now' }, el('span', { className: 'n' }, icon('flag')), el('span', { className: 'words' }, el('span', { className: 't' }, 'Short test'), el('span', { className: 'caption' }, handedIn() ? shortTest.exam.score() : sizeLeft())));
         to.dataset.step = 'short-test';
         on(to, openShort);
         return el('ul', {}, el('li', {}, to));
@@ -3093,11 +3129,6 @@ export function start() {
         const again = marked.filter(([s, state]) => (itemKeys(s.block).length ? itemKeys(s.block).some(owed) : state === 'miss' || state === 'unsure'));
         const untried = marked.filter(([, state]) => state === 'todo').map(([s]) => s);
         const check = (s) => s.acts || itemKeys(s.block).length > 0; // algorithm practice is a check too
-        // Drawn again only when what they show changes, so a press on one of them is not lost. From a row that goes, the
-        // keyboard goes on to the main button.
-        const held = look.contains(document.activeElement);
-        fill(look, [...rows('Go over these', again.map(([s]) => s)), ...rows('Not done yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]), ...(shortTest && !shortTest.exam.running() ? [shortRow()] : [])]);
-
         const waiting = steps.filter(waitingCard).length + missedItems().filter((it) => !steps.some((s) => s.kind === 'review' && s.key === it.key)).length;
         const left = blockSteps().filter((s) => s.built).flatMap((s) => itemKeys(s.block)).filter(isLeft).length;
         // Straight to the recap past questions never opened, or a test with a miss or a skip: on from the first step not opened,
@@ -3108,12 +3139,17 @@ export function start() {
         const aims = new Set([...missedFirst().map(backList), ...(shortTest?.exam.missed() ?? []).map(({ list }) => list)]);
         ways.sync();
         const { main, beside } = footOf({ left: Boolean(todo), missed: aims.size > 0, here: isHere(), set: isSet(), back: ways.offers(), skill });
+        // Drawn again only when what they show changes, so a press on one of them is not lost. From a row that goes, the
+        // keyboard goes on to the main button.
+        const held = look.contains(document.activeElement);
+        const offersTest = !todo && !skill && isHere() && main !== 'test' && beside !== 'test';
+        fill(look, [...rows('Go over these', again.map(([s]) => s)), ...rows('Not done yet', [...untried.filter(check), ...untried.filter((s) => !check(s))]), ...(handedIn() || offersTest ? [shortRow()] : [])]);
         c.primary(...(todo ?? (main === 'back' ? [ways.label(), ways.press] : FOOT[main])));
         if (main === 'back' && ways.isOpen()) c.gate('Pick one', ways.first());
         c.secondary(second[beside]);
         c.acts.hidden = !todo && !MAY_ASK;
         // A test that is here is short, and starts at once. The rest goes to Claude.
-        if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
+        if (main === 'test') c.aside(sizeLeft());
         else if (ALONE && !todo) c.aside(LEAVING);
         else if (main === 'practise' && aims.size) c.aside(aims.has('missed') ? 'On what you missed' : aims.has('unsure') ? 'On what you weren’t sure of' : 'On what wasn’t checked', { ifRoom: true }); // beside Test me, which sounds much like it
         if (held) c.refocus();
@@ -3171,13 +3207,17 @@ export function start() {
     nameView();
     lessonPage = turnTo(page, made.running() ? page.at : page.steps.length - 1);
   }
-  // Back to the lesson, which waits as it was: to its step of this number, or to its last card.
-  function leaveShort(n = null) {
-    const { steps: list } = lessonPage;
+  // Back to the lesson, which waits as it was: to its last card, or to the step with the question whose new case was number i in
+  // the test. That question is on its card then, and not the one the step was left on.
+  function leaveShort(i = null) {
     const back = lessonPage;
+    const item = shortTest.list[i];
+    const to = back.steps.findIndex((s) => (item ? s.kind === 'block' && s.block === item.b : s.kind === 'recap'));
     exam = lessonPage = null;
     nameView();
-    shortTest.page = turnTo(back, list.findIndex((s) => (n ? s.kind === 'block' && s.label === n : s.kind === 'recap')));
+    back.steps[to].c?.turnBack?.(item?.i);
+    for (const s of back.steps) s.c?.redraw?.(); // each says how its new cases went
+    shortTest.page = turnTo(back, to);
   }
   // The same short test afresh: its answers go, the lesson's stay.
   function clearShort() {
