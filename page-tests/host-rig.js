@@ -195,22 +195,27 @@ test('what stands before the part a pose names is seen through in that pose, and
   await tab.close();
 });
 
-test('an arrow goes from the side of its part the way the lesson says, and shows through what is before it', { timeout: 60000 }, async () => {
-  const { tab, frame } = await openModel({ keyframes: [{ t: 0, caption: 'Pushed.', arrows: [{ on: 'prize', way: [0, 1.5, 0] }] }, { t: 1, caption: 'Not pushed.' }] });
+test('an arrow goes from the side of its part the way the lesson says, and is drawn whole over what is before it', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel({ keyframes: [{ t: 0, caption: 'Pushed.', arrows: [{ on: 'prize', way: [1.5, 0, 0] }] }, { t: 1, caption: 'Not pushed.' }] });
   const arrow = () => frame.evaluate(() => {
     const push = new THREE.Color('#4fae8a');
-    const found = { box: null, through: 0 };
-    window.scenes.forEach((scene) => scene.traverseVisible((o) => {
-      if (!o.isMesh || !o.material.color?.equals(push)) return;
-      if (o.userData.through) found.through += Number(o.material.depthFunc === THREE.GreaterDepth && o.material.opacity > 0.2);
-      else found.box = new THREE.Box3().setFromObject(o, true);
-    }));
-    return found.box && { from: found.box.min.y, to: found.box.max.y, through: found.through };
+    let box = null;
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && o.material.color?.equals(push) && (box = new THREE.Box3().setFromObject(o, true))));
+    return box && { from: box.min.x, to: box.max.x, middle: box.getCenter(new THREE.Vector3()).project(window.cameras.at(-1)).toArray() };
   });
-  const top = (await part(frame, 'prize')).at[1] + 0.5;
+  const edge = (await part(frame, 'prize')).at[0] + 0.5;
   const is = await arrow();
-  assert.ok(is.from >= top && is.from < top + 0.2 && Math.abs(is.to - is.from - 1.5) < 0.05, JSON.stringify([top, is]));
-  assert.equal(is.through, 1);
+  assert.ok(is.from >= edge && is.from < edge + 0.2 && Math.abs(is.to - is.from - 1.5) < 0.05, JSON.stringify([edge, is]));
+  // The screen stands right before it. In the picture there is the arrow's green all the same, as strong as anywhere.
+  assert.equal((await part(frame, 'screen')).seen, 1);
+  const png = await now(frame).locator('.rig-canvas').screenshot();
+  const [r, g, b] = await tab.evaluate(async ([b64, x, y]) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const sheet = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    sheet.drawImage(img, 0, 0);
+    return [...sheet.getImageData(Math.round(((x + 1) / 2) * img.width), Math.round(((1 - y) / 2) * img.height), 1, 1).data];
+  }, [png.toString('base64'), ...is.middle]);
+  assert.ok(g - r > 50 && g > b, `green in the middle of the arrow: ${[r, g, b]}`);
   await next(frame);
   assert.equal(await arrow(), null, 'an arrow is of its own pose');
   await tab.close();

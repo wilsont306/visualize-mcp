@@ -419,7 +419,7 @@ export async function modelOf(b, studio) {
     const thick = Math.min(0.055 * reach, 0.24 * long);
     const link = buildLink({ shape: 'arrow', kind: a.kind ?? 'push', thick }, kit);
     root.hinge.add(link.group);
-    studio.through(link.group);
+    studio.whole(link.group);
     const number = parts.length + k;
     const sight = see(number, root.hinge, { shape: 'cylinder', size: [2 * thick, long, 2 * thick] });
     const entry = { part: partOf(a.on), link, long, push: push.normalize(), kind: a.kind ?? 'push', thick, sight };

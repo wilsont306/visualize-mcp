@@ -988,15 +988,15 @@ stands higher in the picture than the level it has.
 - A line ends where the part is plainly seen, with nothing see-through before it where there is such a place: on the rim of a
   wheel, a gear or a ring, as other things sit at its middle, and on the thumb, the fingers or the palm where the words say so.
 - What stands before a part that the pose names stays as it is while the line has a place to end at. Only where there is next
-  to none does it go pale, and no more of it than it takes. An arrow needs none of that, as it shows through.
+  to none does it go pale, and no more of it than it takes. An arrow needs none of that.
 - A press on a part, or a mouse that rests on it, says its name. Another press takes it away. The picture's own words, for the
   keyboard and a screen reader, name all the parts.
 - Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "Wheel"). Where the lesson's words tell
   them apart ("turn wheel 2"), each has its own name.
 - **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the part it is about,
-  and shows through whatever is before it, faintly. What it says is a tag, with a small arrow of the same colour before
+  and is drawn whole over whatever is before it, so that it is always plain. What it says is a tag, with a small arrow of the same colour before
   it that points the same way. One that shows a turn goes three quarters of the way round its part, just outside it, yellow,
-  the way that part turns next.
+  the way that part turns next, and only shows faintly through what is before it, so that one sees it go round.
 - **What flows** is drawn as slim white darts with a dark foot that glide along: 18px long at least, and 15 in a low picture.
   There are three on a ring. Rods that go on from one another, as in a chain, are one way, with a few darts evenly apart. Where
   one looks along the way, there is a small coin instead, with a dot for the tip and a cross for the tail.
