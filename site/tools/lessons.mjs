@@ -15,7 +15,7 @@ const LESSONS = [
   { subject: 'maths', name: 'area', ask: 'Teach me how to find the area under a curve' },
   { subject: 'physics', name: 'motor', ask: 'Teach me how an electric motor works' },
 ];
-const STILLS = [{ end: '', wide: 820, tall: 790, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
+const STILLS = [{ end: '', wide: 820, tall: 678, dots: 1.6 }, { end: '-phone', wide: 360, tall: 620, dots: 2 }];
 const WIKIMEDIA = 6000; // one request to its servers in so many milliseconds
 const PYTHON = '314.0.8'; // Pyodide, which a lesson that runs some Python fetches as it opens
 const [from, shelf] = process.argv.slice(2).map((folder) => resolve(folder)), to = join(SITE, 'lessons');
@@ -33,6 +33,12 @@ for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((o
 // Nobody is there to ask on the site, so a lesson is told so and leaves out all that a chat answers (MAY_ASK in src/page/lesson.js).
 const ON_SHOW = ' data-ask="off"';
 if (!found[0].script.includes("dataset.ask !== 'off'")) throw new Error('The lesson page no longer goes by data-ask: see how it leaves out what needs a chat.');
+// A lesson's list of sources has gaps where the research held some that the lesson does not use. Nobody has seen those here, so the ones there are count from 1.
+for (const { data } of found) {
+  const now = new Map(data.brief.sources.map(({ id }, i) => [id, i + 1]));
+  const number = (part) => { if (!part || typeof part !== 'object') return; if (Array.isArray(part.sources)) part.sources = part.sources.map((id) => now.get(id)); Object.values(part).forEach(number); };
+  number(data.lesson); for (const source of data.brief.sources) source.id = now.get(source.id);
+}
 const WRITING = 'Writing your lesson'; // what the page says in a chat until its lesson comes. Here the lesson is written, and only has to load.
 if (!found[0].body.includes(WRITING)) throw new Error(`The lesson page no longer says “${WRITING}”: see what it says while it loads.`);
 
@@ -48,9 +54,9 @@ execFileSync('node', [join(SITE, 'tools/vendor.mjs')], { stdio: 'inherit' }); //
 /* ---- The photos, kept with the site ---- */
 const webp = (bytes, file, wide) => sharp(bytes).resize({ width: wide, withoutEnlargement: true }).webp({ quality: 50, effort: 6, smartSubsample: true }).toFile(join(to, file)).then(({ size }) => { console.log(file, `${Math.round(size / 1000)} kB`); });
 const photos = new Map(), have = new Set(await readdir(to)); let asked = 0;
-// What is known here of the photos on the site already: a lesson made while Commons did not answer comes without their credit and size.
-const known = new Map();
-for (const file of have) if (file.endsWith('-words.js')) for (const photo of Object.values(JSON.parse(between(await readFile(join(to, file), 'utf8'), 'window.__PARAMS__ = ', ';\n')).media)) if (photo?.author) known.set(photo.page, photo);
+// What is known here of the photos on the site already: a lesson made while Commons did not answer comes without their credit and size, and with an address of its own making, in which a comma is %2C.
+const known = new Map(), called = (page) => decodeURIComponent(page);
+for (const file of have) if (file.endsWith('-words.js')) for (const photo of Object.values(JSON.parse(between(await readFile(join(to, file), 'utf8'), 'window.__PARAMS__ = ', ';\n')).media)) if (photo?.author) known.set(called(photo.page), photo);
 for (const { name: lesson, data } of found) {
   for (const photo of Object.values(data.media)) {
     if (!photo?.src) continue;
@@ -60,7 +66,7 @@ for (const { name: lesson, data } of found) {
       if (!bytes) { await new Promise((done) => setTimeout(done, asked + WIKIMEDIA - Date.now())); asked = Date.now(); bytes = execFileSync('curl', ['-fsSL', '--retry', '5', '-A', 'site-photo-copy/1.0', photo.src], { maxBuffer: 1e8 }); }
       await webp(bytes, file, 720); have.add(file);
     }
-    if (photo.unchecked && known.has(photo.page)) { const { width, height, author, license, licenseUrl } = known.get(photo.page); Object.assign(photo, { width, height, author, license, licenseUrl }); delete photo.unchecked; }
+    if (photo.unchecked && known.has(called(photo.page))) { const { page, width, height, author, license, licenseUrl } = known.get(called(photo.page)); Object.assign(photo, { page, width, height, author, license, licenseUrl }); delete photo.unchecked; }
     if (!photo.author || !photo.license) throw new Error(`${name}, in ${lesson}, has no ${photo.author ? 'licence' : 'author'}: put into its media what ${photo.page} says.`);
     photos.set(file, photo); photo.src = file;
   }
@@ -115,8 +121,9 @@ ${body.trim().replace(WRITING, 'Loading the lesson…')}
 `);
 }
 
-/* ---- A picture of each first step, and the facts ---- */
+/* ---- A picture of each opening, and the facts ---- */
 const browser = await chromium.launch(), site = await serve(), facts = {};
+const TESTS = await readFile(join(SITE, 'style.css'), 'utf8').then((css) => css.match(/\.tests \{.*? 0px\) \+ (\d+) .*?top: calc\((\d+) .*?width: calc\((\d+) .*?height: calc\((\d+) /).slice(1).map(Number)); // where the home page has a link over “Test me first” on the picture: left, top, width, height
 for (const { subject, name, ask, data } of found) {
   let says;
   for (const { end, wide, tall, dots } of STILLS) {
@@ -124,6 +131,10 @@ for (const { subject, name, ask, data } of found) {
     await page.route(`${cdn}**`, (route) => route.abort()); // Python is not in the picture
     await page.goto(`${site.address}lessons/lesson.css`); await page.setContent(`<style>body { margin: 0; } iframe { display: block; width: ${wide}px; height: ${tall}px; border: 0; }</style><iframe src="/lessons/${name}.html"></iframe>`);
     const lesson = page.frames()[1]; await lesson.locator('#cell-goal .plan-h').waitFor(); if (data.lesson.image) await lesson.locator('.photo img').first().evaluate((img) => img.decode()); await lesson.evaluate(() => document.fonts.ready.then(() => {}));
+    if (!end) {
+      const its = await lesson.getByRole('button', { name: 'Test me first' }).evaluate((one) => { const { left, top, width, height } = one.getBoundingClientRect(); return [left, top, width, height]; });
+      if (its.some((at, i) => Math.abs(at - TESTS[i]) > 1.5)) throw new Error(`“Test me first” is at ${its} on the picture of ${name}, and .tests in style.css puts its link at ${TESTS}.`);
+    }
     says ??= await lesson.evaluate(() => document.querySelector('#cell-goal .plan-h').textContent);
     await webp(await page.screenshot(), `${name}${end}.webp`); await page.close();
   }
@@ -138,5 +149,5 @@ await browser.close(); site.close();
 const [begins] = Object.values(facts); let says = home;
 const put = (name, inside) => { const old = says; says = says.replace(new RegExp(`(<(\\w+)[^>]*\\sdata-fact="${name}"[^>]*>).*?(</\\2>)`, 's'), (_, open, tag, close) => open + inside + close); if (old === says && !old.includes(inside)) throw new Error(`index.html has no place for ${name}`); };
 for (const name of ['ask', 'steps', 'minutes']) put(name, escaped(String(begins[name])));
-says = says.replace(/(alt="The first step of the lesson “)[^”]*/, (_, before) => before + escaped(begins.title));
+says = says.replace(/(alt="The opening of the lesson “)[^”]*/, (_, before) => before + escaped(begins.title));
 await writeFile(join(SITE, 'index.html'), says);

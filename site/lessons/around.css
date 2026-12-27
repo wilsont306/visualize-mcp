@@ -28,5 +28,7 @@ body { flex-wrap: wrap; } /* the lesson page puts what is in it side by side */
   .around-home { margin-right: auto; }
 }
 
-/* In the frame on the home page there is no bar: that page has one. */
+/* In the frame on the home page there is no bar: that page has one. The card fills the frame, with its buttons at its foot, so that a short step does not leave a blank under it: 673 px (TALL in show.js) less the line over the card and the room under it. */
 .framed .around { display: none; }
+.framed .nb:not(.whole) .step[data-state=now] > .cell { display: flex; flex-direction: column; min-height: 585px; }
+.framed .nb:not(.whole) .step[data-state=now] > .cell > .foot { flex: 1 0 auto; }

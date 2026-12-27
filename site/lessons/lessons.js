@@ -8,7 +8,7 @@ export default {
     "goal": "Find the broken step inside a cell that can’t send out what it builds.",
     "ask": "Teach me how a cell sends out a protein",
     "steps": 4,
-    "minutes": 10
+    "minutes": 8
   },
   "cs": {
     "page": "lessons/sort.html",
@@ -38,7 +38,7 @@ export default {
     "goal": "Trap the area under a curve between two sums, as tightly as you like.",
     "ask": "Teach me how to find the area under a curve",
     "steps": 5,
-    "minutes": 10
+    "minutes": 8
   },
   "physics": {
     "page": "lessons/motor.html",
