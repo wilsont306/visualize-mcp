@@ -88,7 +88,9 @@ export const duration = (rig) => rig.keyframes.at(-1).t;
 
 // Parts in an order where each comes after its parent (the root first), and a part between two others after both, for
 // building the scene.
+const orders = new WeakMap();
 export function partOrder(rig) {
+  if (orders.has(rig)) return orders.get(rig);
   const out = [];
   const placed = new Set();
   while (out.length < rig.parts.length) {
@@ -101,6 +103,7 @@ export function partOrder(rig) {
     }
     if (out.length === before) throw new Error('the parts form a loop');
   }
+  orders.set(rig, out);
   return out;
 }
 
@@ -113,7 +116,14 @@ const along = (a, way, far) => a.map((v, i) => v + way[i] * far);
 const sizeOf = (v) => Math.hypot(...v);
 
 // Matrices. times(a, b) does b first.
-const times = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + a[(i % 4) + 4 * k] * b[4 * Math.floor(i / 4) + k], 0));
+function times(a, b) {
+  const out = new Array(16);
+  for (let i = 0; i < 16; i++) {
+    const [row, col] = [i & 3, i & 12];
+    out[i] = a[row] * b[col] + a[row + 4] * b[col + 1] + a[row + 8] * b[col + 2] + a[row + 12] * b[col + 3];
+  }
+  return out;
+}
 const from3 = (x, y, z, at = NOWHERE) => [...x, 0, ...y, 0, ...z, 0, ...at, 1];
 const moved = (at) => from3([1, 0, 0], [0, 1, 0], [0, 0, 1], at);
 const TURNED = {
@@ -124,6 +134,8 @@ const TURNED = {
 const turned = (axis, angle) => TURNED[axis](Math.cos(rad(angle)), Math.sin(rad(angle)));
 // Three angles in one, as three.js has them (Euler XYZ): about z first, then y, then x.
 const tilted = ([x, y, z]) => times(turned('x', x), times(turned('y', y), turned('z', z)));
+const tilts = new WeakMap(); // how a part is set in, which is the same in every pose
+const tiltOf = (p) => tilts.get(p) ?? tilts.set(p, tilted(p.tilt)).get(p);
 // A point of a matrix's own space, outside it.
 export const outOf = (m, [x, y, z]) => [0, 1, 2].map((i) => m[i] * x + m[i + 4] * y + m[i + 8] * z + m[i + 12]);
 
@@ -141,9 +153,10 @@ export function framesAt(rig, t) {
     }
     const root = isRoot(p);
     const at = along(p.at ?? NOWHERE, root ? pose.move : (pose.slide[p.id] ?? NOWHERE), 1);
-    let own = root ? tilted(pose.turn) : p.axis === undefined ? moved(NOWHERE) : turned(p.axis, pose.joints[p.id] ?? 0);
-    if (p.tilt) own = times(own, tilted(p.tilt));
-    own = times(moved(at), own);
+    let own = root ? tilted(pose.turn) : p.axis === undefined ? null : turned(p.axis, pose.joints[p.id] ?? 0);
+    if (p.tilt) own = own ? times(own, tiltOf(p)) : tiltOf(p).slice();
+    own ??= moved(NOWHERE);
+    [own[12], own[13], own[14]] = at;
     frames.set(p.id, root ? own : times(frames.get(p.parent), own));
   }
   return frames;

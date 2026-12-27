@@ -59,6 +59,7 @@ test('a turn arrow whose way goes round against its part is told, and only where
   const told = /the turn arrow on "(bar|bolt)" at 2 s goes the other way round than the part turns then\. Next time leave out its "way", or turn it round: \[0, 0, -1\]/;
   const right = { bar: [0, -50, -100] };
   assert.match(said(turning('bar', [0, 0, 1], right)), told);
+  assert.match(said(turning('bar', [0, 0, 1], right)), /say in the chat which way "bar" turns\.$/, 'the student sees it by now');
   assert.match(said(turning('bolt', [0, 0, 1], right)), told, 'what is fixed to it turns as it does');
   assert.match(said(turning('bar', [0, 0, 1], { bar: [1080, 0, -1080] })), told, 'however fast');
   assert.match(said(turning('bar', [0, 0, 1], { bar: [0, 0, -50] })), told, 'it starts there');
@@ -82,6 +83,10 @@ test('a turn arrow whose way goes round against its part is told, and only where
   const arrow = (over) => ({ ...slowed, keyframes: slowed.keyframes.map((k) => (k.arrows ? { ...k, arrows: over(k.arrows[0]) } : k)) });
   quiet(arrow((a) => [{ ...a, says: 'Friction' }]), 'friction');
   quiet(arrow((a) => [{ on: 'bar', kind: 'turn', says: 'Turns' }, { ...a, says: 'The wind' }]), 'the other arrow shows how it turns');
+  // Which words speak of a push that slows is known in English only.
+  const lesson = (goal, caption, says) => ({ topic: 'T', goal, blocks: [{ ...slowed, keyframes: slowed.keyframes.map((k) => ({ ...k, caption, ...(k.arrows && { arrows: k.arrows.map((a) => ({ ...a, says })) }) })) }] });
+  assert.match(modelNotes(lesson('You see how the bar turns, and what it is that you push.', 'The bar turns.', 'Round')).join(), /the turn arrow on "bar"/);
+  assert.deepEqual(modelNotes(lesson('Du siehst, wie die Stange sich dreht und was sie bremst.', 'Die Reibung bremst die Stange, und sie dreht sich langsam.', 'Reibung')), []);
 });
 
 test('the side it advises shows both what is named and the letters', () => {
@@ -150,6 +155,12 @@ test('a named part that others hide where the model is first seen from is told, 
   assert.doesNotMatch(said(model([wall, lamp], { names: {}, arrows: [{ on: 'lamp', way: [1, 0, 0], says: 'Here' }] }, { view: [0, 10] })), /mostly behind/, 'an arrow and its words are drawn over what is before them');
   quiet(model([wall, lamp], { ...named, hide: ['wall'] }, { view: [0, 10] }), 'the wall is not there');
   assert.match(said(model([wall, lamp], named)), /^$|behind/, 'without a view it is seen as the page shows it');
+  // The page sees through what is before a part only where all of it is hidden (hiders in rignames.js), and so much is said of no other.
+  const most = said(model([wall, { ...lamp, size: [1, 3.4, 1], at: [0, 1.9, 0] }], named, { view: [0, 0] }));
+  assert.match(most, /"lamp" is mostly behind "wall" at 1 s\. Next/);
+  // Where one that is named hides another, what is behind what is told of each.
+  const chain = said(model([wall, lamp, box('switch', [0, 1.2, -1.5], [0.6, 1, 0.4])], { names: { lamp: '', switch: '' } }, { view: [0, 10] }));
+  assert.match(chain, /"lamp" is mostly behind "wall", and "switch" behind "wall" and "lamp" at 1 s/);
   // Shut in on all sides there is no better view to name.
   const shut = said(model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } }));
   assert.match(shut, /"gem" is mostly behind "chest" at 1 s .*Next time move them apart, or give what is before them the tone "glass", as no other view/);
@@ -318,6 +329,13 @@ test('once the work is spent nothing more is said, and what was found before is'
   assert.deepEqual(looked([hanging], 0).notes, []);
   assert.equal(looked([hanging, largest()]).notes.length, 1);
   assert.deepEqual(looked([largest(), hanging]).notes.filter((note) => note.includes('lid')), []);
+});
+
+test('what takes the most work is looked for last, so a large model has the other remarks all the same', () => {
+  const b = largest();
+  b.keyframes[0].caption = 'The violet one turns.';
+  assert.match(looked([b]).notes.join('\n'), /something violet, and no part is violet/);
+  assert.match(looked([b], WORK / 10).notes.join('\n'), /something violet/);
 });
 
 test('a scene that stands the same in many poses is looked at once', () => {
