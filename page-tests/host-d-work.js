@@ -382,7 +382,17 @@ function measure({ width, touch, stands }) {
   }
   // What holds the work has no ground of its own, or one that goes with the look: never a dark box in a light look. (The
   // drawn figures, the marks and what is chosen have their colours.)
-  for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
+  // drawn figures, the marks and what is chosen have their colours. A 3D model, its names and the words in its corners are on the
+  // paper it is drawn on, which goes with the look too.)
+  const sheet = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--ds-paper)' }));
+  const paper = getComputedStyle(sheet).backgroundColor;
+  sheet.remove();
+  const isLight = (colour) => colour.match(/[\d.]+/g).slice(0, 3).reduce((sum, v) => sum + Number(v), 0) > 380;
+  if (isLight(paper) !== !isLight(getComputedStyle(document.body).color)) off.add(`the paper of the 3D model is ${paper} in this look`);
+  for (const e of all('.body *')) {
+    const inModel = e.closest('.rig-stage');
+    if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !(inModel ? ['none', paper] : ['none', fill, surface]).includes(ground(e))) say(e, `is on ${ground(e)}`);
+  }
 
   // What there is to press is as big as the system says. (Beside code the numbers are as tall as its lines. On touch those that
   // are underlined are buttons, and each button has a larger one under the code.)

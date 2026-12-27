@@ -7,17 +7,28 @@ import { bolt, gear, pulley, spring, springLine, wheel } from './machine.js';
 import { battery, bulb, coil, coilLine, magnet } from './electric.js';
 import { atom, beaker, lens } from './lab.js';
 import { hand } from './hand.js';
-import { rounded, turned, wire } from './shapes.js';
+import { finely, rounded, turned, wire } from './shapes.js';
 
 const BUILDERS = { box, cylinder, sphere, cone, ring, tube, coil, spring, gear, wheel, bolt, battery, magnet, atom, arrow, hand, lens, pulley, bulb, beaker };
 
 export const SHAPES = Object.keys(BUILDERS);
 
-export function buildPart(p, kit) {
+// How many triangles a part of each shape has at most, in thousands; one of many teeth or turns counts for more, as they can't be left out.
+const COST = { box: 0.5, cylinder: 1.2, cone: 1.2, sphere: 2.3, atom: 2.3, magnet: 1.6, arrow: 1.6, bolt: 5, ring: 3.1, battery: 4, tube: 4.3, hand: 19, bulb: 13, beaker: 10.4, lens: 9 };
+const MOST = 135; // and how many all of a model may have, with some room to its limit of 150
+// How finely the parts of a model are made, from 1 down: where all of them together would be too much for a slow device, with fewer
+// pieces. A hand is always the same.
+export function fineOf(parts) {
+  const all = (its) => its.reduce((sum, p) => sum + (p.shape === 'none' ? 0 : (COST[p.shape] ?? 8) + (p.n ?? 0) / 16), 0);
+  const [hands, others] = [all(parts.filter((p) => p.shape === 'hand')), all(parts.filter((p) => p.shape !== 'hand'))];
+  return Math.min(1, Math.max(0.3, (Math.max(0, MOST - hands) / Math.max(others, 1)) ** 0.8));
+}
+
+export function buildPart(p, kit, fine = 1) {
   if (p.shape === 'none') return new THREE.Group(); // it only holds what hangs from it
   const build = BUILDERS[p.shape];
   if (!build) throw new Error(`No such shape: ${p.shape}`);
-  const group = build(p, kit);
+  const group = finely(fine, () => build(p, kit));
   group.name = p.id ?? p.shape;
   return group;
 }
@@ -26,10 +37,10 @@ export function buildPart(p, kit) {
 
 // A part that reaches from one point to another and is made longer and shorter without being built anew: only what lies
 // between its ends is drawn out, so that round ends, an arrow's head and a spring's wire keep their form.
-export function buildLink(p, kit) {
+export function buildLink(p, kit, fine = 1) {
   const thick = p.thick;
   const group = new THREE.Group();
-  const { mesh, share, rest, least } = LINKS[p.shape](p, thick, kit);
+  const { mesh, share, rest, least } = finely(fine, () => LINKS[p.shape](p, thick, kit));
   group.add(mesh);
   // Every point of the solid and of its ink line: where it lies at rest, and what share of a change in length it goes with.
   const skins = new Set();
@@ -49,6 +60,7 @@ export function buildLink(p, kit) {
       for (let i = 0; i < y.length; i++) at.setY(i, y[i] + (to - rest) * k[i]);
       at.needsUpdate = true;
       geo.computeBoundingSphere();
+      geo.computeBoundingBox();
     }
   };
   const set = (a, b, visible = true) => {
@@ -62,6 +74,26 @@ export function buildLink(p, kit) {
     group.quaternion.setFromUnitVectors(UP, way.normalize());
   };
   return { group, set };
+}
+
+// An arrow that shows a turn: most of a ring round z, from the lower right over the top to the lower left, as wide as r and with a
+// line as thick as thick. ends: the last piece of its way, up to its tip.
+export function buildTurn({ r, thick }, kit) {
+  const group = new THREE.Group();
+  const paint = kit.paint('move', { rough: 0.45, coat: 0.4 });
+  const [from, long] = [-Math.PI / 4, 1.5 * Math.PI];
+  const tip = Math.min(0.9, (4.4 * thick) / r); // how much of the way its head takes
+  const at = (a) => new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), 0);
+  const line = through(Array.from({ length: 49 }, (_, i) => at(from + ((long - 0.8 * tip) * i) / 48)));
+  const body = kit.solid(wire(line.getPoints(72).map((q) => q.toArray()), thick / 2, { sides: 12 }), paint, { crease: 1.4 });
+  // Its head lies along the straight way from where the line ends to the tip.
+  const [neck, end] = [at(from + long - tip), at(from + long)];
+  const far = neck.distanceTo(end);
+  const head = kit.solid(turned([[0, -far / 2], [1.35 * thick, -far / 2, 0.12 * thick], [0, far / 2]], { segs: 32 }), paint, { crease: 0.5 });
+  head.position.copy(neck).add(end).multiplyScalar(0.5);
+  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(neck).normalize());
+  group.add(body, head);
+  return { group, ends: [neck, end], along: Array.from({ length: 13 }, (_, i) => at(from + (long * i) / 12)) };
 }
 
 // Each at rest, centred on 0 along y.

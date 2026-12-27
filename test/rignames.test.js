@@ -213,16 +213,17 @@ test('a faded part hides nothing that is not faded', () => {
   assert.ok(spots[3]?.box, 'the bead shows through the ball that is faded, and has its name');
 });
 
-test('what hides more than two fifths of a named part is to be seen through, and stays so a little longer; not what hides little, nor what must stay', () => {
+test('what leaves next to nothing of a named part free is to be seen through, and stays so a little longer; not what hides little, nor what must stay', () => {
   const block = { id: 'block', shape: 'box', size: [2, 2, 1] };
   // Seen straight from the front, a screen over so much of the block, and a post that only touches its edge.
-  const before = (share) => sight([block, { id: 'screen', parent: 'block', axis: 'y', at: [-1 + share, 0, 1], shape: 'box', size: [2 * share, 2, 0.1] }, { id: 'post', parent: 'block', axis: 'y', at: [1, 0, 0.9], shape: 'box', size: [0.1, 2, 0.1] }], { yaw: 0, pitch: 0, dist: 60, size: [6000, 6000] }).view;
-  assert.deepEqual([...hiders(before(0.6), [0])], [1], 'the screen, and not the post');
-  assert.deepEqual([...hiders(before(0.25), [0])], []);
-  assert.deepEqual([...hiders(before(0.35), [0])], [], 'not yet');
-  assert.deepEqual([...hiders(before(0.35), [0], new Set(), new Set([1]))], [1], 'still, once it was');
-  assert.deepEqual([...hiders(before(0.6), [0], new Set([1]))], [], 'one that must stay');
-  assert.deepEqual([...hiders(before(0.6), [0, 1])], [], 'nor one that is named too');
+  const before = (share, wide = 1500) => sight([block, { id: 'screen', parent: 'block', axis: 'y', at: [-1 + share, 0, 1], shape: 'box', size: [2 * share, 2, 0.1] }, { id: 'post', parent: 'block', axis: 'y', at: [1, 0, 0.9], shape: 'box', size: [0.1, 2, 0.1] }], { yaw: 0, pitch: 0, dist: 60, size: [wide, wide] }).view;
+  assert.deepEqual([...hiders(before(0.95), [0])], [1], 'the screen, and not the post');
+  assert.deepEqual([...hiders(before(0.4), [0])], []);
+  assert.deepEqual([...hiders(before(0.77), [0])], [], 'not yet');
+  assert.deepEqual([...hiders(before(0.77), [0], new Set(), new Set([1]))], [1], 'still, once it was');
+  assert.deepEqual([...hiders(before(0.95), [0], new Set([1]))], [], 'one that must stay');
+  assert.deepEqual([...hiders(before(0.95), [0, 1])], [], 'nor one that is named too');
+  assert.deepEqual([...hiders(before(0.95, 6000), [0])], [], 'nor where the strip that is free is large enough for a line to end on');
 });
 
 test('a part that shows through what is before it has its name where it is, and a name’s line ends where one sees the part, or there is none', () => {
@@ -234,18 +235,25 @@ test('a part that shows through what is before it has its name where it is, and 
   const [spot] = place([name], seen);
   const { x, y } = middle('arrow');
   assert.ok(Math.hypot(spot.line[0].x - x, spot.line[0].y - y) < 8, JSON.stringify([spot.line[0], { x, y }]));
+  // Where half of it is under glass, the line ends on the other half; where all of it is, it ends on that all the same.
+  const [bare] = place([name], seen, [], [], (part, p) => (p.x < x - 5 ? 2 : 1));
+  assert.ok(bare.line[0].x < x - 5, JSON.stringify(bare.line[0]));
+  assert.ok(place([name], seen, [], [], () => 1)[0].line);
   // The picture itself is asked whether the part is there: only its left half is.
-  const [half] = place([name], seen, [], [], (part, p) => part === 1 && p.x < x - 5);
+  const [half] = place([name], seen, [], [], (part, p) => 2 * (part === 1 && p.x < x - 5));
   assert.ok(half.line[0].x < x - 5 && half.line[0].x > x - 30, JSON.stringify(half.line[0]));
-  assert.equal(place([name], seen, [], [], () => false)[0], null);
+  assert.equal(place([name], seen, [], [], () => 0)[0], null);
 });
 
-test('a name that means one place on its part has its line end there', () => {
+test('a name that means one place on its part has its line end there, or at the next best where that can’t be seen', () => {
   const { seen, middle } = sight([{ id: 'hand', shape: 'box', size: [4, 2, 1] }], { yaw: 0, pitch: 0 });
   const { x, y } = middle('hand');
   const thumb = { x: x + 70, y: y - 20 };
-  const [spot] = place([{ parts: [0], w: 60, h: 18, at: thumb }], seen);
+  const [spot] = place([{ parts: [0], w: 60, h: 18, at: [thumb] }], seen);
   assert.ok(Math.hypot(spot.line[0].x - thumb.x, spot.line[0].y - thumb.y) < 6, JSON.stringify([spot.line[0], thumb]));
+  const finger = { x: x - 60, y };
+  const [other] = place([{ parts: [0], w: 60, h: 18, at: [thumb, finger] }], seen, [], [], (part, p) => (p.x > x ? 1 : 2));
+  assert.ok(Math.hypot(other.line[0].x - finger.x, other.line[0].y - finger.y) < 6, JSON.stringify([other.line[0], finger]));
 });
 
 test('names keep off what is taken, and there is none where there is no room', () => {

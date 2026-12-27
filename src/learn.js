@@ -595,6 +595,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const long = practice ? null : timeNote(lesson, brief);
     const sentences = practice ? null : plainNotes(lesson, brief, { again: Boolean(long) });
     const toMend = (note) => (sentences?.again ? note.replace(/([Nn])ext time (\w)/g, (_, n, first) => (n === 'N' ? first.toUpperCase() : first)) : note);
+    // A model with something to better is no reason to send a lesson again: the student sees it by now, and can turn it round.
+    const aboutModels = (notes) => (notes.length && !sentences?.again ? ['For the next 3D model you make (this lesson can stay as it is):'] : []).concat(notes.map(toMend));
     const lines = [
       practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -609,7 +611,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...[...modelNotes(lesson), ...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
+      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...aboutModels(modelNotes(lesson)), ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
@@ -719,7 +721,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}, with every diagram counted). W
 - note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand, each label in or by its shape.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes or lines of a program (code, lines), jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
-- rig: a 3D model that plays a move. It can be a machine, a molecule, a hand rule, anything of stiff parts that turn, slide or join two others. Not cloth, dough or a whole body. Tones are ink (dark blue-grey), metal (light grey), accent (orange), paper (cream), wood, skin, copper, brass, glass, red, yellow, violet, blue, green. Each part is named in it by its id or its label on the steps' diagram. Make ids words a student can read. research_plan says how to build a good one when its topic has "3D model" in it.
+- rig: a 3D model that plays a move. A machine, a molecule, a hand rule, anything of stiff parts that turn or slide. Not cloth, dough or a whole body. Tones are ink (dark blue-grey), metal (light grey), accent (orange), paper (cream), wood, skin, copper, brass, glass, red, yellow, violet, blue, green. A part is named in it by id or its label on the steps' diagram, so make ids words a student can read. research_plan says how to build a good one when its topic has "3D model" in it.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
 - code (Python): the page runs it in the browser. For predict give "because". For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages.
@@ -751,7 +753,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
   // the same store and the same page.
   async function buildServer() {
     const shown = await pages();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.6.0' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.7.0' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',

@@ -5,6 +5,21 @@
 const { PI, abs, cos, hypot, max, min, sin } = Math;
 const TAU = 2 * PI;
 
+// ---------- how fine ----------
+
+// A model of many parts is made of fewer pieces: what is made inside of finely(share, make) has only that share of them, round and
+// along. fewer: so many of a number, and never less than least.
+let share = 1;
+export function finely(much, make) {
+  share = much;
+  try {
+    return make();
+  } finally {
+    share = 1;
+  }
+}
+export const fewer = (n, least) => max(min(n, least), Math.round(n * share));
+
 // ---------- one skin over rows of points ----------
 
 // Rows of equally many points, each row a closed round, joined to a solid. A row of one point is a tip. The first and the
@@ -100,7 +115,8 @@ export function fit(geos, [x, y, z]) {
 // ---------- outlines ----------
 
 // An outline [a, b, radius?] with its corners rounded, each by its own radius (or as much of it as there is room for).
-export function rounded(points, { closed = false, steps = 4 } = {}) {
+export function rounded(points, { closed = false, steps: most = 4 } = {}) {
+  const steps = fewer(most, 1);
   const n = points.length;
   return points.flatMap((p, i) => {
     const r = p[2] ?? 0;
@@ -139,7 +155,8 @@ export function roundRect(w, h, r, steps = 4) {
 // ---------- solids ----------
 
 // A bar along x with round edges. Its two ends are rounded too, or cut off flat where another bar goes on.
-export function bar(w, h, d, r, { left = true, right = true, steps = 3 } = {}) {
+export function bar(w, h, d, r, { left = true, right = true, steps: most = 3 } = {}) {
+  const steps = fewer(most, 1);
   const q = min(r, w / 2.01, h / 2.01, d / 2.01);
   const row = (x, inset) => roundRect(d - 2 * inset, h - 2 * inset, max(q - inset, q * 0.02), steps).map(([z, y]) => [x, y, z]);
   const round = Array.from({ length: steps + 1 }, (_, k) => {
@@ -152,7 +169,8 @@ export function bar(w, h, d, r, { left = true, right = true, steps = 3 } = {}) {
 }
 
 // A body turned on a lathe about y: its outline [radius, y] from the bottom to the top, or closed for a ring.
-export function turned(outline, { segs = 48, ring = false } = {}) {
+export function turned(outline, { segs: most = 48, ring = false } = {}) {
+  const segs = fewer(most, 12);
   return loft(outline.map(([r, y]) => (r < 1e-6 ? [[0, y, 0]] : around(segs, (a) => [r * cos(a), y, r * sin(a)]))), { ring });
 }
 const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
@@ -162,11 +180,12 @@ export const facing = (geo) => geo.rotateX(PI / 2);
 
 // A band round z between two radii, deep in z, with round edges: whole, or from one angle to another. Its two ends are rounded
 // too, or cut off flat where another band goes on.
-export function band(r0, r1, deep, round, { from = 0, to = TAU, first = true, last = true, segs = 72 } = {}) {
+export function band(r0, r1, deep, round, { from = 0, to = TAU, first = true, last = true, segs: most = 72 } = {}) {
+  const segs = fewer(most, 24);
   const mid = (r0 + r1) / 2;
   const wide = r1 - r0;
   const q = min(round, wide / 2.01, deep / 2.01);
-  const row = (a, inset) => roundRect(wide - 2 * inset, deep - 2 * inset, max(q - inset, q * 0.02), 3).map(([r, z]) => [(mid + r) * cos(a), (mid + r) * sin(a), z]);
+  const row = (a, inset) => roundRect(wide - 2 * inset, deep - 2 * inset, max(q - inset, q * 0.02), fewer(3, 1)).map(([r, z]) => [(mid + r) * cos(a), (mid + r) * sin(a), z]);
   const whole = to - from > TAU - 1e-6;
   if (whole) return loft(around(segs, (a) => row(a, 0)), { ring: true });
   const n = max(2, Math.ceil((segs * (to - from)) / TAU));
@@ -180,7 +199,8 @@ export function band(r0, r1, deep, round, { from = 0, to = TAU, first = true, la
 }
 
 // A round wire through points close to each other. Its ends are cut flat with the edge taken off.
-export function wire(points, r, { sides = 8, closed = false } = {}) {
+export function wire(points, r, { sides: most = 8, closed = false } = {}) {
+  const sides = fewer(most, 4);
   const n = points.length;
   const unit = (v) => {
     const l = hypot(...v) || 1;
@@ -211,7 +231,8 @@ export function wire(points, r, { sides = 8, closed = false } = {}) {
 
 // A screw's thread about y, from low to high: right-handed, crest and root by turns, its first turn running out to a
 // plain end of radius `tip`, its last one into a neck of the crest's width. soft: round like a bulb's, not cut sharp.
-export function thread({ low, high, root, crest, tip = root, pitch, segs = 28, soft = false, run = pitch }) {
+export function thread({ low, high, root, crest, tip = root, pitch, segs: most = 28, soft = false, run = pitch }) {
+  const segs = fewer(most, 12);
   const per = soft ? 6 : 2;
   const turns = (high - low) / pitch;
   const shape = (u) => (soft ? 0.5 + 0.5 * cos(u * TAU) : 1 - abs((((u % 1) + 1) % 1) * 2 - 1));
@@ -259,7 +280,8 @@ export function thread({ low, high, root, crest, tip = root, pitch, segs = 28, s
 }
 
 // A flat plate about z with round holes [x, y, radius] in it, between two radii.
-export function plate(r0, r1, deep, holes, { segs = 48 } = {}) {
+export function plate(r0, r1, deep, holes, { segs: most = 48 } = {}) {
+  const segs = fewer(most, 16);
   const shape = new THREE.Shape();
   shape.absarc(0, 0, r1, 0, TAU, false);
   for (const [x, y, r] of [[0, 0, r0], ...holes]) {
@@ -274,8 +296,9 @@ export function plate(r0, r1, deep, holes, { segs = 48 } = {}) {
 }
 
 // A ball that fills a box.
-export function ball([x, y, z], segs = 48) {
-  const rows = segs / 2;
+export function ball([x, y, z], most = 48) {
+  const rows = fewer(most / 2, 8);
+  const segs = 2 * rows;
   return turned(Array.from({ length: rows + 1 }, (_, i) => {
     const a = (i / rows - 0.5) * PI;
     return [i % rows ? 0.5 * cos(a) : 0, 0.5 * sin(a)];

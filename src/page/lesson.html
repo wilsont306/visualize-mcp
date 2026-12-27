@@ -805,7 +805,7 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
   .steps-rig { margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); background: var(--ds-fill); }
   .rig-also.sizer { display: none; }
   .steps-body:has(> .steps-rig) { display: block; }
-  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; background: var(--ds-surface); }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
   /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
@@ -1088,11 +1088,12 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 /* In its own card a figure: the drawing, on a sheet of squared paper, and the pose's caption. Under it, the time in the move with
  * the speed, and a pose back or on. The drawing is wider than it is tall, and leaves its caption and its buttons in view. Beside the
  * steps it is square; over them, on a phone, low and wide. */
-.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: 1px solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
+.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
 @media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
 @media not all and (min-width: 600px) { .rig-stage { aspect-ratio: 7 / 6; } .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
+.rig-canvas:focus-visible { outline-offset: calc(-1 * var(--ds-rule)); }
 /* What stands in its corners has a ground of its own, so that it reads over the model. */
 .rig-stage > .caption { position: absolute; bottom: var(--ds-s2); padding: 0 var(--ds-s2); border-radius: var(--ds-r-sm); background: var(--ds-paper); pointer-events: none; }
 /* The parts' names: each a tag beside its part, with a line to it that ends in a dot (rigview.js). The line has the paper's colour
@@ -1101,8 +1102,8 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text); stroke-width: var(--ds-line); }
 .rig-lines path:first-child { stroke: var(--ds-paper); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
 .rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text); stroke: var(--ds-paper); }
-.rig-name { position: absolute; top: 0; left: 0; padding: 1px var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
-.rig-name svg { width: 1em; height: 1em; margin-right: var(--ds-s1); vertical-align: -0.12em; overflow: visible; stroke: var(--ds-text); stroke-width: var(--ds-line); }
+.rig-name { position: absolute; top: 0; left: 0; padding: var(--ds-line) var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
+.rig-name svg { width: calc(var(--ds-cap-row) * .7); height: calc(var(--ds-cap-row) * .7); margin-right: var(--ds-s1); vertical-align: text-top; overflow: visible; stroke: var(--ds-text); stroke-width: var(--ds-line); }
 .rig-name.first { color: var(--ds-on-marker); background: var(--ds-marker); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }

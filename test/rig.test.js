@@ -2,8 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { boxesAt, framesAt, goneWith, linkEnds, outOf, partBox, partOrder, poseAt } from '../src/engines/rig.js';
-import { checkLesson, readLesson } from '../src/lesson/check.js';
+import * as engine from '../src/engines/rig.js';
+import { checkLesson, cleanLesson, readLesson } from '../src/lesson/check.js';
+
+const { boxesAt, framesAt, goneWith, linkEnds, outOf, partBox, partOrder, turnsWith } = engine;
+const poseAt = (rig, t) => structuredClone(engine.poseAt(rig, t)); // its tables of parts have no prototype, which deepEqual would see
 
 const near = (is, should, what = '') => should.forEach((v, i) => assert.ok(Math.abs(is[i] - v) < 1e-6, `${what}: ${is.map((x) => x.toFixed(4))}, not ${should}`));
 const box = (id, more = {}) => ({ id, parent: 'board', shape: 'box', size: [1, 1, 1], ...more });
@@ -170,7 +173,8 @@ const WRONG = [
   ['four names', model(['a', 'b', 'c', 'd'].map((id) => box(id)), { names: { a: '', b: '', c: '', d: '' } }), /names: must name 3 parts at most/],
   ['a name that is a sentence', model([box('a')], { names: { a: 'x'.repeat(29) } }), /names\.a: must be at most 28 characters/],
   ['a name of no part', model([], { names: { z: '' } }), /names\.z: is not a part/],
-  ['a name beside an arrow that speaks', model([box('a')], { names: { a: '' }, arrows: [{ on: 'a', way: [1, 0, 0], says: 'Push' }] }), /names\.a: has an arrow that says "Push"/],
+  ['a turn arrow with no axis to go round', model([box('a')], { arrows: [{ on: 'a', kind: 'turn' }] }), /arrows\[0\]\.way: is needed, as "a" has no "axis", nor has a part it hangs from/],
+  ['a push with no way', model([box('a')], { arrows: [{ on: 'a' }] }), /arrows\[0\]\.way: must be \[x, y, z\], not all 0: the way it points/],
   ['a name of what is gone', model([box('a')], { names: { a: '' }, hide: ['a'] }), /names\.a: is hidden in this pose/],
   ['five arrows', model([box('a')], { arrows: Array(5).fill({ on: 'a', way: [1, 0, 0] }) }), /arrows: .*4/],
   ['an arrow to nowhere', model([box('a')], { arrows: [{ on: 'a', way: [0, 0, 0] }] }), /arrows\[0\]\.way: must be \[x, y, z\], not all 0/],
@@ -225,4 +229,82 @@ test('a model of which the page knows no part is left out whole', () => {
   assert.deepEqual(kept([blob('one'), blob('two', 'one')]), ['n']);
   // Here the rod goes only once its ends have, and leaves an empty holder.
   assert.deepEqual(kept([blob('one'), blob('a', 'one'), blob('b', 'one'), { ...rod, parent: 'one' }]), ['n']);
+});
+
+test('spaces in the id of a part become hyphens everywhere, and a name beside an arrow that speaks is left out', () => {
+  const given = model([box('big gear', { axis: 'y' }), box('pin', { parent: 'big gear' }), { ...rod, between: ['big gear', 'pin'] }], {
+    joints: { 'big gear': 90 }, slide: { 'big gear': [1, 0, 0] }, names: { 'big gear': 'Gear', pin: '' }, arrows: [{ on: 'big gear', kind: 'turn', says: 'Round' }], half: ['rod'], hide: ['pin'],
+  });
+  given.keyframes[1].hide = ['big gear '];
+  given.keyframes[1].arrows = [{ on: 'pin', way: [1, 0, 0], says: 'Out' }];
+  const before = structuredClone(given);
+  const { parts, keyframes } = cleanLesson(lessonOf(given)).blocks[0];
+  assert.deepEqual(given, before, 'the lesson given is not changed');
+  assert.deepEqual(parts.map((p) => [p.id, p.parent ?? p.between]), [['board', undefined], ['big-gear', 'board'], ['pin', 'big-gear'], ['rod', ['big-gear', 'pin']]]);
+  assert.deepEqual(keyframes[1], { t: 1, joints: { 'big-gear': 90 }, slide: { 'big-gear': [1, 0, 0] }, names: { 'big-gear': 'Gear' }, arrows: [{ on: 'pin', way: [1, 0, 0], says: 'Out' }], half: ['rod'], hide: ['big-gear'] });
+  assert.match(problems(cleanLesson(lessonOf(model([box('a b'), box('a-b')]))).blocks[0]), /must be a name of letters/, 'two that would have one name are told');
+});
+
+test('a turn arrow needs a way only where its part has no axis', () => {
+  const turn = (more, part = {}) => model([box('a', part)], { arrows: [{ on: 'a', kind: 'turn', ...more }] });
+  fine(turn({}, { axis: 'z' }));
+  fine(turn({ way: [0, 0, -1] }));
+  const crank = model([box('crank', { axis: 'z' }), box('arm', { parent: 'crank' }), box('flywheel', { parent: 'arm' })], { arrows: [{ on: 'flywheel', kind: 'turn' }] });
+  fine(crank, 'it turns with the crank it is fixed to');
+  assert.equal(turnsWith(crank.parts, 'flywheel').id, 'crank');
+  assert.equal(turnsWith(crank.parts, 'board'), undefined);
+  assert.match(problems(turn({ way: [0, 0, 0] })), /way: must be \[x, y, z\], not all 0: the axis it turns about/);
+});
+
+test('a part may be called what every table has', () => {
+  for (const id of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
+    const b = model([box(id), box('a', { parent: id })], { move: [0, 1, 0] });
+    fine(b, id);
+    const { blocks } = readLesson(lessonOf(b)).lesson;
+    for (const { gone, matrix } of boxesAt(blocks[0], 0.5)) {
+      assert.equal(gone, 0, id);
+      assert.ok(matrix.every(Number.isFinite), id);
+    }
+    const { names, flow, slide } = engine.filled(b)[0];
+    for (const table of [names, flow, slide]) assert.equal(table[id], undefined);
+  }
+  assert.match(problems(model([box('a', { shape: 'constructor', kind: 'x' })])), /shape: must be one of box/);
+});
+
+test('parts that don’t hold together are told so, also where a pose hides some, and the page reads what it can', () => {
+  const both = (b, says) => {
+    assert.match(problems(b), says);
+    assert.doesNotThrow(() => readLesson(lessonOf(b)));
+  };
+  const pin = box('pin');
+  both(model([pin, box('c', { parent: 'link' }), { id: 'link', shape: 'cylinder', between: ['c', 'pin'], thick: 0.1 }], { hide: ['pin'] }), /parts\[2\]\.parent: "link" is between two others, so nothing can hang from it/);
+  both(model([pin, null], { hide: ['pin'] }), /parts\[2\]/);
+});
+
+test('numbers past which a pose comes out as none are refused, and those just within are not', () => {
+  const huge = 1e308;
+  const parts = [box('a'), tube];
+  for (const [b, says] of [
+    [model([box('a', { at: [huge, 0, 0] })]), /at: must have no number past 1000000 either way/],
+    [model([box('a', { offset: [0, -huge, 0] })]), /offset: must have no number/],
+    [model([box('a', { tilt: [0, huge, 0] })]), /tilt: must have no number/],
+    [model([box('a', { size: [huge, 1, 1] })]), /size: must be from 0\.000001 to 1000000/],
+    [model([box('a', { size: [5e-324, 1, 1] })]), /size: must be from/],
+    [model([{ ...tube, thick: huge }]), /thick: must be from/],
+    [model([{ ...tube, path: [[0, 0, 0], [huge, 0, 0]] }]), /path\[1\]: must have no number/],
+    [model(parts, { slide: { a: [huge, 0, 0] } }), /slide\.a: must have no number/],
+    [model(parts, { move: [huge, 0, 0] }), /move: must have no number/],
+    [model(parts, { turn: [huge, 0, 0] }), /turn: must have no number/],
+    [model(parts, { arrows: [{ on: 'a', way: [huge, 0, 0] }] }), /way: must be/],
+  ]) assert.match(problems(b), says);
+  const edge = model([box('a', { at: [1e6, 1e6, -1e6], size: [1e-6, 1e6, 1] }), box('b', { at: [-1e6, 0, 0] }), rod], { slide: { a: [1e6, 0, 0] }, turn: [1e6, 0, 0] });
+  fine(edge);
+  for (const { matrix, half } of boxesAt(edge, 0.5)) assert.ok([...matrix, ...half].every(Number.isFinite));
+});
+
+test('the piece of a ring goes from a smaller angle to a larger one, at most all the way round', () => {
+  const ring = (arc) => model([box('r', { shape: 'ring', arc })]);
+  fine(ring([-720, -360]));
+  fine(ring([360, 720]));
+  for (const arc of [[0, 361], [360, 721], [-721, -400], [10, 10], [20, 10]]) assert.match(problems(ring(arc)), /arc: must be \[from, to\] in degrees/, `${arc}`);
 });

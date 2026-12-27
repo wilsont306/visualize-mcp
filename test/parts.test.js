@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
 globalThis.THREE = THREE; // as on the page
-const { buildPart, buildLink, pathOf, SHAPES } = await import('../src/page/rig/parts.js');
+const { buildPart, buildLink, fineOf, pathOf, SHAPES } = await import('../src/page/rig/parts.js');
 const { HAND_POSES, handSize } = await import('../src/page/rig/hand.js');
 const { creased, skin } = await import('../src/page/rig/solids.js');
 const { volume } = await import('../src/page/rig/shapes.js');
@@ -152,9 +152,10 @@ test('no letter on the round side of a magnet is cut by its edge as the model op
 });
 
 test('closed solids with their faces outward, no point missing, and not too many triangles', () => {
-  for (const p of [...boxed.map((shape) => partOf(shape, [1, 1.4, 0.8])), ...MORE]) {
-    const what = `${p.shape} ${p.kind ?? ''} n ${p.n} arc ${p.arc}`;
-    const group = buildPart(p, kit);
+  for (const fine of [1, 0.5, 0.3]) for (const p of [...boxed.map((shape) => partOf(shape, [1, 1.4, 0.8])), ...MORE]) {
+    if (fine < 1 && p.shape === 'hand') continue; // it is always the same
+    const what = `${p.shape} ${p.kind ?? ''} n ${p.n} arc ${p.arc} fine ${fine}`;
+    const group = buildPart(p, kit, fine);
     group.traverse((o) => {
       if (!o.isMesh) return;
       for (const name of ['position', 'normal']) for (const v of o.geometry.attributes[name]?.array ?? []) assert.ok(Number.isFinite(v), `${what}: a ${name} that is no number`);
@@ -167,6 +168,27 @@ test('closed solids with their faces outward, no point missing, and not too many
     const most = p.shape === 'hand' ? 20000 : 8000;
     assert.ok(triangles(group) <= most, `${what}: ${triangles(group)} triangles`);
   }
+});
+
+test('a whole model has 150,000 triangles at most, whatever its forty parts are, and one of few parts is as fine as can be', () => {
+  // All that is drawn of a part but its ink line and its letters.
+  const all = (p, fine) => {
+    let sum = 0;
+    (p.between ? buildLink(p, kit, fine).group : buildPart(p, kit, fine)).traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && (sum += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3));
+    return sum;
+  };
+  const whole = (parts) => parts.reduce((sum, p) => sum + all(p, fineOf(parts)), 0);
+  const some = (n, shape, more) => Array.from({ length: n }, () => partOf(shape, [1.6, 1.6, 1.2], more));
+  const rich = [['gear', { n: 40 }], ['spring', { n: 14 }], ['coil', { n: 14 }], ['bolt'], ['battery'], ['magnet'], ['wheel'], ['pulley'], ['bulb'], ['beaker', { tone: 'blue' }], ['lens'], ['ring'], ['hand', { kind: 'right fist' }]];
+  const mixed = [...rich, ...rich, ...rich].flatMap(([shape, more]) => some(1, shape, more)).concat({ id: 'x', shape: 'spring', between: ['a', 'b'], thick: 0.4 });
+  assert.equal(mixed.length, 40);
+  assert.ok(whole(mixed) <= 150000, `of every shape: ${whole(mixed)}`);
+  for (const shape of boxed.filter((s) => s !== 'hand')) {
+    const parts = some(40, shape, shape === 'gear' ? { n: 40 } : shape === 'beaker' ? { tone: 'blue' } : {});
+    assert.ok(40 * all(parts[0], fineOf(parts)) <= 150000, `forty of ${shape}: ${40 * all(parts[0], fineOf(parts))}`);
+  }
+  // A bicycle's gears, or a motor: nothing is taken from them.
+  assert.equal(fineOf([...some(4, 'gear', { n: 24 }), ...some(2, 'pulley'), ...some(1, 'wheel'), ...some(18, 'box'), ...some(1, 'hand')]), 1);
 });
 
 test('two gears of the same tooth size mesh where their pitch circles touch', () => {

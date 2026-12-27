@@ -43,8 +43,8 @@ const machine = (over = {}) => ({
 const note = (n) => ({ type: 'note', id: `n${n}`, title: `Note ${n}`, text: 'A short note.', sources: [1] });
 
 // Before the page has the lesson: keeps each scene and camera as they are made, and counts what the card is asked to draw. slow: how
-// long the card takes for a picture, as far as the page can tell.
-const spy = (frame, slow = 0) => frame.evaluate((ms) => {
+// long the card takes for a picture, as far as the page can tell; without it the page can't tell, as other tests may keep this machine busy.
+const spy = (frame, slow = null) => frame.evaluate((ms) => {
   window.scenes = [];
   window.cameras = [];
   for (const [name, list] of [['Scene', window.scenes], ['PerspectiveCamera', window.cameras]]) {
@@ -70,18 +70,26 @@ const spy = (frame, slow = 0) => frame.evaluate((ms) => {
       return own.apply(this, given);
     };
   }
-  let since = 0;
+  // The clock says that a picture took so long, however busy this machine is.
+  const clock = performance.now.bind(performance);
+  let [since, says] = [0, null];
+  performance.now = () => says ?? clock();
   const fence = proto.fenceSync;
   proto.fenceSync = function (...given) {
-    since = performance.now();
+    since = clock();
+    if (ms !== null) says = since;
     return fence.apply(this, given);
   };
   proto.clientWaitSync = function () {
-    return performance.now() - since < ms ? this.TIMEOUT_EXPIRED : this.ALREADY_SIGNALED;
+    if (ms === null) return this.WAIT_FAILED;
+    if (clock() - since < ms) return this.TIMEOUT_EXPIRED;
+    says = since + ms;
+    queueMicrotask(() => (says = null));
+    return this.ALREADY_SIGNALED;
   };
 }, slow);
 
-async function open(blocks, { slow = 0, context = FULL, ...rest } = {}) {
+async function open(blocks, { slow = null, context = FULL, ...rest } = {}) {
   const host = await openHost(CAPS, context, { width: 900, ...rest });
   await spy(host.frame, slow);
   await show(host, { example: 'quicksort', lesson: { blocks, keyPoints: undefined, image: undefined, pace: 'steps' } });
@@ -107,12 +115,12 @@ const part = (frame, id) => frame.evaluate((name) => {
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()));
   return { at: middle.toArray(), seen, up: up.toArray() };
 }, id);
-// The arrowheads that flow, and the dashes: where the ones that show are.
-const meshes = (frame, flows) => frame.evaluate((flow) => {
+// The arrowheads that flow: where the ones that show are.
+const heads = (frame) => frame.evaluate(() => {
   const found = [];
-  window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && Boolean(o.userData.flow) === flow && found.push(o.getWorldPosition(new THREE.Vector3()).toArray())));
+  window.scenes.forEach((scene) => scene.traverseVisible((o) => o.userData.dart && found.push(o.getWorldPosition(new THREE.Vector3()).toArray())));
   return found;
-}, flows);
+});
 const drawnIn = async (frame, ms) => {
   const before = await frame.evaluate(() => window.pictures);
   await wait(ms);
@@ -195,22 +203,27 @@ test('what stands before the part a pose names is seen through in that pose, and
   await tab.close();
 });
 
-test('an arrow goes from the side of its part the way the lesson says, and shows through what is before it', { timeout: 60000 }, async () => {
-  const { tab, frame } = await openModel({ keyframes: [{ t: 0, caption: 'Pushed.', arrows: [{ on: 'prize', way: [0, 1.5, 0] }] }, { t: 1, caption: 'Not pushed.' }] });
+test('an arrow goes from the side of its part the way the lesson says, and is drawn whole over what is before it', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel({ keyframes: [{ t: 0, caption: 'Pushed.', arrows: [{ on: 'prize', way: [1.5, 0, 0] }] }, { t: 1, caption: 'Not pushed.' }] });
   const arrow = () => frame.evaluate(() => {
     const push = new THREE.Color('#4fae8a');
-    const found = { box: null, through: 0 };
-    window.scenes.forEach((scene) => scene.traverseVisible((o) => {
-      if (!o.isMesh || !o.material.color?.equals(push)) return;
-      if (o.userData.through) found.through += Number(o.material.depthFunc === THREE.GreaterDepth && o.material.opacity > 0.2);
-      else found.box = new THREE.Box3().setFromObject(o, true);
-    }));
-    return found.box && { from: found.box.min.y, to: found.box.max.y, through: found.through };
+    let box = null;
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && o.material.color?.equals(push) && (box = new THREE.Box3().setFromObject(o, true))));
+    return box && { from: box.min.x, to: box.max.x, middle: box.getCenter(new THREE.Vector3()).project(window.cameras.at(-1)).toArray() };
   });
-  const top = (await part(frame, 'prize')).at[1] + 0.5;
+  const edge = (await part(frame, 'prize')).at[0] + 0.5;
   const is = await arrow();
-  assert.ok(is.from >= top && is.from < top + 0.2 && Math.abs(is.to - is.from - 1.5) < 0.05, JSON.stringify([top, is]));
-  assert.equal(is.through, 1);
+  assert.ok(is.from >= edge && is.from < edge + 0.2 && Math.abs(is.to - is.from - 1.5) < 0.05, JSON.stringify([edge, is]));
+  // The screen stands right before it. In the picture there is the arrow's green all the same, as strong as anywhere.
+  assert.equal((await part(frame, 'screen')).seen, 1);
+  const png = await now(frame).locator('.rig-canvas').screenshot();
+  const [r, g, b] = await tab.evaluate(async ([b64, x, y]) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const sheet = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    sheet.drawImage(img, 0, 0);
+    return [...sheet.getImageData(Math.round(((x + 1) / 2) * img.width), Math.round(((1 - y) / 2) * img.height), 1, 1).data];
+  }, [png.toString('base64'), ...is.middle]);
+  assert.ok(g - r > 50 && g > b, `green in the middle of the arrow: ${[r, g, b]}`);
   await next(frame);
   assert.equal(await arrow(), null, 'an arrow is of its own pose');
   await tab.close();
@@ -219,21 +232,21 @@ test('an arrow goes from the side of its part the way the lesson says, and shows
 test('what flows glides on by itself, three heads to a ring, 30 pictures a second at most; it stands still for less motion, out of sight, and where nothing flows nothing is drawn', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await openModel();
   assert.equal(await drawnIn(frame, 600), 0, 'nothing changes, nothing is drawn');
-  assert.equal((await meshes(frame, true)).length, 0);
+  assert.equal((await heads(frame)).length, 0);
   await next(frame);
   await steady(frame);
-  const before = await meshes(frame, true);
+  const before = await heads(frame);
   assert.equal(before.length, 3);
   assert.equal(await drawnIn(frame, 600), 0, 'for less motion it stands still');
-  assert.deepEqual(await meshes(frame, true), before);
+  assert.deepEqual(await heads(frame), before);
   // Played, it moves for less motion too: it is what was asked for.
   await tab.emulateMedia({ reducedMotion: 'no-preference' });
-  await until(async () => near((await meshes(frame, true))[0], before[0], 0.05), (same) => !same, 'the arrowheads to glide');
+  await until(async () => near((await heads(frame))[0], before[0], 0.05), (same) => !same, 'the arrowheads to glide');
   const often = await drawnIn(frame, 1000);
   assert.ok(often >= 2 && often <= 31, `${often} pictures in a second`);
   // All the way round they keep apart, and stay on the ring.
   const ring = (await part(frame, 'loop')).at;
-  for (const [x, y] of await meshes(frame, true)) assert.ok(Math.abs(Math.hypot(x - ring[0], y - ring[1]) - 1.08) < 0.35, `${x}, ${y} is on the ring round ${ring}`);
+  for (const [x, y] of await heads(frame)) assert.ok(Math.abs(Math.hypot(x - ring[0], y - ring[1]) - 1.08) < 0.35, `${x}, ${y} is on the ring round ${ring}`);
   // Another step is open: nobody sees it.
   await frame.evaluate(() => document.activeElement?.blur());
   await frame.locator('body').press('Alt+ArrowRight');
@@ -267,6 +280,482 @@ test('what flows glides on by itself, three heads to a ring, 30 pictures a secon
   });
   await wait(100);
   assert.equal(await drawnIn(frame, 600), 0, 'nor in a hidden tab');
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+// Where the arrow of the pose is, from its tail to its tip, and how far its tail is from the nearest point of a part.
+const arrowAt = (frame, id) => frame.evaluate((name) => {
+  const push = new THREE.Color('#4fae8a');
+  const scene = window.scenes.find((s) => s.getObjectByName(name));
+  let ends = null;
+  scene.traverseVisible((o) => {
+    if (!o.isMesh || !o.material.color?.equals(push)) return;
+    o.geometry.computeBoundingBox();
+    ends = [o.geometry.boundingBox.min.y, o.geometry.boundingBox.max.y].map((y) => o.localToWorld(new THREE.Vector3(0, y, 0)));
+  });
+  let least = Infinity;
+  const point = new THREE.Vector3();
+  scene.getObjectByName(name).traverse((o) => {
+    if (!o.isMesh || o.userData.line) return;
+    const { position } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++) least = Math.min(least, point.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).distanceTo(ends[0]));
+  });
+  return { from: ends[0].toArray(), to: ends[1].toArray(), off: least };
+}, id);
+
+test('an arrow on a hand starts on its skin, at the thumb where its words say so, at the fingertips, or in the palm', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, { id: 'hand', parent: 'board', shape: 'hand', kind: 'right open', size: [4.5, 1.25, 2.6], at: [0, 1.6, 0] }];
+  const { tab, frame } = await openModel({ parts, keyframes: ['Thumb up', 'Fingers up', 'Out of the palm'].map((says, t) => ({ t, caption: says, arrows: [{ on: 'hand', way: [0, 1.2, 0], says }] })) });
+  const found = [];
+  for (let k = 0; k < 3; k++) {
+    if (k) await next(frame);
+    await steady(frame);
+    found.push(await arrowAt(frame, 'hand'));
+  }
+  for (const [k, { off }] of found.entries()) assert.ok(off < 0.15, `arrow ${k + 1} starts ${off} from the hand`);
+  const [thumb, fingers, palm] = found.map(({ from }) => from);
+  assert.ok(thumb[2] > palm[2] + 0.6, `the thumb is at the side: ${JSON.stringify({ thumb, palm })}`);
+  assert.ok(fingers[0] > palm[0] + 1.5 && fingers[0] > thumb[0] + 0.8, `the fingertips are out in front: ${JSON.stringify({ thumb, fingers, palm })}`);
+  await tab.close();
+});
+
+test('an arrow on a long part starts where it is free, if what stands before the middle would hide it', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, { id: 'bar', parent: 'board', shape: 'box', size: [8, 0.4, 0.4], at: [0, 1, -1], tone: 'blue' }, { id: 'wall', parent: 'board', shape: 'box', size: [3, 4, 0.3], at: [0, 2.1, 1], tone: 'red' }];
+  const keyframes = [{ t: 0, caption: 'Pushed up.', arrows: [{ on: 'bar', way: [0, 1.5, 0] }] }, { t: 1, caption: 'Still.' }];
+  for (const [there, middle] of [[parts, false], [parts.slice(0, 2), true]]) {
+    const { tab, frame } = await openModel({ parts: there, keyframes });
+    const { from } = await arrowAt(frame, 'bar');
+    assert.ok(middle ? Math.abs(from[0]) < 0.05 : Math.abs(from[0]) > 1.6, `from ${from}`);
+    assert.ok(Math.abs(from[0]) < 4 && Math.abs(from[1] - 1.2) < 0.1, 'on the bar');
+    await tab.close();
+  }
+});
+
+test('rods that go on from one another are one way for what flows: few arrowheads, evenly apart, however many rods there are', { timeout: 60000 }, async () => {
+  // A chain of ten rods between small balls, and a long rod beside it.
+  const balls = Array.from({ length: 11 }, (_, k) => ({ id: `b${k}`, parent: 'board', shape: 'sphere', size: [0.3, 0.3, 0.3], at: [k - 5, 1, 0], tone: 'yellow' }));
+  const rods = Array.from({ length: 10 }, (_, k) => ({ id: `r${k}`, shape: 'cylinder', between: k % 2 ? [`b${k + 1}`, `b${k}`] : [`b${k}`, `b${k + 1}`], thick: 0.26, tone: 'yellow' }));
+  const flow = Object.fromEntries(rods.map((r, k) => [r.id, k % 2 ? -1 : 1]));
+  const { tab, frame, seen } = await openModel({ parts: [{ id: 'board', shape: 'box', size: [12, 0.3, 7], tone: 'wood' }, ...balls, ...rods], keyframes: [{ t: 0, caption: 'The chain runs.', flow }, { t: 1, caption: 'It stands.' }] });
+  const all = (await heads(frame)).map(([x]) => x).sort((a, b) => a - b);
+  assert.ok(all.length >= 2 && all.length <= 4, `${all.length} arrowheads on ten rods`);
+  const apart = all.slice(1).map((x, k) => x - all[k]);
+  assert.ok(Math.min(...apart) > 2 && Math.max(...apart) - Math.min(...apart) < 0.3, `evenly: ${all}`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('an arrowhead that flows is a dart from its side; seen from its tip it is a coin with a dot, and from its tail one with a cross', { timeout: 60000 }, async () => {
+  const wire = (way) => [{ id: 'board', shape: 'box', size: [6, 0.3, 6], tone: 'wood' }, { id: 'wire', parent: 'board', shape: 'cylinder', size: [0.3, 4, 0.3], tilt: way, at: [0, 2.4, 0], tone: 'copper' }];
+  for (const [tilt, flow, sees] of [[[0, 0, 90], 1, 'dart'], [[90, 0, 0], 1, 'tip'], [[90, 0, 0], -1, 'tail']]) {
+    const { tab, frame } = await openModel({ view: [0, 5], parts: wire(tilt), keyframes: [{ t: 0, caption: 'It runs.', flow: { wire: flow } }, { t: 1, caption: 'It stands.' }] });
+    const shows = await frame.evaluate(() => {
+      const found = [];
+      window.scenes.forEach((scene) => scene.traverseVisible((o) => o.userData.dart && found.push(['dart', 'tip', 'tail'].filter((k) => o.userData[k].visible).join())));
+      return found;
+    });
+    assert.ok(shows.length && shows.every((is) => is === sees), `${sees}: ${shows}`);
+    await tab.close();
+  }
+});
+
+test('a spring between two parts ends where it comes to them, not inside', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [6, 0.4, 4], tone: 'wood' }, { id: 'block', parent: 'board', shape: 'box', size: [2, 1.2, 2], at: [0, 3, 0], tone: 'red' }, { id: 'coil', shape: 'spring', between: ['board', 'block'], thick: 0.8, tone: 'copper' }];
+  const { tab, frame } = await openModel({ parts, keyframes: [{ t: 0, caption: 'Up.' }, { t: 1, caption: 'Down.', slide: { block: [0, -0.8, 0] } }] });
+  const ends = () => frame.evaluate(() => {
+    const box = new THREE.Box3();
+    const copper = new THREE.Color('#de8662');
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.material.color?.equals(copper)) return;
+      const line = o.children.splice(0); // its ink line is wider than it is
+      box.expandByObject(o, true);
+      o.children.push(...line);
+    }));
+    return [box.min.y, box.max.y];
+  });
+  for (const top of [2.4, 1.6]) {
+    const [from, to] = await ends();
+    assert.ok(Math.abs(from - 0.2) < 0.06 && Math.abs(to - top) < 0.06, `from ${from} to ${to}, between 0.2 and ${top}`);
+    if (top < 2) break;
+    await next(frame);
+    await steady(frame);
+  }
+  await tab.close();
+});
+
+test('the line of a wheel’s name ends on its rim, off what sits at its middle, and at the same place as it turns', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [6, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [4, 4, 0.4], at: [0, 2.4, 0], axis: 'z', tone: 'blue' }, { id: 'hub', parent: 'wheel', shape: 'cylinder', size: [1.6, 1, 1.6], at: [0, 0, 0.6], tilt: [90, 0, 0], tone: 'red' }];
+  const { tab, frame } = await openModel({ view: [10, 10], parts, keyframes: [{ t: 0, caption: 'The wheel.', names: { wheel: '' } }, { t: 1, caption: 'It turns.', joints: { wheel: 50 }, names: { wheel: '' } }] });
+  const from = () => frame.evaluate(() => {
+    const dot = [...document.querySelectorAll('.step[data-state="now"] .rig-lines g')].find((g) => g.style.display !== 'none').querySelector('circle');
+    const { clientWidth: w, clientHeight: h } = document.querySelector('.step[data-state="now"] .rig-canvas');
+    const wheel = window.scenes.find((s) => s.getObjectByName('wheel')).getObjectByName('wheel').getWorldPosition(new THREE.Vector3());
+    const [x, y] = [(Number(dot.getAttribute('cx')) / w) * 2 - 1, 1 - (Number(dot.getAttribute('cy')) / h) * 2];
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(x, y), window.cameras.at(-1));
+    return ray.ray.distanceToPoint(wheel);
+  });
+  const first = await from();
+  assert.ok(first > 1.5 && first < 2.05, `${first} from its middle`);
+  await next(frame);
+  await steady(frame);
+  assert.ok(Math.abs((await from()) - first) < 0.15);
+  await tab.close();
+});
+
+test('an arrow that shows a turn goes round its part, the way that turns next, or round the axis the lesson gives', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [3, 3, 0.4], at: [-2.4, 2, 0], axis: 'z', tone: 'blue' }, { id: 'block', parent: 'board', shape: 'box', size: [1.4, 1.4, 1.4], at: [2.4, 1.2, 0], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ view: [0, 10], parts, keyframes: [{ t: 0, caption: 'It turns.', arrows: [{ on: 'wheel', kind: 'turn', says: 'Turns' }] }, { t: 1, caption: 'And this.', joints: { wheel: -90 }, arrows: [{ on: 'block', kind: 'turn', way: [0, 1, 0], says: 'Round' }] }] });
+  // Its points: round where, how far off, how much of a turn from its tail to its tip, and which way.
+  const ring = () => frame.evaluate(() => {
+    const move = new THREE.Color('#f6c945');
+    const box = new THREE.Box3();
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && !o.userData.through && o.material.color?.equals(move) && box.expandByObject(o, true)));
+    return [box.min.toArray(), box.max.toArray()];
+  });
+  const wheel = await part(frame, 'wheel');
+  const [low, high] = await ring();
+  assert.ok(high[1] > wheel.at[1] + 1.5 && high[1] < wheel.at[1] + 2.2, 'over its rim');
+  assert.ok(Math.abs((low[0] + high[0]) / 2 - wheel.at[0]) < 0.3 && high[2] - low[2] < 1, 'round it, in its plane');
+  // It turns to the right next, so the sign in the tag does too.
+  const sign = () => now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').getAttribute('transform');
+  assert.match(await sign(), /^scale\(0/);
+  await next(frame);
+  await steady(frame);
+  const block = await part(frame, 'block');
+  const [low2, high2] = await ring();
+  assert.ok(high2[1] - low2[1] < 1 && Math.abs((low2[1] + high2[1]) / 2 - block.at[1]) < 0.3, 'round what stands up');
+  assert.ok(high2[0] - low2[0] > 2, 'outside the block');
+  assert.match(await sign(), /^scale\(-/);
+  assert.deepEqual((await names(frame)).map((n) => n.text).filter((text) => !['Board', 'Wheel'].includes(text)), ['Round'], 'the block has the words of its arrow, and no name beside them');
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('a turn arrow on a part fixed to one that turns goes round the axis of that one, the way it turns next', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'crank', parent: 'board', shape: 'box', size: [0.4, 2, 0.4], at: [-1, 2.5, 0], axis: 'x', tone: 'blue' }, { id: 'wheel', parent: 'crank', shape: 'cylinder', size: [2, 0.4, 2], at: [2, 0, 0], turn: [0, 0, 90], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ view: [60, 15], parts, keyframes: [{ t: 0, caption: 'It turns.', arrows: [{ on: 'wheel', kind: 'turn', says: 'Turns' }] }, { t: 1, caption: 'Turned.', joints: { crank: -90 } }] });
+  const [low, high] = await frame.evaluate(() => {
+    const box = new THREE.Box3();
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && !o.userData.through && o.material.color?.equals(new THREE.Color('#f6c945')) && box.expandByObject(o, true)));
+    return [box.min.toArray(), box.max.toArray()];
+  });
+  const [crank, wheel] = [await part(frame, 'crank'), await part(frame, 'wheel')];
+  assert.ok(high[0] - low[0] < 1 && high[2] - low[2] > 2, `in the plane of the wheel: ${JSON.stringify([low, high])}`);
+  assert.ok(Math.abs((low[2] + high[2]) / 2 - crank.at[2]) < 0.3 && Math.abs((low[0] + high[0]) / 2 - wheel.at[0]) < 0.3, 'round the axis of the crank, at the wheel');
+  // Seen from the right the crank turns to the right next.
+  assert.match(await now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').getAttribute('transform'), /^scale\(0/);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('played again, what hides the part that a pose names is as pale at the end as the first time', { timeout: 100000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  const played = async (name) => {
+    await now(frame).getByRole('button', { name, exact: true }).click();
+    await until(() => now(frame).locator('.rig-stage').getAttribute('data-playing'), (on) => on === 'true', 'it to play');
+    await now(frame).locator('.rig-stage[data-playing="false"]').waitFor({ timeout: 25000 }); // it takes longer than its four seconds where pictures are slow
+    await wait(1500);
+    return (await part(frame, 'screen')).seen;
+  };
+  await now(frame).getByText('1×', { exact: true }).click();
+  for (const name of ['Play', 'Play again', 'Play again']) assert.ok(Math.abs((await played(name)) - 0.4) < 0.01, `${name}: ${(await part(frame, 'screen')).seen}`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('what stands in the picture is told to who hears the page with the caption, and to who has no picture in the list of poses', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  const live = () => now(frame).locator('.rig-caption [aria-live="polite"]').textContent();
+  assert.equal(await live(), 'All of it stands still. In the picture it says The wire loop, Ball a, Pushed along.');
+  const unseen = await now(frame).locator('.rig-caption .sr-only').evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+  assert.deepEqual(unseen, [1, 1], 'it is not on the page for who sees');
+  await next(frame);
+  assert.equal(await live(), 'The cart has gone, and something runs. In the picture it says Loop.');
+  await tab.close();
+
+  const host = await openHost(CAPS, FULL, { width: 900 });
+  await host.frame.evaluate(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      return kind.startsWith('webgl') ? null : own.call(this, kind, ...more);
+    };
+  });
+  await show(host, { example: 'quicksort', lesson: { blocks: [machine(), note(1)], keyPoints: undefined, image: undefined, pace: 'steps' } });
+  await press(host.frame);
+  assert.deepEqual(await now(host.frame).locator('.rig-poses li').allTextContents(), ['All of it stands still. The wire loop. Ball a. Pushed along.', 'The cart has gone, and something runs. Loop.', 'Look behind the screen. The prize.']);
+  await host.tab.close();
+});
+
+test('a drawing that nobody has seen for some seconds gives the graphics card back what it had, and is there again when one comes back', { timeout: 90000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => (window.stage = document.querySelector('#step-machine .rig-stage')));
+  const lost = () => frame.evaluate(() => window.stage.querySelector('canvas').getContext('webgl2').isContextLost());
+  const listeners = await frame.evaluate(() => {
+    window.heardBy = new Set();
+    const own = window.removeEventListener;
+    window.removeEventListener = function (name, ...more) {
+      window.heardBy.add(name);
+      return own.call(this, name, ...more);
+    };
+    return window.heardBy.size;
+  });
+  assert.equal(listeners, 0);
+  assert.equal(await lost(), false);
+  await frame.evaluate(() => document.activeElement?.blur());
+  await frame.locator('body').press('Alt+ArrowRight');
+  await until(() => at(frame), (id) => id === 'step-n1', 'the next step');
+  await wait(1000);
+  assert.equal(await lost(), false, 'not at once: one may come back');
+  await until(lost, Boolean, 'it to give the card back');
+  assert.ok(await frame.evaluate(() => window.heardBy.has('resize')), 'and to hear the page no more');
+  assert.equal(await frame.evaluate(() => window.stage.dataset.drawn), 'away', 'it says that it is away, not that it is still being made');
+  await frame.locator('body').press('Alt+ArrowLeft');
+  await until(() => at(frame), (id) => id === 'step-machine', 'the model');
+  await steady(frame);
+  assert.equal(await lost(), false);
+  const before = await frame.evaluate(() => window.pictures);
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  await until(() => frame.evaluate(() => window.pictures), (n) => n > before, 'it to be drawn');
+  // The cart's blue is in the picture.
+  const png = await now(frame).locator('.rig-canvas').screenshot();
+  const blue = await tab.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const sheet = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    sheet.drawImage(img, 0, 0);
+    const { data } = sheet.getImageData(0, 0, img.width, img.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) n += Number(data[i + 2] > 180 && data[i] < 120 && data[i + 2] - data[i + 1] > 60);
+    return n;
+  }, png.toString('base64'));
+  assert.ok(blue > 200, `${blue} blue points`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('a drawing that the browser itself took away out of sight still follows the look when it is back', { timeout: 90000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => {
+    window.gl = document.querySelector('#step-machine canvas').getContext('webgl2');
+    window.taken = window.gl.getExtension('WEBGL_lose_context');
+    document.activeElement?.blur();
+  });
+  await frame.locator('body').press('Alt+ArrowRight');
+  await until(() => at(frame), (id) => id === 'step-n1', 'the next step');
+  await frame.evaluate(() => window.taken.loseContext());
+  await until(() => frame.evaluate(() => document.querySelector('#step-machine .rig-stage').dataset.drawn), (d) => d === 'away', 'it to be given up');
+  await frame.locator('body').press('Alt+ArrowLeft');
+  await until(() => at(frame), (id) => id === 'step-machine', 'the model');
+  await frame.evaluate(() => window.taken.restoreContext());
+  await steady(frame);
+  await wait(300);
+  const before = await frame.evaluate(() => window.pictures);
+  await frame.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+  await until(() => frame.evaluate(() => window.pictures), (n) => n > before, 'it to be drawn in the new look');
+  assert.deepEqual(seen.errors.filter((e) => !/context/i.test(e)), []);
+  await tab.close();
+});
+
+test('a model that can’t be made gives the graphics card back, and its poses stand there in words', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, FULL, { width: 900 });
+  await spy(host.frame, null);
+  await host.frame.evaluate(() => {
+    const [add, get] = [THREE.Object3D.prototype.add, HTMLCanvasElement.prototype.getContext];
+    THREE.Object3D.prototype.add = function (...given) {
+      if ([this, ...given].some((o) => o?.name === 'cart')) throw new Error('no cart');
+      return add.apply(this, given);
+    };
+    window.contexts = [];
+    HTMLCanvasElement.prototype.getContext = function (...given) {
+      const found = get.apply(this, given);
+      if (given[0] === 'webgl2' && found) window.contexts.push(found);
+      return found;
+    };
+  });
+  await show(host, { example: 'quicksort', lesson: { blocks: [machine(), note(1)], keyPoints: undefined, image: undefined, pace: 'steps' } });
+  await press(host.frame);
+  await until(() => host.frame.locator('#step-machine .rig-stage').count(), (n) => n === 0, 'the words in its place');
+  assert.ok(await host.frame.evaluate(() => window.contexts.length > 0));
+  await until(() => host.frame.evaluate(() => window.contexts.every((gl) => gl.isContextLost())), Boolean, 'the card to be given back');
+  await host.tab.close();
+});
+
+test('names that get another size while the model plays are placed anew, and it plays on', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await now(frame).getByRole('button', { name: 'Play', exact: true }).click();
+  for (let k = 0; k < 12; k++) {
+    await frame.evaluate((size) => document.querySelectorAll('.rig-name').forEach((n) => (n.style.fontSize = `${size}px`)), 13 + (k % 4));
+    await wait(80);
+  }
+  assert.deepEqual(seen.errors, []);
+  await until(() => now(frame).locator('.rig-stage').getAttribute('data-playing'), (p) => p !== 'true', 'it to come to its end');
+  await tab.close();
+});
+
+test('while the model moves its names go along with it, and look for their places in one picture of three', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => {
+    window.looks = new Set(); // the pictures in which rays were sent
+    const own = THREE.Raycaster.prototype.intersectObjects;
+    THREE.Raycaster.prototype.intersectObjects = function (...given) {
+      window.looks.add(window.pictures);
+      return own.apply(this, given);
+    };
+  });
+  const box = await now(frame).locator('.rig-canvas').boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + 30];
+  await tab.mouse.move(x, y);
+  await tab.mouse.down();
+  await tab.mouse.move(x + 6, y);
+  await wait(200);
+  const tag = () => now(frame).locator('.rig-name', { hasText: 'The wire loop' }).evaluate((n) => n.style.transform);
+  const from = await frame.evaluate(() => [window.looks.clear(), window.pictures][1]);
+  const places = [await tag()];
+  let last = from;
+  for (let k = 1; k <= 12; k++) {
+    await tab.mouse.move(x + 6 + 6 * k, y);
+    await until(() => frame.evaluate(() => window.pictures), (n) => n > last, 'the picture');
+    last = await frame.evaluate(() => window.pictures);
+    places.push(await tag());
+  }
+  const looks = await frame.evaluate(() => window.looks.size);
+  assert.ok(last - from >= 12 && looks >= 3 && looks <= (last - from) / 3 + 1, `the names looked for places in ${looks} of ${last - from} pictures`);
+  assert.ok(new Set(places).size >= 11, `and moved in each: ${places}`);
+  await tab.mouse.up();
+  await wait(200);
+  const at1 = await tag();
+  await now(frame).locator('.rig-canvas').press('ArrowLeft');
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  assert.ok(at1 && (await now(frame).locator('.rig-lines g[transform]').count()) === 0, 'at rest each stands at a place of its own');
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('to find where a name’s line ends only the parts whose box is before that place are looked at triangle by triangle', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, ...['wheel', 'gear', 'pulley'].map((shape, k) => ({ id: shape, parent: 'board', shape, size: [3, 3, 0.4], at: [0, 2, -1 - k], tone: 'blue' })), { id: 'block', parent: 'board', shape: 'box', size: [1, 1, 1], at: [0, 2, 1.5], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ parts, keyframes: [{ t: 0, caption: 'The block.', names: { block: '' } }, { t: 1, caption: 'Still.' }] });
+  await frame.evaluate(() => {
+    window.tried = 0;
+    const own = THREE.Ray.prototype.intersectTriangle;
+    THREE.Ray.prototype.intersectTriangle = function (...given) {
+      window.tried += 1;
+      return own.apply(this, given);
+    };
+  });
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  await steady(frame);
+  const tried = await frame.evaluate(() => window.tried);
+  assert.ok(tried > 0 && tried < 3000, `${tried} triangles for a block before three wheels`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('what the page itself takes for a picture counts too when a device is slow', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel({}, { slow: 0 });
+  // Each look for places takes 120 ms by the clock.
+  await frame.evaluate(() => {
+    let more = 0;
+    const clock = performance.now.bind(performance);
+    performance.now = () => clock() + more;
+    const own = THREE.Raycaster.prototype.setFromCamera;
+    let last = -1;
+    THREE.Raycaster.prototype.setFromCamera = function (...given) {
+      if (last !== window.pictures) more += 120;
+      last = window.pictures;
+      return own.apply(this, given);
+    };
+  });
+  for (let k = 0; k < 6; k++) {
+    await now(frame).locator('.rig-canvas').press('ArrowRight');
+    await wait(200);
+  }
+  const dots = await frame.evaluate(() => {
+    let found = 0;
+    window.scenes.forEach((scene) => scene.traverse((o) => o.isDirectionalLight && o.castShadow && (found = o.shadow.mapSize.x)));
+    return found;
+  });
+  assert.equal(dots, 512);
+  await tab.close();
+});
+
+test('two arrows that say the same of one part in two poses each have their own sign', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [3, 3, 0.4], at: [0, 2, 0], axis: 'z', tone: 'blue' }];
+  const kinds = [{ kind: 'push', way: [1.5, 0, 0] }, { kind: 'current', way: [1.5, 0, 0] }, { kind: 'turn' }];
+  const { tab, frame } = await openModel({ parts, keyframes: kinds.map((a, t) => ({ t, caption: `Pose ${t}.`, joints: { wheel: 30 * t }, arrows: [{ on: 'wheel', says: 'This way', ...a }] })) });
+  const signs = [];
+  for (let k = 0; k < 3; k++) {
+    if (k) await next(frame);
+    await steady(frame);
+    signs.push(await now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').evaluateAll((all) => all.map((p) => `${p.getAttribute('fill')} ${p.getAttribute('d').length}`).join()));
+  }
+  assert.equal(new Set(signs).size, 3, signs.join(' | '));
+  await tab.close();
+});
+
+test('a swipe that the browser takes to scroll the page leaves the model as it was, and keys with Alt, Ctrl or Meta are not the model’s', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  const way = () => frame.evaluate(() => window.cameras.at(-1).getWorldDirection(new THREE.Vector3()).toArray());
+  const before = await way();
+  const send = (type, by) => now(frame).locator('.rig-canvas').evaluate((c, [name, d]) => {
+    c.setPointerCapture = () => {};
+    c.dispatchEvent(new PointerEvent(name, { pointerId: 7, pointerType: 'touch', clientX: 200 + d, clientY: 200 + 3 * d, bubbles: true }));
+  }, [type, by]);
+  await send('pointerdown', 0);
+  await send('pointermove', 12);
+  assert.ok(!near(await way(), before, 1e-6), 'it turns with the finger');
+  await send('pointercancel', 12);
+  assert.ok(near(await way(), before, 1e-9), 'and back');
+  await now(frame).locator('.rig-canvas').focus();
+  for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+    const kept = await now(frame).locator('.rig-canvas').evaluate((c, k) => c.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', [k]: true, cancelable: true })), key);
+    assert.ok(kept && near(await way(), before, 1e-9), key);
+  }
+  await tab.close();
+});
+
+test('one sees that the model has the keyboard: the ring lies inside the picture, which would cut it off', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  const { wide, off, style } = await now(frame).locator('.rig-canvas').evaluate((c) => {
+    const s = getComputedStyle(c);
+    return { wide: parseFloat(s.outlineWidth), off: parseFloat(s.outlineOffset), style: s.outlineStyle };
+  });
+  assert.ok(wide >= 2 && off <= -wide && style !== 'none', JSON.stringify({ wide, off, style }));
+  await tab.close();
+});
+
+test('on a screen of 60 pictures a second what flows is drawn 30 times a second', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  await next(frame);
+  await steady(frame);
+  // The screen's frames, as they come: 16.7 ms apart, give or take a little.
+  await frame.evaluate(() => {
+    window.asked = [];
+    window.requestAnimationFrame = (go) => window.asked.push(go);
+  });
+  await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  await until(() => frame.evaluate(() => window.asked.length), (n) => n > 0, 'it to flow');
+  const drawn = await frame.evaluate(async () => {
+    const from = performance.now() + 1;
+    const before = window.pictures;
+    for (let k = 0; k < 60; k++) {
+      window.asked.splice(0).forEach((go) => go(from + k * 16.67 + (k % 3) * 0.3));
+      await null;
+      await null;
+    }
+    return window.pictures - before;
+  });
+  assert.ok(drawn >= 28 && drawn <= 31, `${drawn} pictures`);
+  await tab.close();
+});
+
+test('a part may have any id, and its name is that', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'constructor', parent: 'board', shape: 'box', size: [1, 1, 1], at: [2, 1, 0], tone: 'blue' }, { id: 'rod', shape: 'cylinder', between: ['board', 'constructor'], thick: 0.2 }];
+  const { tab, frame, seen } = await openModel({ parts, keyframes: [{ t: 0, caption: 'The constructor stands there.' }, { t: 1, caption: 'Still.' }] });
+  assert.ok((await names(frame)).some((n) => n.text === 'Constructor'), JSON.stringify(await names(frame)));
+  assert.ok(near((await part(frame, 'constructor')).at, [2, 1, 0]) && (await part(frame, 'constructor')).seen === 1);
   assert.deepEqual(seen.errors, []);
   await tab.close();
 });
