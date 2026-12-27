@@ -18,6 +18,7 @@ const LIP = 1.5, UP = 1.75; // where the cone's edge is while it pours, and how 
 const SPOUT = V(-3, 6.95, -0.25);
 const FULL = (PI * R * R * H) / 3; // what the cone holds
 const BRIM = 0.996;
+const PITCH = 0.27, SLICES = [5.8, 6.55]; // from how high one looks, and how high the two slices stand at the end
 
 // ---- the plan: for each moment where the cone's right edge is, how far it is tipped, and how full it is
 /** So far the cone is tipped when a share f of its water is left, and the water stands at its edge. What a level cut leaves of a tipped cone goes with
@@ -34,10 +35,8 @@ const PLAN = [];
   stands(1); add(rest.clone().setY(H + UP / 2), 0, 1); add(rest.clone().setY(H + UP), 0, 1); add(rest.clone().setY(H + UP).lerp(over, 0.5), 0, 1); add(over, 0, 1);
   pours([0.89, 0.74, 0.58, 0.42, 0.26, 0.11, 0]); back(); stands(0);
   for (const f of [0.008, 0.34, 0.67, 1]) stands(f, { tap: true }); stands(1); stands(1);
-  for (const last of [false, true]) {
-    add(rest.clone().setY(H + UP), 0, 1); add(over, 0, 1); pours([0.74, 0.45, 0.18, 0]); back(); stands(0);
-    if (!last) for (const f of [0.08, 1]) stands(f, { tap: true });
-  }
+  const round = () => { add(rest.clone().setY(H + UP), 0, 1); add(over, 0, 1); pours([0.6, 0.22, 0]); back(); stands(0); };
+  round(); stands(0); stands(0); stands(0.008, { tap: true }); stands(1, { tap: true }); round(); // between the two all rests, with the can at two thirds
 }
 const at = (k) => PLAN[max(0, min(PLAN.length - 1, k))];
 /** The tip of the cone, from its edge. */
@@ -68,9 +67,9 @@ export function make() {
   const back = (r, y, x = 0, n = 36, a = 0, b = PI) => range(n + 1, (i) => { const w = a + ((b - a) * i) / n; return V(x + r * cos(w), y, -r * sin(w)); }); // half a round behind the cut
 
   // ---- the table
-  const wood = skin({ roughness: 0.75, clearcoat: 0.05 }), plank = box(11.8, 0.36, 5, wood, 0.12);
-  tinted(plank, (x, y, z) => mixed('#ead7b4', '#d8bd90', 0.5 + 0.5 * sin(9 * z + 1.2 * sin(0.7 * x)))); plank.position.set(-0.45, BOARD - 0.18, -0.75); put('table', plank);
-  put('table', lines(range(7, (i) => { const z = -2.9 + 0.66 * i; return chain(range(30, (k) => { const x = -6.1 + (11.3 * k) / 29; return V(x, BOARD + 0.004, z + 0.07 * sin(0.8 * x + 2 * i)); })); }).flat(), stroke(0.8, '#b7955f')));
+  const wood = skin({ roughness: 0.75, clearcoat: 0.05 }), plank = box(12.2, 0.36, 5.4, wood, 0.12);
+  tinted(plank, (x, y, z) => mixed('#ead7b4', '#d8bd90', 0.5 + 0.5 * sin(9 * z + 1.2 * sin(0.7 * x)))); plank.position.set(-0.65, BOARD - 0.18, -0.95); put('table', plank);
+  put('table', lines(range(7, (i) => { const z = -2.9 + 0.66 * i; return chain(range(30, (k) => { const x = -6.5 + (11.7 * k) / 29; return V(x, BOARD + 0.004, z + 0.07 * sin(0.8 * x + 2 * i)); })); }).flat(), stroke(0.8, '#b7955f')));
 
   // ---- the can: thin tin with a rolled edge above and below
   const tin = paint('#c3ccd9', { metal: 0.3, rough: 0.34, coat: 0.2 }), tinCut = flat('#f3f6fa'), out = R + TIN;
@@ -82,20 +81,20 @@ export function make() {
   // ---- the cone: a sheet of paper rolled up, one edge glued over the other, with a rolled rim
   const paper = skin({ roughness: 0.85, clearcoat: 0 }), paperCut = flat('#fff8e6'), cone = new THREE.Group(), w = PAPER / cos(ALPHA), foot = PAPER / sin(ALPHA), SEAM = 1.95;
   const shell = lathe([[0, 0], [H, R], [H, R + w, 0.02], [H - 0.06, R + w - 0.02], [-foot, 0]], 90 * TURN, 270 * TURN, paper, { face: paperCut, line: RIM, ink: 1.3, fine: 4 }); shell.rotation.z = PI / 2;
-  tinted(shell, (x, y, z) => { const a = atan2(-z, -y), over = step(SEAM - 0.02, SEAM, a) * (1 - step(SEAM + 0.2, SEAM + 0.22, a)); return mixed('#efd194', '#e2bd77', 0.75 * over + 0.25 * (0.5 + 0.5 * sin(60 * a))); }); cone.add(shell);
+  tinted(shell, (x, y, z) => { const a = atan2(-z, -y), over = step(SEAM - 0.02, SEAM, a) * (1 - step(SEAM, SEAM + 0.5, a)); return mixed('#efd194', '#e2bd77', 0.75 * over + 0.25 * (0.5 + 0.5 * sin(60 * a))); }); cone.add(shell);
   cone.add(band((a) => V((R + w + 0.045) * cos(a), H - 0.075, -(R + w + 0.045) * sin(a)), 0.075, paint('#efd194', { rough: 0.8, coat: 0 }), paperCut));
   const along = (a, r, y0, y1) => chain([y0, y1].map((y) => V(((y * R) / H + r) * cos(a), y, -((y * R) / H + r) * sin(a))));
-  cone.add(lines([...along(SEAM, -0.006, 0.1, H - 0.02), ...along(SEAM, w + 0.006, 0.1, H - 0.16)], stroke(1.1, '#8a6a35')), lines([...along(SEAM + 0.21, -0.006, 0.6, H - 0.02), ...along(SEAM + 0.21, w + 0.006, 0.6, H - 0.16)], stroke(0.7, '#b8924f')));
+  cone.add(lines([...along(SEAM, -0.006, 0.1, H - 0.02), ...along(SEAM, w + 0.006, 0.1, H - 0.16)], stroke(1.1, '#8a6a35')));
   put('cone', cone); poses.push((k) => { const s = at(k); cone.position.copy(tipOf(s)); cone.rotation.z = -s.tip; });
 
   // ---- its stand of wire, cut open like all the rest
-  { const steel = paint('#5b6577', { metal: 0.3, rough: 0.4, coat: 0.3 }), face = flat('#dfe5ee'), y = 1.45, r = (y * R) / H + w + 0.075, wide = 1.3, low = BOARD + 0.08, g = new THREE.Group(); g.position.x = HOME.x;
+  { const steel = paint('#a9b3c3', { metal: 0.3, rough: 0.4, coat: 0.3 }), face = flat('#dfe5ee'), y = 1.45, r = (y * R) / H + w + 0.075, wide = 1.3, low = BOARD + 0.08, g = new THREE.Group(); g.position.x = HOME.x;
     g.add(band((a) => V(r * cos(a), y, -r * sin(a)), 0.075, steel, face), band((a) => V(wide * cos(a), low, -wide * sin(a)), 0.075, steel, face));
     for (const a of [0.12, PI / 2, PI - 0.12]) g.add(solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[r + 0.02, y], [r + 0.14, y - 0.3], [wide - 0.1, low + 0.3], [wide, low]].map(([q, h]) => V(q * cos(a), h, -q * sin(a)))), 20, 0.06, 8, false), steel, { line: THIN, crease: 3 }));
     put('stand', g); }
 
   // ---- the tap
-  { const steel = paint('#b4becc', { metal: 0.45, rough: 0.3, coat: 0.2 }), dark = paint('#5b6577', { rough: 0.5, coat: 0.3 }), g = new THREE.Group(), x = -5.75, r = (SPOUT.x - x) / 2, z = -1.1, top = 7.25;
+  { const steel = paint('#b4becc', { metal: 0.45, rough: 0.3, coat: 0.2 }), dark = paint('#5b6577', { rough: 0.5, coat: 0.3 }), g = new THREE.Group(), x = -5.65, r = (SPOUT.x - x) / 2, z = -1.9, top = 7.25;
     const way = [V(x, BOARD, z), V(x, 2, z), V(x, 4.5, z), V(x, top - 0.1, z)], arch = [V(x, top - 0.12, z), ...range(17, (i) => { const a = PI - (i / 16) * PI; return V(x + r + r * cos(a), top + r * 0.62 * sin(a), z + (SPOUT.z - z) * (i / 16)); }), V(SPOUT.x, SPOUT.y, SPOUT.z)];
     for (const [p, k] of [[way, 4], [arch, 60]]) g.add(solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), k, 0.15, 16, false), steel, { crease: 3, line: RIM }));
     const ring = (r0, y0, y1, c, px = x, pz = z) => { const m = solid(new THREE.LatheGeometry([[0, y0], [r0, y0], [r0, y1 - 0.05], [r0 - 0.05, y1], [0, y1]].map(([a, b]) => new THREE.Vector2(a, b)), 28), c, { crease: 0.5, line: RIM }); m.position.set(px, 0, pz); g.add(m); };
@@ -151,7 +150,7 @@ export function make() {
     o.castShadow = o.receiveShadow = true; o.add(new THREE.Mesh(g, THIN));
     const rings = lines(new Array(6 * 48).fill(0), stroke(0.9, '#5d82c9')); put('stream', o, rings);
     poses.push((k) => {
-      const q = k < first - 1 || k > last + 1 ? first : k, { top, foot, bend = 0, room = 0.7, rest = foot } = ends(q), far = max(0.02, top.y - foot.y), up = q < first || q > last ? 0.04 : 1;
+      const q = k < first - 2 || k > last + 2 ? first : clamp(k, first - 1, last + 1), { top, foot, bend = 0, room = 0.7, rest = foot } = ends(q), far = max(0.02, top.y - foot.y), up = q < first || q > last ? 0.04 : 1;
       const over = min(1, 3 * far), lead = bend ? 7 : 0; // over an edge it first comes along on top of the water, thin and wide
       const way = range(n + 1, (i) => { if (i < lead) { const q = 1 - i / lead; return V(top.x - 0.42 * over * q, top.y - 0.05 * over * q, top.z); } const u = ((i - lead) / (n - lead)) ** 1.4; return V(top.x + (foot.x - top.x) * (bend ? sqrt(u) : u), top.y - far * u, top.z); });
       way.forEach((p, i) => {
@@ -176,33 +175,49 @@ export function make() {
 
   // ---- signs: both are as wide and as high as each other
   const dashes = (a, b, d = 0.17) => { a = a.clone().setZ(-0.03); b = b.clone().setZ(-0.03); const n = max(1, Math.round(a.distanceTo(b) / (2 * d))), out = []; for (let i = 0; i < n; i++) out.push(...chain([a.clone().lerp(b, (i + 0.2) / n), a.clone().lerp(b, (i + 0.8) / n)])); return out; };
-  const grey = stroke(1.4, '#7c8aa3'), [L, Q] = [HOME.x - R, HOME.x + R];
+  const grey = stroke(1.8, '#4f5d78'), [L, Q] = [HOME.x - R, HOME.x + R];
   const dotted = (P) => { const out = []; for (let i = 0; i + 1 < P.length; i += 2) out.push(...chain([P[i], P[i + 1]])); return out; };
   put('frame', lines([...dashes(V(L, H, 0), V(L, 0, 0)), ...dashes(V(Q, H, 0), V(Q, 0, 0)), ...dashes(V(L, 0, 0), V(Q, 0, 0)), ...dotted(back(R, 0, HOME.x, 31)), ...dotted(back(R, H, HOME.x, 31)), ...dashes(V(Q + 0.25, H, 0), V(CAN - R - 0.22, H, 0)), ...dashes(V(Q, 0, 0), V(CAN - R - 0.22, 0, 0))], grey));
 
-  // the thirds of the can, from when the first water comes, and beside each a small cone once it is poured
-  const marks = put('thirds', lines([1, 2].flatMap((i) => { const y = (i * H) / 3; return [...chain(back(R - 0.012, y, CAN)), ...chain([V(CAN + R + 0.02, y, 0.01), V(CAN + R + 0.42, y, 0.01)])]; }), stroke(1.5, '#4a5a78'))); poses.push((k) => (marks.visible = k >= 4));
+  // the thirds of the can, each marked once the water has reached it, and beside each a small cone with its number once it is poured
   const ends = PLAN.flatMap((s, k) => (at(k - 1).pour && !s.pour && k ? [k] : []));
+  const DIGITS = [[[-0.1, 0.13], [0.04, 0.24], [0.04, -0.24]], [...range(9, (i) => { const a = PI * (1.02 - (i / 8) * 1.25); return [0.14 * cos(a), 0.1 + 0.14 * sin(a)]; }), [-0.15, -0.24], [0.16, -0.24]], [...range(9, (i) => { const a = PI * (0.9 - (i / 8) * 1.4); return [0.125 * cos(a), 0.115 + 0.125 * sin(a)]; }), ...range(9, (i) => { const a = PI * (0.5 - (i / 8) * 1.4); return [0.145 * cos(a), -0.105 + 0.135 * sin(a)]; })]];
   ends.forEach((from, i) => {
+    if (i < 2) { const y = ((i + 1) * H) / 3, mark = put('thirds', lines([...chain(back(R - 0.012, y, CAN)), ...chain([V(CAN + R + 0.02, y, 0.01), V(CAN + R + 0.42, y, 0.01)])], stroke(1.5, '#4a5a78'))); poses.push((k) => (mark.visible = k >= from)); }
     const g = new THREE.Group(), y0 = (i * H) / 3 + 0.1, y1 = ((i + 1) * H) / 3 - 0.1, x = CAN - out - 0.32, size = 0.15, mid = (y0 + y1) / 2;
     g.add(lines(chain([V(x + 0.13, y0, 0), V(x, y0, 0), V(x, y1, 0), V(x + 0.13, y1, 0)]), stroke(1.6, '#4a5a78')));
+    g.add(lines(chain(DIGITS[i].map(([a, b]) => V(x - 1.0 + 1.15 * a, mid + 1.15 * b, 0))), stroke(2.4, '#2b3854')));
     const small = new THREE.Group(); small.position.set(x - 0.42, mid - 0.4, 0); small.scale.setScalar(size * 1.2);
     const body = solid(new THREE.LatheGeometry([[0, -0.3], [R + 0.3, H], [R, H], [R - 0.1, H - 0.25], [0, H - 0.25]].map(([a, b]) => new THREE.Vector2(a, b)), 28), paint('#efd194', { rough: 0.8, coat: 0 }), { crease: 0.6, line: THIN, cast: false });
     const top = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 28).rotateX(-PI / 2).translate(0, H - 0.05, 0), paint('#7ba2ee', { rough: 0.2, coat: 0.8 })); small.add(body, top); g.add(small); g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     put('count', g); poses.push((k) => (g.visible = k >= from));
   });
 
+  // why it is a third: at the end a slice halfway up through each, laid out above it. A quarter of the can's is as large as the whole of the cone's
+  { const green = paint('#4a9c80', { rough: 0.8, coat: 0 }), pale = paint('#dbece4', { rough: 0.8, coat: 0 }), dark = '#2f8f6b', y = H / 2, half = R / 2, last = PLAN.length - 1;
+    // each lies with its cut at 0, and at the end it grows up out of it
+    const slice = (r, high, mat, own, middle) => {
+      const g = new THREE.Group(), coin = new THREE.Group(); coin.position.set(0, high - y, 0.5); coin.rotation.x = -PITCH; coin.add(solid(new THREE.CylinderGeometry(r, r, 0.1, 64).rotateX(PI / 2), mat, { crease: 0.5, line: RIM })); g.add(coin, own(coin));
+      g.add(lines([-1, 1].flatMap((s) => dashes(V(s * r, 0, 0), V(s * r, high - y, 0), 0.1)), stroke(1.2, dark))); g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); put('slices', g);
+      poses.push((k) => { g.visible = k >= last - 1; const small = k === last - 1 || k === last - 2; g.scale.setScalar(small ? 0.01 : 1); g.position.copy(middle(at(small ? last - 1 : last))); });
+    };
+    // that of the cone, and thinly how far it is to the side of a can round it
+    slice(half, SLICES[0], green, () => { const g = new THREE.Group(); g.add(lines(chain(back(half, 0), true), stroke(2.4, dark)), lines([...[-1, 1].flatMap((s) => dashes(V(s * (half + 0.12), 0, 0), V(s * R, 0, 0), 0.08)), ...dotted(back(R, 0, 0, 31))], stroke(1.3, dark))); return g; }, (s) => inCone(s, 0, y));
+    slice(R, SLICES[1], pale, (coin) => {
+      const quarter = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 24, PI / 2, PI / 2), green); quarter.position.z = 0.056; coin.add(quarter, lines([...chain([V(-R, 0, 0.062), V(R, 0, 0.062)]), ...chain([V(0, -R, 0.062), V(0, R, 0.062)])], stroke(1.8, dark)));
+      return lines(chain([V(-R, 0, 0.012), V(R, 0, 0.012)]), stroke(2.4, dark)); }, () => V(CAN, y, 0)); }
+
   const moment = (t) => Math.round(t * 20);
   return {
-    model, steps: 2, floor: BOARD - 0.36, view: { yaw: 0, pitch: 0.27, dist: 22.6, look: V(-0.4, 3.6, -0.4), reach: 7 },
-    times: [6000, 8000], lit: { poured: 0.06 },
-    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick, so it is on the inside that the cone and the can are as wide and as high as each other. Not a drop is spilled.',
+    model, steps: 2, floor: BOARD - 0.36, view: { yaw: 0, pitch: PITCH, dist: 22.6, look: V(-0.4, 3.6, -0.4), reach: 7 },
+    times: [6000, 12000], lit: { poured: 0.06 },
+    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick, so it is on the inside that the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway up.',
     pose(t) { for (const p of poses) p(moment(t)); },
     small: { poured: { at: V(CAN + 1.2, 0.5, 0.02), room: 0.6, beside: [125, 95], during: [[0.35, 2]] } },
     names(t) {
       const s = at(moment(t)), high = s.left > 0 ? H * cbrt(s.left) : H;
       return [
-        { id: 'cone', at: inCone(s, -(0.66 * R + w / 2), 0.66 * H, 0.01), dx: -200, dy: -50, near: 13 },
+        { id: 'cone', at: inCone(s, -(0.41 * R + w / 2), 0.41 * H, 0.01), dx: -200, dy: 10, near: 13 },
         { id: 'water', at: inCone(s, 0, s.tip ? 0.45 * high : 0.7 * high, 0.02), dx: 150, dy: -120, near: 12 },
         { id: 'can', at: V(CAN + R + TIN / 2, 0.82 * H, 0.01), dx: 120, dy: -30, near: 13 },
       ];
