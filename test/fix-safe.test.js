@@ -272,7 +272,7 @@ test('code in a message cannot close its fence, and a cut says so', () => {
   assert.equal(lines[1], '``````', 'one more than the longest run of backticks');
   assert.equal(fenced('print(1)', 100, 'python'), '\n```python\nprint(1)\n```\n', 'plain code as before');
   const cut = fenced('x'.repeat(700), 600);
-  assert.match(cut, /^\n```\nx{599}…\n```\n\(There is more: this is the start\.\)\n$/);
+  assert.match(cut, /^\n```\nx{599}…\n```\n\(This is only the start\. There is more\.\)\n$/);
   assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');
 });
 

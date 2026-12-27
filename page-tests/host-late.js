@@ -83,7 +83,7 @@ for (const [name, leave] of Object.entries(LEAVES)) {
     await until(() => live(frame), (n) => n === 0, 'the camera to stop');
     if (name === 'the next step') {
       await frame.locator('body').press('Alt+ArrowLeft');
-      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording: \d/.test(t), 'what was filmed until then');
+      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording is \d/.test(t), 'what was filmed until then');
     }
   });
 }
@@ -139,7 +139,7 @@ test('another clip loaded while two are compared ends that, says why, and the co
     assert.equal(await compare.getAttribute('aria-disabled'), null);
   }
   await compare.click();
-  await until(report, (t) => /^Match: \d+%/.test(t), 'the comparison', 30000);
+  await until(report, (t) => /^\d+% match/.test(t), 'the comparison', 30000);
 });
 
 // ---- Python ----------------------------------------------------------------------------------------------------------
@@ -289,9 +289,9 @@ test('on a phone in full screen a double tap goes one step on, at any pace of on
 
 test('on a phone the second tap of two goes no further where the Next line comes up under it', async () => {
   let there = 0;
-  for (const [example, height] of [['python-basics', 660], ['python-basics', 844], ['quicksort', 660]]) {
-    const { tab, frame, setContext } = await open(null, { example, width: 390, touch: true, context: { ...FULL, platform: 'mobile' }, before: ({ tab: t }) => t.context().route(/cdn\.jsdelivr\.net/, (route) => route.abort()) });
-    await tab.setViewportSize({ width: 390, height });
+  for (const [example, height, wide] of [['python-basics', 660, 390], ['python-basics', 844, 412], ['quicksort', 660, 390]]) {
+    const { tab, frame, setContext } = await open(null, { example, width: wide, touch: true, context: { ...FULL, platform: 'mobile' }, before: ({ tab: t }) => t.context().route(/cdn\.jsdelivr\.net/, (route) => route.abort()) });
+    await tab.setViewportSize({ width: wide, height });
     setContext({});
     await steady(frame);
     const first = await at(frame);

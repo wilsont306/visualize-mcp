@@ -224,17 +224,17 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
   is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), side: '3D', told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
-  if (way === 'right') is(proved, { answers: [right], said: [`Correct Why: ${why} ${source}`], buttons: [on] }, 'the proof');
-  if (way === 'seen') is(proved, { answers: [`${right} Answer`], said: [`The answer ${words.named(guess.options[guess.answer])} Why: ${why}${back} ${source}`], buttons: [on] }, 'the proof');
+  if (way === 'right') is(proved, { answers: [right], said: [`Correct Why? ${why} ${source}`], buttons: [on] }, 'the proof');
+  if (way === 'seen') is(proved, { answers: [`${right} Answer`], said: [`The answer ${words.named(guess.options[guess.answer])} Why? ${why}${back} ${source}`], buttons: [on] }, 'the proof');
   if (way === 'wrong') {
     const rows = [[order.indexOf(guess.answer), `${right} Answer`], [order.indexOf(picked), `wrong: ${words.named(guess.options[picked])}`]];
-    is(proved, { answers: rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row), said: [`Not quite, and you were sure Why: ${why}${back} ${source}`], buttons: [on] }, 'the proof');
+    is(proved, { answers: rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row), said: [`Not quite, and you were sure Why? ${why}${back} ${source}`], buttons: [on] }, 'the proof');
   }
   if (way === 'unsure') {
-    is(proved, { answers: [right.replace('right', 'unsure')], said: ['Correct, but you weren’t sure Explain why it is right, in a few words:'], buttons: ['Skip', 'Explain'] }, 'the proof');
+    is(proved, { answers: [right.replace('right', 'unsure')], said: ['Correct, but you weren’t sure Explain why it is right, in a few words'], buttons: ['Skip', 'Explain'] }, 'the proof');
     await now(frame).locator('.explain').fill('I saw it.');
     await press(frame);
-    is(await look(frame), { said: [`Correct, but you weren’t sure Your reason: “I saw it.” Why it is right: ${why}${back} ${source}`], buttons: ['Ask Claude to check it', on] }, 'the reason given');
+    is(await look(frame), { said: [`Correct, but you weren’t sure You said “I saw it.” Why is it right? ${why}${back} ${source}`], buttons: ['Ask Claude to check it', on] }, 'the reason given');
   }
   assert.ok((await marks(frame)).length > before.length, 'now it is marked');
   await keep('proof');
@@ -582,7 +582,7 @@ test('a screen reader hears the question with the names of the parts, then what 
     await press(frame);
     await at(frame, 2);
     const heard = (await frame.evaluate(() => window.__heard)).join(' ');
-    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${bare(guess.because)}`, stages[1].then, stages[1].say];
+    const order = [simplified, 'Now in 3D you see Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why? ${bare(guess.because)}`, stages[1].then, stages[1].say];
     let from = 0;
     for (const words of order) {
       const place = heard.indexOf(words, from);
@@ -746,7 +746,7 @@ test('an answer that is left before its proof counts as it was given, says nothi
     assert.deepEqual([state.answers, state.told, state.said, state.buttons, state.side], [
       [`right: ${named(guess.options[0])} Answer`, `wrong: ${named(guess.options[1])}`],
       stages[0].then,
-      [`Not quite Why: ${named(guess.because)} This question comes back at the end. Source 1`],
+      [`Not quite Why? ${named(guess.because)} This question comes back at the end. Source 1`],
       [stages[1].do],
       '3D',
     ]);
@@ -2053,7 +2053,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     // the verdict comes all the same.
     const { guess } = PICTURES.lock;
     const lock = wordsOf('lock');
-    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
+    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why? ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
     for (const [n, id, what] of [[2, 'grows', 'while it grows'], [3, 'lock', 'before the proof']]) {
       await at(frame, 0);
       await now(frame).locator('.opt').nth(1).click();

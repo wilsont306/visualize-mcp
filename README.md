@@ -1,8 +1,8 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Learn anything with visualize-mcp
+# Visualize
 
-An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tides work", or give it your own notes, slides, a chapter or a worksheet and ask for a lesson on that. Claude searches the web first. From what it finds it writes a page you work through, with short steps, drawings, 3D models, sorting runs, Python you can change, and questions that tell you why.
+**Learn anything in a few minutes.** Visualize is an MCP server that gives you lessons in your chat. Ask Claude "Teach me how tides work", or give it your own notes, slides, a chapter or a worksheet and ask for a lesson on that. Claude searches the web first. From what it finds it writes a page you work through, with short steps, drawings, 3D models, sorting runs, Python you can change, and questions that tell you why.
 
 <img src="docs/screenshots/algorithm.webp" width="620" alt="A step of a lesson on quicksort, with bars being sorted, a line that says what is compared, and a button for the next move">
 
@@ -26,7 +26,7 @@ The sorting, the Python and the comparison of two clips are computed. Everything
 
 ## Add it
 
-Turn on web search in the chat, add learn one of these ways, and say *Teach me how tides work.*
+Turn on web search in the chat, add Visualize one of these ways, and say *Teach me how tides work.*
 
 ### Claude, by address
 
@@ -47,13 +47,13 @@ Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilso
 Needs Node 20.6 or newer. On Mac or Linux, run this.
 
 ```bash
-claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp
+claude mcp add --scope user --transport stdio visualize -- npx -y visualize-mcp
 ```
 
 On Windows, in PowerShell, `--` needs quotes. Without them the command stops at `unknown option '-y'`.
 
 ```powershell
-claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp
+claude mcp add --scope user --transport stdio visualize "--" npx -y visualize-mcp
 ```
 
 A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply. Open that in a browser. The hosted server writes no files, so in a terminal use this one.
@@ -65,7 +65,7 @@ Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Deskto
 ```json
 {
   "mcpServers": {
-    "learn": {
+    "visualize": {
       "command": "npx",
       "args": ["-y", "visualize-mcp"]
     }

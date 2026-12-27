@@ -52,7 +52,7 @@ function rendererFor(canvas) {
 function posesList(frames, says, rich, mayAsk) {
   const captions = frames.map((f, k) => [f.caption, says[k].join('. ')]).filter((text) => text.some(Boolean));
   return [
-    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : `This device can’t draw the 3D model.${mayAsk ? ' Ask Claude to describe the move.' : ''}`),
+    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. Here is the move, pose by pose.' : `This device can’t draw the 3D model.${mayAsk ? ' Ask Claude to describe the move.' : ''}`),
     captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map(([text, words]) => el('li', {}, rich(text), words && el('span', { className: 'rig-also' }, `${text ? ' ' : ''}${words}.`)))) : null,
   ].filter(Boolean);
 }
@@ -75,7 +75,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const frames = filled(b);
   const nameOf = (p) => capital(plain(Object.hasOwn(names, p.id) ? names[p.id] : words(p.id)));
   const parts = kinds(b.parts, nameOf, said).filter((l) => b.parts[l.parts[0]].shape !== 'none'); // that one only holds others
-  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
+  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model, ${plain(b.title ?? b.id)}. ${parts.length > 1 ? 'Its parts are' : 'Its one part is'} ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
   // The words that stand in the picture of each pose, for who hears the page or has no picture: the names it gives, and what its
   // arrows say.

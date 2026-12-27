@@ -2679,7 +2679,7 @@
   {
    "do": "Turn the crank to the bottom",
    "then": "The cylinder is full, and the intake valve shuts",
-   "say": "It is like drawing up a syringe. The piston went down, and air and petrol came in behind it. Books call this the intake stroke.",
+   "say": "It is like drawing up a syringe. The piston went down, and air and petrol came in behind it. This is called the intake stroke.",
    "first": [
     "piston",
     "hollow",
@@ -2785,7 +2785,7 @@
   {
    "do": "Turn it a quarter more",
    "then": "The piston comes up and squeezes the mixture",
-   "say": "Both valves are shut, so nothing gets out. The turning crankshaft pushes the piston up. The mixture has less and less room, and that makes it hot. Books call this the compression stroke.",
+   "say": "Both valves are shut, so nothing gets out. The turning crankshaft pushes the piston up. The mixture has less and less room, and that makes it hot. This is called the compression stroke.",
    "lit": [
     "gas",
     "piston"
@@ -2982,7 +2982,7 @@
   {
    "do": "See what the fire does",
    "then": "The hot gas pushes the piston down",
-   "say": "This push drives the car. The rod hands it on, and the crankshaft turns, as a foot turns a bicycle pedal. Books call this the power stroke.",
+   "say": "This push drives the car. The rod hands it on, and the crankshaft turns, as a foot turns a bicycle pedal. This is called the power stroke.",
    "first": [
     "spark",
     "turn2"
@@ -3156,7 +3156,7 @@
   {
    "do": "Turn it a quarter more",
    "then": "The piston comes up and pushes the rest out",
-   "say": "Books call this the exhaust stroke. Then all begins again. The crankshaft turns twice for one push. In between, the other cylinders push, and a heavy wheel, the flywheel, keeps it turning.",
+   "say": "This is called the exhaust stroke. Then all begins again. The crankshaft turns twice for one push. In between, the other cylinders push, and a heavy wheel, the flywheel, keeps it turning.",
    "lit": [
     "spent",
     "piston",

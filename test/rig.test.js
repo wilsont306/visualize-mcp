@@ -30,14 +30,11 @@ function poseBefore(rig, t) {
   const three = (p, q) => p.map((v, i) => mix(v, q[i]));
   return { t, joints: Object.fromEntries(ids.map((id) => [id, mix(a.joints[id], b.joints[id])])), turn: three(a.turn, b.turn), move: three(a.move, b.move), caption: a.caption, index: k };
 }
-const onSite = (name) => {
-  const window = {};
-  new Function('window', readFileSync(new URL(`../site/lessons/${name}-words.js`, import.meta.url), 'utf8'))(window);
-  return window.__PARAMS__.lesson.blocks;
-};
+// The three models that the website's lessons had before the new look, as 0.7.0 held them
+const BEFORE = JSON.parse(readFileSync(new URL('rigs-before.json', import.meta.url), 'utf8'));
 
 test('the models made before play the very same moves', () => {
-  const blocks = [...JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8')).lesson.blocks, ...onSite('motor'), ...onSite('sn2')];
+  const blocks = [...JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8')).lesson.blocks, ...BEFORE];
   const rigs = blocks.filter((b) => b.type === 'rig');
   assert.equal(rigs.length, 4);
   for (const rig of rigs) {

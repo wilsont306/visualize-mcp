@@ -186,11 +186,11 @@ test('every list the page makes is one to four whole questions, each said once',
     'code written again under the worked solution': changedAsks(false, true),
     'code written again under the worked solution, and run': changedAsks(true, true),
     ...Object.fromEntries(Object.entries(WHY_ASKS).map(([k, v]) => [`why it printed that (${k})`, v])),
-    'a check not answered': checkAsks('The question: “Q”', null, false).list,
-    'a check missed': checkAsks('The question: “Q”', { right: false, said: 'x', truth: 'y' }, false).list,
-    'a check missed, the answer shown': checkAsks('The question: “Q”', { right: false, said: 'x', truth: 'y' }, true).list,
-    'a check right': checkAsks('The question: “Q”', { right: true, said: 'y', truth: 'y' }, true).list,
-    'a check shown before a try': checkAsks('The question: “Q”', null, true).list,
+    'a check not answered': checkAsks('The question is “Q”.', null, false).list,
+    'a check missed': checkAsks('The question is “Q”.', { right: false, said: 'x', truth: 'y' }, false).list,
+    'a check missed, the answer shown': checkAsks('The question is “Q”.', { right: false, said: 'x', truth: 'y' }, true).list,
+    'a check right': checkAsks('The question is “Q”.', { right: true, said: 'y', truth: 'y' }, true).list,
+    'a check shown before a try': checkAsks('The question is “Q”.', null, true).list,
   };
   for (const [name, list] of Object.entries(lists)) {
     assert.ok(list.length >= 1 && list.length <= 4, `${name}: ${list.length} questions`);
@@ -229,7 +229,7 @@ test('the list under Ask: the step’s first question, then the lesson’s own, 
 });
 
 test('a question with an answer to give: a hint first, and the lesson’s own wait, until the answer is on the card', () => {
-  const what = 'The question: “Faster or slower?”';
+  const what = 'The question is “Faster or slower?”';
   const todo = checkAsks(what, null, false);
   assert.equal(todo.about, `${what} I haven’t answered it yet.`);
   assert.equal(todo.list[0], 'Can you give me a hint?');
@@ -273,8 +273,8 @@ test('a message’s parts: cut to length, code as a block of its own, sentences 
   assert.equal(clip(`${'x'.repeat(8)}😀tail`, 10), `${'x'.repeat(8)}…`, 'not half a character');
   assert.equal(fenced('print(1)\n', 100, 'python'), '\n```python\nprint(1)\n```\n');
   assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');
-  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length + '(There is more: this is the start.)\n'.length, 'cut, and a line says so');
-  assert.equal(sentences('I’m on step 1.', '', 'The question: “Q”', null, 'Why?', undefined), 'I’m on step 1. The question: “Q” Why?');
+  assert.equal(fenced('x'.repeat(300), 100).length, '\n```\n'.length + 100 + '\n```\n'.length + '(This is only the start. There is more.)\n'.length, 'cut, and a line says so');
+  assert.equal(sentences('I’m on step 1.', '', 'The question is “Q”.', null, 'Why?', undefined), 'I’m on step 1. The question is “Q”. Why?');
   assert.equal(sentences('Here is my code:\n```\nx\n```\n', 'Why?'), 'Here is my code:\n```\nx\n```\nWhy?', 'no space after a line break');
   assert.equal(tidy('a\r\nb\rc'), 'a\nb\nc');
   assert.equal(tidy(`a${'\n'.repeat(9)}b`), 'a\n\n\nb', 'three line breaks at most');

@@ -361,7 +361,7 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
       assert.equal(content[0].text.split('\n').filter((l) => /everyday thing it is like, and where the likeness stops/.test(l)).length, 1, kind);
     }
     const saved = await client.callTool({ name: 'save_research', arguments: QUICK.research });
-    assert.match(saved.content[0].text, /^Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course\.$/m);
+    assert.match(saved.content[0].text, /^Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course\. All of it, titles too, in full stops and commas, with no dash and no colon\.$/m);
     const { tools } = await client.listTools();
     assert.match(tools.find((t) => t.name === 'practice').description, /problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old/);
   } finally {
