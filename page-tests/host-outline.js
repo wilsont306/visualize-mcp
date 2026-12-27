@@ -209,7 +209,7 @@ test('at 1200px there is the rail beside a card in the middle of the frame; its 
       // A row leaves how its step went to the mark. In words it is in the row's name, for a screen reader, and in full
       // under the pointer, with a line that is cut short.
       assert.deepEqual(walked.side.map((r) => r.said), Array(8).fill(null));
-      assert.deepEqual(walked.side.map((r) => r.called), ['Goal, seen', `Step 1: ${lesson.blocks[0].title}, read`, `Step 2: ${lesson.blocks[1].title}, not tried`, `Step 3: ${lesson.blocks[2].title}, not quite`, `Step 4: ${lesson.blocks[3].title}`, `Step 5: ${lesson.blocks[4].title}, not started`, 'Review, 1 to go over', 'Recap, not started']);
+      assert.deepEqual(walked.side.map((r) => r.called), ['Goal, seen', `Step 1, ${lesson.blocks[0].title}, read`, `Step 2, ${lesson.blocks[1].title}, not tried`, `Step 3, ${lesson.blocks[2].title}, not quite`, `Step 4, ${lesson.blocks[3].title}`, `Step 5, ${lesson.blocks[4].title}, not started`, 'Review, 1 to go over', 'Recap, not started']);
       assert.deepEqual(walked.side[0].full, [lesson.goal], 'the goal is too long for its line');
       assert.deepEqual(walked.side[3].full, ['0 of 1 right first time · 1 back in Review']);
       assert.deepEqual(folded.side[3].full, [lesson.blocks[2].title, lesson.blocks[2].summary, '0 of 1 right first time · 1 back in Review'], 'on the rail all of it');
@@ -690,7 +690,7 @@ test('marks, "You are here", Esc and focus: Contents and the names over the less
       assert.ok(all.every((r) => r.clear), `${px}px: no mark has words run into it`);
       assert.deepEqual(all.map((r) => r.here), all.map((_, k) => k === 5), `${px}px: the step you are on`);
       // How each went is in its row's name, for a screen reader, and in Contents beside it for the eye.
-      assert.deepEqual(all.map((r) => r.called), ['Goal', ...blocks.map((b, k) => `Step ${k + 1}: ${b.title}`), 'Review', 'Recap'].map((name, k) => (words[k] ? `${name}, ${words[k]}` : name)), `${px}px`);
+      assert.deepEqual(all.map((r) => r.called), ['Goal', ...blocks.map((b, k) => `Step ${k + 1}, ${b.title}`), 'Review', 'Recap'].map((name, k) => (words[k] ? `${name}, ${words[k]}` : name)), `${px}px`);
       assert.equal(all[3].full.at(-1), '0 of 1 right first time · 1 back in Review', `${px}px`);
       assert.deepEqual(all.map((r) => r.said), mode ? Array(8).fill(null) : ['Seen', 'Read', null, 'Not quite', 'Read', 'You are here', null, null], `${px}px`);
       // In Contents, the page they are on now, the keyboard is on the step you are on; the names leave it where it was, and
@@ -758,7 +758,7 @@ test('a step’s row says how it went: a check answered, the review, a step to l
     assert.deepEqual(after[5], ['wrong', '1 of 2 right first time · 1 still to put right']);
     assert.deepEqual([after[6][0], (await word())[6]], ['unsure', 'skipped'], 'the review');
     assert.deepEqual([after[7][0], (await word())[7]], ['done', 'seen'], 'the recap');
-    assert.equal((await outline(frame)).side[7].full.at(-1), 'questions: 1 of 1 right first time; practice problems: 1 of 2 right first time', 'with the lesson’s score so far under the pointer');
+    assert.equal((await outline(frame)).side[7].full.at(-1), '1 of 1 question right first time. 1 of 2 practice problems right first time', 'with the lesson’s score so far under the pointer');
 
     // The balisong lesson: its how-to with two of its four steps seen, and its Try it skipped. Not a check, but a step
     // to look at again, so its row says why.

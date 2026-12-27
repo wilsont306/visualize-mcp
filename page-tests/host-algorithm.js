@@ -122,7 +122,7 @@ test('watch first: the bars, their caption and key, with Next move as the main b
     }
     // The compare note in plain words.
     const at48 = run.steps.findIndex((s) => s.op === 'compare' && s.array[s.i] === 48);
-    assert.match(run.steps[at48].note, /^Is 48 smaller than the pivot 14\? No: it stays/);
+    assert.match(run.steps[at48].note, /^Is 48 smaller than the pivot 14\? No, it stays/);
 
     // Back goes one move back; the pivot keeps its tag.
     await card(frame).getByRole('button', { name: 'Back' }).click();
@@ -151,7 +151,7 @@ test('watch first: the bars, their caption and key, with Next move as the main b
     await card(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
     assert.match(await went(frame, 'step-run'), /watched to the end · practice skipped/);
-    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, skipped`);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2, ${runTitle()}, skipped`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -199,7 +199,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     assert.deepEqual(await band.locator('.band-h').allTextContents(), ['Not quite', 'The answer'], 'the answer is a comment of its own, as a question gives it');
     const given = band.locator('.comment').last().locator(':scope > p');
     assert.deepEqual((await given.allTextContents()).slice(0, 2), ['The answer', answer.join(', ')]);
-    assert.match(await given.nth(2).textContent(), /^Why: .*lands at position \d/);
+    assert.match(await given.nth(2).textContent(), /^Why\? .*lands at position \d/);
     assert.equal(await label(frame), 'Continue');
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['New problem']);
     await until(() => seen.context, (c) => c.some((t) => /"type":"algorithm practice"/.test(t) && /"right":false/.test(t)), 'the miss in the context');
@@ -223,8 +223,8 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     await press(frame);
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
     assert.match(await said(frame), /^Step 3 of 5 · 1 to review, /);
-    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 back in Review/);
-    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, not quite`);
+    assert.match(await went(frame, 'step-run'), /not quite in practice · 1 back in Review/);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2, ${runTitle()}, not quite`);
     await frame.locator('.chip').last().click();
     assert.equal((await recapOf(frame)).tally, '1 not quite 3 not tried');
 
@@ -241,7 +241,7 @@ test('try one yourself: a first miss gets Try again before the answer shows, the
     await press(frame);
     assert.equal(await at(frame), 'step-recap');
     assert.equal((await recapOf(frame)).tally, '1 answered right in the review 3 not tried');
-    assert.match(await went(frame, 'step-run'), /practice: not quite · 1 right in review/);
+    assert.match(await went(frame, 'step-run'), /not quite in practice · 1 right in review/);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -343,7 +343,7 @@ test('a right first answer marks the step right; a later problem is a new kind o
     await press(frame);
     assert.match(await card(frame).locator('.band').textContent(), /^Correct.*lands at position \d/s);
     await onward(frame); // the list of steps says how a step went once you are on another
-    assert.match(await went(frame, 'step-run'), /practice: right first time/);
+    assert.match(await went(frame, 'step-run'), /right first time in practice/);
     await back(frame);
 
     // New problem: where the pivot lands, on a fresh array. A miss there gets Try again; the step keeps the first result.
@@ -361,9 +361,9 @@ test('a right first answer marks the step right; a later problem is a new kind o
     await press(frame);
     assert.match(await card(frame).locator('.band').textContent(), /^Correct/);
     await press(frame);
-    assert.match(await went(frame, 'step-run'), /practice: right first time/);
+    assert.match(await went(frame, 'step-run'), /right first time in practice/);
     assert.equal(await at(frame), 'step-check'); // the quiz comes next
-    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2: ${runTitle()}, correct`);
+    assert.equal(await frame.locator('.chip').nth(2).getAttribute('aria-label'), `Step 2, ${runTitle()}, correct`);
   } finally {
     await tab.close();
   }
@@ -391,7 +391,7 @@ test('with Predict on, each partition after the first asks where its pivot lands
       assert.equal(q, x.q);
       assert.deepEqual(await ask.locator('button').allTextContents(), x.options.map((o) => o.text));
       await ask.getByRole('button', { name: x.options.find((o) => o.value === x.answer).text, exact: true }).click();
-      assert.match(await ask.textContent(), new RegExp(`^Right: ${x.why.replace(/[.+?()]/g, '\\$&')}`));
+      assert.match(await ask.textContent(), new RegExp(`^Right\\. ${x.why.replace(/[.+?()]/g, '\\$&')}`));
     }
     assert.deepEqual(asked.map(([k]) => k), run.asks.map((x) => x.at), 'one question per partition after the first');
     assert.equal(asked.length, run.steps.filter((s) => s.op === 'pivot').length - 1);

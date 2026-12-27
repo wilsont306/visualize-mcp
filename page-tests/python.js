@@ -177,7 +177,7 @@ test('a prediction is marked against what the code really prints, then the code 
   assert.equal(await label(), 'Continue');
   assert.equal(await sign(), true, 'the keyboard is on Continue, which Enter presses');
   // Why it prints this comes first, and what its single lines do is there to open.
-  assert.match(await band().textContent(), /Why: append puts pear on the end, so the list has 4 items\..*What its lines do\s*Line 2: \.append\(\) puts one item/s);
+  assert.match(await band().textContent(), /Why\? append puts pear on the end, so the list has 4 items\..*What its lines do\s*Line 2\. \.append\(\) puts one item/s);
   assert.equal(await now().locator('.code-edit').getAttribute('readonly'), null);
   // The notes open once the guess is in.
   await now().locator('.lang-panel:not([hidden]) .code-gutter .ln').nth(1).click();
@@ -258,7 +258,7 @@ test("a change-it exercise is marked against its solution's output, with a hint,
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();
-  assert.match(await band().textContent(), /Not quite.*It should print:\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. This exercise comes back at the end\.$/s);
+  assert.match(await band().textContent(), /Not quite.*It should print this\.\s*1\s*4\s*9\s*16\s*25\s*Try once more, or take a hint\. This exercise comes back at the end\.$/s);
   assert.equal(await out().textContent(), '1\n4\n9\n16\n');
   assert.ok(await now().getByRole('button', { name: 'Need a hint?' }).isVisible(), 'a hint is offered');
   assert.equal(await now().getByRole('button', { name: 'Show solution' }).count(), 0, 'not the solution yet');
@@ -293,14 +293,14 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   await now().getByRole('button', { name: 'Reset code' }).click();
   await page.locator('#ask-btn').click();
   assert.deepEqual(await questions(), ['Why does it print that?', ...predict.ask.map(plain), 'Can you explain it line by line?', 'What would change what it prints?']);
-  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+  assert.equal(await pick('Why does it print that?'), `${where(predict)} The code exercise is “${predict.prompt}” Here is the code.\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed.\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   // The one that did not: the prediction and what Python printed, side by side.
   const copied = block('predict-copy');
   await jump(copied.id);
   await page.locator('#ask-btn').click();
   assert.equal(
     await pick('Why does it print that?'),
-    `${where(copied)} The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
+    `${where(copied)} The code exercise is “${copied.prompt}” Here is the code.\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted this.\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed this.\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy does it print that?`,
   );
 
   // The change-it exercise, matched on the third try: the code that worked and what it printed go with the question.
@@ -310,7 +310,7 @@ test('once a code step is answered, Ask is about what happened: why it printed t
   assert.deepEqual(await questions(), ['Can you explain why this works?', ...modify.ask.map(plain), 'Is there a better way to write it?', 'Can you ask me another one like this?']);
   assert.equal(
     await pick('Can you explain why this works?'),
-    `${where(modify)} The code exercise: “${modify.prompt}” Here is my code:\n\`\`\`python\nfor n in range(1, 6):\n    print(n ** 2)\n\`\`\`\nIt printed:\n\`\`\`\n1\n4\n9\n16\n25\n\`\`\`\nIt was right. Can you explain why this works?`,
+    `${where(modify)} The code exercise is “${modify.prompt}” Here is my code.\n\`\`\`python\nfor n in range(1, 6):\n    print(n ** 2)\n\`\`\`\nIt printed this.\n\`\`\`\n1\n4\n9\n16\n25\n\`\`\`\nIt was right. Can you explain why this works?`,
   );
 });
 
@@ -394,7 +394,7 @@ test('a quiz hint rules out one more wrong option, with why, before the answer i
   assert.match(await band().textContent(), /^Not quite/);
   await q.getByRole('button', { name: 'Need a hint?' }).click();
   assert.equal(await q.locator('.opt.out').count(), 1, 'one more wrong option ruled out');
-  assert.match(await band().textContent(), /^Not quite.*Hint\s*It isn't [A-D] either:/s, 'the hint comes under what was said');
+  assert.match(await band().textContent(), /^Not quite.*Hint\s*It isn't [A-D] either\./s, 'the hint comes under what was said');
   assert.equal(await q.locator('.opt.out input').isDisabled(), true);
   assert.deepEqual(await q.locator('.acts .sec button').allTextContents(), ['Show answer']);
 });
@@ -414,7 +414,7 @@ test('a wrong prediction comes back in the review as "why did it print that?", a
   await primary().click();
   // The lesson's own reason, then its note on the line, under the student's reason; the student says if they had it.
   assert.equal(await now().locator('textarea.reason').getAttribute('readonly'), '', 'the reason stays, to compare');
-  assert.match(await band().textContent(), /^Why it printed that\s*The slice makes a second list, with 70 and 85 in it\..*Line 2, backup = scores\[:\]: scores\[:\] is a slice of the whole list\. Like a photocopy/s);
+  assert.match(await band().textContent(), /^Why it printed that\s*The slice makes a second list, with 70 and 85 in it\..*Line 2 backup = scores\[:\]\s*scores\[:\] is a slice of the whole list\. Like a photocopy/s);
   assert.equal(await label(), 'I had it');
   await primary().click();
 
@@ -451,11 +451,11 @@ test('in the review and at the recap, Ask says which step a card came from, what
   await jump(`${copied.id}-0-review`);
   assert.equal(
     await pick('Why did it print that?'),
-    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise: “${copied.prompt}” Here is the code:\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted:\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed:\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
+    `I’m reviewing step ${lesson.blocks.indexOf(copied) + 1} of ${lesson.blocks.length}, “${copied.title}”, in the lesson “${lesson.topic}”. The code exercise is “${copied.prompt}” Here is the code.\n\`\`\`python\n${copied.code}\n\`\`\`\nI predicted this.\n\`\`\`\n[70, 85, 90] [70, 85, 90]\n\`\`\`\nIt printed this.\n\`\`\`\n[70, 85] [70, 85, 90]\n\`\`\`\nWhy did it print that?`,
   );
   // The recap: how it went, for a test that fits. Some steps were never opened: the student is at the recap, not done.
   await jump('recap');
-  assert.match(await pick('Can you test me on this?'), new RegExp(`^I’m at the recap of the lesson “${lesson.topic}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level, one at a time, and mark them all at the end\\. My results so far: questions: 0 of 1 right first time; code exercises: 1 of 3 right first time; in the review: 2 of 3 right\\. Ask again, on new cases, what I missed the first time: `));
+  assert.match(await pick('Can you test me on this?'), new RegExp(`^I’m at the recap of the lesson “${lesson.topic}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level, one at a time, and mark them all at the end\\. Here are my results so far\\. 0 of 1 question right first time\\. 1 of 3 code exercises right first time\\. 2 of 3 right in the review\\. Ask again, on new cases, what I missed the first time\\. That was `));
 });
 
 // content-2, content-3 (fix-ask): what shows and what Ask says once the guess is in and the code has been changed.
@@ -480,7 +480,7 @@ test('after the guess, another language’s note on a line opens; once the code 
     await primary(tab).click();
     await now(tab).locator('.band').waitFor({ timeout: 90000 });
     assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
-    assert.ok((await card.textContent()).includes(`Not like Python: ${differs}`), await card.textContent());
+    assert.ok((await card.textContent()).includes(`Not like Python. ${differs}`), await card.textContent());
     assert.doesNotMatch(await card.textContent(), /Its note opens/);
 
     // The Python changed and run again: Ask sends the code as it is now and what it printed.
@@ -495,9 +495,9 @@ test('after the guess, another language’s note on a line opens; once the code 
       await list.getByRole('button', { name: words, exact: true }).click();
       return sentFrom(tab);
     };
-    const changed = `${where} The code exercise: “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now:\n\`\`\`python\n`;
+    const changed = `${where} The code exercise is “${predict.prompt}” My prediction for the lesson’s code was right. Then I changed the code. Here is my code now.\n\`\`\`python\n`;
     await tab.locator('#ask-btn').click();
-    assert.equal(await asked('Why does it print that?'), `${changed}${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5 fig\n\`\`\`\nWhy does it print that?`);
+    assert.equal(await asked('Why does it print that?'), `${changed}${mine}\n\`\`\`\nIt printed this.\n\`\`\`\n5 fig\n\`\`\`\nWhy does it print that?`);
     // Changed again and not run: it says so, and asks about the code, not about an output it has not printed.
     await now(tab).locator('.code-edit').fill(`${mine}\nprint(fruits)`);
     await tab.locator('#ask-btn').click();
@@ -506,7 +506,7 @@ test('after the guess, another language’s note on a line opens; once the code 
     // Back to the lesson's code: the prediction and what it printed, as before any change.
     await now(tab).getByRole('button', { name: 'Reset code' }).click();
     await tab.locator('#ask-btn').click();
-    assert.equal(await asked('Why does it print that?'), `${where} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+    assert.equal(await asked('Why does it print that?'), `${where} The code exercise is “${predict.prompt}” Here is the code.\n\`\`\`python\n${predict.code}\n\`\`\`\nI predicted what it printed.\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   } finally {
     await tab.close();
   }
@@ -531,9 +531,9 @@ async function asked(tab) {
 const example = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).lesson;
 const research = () => JSON.parse(readFileSync(join(ROOT, 'docs/examples/python-basics.json'), 'utf8')).research;
 // The parts of a message from a code step: how it starts, a piece of code, and what it printed.
-const exercise = (lesson, b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”. The code exercise: “${b.prompt}”`;
-const source = (whose, code) => `Here is ${whose}:\n\`\`\`python\n${code.trim()}\n\`\`\`\n`;
-const printed = (text) => `It printed:\n\`\`\`\n${text}\n\`\`\`\n`;
+const exercise = (lesson, b) => `I’m on step ${lesson.blocks.indexOf(b) + 1} of ${lesson.blocks.length}, “${b.title}”, in the lesson “${lesson.topic}”. The code exercise is “${b.prompt}”`;
+const source = (whose, code) => `Here is ${whose}.\n\`\`\`python\n${code.trim()}\n\`\`\`\n`;
+const printed = (text) => `It printed this.\n\`\`\`\n${text}\n\`\`\`\n`;
 
 test('a change-it exercise solved, then its code changed: Ask says it was right and changed since, with the code as it is now and what that printed; the right code put back is right again', { timeout: 120000 }, async () => {
   const lesson = example();
@@ -695,7 +695,7 @@ test('code the lesson wrote with Windows line ends, not touched by the student: 
     await now(tab).locator('.band').waitFor({ timeout: 90000 });
     assert.match(await now(tab).locator('.band').textContent(), /^Correct/);
     const got = await asked(tab);
-    assert.equal(got.message, `${exercise(lesson, b)} ${source('the code', code)}I predicted what it printed:\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
+    assert.equal(got.message, `${exercise(lesson, b)} ${source('the code', code)}I predicted what it printed.\n\`\`\`\n4 pear\n\`\`\`\nWhy does it print that?`);
   } finally {
     await tab.close();
   }
@@ -763,7 +763,7 @@ test('the card about an error asks about the line that stopped, also once the st
       await card.getByRole('button', { name: 'Ask about this line' }).click();
       return (await sentFrom(tab)).slice(exercise(lesson, b).indexOf(' The code exercise'));
     };
-    const stopped = ' My code stopped with an error on line 2, `print(nums[5])`: IndexError: list index out of range. Can you help me see why? A hint first, please.';
+    const stopped = ' My code stopped with an error on line 2, `print(nums[5])`. Python says `IndexError: list index out of range`. Can you help me see why? A hint first, please.';
     assert.equal(await about(), stopped);
     await code.fill('nums = [1, 2]\nprint(nums[1])');
     assert.equal(await about(), stopped, 'the line as it was when it stopped');

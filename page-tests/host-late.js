@@ -83,7 +83,7 @@ for (const [name, leave] of Object.entries(LEAVES)) {
     await until(() => live(frame), (n) => n === 0, 'the camera to stop');
     if (name === 'the next step') {
       await frame.locator('body').press('Alt+ArrowLeft');
-      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording: \d/.test(t), 'what was filmed until then');
+      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording is \d/.test(t), 'what was filmed until then');
     }
   });
 }
@@ -139,7 +139,7 @@ test('another clip loaded while two are compared ends that, says why, and the co
     assert.equal(await compare.getAttribute('aria-disabled'), null);
   }
   await compare.click();
-  await until(report, (t) => /^Match: \d+%/.test(t), 'the comparison', 30000);
+  await until(report, (t) => /^\d+% match/.test(t), 'the comparison', 30000);
 });
 
 // ---- Python ----------------------------------------------------------------------------------------------------------

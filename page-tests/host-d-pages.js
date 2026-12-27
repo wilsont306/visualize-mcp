@@ -541,7 +541,7 @@ for (const place of Object.keys(PLACES)) {
         assert.ok(tops.every(([, top], i) => top !== null && (!i || top > tops[i - 1][1])), `explaining it comes first: ${JSON.stringify(tops)}`);
         assert.equal(await now(frame).locator('details .explain-back').count(), 0, 'and is not folded away');
         assert.ok(numbers.length > 5 && numbers.every(([, size]) => size < heading), `no number is as large as the ${heading}px heading: ${JSON.stringify(numbers)}`);
-        assert.equal(await now(frame).locator('#explain-goal').textContent(), 'Your goal: Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles. How would you teach it to a friend?');
+        assert.equal(await now(frame).locator('#explain-goal').textContent(), 'Your goal. Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles. How would you teach it to a friend?');
         assert.deepEqual(await recapOf(frame), {
           tally: '1 correct 1 not quite 1 skipped 8/10 worked, target 8',
           lists: { 'Go over these': ['6. Fingers, order and parts | Questions 2 and 3 | Not quite'] },
@@ -573,10 +573,10 @@ test('Send to Claude posts the goal and the answer once, by its button or by Ctr
     assert.ok(await box.evaluate((e) => e === document.activeElement), 'and the keyboard is in the box');
     assert.deepEqual([seen.messages, await points()], [[], false]);
 
-    const posts = (text) => `My goal in this lesson on ${topic}: ${goal}\n\nHere is my answer, in my own words:\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
+    const posts = (text) => `My goal in this lesson on ${topic} was “${goal}”\n\nHere is my answer, in my own words.\n\n${text}\n\nPlease check it against the sources. Say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
     await box.fill('Each pivot is the largest item left.');
     await send.click();
-    await until(() => line.textContent(), (t) => t === 'Check the chat: send it there if Claude asks.', 'what became of it, in the line’s place');
+    await until(() => line.textContent(), (t) => t === 'Check the chat. Send it there if Claude asks.', 'what became of it, in the line’s place');
     assert.deepEqual([seen.messages, await points()], [[posts('Each pivot is the largest item left.')], true]);
     assert.deepEqual(await send.boundingBox(), button, 'and nothing moved');
 
@@ -638,7 +638,7 @@ test('the foot of the recap has one main button, for what is most worth doing ne
     await card.getByRole('button', { name: 'Practise more', exact: true }).click();
     assert.equal(await at(frame), 'step-recap');
     await until(() => seen.messages, (sent) => sent.length === 1, 'the request for more practice');
-    assert.equal(seen.messages[0], `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: step 2, “${quiz.title}”, where I answered “${wrong}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; in the review: 1 of 1 right.`);
+    assert.equal(seen.messages[0], `Please give me more practice on ${topic} (use the practice tool). Aim at what I missed the first time. That was step 2, “${quiz.title}”, where I answered “${wrong}”. Here are my results. 0 of 1 question right first time. 2 of 2 practice problems right first time. 1 of 1 right in the review.`);
   });
 });
 
@@ -751,7 +751,7 @@ test('what became of a message comes into view as it is sent, with the way back 
         assert.equal(await frame.locator('#tutor-note').textContent(), 'Sending to the chat…');
         await inSight('#tutor-note', 'as it is sent');
         answer();
-        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.'), 'what became of it');
+        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat. Send it there if Claude asks.'), 'what became of it');
         await inSight('#tutor-note', 'once it is answered');
         assert.equal(await frame.locator('#tutor-back').isVisible(), full);
         if (full) await inSight('#tutor-back', 'once it is answered');
@@ -784,7 +784,7 @@ test('on a phone the recap says what became of an explanation in the room of the
       const before = await room();
       await now(frame).locator('textarea').fill('Each split takes off one number.');
       await now(frame).getByRole('button', { name: 'Send to Claude' }).click();
-      await until(() => said.textContent(), (t) => t === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.'), 'what became of it');
+      await until(() => said.textContent(), (t) => t === (full ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat. Send it there if Claude asks.'), 'what became of it');
       const back = now(frame).locator('.inline-acts').getByRole('button', { name: 'Back to the chat' });
       assert.equal(await back.isVisible(), full);
       if (!full) return assert.equal(await room(), before, 'nothing under the line moves');
@@ -896,7 +896,7 @@ for (const place of ['chat', 'phone']) {
         assert.match(await frame.locator('#msg-detail').innerText(), /^blocks\[0\]\.type: /);
         await looks(host, 'Can’t be shown, with its details');
         await frame.locator('#retry').click();
-        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === 'Check the chat: send it there if Claude asks.', 'what became of the request');
+        await until(() => frame.locator('#tutor-note').textContent(), (text) => text === 'Check the chat. Send it there if Claude asks.', 'what became of the request');
         assert.equal(seen.messages.length, 1);
         assert.match(seen.messages[0], /^Can you make the lesson again\? The page couldn’t show it\.\n\n\S/);
 
@@ -1129,13 +1129,13 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await press(frame); // Check
         await goTo(frame, 'recap');
         assert.equal(await card.locator('#explain-goal').textContent(), 'How would you solve a problem like these?');
-        assert.deepEqual(await recapOf(frame), { tally: '1 correct 1 not quite', lists: { 'Go over these': ['1. Practice | Problem 2: you said “500”. | Not quite'] }, main: 'Review the 1' });
+        assert.deepEqual(await recapOf(frame), { tally: '1 correct 1 not quite', lists: { 'Go over these': ['1. Practice | Problem 2. You said “500”. | Not quite'] }, main: 'Review the 1' });
         await inWords('the recap');
         await take(`d-pages-practice-${place}`, 1, 'Its recap', host);
         await card.locator('#explain-text').fill('I count one split at a time.');
         await card.getByRole('button', { name: 'Send to Claude' }).click();
         await until(() => seen.messages, (sent) => sent.length === 1, 'the message');
-        assert.match(seen.messages[0], /^Here is how I solve problems on Quicksort, in my own words:\n\nI count one split at a time\.\n\n/);
+        assert.match(seen.messages[0], /^Here is how I solve problems on Quicksort, in my own words\.\n\nI count one split at a time\.\n\n/);
 
         await bridge.sendToolResult({ content: [{ type: 'text', text: 'Two problems.' }] });
         const none = await until(() => wait(frame), ({ heading }) => heading === 'No practice set to show', 'the page to say there are none');

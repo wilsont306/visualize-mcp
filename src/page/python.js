@@ -20,7 +20,7 @@ async function pyReady(state, base) {
     state.py = await loadPyodide({ indexURL: base });
     state.py.setStdin({
       stdin: () => {
-        throw new Error('input() does not work here: put the values in the code instead.');
+        throw new Error('input() does not work here. Put the values in the code instead.');
       },
     });
   }
@@ -182,11 +182,11 @@ export function createRunner({ timeout = 5000, loadTimeout = 90000, base = PYTHO
     try {
       return await ask({ code }, timeout);
     } catch (err) {
-      if (err.timedOut) return { out: '', error: `Stopped after ${timeout / 1000} seconds: the code may loop forever. Python restarts on the next run.`, timedOut: true };
+      if (err.timedOut) return { out: '', error: `Stopped after ${timeout / 1000} seconds. The code may loop forever. Python restarts on the next run.`, timedOut: true };
       // Python broke while the code ran, through no fault of the code: nothing to mark. This worker is not kept (a
       // Python that failed once fails every call after), so the next run starts a new one.
       stop(err);
-      throw Object.assign(new Error(`Python stopped: ${String(err.message).replace(/\.$/, '')}. Run it again to start Python afresh.`), { crashed: true });
+      throw Object.assign(new Error(`Python stopped. It said “${String(err.message).replace(/\.$/, '')}”. Run it again to start Python afresh.`), { crashed: true });
     }
   }
   // One run at a time, each from the end of the one before: Python has one place to print to, so two at once would mix

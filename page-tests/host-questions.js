@@ -71,7 +71,7 @@ test('a question shows its drawing: a name that gives it away is a question mark
   assert.deepEqual(await names(card), { beam: 'beam', pivot: '?', load: '?', push: '?' });
   assert.deepEqual(await card.locator('.look .shape.lit').evaluateAll((all) => all.map((g) => g.dataset.shape)), ['pivot']);
   const said = () => card.locator('.look svg').getAttribute('aria-label');
-  assert.equal(await said(), 'Diagram. Labelled parts: beam. Marked with a question mark: 3 parts');
+  assert.equal(await said(), 'Diagram. The labelled part is beam. 3 parts are marked with a question mark');
   const before = await places();
   if (SHOTS) await shoot(tab, frame, 'question-picture');
   await card.locator('.opt').nth(0).click();
@@ -81,7 +81,7 @@ test('a question shows its drawing: a name that gives it away is a question mark
   await card.locator('.opt').nth(1).click();
   await press(frame);
   assert.deepEqual(await names(card), { beam: 'beam', pivot: 'fulcrum', load: 'load', push: 'push' });
-  assert.equal(await said(), 'Diagram. Labelled parts: beam, fulcrum, load, push');
+  assert.equal(await said(), 'Diagram. The labelled parts are beam, fulcrum, load, push');
   await steady(frame); // the chat has given it the height it asked for
   assert.deepEqual(await places(), before);
   // What it reveals in the same drawing is lit there, not drawn a second time.
@@ -209,11 +209,11 @@ test('a photo stands with its question and with its new case, with its credit; o
   const shot = card.locator('.look img');
   await until(() => shot.evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
   assert.ok((await shot.boundingBox()).height <= 200);
-  assert.match(await card.locator('.look').innerText(), /^Photo: A\. Photographer, CC0, Wikimedia Commons$/);
+  assert.match(await card.locator('.look').innerText(), /^Photo by A\. Photographer, CC0, Wikimedia Commons$/);
   if (SHOTS) await shoot(tab, frame, 'question-photo');
   await beside(card, 'Skip').click();
   for (const why of ['it did not load', 'the server found none']) {
-    await until(() => card.locator('.look').innerText(), (t) => t === 'The photo didn’t come. It shows: Two children on a long board', why);
+    await until(() => card.locator('.look').innerText(), (t) => t === 'The photo didn’t come. This is what it shows. Two children on a long board', why);
     await beside(card, 'Skip').click();
   }
   await goTo(frame, 'sums');
@@ -255,7 +255,7 @@ test('an order: what is right stays and the rest moves past it; help fills in on
   await to(first);
   await press(frame);
   assert.deepEqual((await items(card)).map((i) => i.mark), ['right', 'wrong', 'right', 'wrong', 'wrong']);
-  assert.deepEqual(await comments(card), ['Not quite 2 of 5 in the right place: they stay there. This question comes back at the end.']);
+  assert.deepEqual(await comments(card), ['Not quite 2 of 5 in the right place. They stay there. This question comes back at the end.']);
   await press(frame); // Try again
   assert.deepEqual(await items(card), first.map((text, k) => ({ text, mark: k === 0 || k === 2 ? 'right' : '', moves: k === 0 || k === 2 ? 0 : k === 3 ? 2 : 1 })));
   // Place 4 up goes past place 3, which stays.
@@ -263,11 +263,11 @@ test('an order: what is right stays and the rest moves past it; help fills in on
   assert.deepEqual((await items(card)).map((i) => i.text), [right[0], right[4], right[2], right[3], right[1]]);
   await press(frame);
   assert.equal(await label(frame), 'Try again', 'a second miss is not the end');
-  assert.deepEqual(await comments(card), ['Not quite 3 of 5 in the right place: they stay there.']);
+  assert.deepEqual(await comments(card), ['Not quite 3 of 5 in the right place. They stay there.']);
   // With two left, one filled in would be the answer: there is no hint to ask for.
   assert.equal(await beside(card, 'Need a hint?').count(), 0);
   await beside(card, 'Show answer').click();
-  assert.match((await comments(card)).at(-1), /^The answer Find a small stone → .* Why: The stone has to lie/);
+  assert.match((await comments(card)).at(-1), /^The answer Find a small stone → .* Why\? The stone has to lie/);
 });
 
 test('an order: the hint puts the first missed place right, and the next try starts with it', async () => {
@@ -302,13 +302,13 @@ test('a drawing’s parts: the hint names the first one missed, the right ones s
   await picks.nth(3).selectOption('push');
   await press(frame);
   assert.equal(await label(frame), 'Try again');
-  assert.match((await comments(card))[0], /^Not quite 2 of 3 right: the wrong one is marked\./, 'the one filled in is not the student’s');
+  assert.match((await comments(card))[0], /^Not quite 2 of 3 right\. The wrong one is marked\./, 'the one filled in is not the student’s');
   await press(frame);
   assert.deepEqual(await rows(), ['right beam true', 'given fulcrum true', '  false', 'right push true']);
   assert.deepEqual(await picks.nth(2).locator('option').allTextContents(), ['Choose…', 'load'], 'a name in place is in no other list');
   await picks.nth(2).selectOption('load');
   await press(frame);
-  assert.match((await comments(card))[0], /^Correct Why: The load and the push are at the ends/);
+  assert.match((await comments(card))[0], /^Correct Why\? The load and the push are at the ends/);
 });
 
 test('a drawing’s parts: with two names left there is no hint, as one of them would tell the other', async () => {
@@ -467,7 +467,7 @@ test('practice: a count with its noun is the count, a picked answer says why, an
   const back = card.locator('.earlier');
   assert.equal(await back.locator('summary').innerText(), 'Look back at problem 1');
   await back.locator('summary').click();
-  assert.match(await back.innerText(), /The load is 1 m from the fulcrum[\s\S]*Answer: 3/);
+  assert.match(await back.innerText(), /The load is 1 m from the fulcrum[\s\S]*The answer is 3\./);
   await until(() => back.locator('.doodle .label').count(), (n) => n === 4, 'its drawing, where its numbers may stand');
   if (SHOTS) await shoot(tab, frame, 'practice-look-back-open');
   await card.locator('.answer').fill('4 loads');

@@ -11,7 +11,7 @@ import { photoRefs } from '../src/media/commons.js';
 useHost();
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 // Claude's look, as page-tests/host-ask.js passes it: its colour variables, each light-dark(light, dark).
 const TOKENS = {
   '--color-background-primary': ['#FFFFFF', '#30302E'],
@@ -111,7 +111,7 @@ test('hidden text in the topic, the goal and a block’s own question reaches no
       assert.equal(unseen(m), 0, `nothing unseen at all: ${JSON.stringify(m)}`);
     }
     assert.match(asked, /^I’m on step 1 of \d+, “[^”]+”, in the lesson “Quicksort”\. Why is the pivot last\?$/);
-    assert.match(intro, /^I’m starting the lesson “Quicksort”\. Its goal: “[^”]+” /);
+    assert.match(intro, /^I’m starting the lesson “Quicksort”\. Its goal is “[^”]+” /);
     assert.ok(seen.context.length > 0, 'the model context was told');
     for (const c of seen.context) assert.equal(untag(c), '', 'nor in the model context');
     assert.deepEqual(seen.errors, []);

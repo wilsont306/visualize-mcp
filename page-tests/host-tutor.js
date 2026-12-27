@@ -12,7 +12,7 @@ import { useHost, results, load, openHost, msg, until, now, press, opened, shoot
 useHost();
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 const COPY = 'If it didn’t reach the chat, you can copy it from here.';
 
 // A request the student can send as it is: it asks something, it doesn't stop on a colon for them to finish, and it

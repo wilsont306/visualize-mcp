@@ -91,12 +91,12 @@ test('options that are programs keep their lines, and a question with none looks
   await tab.close();
 });
 
-test('under "Notes on the wrong answers" an option that ends in a colon gets no second one', async () => {
+test('under "Notes on the wrong answers" an option stands as it was written, over its note', async () => {
   const options = ['`while n > 3:`', '`while n > 3`', '`n > 3`'];
   const { tab, frame, card } = await open('check', { blocks: [{ type: 'quiz', id: 'check', title: 'A loop', questions: [{ kind: 'choice', q: 'Which line starts a loop?', options, answer: 1, why: ['A tip.', null, 'It only asks.'], because: 'It says while.' }], sources: [1] }] });
   await pick(frame, card, 1);
   await card.getByText('Notes on the wrong answers').click();
-  assert.deepEqual(await card.locator('.band details li').allTextContents(), ['while n > 3: A tip.', 'n > 3: It only asks.']);
+  assert.deepEqual(await card.locator('.band details li').allInnerTexts(), ['while n > 3:\nA tip.', 'n > 3\nIt only asks.']);
   await tab.close();
 });
 
@@ -394,7 +394,7 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await press(frame);
   await until(() => band.textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
   const said = await band.locator('p').allTextContents();
-  assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why: Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3: Does anybody stand in front?', 'Line 4: It calls itself.']);
+  assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why? Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3. Does anybody stand in front?', 'Line 4. It calls itself.']);
   assert.doesNotMatch(await band.textContent(), /wait for/, 'the hint has gone');
   assert.ok(!(await band.locator('mark').allTextContents()).some((t) => /^\s*,\s*$/.test(t)), 'the commas are no mistake');
   // In the review: the guess and what was printed, line by line as after the guess, the program with its numbers, the reason
@@ -408,13 +408,13 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await back.locator('textarea.reason').fill('The last copy ends first.');
   await press(frame);
   await steady(frame);
-  assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.textContent)), [
+  assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.innerText)), [
     'Each copy says asked before it calls the next. The last to start is the first to end.',
-    'Line 3, if n > 0: Does anybody stand in front?',
-    'Line 4, person(n - 1): It calls itself.',
+    'Line 3 if n > 0:\nDoes anybody stand in front?',
+    'Line 4 person(n - 1)\nIt calls itself.',
     'Did you have it?',
   ]);
-  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
+  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0:', 'person(n - 1)'], 'the line stands whole, with its note on the next, so a note that starts with code is apart from it');
   await shoot(tab, frame, 'review-why-printed');
   await back.getByRole('button', { name: 'Not yet' }).click();
   await press(frame);

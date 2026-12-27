@@ -13,10 +13,10 @@ useHost(['quicksort', 'balisong-y2k', 'photosynthesis-notes']);
 
 test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 25000 }, async () => {
   const cases = [
-    [{}, 'Photo: Mat Fascione, CC BY-SA 2.0, Wikimedia Commons'],
-    [{ author: null, license: null, unchecked: true }, 'Photo: author and licence on Wikimedia Commons'],
-    [{ author: null }, 'Photo: CC BY-SA 2.0, author on Wikimedia Commons'],
-    [{ license: null }, 'Photo: Mat Fascione, licence on Wikimedia Commons'],
+    [{}, 'Photo by Mat Fascione, CC BY-SA 2.0, Wikimedia Commons'],
+    [{ author: null, license: null, unchecked: true }, 'Photo, author and licence on Wikimedia Commons'],
+    [{ author: null }, 'Photo, CC BY-SA 2.0, author on Wikimedia Commons'],
+    [{ license: null }, 'Photo by Mat Fascione, licence on Wikimedia Commons'],
   ];
   for (const [changes, says] of cases) {
     const host = await openHost({ openLinks: {} });
@@ -78,7 +78,7 @@ test('with no chat, a question under Ask opens in Claude in a new tab, typed in,
     const step = lesson.blocks[0];
     for (const part of [words, `“${lesson.topic}”`, `“${step.title}”`, lesson.goal, step.text.slice(0, 60)]) assert.ok(text.includes(part), `${part} in ${text}`);
     await until(() => ctx.pages().length, (n) => n === 2, 'a tab of its own; the lesson stays');
-    assert.equal(await note(page), 'It’s in Claude, in the new tab: send it there. No new tab? Copy it.');
+    assert.equal(await note(page), 'It’s in Claude, in the new tab. Send it there. No new tab? Copy it.');
     assert.equal(await page.locator('#copy-text').isVisible(), false);
     assert.equal(await page.locator('#copy-btn').isVisible(), true);
   } finally {
@@ -192,9 +192,9 @@ test('with no chat, the message of the recap names the web pages the lesson cite
       await now(page).getByRole('button', { name: 'Open in Claude' }).click();
       await until(() => opens.length, (n) => n > before, 'Claude to open');
       assert.ok(opens.at(-1).href.length <= 6000, 'an address a browser takes');
-      return (await typed()).split('The lesson’s sources:\n')[1].split('\n');
+      return (await typed()).split('These are the lesson’s sources.\n')[1].split('\n');
     };
-    const line = (s) => (s.url ? `- ${s.title} (${s.url})` : `- ${s.title} (my notes, ${s.part}): ${s.note}`);
+    const line = (s) => (s.url ? `- ${s.title} (${s.url})` : `- ${s.title} (my notes, ${s.part}). ${s.note}`);
     assert.deepEqual(await send('Where the curves cross.'), [...pages.slice(0, 7), ...parts, pages[7]].map(line));
     // A long explanation leaves room for fewer: whole ones, in the same order.
     const some = await send('Where the two curves cross, buyers want what sellers bring. '.repeat(45));
@@ -208,7 +208,7 @@ test('with no chat, the message of the recap names the web pages the lesson cite
 });
 
 test('with no chat, the line about a question goes with it as the next question or part comes; the recap’s line keeps its Copy while it speaks of it', { timeout: 60000 }, async () => {
-  const SENT = 'It’s in Claude, in the new tab: send it there.';
+  const SENT = 'It’s in Claude, in the new tab. Send it there.';
   const goTo = (page, id) => page.locator(`#map-list [data-step="${id}"], #chips [data-step="${id}"]`).first().click();
   const ask = async (page) => {
     await page.locator('#ask-btn').click();
@@ -346,7 +346,7 @@ test('with no chat, Ask on a question about a drawing’s parts gives Claude the
     await now(page).locator('.ask-list .btn-row').first().click();
     const text = await typed();
     const names = q.targets.map((t) => drawing.labels.find((l) => l.on === t).text).sort();
-    assert.ok(text.includes(`It shows a drawing, “${drawing.title}”, with ${names.length} numbered parts to name. The names to choose from: ${names.map((n) => `“${n}”`).join(', ')}.`), text);
+    assert.ok(text.includes(`It shows a drawing, “${drawing.title}”, with ${names.length} numbered parts to name. The names to choose from are ${names.map((n) => `“${n}”`).join(', ')}.`), text);
   } finally {
     await ctx.close();
   }
@@ -378,13 +378,13 @@ test('with no chat, what goes with a question names its options and never its an
   const text = background(lesson, 'Can you give me a hint?', { block: lesson.blocks.find((b) => b.type === 'quiz'), seen: offered(quiz) });
   for (const o of quiz.options) assert.ok(text.includes(o));
   assert.ok(!text.includes(quiz.because) && !quiz.why.filter(Boolean).some((w) => text.includes(w)));
-  assert.equal(offered({ kind: 'order', items: ['b first', 'a then', 'c last'] }), 'I can put these in order: “a then”, “b first”, “c last”.');
+  assert.equal(offered({ kind: 'order', items: ['b first', 'a then', 'c last'] }), 'I have to put in order “a then”, “b first”, “c last”.');
   assert.equal(offered({ kind: 'number', answer: 4 }), null);
   // What a question shows goes along, without a name the page still hides.
   const eye = { title: 'An eye', labels: [{ on: 'a', text: 'lens' }, { on: 'b', text: 'retina' }] };
-  assert.equal(offered({ kind: 'text', highlight: ['b'], hide: ['b'] }, eye), 'It shows a drawing, “An eye”, with these parts: “lens”, one marked “?”. Lit up: one marked “?”.');
-  assert.equal(offered({ kind: 'scene', options: ['It turns', 'It stays'], picture: { caption: 'A lock, cut open' } }), 'It shows a picture in 3D: “A lock, cut open”. I can choose from: “It turns”, “It stays”.');
-  assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo: “White cubes”. I can choose from: “Ice”, “Salt”.');
+  assert.equal(offered({ kind: 'text', highlight: ['b'], hide: ['b'] }, eye), 'It shows a drawing, “An eye”, with the parts “lens”, one marked “?”. Lit up is one marked “?”.');
+  assert.equal(offered({ kind: 'scene', options: ['It turns', 'It stays'], picture: { caption: 'A lock, cut open' } }), 'It shows a picture in 3D, “A lock, cut open”. I can choose from “It turns”, “It stays”.');
+  assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo, “White cubes”. I can choose from “Ice”, “Salt”.');
 });
 
 // ---- A lesson on show, as on the website ---------------------------------------------------------------------------
@@ -445,7 +445,7 @@ test('on show, a reason for an answer one was not sure of stands beside the less
     await checkAs(page, 'Not sure');
     await now(page).locator('textarea.explain').fill('It is in my notes.');
     await primary(page).click();
-    await now(page).getByText('Why it is right:').waitFor();
+    await now(page).getByText('Why is it right?').waitFor();
     assert.equal(await now(page).locator('.acts button:visible').count(), 1, 'the way on is all there is');
   } finally {
     await ctx.close();
@@ -480,7 +480,7 @@ test('on show, a line’s note leads the keyboard back, also when no line has a 
     await page.locator('#chips [data-step="change"]').click();
     const gutter = now(page).locator('.code-gutter').first(), line = gutter.getByRole('button'), close = now(page).getByRole('button', { name: 'Close', exact: true });
     const on = () => page.evaluate(() => document.activeElement.closest('.code-gutter, .step')?.className ?? 'nowhere');
-    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [1, 'group', 'Lines: pick one to read about it']);
+    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [1, 'group', 'Pick a line to read about it']);
     await line.click();
     await now(page).getByText('sort changes the list itself.').waitFor();
     await close.click();
@@ -665,7 +665,7 @@ test('an answer that ends in dots or “a.m.” keeps them in the list of why ea
     await now(frame).getByRole('button', { name: 'Try again' }).click();
     await pick('None is left.');
     await now(frame).getByText('Notes on the wrong answers').click();
-    assert.deepEqual(await now(frame).locator('.band details li').allTextContents(), ['It goes 2, 4, 6...: It stops.', 'At 10 a.m.: No clock here.', 'None is left: One is.']);
+    assert.deepEqual(await now(frame).locator('.band details li').allInnerTexts(), ['It goes 2, 4, 6...\nIt stops.', 'At 10 a.m.\nNo clock here.', 'None is left.\nOne is.']);
     // It comes back in the review, with what was said.
     await press(frame);
     await until(() => now(frame).textContent(), (t) => t.includes('You said “None is left.” Try it again.'), 'the review');
