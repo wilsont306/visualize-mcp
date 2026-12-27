@@ -8,12 +8,16 @@
     {"id": "cone", "name": "Cone", "about": "Halfway down it is half as wide, so a slice there is only a quarter as large.", "shape": "path", "points": [[-9, 10], [-5, 0], [-1, 10]], "round": "standing", "tone": "straw"},
     {"id": "in", "empty": true, "in": "cone", "shape": "path", "points": [[-8.6, 10], [-5, 1], [-1.4, 10]]},
     {"id": "water", "name": "Water", "about": "It fills the cone to the rim. Nearly half of it is in the top fifth.", "in": "in", "shape": "fill", "level": 1, "tone": "blue"},
+    {"id": "water2", "in": "in", "shape": "fill", "level": 1, "hide": true, "tone": "blue"},
+    {"id": "water3", "in": "in", "shape": "fill", "level": 1, "hide": true, "tone": "blue"},
     {"id": "can", "name": "Can", "about": "As wide below as above, so every slice of it is the same.", "shape": "box", "at": [6, 5], "size": [8, 10], "round": "standing", "tone": "grey"},
     {"id": "room", "empty": true, "in": "can", "shape": "box", "at": [6, 5.5], "size": [7.2, 9]},
+    {"id": "poured2", "in": "room", "shape": "fill", "level": 0.333, "hide": true, "tone": "blue"},
+    {"id": "poured3", "in": "room", "shape": "fill", "level": 0.667, "hide": true, "tone": "blue"},
     {"id": "poured", "small": "Water in the can", "about": "What you have poured from the cone so far.", "in": "room", "shape": "fill", "level": 0, "tone": "blue"}
   ],
   "stages": [
-    {"do": "Pour once", "then": "A third of the can is full", "say": "The cone has been filled again.", "change": {"poured": {"level": 0.333}}},
-    {"do": "Pour twice more", "then": "The can is full", "change": {"poured": {"level": 1}}}
+    {"do": "Pour once", "then": "A third of the can is full", "say": "Fill the cone again.", "change": {"water": {"level": 0}, "poured": {"level": 0.333}}},
+    {"do": "Pour twice more", "then": "The can is full", "first": ["water2", "poured2"], "show": ["water2", "water3", "poured2", "poured3"], "lit": ["poured", "poured2", "poured3"], "change": {"water2": {"level": 0}, "water3": {"level": 0}, "poured2": {"level": 0.667}, "poured3": {"level": 1}, "poured": {"level": 1}}}
   ]
 }
