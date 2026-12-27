@@ -65,6 +65,10 @@
      {"text": "Flick off the corner of the nose, up and out.", "rig": "move", "t": 0.9, "mistake": "Flicking down. It pushes the board away from you.", "why": "Up and out spins the board and keeps it under you."},
      {"text": "Catch it back foot first and land on the bolts.", "rig": "move", "t": 2.5, "tip": "Wait until you see the grip tape."}
     ], "tries": {"count": 10, "target": 3, "what": "the board spins once and both feet land on it."}, "sources": [1, 2, 3]},
+   {"type": "footage", "id": "try", "title": "Your kickflip beside a pro's", "track": "body", "references": ["pro-demo"], "checkpoints": [
+     {"name": "Knees", "what": "bent before the pop, and bent again as you land."},
+     {"name": "Front foot", "what": "leaves off the corner of the nose, up and out."}
+    ]},
    {"type": "quiz", "id": "check", "title": "Which way do you flick?", "questions": [
      {"kind": "choice", "q": "Your board keeps shooting away from you. Which way should your front foot flick?", "options": ["Down, hard", "Up and out", "Straight forward"], "answer": 1, "why": ["Flicking down pushes the board away from you.", null, "Forward skips the corner of the nose, so the board barely spins."], "because": "Off the corner of the nose, up and out, the foot spins the board and gets out of its way."}
     ], "sources": [1]}

@@ -1,12 +1,13 @@
 // Teaches each lesson through the real server, then films the real lesson page as numbered frames for the reels.
 //   node capture.mjs                    everything
-//   node capture.mjs heart algorithm    only these: algorithm, kickflip, notes, exam, or a picture in PICTURES
+//   node capture.mjs heart algorithm    only these: algorithm, kickflip, tries, counted, notes, exam, or a picture in PICTURES
 // The page's own clock is held and moved on by 1/30 s a frame, so a 3D picture is filmed smoothly on a slow machine too.
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 
@@ -68,17 +69,60 @@ async function kickflip() {
     await p.waitForTimeout(40);
     await crop(p, '.rig-scrub', `rig-${pad(i)}`);
   }
-  await go(p, 'how'); await p.waitForTimeout(700);
-  await p.setViewportSize({ width: 460, height: 1400 }); await p.waitForTimeout(400);
-  for (let i = 0; i < 2; i++) { await primary(p).click(); await p.waitForTimeout(1500); } // to step 3, the flick
-  await p.mouse.move(0, 0);
-  await p.locator('.step[data-state="now"]').screenshot({ path: `${OUT}steps.png` });
   await go(p, 'check'); await p.waitForTimeout(700);
   await crop(p, 'label.opt >> nth=-1', 'quiz-0');
   await now(p).getByText('Down, hard').click(); await p.mouse.move(0, 0); await p.waitForTimeout(400);
   await crop(p, 'label.opt >> nth=-1', 'quiz-1');
   await primary(p).click(); await p.waitForTimeout(700);
   await crop(p, '[data-primary]', 'quiz-2');
+  await p.close();
+}
+// The two clips of a kickflip (clip.html), as someone would film them: one frame a file, then a video whose every frame can be sought.
+const CLIPS = here('./build/clips/');
+async function clips() {
+  const server = await serve(); await mkdir(CLIPS, { recursive: true });
+  await Promise.all(['pro', 'stiff'].map(async (who) => {
+    const p = await browser.newPage({ viewport: { width: 600, height: 800 } }); p.on('pageerror', (e) => console.error(e.message));
+    await p.goto(`${server.base}clip.html?try=${who}`); await p.waitForFunction(() => window.ready); await rm(`${CLIPS}${who}`, { recursive: true, force: true }); await mkdir(`${CLIPS}${who}`);
+    for (let f = 0; f < 75; f++) { await p.evaluate((t) => window.seek(t), f / 30); await p.screenshot({ path: `${CLIPS}${who}/${pad(f)}.jpg`, type: 'jpeg', quality: 95 }); }
+    execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', '30', '-i', `${CLIPS}${who}/%03d.jpg`, '-c:v', 'libvpx', '-g', '1', '-b:v', '6M', '-pix_fmt', 'yuv420p', `${CLIPS}${who}.webm`]); await p.close();
+  }));
+  server.close();
+}
+// The step where one films a try: the try as it is filmed, both clips in the page, and what the page makes of them. The
+// tracker is the page's own (MediaPipe), from build/tracker instead of its CDN; its lines and its figures are not touched.
+const TRACKER = here('./build/tracker/');
+async function tries() {
+  await clips(); const p = await browser.newPage({ viewport: { width: 460, height: 1500 }, deviceScaleFactor: 3 }); p.setDefaultTimeout(15000);
+  const local = (file, type) => async (r) => r.fulfill({ contentType: type, headers: { 'access-control-allow-origin': '*' }, body: await readFile(TRACKER + file) });
+  await p.route(/tasks-vision.*vision_bundle/, local('vision_bundle.mjs', 'text/javascript')); await p.route(/pose_landmarker_lite/, local('pose_landmarker_lite.task', 'application/octet-stream'));
+  await p.route(/tasks-vision.*\/wasm\//, (r) => { const f = new URL(r.request().url()).pathname.split('/').at(-1); return local(`wasm/${f}`, f.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')(r); });
+  await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = (window.camera = Object.assign(document.createElement('canvas'), { width: 600, height: 800 })); c.getContext('2d').fillRect(0, 0, 600, 800); return c.captureStream(30); }; });
+  await p.goto(pathToFileURL(await teach('./kickflip.json')).href); await p.waitForTimeout(1200); await go(p, 'try'); await p.waitForTimeout(700);
+  const film = async (n) => p.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); window.camera.getContext('2d').drawImage(i, 0, 0); document.querySelectorAll('video').forEach((v) => { v.controls = false; }); await new Promise((r) => setTimeout(r, 90)); }, `data:image/jpeg;base64,${(await readFile(`${CLIPS}stiff/${pad(n)}.jpg`)).toString('base64')}`);
+  await crop(p, '.foot', 'try-ask'); await primary(p).click(); await p.waitForTimeout(500);
+  for (let f = 0; f < 48; f += 2) { await film(f); await crop(p, '.foot', `try-film-${pad(f / 2)}`); }
+  await primary(p).click(); await p.waitForTimeout(900);
+  const load = async (name, who) => { const [chooser] = await Promise.all([p.waitForEvent('filechooser'), now(p).getByRole('button', { name }).click()]); await chooser.setFiles(`${CLIPS}${who}.webm`); await p.waitForTimeout(900); };
+  await load('Load my clip', 'stiff'); await now(p).getByText('Compare with a pro clip').click(); await load('Load the pro clip', 'pro');
+  await p.setViewportSize({ width: 460, height: 2600 }); await p.waitForTimeout(500);
+  await now(p).getByRole('button', { name: 'Track and compare' }).click(); await now(p).locator('.similarity').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
+  console.log((await now(p).locator('.report').innerText()).slice(0, 900));
+  await now(p).locator('.report').screenshot({ path: `${OUT}try-report.png` }); await now(p).screenshot({ path: `${OUT}try-all.png` });
+  // Both clips at the same moment, with the tracker's lines over them: only the picture, not the bars beside it.
+  const at = await now(p).evaluate((card) => [...card.querySelectorAll('.clip-stage')].map((s) => { const r = s.getBoundingClientRect(), w = r.height * 0.75; return { x: r.x + (r.width - w) / 2, y: r.y, width: w, height: r.height }; }));
+  for (let f = 0; f < 75; f++) {
+    await now(p).evaluate((card, t) => Promise.all([...card.querySelectorAll('video')].map((v) => new Promise((ok) => { v.controls = false; if (Math.abs(v.currentTime - t) < 1e-4) return ok(); v.addEventListener('seeked', () => requestAnimationFrame(ok), { once: true }); v.currentTime = t; }))), f / 30 + 0.001);
+    for (const [n, who] of [[0, 'you'], [1, 'pro']]) await p.screenshot({ path: `${OUT}try-lines-${who}-${pad(f)}.jpg`, type: 'jpeg', quality: 93, clip: at[n] });
+  }
+  await p.close();
+}
+// "Try it": how many of ten tries worked, against a target.
+async function counted() {
+  const p = await open('./kickflip.json', {}, 3); await go(p, 'how'); await p.waitForTimeout(600); await p.setViewportSize({ width: 460, height: 1400 });
+  for (let i = 0; i < 4; i++) { await primary(p).click(); await p.waitForTimeout(700); }
+  await p.waitForTimeout(3500); await now(p).locator('input:not([type=range]):not([type=radio]):not([type=checkbox])').first().fill('1'); await p.mouse.move(0, 0); await crop(p, '.foot', 'tries-0');
+  await primary(p).click(); await p.waitForTimeout(900); await crop(p, '.foot', 'tries-1');
   await p.close();
 }
 // Opens a step by its id, as a press on its mark at the top does.
@@ -138,8 +182,8 @@ async function picture(id) {
   }
   await p.close();
 }
-const JOBS = { algorithm, kickflip, notes, exam, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])) };
+const JOBS = { algorithm, kickflip, tries, counted, notes, exam, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])) };
 const jobs = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(JOBS);
-const FILES = { algorithm: /^algo-/, kickflip: /^(rig|steps|quiz)/ };
+const FILES = { algorithm: /^algo-/, tries: /^try-/, counted: /^tries-/, kickflip: /^(rig|quiz)/ };
 for (const f of await readdir(OUT)) if (jobs.some((j) => (FILES[j] ?? new RegExp(`^${j}-`)).test(f))) await rm(OUT + f);
 try { await Promise.all(jobs.map((j) => JOBS[j]())); } finally { await browser.close(); await client.close(); }

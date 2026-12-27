@@ -70,6 +70,8 @@ def sfx(n):
         return hit + seq([(.08 + rng.random() ** 1.4 * .8, .14 * rng.random() * tone(1800 + rng.random() * 3500, .12, 40)) for i in range(40)], 1.1)
     if n == "whip": t = t_(.2); return .3 * bp(noise(.2), 900, 7000) * np.sin(np.pi * t / .2) ** 3
     if n == "heart": thump = lambda f: .9 * np.sin(2 * np.pi * (f * t_(.22) + 4 * (1 - np.exp(-t_(.22) * 40)))) * np.exp(-t_(.22) * 18); return seq([(i * .85 + d, thump(f)) for i in range(3) for d, f in ((0, 52), (.2, 62))], 2.4)
+    if n == "roll": t = t_(1.5); return .5 * bp(noise(1.5), 90, 900) * np.minimum(1, np.minimum(t * 8, (1.5 - t) * 5)) + seq([(i * .24, .25 * tone(170, .06, 60)) for i in range(6)], 1.5)  # wheels over the joints in the concrete
+    if n == "scan": t = t_(.8); return .1 * np.sin(2 * np.pi * (700 * t + 500 * t * t)) * (1 + np.sin(2 * np.pi * 30 * t)) * np.sin(np.pi * t / .8)
     if n == "swaps": return seq([(i * .105, .2 * tone(520 * 2 ** (i / 7), .1, 26, (1, .4))) for i in range(8)], 1.2)
     if n == "lock": return .5 * seq([(0, sfx("stamp")), (0, .3 * tone(660, .7, 6, (1, .5, .3))), (.03, .3 * tone(990, .7, 6))], .9)
     raise KeyError(n)
@@ -108,7 +110,7 @@ for name, reel in cfg["reels"].items():
         clips.append((v, a)); cues += [(when(at), n) for n, at in ln.get("sfx", [])]
         if lines and lines[-1]["shot"] != ln["shot"]: cues.append((max(0, start - .08), "whip"))
         if "cut" in ln: cues.append((start + ln["cut"][1] - .08, "whip"))
-        t = v + len(a) / SR + ln.get("after", 0.06)
+        t = max(v + len(a) / SR + ln.get("after", 0.06), start + ln.get("length", 0))
         lines.append({**ln, "fx": [[n, round(when(at), 3), *xy] for n, at, *xy in ln.get("fx", [])], "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
     n = int(np.ceil(t * FPS)); L = int(n / FPS * SR); voice = np.zeros(L); fx = np.zeros(L)
     mouth = {w: np.zeros(n) for w in ("sam", "bot")}

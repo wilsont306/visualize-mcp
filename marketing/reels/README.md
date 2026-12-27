@@ -5,7 +5,7 @@ Eight vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: n
 | Reel | Hook | What it shows |
 |---|---|---|
 | `killed` | The Claude logo smashes the word LEARNING. "Nope. Just the boring part." | Ask, research, lesson, check |
-| `kickflip` | Fifty videos stack into a wall and the board goes through it. "Still can't land one." | The 3D model, scrubbing, the mistake to avoid |
+| `kickflip` | A counter runs from 47 to 50 while Sam falls four ways. "I fell fifty times. One mistake." | Film your try, put it next to a pro's, the tracker's lines on both, then the count of ten tries |
 | `race` | The letters of QUICKSORT sort themselves. "Quicksort has one embarrassing flaw." | Quicksort really running: 120 checks shuffled, 496 already sorted, then why, with seven numbered blocks, and the fix |
 | `book` | A textbook page opens and its heart turns into 3D and beats. "Someone just made textbooks come alive." | The lesson page's own 3D pictures: heart, volcano, engine, geyser; then guess first, and see why |
 | `notes` | Claude reads lecture notes line by line and rings one. "Your notes are wrong." | A lesson on your own notes (`docs/examples/photosynthesis-notes.*`), its sources, then "Test me" and what to change |
@@ -14,6 +14,8 @@ Eight vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: n
 | `delete` | App icons wobble and pop. "Delete your study apps." | The same story as `apps` |
 
 Lessons on screen are the real lesson page, filmed from what the real server returned (`kickflip.json`, `docs/examples` and `src/pictures`), version 0.7.0. The race runs `src/engines/algorithms.js`; both lists run at one speed until the shuffled one finishes, then the rest is slowed down until the score (the counter shows real comparisons throughout). The prompt box, the source list and the wall of text are drawn for the video. The source list names the sources in `kickflip.json`.
+
+**The skateboard reel.** Both clips in it are animated (`clip.html`, with `skater.js` and `spot.js`), then loaded into the real page, which tracks and compares them itself. The lines on the bodies are the page's own; the rings, the scan line, REC and the words STRAIGHT and BENT are drawn for the video. In 0.7.0 all three moments the page reports are knees that are straighter than the pro's. Its figures in degrees are left out, because they come out too big: measured on these clips, where the true angle is known, a knee is about 45 to 75° off, and the same try filmed upright and sideways matches only 40%. `src/page/tracker.js` hands over the tracker's `landmarks`, which are squeezed to the shape of the video; its `worldLandmarks` were about 15° off on the same frames.
 
 ## Change something
 
@@ -35,7 +37,8 @@ Needs ffmpeg, Playwright with Chromium installed globally, and Python with `koko
 
 1. Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` in a folder ([Kokoro release files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)).
 2. Put `rubik-latin-700-normal.woff2`, `rubik-latin-900-normal.woff2` (`@fontsource/rubik`) and `jetbrains-mono-latin-500-normal.woff2` (`@fontsource/jetbrains-mono`) and `kalam-latin-700-normal.woff2` (`@fontsource/kalam`, the handwriting) in `build/fonts/`.
-3. Run, from this folder:
+3. For the skateboard reel, put the page's body tracker in `build/tracker/`: `vision_bundle.mjs` and `wasm/` from `@mediapipe/tasks-vision` (the version in `src/page/tracker.js`), and `pose_landmarker_lite.task` from the address there.
+4. Run, from this folder:
 
 ```bash
 node capture.mjs                  # films the lesson page (or only parts of it: node capture.mjs heart exam)

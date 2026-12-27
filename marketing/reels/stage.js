@@ -5,6 +5,8 @@ import { mat, mesh as solidMesh, box, ball, pill, group, student } from './cast.
 import { logo, word, lens, drawFx, hits, logoSvg } from './effects.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { trace } from '/src/engines/algorithms.js';
+import { skater, skateboard, kickflip, KNEES, RIDE, POP, LAND } from './skater.js';
+import { spot, SKY } from './spot.js';
 
 const $ = (s) => document.querySelector(s);
 await Promise.all(['900 40px R', '700 40px R', '500 40px M'].map((f) => document.fonts.load(f)));
@@ -90,7 +92,7 @@ function claudeBot() {
   S.arms = [-1, 1].map((s) => { const a = group(S.body, s * 0.8, 0.72, 0.05), i = group(a); i.rotation.z = s * 0.62; mesh(box(0.23, 0.42, 0.27, 0.05), clay, 0, -0.18, 0, i); return a; });
   return S;
 }
-const sam = student(scene, reel.student), bot = claudeBot(); // `sam` is the student, whoever plays the part
+const sam = reel.world === 'plaza' ? skater(scene, reel.student) : student(scene, reel.student), bot = claudeBot(); // `sam` is the student, whoever plays the part
 
 // ---------- moods, looks and arms, as numbers that can be mixed
 const MOOD = {
@@ -107,12 +109,13 @@ function pose(who, spec) {
 }
 const mixPose = (p, q, k) => Object.fromEntries(Object.keys(q).map((n) => [n, mix(p[n], q[n], k)]));
 
-// ---------- where the camera stands: [x, y, z] it looks at, distance, sideways swing, where the captions sit
+// ---------- where the camera stands: [x, y, z] it looks at, distance, sideways swing, where the captions sit, how far above that point it stands
 const SHOTS = {
   wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.25, 0, 8.0, -0.2, 984], bot2: [0.8, 2.35, 0, 8.8, 0.3, 984],
   botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], split: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
+  sit: [-0.55, 1.5, 0, 8.4, 0.16, 430], legs: [-0.95, 1.62, 0, 8.0, 0.28, 330], legs2: [-0.9, 1.42, 0, 7.2, -0.22, 330, 0.1], low: [-0.9, 2.2, 0, 10.6, 0.22, 380, -1.5], land: [0.0, 2.0, 0, 12.8, -0.1, 400, -0.6],
 };
 
 // ---------- worlds
@@ -201,54 +204,43 @@ function grave() {
   };
 }
 
-function skateboard() {
-  const g = group(scene), wood = mat(0xc79058), grip = mat(0x20292b, { roughness: 0.95 }), coral = mat(0xff6b4a);
-  const deck = (w, x, y, r) => { const d = group(g, x, y); d.rotation.z = r; mesh(box(w, 0.07, 0.56, 0.035), wood, 0, 0, 0, d); mesh(box(w - 0.02, 0.025, 0.55, 0.012), grip, 0, 0.042, 0, d); };
-  deck(1.35, 0, 0, 0); deck(0.42, 0.83, 0.07, 0.36); deck(0.42, -0.83, 0.07, -0.36);
-  for (const x of [-0.48, 0.48]) { mesh(box(0.13, 0.1, 0.44, 0.03), 0xb9c2c9, x, -0.08, 0, g); for (const z of [-0.23, 0.23]) { const w = mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.1, 18), coral, x, -0.13, z, g); w.rotation.x = Math.PI / 2; } }
-  return g;
-}
-function park() {
-  $('#sky').style.background = css('#04060d', '#0d1428', '#2a2742');
-  mesh(new THREE.CircleGeometry(60, 48), 0x2c3140).rotation.x = -Math.PI / 2;
-  for (let i = -5; i < 6; i++) { const l = mesh(new THREE.PlaneGeometry(0.05, 60), 0x1d212d, i * 2.4, 0.004, 0); l.rotation.x = -Math.PI / 2; l.castShadow = false; const m = mesh(new THREE.PlaneGeometry(60, 0.05), 0x1d212d, 0, 0.004, i * 2.4); m.rotation.x = -Math.PI / 2; }
-  const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 3, 3, -Math.PI / 2, 0, false); s.lineTo(3.9, 3); s.lineTo(3.9, 0);
-  const ramp = new THREE.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false, curveSegments: 24 });
-  mesh(ramp, 0x39435c, 1.6, 0, -9.5); const r2 = mesh(ramp, 0x4a3a44, -1.6, 0, -5.5); r2.rotation.y = Math.PI;
-  [[-6, 5, 0x6fa4e6], [-3.6, 8, 0x5784d2], [-0.8, 5.6, 0x8fbdf0], [2, 9.5, 0x5784d2], [5, 6.4, 0x6fa4e6], [7.6, 8.4, 0x8fbdf0]].forEach(([x, h, c]) => { const b = mesh(box(2.3, h, 1.5, 0.12), 0x121829, x, h / 2, -18); b.castShadow = false; for (let r = 1; r < h * 1.6; r++) for (let q = 0; q < 4; q++) if (rand(r * 7 + q + x) > 0.62) mesh(new THREE.PlaneGeometry(0.24, 0.3), new THREE.MeshBasicMaterial({ color: rand(r + q) > 0.3 ? 0xffb878 : 0x8fb4ff }), x - 0.8 + q * 0.53, r * 0.6, -17.2).castShadow = false; });
-  mesh(ball(2.2, 40), new THREE.MeshBasicMaterial({ color: 0xffeccb }), 2.4, 12.5, -24).castShadow = false;
-  const cloud = (x, y, z, s) => { const g = group(scene, x, y, z); [[0, 0, 1], [0.9, -0.15, 0.75], [-0.95, -0.2, 0.7], [0.3, 0.5, 0.7]].forEach(([a, b, r]) => { const m = mesh(ball(r, 18), new THREE.MeshBasicMaterial({ color: 0x1c2440 }), a, b, 0, g); m.castShadow = false; m.scale.z = 0.4; }); g.scale.setScalar(s); g.home = x; return g; };
-  const clouds = [cloud(-3.6, 9.6, -21, 1), cloud(3, 8.2, -20, 0.8), cloud(0.4, 12.6, -22, 1.2)];
-  [[-3.1, -4.4, 1.05], [3.5, -5.6, 1.25]].forEach(([x, z, s]) => { const g = group(scene, x, 0, z); g.scale.setScalar(s); for (let i = 0; i < 7; i++) mesh(new THREE.CylinderGeometry(0.13 - i * 0.008, 0.16 - i * 0.008, 0.62, 10), i % 2 ? 0x3d2f2c : 0x4a3833, Math.sin(i * 0.25) * 0.2, 0.3 + i * 0.58, 0, g); for (let i = 0; i < 9; i++) { const f = group(g, 0.2, 4.25, 0); f.rotation.y = i * 0.7; for (let k = 0; k < 4; k++) { const l = mesh(box(0.62, 0.05, 0.36 - k * 0.07, 0.02), i % 2 ? 0x1f4a3c : 0x2a5c49, 0.35 + k * 0.42, 0.14 - k * k * 0.13, 0, f); l.rotation.z = -0.1 - k * 0.3; } } });
-  for (let i = 0; i < 15; i++) { const x = (i - 7) * 0.62, m = mesh(ball(0.1, 12), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), x, 6.6 + x * x * 0.035, -4.6); m.rotation.x = Math.PI; m.castShadow = false; }
-  // The hook: fifty tutorials as a real wall of videos, until the board goes through it.
-  const cards = Array.from({ length: 50 }, (_, i) => { const g = group(scene, (i % 5 - 2) * 0.98, 7.05 - Math.floor(i / 5) * 0.72, -1.7); g.home = g.position.clone(); mesh(box(0.9, 0.62, 0.09, 0.06), [0x2b3348, 0x39435c, 0xd97757, 0x232a3c, 0x4a556f][(i * 3 + Math.floor(i / 5)) % 5], 0, 0, 0, g); const p = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 3), 0xffffff, 0, 0, 0.07, g); p.rotation.set(Math.PI / 2, Math.PI / 2, 0); return g; });
-  const FAST = 1.35, again = lines[lines.indexOf(act('shoot')) - 1].start; // the stunts run this much faster than they were timed
-  const board = skateboard(), B = act('bonk').start, H = act('shoot').start, T = act('helmet').start, smash = B + 0.32;
-  burst(smash, 60, [0x4a556f, 0x39435c, 0xd97757, 0xffffff], { y: 4.6, z: -1.4, up: 5, wide: 7, size: 0.24, life: 1.2, seed: 21 });
-  burst(T + 1.9 / FAST, 90, FUN, { x: -0.95, y: 0.6, z: -0.9, up: 7, wide: 4, size: 0.16, life: 2, seed: 5 });
-  burst(B + 1.0 / FAST, 10, [0xffcf3f, 0xffffff], { x: -0.95, y: 3.1, up: 3, wide: 2.5, size: 0.16, life: 0.6, seed: 8 });
-  world.tick = (t) => {
-    const RIDE = 0.225; let sy = RIDE, sr = 0, sq = 1, x = -0.95, y = RIDE, rx = 0, rz = 0; board.visible = true;
-    world.shake = 0; clouds.forEach((c, i) => { c.position.x = c.home + t * (0.12 + i * 0.05); });
-    cards.forEach((c, i) => { const a = t - smash, k = back((t + 0.42 - i * 0.017) / 0.16); c.visible = k > 0 && a < 1.2 && t < again; if (a < 0) { c.position.copy(c.home); c.rotation.set(0, 0, 0.03 * Math.sin(t * 9 + i)); c.scale.setScalar(Math.max(0.001, k)); } else fling(c, i, a, { up: 6, wide: 7, near: 9 }); });
-    const b = (t - B) * FAST, h = (t - H) * FAST, j = (t - T) * FAST;
-    if (b > 0.35 && t < again) {
-      sy = mix(RIDE, 0, ease((b - 0.35) / 0.15));
-      if (b < 1.0) { const k = (b - 0.35) / 0.65; y = mix(RIDE, 3.0, k) + Math.sin(k * Math.PI) * 1.3; rz = k * Math.PI * 4; rx = k * 3; x += Math.sin(k * Math.PI) * 0.7; }
-      else { const k = b - 1.0; y = Math.max(0.2, 3.0 + 2.2 * k - 7 * k * k); x -= k * 2.4; rz = k * 7; sq = 1 - 0.2 * Math.exp(-k * 9) * Math.cos(k * 26); world.shake = 0.16 * Math.exp(-k * 9); }
+// "Fifty falls. One mistake.": a try is filmed, put next to a pro's (clip.html, on the real page), and mended.
+function plaza() {
+  $('#sky').style.background = css(...SKY.dusk); const place = spot(scene, 'dusk'), board = skateboard(sam.g), under = skateboard(bot.g), DEG = 180 / Math.PI, at = (a) => act(a).start;
+  hemi.intensity = 1.05; hemi.groundColor.set(0x8a6a80); sun.intensity = 2.3; sun.color.set(0xffcfa6); edge.intensity = 2.6; edge.color.set(0xff9a5c); rim.intensity = 2.6; rim.color.set(0xff8f6a);
+  const phone = group(bot.arms[0], -0.36, -0.5, 0.16); mesh(box(0.24, 0.44, 0.05, 0.03), mat(0x14161d, { roughness: 0.3 }), 0, 0, 0, phone); mesh(box(0.2, 0.38, 0.02, 0.01), glow(0xffd9a0, 0.6), 0, 0, 0.026, phone);
+  const stars = Array.from({ length: 4 }, () => { const m = mesh(new THREE.OctahedronGeometry(0.1), glow(0xffcf3f, 0.7)); m.castShadow = false; return m; }), STEP = at('mistake') / 4, down = new THREE.Vector3();
+  // The good try in slow motion: which moment of the kickflip is shown when.
+  const TIME = [[at('bend'), 0.1], [at('wait') - 0.02, 0.76], [at('wait') + 0.25, 0.92], [at('land') - 0.1, 1.27], [at('land') + 0.06, LAND], [at('land') + 0.4, 1.7], [at('land') + 1.15, 2.4], [1e9, 2.4]], hit = at('land') + 0.06;
+  const moment = (t) => { const i = Math.max(1, TIME.findIndex((k) => t < k[0])), [a, A] = TIME[i - 1], [b, B] = TIME[i]; return mix(A, B, clamp((t - a) / (b - a))); };
+  burst(hit, 120, FUN, { x: -0.6, y: 0.4, z: -0.4, up: 7, wide: 5, size: 0.17, life: 2.1, seed: 5 }); burst(hit, 26, [0xd9b3a0, 0xb08a94], { x: -0.9, y: 0.05, z: 0.3, up: 1.6, wide: 4, size: 0.15, life: 0.7, seed: 6 });
+  for (let i = 0; i < 4; i++) burst(i * STEP + 0.2, 14, [0xd9b3a0, 0xb08a94, 0xffffff], { x: -0.4, y: 0.1, z: 0.8, up: 2.4, wide: 4, size: 0.14, life: 0.5, seed: 90 + i }); burst(at('ow') + 0.2, 18, [0xd9b3a0, 0xffffff], { x: -0.9, y: 0.05, z: 0.6, up: 2.4, wide: 4, size: 0.14, life: 0.6, seed: 97 });
+  // Turns the whole body about its middle, which is then at [x, y, z].
+  const turn = (x, y, z, rx, rz) => { sam.lean.rotation.set(rx, 0, rz); const c = new THREE.Vector3(0, 1.3, 0).applyEuler(sam.lean.rotation); sam.lean.position.set(x - c.x, y - c.y, z - c.z); };
+  const loose = (x, y, z, rx, ry, rz) => { board.position.set(x, y, z); board.rotation.set(rx, ry, rz); };
+  const wild = (a, r, e = 30) => [[r + 14 * Math.sin(a * 21), 20, e], [r - 14 * Math.sin(a * 19), 26, e]];
+  // Four ways to fall; each lands 0.2 s in.
+  const FALL = [
+    (a, k) => { sam.pose({ hip: [0, 1.32, 0], feet: [[-0.34, 0.5, 0.3], [0.34, 0.3, 0.1]], pitch: 10, arms: wild(a, 140) }); turn(mix(0.35, 0.05, k), mix(2.5, 0.5, k), mix(3.0, 1.0, k), 0, mix(2.7, 1.62, k)); loose(mix(-0.8, -1.7, k), mix(3.5, 0.5, k * k), mix(3.4, 0.4, k), a * 13 + 1, 0.5, a * 5 + 0.4); },
+    (a, k) => { sam.pose({ hip: [0, 1.3, 0], feet: [[-0.3, 0.2, -0.1], [0.3, 0.34, -0.2]], pitch: 0, arms: wild(a, 128) }); turn(0, mix(2.0, 0.42, k), mix(0.2, 1.5, k), mix(0.35, 1.5, k), 0.12); loose(mix(0, 0.6, k), 0.3 + 5 * a - 9 * a * a, -a * 3, a * 16, 0, 0.6); },
+    (a, k) => { sam.pose({ hip: [0, mix(1.5, 0.44, k), -0.1], feet: [[-mix(0.42, 1.0, k), 0.2, 0.1], [mix(0.42, 0.98, k), 0.2, 0]], pitch: 16, roll: 10 * Math.sin(a * 18), arms: wild(a, 100) }); loose(0.7 + a * 3.4, 0.19, 0.1, 0, 0, 0); },
+    (a, k) => { const y = mix(1.75, 0.34, k) + 0.1 * Math.abs(Math.sin(Math.max(0, a - 0.2) * 14)) * Math.exp(-Math.max(0, a - 0.2) * 9), rest = ease((a - 0.3) / 0.5); sam.pose({ hip: [0, y, -0.1], feet: [[-0.36, mix(y - 1.1, 0.2, k), mix(0.2, 0.92, k)], [0.36, mix(y - 1.0, 0.24, k), mix(0.3, 0.96, k)]], pole: [0.35, 1, 0.2], pitch: mix(-26, 4, rest), roll: 4 * Math.sin(a * 5) * rest, twist: 8, arms: wild(a, mix(120, 26, rest), 20).map((x) => [mix(x[0], 30, rest), mix(x[1], -14, rest), 14]) }); const s = Math.min(a, 0.7); loose(0.3 + s * 4.2, 0.19 + Math.max(0, 1.6 * s - 4 * s * s), 0.2 + s * 2.2, s * 9 * (a < 0.7 ? 1 : 0), 0.4, 0); board.visible = a < 0.7; },
+  ];
+  world.tick = (t, line) => {
+    const own = t - line.start, a = line.act, look = sam.body.rotation.y * DEG, riding = ['film', 'bend', 'wait', 'land'].includes(a), good = riding && a !== 'film'; board.visible = true; world.air = 0;
+    sam.lean.position.set(0, 0, 0); sam.g.scale.setScalar(0.8); sam.g.position.set(a === 'film' ? -1.1 : -0.95, 0, 0); sam.g.rotation.y = 0; phone.visible = a === 'film'; under.visible = riding; under.scale.setScalar(0.95); under.position.set(0, -0.06, 0); if (riding) bot.g.position.set(1.12, 0.25 + 0.012 * Math.sin(t * 31), 0);
+    let dizzy = 0, rolled = 0; const fall = (n, s) => { FALL[n](s, clamp(s / 0.2) ** 1.7); if (s > 0.2) world.shake = 0.22 * Math.exp(-(s - 0.2) * 12); };
+    if (a === 'falls') { const n = Math.min(3, Math.floor(t / STEP)); sam.g.position.x = -0.35; sam.g.rotation.y = [0.1, 0.1, 0.25, 0.3][n]; fall(n, t - n * STEP); bot.g.position.set(1.5, 0, -0.9); rolled = n * 7; }
+    else if (a === 'mistake' || a === 'ow') { const s = a === 'ow' ? own : t - 3 * STEP; sam.g.rotation.y = 0.3; fall(3, s); bot.g.position.set(1.25, 0, -0.7); dizzy = clamp((s - 0.3) * 5); rolled = a === 'ow' ? 5 : 21; }
+    else if (riding) {
+      const k = good ? moment(t) : own + 0.05, m = kickflip(k, good ? KNEES.pro : KNEES.stiff, { air: good ? 1.05 : 0.5 }), b = m.body, joy = good ? ease((t - hit - 0.12) / 0.25) : 0; rolled = k * 3.2 + (good ? 37 : 0);
+      if (joy) b.arms = b.arms.map((x, i) => [mix(x[0], 150 + 14 * Math.sin(t * 14 + i * 2), joy), mix(x[1], 6, joy), mix(x[2], 14, joy)]); b.pitch = mix(b.pitch, 2, joy); if (a === 'bend') b.arms = b.arms.map((x) => [x[0] + 10, x[1], x[2]]);
+      sam.pose(b); loose(0, m.board.y, 0, m.board.flip / DEG, 0, m.board.pitch / DEG); sam.g.rotation.y = good ? 0.42 : 0.3; sam.head.rotation.x += k < 1.5 ? 0.16 : 0; world.air = good ? m.up * 0.4 : 0; if (t > hit) world.shake = Math.max(world.shake, 0.2 * Math.exp(-(t - hit) * 9));
+    } else {
+      const kneeing = a === 'myknees', bend = kneeing ? 12 + 26 * Math.max(0, Math.sin(own * 9)) : 9, h = 0.13 + 1.2 * Math.cos(bend / DEG / 2), up = (i) => Math.max(13, Math.abs(sam.arms[i].rotation.z) * DEG);
+      sam.pose({ hip: [0, h - 0.02 + 0.008 * Math.sin(t * 2.6), -0.02 - bend * 0.003], feet: [[-0.2, 0.13, 0], [0.2, 0.13, 0.03]], pitch: kneeing ? 16 : 2, twist: look, arms: [0, 1].map((i) => [up(i), kneeing ? 24 : 8, 16]) }); if (kneeing) sam.head.rotation.x += 0.42; loose(-0.35, 0.19, -0.75, 0, 0.12, 0); rolled = a === 'myknees' ? 5 : 0; if (t > at('land')) rolled = 45;
     }
-    if (h > 0.5 && h < 1.9) { const k = h - 0.5; x += 13 * k * k + 3 * k; y = RIDE + 0.35 * Math.sin(Math.min(1, k * 3) * Math.PI); rx = -k * 11; const f = clamp(k / 0.5); sr = -1.4 * f * f; sy = 0.35 * Math.sin(f * Math.PI) + 0.3 * f; if (k > 0.5) world.shake = 0.2 * Math.exp(-(k - 0.5) * 9); }
-    if (h >= 1.9 && t < T) board.visible = true;
-    sam.helmet.visible = j > 0.05; sam.helmet.position.y = 0.62 + (j < 0.35 ? 4 * (1 - (clamp(j / 0.35)) ** 2) : 0); sam.hair.scale.y = j > 0.33 ? 0.72 : 1; sam.hair.scale.x = sam.hair.scale.z = j > 0.33 ? 0.9 : 1;
-    if (j > 0.35 && j < 0.85) sq = 1 - 0.16 * Math.exp(-(j - 0.35) * 9) - 0.14 * ease((j - 0.6) / 0.2);
-    if (j >= 0.85 && j < 1.9) { const k = (j - 0.85) / 1.05, up = 4 * k * (1 - k); sy = RIDE + 2.0 * up; y = RIDE + 1.25 * up; rx = ease((k - 0.12) / 0.7) * Math.PI * 2; rz = 0.45 * Math.sin(clamp(k * 3) * Math.PI); sq = 1.05; world.air = up; } else world.air = 0;
-    if (j >= 1.9) { sq = 1 - 0.22 * Math.exp(-(j - 1.9) * 8) * Math.cos((j - 1.9) * 20); world.shake = 0.16 * Math.exp(-(j - 1.9) * 9); }
-    let z = b > 0.4 && b < 2 ? 0.45 : 0.05;
-    if (b <= 0) { const k = clamp((t + 0.05) / (B - 0.05)), q = ease(k); x = mix(0.5, -0.95, k ** 3); y = mix(4.4, RIDE, k ** 4); z = mix(7, 0.05, q); rx = (1 - k) * 12 + (1 - q) * 0.9; rz = (1 - q) * 0.55; } // frame 0: the board, huge, mid-kickflip
-    board.position.set(x, y, z); board.rotation.set(rx, 0, rz);
-    sam.g.position.y = sy; sam.lean.rotation.x = sr; sam.lean.scale.set(2 - sq > 1.3 ? 1.3 : 1 + (1 - sq) * 0.5, sq, 1 + (1 - sq) * 0.5);
-    sam.legs.forEach((l, i) => { l.rotation.z = (i ? 1 : -1) * (0.3 + 0.35 * (world.air || 0)); });
+    place.roll(rolled); sam.g.updateMatrixWorld(true); sam.head.getWorldPosition(down); stars.forEach((m, i) => { m.visible = dizzy > 0; const r = t * 5 + i * Math.PI / 2; m.position.set(down.x + 0.72 * Math.cos(r), down.y + 1.12 + 0.08 * Math.sin(r * 2), down.z + 0.6 * Math.sin(r)); m.rotation.set(r, r * 1.3, 0); m.scale.setScalar(Math.max(0.01, dizzy)); });
   };
 }
 
@@ -446,7 +438,7 @@ function notes() {
     page.tex.needsUpdate = true; g.rotation.z = 0.05 * Math.exp(-t * 3) * Math.sin(t * 15 + 1.2) + (a > 0 ? 0.03 * Math.exp(-a * 7) * Math.sin(a * 40) : 0); g.rotation.y = 0.06 * Math.sin(t * 1.3); world.shake = a > 0 ? 0.26 * Math.exp(-a * 9) : 0;
   };
 }
-({ grave, park, lab, crush, wipe, unlock, book, notes })[reel.world]();
+({ grave, plaza, lab, crush, wipe, unlock, book, notes })[reel.world]();
 
 // ---------- panels: what the top half shows
 const uses = new Set(lines.map((l) => l.panel?.replace(/\d/, '')));
@@ -454,7 +446,9 @@ await Promise.all([
   ...(uses.has('algo') ? Array.from({ length: 38 }, (_, i) => load(`algo-${pad(i)}`)) : []),
   ...(uses.has('rig') ? Array.from({ length: 61 }, (_, i) => load(`rig-${pad(i)}`)) : []),
   ...[['ask', 'heart-ask-0'], ['ask', 'heart-ask-1'], ['goal', 'notes-0'], ['test', 'exam-1'], ['test', 'exam-2'], ['test', 'exam-3'], ['results', 'exam-end-1'], ['verdict', 'notes-3']].filter(([u]) => uses.has(u)).map(([, n]) => load(n)),
-  ...(uses.has('steps') ? [load('steps')] : []), ...(uses.has('quiz') || uses.has('make') ? [0, 1, 2].map((i) => load(`quiz-${i}`)) : []),
+  ...(uses.has('filming') ? Array.from({ length: 24 }, (_, i) => load(`try-film-${pad(i)}`)) : []), ...(uses.has('tried') ? [load('tries-1')] : []),
+  ...(uses.has('duo') ? Array.from({ length: 75 }, (_, i) => ['../clips/stiff/', '../clips/pro/', 'try-lines-you-', 'try-lines-pro-'].map((n) => load(n + pad(i), 'jpg'))).flat() : []),
+  ...(uses.has('quiz') || uses.has('make') ? [0, 1, 2].map((i) => load(`quiz-${i}`)) : []),
 ]);
 const film = (img, h = 680, cut = 0) => { const full = img.height - cut, w = img.width * h / full; const f = Math.min(1, 856 / w); return `<div class="card" style="width:${w * f}px;height:${h * f}px"><img src="${img.src}" style="width:100%"></div>`; };
 // The same picture, larger, showing `h` pixels of it from `top` down.
@@ -462,9 +456,23 @@ const zoom = (img, w, top, h = 690) => `<div class="card" style="width:${w}px;he
 const WALL = 'Quicksort is a divide-and-conquer algorithm in which an element, termed the pivot, is selected and the remaining elements are partitioned into two sub-arrays according to whether they compare less than or greater than said pivot, whereupon the sub-arrays are sorted recursively. The partition procedure rearranges the array in place such that the pivot occupies its final position. In the worst case, wherein the pivot is consistently the extremal element, the recurrence T(n) = T(n − 1) + Θ(n) obtains, and the running time is therefore quadratic in the number of elements. It is left to the reader to verify that the expected number of comparisons under a uniformly random permutation is O(n log n), and to extend the preceding argument to arrays containing duplicate keys. ';
 const TYPED = 'Teach me how to do a kickflip', TOPICS = ['how the heart works', 'a kickflip', 'black holes', 'Python'];
 const reelCanvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 694 }); reelCanvas.style.cssText = 'display:block;width:100%';
-const scrim = reel.world === 'park' ? '<div style="position:absolute;inset:-90px -110px -30px;background:linear-gradient(#070a1400,#070a14e0 16%,#070a14e0 88%,#070a1400)"></div>' : '';
+const scrim = reel.world === 'plaza' ? '<div style="position:absolute;inset:-90px -110px -30px;background:linear-gradient(#0c0a2400,#0c0a24b0 16%,#0c0a24b0 88%,#0c0a2400)"></div>' : '';
 const SOURCES = reel.sources ?? [['How to Kickflip', 'brailleskateboarding.com'], ['4 Step Kickflip Tutorial', 'masterclass.com'], ['How to kickflip on a skateboard', 'surfertoday.com'], ['Skateboarding Safety', 'orthoinfo.aaos.org']];
 const at = (name) => pics[name];
+// The two clips side by side: as filmed, then with the tracker's lines behind a moving scan line, then held at the crouch.
+const HELD = 19, KNEE = { you: [[0.417, 0.664], [0.612, 0.661]], pro: [[0.439, 0.675], [0.653, 0.672]] };
+function both(a, key, own) {
+  const c = reelCanvas.getContext('2d'), W = 486, H = 648, held = key === 'duo3', f = held ? HELD : Math.floor(a * 30 + 4) % 75, scan = key === 'duo' ? 0 : key === 'duo2' ? clamp((own - 0.08) / 0.75) : 1, near = held ? ease(own / 0.3) : 0; c.clearRect(0, 0, 1000, 694);
+  [['you', 'stiff', 4], ['pro', 'pro', 510]].forEach(([who, clip, x], n) => {
+    const [p, q] = KNEE[who], mx = (p[0] + q[0]) / 2 * W, my = (p[1] + q[1]) / 2 * H, z = 1 + 0.75 * near, ox = x + W / 2 - mix(W / 2, clamp(mx, W / 2 / z, W - W / 2 / z), near) * z, oy = 6 + H / 2 - mix(H / 2, clamp(my, H / 2 / z, H - H / 2 / z), near) * z, put = (img) => c.drawImage(img, ox, oy, W * z, H * z);
+    c.save(); c.beginPath(); c.roundRect(x, 6, W, H, 34); c.clip(); put(at(`../clips/${clip}/${pad(f)}`));
+    if (scan) { c.save(); c.beginPath(); c.rect(x, 6, W, H * scan); c.clip(); put(at(`try-lines-${who}-${pad(f)}`)); c.restore(); }
+    if (scan > 0 && scan < 1) { const y = 6 + H * scan, g = c.createLinearGradient(0, y - 90, 0, y); g.addColorStop(0, '#ff7a4d00'); g.addColorStop(1, '#ff7a4d88'); c.fillStyle = g; c.fillRect(x, y - 90, W, 90); c.fillStyle = '#ffe0d2'; c.fillRect(x, y - 4, W, 7); }
+    if (held) for (const [i, [kx, ky]] of [p, q].entries()) { const k = back((own - 0.28 - i * 0.07) / 0.22); if (k <= 0) continue; c.lineWidth = 11; c.strokeStyle = n ? '#4fe07f' : '#ff3b2e'; c.beginPath(); c.arc(ox + kx * W * z, oy + ky * H * z, 62 * Math.max(0, k) + 3 * Math.sin(own * 12), 0, 7); c.stroke(); }
+    c.restore(); c.lineWidth = 8; c.strokeStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x, 6, W, H, 34); c.stroke();
+    const word = held && own > 0.28 ? (n ? 'PRO · BENT' : 'YOU · STRAIGHT') : n ? 'PRO' : 'YOU'; c.font = '900 42px R'; const w = c.measureText(word).width + 56; c.fillStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x + W / 2 - w / 2, 616, w, 68, 34); c.fill(); c.fillStyle = held && !n && own > 0.28 ? '#fff' : '#12141c'; c.textAlign = 'center'; c.fillText(word, x + W / 2, 665);
+  });
+}
 const PANEL = {
   // One of the lesson page's 3D pictures, moving. The line's `film` says which, from when and which parts.
   pic: (a, l) => { const t = l.start + l.own, x = filmNow(t), since = t - x.at; const img = still(x, since); reelCanvas.getContext('2d').drawImage(img, 6, 6, img.width - 12, img.height - 12, 0, 0, 1000, 694); return `<div class="card slot" style="flex:none;width:1000px;height:694px;background:#fff;transform:scale(${1 + 0.07 * Math.exp(-since * 9)})"></div>`; },
@@ -487,8 +495,11 @@ const PANEL = {
   sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
   rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 840, key === 'rig3' ? mix(100, 330, ease(own / 0.35)) : 100); },
   quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.45 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
-  steps: (a) => { const k = ease((a - 0.1) / 0.4); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
-  fifty: (a) => { const n = Math.round(mix(12, 50, out(a / 0.75))); return `<div style="font:900 ${n < 50 ? 430 : 520}px/.9 R;color:#f3eee4;-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${Math.sin(a * 40) * (n < 50 ? 2 : 0) - 4}deg) scale(${n < 50 ? 1 : 1 + 0.3 * Math.exp(-(a - 0.6) * 8)})">${n}</div>`; },
+  count: (a) => { const step = act('mistake').start / 4, n = Math.min(3, Math.floor(a / step)), since = a - n * step; return `<div style="font:900 ${n < 3 ? 430 : 520}px/.9 R;color:${n < 3 ? '#f3eee4' : '#ff7a4d'};-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${n % 2 ? 4 : -4}deg) scale(${1 + 0.3 * Math.exp(-since * 14)})">${47 + n}</div>`; },
+  // The page while it films, cut to the picture and the line under it.
+  filming: (a) => `<div style="position:relative">${zoom(at(`try-film-${pad(Math.min(23, Math.floor((a + 0.05) * 15)))}`), 880, 1462, 676)}<div class="pill" style="position:absolute;right:26px;top:26px;background:#0a0d16d0;color:#fff;font:900 36px/1 R"><span style="color:#ff4b3a;opacity:${Math.floor(a * 3) % 2 ? 0.25 : 1}">●</span> REC</div></div>`,
+  duo: (a, l, key, own) => { both(a, key, own); return '<div class="slot" style="width:1000px;height:694px"></div>'; },
+  tried: () => zoom(at('tries-1'), 880, 1580, 652),
   cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:860px"><div style="font:900 74px/1 R;color:#f3eee4;display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:#fff">${nm ? `<span style="color:#f08a63;font-size:66px">${nm} MCP</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:#ffc9a8">Free · open source · works inside ${logoSvg(44, a * 60)} Claude${site ? `<br>${site}` : ''}</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
 };
 
@@ -512,20 +523,20 @@ function draw(frame) {
     const p = mixPose(pose(who, lines[i - 1]?.[who] ?? line[who]), pose(who, line[who]), ease(own / 0.13)); const talk = reel.mouth[who][frame] ?? 0;
     c.face(p, t, o + 1, talk);
     const idle = Math.sin(t * 2.6 + o * 2); const beat = who === line.who ? talk : 0;
-    if (who === 'sam') { c.body.rotation.y = p.yaw * 0.45; c.head.rotation.set(p.pitch + beat * 0.07, p.yaw * 0.55, idle * 0.025 + beat * 0.03); c.body.position.y = 0.6 + idle * 0.012 + beat * 0.03; }
+    if (who === 'sam') { c.body.rotation.set(0, p.yaw * 0.45, 0); c.head.rotation.set(p.pitch + beat * 0.07, p.yaw * 0.55, idle * 0.025 + beat * 0.03); c.body.position.y = 0.6 + idle * 0.012 + beat * 0.03; }
     else { c.lean.rotation.y = p.yaw * 0.85; c.lean.rotation.x = p.pitch * 0.4; c.lean.rotation.z = idle * 0.02; const hop = line.who === 'bot' ? Math.abs(Math.sin(Math.min(own, 0.45) / 0.45 * Math.PI)) * 0.22 : 0; c.lean.position.y = hop; c.lean.scale.set(1 - beat * 0.025, 1 + beat * 0.045, 1); c.cover.rotation.y = beat * 0.06; }
     const w = p.wave * Math.sin(t * 13) * 0.35;
     c.arms[0].rotation.set(who === 'sam' ? -0.15 : 0, 0, -(p.a + idle * 0.05)); c.arms[1].rotation.set(who === 'sam' ? -0.15 : 0, 0, p.b + idle * 0.05 + w);
   }
-  if (reel.world !== 'park') sam.legs.forEach((l) => l.rotation.set(0, 0, 0));
+  sam.legs.forEach((l) => l.rotation.set(0, 0, 0));
   world.shake = 0;
 
   // The camera pushes in slowly through each shot; a cut lands with a small punch. Lines that share a shot share its move.
   const n = SEGS.findLastIndex((x) => t >= x.start - 1e-6), seg = SEGS[Math.max(0, n)];
-  const [x, y, z, d, yaw, capY] = SHOTS[seg.shot], since = t - seg.start, k = clamp(since / (seg.end - seg.start));
+  const [x, y, z, d, yaw, capY, lift = 0.55] = SHOTS[seg.shot], since = t - seg.start, k = clamp(since / (seg.end - seg.start));
   const push = reel.world === 'lab' && (seg.shot === 'race' || seg.shot === 'split') ? 1 - 0.015 * Math.sin(t) : (1 - 0.075 * k) * (1 + (n ? 0.09 * Math.exp(-since * 11) : 0));
   const swing = yaw + (k - 0.5) * 0.07 * (n % 2 ? 1 : -1) * (seg.shot === 'race' || seg.shot === 'split' ? 0 : 1);
-  camera.position.set(x + Math.sin(swing) * d * push, y + 0.55, z + Math.cos(swing) * d * push); camera.lookAt(x, y, z); camera.updateMatrixWorld();
+  camera.position.set(x + Math.sin(swing) * d * push, y + lift, z + Math.cos(swing) * d * push); camera.lookAt(x, y, z); camera.updateMatrixWorld();
   world.shot = seg.shot; world.tick(t, line);
   if (world.shake) { const s = world.shake; camera.position.x += Math.sin(t * 91) * s * 0.6; camera.position.y += Math.sin(t * 77) * s; }
   if (world.air) camera.position.y += world.air * 0.35;

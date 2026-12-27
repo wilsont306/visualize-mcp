@@ -59,8 +59,8 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > Independent project, not made by Anthropic. #claude #learnontiktok #studytok #ai
 
 **2. kickflip**
-> 50 tutorials and nobody told me I was flicking the wrong way. 🛹
-> Slow it down, drag it back, see the mistake before you make it.
+> I fell 50 times. It was my knees the whole time. 🛹
+> Film your try, put it next to a pro's, and see where the two differ. Both clips stay on your device.
 > Comment LEARN for the link. Wear a helmet, and learn to ollie first.
 > Independent project, not made by Anthropic. #skateboarding #kickflip #claude
 
@@ -101,7 +101,7 @@ From the `virality` skill (its author's own 262 posts): the winners had a known 
 ## Next hooks
 
 1. "I got a 34. I studied for six hours." A feeling first, like agentpoly: he re-read, he never tested himself. Claude: "You read it. You never tried it."
-2. "Claude just roasted my kickflip." Your clip beside a pro's, with the real footage comparison. Needs your own footage.
+2. The skateboard reel again with a real person: your own clip beside a pro's, through the same page. Ask before using someone else's footage. Don't say that Claude watched the video: the comparison runs on the viewer's device, and only its findings go to the chat.
 3. "Predict what this prints." Three lines of Python, a countdown, and most people get it wrong (two names, one list).
 4. "My teacher can't do this." Drag a 3D model around in the chat, no talking.
 5. "This video taught you something in 9 seconds." One fact, one animation, ends on the question.

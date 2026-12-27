@@ -361,178 +361,272 @@
    "student": "kai"
   },
   "kickflip": {
-   "world": "park",
+   "world": "plaza",
    "music": 1,
    "lines": [
     {
      "who": "sam",
-     "say": "*Fifty* kickflip tutorials.",
+     "say": "I fell *fifty* times.",
+     "act": "falls",
      "shot": "fifty",
-     "panel": "fifty",
-     "sam": "sad/cam",
-     "bot": "flat/sam",
-     "lead": 0.1,
-     "sfx": [
-      [
-       "ticks",
-       0.42
-      ],
-      [
-       "stamp",
-       0.66
-      ]
-     ],
-     "after": 0.12,
-     "fx": [
-      [
-       "ring",
-       0.6,
-       540,
-       600
-      ]
-     ]
-    },
-    {
-     "who": "sam",
-     "say": "Still can't *land one.*",
-     "shot": "fifty",
-     "sam": "sad/cam/down",
+     "panel": "count",
+     "tag": "KICKFLIP *TRY*",
+     "sam": "shock/cam/up",
      "bot": "shock/sam",
-     "after": 0.3,
-     "act": "bonk",
+     "lead": 0.06,
+     "length": 1.4,
      "sfx": [
       [
        "whoosh",
-       0.1
-      ],
-      [
-       "smash",
-       0.32
-      ],
-      [
-       "bonk",
-       0.74
-      ]
-     ],
-     "fx": [
-      [
-       "hit",
-       0.32
-      ],
-      [
-       "ring",
-       0.32,
-       540,
-       700
-      ],
-      [
-       "spark",
-       0.74,
-       330,
-       900
-      ]
-     ]
-    },
-    {
-     "who": "bot",
-     "say": "Which way do you *flick?*",
-     "shot": "bot0",
-     "bot": "smug/sam",
-     "sam": "flat/bot",
-     "after": 0
-    },
-    {
-     "who": "sam",
-     "say": "Down. *Really hard.*",
-     "shot": "wide0",
-     "sam": "smug/bot/point",
-     "bot": "flat/sam",
-     "after": 0.1,
-     "act": "shoot",
-     "sfx": [
-      [
-       "whoosh",
-       0.41
+       0
       ],
       [
        "slam",
-       0.74
+       0.2
+      ],
+      [
+       "slam",
+       0.55
+      ],
+      [
+       "bonk",
+       0.6
+      ],
+      [
+       "slam",
+       0.9
+      ],
+      [
+       "smash",
+       1.25
       ]
      ],
      "fx": [
       [
        "hit",
-       0.74
-      ]
-     ]
-    },
-    {
-     "who": "bot",
-     "say": "That's *why.* Watch the nose.",
-     "shot": "bot",
-     "panel": "rig",
-     "tag": "THE *KICKFLIP*, SLOWLY",
-     "bot": "happy/up/up",
-     "sam": "flat/up",
-     "after": 0,
-     "sfx": [
+       1.25
+      ],
       [
-       "pop",
-       0.0
-      ]
-     ]
-    },
-    {
-     "who": "bot",
-     "say": "*Up and out.* Not down.",
-     "shot": "bot",
-     "panel": "rig2",
-     "tag": "THE *KICKFLIP*, SLOWLY",
-     "bot": "happy/up/point",
-     "sam": "shock/up",
-     "after": 0.3,
-     "sfx": [
-      [
-       "whoosh",
-       0.1
+       "ring",
+       1.25,
+       480,
+       1350
       ]
      ]
     },
     {
      "who": "sam",
-     "say": "Whoa. Can I *rewind* that?",
-     "shot": "sam",
-     "panel": "rig3",
-     "tag": "*DRAG* TO SCRUB",
-     "sam": "shock/up",
-     "bot": "happy/sam",
-     "after": 0.35,
+     "say": "*One* mistake.",
+     "act": "mistake",
+     "shot": "sit",
+     "sam": "sad/cam/down",
+     "bot": "flat/sam",
+     "after": 0.15,
      "sfx": [
       [
-       "rewind",
-       0.3
-      ]
-     ],
-     "fx": [
-      [
-       "glitch",
-       0.3
-      ],
-      [
-       "glitch",
-       0.6
+       "buzz",
+       0.05
       ]
      ]
     },
     {
      "who": "bot",
-     "say": "Every step shows the *mistake* to avoid.",
-     "shot": "bot",
-     "panel": "steps",
-     "tag": "STEP *3* OF 4",
-     "bot": "smug/up/point",
+     "say": "*Film* the next one.",
+     "act": "film",
+     "shot": "wide",
+     "panel": "filming",
+     "tag": "A LESSON IN @ *CLAUDE*",
+     "sam": "flat/cam",
+     "bot": "happy/sam/point",
+     "length": 1.5,
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "roll",
+       0
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Ow.",
+     "act": "ow",
+     "shot": "sit",
+     "sam": "sad/cam/down",
+     "bot": "shock/sam",
+     "lead": 0.3,
+     "after": 0.25,
+     "sfx": [
+      [
+       "slam",
+       0.2
+      ],
+      [
+       "bonk",
+       0.25
+      ]
+     ],
+     "fx": [
+      [
+       "hit",
+       0.2
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Now put it next to a *pro's.*",
+     "act": "pair",
+     "shot": "wide",
+     "panel": "duo",
+     "tag": "YOUR TRY · *A PRO'S*",
      "sam": "flat/up",
-     "after": 0.1,
+     "bot": "happy/up/point",
+     "after": 0.2,
+     "sfx": [
+      [
+       "pop",
+       0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "It *tracks* your body in both.",
+     "act": "track",
+     "shot": "wide",
+     "panel": "duo2",
+     "tag": "BOTH CLIPS *STAY ON YOUR DEVICE*",
+     "sam": "shock/up",
+     "bot": "happy/up/point",
+     "after": 0.2,
+     "sfx": [
+      [
+       "scan",
+       0.1
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Your knees are *way* too straight.",
+     "act": "knees",
+     "shot": "bot",
+     "panel": "duo3",
+     "tag": "THE BIGGEST *DIFFERENCE*",
+     "sam": "shock/up",
+     "bot": "smug/up/point",
+     "after": 0.3,
+     "sfx": [
+      [
+       "whoosh",
+       0
+      ],
+      [
+       "lock",
+       0.3
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "My *knees?*",
+     "act": "myknees",
+     "shot": "legs",
+     "sam": "shock/cam/down",
+     "bot": "smug/sam",
+     "after": 0.1
+    },
+    {
+     "who": "sam",
+     "say": "Okay. *Bend.*",
+     "act": "bend",
+     "shot": "legs2",
+     "sam": "smug/cam",
+     "bot": "happy/sam",
+     "after": 0.15,
+     "sfx": [
+      [
+       "roll",
+       0
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "*Wait* for it.",
+     "act": "wait",
+     "shot": "low",
+     "sam": "flat/cam",
+     "bot": "happy/sam",
+     "length": 1.5,
+     "sfx": [
+      [
+       "stamp",
+       0.02
+      ],
+      [
+       "whoosh",
+       0.1
+      ],
+      [
+       "riser",
+       0.7
+      ]
+     ],
+     "speed": 1.08
+    },
+    {
+     "who": "sam",
+     "say": "I *landed* it!",
+     "act": "land",
+     "shot": "land",
+     "sam": "happy/cam/up",
+     "bot": "happy/sam/up",
+     "lead": 0.16,
+     "after": 0.5,
+     "sfx": [
+      [
+       "slam",
+       0.06
+      ],
+      [
+       "sparkle",
+       0.12
+      ]
+     ],
+     "fx": [
+      [
+       "hit",
+       0.06
+      ],
+      [
+       "ring",
+       0.06,
+       430,
+       1450
+      ],
+      [
+       "spark",
+       0.06,
+       430,
+       1450
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "That's *one.* You need *three.*",
+     "act": "once",
+     "shot": "wide",
+     "panel": "tried",
+     "tag": "IT COUNTS YOUR *TRIES*",
+     "sam": "shock/up",
+     "bot": "smug/sam/point",
+     "after": 0.35,
      "sfx": [
       [
        "pop",
@@ -540,39 +634,29 @@
       ],
       [
        "ding",
-       0.6
+       0.35
       ]
      ]
     },
     {
-     "who": "sam",
-     "say": "Who *made* this?",
-     "shot": "wide",
-     "panel": "steps",
-     "tag": "STEP *3* OF 4",
-     "sam": "shock/bot",
-     "bot": "happy/sam",
-     "after": 0
-    },
-    {
      "who": "bot",
-     "say": "I did. From *one sentence.*",
+     "say": "It's called the *Visualize* MCP. And it's *free.*",
      "shot": "wide",
-     "panel": "prompt",
-     "tag": "@ THAT'S *ALL* YOU TYPE",
-     "bot": "happy/cam",
-     "sam": "shock/up",
-     "after": 0.1,
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
      "sfx": [
       [
        "pop",
        0
       ],
       [
-       "keys",
-       0.05
+       "sparkle",
+       0.3
       ]
-     ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
     },
     {
      "who": "bot",
@@ -589,73 +673,6 @@
      "after": 0.45,
      "panel": "topics",
      "tag": "TYPE *ANYTHING*"
-    },
-    {
-     "who": "bot",
-     "say": "It's called the *Visualize* MCP. And it's *free.*",
-     "shot": "wide",
-     "panel": "name",
-     "bot": "happy/cam/up",
-     "sam": "shock/up",
-     "sfx": [
-      [
-       "pop",
-       0
-      ],
-      [
-       "sparkle",
-       0.3
-      ]
-     ],
-     "after": 0.35,
-     "speed": 1.2
-    },
-    {
-     "who": "sam",
-     "say": "Okay. *One more try.*",
-     "shot": "sam0",
-     "sam": "smug/cam",
-     "bot": "happy/sam",
-     "after": 0
-    },
-    {
-     "who": "bot",
-     "say": "*Helmet.*",
-     "shot": "wide0",
-     "act": "helmet",
-     "sam": "happy/up",
-     "bot": "smug/sam/point",
-     "after": 1.15,
-     "sfx": [
-      [
-       "bonk",
-       0.26
-      ],
-      [
-       "whoosh",
-       0.63
-      ],
-      [
-       "slam",
-       1.41
-      ],
-      [
-       "sparkle",
-       1.45
-      ]
-     ],
-     "fx": [
-      [
-       "hit",
-       1.41
-      ],
-      [
-       "ring",
-       1.41,
-       380,
-       1200
-      ]
-     ]
     },
     {
      "who": "sam",
