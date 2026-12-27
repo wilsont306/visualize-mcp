@@ -9,7 +9,8 @@ import { readModels, readPictures } from '../src/pictures.js';
 import { hostedStore } from '../src/store.js';
 import { MODELS, atTime, moved, placeAt, shows, unpack } from '../src/page/solid/unpack.js';
 
-const texts = await readModels();
+const models = await readModels();
+const texts = Object.fromEntries(await Promise.all(Object.entries(models).map(async ([id, read]) => [id, await read()])));
 const pictures = await readPictures();
 const HEAVY = 300_000; // bytes, zipped as a server sends it: the most that one picture may add to a lesson
 const open = Object.fromEntries(await Promise.all(Object.entries(texts).map(async ([id, text]) => [id, await unpack(JSON.parse(text))])));
@@ -70,7 +71,7 @@ test('a model of another format, and one that is cut short, are refused', async 
 
 test('the server hands a page the model it asks for, lists none of them, and has no other', async () => {
   const [here, there] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>', pictures, models: texts })()).connect(here);
+  await (await createLearn(hostedStore(), { page: () => '<!doctype html><title>Lesson</title>', pictures, models })()).connect(here);
   const client = new Client({ name: 'learn-models-test', version: '0.0.0' });
   await client.connect(there);
   try {
@@ -78,6 +79,13 @@ test('the server hands a page the model it asks for, lists none of them, and has
     assert.equal(it.mimeType, 'application/json');
     assert.equal(it.text, texts.heart);
     assert.equal((await client.listResources()).resources.some(({ uri }) => uri.includes('model')), false);
+    // By the tool, which is for the page: only it is to see it, and in what a model would read there is no more than a line.
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'picture_model');
+    assert.deepEqual(tool._meta.ui.visibility, ['app']);
+    const got = await client.callTool({ name: 'picture_model', arguments: { id: 'heart' } });
+    assert.equal(got.structuredContent.model, texts.heart);
+    assert.ok(got.content[0].text.length < 60);
+    assert.equal((await client.callTool({ name: 'picture_model', arguments: { id: 'constructor' } })).isError, true);
     for (const id of ['nothing', 'constructor']) await assert.rejects(client.readResource({ uri: `ui://learn/model/${id}` }));
   } finally {
     await client.close();

@@ -50,9 +50,10 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   place3d.scene.add(body.group);
   const middle = new THREE.Box3().setFromPoints(body.points).getCenter(new THREE.Vector3());
   place3d.stand({ middle, reach: home.reach, floor: model.floor });
-  place3d.shadow(2048);
+  place3d.shadow(1024);
   // On a thing with rooms in it, its own shadow falls into them: a softer and paler one leaves them open to the eye.
-  place3d.scene.traverse((o) => o.isDirectionalLight && o.castShadow && (o.shadow.intensity = 0.62));
+  place3d.scene.traverse((o) => o.isDirectionalLight && o.castShadow && Object.assign(o.shadow, { intensity: 0.62, radius: 8, blurSamples: 16 }));
+  place3d.renew(); // the light from all round: without it everything is dull
 
   const camera = new THREE.PerspectiveCamera(OPEN, 1, 0.1, 400);
   const look = new THREE.Vector3(...home.look);
@@ -149,7 +150,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
         last = at;
         if (late === 3 && easy > 0.75) {
           easy = 0.75;
-          place3d.shadow(1024);
+          place3d.shadow(512);
         }
         if (share === 1) return end();
         requestAnimationFrame(frame);

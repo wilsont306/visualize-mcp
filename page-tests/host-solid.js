@@ -149,8 +149,28 @@ test('the keyboard alone: a name goes near its part, the way back keeps its plac
   });
 });
 
+const NONE = { updateModelContext: { text: {} }, message: { text: {} } };
+const cameAs = (frame) => frame.evaluate(() => {
+  document.getElementById('about').open = true;
+  return new Promise((go) => setTimeout(() => go([...document.querySelectorAll('#about-list div')].map((d) => [d.children[0].textContent, d.children[1].textContent]).find(([k]) => k === '3D model')?.[1]), 50));
+});
+for (const [why, asks, refuse, came] of [
+  ['lets a page read what the server has', { ...NONE, serverResources: {} }, null, 'came as a resource'],
+  ['lets a page only call tools', { ...NONE, serverTools: {} }, null, 'came by a tool'],
+  ['says it lets a page read, but refuses', { ...NONE, serverResources: {}, serverTools: {} }, 'fails', 'came by a tool'],
+  ['says it lets a page read, but never answers', { ...NONE, serverResources: {}, serverTools: {} }, 'hangs', 'came by a tool'],
+]) test(`a chat that ${why}: the model comes, asked for once in each way as the lesson opens, and About this view says how`, async () => {
+  await heartIn({ asks, before: ({ seen }) => (seen.refuse = refuse) }, async ({ frame, seen }) => {
+    await until(() => cameAs(frame), (is) => is === came, 'the model');
+    assert.deepEqual([seen.read.length, seen.called.length], [asks.serverResources ? 1 : 0, came === 'came by a tool' ? 1 : 0]);
+    await answer(frame);
+    assert.equal((await settled(frame)).solid, true);
+  });
+});
+
 for (const [why, change] of [
-  ['the chat does not let a page ask the server', { asks: { updateModelContext: { text: {} }, message: { text: {} } } }],
+  ['the chat does not let a page ask the server', { asks: NONE }],
+  ['the chat lets a page read, and then refuses', { before: ({ seen }) => (seen.refuse = 'fails') }],
   ['the lesson is from before a step was added', { picture: { ...HEART, stages: HEART.stages.slice(0, 4) } }],
   ['the device has no WebGL', { before: ({ frame }) => frame.evaluate(() => (HTMLCanvasElement.prototype.getContext = ((own) => function (kind, ...more) { return kind === 'webgl2' ? null : own.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext))) }],
 ]) test(`where ${why}, the plain drawing is there, with its own switch and steps`, async () => {
