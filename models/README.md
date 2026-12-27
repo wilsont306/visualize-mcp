@@ -38,8 +38,8 @@ What can be baked: meshes with a plain paint or with colours at their points, in
 what moves, turns, bends or shows for some of the time. A part may move in at most six ways at once. No pictures, no letters and no see-through paint:
 cut a part open instead, so that one looks into it. An arrow whose way lies behind something has `userData.over` and is drawn as dashes.
 
-A part a step is about goes over to yellow. Where its own colour matters, as for water, steam or light, `userData.lit` of its paint says how far: 0.6
-is usual, 0.15 only a touch. Its name turns yellow anyway. While a part isn't shown its name isn't either.
+A part a step is about goes over to yellow. Where its own colour matters, as for water, steam or light, the model says how far, by the
+part's id: `lit: { water: 0.15 }`. 0.6 is usual, 0.15 only a touch. Its name turns yellow anyway. While a part isn't shown its name isn't either.
 
 A mesh made with `moving()` that `pose` also changes: take its morph off, or it goes back to its first shape once `squeeze` is 1.
 

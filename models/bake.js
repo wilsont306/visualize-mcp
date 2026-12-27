@@ -109,7 +109,7 @@ function reach(list) {
   return Math.hypot(...ends);
 }
 const colourOf = (c) => `#${c.getHexString()}`;
-function paintOf(m) {
+function paintOf(m, lit) {
   return {
     ...(m.vertexColors ? {} : { color: colourOf(m.color) }),
     rough: round(m.roughness, 2),
@@ -118,7 +118,7 @@ function paintOf(m) {
     shine: round(m.envMapIntensity, 2),
     ...(m.emissiveIntensity && m.emissive.getHex() ? { glow: round(m.emissiveIntensity, 2) } : {}),
     ...(m.side === 2 ? { both: true } : {}),
-    ...(m.userData.lit === undefined ? {} : { lit: m.userData.lit }),
+    ...(lit === undefined ? {} : { lit }),
   };
 }
 const idOf = (o) => (o ? (o.userData.id ?? idOf(o.parent)) : undefined);
@@ -271,7 +271,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
       id: idOf(o),
       points: order.length,
       faces: thin.length / 3,
-      paint: paintOf(o.material),
+      paint: paintOf(o.material, it.lit?.[idOf(o)]),
       ...(edge ? { line: edge.material.uniforms.px.value } : {}),
       ...(colours.length ? { colours: colours.length } : {}),
       ...(ones.length ? { ones } : {}),

@@ -311,8 +311,9 @@ export function make() {
   }
 
   const on = (r, a, S) => { const p = ring(r, a, S(r, a) + 0.02); return V(...p); }, cut = (x, y) => V(...face(x, y, 0.03));
-  const view = { yaw: -0.16, pitch: 0.265, dist: 30.5, look: V(0, 1.55, 0), reach: 7.6 };
+  const view = { yaw: -0.16, pitch: 0.265, dist: 34, look: V(0, 1.45, 0), reach: 7.6 };
   return { model, steps: 6, floor: LOW, view,
+    lit: { cloud: 0.25, column: 0.25, gas14: 0.3, run: 0.3 }, times: [1400, 1800, 1500, 1800, 1500, 2800],
     simplified: 'Not to scale. A real vent is far thinner, most bubbles are tiny and sit inside the magma, the chamber lies kilometres down, slopes are gentler, and one eruption adds far less. Magma and plug are shown whole, not cut.',
     pose(t) { for (const act of acts) act(t); },
     names(t) {

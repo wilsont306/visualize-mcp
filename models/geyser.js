@@ -198,6 +198,7 @@ export function make() {
   const stretch = (o, y0, y1, a, b) => { const s = max(1e-3, (b - a) / (y1 - y0)); o.scale.y = s; o.position.y = a - y0 * s; };
   return {
     model, steps: 2, floor: LOW, view: { yaw: 0.24, pitch: 0.38, dist: 40.5, look: V(0, -0.2, -1.6), reach: 8.4 },
+    lit: { jet: 0.12, high: 0.12, low: 0.25, rise: 0.2 }, times: [1600, 2200],
     simplified: 'Real tubes are crooked and can be more than 20 m deep. The jet and the tube are not to one scale. Steam is really clear, and the white is tiny drops of water.',
     pose(t) {
       const out = step(0.5, 0.95, t), go = step(1.05, 1.4, t), shoot = step(1.18, 1.95, t);

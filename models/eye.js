@@ -240,6 +240,7 @@ export function make() {
   const near = (t) => step(1.05, 1.95, t) * (1 - step(4.05, 4.95, t)), place = (u, k) => round3(...((p, q) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k])(crest(0, u), crest(1, u)), 0);
   const mid = (a, b, k) => V(...a, 0.01).lerp(V(...b, 0.01), k);
   return { model, steps: 5, squeeze, floor: -6.75,
+    lit: { ray1: 0.08, ray2: 0.08, ray3: 0.08, lens: 0.3, frontLens: 0.3 },
     simplified: 'Lens and cornea are really clear as glass, and clear jelly fills the ball. The front part, the layers and the threads are drawn too large, and so is the change of the lens. The pupil also gets smaller, which isn’t shown. The pencil stands too near. The nerve really leaves nearer the nose.',
     view: { yaw: YAW, pitch: PITCH, dist: 33, look: V(-0.6, -1.4, -0.6), reach: 7.6 },
     pose(t) {

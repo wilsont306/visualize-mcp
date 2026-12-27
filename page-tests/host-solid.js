@@ -226,3 +226,83 @@ test('on a page with several pictures only those in view hold a drawing', async 
     }
   });
 });
+
+test('a slow line: the model that takes longer than the wait for each way still comes', { timeout: 60000 }, async () => {
+  await heartIn({ before: ({ seen }) => (seen.refuse = 6000) }, async ({ frame }) => {
+    await until(() => cameAs(frame), (is) => is === 'is on its way as a resource', 'the word that it is on its way');
+    await until(() => cameAs(frame), (is) => is === 'came as a resource', 'the model');
+    await answer(frame);
+    assert.equal((await settled(frame)).solid, true);
+  });
+});
+
+test('on a phone each letter on the model says its name and state to who hears the page', async () => {
+  await heartIn({ width: 390 }, async ({ frame }) => {
+    await answer(frame);
+    await press(frame);
+    await free(frame);
+    const called = await frame.evaluate(() => [...document.querySelectorAll('.solid-name:not(.off)')].map((e) => e.getAttribute('aria-label')).sort());
+    assert.deepEqual(called, ['Aortic valve open', 'Left atrium', 'Left ventricle', 'Mitral valve shut', 'Pulmonary valve open', 'Right atrium', 'Right ventricle', 'Tricuspid valve shut']);
+  });
+});
+
+for (const [width, height] of [[1280, 580], [700, 520], [844, 390]]) test(`in a low window, ${width} by ${height}, no name lies on another at any step`, async () => {
+  await heartIn({ width, height }, async ({ frame }) => {
+    await answer(frame);
+    for (let k = 0; k <= 5; k++) {
+      if (k) await press(frame);
+      await free(frame);
+      const is = await settled(frame);
+      assert.deepEqual([is.touch, is.out], [[], []], `step ${k}`);
+    }
+  });
+});
+
+test('turned round, a button turns it back; from behind, the next step does so by itself', async () => {
+  await heartIn({}, async ({ frame }) => {
+    await answer(frame);
+    const back = now(frame).locator('.solid-front');
+    const keys = async (n) => { for (let i = 0; i < n; i++) await now(frame).locator('.solid-canvas').press('ArrowRight'); };
+    assert.equal(await back.isVisible(), false);
+    await keys(5);
+    await until(() => back.isVisible(), Boolean, 'the button');
+    await back.click();
+    await until(() => back.isVisible(), (is) => !is, 'the front');
+    await keys(20);
+    await until(() => back.isVisible(), Boolean, 'the button');
+    await press(frame);
+    await free(frame);
+    const is = await settled(frame);
+    assert.deepEqual([is.names.length, await back.isVisible()], [8, false]);
+  });
+});
+
+test('when the browser takes the drawing away and does not give it back, the plain drawing comes at the same step, with its own words', async () => {
+  await heartIn({}, async ({ frame }) => {
+    await answer(frame);
+    await press(frame);
+    await free(frame);
+    await frame.evaluate(() => document.querySelector('.solid-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await until(() => look(frame), (is) => !is.on && is.old, 'the plain drawing');
+    assert.match(await now(frame).locator('.caption').first().textContent(), /a few drops stand for it/);
+    await until(() => frame.locator('.scene-name[data-lit="true"]:visible').count(), (n) => n === 4, 'the four valves in yellow');
+  });
+});
+
+test('the light falls on it from all round: the cut wall of the heart is pale', async () => {
+  await heartIn({}, async ({ frame, tab }) => {
+    await answer(frame);
+    await settled(frame);
+    const shot = (await now(frame).locator('.solid').screenshot()).toString('base64');
+    const pale = await tab.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const at = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+      at.drawImage(image, 0, 0);
+      const p = at.getImageData(0, 0, image.width, image.height).data;
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4) if (p[i] > 235 && p[i + 1] > 205 && p[i + 1] < 232 && p[i + 2] > 190 && p[i] - p[i + 2] > 15) n++;
+      return (4 * n) / p.length;
+    }, shot);
+    assert.ok(pale > 0.04, `${pale} of the picture is pale`);
+  });
+});

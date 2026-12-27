@@ -177,12 +177,13 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   };
   // A chat that lets a page ask the server hands on what it asks for (seen.read).
   seen.read = [];
-  seen.refuse = null; // what a chat that offers it does with it all the same: 'fails', or 'hangs'
+  seen.refuse = null; // what a chat that offers it does with it all the same: 'fails', 'hangs', or so many milliseconds that it takes
   if (capabilities.serverResources) {
-    bridge.onreadresource = (p) => {
+    bridge.onreadresource = async (p) => {
       seen.read.push(p.uri);
       if (seen.refuse === 'fails') throw new Error('not allowed');
       if (seen.refuse === 'hangs') return new Promise(() => {});
+      if (seen.refuse > 0) await new Promise((go) => setTimeout(go, seen.refuse));
       return client.readResource(p);
     };
   }
