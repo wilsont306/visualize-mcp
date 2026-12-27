@@ -169,7 +169,7 @@ export function make() {
     const lower = tip(LOWER[i]), upper = solid(new THREE.LatheGeometry([[1e-4, 0], [PIN - 0.07, 0], [PIN, 0.07], [PIN, UPPER - 0.1], [PIN - 0.1, UPPER], [1e-4, UPPER]].map((p) => new THREE.Vector2(...p)), 40), blue, { crease: 0.5 });
     lower.position.x = upper.position.x = x; goes('lower', lower); stay('upper', upper);
     // a spring: its turns come nearer to each other when it is pushed together
-    const n = 150, laps = 7, off = [], P = (L) => Array.from({ length: n + 1 }, (_, j) => { const u = j / n, w = u * laps * 2 * PI + 0.6; return V(0.42 * sin(w), 0.08 + (L - 0.16) * (0.06 * min(1, u * laps) + 0.88 * min(1, max(0, (u * laps - 1) / (laps - 2))) + 0.06 * max(0, u * laps - laps + 1)), 0.42 * cos(w)); });
+    const n = 150, laps = 7, off = [], P = (L) => Array.from({ length: n + 1 }, (_, j) => { const u = j / n, w = u * laps * 2 * PI + 0.6; return V(0.37 * sin(w), 0.08 + (L - 0.16) * (0.06 * min(1, u * laps) + 0.88 * min(1, max(0, (u * laps - 1) / (laps - 2))) + 0.06 * max(0, u * laps - laps + 1)), 0.37 * cos(w)); });
     const into = thread({ pos: [], nor: [], tri: [] }, P(4), 0.085, 7), spring = threads(into, wire, FINE), base = P(4); spring.position.x = x; stay('spring', spring);
     for (let j = 0; j < into.pos.length / 3; j++) off.push(into.pos[3 * j + 1] - base[(j / 7) | 0].y);
     const long = (L) => { const a = spring.geometry.attributes.position, Y = P(L); for (let j = 0; j < off.length; j++) a.array[3 * j + 1] = Y[(j / 7) | 0].y + off[j]; a.needsUpdate = true; };
@@ -192,7 +192,7 @@ export function make() {
   return {
     model, steps: 2, floor: -4.3 * S - 0.55, view: { yaw: -0.5, pitch: 0.27, dist: 29.5, look: V(-1.5 * S, 2.7 * S, 0), reach: 7.6 }, times: [3400, 6500],
     lit: { upper: 0.05, lower: 0.12, key: 0.25 },
-    small: { cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(2.64, 7.2, -0.16), room: 0.3 } },
+    small: { cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(-3.35, 6.9, -0.1), room: 0.3 } },
     simplified: 'The front half of the body and a quarter of the plug are cut away, and the pins, the springs and the key are left whole. The gaps are drawn wider than they are. The bolt is left out. Only the arm that pulls it shows, at the back end of the plug. A real plug turns farther than this one.',
     pose(t) {
       const k = t * 20; turns.rotation.x = now(ANGLE, t);
@@ -208,7 +208,7 @@ export function make() {
         { id: 'key', at: swung(t, -9.2 - out, -0.2, 0.4), dx: -60, dy: 110, near: 15 },
         { id: 'lower', at: swung(t, 2, small(t, 3) + 1.3, PIN), dx: 60, dy: 175, near: 9 },
         { id: 'upper', at: p(0, small(t, 2) + LOWER[2] + 1.9, PIN), dx: -200, dy: -60, near: 10 },
-        { id: 'spring', at: p(-4, 7.6, 0.5), dx: -150, dy: -60, near: 10 },
+        { id: 'spring', at: p(-4.15, 7.6, 0.35), dx: -150, dy: -60, near: 10 },
       ];
     },
   };
