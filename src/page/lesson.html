@@ -141,6 +141,8 @@
 @media (min-width: 600px) { :root { --ds-pad: var(--ds-s5); } }
 @media (min-width: 1050px) { :root { --ds-page: var(--ds-s6); --ds-gap: var(--ds-s6); --ds-photo: 296px; --ds-bars: 220px; --ds-scene-rest: 476px; } }
 :root[data-display="inline"] { --ds-picture: 280px; --ds-stage: 220px; }
+/* A frame of a fixed height, as on the home page: the model has all the room its words leave. */
+@media (min-width: 600px) { :root[data-frame="tall"][data-display="inline"] { --ds-stage: 280px; } }
 /* On a phone the 3D model has what the rest of its card leaves of the height the chat gives the view, where it says. */
 @media not all and (min-width: 600px) { :root[data-display="inline"] { --ds-stage: clamp(130px, calc(var(--cap, 1000px) - 470px), 220px); } }
 @media (prefers-reduced-motion: reduce) { :root { --ds-dur-1: 0ms; --ds-dur-2: 0ms; --ds-turn: 0ms; } }

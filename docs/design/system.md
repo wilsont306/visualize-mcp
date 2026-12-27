@@ -132,7 +132,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
-| `--ds-stage` | 430px; 220 in the chat | the tallest the 3D model may be. In a window under 830px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 180, or 130 on a phone in the chat |
+| `--ds-stage` | 430px; 220 in the chat, 280 in the frame on the home page | the tallest the 3D model may be. In a window under 830px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 180, or 130 on a phone in the chat |
 | `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
