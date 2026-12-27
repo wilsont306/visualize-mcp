@@ -53,7 +53,7 @@ const WALL = 0.085, GREEN = '#86cda3', FAR = '#2f6f63', INSIDE = '#e3f3dc', IN_D
 const deepTint = (base = GREEN) => (p) => mixed(base, FAR, 0.08 + 0.92 * step(-0.7, -2.9, p.z)); // the farther back, the darker: that is how one sees that it is hollow there
 
 function cells(model) {
-  const pal = new Bag(), palIn = new Bag(), sp = new Bag(), spIn = new Bag(), grains = new Bag(), back = new Bag(), palBack = new Bag(), under = new Bag(), underSp = new Bag(), ink = [], fine = [];
+  const busy = [5, 6], pals = [1, ...busy].map((copy) => ({ copy, pal: new Bag(), palIn: new Bag() })), sp = new Bag(), spIn = new Bag(), grains = new Bag(), back = new Bag(), palBack = new Bag(), under = new Bag(), underSp = new Bag(), ink = [], fine = [];
   const grain = (x, y, z, rx, ry, rz, turn = 0) => { const c = V(x, y, z), q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), turn); grains.sheet(14, 10, (u, v) => { const a = u * 2 * PI, f = (v - 0.5) * PI; return V(rx * cos(f) * cos(a), ry * sin(f), rz * cos(f) * sin(a)).applyQuaternion(q).add(c); }, (p) => mixed(GRAIN, '#59bd7f', 0.5 + (p.y - y) / (2 * max(rx, ry))), c); };
   /** A cell that the cut goes through: its back half, hollow, with a pale rim. */
   const open = (b, out, inside, nv = 40) => {
@@ -70,6 +70,7 @@ function cells(model) {
   const MID = Y(10.975), H = Y(13.75) - MID, R = 0.655;
   range(7, (i) => {
     const x = X(1.19 + 2.27 * i), h = H + 0.05 * sin(5 * i), b = post(V(x, MID, i === 2 || i === 6 ? -R + 0.1 : 0), R, h, i + 0.3);
+    const { pal, palIn } = pals[busy.indexOf(i + 1) + 1]; // the two in which one sees sugar being made are bodies of their own
     if (i === 2 || i === 6) return whole(b, pal, 26, under);
     open(b, pal, palIn);
     grain(x - 0.25, Y(12.2), -0.22, 0.19, 0.4, 0.2, 0.04); // the large one, in which one sees sugar being made
@@ -93,7 +94,8 @@ function cells(model) {
   }
   // the dark at the back of the hollows. It shows from the front only, so that from behind one sees the cells
   const dark = new Bag(); dark.flat([[LEFT + 0.6, SKIN_LOW[1]], [RIGHT - 0.3, SKIN_LOW[1]], [RIGHT - 0.3, Y(8.6)], [LEFT + 0.6, Y(8.6)]], [], (x, y) => V(x, y, -DEEP + 0.02), rgb('#2b4757')); model.add(dark.mesh('air', soft({ side: THREE.FrontSide, clearcoat: 0, roughness: 1 }), { cast: false }));
-  model.add(under.mesh('pal', soft(), { cast: false }), underSp.mesh('sp8', soft(), { cast: false }), pal.mesh('pal', soft(), { hull: THIN }), palIn.mesh('pal', soft({ clearcoat: 0 }), { cast: false }), palBack.mesh('pal', soft(), { hull: THIN }), sp.mesh('sp8', soft(), { hull: THIN }), spIn.mesh('sp8', soft({ clearcoat: 0 }), { cast: false }), back.mesh('sp8', soft({ roughness: 0.75 }), { hull: THIN }), grains.mesh('grain1', soft({ roughness: 0.45, clearcoat: 0.4 }), { hull: HAIR, cast: false }));
+  const row = (copy) => (m) => ((m.userData.copy = copy), m);
+  model.add(row(1)(under.mesh('pal', soft(), { cast: false })), underSp.mesh('sp8', soft(), { cast: false }), ...pals.flatMap(({ copy, pal, palIn }) => [pal.mesh('pal', soft(), { hull: THIN }), palIn.mesh('pal', soft({ clearcoat: 0 }), { cast: false })].map(row(copy))), row(1)(palBack.mesh('pal', soft(), { hull: THIN })), sp.mesh('sp8', soft(), { hull: THIN }), spIn.mesh('sp8', soft({ clearcoat: 0 }), { cast: false }), back.mesh('sp8', soft({ roughness: 0.75 }), { hull: THIN }), grains.mesh('grain1', soft({ roughness: 0.45, clearcoat: 0.4 }), { hull: HAIR, cast: false }));
   const l = lines(ink, stroke(1.25)), f = lines(fine, stroke(0.8, '#3f6a5a', 0.0008)); l.userData.id = f.userData.id = 'pal'; model.add(l, f);
 }
 
@@ -239,7 +241,7 @@ export function make() {
   const spot = (id) => (t) => { const [, way, keys] = movers.find(([m]) => m.userData.id === id); return way.getPointAt(share(keys, t)); };
   return {
     model, steps: 6, floor: -7.2, view: { yaw: -0.3, pitch: 0.24, dist: 31, look: V(0.7, -0.1, -0.8), reach: 9 },
-    lit: { pal: 0.35, vein: 0.5 }, times: [1800, 2600, 2400, 1600, 2800, 1800],
+    lit: { pal: 0.5, vein: 0.5 }, times: [1800, 2600, 2400, 1600, 2800, 1800],
     simplified: 'Most cells, tubes and grains are left out, and so is what else is in a cell, such as its nucleus. Pores and grains are too big. Each ball or cube stands for very many. All green cells make sugar, and two show it here. Water and gases really spread between and through all the cells, not along one line. Blue, red, grey and orange only tell things apart.',
     pose(t) {
       const full = step(0.25, 0.95, t) * (1 - step(5.25, 5.95, t)); fill(full);

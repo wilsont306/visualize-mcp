@@ -167,7 +167,7 @@ export function make() {
   const tip = (l) => solid(new THREE.LatheGeometry([[1e-4, 0], [0.3, 0], [PIN, 0.3], [PIN, l - 0.08], [PIN - 0.05, l - 0.03], [0.3, l - 0.004], [1e-4, l]].map((p) => new THREE.Vector2(...p)), 40), red, { crease: 0.5 });
   const pins = AT.map((x, i) => {
     const lower = tip(LOWER[i]), upper = solid(new THREE.LatheGeometry([[1e-4, 0], [PIN - 0.07, 0], [PIN, 0.07], [PIN, UPPER - 0.1], [PIN - 0.1, UPPER], [1e-4, UPPER]].map((p) => new THREE.Vector2(...p)), 40), blue, { crease: 0.5 });
-    lower.position.x = upper.position.x = x; goes('lower', lower); stay('upper', upper);
+    lower.position.x = upper.position.x = x; lower.userData.copy = upper.userData.copy = i + 1; goes('lower', lower); stay('upper', upper);
     // a spring: its turns come nearer to each other when it is pushed together
     const n = 150, laps = 7, off = [], P = (L) => Array.from({ length: n + 1 }, (_, j) => { const u = j / n, w = u * laps * 2 * PI + 0.6; return V(0.37 * sin(w), 0.08 + (L - 0.16) * (0.06 * min(1, u * laps) + 0.88 * min(1, max(0, (u * laps - 1) / (laps - 2))) + 0.06 * max(0, u * laps - laps + 1)), 0.37 * cos(w)); });
     const into = thread({ pos: [], nor: [], tri: [] }, P(4), 0.085, 7), spring = threads(into, wire, FINE), base = P(4); spring.position.x = x; stay('spring', spring);
@@ -191,7 +191,7 @@ export function make() {
   const small = (t, i) => now(HIGH[i], t);
   return {
     model, steps: 2, floor: -4.3 * S - 0.55, view: { yaw: -0.5, pitch: 0.27, dist: 29.5, look: V(-1.5 * S, 2.7 * S, 0), reach: 7.6 }, times: [3400, 6500],
-    lit: { upper: 0.05, lower: 0.12, key: 0.25 },
+    lit: { upper: 0.88, lower: 0.5, key: 0.25 },
     small: { cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(-3.35, 6.9, -0.1), room: 0.3 } },
     simplified: 'The front half of the body and a quarter of the plug are cut away, and the pins, the springs and the key are left whole. The gaps are drawn wider than they are. The bolt is left out. Only the arm that pulls it shows, at the back end of the plug. A real plug turns farther than this one.',
     pose(t) {

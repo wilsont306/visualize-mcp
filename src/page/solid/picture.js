@@ -145,7 +145,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
   const handle = { sleep: () => (seen ? awake.push(handle) : sleep()) };
 
   /** The parts a step is about. */
-  const about = (k) => (k ? page.model.at(k).filter((g) => g.lit).map((g) => g.id) : []);
+  const about = (k) => (k ? page.model.at(k).filter((g) => g.lit).flatMap((g) => [g.id, g.key]) : []);
 
   // ---- The two sides
   function show(which) {

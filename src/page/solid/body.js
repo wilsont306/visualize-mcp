@@ -58,8 +58,8 @@ export function bodyOf(model) {
   const gone = []; // what is given back at the end
 
   // One paint for all that look alike and are lit together.
-  function paintOf({ id, paint, tints, over = false }) {
-    const key = JSON.stringify([id, paint, tints.length, over]);
+  function paintOf({ id, copy, paint, tints, over = false }) {
+    const key = JSON.stringify([id, copy, paint, tints.length, over]);
     if (paints.has(key)) return paints.get(key).material;
     const { color = '#ffffff', rough, coat = 0, metal = 0, shine, glow = 0, both } = paint;
     const material = new THREE.MeshPhysicalMaterial({
@@ -78,7 +78,7 @@ export function bodyOf(model) {
       const mouth = deep ? 'float edge = max(fwidth(vFin), 1e-5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vDeep, smoothstep(-edge, edge, vFin));\n' : '';
       shader.fragmentShader = `${deep ? 'varying vec3 vDeep;\nvarying float vFin;\n' : ''}uniform float lit;\nuniform vec3 litTo;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${mouth}diffuseColor.rgb = mix(diffuseColor.rgb, litTo, lit);`);
     };
-    paints.set(key, { id, material, plain: new THREE.Color(color), glow, lit, most: paint.lit ?? HOW });
+    paints.set(key, { id, copy, material, plain: new THREE.Color(color), glow, lit, most: paint.lit ?? HOW });
     gone.push(material);
     return material;
   }
@@ -190,10 +190,10 @@ export function bodyOf(model) {
       }
       return true;
     },
-    /** Takes each part so far over to the colour of what happens now: share(id), from 0 to 1. */
+    /** Takes each part so far over to the colour of what happens now: share(id, copy), from 0 to 1. copy: which one of a row, where it matters. */
     light(share) {
-      for (const { id, material, plain, glow, lit, most } of paints.values()) {
-        lit.value = share(id) * most;
+      for (const { id, copy, material, plain, glow, lit, most } of paints.values()) {
+        lit.value = share(id, copy) * most;
         if (glow) material.emissive.copy(plain).lerp(litTo.value, lit.value);
       }
     },

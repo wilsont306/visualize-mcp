@@ -122,6 +122,7 @@ function paintOf(m, lit) {
   };
 }
 const idOf = (o) => (o ? (o.userData.id ?? idOf(o.parent)) : undefined);
+const copyOf = (o) => (o ? (o.userData.copy ?? copyOf(o.parent)) : undefined); // which one it is of a part that stands in a row
 const seen = (o) => !o || (o.visible && seen(o.parent));
 /** Where the points of a mesh are in the model now. */
 function placesOf(o, list, more, share, also = null, too = 0) {
@@ -276,6 +277,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     const edge = o.children.find((line) => line.material.uniforms?.px && line.material.side === 1);
     pieces.push({
       id: idOf(o),
+      ...(copyOf(o) ? { copy: copyOf(o) } : {}),
       points: order.length,
       faces: thin.length / 3,
       paint: paintOf(o.material, it.lit?.[idOf(o)]),

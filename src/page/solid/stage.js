@@ -127,7 +127,10 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     try {
       aim();
       if (body.pose(t / steps)) place3d.moved();
-      body.light((id) => Math.max((lit.from.has(id) ? 1 - lit.share : 0) + (lit.to.has(id) ? lit.share : 0), id === pointed ? 0.45 : 0));
+      body.light((id, copy) => {
+        const one = copy ? `${id}.${copy}` : id;
+        return Math.max((lit.from.has(one) ? 1 - lit.share : 0) + (lit.to.has(one) ? lit.share : 0), id === pointed ? 0.45 : 0);
+      });
       renderer.render(place3d.scene, camera);
       setNames();
     } catch (err) {
@@ -537,7 +540,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       front = null;
       draw();
     },
-    /** To a step. ms: 0 for at once. about: the ids of the parts it is about. */
+    /** To a step. ms: 0 for at once. about: the ids of the parts it is about, and of a row the copies too, as pin.3. */
     async show(to, about, { ms = (to > t && model.times?.[to - 1]) || STEP, from = t } = {}) {
       const mine = ++last;
       if (Math.abs(to - t) <= 1) from = t; // from where it is, also in the middle of a step
