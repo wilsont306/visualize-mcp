@@ -410,15 +410,17 @@ test('the fullest lesson the limits allow is mended and read in a moment', () =>
   const text = `${'The coil turns — the ring: a swap; and so on '.repeat(12)}`.slice(0, LIMITS.line - 1).concat('.');
   const question = { kind: 'choice', q: text, options: Array(5).fill(0).map((_, k) => `${k} ${text}`.slice(0, LIMITS.line)), answer: 0, why: [null, text, text, text, text], because: text, hint: text };
   const lesson = { ...notes(), blocks: Array(LIMITS.blocks).fill(0).map((_, i) => ({ type: 'quiz', id: `q${i}`, title: 'Q', questions: Array(LIMITS.questions).fill(0).map(() => ({ ...question, again: { ...question, kind: undefined } })), sources: [1] })) };
-  const start = performance.now();
+  const worked = () => process.cpuUsage().user / 1000; // this program's own time: other work on the machine doesn't count
+  const start = worked();
   assert.ok(marksLeft(cleanLesson(lesson)).length > 1000);
-  const took = performance.now() - start;
+  const took = worked() - start;
   assert.ok(took < 5000, `${Math.round(took)} ms`);
   // Long runs of one sign cost no more than other letters do.
   for (const run of ['— ', ' - ', ': ', '; ', '(', '"', '“', '`', "'", 'a—', 'not just ', 'here is the ']) {
-    const from = performance.now();
+    const from = worked();
     marksLeft(cleanLesson(notes(run.repeat(20000 / run.length))));
-    assert.ok(performance.now() - from < 2000, `a run of ${JSON.stringify(run)}: ${Math.round(performance.now() - from)} ms`);
+    const spent = worked() - from;
+    assert.ok(spent < 2000, `a run of ${JSON.stringify(run)}: ${Math.round(spent)} ms`);
   }
 });
 
