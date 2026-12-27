@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-Ours are 19 to 24 seconds, less than half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+Ours are 19 to 35 seconds, shorter than all three, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## What the top faceless AI accounts do
 
@@ -46,7 +46,7 @@ Big accounts get more likes anyway, and some posts were only a day or two old, s
 - **Ending.** Comment one word, shown as if typed.
 - **neuronvisuals** (1M followers) uses another format: silent stick figures, two labels, about 11 seconds. [Postiz reports](https://postiz.com/blog/claude-animation-faceless-videos) 228M views on three of them (not checked here).
 
-What changed in ours: Claude is a clay block with slit eyes, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 23 seconds. If people watch to the end, try a 45 to 60 second quicksort next.
+What changed in ours: Claude is a clay block with slit eyes, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 35 seconds. Quicksort is the longest, because it explains the split step by step.
 
 ## Captions
 

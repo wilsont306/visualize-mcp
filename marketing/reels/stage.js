@@ -112,7 +112,7 @@ const SHOTS = {
   wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.25, 0, 8.0, -0.2, 984], bot2: [0.8, 2.35, 0, 8.8, 0.3, 984],
   botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
-  title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
+  title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], split: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
 };
 
 // ---------- worlds
@@ -262,7 +262,7 @@ function lab() {
   const HOT = new THREE.Color(0xd97757), spots = title.flatMap((w, n) => w.letters.map((m) => { m.y0 = n ? 4.35 : 5.85; return m; })), lock = lines[0].words[0].e + 0.42;
   const deals = [[6, 2, 8, 0, 4, 7, 1, 5, 3]]; { const a = deals[0].slice(); for (let i = 0; i < 9; i++) { const j = a.indexOf(i); if (j !== i) { [a[i], a[j]] = [a[j], a[i]]; deals.push(a.slice()); } } }
   const N = 32, order = [17, 4, 22, 9, 30, 13, 2, 26, 7, 19, 11, 28, 1, 24, 15, 6, 21, 10, 29, 3, 18, 8, 25, 14, 31, 5, 20, 12, 27, 23, 32, 16];
-  const W = 4.5, G = act('go'), start = G.voice + 0.1, rate = 120 / (G.end - 0.05 - start), slow = 376 / (lines.find((l) => l.say.startsWith('Already')).voiceEnd - 0.35 - (start + 120 / rate)), score = act('score').start;
+  const W = 4.5, G = act('go'), start = G.voice + 0.1, rate = 120 / (G.end - 0.05 - start), slow = 376 / (act('score').start - 0.3 - (start + 120 / rate)), score = act('score').start;
   const rows = [[order, 5.4], [[...order].sort((a, b) => a - b), 3.38]].map(([input, y], r) => {
     const run = trace('quick', input); const at = [0]; const done = [new Set()]; let n = 0;
     run.steps.forEach((s, i) => { done[i + 1] = done[i]; if (s.op === 'compare') { n++; at[n] = i; } });
@@ -270,11 +270,38 @@ function lab() {
     const bars = Array.from({ length: N }, (_, i) => { const m = mesh(new THREE.BoxGeometry(W / N - 0.025, 1, 0.3), mat(0xffffff), (i + 0.5) * W / N - W / 2, 0, 0, g); m.geometry.translate(0, 0.5, 0); return m; });
     return { run, at, bars, g, y, total: n, cur: input.slice() };
   });
-  const hud = $('#hud'); hud.innerHTML = [0, 1].map((r) => `<div class="hud" id="l${r}" style="left:95px"><span class="pill" style="background:#f3eee4;color:#12141c">${r ? 'ALREADY SORTED' : 'SHUFFLED'}</span></div><div class="hud" id="c${r}" style="right:95px;text-align:right"></div>`).join('') + '<div class="hud" id="arrow" style="color:#ffffff;font-size:38px">last number ▼</div>';
+  const hud = $('#hud'); hud.innerHTML = [0, 1].map((r) => `<div class="hud" id="l${r}" style="left:95px"><span class="pill" style="background:#f3eee4;color:#12141c">${r ? 'ALREADY SORTED' : 'SHUFFLED'}</span></div><div class="hud" id="c${r}" style="right:95px;text-align:right"></div>`).join('') + [0, 1].map((i) => `<div class="hud" id="g${i}"></div>`).join('');
   const px = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) * 540, (1 - v.y) * 960]; };
   const PIV = new THREE.Color(0xffffff), CMP = new THREE.Color(0xff7a45), DONE = new THREE.Color(0x4fe07f), IDLE = [new THREE.Color(0x9aa3b8), new THREE.Color(0x9aa3b8)];
-  const D = lines[1].start, split = lines.find((l) => l.say.startsWith('Quicksort')), big = lines.find((l) => l.say.startsWith('Already')), closeAt = lines.find((l) => l.panel === 'algo')?.start ?? 1e9;
+  const D = lines[1].start, closeAt = lines.find((l) => l.panel === 'algo')?.start ?? 1e9;
   burst(start + 120 / rate, 50, FUN, { y: 5.6, z: -0.3, up: 4.5, wide: 5, size: 0.15, life: 1.6, seed: 4 });
+  // The explanation: seven numbers. Each stage says where every number stands (x), how far it is lifted, and its colour.
+  // The order after the first split is what the real partition leaves: 2 1 3 | 4 | 6 7 5.
+  const A = [5, 2, 7, 1, 6, 3, 4], TINT = { n: 0xb9c0d2, p: 0xff7a45, s: 0x6fa8ff, b: 0xf0c48a, d: 0x4fe07f }, slot = (i) => (i - 3) * 0.62;
+  const said = (a, w) => wordAt(act(a), w), row7 = (o, up) => (v) => [slot(o.indexOf(v)), v === up ? 0.3 : 0, v === up ? 'p' : 'n'];
+  const S7 = [1, 2, 3, 4, 5, 6, 7], cutAt = (o, p, big) => (v) => { const i = o.indexOf(v), k = o.indexOf(p); return [slot(i) + (i < k ? -0.2 : i > k ? 0.2 : 0), 0, i < k ? 's' : i > k ? (big ? 'b' : 'n') : big ? 'd' : 'p']; };
+  const A2 = [2, 1, 3, 4, 6, 7, 5], many = act('every'), step = (many.voiceEnd - many.voice) / 6;
+  const stages = [[act('pick').start, row7(A)], [said('pick', 'last'), row7(A, 4)], [said('part', 'smaller'), (v) => (v < 4 ? cutAt(A2, 4)(v) : v === 4 ? [slot(6), 0.3, 'p'] : [slot({ 7: 3, 5: 4, 6: 5 }[v]), 0, 'n'])], [said('part', 'bigger'), cutAt(A2, 4, 1)],
+    [act('sorted').start, row7(S7)], [said('sorted', 'biggest'), row7(S7, 7)], [said('stuck', 'everything'), cutAt(S7, 7, 1)],
+    ...[6, 5, 4, 3, 2, 1].map((p, i) => [many.voice + i * step, (v) => [slot(v - 1) + (v >= 7 ? 0.2 : 0), v === p ? 0.3 : 0, v > p ? 'd' : v === p ? 'p' : 's']]),
+    [act('random').start, row7(S7)], ...[2, 6, 3, 5, 1, 4].map((p, i) => [said('random', 'random') - 0.3 + i * 0.08, row7(S7, p)]), [said('random', 'splits'), cutAt(S7, 4, 1)]].sort((a, b) => a[0] - b[0]);
+  const NOTES = [[said('pick', 'last') + 0.05, said('part', 'smaller'), 0, slot(6) - 0.35, 'THE PIVOT', 'p'], [said('part', 'smaller') + 0.1, act('halves').start, 0, -1.45, 'SMALLER', 's'], [said('part', 'bigger') + 0.1, act('halves').start, 1, 1.45, 'BIGGER', 'b'],
+    [act('halves').start, act('sorted').start, 0, -1.45, '3 TO GO', 's'], [act('halves').start + 0.1, act('sorted').start, 1, 1.45, '3 TO GO', 'b'], [said('sorted', 'biggest') + 0.05, said('stuck', 'everything'), 0, slot(6) - 0.35, 'THE PIVOT', 'p'],
+    [said('stuck', 'everything') + 0.1, many.voice, 0, -0.5, 'STILL 6 TO GO', 's'], [said('stuck', 'one'), many.voice, 1, 1.95, 'DONE', 'd'], ...[5, 4, 3, 2, 1, 0].map((n, i) => [many.voice + i * step, i === 5 ? act('score').start : many.voice + (i + 1) * step, 0, 0, n ? `ROUND ${i + 2} · STILL ${n} TO GO` : 'ROUND 7 · DONE', n ? 's' : 'd']),
+    [said('random', 'splits') + 0.1, 1e9, 0, -1.45, '3 TO GO', 's'], [said('random', 'splits') + 0.1, 1e9, 1, 1.45, '3 TO GO', 'b']];
+  const blocks = S7.map((v) => {
+    const h = 0.55 + v * 0.29, g = group(scene, 0, 4.3, -0.8), m = mesh(box(0.56, h, 0.4, 0.06), mat(TINT.n), 0, h / 2, 0, g); const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.font = '900 112px R'; c.textAlign = 'center'; c.fillStyle = '#12141c'; c.fillText(v, 64, 104);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; mesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), 0, 0.31, 0.21, g).castShadow = false; return { v, g, m };
+  });
+  const shelf = mesh(box(W + 0.5, 0.1, 0.55, 0.04), 0x1a1d28, 0, 4.24, -0.8), from = new THREE.Color(), to = new THREE.Color();
+  function explain(t) {
+    const on = world.shot === 'split'; shelf.visible = on; const n = Math.max(0, stages.findLastIndex((x) => t >= x[0])), quick = (stages[n + 1]?.[0] ?? 1e9) - stages[n][0] < 0.12 ? 0.07 : 0.26;
+    blocks.forEach(({ v, g, m }, i) => {
+      g.visible = on; const b = stages[n][1](v), a = (stages[n - 1] ?? stages[n])[1](v), k = ease((t - stages[n][0] - (quick > 0.1 ? i * 0.012 : 0)) / quick), hop = Math.abs(a[0] - b[0]) > 0.3 ? Math.sin(k * Math.PI) * 0.35 : 0, drop = n ? 1 : back((t - stages[0][0] - i * 0.04) / 0.3);
+      g.position.set(mix(a[0], b[0], k), 4.3 + mix(a[1], b[1], k) + hop + (1 - drop) * 3, -0.8 + hop * (i % 2 ? 1.4 : 0.5)); m.material.color.copy(from.set(TINT[a[2]])).lerp(to.set(TINT[b[2]]), k); m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = b[2] === 'p' ? 0.5 : 0.14;
+    });
+    for (let i = 0; i < 2; i++) { const l = $(`#g${i}`), x = NOTES.findLast((q) => q[2] === i && t >= q[0] && t < q[1]); l.style.display = on && x ? '' : 'none'; if (!x) continue; const [X, Y] = px(x[3], 4.0, -0.7), q = x[4].startsWith('ROUND') ? 1 : back((t - x[0]) / 0.2); l.innerHTML = `<span class="pill" style="background:#${TINT[x[5]].toString(16).padStart(6, '0')};color:#12141c">${x[4]}</span>`; l.style.left = `${X}px`; l.style.top = `${Y - 24}px`; l.style.transform = `translateX(-50%) scale(${Math.max(0, q)})`; }
+  }
   // Both lists run at one speed until the shuffled one is done; the rest is slowed down so it can be explained.
   const counted = (t) => { const d = start + 120 / rate; return t < d ? (t - start) * rate : 120 + (t - d) * slow; };
   world.tick = (t, line) => {
@@ -283,9 +310,9 @@ function lab() {
       spots.forEach((m, i) => { const a = spots[deals[n].indexOf(i)], b = spots[deals[n + 1].indexOf(i)], hop = a === b ? 0 : Math.sin(f * Math.PI), c = t - lock, s = 1 + 0.22 * hop + (c > 0 ? 0.3 * Math.exp(-c * 7) * Math.cos(c * 22) : 0);
         m.parent.position.set(0, 0, -0.9); m.castShadow = false; m.position.set(mix(a.home.x, b.home.x, f), mix(a.y0, b.y0, f) + 0.08 * Math.sin(t * 5 + i) + (gone > 0 ? gone * gone * 60 : 0), hop * (i % 2 ? 1.6 : 0.7)); m.rotation.set(0, hop * 0.7, (c < 0 ? 0.1 * Math.sin(t * 22 + i) : 0)); m.scale.setScalar(s); const heat = Math.min(1, hop * 1.4 + (c > 0 ? 1.2 * Math.exp(-c * 3) : 0)); m.material.color.set(0xf3eee4).lerp(HOT, heat); m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = 0.12 + 0.5 * heat; m.visible = gone < 0.4 && world.shot !== 'botx'; }); }
     hud.style.display = show ? '' : 'none';
-    if (world.shot !== 'race') hud.style.display = 'none';
+    if (world.shot !== 'race' && world.shot !== 'split') hud.style.display = 'none';
     rows.forEach((row, r) => {
-      row.g.visible = world.shot === 'race'; const drop = back((t - D + 0.32 - r * 0.12) / 0.42); row.g.position.y = row.y + (1 - drop) * 3;
+      row.g.visible = world.shot === 'race'; for (const q of ['l', 'c']) $(`#${q}${r}`).style.visibility = row.g.visible ? '' : 'hidden'; const drop = back((t - D + 0.32 - r * 0.12) / 0.42); row.g.position.y = row.y + (1 - drop) * 3;
       const n = Math.floor(clamp(counted(t), 0, row.total)), over = counted(t) >= row.total, s = n ? row.run.steps[row.at[n]] : null;
       const a = over ? row.run.output : s ? s.array : row.run.input;
       row.bars.forEach((b, i) => {
@@ -299,9 +326,7 @@ function lab() {
       const c = $(`#c${r}`); const S = t > score ? 1 + 0.5 * back((t - score) / 0.3) : 1; c.style.top = `${p[1] - 20}px`; c.style.transform = `scale(${S})`; c.style.transformOrigin = '100% 60%';
       c.style.display = t < start ? 'none' : ''; c.style.color = over ? (r ? '#ff8a70' : '#7dffa6') : '#ffffff'; c.innerHTML = `${n} checks${over && !r && t < score ? ' ✓' : ''}`;
     });
-    const row = rows[1], n = Math.floor(clamp(counted(t), 0, row.total)), s = row.run.steps[row.at[n]]; const arrow = $('#arrow'); const on = show && t > split.start + 0.3 && t < big.end && s?.j != null && n < row.total;
-    arrow.style.display = on ? '' : 'none';
-    if (on) { const [x, y] = px((s.j + 0.5) * W / N - W / 2, row.y + 0.1 + s.array[s.j] / N * 1.28, -0.7); arrow.style.left = `${Math.max(x, 330)}px`; arrow.style.top = `${y - 52 + Math.sin(t * 9) * 5}px`; arrow.style.transform = 'translateX(-88%)'; }
+    explain(t);
     world.shake = t - D > 0.12 ? 0.18 * Math.exp(-(t - D - 0.12) * 9) : 0;
   };
 }
@@ -368,8 +393,8 @@ function draw(frame) {
   // The camera pushes in slowly through each shot; a cut lands with a small punch. Lines that share a shot share its move.
   const n = SEGS.findLastIndex((x) => t >= x.start - 1e-6), seg = SEGS[Math.max(0, n)];
   const [x, y, z, d, yaw, capY] = SHOTS[seg.shot], since = t - seg.start, k = clamp(since / (seg.end - seg.start));
-  const push = reel.world === 'lab' && seg.shot === 'race' ? 1 - 0.015 * Math.sin(t) : (1 - 0.075 * k) * (1 + (n ? 0.09 * Math.exp(-since * 11) : 0));
-  const swing = yaw + (k - 0.5) * 0.07 * (n % 2 ? 1 : -1) * (seg.shot === 'race' ? 0 : 1);
+  const push = reel.world === 'lab' && (seg.shot === 'race' || seg.shot === 'split') ? 1 - 0.015 * Math.sin(t) : (1 - 0.075 * k) * (1 + (n ? 0.09 * Math.exp(-since * 11) : 0));
+  const swing = yaw + (k - 0.5) * 0.07 * (n % 2 ? 1 : -1) * (seg.shot === 'race' || seg.shot === 'split' ? 0 : 1);
   camera.position.set(x + Math.sin(swing) * d * push, y + 0.55, z + Math.cos(swing) * d * push); camera.lookAt(x, y, z); camera.updateMatrixWorld();
   world.shot = seg.shot; world.tick(t, line);
   if (world.shake) { const s = world.shake; camera.position.x += Math.sin(t * 91) * s * 0.6; camera.position.y += Math.sin(t * 77) * s; }

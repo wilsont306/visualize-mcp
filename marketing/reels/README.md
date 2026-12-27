@@ -6,9 +6,9 @@ Three vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: n
 |---|---|---|
 | `killed` | The Claude logo smashes the word LEARNING. "Nope. Just the boring part." | Ask, research, lesson, check |
 | `kickflip` | Fifty videos stack into a wall and the board goes through it. "Still can't land one." | The 3D model, scrubbing, the mistake to avoid |
-| `race` | The letters of QUICKSORT sort themselves. "Quicksort has one embarrassing flaw." | Quicksort really running: 120 checks shuffled, 496 already sorted |
+| `race` | The letters of QUICKSORT sort themselves. "Quicksort has one embarrassing flaw." | Quicksort really running: 120 checks shuffled, 496 already sorted, then why, with seven numbered blocks, and the fix |
 
-Lessons on screen are the real lesson page, filmed from what the real server returned (`kickflip.json` and `docs/examples/quicksort.json`). The race runs `src/engines/algorithms.js`; both lists run at one speed until the shuffled one finishes, then the rest is slowed down for the explanation (the counter shows real comparisons throughout). The prompt box, the source list and the wall of text are drawn for the video. The source list names the sources in `kickflip.json`.
+Lessons on screen are the real lesson page, filmed from what the real server returned (`kickflip.json` and `docs/examples/quicksort.json`). The race runs `src/engines/algorithms.js`; both lists run at one speed until the shuffled one finishes, then the rest is slowed down until the score (the counter shows real comparisons throughout). The prompt box, the source list and the wall of text are drawn for the video. The source list names the sources in `kickflip.json`.
 
 ## Change something
 

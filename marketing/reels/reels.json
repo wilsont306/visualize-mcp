@@ -780,65 +780,144 @@
      "shot": "sam0",
      "sam": "sad/up/down",
      "bot": "smug/cam",
-     "after": 0.15,
-     "sfx": [
-      [
-       "blips",
-       0.0
-      ]
-     ],
+     "after": 0.2,
      "tag": "*QUICKSORT* · SAME 32 NUMBERS"
     },
     {
      "who": "bot",
-     "say": "Quicksort splits the list around the *last number.*",
-     "shot": "race",
+     "say": "It picks one number. The *last* one.",
+     "shot": "split",
+     "act": "pick",
+     "tag": "*QUICKSORT* · STEP BY STEP",
      "bot": "happy/up/point",
      "sam": "flat/up",
-     "after": 0,
      "sfx": [
       [
        "pop",
-       1.6
+       0
+      ],
+      [
+       "ding",
+       "last"
       ]
      ],
-     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
+     "after": 0.15,
+     "speed": 1.12
     },
     {
      "who": "bot",
-     "say": "Already sorted? The last one's always the *biggest.* So nothing splits.",
-     "shot": "race",
-     "bot": "smug/up/point",
-     "sam": "shock/up",
-     "after": 0.05,
+     "say": "*Smaller* ones go left. *Bigger* ones go right.",
+     "shot": "split",
+     "act": "part",
+     "tag": "*QUICKSORT* · STEP BY STEP",
+     "bot": "happy/up/point",
+     "sam": "flat/up",
      "sfx": [
       [
-       "blips",
-       0.0
+       "whoosh",
+       "smaller"
+      ],
+      [
+       "whoosh",
+       "bigger"
       ]
      ],
-     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
+     "after": 0.15,
+     "speed": 1.12
+    },
+    {
+     "who": "bot",
+     "say": "Now you have two *short* lists. Way easier.",
+     "shot": "split",
+     "act": "halves",
+     "tag": "*QUICKSORT* · STEP BY STEP",
+     "bot": "happy/sam",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ]
+     ],
+     "after": 0.25,
+     "speed": 1.12
+    },
+    {
+     "who": "bot",
+     "say": "But if it's sorted, the last one is the *biggest.*",
+     "shot": "split",
+     "act": "sorted",
+     "tag": "*QUICKSORT* · ALREADY SORTED",
+     "bot": "smug/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "whoosh",
+       0
+      ],
+      [
+       "ding",
+       "biggest"
+      ]
+     ],
+     "after": 0.15,
+     "speed": 1.12
+    },
+    {
+     "who": "bot",
+     "say": "So *everything* goes left. You only finished *one* number.",
+     "shot": "split",
+     "act": "stuck",
+     "tag": "*QUICKSORT* · ALREADY SORTED",
+     "bot": "smug/up/point",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "whoosh",
+       "everything"
+      ],
+      [
+       "pop",
+       "one"
+      ]
+     ],
+     "after": 0.15,
+     "speed": 1.12
     },
     {
      "who": "sam",
-     "say": "Four times the *work.* For being organized.",
-     "shot": "race",
-     "sam": "sad/cam",
-     "bot": "smug/cam",
-     "after": 0.1,
-     "act": "score",
+     "say": "And it does that *every* time?",
+     "shot": "split",
+     "act": "every",
+     "tag": "*QUICKSORT* · ALREADY SORTED",
+     "bot": "smug/sam",
+     "sam": "shock/up",
      "sfx": [
       [
-       "ding",
-       0.0
+       "ticks",
+       0.1
       ]
      ],
+     "after": 0.25,
+     "speed": 1.2
+    },
+    {
+     "who": "bot",
+     "say": "Yep. Four times the *work.*",
+     "shot": "race",
+     "act": "score",
      "tag": "*QUICKSORT* · SAME 32 NUMBERS",
-     "fx": [
+     "bot": "smug/cam",
+     "sam": "sad/cam",
+     "sfx": [
       [
-       "hit",
-       0
-      ],
+       "stamp",
+       0.05
+      ]
+     ],
+     "after": 0.2,
+     "speed": 1.12,
+     "fx": [
       [
        "ring",
        0,
@@ -846,6 +925,39 @@
        600
       ]
      ]
+    },
+    {
+     "who": "sam",
+     "say": "So how do you *fix* it?",
+     "shot": "sam0",
+     "act": "ask",
+     "tag": "*QUICKSORT* · THE FIX",
+     "bot": "flat/sam",
+     "sam": "flat/bot",
+     "sfx": [],
+     "after": 0,
+     "speed": 1.2
+    },
+    {
+     "who": "bot",
+     "say": "Pick a *random* one. Now it *splits* again.",
+     "shot": "split",
+     "act": "random",
+     "tag": "*QUICKSORT* · THE FIX",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "ticks",
+       "random"
+      ],
+      [
+       "sparkle",
+       "splits"
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.12
     },
     {
      "who": "bot",
