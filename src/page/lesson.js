@@ -4295,7 +4295,10 @@ export function start() {
     // Answers to pick from that are out of sight under it: one is in sight as long as its middle is.
     const edge = foot.getBoundingClientRect().top;
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
+    // The question of a run's practice, too, while it waits for an answer: it opens as the run ends, and the foot is its from then on.
+    const asked = foot.parentElement.querySelector('.algo-practice:has(input:not([readonly])) .q');
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
+    else if (asked && isShown(asked) && asked.getBoundingClientRect().top + 12 > edge) foot.dataset.below = 'The question is below';
     else delete foot.dataset.below;
     // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
     const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);

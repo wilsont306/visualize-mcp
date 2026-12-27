@@ -943,6 +943,30 @@ const lessons = () => {
     }
   });
 
+  // Nothing moves at the end, so the page is there from Play on: the bars at the top of the window, and room for what opens under them.
+  check('who looks on at a run to its end has the sorted bars and the question after it in sight, or is told where that is', { reducedMotion: 'reduce' }, async (page, t) => {
+    await page.clock.install();
+    const lessons = await startsAt(page, 'algorithm');
+    if (!lessons.length) t.diagnostic('none of the lessons shows a run');
+    for (const [width, height, fits] of [[1866, 860, true], [1440, 900, true], [1280, 800, true], [1536, 730, false], [1366, 600, false]]) for (const begin of lessons) {
+      await page.setViewportSize({ width, height });
+      const step = await begin(), quiz = step.locator('.algo-practice');
+      await step.getByRole('button', { name: 'Play' }).first().click();
+      await page.clock.runFor(200000);
+      await quiz.waitFor();
+      await page.evaluate(stands, 6);
+      const { bar, bars, name, question, line, foot, says } = await page.evaluate(() => {
+        const frame = document.querySelector('.lesson iframe:not([hidden])'), down = frame.getBoundingClientRect().top, step = frame.contentDocument.querySelector('.step[data-state=now]'), top = (one) => down + step.querySelector(one).getBoundingClientRect().top;
+        const sign = frame.contentWindow.getComputedStyle(step.querySelector('.cell > .acts'), '::after').content;
+        return { bar: document.querySelector('.top').getBoundingClientRect().bottom, bars: top('.bars'), name: top('h2'), question: top('.algo-practice .q'), line: parseFloat(getComputedStyle(step.querySelector('.algo-practice .q')).lineHeight), foot: top('.cell > .acts'), says: sign === 'none' ? '' : sign };
+      });
+      const at = `at ${width}x${height}: ${JSON.stringify({ bar, bars, name, question, foot, says })}`;
+      assert.ok(name >= bar && bars < foot, `the name and the bars ${at}`);
+      assert.equal(question + line <= foot, fits, `the question ${at}`);
+      assert.equal(says, fits ? '' : '"The question is below"', at);
+    }
+  });
+
   check('in the low window of a phone a step told line by line opens with its first line in sight', { path: LESSONS.biology.page, viewport: SMALL, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, async (page, t) => {
     let seen = 0;
     for (const { page: path, title } of Object.values(LESSONS)) {

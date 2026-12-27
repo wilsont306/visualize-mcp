@@ -470,6 +470,7 @@ Five kinds. One state set for all of them.
   items marked.
 - Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
   ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
+  The question that opens under a run is said there too while it waits for an answer: "The question is below".
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question

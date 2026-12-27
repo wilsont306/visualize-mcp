@@ -402,11 +402,13 @@ export function algorithmBlock(b, ctx) {
     if (ask.hidden) say(note.textContent);
   }
   // As it starts to play the run comes into view: where it does not all fit, the bars before the button that stops them.
+  // In a tall frame the bars go to the top of the window: nothing moves there as the run ends (forward), and so the
+  // practice that opens under it has room above the foot.
   play.addEventListener('click', () => {
     if (timer) return stop();
     play.playing(true);
     timer = setTimeout(forward, 0);
-    inView(() => showInTurn(c.acts, bars));
+    inView(() => (tall ? bars.scrollIntoView({ block: 'start', behavior: 'instant' }) : showInTurn(c.acts, bars)));
   });
   turn.addEventListener('click', () => {
     if (practising) return backToRun();

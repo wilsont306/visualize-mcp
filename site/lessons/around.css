@@ -32,3 +32,5 @@ body { flex-wrap: wrap; } /* the lesson page puts what is in it side by side */
 .framed .around { display: none; }
 .framed .nb:not(.whole) .step[data-state=now] > .cell { display: flex; flex-direction: column; min-height: 585px; }
 .framed .nb:not(.whole) .step[data-state=now] > .cell > .foot { flex: 1 0 auto; }
+/* As a run starts to play its bars go to the top of the window: a little under it, so that the name of the step is whole over them. */
+.framed .bars { scroll-margin-top: var(--ds-s6); }
