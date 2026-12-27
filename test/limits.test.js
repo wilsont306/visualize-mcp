@@ -130,6 +130,7 @@ function fullest(photo) {
               names: Object.fromEntries(upto(LIMITS.names, (k) => [named(`p${k + 5}`), long(LIMITS.says, k)])),
               arrows: upto(LIMITS.arrows, (k) => ({ on: named(`p${k + 1}`), way: [0, 1, 0], kind: 'push', says: long(LIMITS.says, k) })),
               flow: { [named('tube')]: 1 },
+              half: upto(LIMITS.half, () => named('rod')),
             }
           : { hide: [...upto(LIMITS.parts - 5, (k) => named(`p${k + 1}`)), ...['ring', 'hand', 'tube', 'rod'].map(named)] }),
       })),

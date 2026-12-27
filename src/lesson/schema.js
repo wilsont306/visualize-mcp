@@ -191,16 +191,16 @@ export const examTaken = {
 // A 3D model. Its fields are told in few words: research_plan's guide (rigguide.js) shows how to build one.
 const part = z.strictObject({
   id: name,
-  parent: name.optional().describe('What it hangs from. Only the root has none'),
+  parent: name.optional().describe('Only the root has none'),
   shape: z.enum(PART_SHAPES),
   size: triple.optional().describe('[x, y, z], the box it fills. Long shapes lie along y (tip and plus up), flat round ones face z'),
-  at: triple.optional().describe("Its hinge, in the parent's frame"),
+  at: triple.optional().describe("Its place in the parent"),
   offset: triple.optional().describe('From there to its centre'),
   tilt: triple.optional().describe('How it is set in, in degrees about x, y, z'),
-  axis: z.enum(AXES).optional().describe("What it turns about, in the parent's frame (y up, z towards the viewer). Without, it is fixed"),
+  axis: z.enum(AXES).optional().describe("It turns about this (y up, z towards the viewer). Without, it is fixed"),
   tone: z.enum(TONES).optional(),
   kind: text(LIMITS.kind).optional().describe('An atom needs its element. A hand needs left or right and open, flat, fist, point, grip or thumb. A magnet of one pole is N or S. An arrow is push, move or current, a coil round or square'),
-  n: z.number().optional().describe('Teeth of a gear, turns of a coil or spring, spokes of a wheel'),
+  n: z.number().optional().describe('How many teeth, turns or spokes'),
   arc: pair.optional().describe('Only a piece of a ring or magnet, [from, to] in degrees, anticlockwise from +x'),
   hole: z.number().meta({ minimum: LIMITS.hole[0], maximum: LIMITS.hole[1] }).optional().describe("A ring's opening, as a share of its width"),
   path: some(triple, ...LIMITS.path).optional().describe("A tube's points, in the parent's frame, in place of size and at"),
@@ -220,10 +220,11 @@ const keyframe = z.strictObject({
   slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed from its place. It stays too'),
   turn: triple.optional().describe("The root's turn, in degrees about x, y, z"),
   move: triple.optional().describe("The root's position"),
-  names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. Names, arrows, flow and hide are for this pose alone`),
+  names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. From here on all is for this pose alone`),
   arrows: some(z.strictObject({ on: name, way: triple.describe('Also its length'), kind: z.enum(ARROWS).optional(), says: says.optional() }), 1, LIMITS.arrows).optional(),
   flow: byPart(z.number(), LIMITS.parts).optional().describe('1 or -1, for what runs in a tube, coil, ring or rod'),
-  hide: some(name, 1, LIMITS.parts - 1).optional().describe('Parts not there, with what hangs from them'),
+  half: some(name, 1, LIMITS.half).optional().describe('Bonds half made'),
+  hide: some(name, 1, LIMITS.parts - 1).optional().describe('Not there, nor what hangs from them'),
 });
 
 // A photo from Wikimedia Commons (free to reuse; the page credits the author and licence).
@@ -307,7 +308,7 @@ const block = z.discriminatedUnion('type', [
     ...more,
     view: pair.optional().describe('Degrees round and up it is first seen from'),
     parts: some(part, 1, LIMITS.parts),
-    keyframes: some(keyframe, 2, LIMITS.keyframes).describe('The page eases between them'),
+    keyframes: some(keyframe, 2, LIMITS.keyframes),
   }).describe('A 3D model of stiff parts that turn, slide or join two others, played pose by pose'),
   z.strictObject({
     type: z.literal('footage'),

@@ -59,7 +59,7 @@ test('its example breaks no rule, gets no remark, and is true: the rod stays as 
   const rod = EXAMPLE.parts.find((p) => p.id === 'rod');
   for (const { t } of EXAMPLE.keyframes) {
     const [a, b] = linkEnds(EXAMPLE, rod, framesAt(EXAMPLE, t));
-    assert.ok(Math.abs(Math.hypot(...a.map((v, i) => v - b[i])) - 4) < 0.01, `at ${t} s`);
+    assert.ok(Math.abs(Math.hypot(...a.map((v, i) => v - b[i])) - 3) < 0.01, `at ${t} s`);
   }
   const words = EXAMPLE.keyframes.flatMap((k) => [k.caption, ...Object.values(k.names ?? {}), ...(k.arrows ?? []).map((a) => a.says)]).join(' ');
   assert.doesNotMatch(words, /[–—;:]/);

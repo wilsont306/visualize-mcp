@@ -21,6 +21,7 @@ export const isRoot = (p) => p.parent === undefined && p.between === undefined;
 //     index. They are of their own pose only.
 //   hidden: by part id, how far a part is gone, from 0 to 1 (not there). It has only parts that are gone or fading: those a
 //     keyframe hides, what hangs from them, and what is between them and others.
+//   half: by part id, how far a part between two others is only half there (a bond half made), from 0 to 1, in the same way.
 export function poseAt(rig, t) {
   const frames = filled(rig);
   const last = frames.length - 1;
@@ -30,14 +31,15 @@ export function poseAt(rig, t) {
   while (frames[k + 1].t <= t) k++;
   const [a, b] = [frames[k], frames[k + 1]];
   const f = ease((t - a.t) / (b.t - a.t));
-  const fading = Object.keys({ ...a.hidden, ...b.hidden });
+  const faded = (one, other) => Object.fromEntries(Object.keys({ ...one, ...other }).map((id) => [id, lerp(one[id] ?? 0, other[id] ?? 0, f)]).filter(([, far]) => far > 0));
   return {
     t,
     joints: blend(a.joints, b.joints, lerp, f),
     slide: blend(a.slide, b.slide, lerp3, f),
     turn: lerp3(a.turn, b.turn, f),
     move: lerp3(a.move, b.move, f),
-    hidden: Object.fromEntries(fading.map((id) => [id, lerp(a.hidden[id] ?? 0, b.hidden[id] ?? 0, f)]).filter(([, gone]) => gone > 0)),
+    hidden: faded(a.hidden, b.hidden),
+    half: faded(a.half, b.half),
     caption: a.caption,
     names: a.names,
     arrows: a.arrows,
@@ -61,8 +63,8 @@ export function filled(rig) {
   };
   const out = rig.keyframes.map((k) => {
     prev = { joints: { ...prev.joints, ...k.joints }, slide: { ...prev.slide, ...k.slide }, turn: k.turn ?? prev.turn, move: k.move ?? prev.move };
-    const hidden = Object.fromEntries([...goneWith(rig, k.hide)].map((id) => [id, 1]));
-    return { t: k.t, caption: k.caption ?? '', ...prev, names: k.names ?? {}, arrows: k.arrows ?? [], flow: k.flow ?? {}, hidden };
+    const whole = (ids) => Object.fromEntries([...ids].map((id) => [id, 1]));
+    return { t: k.t, caption: k.caption ?? '', ...prev, names: k.names ?? {}, arrows: k.arrows ?? [], flow: k.flow ?? {}, hidden: whole(goneWith(rig, k.hide)), half: whole(k.half ?? []) };
   });
   cache.set(rig, out);
   return out;

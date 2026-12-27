@@ -16,28 +16,28 @@ export function rigGuide(topic, kind) {
 }
 
 // A crank: the wheel turns, the piston slides, and the rod follows both. The piston's way is worked out: with the pin 1 from
-// the middle of the wheel and a rod of 4, it stands at cos a + √(16 - sin² a) over the wheel, which is 5, 3.87 and 3.
+// the middle of the wheel and a rod of 3, it stands at cos a + √(9 - sin² a) over the wheel, which is 4, 2.83 and 2.
 export const EXAMPLE = {
   type: 'rig',
   id: 'crank',
   title: 'From up and down to round',
   view: [24, 14],
   parts: [
-    { id: 'board', shape: 'box', size: [4.6, 0.36, 3.4], offset: [0, -1.98, 0], tone: 'wood' },
-    { id: 'post', parent: 'board', shape: 'box', size: [0.6, 7.8, 0.3], at: [0, 2.1, -0.85], tone: 'paper' },
+    { id: 'board', shape: 'box', size: [6.4, 0.36, 3.6], offset: [0, -1.98, 0], tone: 'wood' },
+    { id: 'post', parent: 'board', shape: 'box', size: [0.8, 6.6, 0.3], at: [0, 1.5, -0.85], tone: 'paper' },
     { id: 'wheel', parent: 'board', shape: 'wheel', size: [2.9, 2.9, 0.3], n: 5, axis: 'z', tone: 'blue' },
     { id: 'shaft', parent: 'wheel', shape: 'cylinder', size: [0.36, 1.1, 0.36], at: [0, 0, -0.4], tilt: [90, 0, 0] },
     { id: 'pin', parent: 'wheel', shape: 'cylinder', size: [0.34, 0.8, 0.34], at: [0, 1, 0.45], tilt: [90, 0, 0] },
-    { id: 'piston', parent: 'board', shape: 'cylinder', size: [1.5, 1.2, 1.5], at: [0, 5, 0.45] },
+    { id: 'piston', parent: 'board', shape: 'cylinder', size: [1.5, 1, 1.5], at: [0, 4, 0.45] },
     { id: 'rod', shape: 'cylinder', between: ['pin', 'piston'], thick: 0.32, tone: 'red' },
-    { id: 'cylinder', parent: 'board', shape: 'cylinder', size: [1.7, 3.6, 1.7], at: [0, 4.2, 0.45], tone: 'glass' },
-    { id: 'holder', parent: 'board', shape: 'box', size: [0.9, 0.3, 0.5], at: [0, 4.2, -0.5], tone: 'brass' },
+    { id: 'cylinder', parent: 'board', shape: 'cylinder', size: [1.7, 3.2, 1.7], at: [0, 3.15, 0.45], tone: 'glass' },
+    { id: 'holder', parent: 'board', shape: 'box', size: [0.9, 0.3, 0.5], at: [0, 3.2, -0.5], tone: 'brass' },
   ],
   keyframes: [
     { t: 0, caption: 'The red rod joins the piston to a pin on the wheel.', names: { rod: '', piston: '', pin: '' } },
-    { t: 2, caption: 'Hot gas pushes the piston down. The rod pushes the pin, so the wheel has to turn.', joints: { wheel: -90 }, slide: { piston: [0, -1.13, 0] }, arrows: [{ on: 'piston', way: [0, -1.4, 0], says: 'Pushed down' }] },
+    { t: 2, caption: 'Hot gas pushes the piston down. The rod pushes the pin, so the wheel has to turn.', joints: { wheel: -90 }, slide: { piston: [0, -1.17, 0] }, arrows: [{ on: 'piston', way: [0, -1.4, 0], says: 'Pushed down' }] },
     { t: 4, caption: 'Now the rod stands straight, so a push down would turn nothing. The heavy wheel keeps going by itself.', joints: { wheel: -180 }, slide: { piston: [0, -2, 0] }, names: { wheel: 'Keeps turning' } },
-    { t: 6, caption: 'The pin lifts the piston again. Books call this wheel with its pin a crank.', joints: { wheel: -270 }, slide: { piston: [0, -1.13, 0] }, names: { wheel: 'Crank' }, arrows: [{ on: 'piston', way: [0, 1.4, 0], kind: 'move', says: 'Lifted' }] },
+    { t: 6, caption: 'The pin lifts the piston again. Books call this wheel with its pin a crank.', joints: { wheel: -270 }, slide: { piston: [0, -1.17, 0] }, names: { wheel: 'Crank' }, arrows: [{ on: 'piston', way: [0, 1.4, 0], kind: 'move', says: 'Lifted' }] },
   ],
 };
 
@@ -47,14 +47,14 @@ It has to be understood at a glance.
 - Put the thing it is about in the middle and make it big. Keep the parts round it small and further off, with air between them. Never crowd one spot.
 - Set "view" to [round, up], in degrees to the right and up, so that the part that matters is seen broad side on. A flat coil wants [20, 45], a wheel that faces z wants [20, 15]. What a pose names must not stand behind other parts.
 - Nothing hangs in the air. Put a machine on a board and hold its parts with stands. Atoms and planets need none.
-Places. x goes right, y up, z towards the viewer. One part has no parent and all others hang from it. "at" is where a part sits in its parent and "tilt" sets it at an angle. With an "axis" it can turn, by "joints". Any part can be pushed along with "slide". "between" joins two parts and follows them, for a bond, a rod or a spring. A wire is a tube with a "path". Let round parts that turn have their hinge in their middle.
+Places. x goes right, y up, z towards the viewer. One part has no parent and all others hang from it. "at" is where a part sits in its parent and "tilt" sets it at an angle. With an "axis" it can turn, by "joints". Any part can be pushed along with "slide". "between" joins two parts and follows them, for a bond, a rod or a spring. A wire is a tube with a "path". A wire that goes on and on is made much longer than all the rest, and then it runs out of the picture.
 Shapes. Cylinder, bolt, battery, spring, cone, arrow, bulb and beaker stand along y, with the tip, plus or head up. "tilt" [90, 0, 0] lays one along z and [0, 0, 90] along x. Ring, gear, wheel, pulley, lens and coil face z. A coil that lies flat has "tilt" [-90, 0, 0], and its two ends then come out towards the viewer.
 - A magnet has N at -x and S at +x. "kind" N or S makes it one pole. The bent ones of a motor have "arc" [145, 215] and [-35, 35], and a horseshoe has [180, 360].
 - Gears with teeth of one size mesh. For a tooth size m the gear is m × (n + 2) wide, and two stand m × (n1 + n2) / 2 apart. The second, to the right, has "tilt" [0, 0, 180 / n2] if n2 is even, and turns -n1 / n2 times as far.
-- Atoms are 2 to 2.8 apart. H is 1 wide, C, N and O 1.5, Cl and S 1.8, Br 2.1. Bonds are cylinders "between" them, 0.3 thick. One that forms or breaks goes in "hide" while it is not there.
+- Atoms are 2 to 2.8 apart. H is 1 wide, C, N and O 1.5, Cl and S 1.8, Br 2.1. Bonds are cylinders "between" them, 0.3 thick. One that is half made or half broken in a pose goes in "half", and one that is not there in "hide".
 - A hand has its fingers at +x and its palm at +y. The thumb is at +z on a right hand and at -z on a left one. Sizes are [4.5, 1.25, 2.6] open, [4.55, 1.1, 2.55] flat, [3.05, 1.7, 1.55] fist, [4.3, 1.7, 1.55] point, [3.4, 1.95, 2.7] grip and [3.05, 1.65, 2.7] thumb, or a multiple. A grip of this size holds a rod up to 0.4 thick, which runs along the hand's z. Give it "offset" [-0.77, -0.2, 0], and the rod goes through its "at". Around an upright wire "tilt" [-90, 0, 180] points the right thumb up.
 Colours mean something. Give the two parts to tell apart two strong tones and call them by these in the captions. Give stands paper, wood or metal.
-Poses. 3 to 6, each about one thing. Name 1 to 3 parts with "names", where "" is the part's own name. Give an arrow to what pushes or moves, and "flow" to what a current or water runs through. Work out where parts are in each pose, so that a rod stays as long as it was. Where a slide does not go evenly with a turn, set a pose at least every 90 degrees.
+Poses. 3 to 6, each about one thing. Name 1 to 3 parts with "names", where "" is the part's own name. Give an arrow to what pushes or moves. A push is green, a move yellow and a current white, so take one that has another colour than what it stands on. Give "flow" to what a current or water runs through. Work out where parts are in each pose, so that a rod stays as long as it was. Where a slide does not go evenly with a turn, set a pose at least every 90 degrees.
 Captions are for a child. Say what happens and why, in one to three short sentences, and the course's word last. Write no dashes, colons or semicolons in them.
 A whole one, to go by and not to copy:
 ${JSON.stringify(EXAMPLE)}`;

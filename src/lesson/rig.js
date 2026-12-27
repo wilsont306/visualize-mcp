@@ -27,7 +27,7 @@ const PRINTED = ['box', 'cylinder', 'sphere', 'ring', 'gear', 'wheel', 'magnet',
 const BETWEEN = ['cylinder', 'tube', 'spring', 'arrow'];
 const FLOWS = ['tube', 'coil', 'ring', 'cylinder'];
 const PART = ['id', 'parent', 'shape', 'size', 'at', 'offset', 'tilt', 'axis', 'tone', 'kind', 'n', 'arc', 'hole', 'path', 'thick', 'between', 'print'];
-const FRAME = ['t', 'caption', 'joints', 'slide', 'turn', 'move', 'names', 'arrows', 'flow', 'hide'];
+const FRAME = ['t', 'caption', 'joints', 'slide', 'turn', 'move', 'names', 'arrows', 'flow', 'half', 'hide'];
 // The holder that stands for a part the page can't draw, where others hang from it. Nothing is drawn of it.
 const HOLDER = 'none';
 
@@ -187,6 +187,11 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       if (p.between === undefined && !FLOWS.includes(p.shape)) return `is a ${p.shape}: something runs only in a ${or(FLOWS)}, or a part with "between"`;
       return unseen(id) || (v === 1 || v === -1 ? '' : 'must be 1 or -1: the way it runs');
     });
+    field('half', (w, v) => list(w, v, 1, limits.half).forEach((id, n) => leaving(['keyframes', k, 'half', n], () => {
+      if (!parts.has(id)) bad(`${w}[${n}]`, `"${id}" is not a part`);
+      else if (parts.get(id).between === undefined) bad(`${w}[${n}]`, `"${id}" is whole or not there: only a part with "between" can be half made. Leave it out, or hide it`);
+      else if (unseen(id)) bad(`${w}[${n}]`, `"${id}" ${unseen(id)}`);
+    })));
     field('arrows', (w, v) => list(w, v, 1, limits.arrows).forEach((a, n) => leaving(['keyframes', k, 'arrows', n], () => {
       const spot = `${w}[${n}]`;
       if (!table(spot, a, ['on', 'way', 'kind', 'says'])) return;
@@ -216,7 +221,7 @@ export function mendRig(b, paths) {
     next.parts = kept(next.parts.map((p, k) => (p === GONE ? holder(b.parts[k], left) : p)));
   }
   if (Array.isArray(next.keyframes)) {
-    for (const f of next.keyframes) for (const name of ['arrows', 'hide']) {
+    for (const f of next.keyframes) for (const name of ['arrows', 'half', 'hide']) {
       if (!Array.isArray(f?.[name])) continue;
       f[name] = kept(f[name]);
       if (!f[name].length) delete f[name];

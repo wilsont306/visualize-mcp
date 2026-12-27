@@ -56,6 +56,7 @@ export const LIMITS = {
   print: 3, // letters printed on a part
   names: 3, // parts named in one pose
   arrows: 4, // in one pose
+  half: 10, // parts half there in one pose: bonds half made
   says: 28, // a name or an arrow's words in the picture
   keyframes: 40,
   seconds: 60,

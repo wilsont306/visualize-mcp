@@ -93,6 +93,11 @@ test('a part between two others follows both, from surface to surface of balls, 
   assert.ok(partOrder(rig).findIndex((p) => p.id === 'bond') > partOrder(rig).findIndex((p) => p.id === 'b'));
 });
 
+test('a bond is half there in its own pose only, and fades over', () => {
+  const rig = model([...two, rod], { t: 0 }, { t: 1, half: ['rod'] }, { t: 2 });
+  assert.deepEqual([0, 0.5, 1, 1.5, 2].map((t) => poseAt(rig, t).half), [{}, { rod: 0.5 }, { rod: 1 }, { rod: 0.5 }, {}]);
+});
+
 test('a part’s box is what is drawn of it: a path with its thickness, of an arc only the piece', () => {
   const path = partBox({ shape: 'tube', path: [[0, 0, 0], [4, 2, 0]], thick: 1 });
   assert.deepEqual([path.centre, path.half], [[2, 1, 0], [2.5, 1.5, 0.5]]);
@@ -114,7 +119,7 @@ test('a model may use every shape and every field', () => {
   fine(model(shapes.map((shape) => box(shape, { shape, kind: kinds[shape] })).map((p) => JSON.parse(JSON.stringify(p)))));
   fine({
     ...model([...two, tube, rod, box('r', { shape: 'ring', arc: [10, 170], hole: 0.5, print: 'N' }), box('m', { shape: 'magnet', arc: [180, 360], hole: 0.7 }), box('g', { shape: 'gear', n: 12, tilt: [0, 0, 15], axis: 'z', tone: 'brass' })],
-      { joints: { g: 720 }, slide: { a: [1, 0, 0], wire: [0, 1, 0] }, names: { a: '', g: 'A gear' }, arrows: [{ on: 'b', way: [0, 1, 0], kind: 'move', says: 'Up' }], flow: { wire: 1, rod: -1, r: 1 }, hide: ['m'] }),
+      { joints: { g: 720 }, slide: { a: [1, 0, 0], wire: [0, 1, 0] }, names: { a: '', g: 'A gear' }, arrows: [{ on: 'b', way: [0, 1, 0], kind: 'move', says: 'Up' }], flow: { wire: 1, rod: -1, r: 1 }, half: ['rod'], hide: ['m'] }),
     view: [-180, 80],
   });
   fine(model(Array.from({ length: 39 }, (_, i) => box(`p${i}`))), '40 parts');
@@ -154,6 +159,9 @@ const WRONG = [
   ['a rod to a rod', model([...two, rod, { ...rod, id: 'rod2', between: ['a', 'rod'] }]), /between\[1\]: "rod" is between two others itself/],
   ['a part hung from a rod', model([...two, rod, box('c', { parent: 'rod' })]), /parent: "rod" is between two others/],
   ['a tilt of one number', model([box('a', { tilt: 90 })]), /tilt: must be \[x, y, z\], in degrees/],
+  ['a hinge at the root', { ...model([]), parts: [{ id: 'board', shape: 'box', size: [1, 1, 1], axis: 'y' }] }, /parts\[0\]\.axis: is for a part with a parent/],
+  ['a start after 0', model([], { t: 1 }, { t: 2 }), /keyframes\[0\]\.t: must be 0: the first keyframe is the start/],
+  ['joints in a list', model([box('a', { axis: 'x' })], { joints: [90] }), /joints: must map part ids to hinge angles in degrees/],
   ['a joint of a fixed part', model([box('a')], { joints: { a: 90 } }), /joints\.a: has no axis, so it is fixed/],
   ['a joint of a rod', model([...two, rod], { joints: { rod: 90 } }), /joints\.rod: is between two others/],
   ['a slide of the root', model([], { slide: { board: [1, 0, 0] } }), /slide\.board: is the root/],
@@ -171,6 +179,9 @@ const WRONG = [
   ['a flow in a box', model([box('a')], { flow: { a: 1 } }), /flow\.a: is a box: something runs only in/],
   ['a flow of 2', model([tube], { flow: { wire: 2 } }), /flow\.wire: must be 1 or -1/],
   ['a flow in what is gone', model([...two, rod], { flow: { rod: 1 }, hide: ['a'] }), /flow\.rod: is hidden in this pose/],
+  ['a box half there', model([box('a')], { half: ['a'] }), /half\[0\]: "a" is whole or not there: only a part with "between"/],
+  ['nothing half there', model([], { half: ['z'] }), /half\[0\]: "z" is not a part/],
+  ['a rod both half there and hidden', model([...two, rod], { half: ['rod'], hide: ['a'] }), /half\[0\]: "rod" is hidden in this pose/],
   ['the root hidden', model([], { hide: ['board'] }), /hide\[0\]: "board" is the root/],
   ['nothing hidden', model([], { hide: ['z'] }), /hide\[0\]: "z" is not a part/],
 ];
@@ -188,7 +199,7 @@ const shown = (b) => {
 test('from a newer server the page leaves out what it does not know, and only that', () => {
   const b = {
     ...model([box('a', { tone: 'plasma', glow: 3 }), box('b', { shape: 'gear', n: 500, print: 'LONG' }), tube],
-      { joints: {}, sound: 'click', names: { a: '', z: 'x' }, arrows: [{ on: 'a', way: [1, 0, 0], kind: 'pull' }, { on: 'z', way: [1, 0, 0] }], flow: { wire: 7 }, hide: ['z'] }),
+      { joints: {}, sound: 'click', names: { a: '', z: 'x' }, arrows: [{ on: 'a', way: [1, 0, 0], kind: 'pull' }, { on: 'z', way: [1, 0, 0] }], flow: { wire: 7 }, half: ['a'], hide: ['z'] }),
     view: [0, 200],
     fog: 1,
   };
@@ -198,7 +209,7 @@ test('from a newer server the page leaves out what it does not know, and only th
   assert.deepEqual(got.parts[2], box('b', { shape: 'gear' }));
   assert.equal(got.view, undefined);
   const last = got.keyframes[1];
-  assert.deepEqual([last.names, last.arrows, last.flow, last.hide], [{ a: '' }, [{ on: 'a', way: [1, 0, 0] }], {}, undefined]);
+  assert.deepEqual([last.half, last.names, last.arrows, last.flow, last.hide], [undefined, { a: '' }, [{ on: 'a', way: [1, 0, 0] }], {}, undefined]);
 });
 
 test('a shape the page does not know is left out, and what hangs from it stands where it did', () => {
@@ -206,4 +217,12 @@ test('a shape the page does not know is left out, and what hangs from it stands 
   const got = shown(b);
   assert.deepEqual(got.parts.map((p) => [p.id, p.shape]), [['board', 'box'], ['new', 'none'], ['on', 'box']]);
   near(outOf(framesAt(got, 1).get('on'), [0, 0, 0]), [-1, 0, 0], 'turned with its holder');
+});
+
+test('a model of which the page knows no part is left out whole', () => {
+  const blob = (id, parent) => ({ id, ...(parent && { parent }), shape: 'blob', size: [1, 1, 1] });
+  const kept = (parts) => readLesson({ topic: 'T', goal: 'G', blocks: [{ type: 'note', id: 'n', text: 'Hello.', sources: [1] }, { ...model([]), parts }] }).lesson.blocks.map((b) => b.id);
+  assert.deepEqual(kept([blob('one'), blob('two', 'one')]), ['n']);
+  // Here the rod goes only once its ends have, and leaves an empty holder.
+  assert.deepEqual(kept([blob('one'), blob('a', 'one'), blob('b', 'one'), { ...rod, parent: 'one' }]), ['n']);
 });
