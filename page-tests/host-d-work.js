@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { ALGORITHMS, trace } from '../src/engines/algorithms.js';
 import { useHost, results, openHost, until, now, primary, label, press, at, goTo, went, openLine, blockOf, setWidth, steady, fitted, claude, CHATS, paintChat, show, lowContrast, nextLine, loadClip, trackHands, servePython, mediaFor, opened, SHOTS, snap, saveSheet } from './harness.js';
+import { give } from './leaf.js';
 
 useHost(['quicksort', 'balisong-y2k', 'python-basics']);
 
@@ -1044,6 +1045,82 @@ test('without Python an answer is called sent once the chat took it and not chec
       await goTo(frame, 'recap');
       await card.getByRole('button', { name: 'Practise more' }).click(); // beside Come back tomorrow, where the chat takes messages
       await until(message, (text) => text.includes('more practice') && text.includes(`, “Grow a list, then read its end”, which I ${took ? 'sent you to check' : 'couldn’t check without Python'}.`), `${chat}: what more practice is aimed at`);
+    });
+  }
+});
+
+test('what Python could not check is not called missed: not in the reminder, by Practise more, in a test or under Ask; the review can still settle it', { timeout: 240000 }, async () => {
+  const guess = async (frame, card, words) => {
+    await until(() => card.locator('.py-down').isVisible(), Boolean, 'Python not loaded');
+    await card.locator('.code-guess').fill(words);
+    await press(frame);
+    await until(() => label(frame), (way) => way === 'Continue', 'the way on');
+  };
+  const NAMED = '“Grow a list, then read its end”, which I sent you to check.';
+  const [first] = blockOf('python-basics', 'quiz').questions;
+  const change = { check: { questions: [first] } };
+  for (const missed of [false, true]) {
+    await lessonIn('python-basics', { only: ['predict-list', ...(missed ? ['check'] : [])], change, python: 'fails' }, async ({ frame, card, seen }) => {
+      const sent = async (what) => (await until(() => seen.messages, (all) => all.length === what, `message ${what}`)).at(-1);
+      await goTo(frame, 'predict-list');
+      await guess(frame, card, '4 pear');
+      if (missed) {
+        await goTo(frame, 'check');
+        await give(card, first, false);
+        await press(frame);
+      }
+      await goTo(frame, 'recap');
+      await press(frame);
+      await guess(frame, card, '4 pear');
+      await press(frame);
+      if (missed) await button(card, 'Skip').click();
+      await until(() => label(frame), (way) => way === 'Come back tomorrow', 'the last card');
+      const before = seen.messages.length;
+      await press(frame); // Come back tomorrow: this chat has one way, a message
+      const words = await sent(before + 1);
+      assert.match(words, missed ? /Aim at what I missed: "What does [^"]*"\. And at what the lesson page could not check: "Grow a list/ : /then practice\. Aim at what the lesson page could not check: "Grow a list/);
+      if (!missed) assert.doesNotMatch(words, /missed/);
+      const aside = card.locator('.acts').getByText(missed ? 'On what you missed' : 'On what wasn’t checked', { exact: true });
+      await until(() => aside.isVisible(), Boolean, 'what more practice is on');
+      await button(card, 'Practise more').click();
+      const more = await sent(before + 2);
+      assert.ok(more.includes(missed ? ' Ask me about this too: step 1, ' : ', aimed at step 1, ') && more.includes(NAMED), more);
+      assert.equal(/missed/.test(more), missed, more);
+      await button(card, 'Test me').click();
+      const test = await sent(before + 3);
+      assert.ok(test.includes(' Ask me about this too: step 1, ') && test.includes(NAMED), test);
+      assert.equal(/missed/.test(test), missed, test);
+      await frame.locator('#ask-btn').click();
+      const asks = await frame.locator('.ask-list:visible').innerText();
+      assert.equal(asks.includes('Can you go over what I got wrong?'), missed, asks);
+      await frame.locator('.ask-list:visible').getByText('What should I learn next?').click();
+      const asked = await sent(before + 4);
+      assert.ok(asked.includes('Not checked, as Python didn’t load: step 1, “Grow a list, then read its end”.'), asked);
+      assert.equal(asked.includes('Still to put right: step 2'), missed, asked);
+    });
+  }
+  // Python is there by the review: right, and there is nothing to come back for; wrong, and it was missed.
+  for (const right of [true, false]) {
+    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails' }, async ({ tab, frame, card, seen }) => {
+      await goTo(frame, 'predict-list');
+      await guess(frame, card, '4 pear');
+      await goTo(frame, 'recap');
+      await tab.unroute(/cdn\.jsdelivr\.net/);
+      await servePython(tab);
+      await press(frame);
+      await button(card, 'Try again').click();
+      await card.locator('.code-guess').fill(right ? '4 pear' : 'nothing');
+      await until(() => label(frame), (way) => way === 'Run to check', 'Python', 40000);
+      await press(frame);
+      await until(() => label(frame), (way) => way !== 'Run to check', 'the answer checked', 40000);
+      await goTo(frame, 'recap');
+      if (right) return assert.equal(await label(frame), 'Practise more');
+      assert.equal(await label(frame), 'Come back tomorrow');
+      const before = seen.messages.length;
+      await press(frame);
+      const words = (await until(() => seen.messages, (all) => all.length === before + 1, 'the message')).at(-1);
+      assert.match(words, /Aim at what I missed: "Grow a list/);
+      assert.doesNotMatch(words, /could not check/);
     });
   }
 });

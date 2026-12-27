@@ -117,15 +117,18 @@ export function askList(list, own = []) {
     .slice(0, 4);
 }
 
+// An answer the page could not check was not missed: it is asked for in a sentence of its own.
+export const alsoAsk = (unchecked) => `Ask me about this too: ${unchecked}.`;
 // A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it. missed:
-// what the student missed the first time, in their words, or ''. results: how the lesson went, or ''. alone: the page has no
+// what the student missed the first time, in their words, or ''. unchecked: what they did that the page could not check, or ''. results: how the lesson went, or ''. alone: the page has no
 // chat round it, so no tools to name. It says all there is to know, so nothing goes before it (its third entry).
-export const testAsk = ({ missed = '', results = '', alone = false } = {}) => [
+export const testAsk = ({ missed = '', unchecked = '', results = '', alone = false } = {}) => [
   'Can you test me on this?',
   sentences(
     `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research; if you don’t have it, the practice tool)'}.`,
     results && `My results so far: ${results}.`,
     missed && `Ask again, on new cases, what I missed the first time: ${missed}.`,
+    unchecked && alsoAsk(unchecked),
   ),
   true,
 ];

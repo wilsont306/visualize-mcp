@@ -21,7 +21,7 @@ import { footOf } from './foot.js';
 import { waysBack } from './backview.js';
 import { testName, keptTest, keepTest, forgetTest } from './kept.js';
 import { createRunner } from './python.js';
-import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, testAsk, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
+import { STEP_ASKS, UNSHOWN_ASKS, PRACTICE_ASKS, TRIES_ASKS, CARD_ASKS, WHY_ASKS, HOLDS, recapAsks, testAsk, alsoAsk, checkAsks, askList, unshownAsk, clip, quoted, closed, fenced, sentences, tidy } from './asks.js';
 import { LEAVES, claudeAddress, withSources, background, offered } from './alone.js';
 import { holds } from './holds.js';
 import { counter } from './presses.js';
@@ -255,6 +255,10 @@ export function start() {
   // Those of them that are code Claude was asked to check, as Python did not load: whether the chat took the message. How
   // it went is in the chat.
   const askedKeys = new Map();
+  // They did it and nothing here could say how it went, so it was not missed, and what lists the misses says so of it. The
+  // review can still check it, once Python is there: then it was missed after all, or there is nothing left of it.
+  const leftToClaude = (key) => askedKeys.has(key) && !outcomes.has(key);
+  const unchecked = (key) => leftToClaude(key) && !reviewed.has(key);
   const askedWord = (key) => (askedKeys.get(key) ? 'sent' : 'not checked');
   // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
   const needsReview = (key) => {
@@ -2580,8 +2584,8 @@ export function start() {
   const items = () => lesson.blocks.flatMap((b) => itemKeys(b).map((key, i) => ({ key, b, i, kind: b.type, q: b.type === 'quiz' ? b.questions[i] : b.type === 'practice' ? b.problems[i] : null, o: outcomes.get(key) })));
   // The ones to come back in the review: missed, skipped on purpose or guessed.
   const missedItems = () => items().filter((item) => toReview(item.key));
-  // Missed, skipped or guessed the first time, whatever became of it in the review: what a message asks for more of, and what
-  // they come back to. by: which come first, a number for each, the lowest first. For a message what is still to put right,
+  // Missed, skipped, guessed or not checked the first time, whatever became of it in the review: what a message asks for more
+  // of, and what they come back to. by: which come first, a number for each, the lowest first. For a message what is still to put right,
   // and of the rest the mistakes they were sure of. To come back to, the mistakes they were sure of (rank 0), then the others,
   // the guesses and what they skipped; of each, what is still to put right.
   const stillOpen = ({ key, o }) => (owed(key) ? 0 : 2) + (o && !o.right && o.sure === 'sure' ? 0 : 1);
@@ -2589,7 +2593,7 @@ export function start() {
   const surest = (item) => 2 * rankOf(item) + (owed(item.key) ? 0 : 1);
   const missedFirst = (by = stillOpen) =>
     items()
-      .filter((item) => needsReview(item.key))
+      .filter(({ key }) => needsReview(key) && !(leftToClaude(key) && reviewed.get(key)?.right))
       .sort((x, y) => by(x) - by(y));
   // Still to come in the review: not answered there yet, and not skipped there either (a skip is the student's choice).
   const comingBack = (key) => toReview(key) && !ofLesson().some((s) => s.kind === 'review' && s.key === key && s.skipped);
@@ -2929,28 +2933,32 @@ export function start() {
         return [`where my code printed ${printed}`, `Your code printed ${whole(printed)}`];
       };
       const NOUN = { quiz: 'Question', practice: 'Problem' };
-      // What the student missed the first time, each with what they did there, and what they missed in the short test: for
-      // practice and a test aimed at it.
+      // What the student missed the first time, each with what they did there, and what they missed in the short test, for
+      // practice and a test aimed at it; and what they did that was not checked. Each '' for none.
       const missedSaid = () => {
         const where = ({ b, i, kind, q }) => {
           const s = blockSteps().find((x) => x.block === b);
           const which = itemKeys(b).length > 1 ? `, ${NOUN[kind].toLowerCase()} ${i + 1}` : '';
           return `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}${which}${ALONE && q ? ` (${quoted(clip(q.q, 160))})` : ''}`;
         };
-        const first = missedFirst().map((item) => `${where(item)}, ${didWith(item)[0]}${reviewed.get(item.key)?.right === false ? ', and missed again in the review' : ''}`);
+        const itemSaid = (item) => `${where(item)}, ${didWith(item)[0]}${reviewed.get(item.key)?.right === false ? `, and missed ${leftToClaude(item.key) ? '' : 'again '}in the review` : ''}`;
+        const all = missedFirst();
+        const first = all.filter((item) => !unchecked(item.key)).map(itemSaid);
+        const open = all.filter((item) => unchecked(item.key)).map(itemSaid);
         const then = (shortTest?.exam.missed() ?? []).map(({ i, state, said }) => `${where(shortTest.list[i])}, on a new case, ${state === 'open' ? 'which I left open' : `where I ${state === 'unsure' ? 'was not sure of' : 'answered'} ${quoted(clip(said, 80))}${state === 'decide' ? ', which may mean the same as the answer' : ''}`}`);
-        const each = [...first.slice(0, 4), ...then.slice(0, 4)];
-        const more = first.length + then.length - each.length;
-        return [...each, more ? `and ${more} more` : ''].filter(Boolean).join('; ');
+        const some = (of, each) => [...each, of.length > each.length ? `and ${of.length - each.length} more` : ''].filter(Boolean).join('; ');
+        return { missed: some([...first, ...then], [...first.slice(0, 4), ...then.slice(0, 4)]), unchecked: some(open, open.slice(0, 4)) };
       };
       const skill = brief.kind === 'skill';
-      step.testAsk = () => testAsk({ missed: missedSaid(), results: results(), alone: ALONE });
+      step.testAsk = () => testAsk({ ...missedSaid(), results: results(), alone: ALONE });
       c.outcome = () => ({ text: results() || 'nothing answered yet', state: 'ok' });
       // Ask is about the whole lesson: how it went, and the steps with something still to put right.
       c.asks = () => {
-        const again = blockSteps().filter((s) => itemKeys(s.block).some(owed));
-        const still = again.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join('; ');
-        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`), list: recapAsks(again.length > 0, isSet(), skill ? undefined : step.testAsk()) };
+        const having = (which) => blockSteps().filter((s) => itemKeys(s.block).some(which));
+        const named = (list) => list.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join('; ');
+        const again = having((key) => owed(key) && !unchecked(key));
+        const [still, open] = [named(again), named(having(unchecked))];
+        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`, open && `Not checked, as Python didn’t load: ${open}.`), list: recapAsks(again.length > 0, isSet(), skill ? undefined : step.testAsk()) };
       };
 
       // What the button does, the most useful first.
@@ -2966,8 +2974,9 @@ export function start() {
       };
       // Aimed at what was missed only when something was.
       const practise = () => {
-        const aim = missedSaid();
-        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()}${ALONE ? '' : ' (use the practice tool)'}${aim ? `, aimed at what I missed the first time: ${aim}` : ''}.`, results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
+        const { missed, unchecked: open } = missedSaid();
+        const aim = missed ? `what I missed the first time: ${missed}` : open;
+        post([{ type: 'text', text: sentences(`Please give me more practice on ${subject()}${ALONE ? '' : ' (use the practice tool)'}${aim ? `, aimed at ${aim}` : ''}.`, missed && open && alsoAsk(open), results() && `My results: ${results()}.`) }], tutorNote(step.cell.querySelector(':scope > .acts')));
       };
 
       // The short test, where the lesson has the questions for one, until it is handed in; else a test from Claude.
@@ -2976,7 +2985,11 @@ export function start() {
       const FOOT = { test: ['Test me', test], practise: ['Practise more', practise] };
       const ways = waysFor(c, () => {
         const inTest = shortTest?.exam.toComeBack() ?? [];
-        return [...missedFirst(surest).map((item) => ({ q: questionIn(item), rank: rankOf(item) })), ...inTest].sort((x, y) => x.rank - y.rank).map(({ q }) => q);
+        const all = missedFirst(surest);
+        return {
+          missed: [...all.filter((item) => !unchecked(item.key)).map((item) => ({ q: questionIn(item), rank: rankOf(item) })), ...inTest].sort((x, y) => x.rank - y.rank).map(({ q }) => q),
+          unchecked: all.filter((item) => unchecked(item.key)).map(questionIn),
+        };
       });
       const second = Object.fromEntries(Object.entries(FOOT).map(([key, [words, press]]) => [key, on(btn(words), press)]));
       // How the short test went, a press away for as long as the lesson is open.
@@ -3072,16 +3085,17 @@ export function start() {
         const taught = all.every((key) => ['ok', 'todo', 'asked'].includes(became(key)));
         const ahead = !taught || blockSteps().some((s) => !s.seen && check(s)) ? blockSteps().find((s) => !s.seen) : null;
         const todo = waiting ? [`Review the ${waiting}`, review] : left ? [`Answer the ${left} you left`, answerLeft] : ahead ? [`Go to step ${ahead.label}`, () => jump(steps.indexOf(ahead))] : null;
-        const missed = missedFirst().length > 0 || Boolean(shortTest?.exam.missed().length);
+        const open = missedFirst();
+        const missed = open.some((item) => !unchecked(item.key)) || Boolean(shortTest?.exam.missed().length);
         ways.sync();
-        const { main, beside } = footOf({ left: Boolean(todo), missed, here: isHere(), set: isSet(), back: ways.offers(), skill });
+        const { main, beside } = footOf({ left: Boolean(todo), missed: missed || open.length > 0, here: isHere(), set: isSet(), back: ways.offers(), skill });
         c.primary(...(todo ?? (main === 'back' ? [ways.label(), ways.press] : FOOT[main])));
         if (main === 'back' && ways.isOpen()) c.gate('Pick one', ways.first());
         c.secondary(second[beside]);
         // A test that is here is short, and starts at once. The rest goes to Claude.
         if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
         else if (ALONE && !todo) c.aside(LEAVES);
-        else if (main === 'practise' && missed) c.aside('On what you missed', { ifRoom: true }); // beside Test me, which sounds much like it
+        else if (main === 'practise' && (missed || open.length)) c.aside(missed ? 'On what you missed' : 'On what wasn’t checked', { ifRoom: true }); // beside Test me, which sounds much like it
         if (held) c.refocus();
       };
       step.refresh();
@@ -3091,14 +3105,16 @@ export function start() {
 
   // What an item asked, to say it again another day. Code and a run have no question of their own: their task, or their name.
   const questionIn = ({ b, q }) => q?.q ?? [b.title, b.type === 'code' && b.prompt].filter(Boolean).join(': ');
-  // The ways back tomorrow, for the last card c. missed(): the questions missed, the surest mistake first. Nothing on a page of
-  // its own, which doesn't know its research, nor in a lesson from before the results named it.
-  const waysFor = (c, missed) =>
-    waysBack(c, {
+  // The ways back tomorrow, for the last card c. toAsk(): { missed, unchecked }, the questions missed, the surest mistake first,
+  // and those whose answer could not be checked. Nothing on a page of its own, which doesn't know its research, nor in a lesson
+  // from before the results named it.
+  const waysFor = (c, toAsk) => {
+    const someToAsk = ({ missed, unchecked }) => missed.length + unchecked.length > 0;
+    return waysBack(c, {
       el, btn, on, icon, eyebrow, takesText, post, say, noteOn,
       host: () => host,
-      given: () => (research && !ALONE && (missed().length || isSet()) ? { topic: subject(), research, missed: missed(), local: onlyHere } : null),
-      days: () => (isSet() && !missed().length ? 3 : 1),
+      given: () => (research && !ALONE && (someToAsk(toAsk()) || isSet()) ? { topic: subject(), research, ...toAsk(), local: onlyHere } : null),
+      days: () => (isSet() && !someToAsk(toAsk()) ? 3 : 1),
       show: (part) => inView(() => showWithActs(part)),
       sent: (part) => !inlineInChat() && inView(() => showWithActs(part)), // in the chat, that moves to Claude's answer
       changed: () => c.step.refresh?.(),
@@ -3106,6 +3122,7 @@ export function start() {
       box: () => $('tutor'),
       free: keepBox,
     });
+  };
 
   // ---- A short test at the lesson's end ----------------------------------------------------------------------------
   // Its questions are the lesson's new cases (variantOf) that nobody has seen yet: the review asks one only in place of a
@@ -4945,7 +4962,7 @@ export function start() {
     if (testing) {
       const [b] = lesson.blocks;
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));
-      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, toChange: toChange(), ways: (c) => waysFor(c, () => [...exam.toComeBack()].sort((x, y) => x.rank - y.rank).map(({ q }) => q)) }));
+      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, toChange: toChange(), ways: (c) => waysFor(c, () => ({ missed: [...exam.toComeBack()].sort((x, y) => x.rank - y.rank).map(({ q }) => q), unchecked: [] })) }));
       exam.steps.forEach(addStep);
       testId = testName(research, lesson);
       kept = keptTest(testId, b.questions, exam.steps.length);

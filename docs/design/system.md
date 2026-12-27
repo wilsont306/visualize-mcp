@@ -1066,6 +1066,10 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
   not have reached the chat."
 - What counts is what went through. If nothing did, the button is back. While another message is on its way nothing is sent:
   the list stays, and says to try again in a moment.
+- An answer Python could not check was not missed. The words say so after what was missed: "And at what the lesson page could
+  not check: …" (or "Aim at what the lesson page could not check: …" alone). So do "Practise more", a test and Ask, and the line
+  by "Practise more" is "On what wasn’t checked" where nothing was missed. The review can still settle it: right, and nothing
+  is left to come back for; wrong, and it was missed.
 - "Another way" goes once nothing is left to come back for.
 - After a test it is a second button beside "Teach me", once the answers were looked at.
 - It is not there on a page of its own, nor where the result named no research.

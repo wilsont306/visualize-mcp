@@ -152,11 +152,11 @@ Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the stu
 
 ## Come back tomorrow
 
-A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for 3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude. The page opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat can do. It never says that a reminder is set, as you save it yourself.
+A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for 3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude. The page opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat can do. It never says that a reminder is set, as you save it yourself. Code that couldn't be checked, as Python didn't load, comes along too, and is not called missed.
 
 What stands in the calendar brings Claude back to the same research, for the 30 days it is kept. After that Claude looks it up again. The event is private and its title names no subject. The server keeps nothing new.
 
-Tests: `page-tests/host-come-back.js`, "its list says the hour and what each way needs", "after a miss the main button is Come back tomorrow" and "on a phone one press asks Claude"; `test/come-back.test.js`
+Tests: `page-tests/host-come-back.js`, "its list says the hour and what each way needs", "after a miss the main button is Come back tomorrow" and "on a phone one press asks Claude"; `page-tests/host-d-work.js`, "what Python could not check is not called missed"; `test/come-back.test.js`
 
 ## Looks and settings
 

@@ -9,7 +9,7 @@ import { onOneLine } from '../lesson/lines.js';
 // What comes up on the day. It may show on a locked phone or in a calendar others see, so it names no subject.
 export const TITLE = '3 review questions in Claude';
 const MINUTES = 15;
-const NAMED = 3; // of the questions missed
+const NAMED = 3; // of the questions missed or not checked
 const LINK = 1900; // the longest link to Google: one of 2,440 letters is said to have been turned away
 const [EARLY, LATE] = [9, 20]; // the hours a reminder may come between
 
@@ -79,21 +79,23 @@ export function inShort(question, room = 140) {
 // ---- The words, and where they go ----------------------------------------------------------------------------------------
 
 /**
- * What the student sends in a new chat. given: { topic, research, missed, local }: the lesson's subject, the id of its
- * research, the questions missed with the surest mistake first (none after a set that was all right), and whether only this
- * computer has the research. The id stands near the start, so that a program which cuts long text does not lose it. fits says
+ * What the student sends in a new chat. given: { topic, research, missed, unchecked, local }: the lesson's subject, the id of
+ * its research, the questions missed with the surest mistake first (none after a set that was all right), those they answered
+ * and the page could not check, named after the missed ones, and whether only this computer has the research. The id stands near the start, so that a program which cuts long text does not lose it. fits says
  * whether there is room for the words: until there is, the questions are told in fewer letters, then the subject, and only
  * then fewer of them.
  */
-export function wordsBack({ topic, research, missed = [] }, fits = (words) => claudeAddress(words) !== null) {
+export function wordsBack({ topic, research, missed = [], unchecked = [] }, fits = (words) => claudeAddress(words) !== null) {
   const subject = straight(topic);
   const put = (n, letters, room) => {
-    const aim = missed.slice(0, n).map((q) => `"${inShort(q, room)}"`);
+    const named = (list, most) => list.slice(0, Math.max(0, most)).map((q) => `"${inShort(q, room)}"`).join('; ');
+    const [wrong, open] = [named(missed, n), named(unchecked, n - missed.length)];
+    const aim = [wrong && `Aim at what I missed: ${wrong}`, open && `${wrong ? 'And' : 'Aim'} at what the lesson page could not check: ${open}`].filter(Boolean).join('. ');
     const about = subject.length <= letters ? subject : `${startOf(subject, letters) || subject.slice(0, letters)}...`;
-    return `Give me 3 new questions on "${about}": call research_plan with research ${research}, then practice.${aim.length ? ` Aim at what I missed: ${aim.join('; ')}` : ''}`;
+    return `Give me 3 new questions on "${about}": call research_plan with research ${research}, then practice.${aim && ` ${aim}`}`;
   };
   let words = '';
-  for (let n = Math.min(NAMED, missed.length); n >= 0; n--) {
+  for (let n = Math.min(NAMED, missed.length + unchecked.length); n >= 0; n--) {
     for (const letters of [200, 60, 30]) {
       for (const room of n ? [140, 120, 100, 80, 60, 45, 30, 20] : [0]) if (fits((words = put(n, letters, room)))) return words;
     }

@@ -3,7 +3,7 @@
 
 /**
  * left: something in the lesson is still to be done (a review, a question left, a step not opened).
- * missed: something was missed the first time, whatever the review made of it, or in the short test.
+ * missed: something was missed the first time, whatever the review made of it, or in the short test, or could not be checked.
  * here: a short test can be taken here, now: the lesson has the questions for it, and it is not handed in.
  * set: it is a set of practice problems: those are worth coming back to in a few days, also when all were right.
  * back: this chat has a way to bring the student back, and none was taken yet.

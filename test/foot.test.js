@@ -33,6 +33,8 @@ test('a test is asked for with the results so far and what was missed; a page wi
   const [words, more] = testAsk({ missed: 'step 2, “A”', results: 'questions: 1 of 2', alone: false });
   assert.equal(words, 'Can you test me on this?');
   assert.equal(more, 'Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 1 of 2. Ask again, on new cases, what I missed the first time: step 2, “A”.');
+  assert.match(testAsk({ missed: 'step 2, “A”', unchecked: 'step 3, “B”' })[1], /what I missed the first time: step 2, “A”\. Ask me about this too: step 3, “B”\.$/);
+  assert.doesNotMatch(testAsk({ unchecked: 'step 3, “B”' })[1], /missed/);
   assert.doesNotMatch(testAsk({ alone: true })[1], /tool|results|missed/);
 });
 
