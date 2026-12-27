@@ -35,7 +35,7 @@ A model can say it itself where that is better, for a gap for example: `small: {
 A part that stands in a row has copies. `userData.copy = 3` on a mesh says it is the third one, so that a step can be about that one alone (`lit: ['pin.3']`).
 
 With `beside: [dx, dy]` its name stands on the whole picture too, and `during: [[from, to]]` says at which moments it is there at all.
-`wide: true` leaves a long one out on a small picture, where it would cover things. `wide: [[from, to]]` leaves it out there but for those moments, such as the step that is about it.
+`wide: true` leaves a long one out on a small picture, where it would cover things. `wide: [[from, to]]` leaves it out there but for those moments, such as the step that is about it. `whole: [[from, to]]` leaves it out on every whole picture but for those moments; from near it is always there.
 
 A mesh with `castShadow = receiveShadow = false` throws no shadow. That is for signs, such as an arrow or a line of sound.
 

@@ -271,8 +271,8 @@ export function make() {
     },
     small: {
       drop1: { at: at(PORE[0], TOP + 0.25, 0.4), room: 0.4, during: [[2.7, 4.1]], beside: [110, -90], wide: [[2.9, 4.1]] },
-      shunt: { at: at(calm, 3.66, 0.05), room: 0.25, beside: [75, 205], wide: [[4.95, 5.05]] }, caps: { at: (t) => here(LOOPS[2], 5.86, 0.05, t), room: 0.25, beside: [235, -105], wide: [[0.95, 2.05]] }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: [[0, 0.05]] },
-      oil: { at: (t) => here(OIL.x + 0.12, OIL.y + 0.05, 0.36, t), room: 0.3, beside: [-240, -170], wide: true }, dead: { at: at(-1.0, TOP, -0.7), room: 0.6, beside: [40, -150], wide: [[5.95, 6]] }, basal2: { at: at(LOWEST[0], LOWEST[1], 0.06), room: 0.2, beside: [-150, -60], wide: [[5.95, 6]] },
+      shunt: { at: at(calm, 3.66, 0.05), room: 0.25, beside: [75, 205], wide: [[4.95, 5.05]] }, caps: { at: (t) => here(LOOPS[2], 5.86, 0.05, t), room: 0.25, beside: [120, -205], whole: [[0.95, 2.05]] }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: [[0, 0.05]] },
+      oil: { at: (t) => here(OIL.x + 0.12, OIL.y + 0.05, 0.36, t), room: 0.3, beside: [-240, -170], wide: true }, dead: { at: at(-1.0, TOP, -0.7), room: 0.6, beside: [40, -150], whole: [[5.95, 6]] }, basal2: { at: at(LOWEST[0], LOWEST[1], 0.06), room: 0.2, beside: [-150, -60], whole: [[5.95, 6]] },
       cells: { at: (t) => { const s = (6.5 / N1 + flown(t)) % 1; return lane(way[0], clamp(s), 0, 0).add(V(0, LOW, 0.05)); }, room: 0.2 },
     },
     names(t) {

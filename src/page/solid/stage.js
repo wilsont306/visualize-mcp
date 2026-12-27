@@ -223,7 +223,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   function wanted() {
     const all = model.names.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: n.spots ? n.spots[0].map((_, k) => point(n.spots.map((s) => s[k]))) : [], beside: aside(n.beside), state: n.state ? n.state[Math.round(share() * (n.state.length - 1))] : '' }));
     // The names that are there only from near, and those of them that the model wants to be seen on the whole picture too.
-    const now = (when) => when.some(([from, to]) => t >= from && t <= to), out = (n) => small && n.wide && !(n.wide !== true && now(n.wide));
+    const now = (when) => when.some(([from, to]) => t >= from && t <= to), out = (n) => (n.whole && !now(n.whole)) || (small && n.wide && !(n.wide !== true && now(n.wide)));
     const close = model.small.filter((n) => (near || (n.beside && !out(n))) && (!n.during || now(n.during)));
     return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: [], beside: n.beside ? aside(n.beside) : [0, 0], close: !n.beside || out(n) }))];
   }
