@@ -11,7 +11,7 @@ import { photoRefs } from '../src/media/commons.js';
 useHost();
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 // Claude's look, as page-tests/host-ask.js passes it: its colour variables, each light-dark(light, dark).
 const TOKENS = {
   '--color-background-primary': ['#FFFFFF', '#30302E'],
@@ -111,7 +111,7 @@ test('hidden text in the topic, the goal and a block’s own question reaches no
       assert.equal(unseen(m), 0, `nothing unseen at all: ${JSON.stringify(m)}`);
     }
     assert.match(asked, /^I’m on step 1 of \d+, “[^”]+”, in the lesson “Quicksort”\. Why is the pivot last\?$/);
-    assert.match(intro, /^I’m starting the lesson “Quicksort”\. Its goal: “[^”]+” /);
+    assert.match(intro, /^I’m starting the lesson “Quicksort”\. Its goal is “[^”]+” /);
     assert.ok(seen.context.length > 0, 'the model context was told');
     for (const c of seen.context) assert.equal(untag(c), '', 'nor in the model context');
     assert.deepEqual(seen.errors, []);
@@ -349,7 +349,7 @@ test('About this view shows a sensible length of what the host sends, so a huge 
     // The text to copy is cut the same way.
     await frame.locator('#about-copy').click();
     const text = await frame.locator('#about-text').inputValue();
-    assert.match(text, /\nHost: host test 0\.0\.0 \(Mozilla\/5\.0 B+… \(200,018 characters\)\n/);
+    assert.match(text, /\nHost {13}host test 0\.0\.0 \(Mozilla\/5\.0 B+… \(200,018 characters\)\n/);
     assert.ok(text.length < 4000, `${text.length} characters to copy`);
     await frame.evaluate(() => document.getElementById('about').scrollIntoView());
     await shoot(tab, frame, 'fix-safe-about');

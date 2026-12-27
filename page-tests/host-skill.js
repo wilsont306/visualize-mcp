@@ -69,8 +69,8 @@ test('the steps card walks the steps with its one button, and each step shows it
     for (let i = 0; i < n; i++) {
       const shown = await until(() => items(frame), (list) => list[i].current && list[i].photo.length === (i === 0 || i === 2 ? 1 : 0), `step ${i + 1} in play, with its photo`);
       const item = how.items[i];
-      for (const [field, word] of [['tip', 'Tip'], ['mistake', 'Common mistake'], ['why', 'Why']]) {
-        if (item[field]) assert.ok(shown[i].extras.includes(`${word}: ${item[field]}`), `step ${i + 1}'s ${field} shows: ${shown[i].extras}`);
+      for (const [field, word] of [['tip', 'Tip.'], ['mistake', 'Common mistake.'], ['why', 'Why?']]) {
+        if (item[field]) assert.ok(shown[i].extras.includes(`${word} ${item[field]}`), `step ${i + 1}'s ${field} shows: ${shown[i].extras}`);
       }
       assert.ok(shown.every((s, k) => k === i || (!s.extras && !s.photo.length)), 'only the step in play opens');
       assert.match(await now(frame).locator('.acts').textContent(), new RegExp(`${i + 1} of ${n}`));
@@ -127,8 +127,8 @@ test('Try it: the student counts how many tries worked, against the target, goes
     const box = now(frame).locator('.try-it');
     assert.ok(await box.isVisible());
     assert.match(await box.textContent(), /Do it 10 times, start to finish\./);
-    assert.match(await box.textContent(), /It worked if: The handle lands back in your grip, fingers clear\./);
-    assert.match(await box.textContent(), /Your target: 8 of 10/);
+    assert.match(await box.textContent(), /It worked if the handle lands back in your grip, fingers clear\./);
+    assert.match(await box.textContent(), /Your target is 8 of 10/);
     assert.equal((await items(frame)).some((s) => s.current), false, 'no step in play while trying');
     // Check stays off until there is a count from 0 to 10, and says why. Pressing it, or Enter, keeps the student in the
     // field (not in the model's Speed, which comes first in the card), so what they type next lands there.
@@ -248,7 +248,7 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
     const chip = frame.locator(`.chip[data-step="${how.id}"]`);
     for (const row of [await rowOf(frame, `step-${how.id}`), chip]) assert.equal(await row.locator('.disc').getAttribute('class'), 'disc unsure');
     const said = await chip.getAttribute('aria-label');
-    assert.ok(said.endsWith(`: ${how.title}, Try it skipped`), said);
+    assert.ok(said.endsWith(`, ${how.title}, Try it skipped`), said);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
@@ -278,7 +278,7 @@ test('footage starts with what to look for and the pro moments; your try comes f
     const card = now(frame);
     // What to look for first, then the pro moments, then your try.
     assert.deepEqual((await card.locator('h3').allInnerTexts()).map((t) => t.trim()).slice(0, 3), ['What to look for', 'Watch a pro', 'Your try']);
-    assert.deepEqual(await card.locator('.checkpoints li').allInnerTexts(), footage.checkpoints.map((c) => `${c.name}: ${c.what}`));
+    assert.deepEqual(await card.locator('.checkpoints li').allInnerTexts(), footage.checkpoints.map((c) => `${c.name}. ${c.what}`));
     assert.equal(await card.locator('.refs a').count(), refs.length);
     await card.locator('.refs a').first().click();
     await until(() => seen.links, (l) => l.some((u) => u.includes(`t=${refs[0].start}s`)), 'the pro moment to open at its second, through the host');
@@ -376,7 +376,7 @@ test('Film my try records the student where the camera may be used, and says so 
     assert.equal(await card.locator('.clip-slot .count').first().textContent(), 'Filming… It stops by itself after 3 minutes.');
     await new Promise((r) => setTimeout(r, 1200));
     await film.click();
-    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording: \d+\.\d s\.$/.test(t), 'the recording, with its length');
+    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording is \d+\.\d s long\.$/.test(t), 'the recording, with its length');
     assert.equal(await film.textContent(), 'Film my try');
     assert.equal(await label(frame), 'Continue');
     assert.equal(await card.getByLabel('Mirrored (filmed with the selfie camera)').isChecked(), true);

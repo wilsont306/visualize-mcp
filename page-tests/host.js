@@ -109,7 +109,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length} is “${practice.problems[1].q}”`), seen.messages[0]);
     const note = now(frame).locator('#tutor-note');
     await until(async () => (await note.isVisible()) && (await note.textContent()), (t) => /^Check the chat/.test(t), 'the note by Ask, in sight');
 
@@ -138,7 +138,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     await until(() => seen.context, (c) => c.at(-1) === 'No lesson is shown.', 'the cleared context');
     await bridge.sendToolCancelled({ reason: 'stopped' });
     await until(heading, (t) => t === 'The lesson was stopped', 'the cancelled screen');
-    assert.equal(await frame.locator('#msg-detail').textContent(), 'Cancelled: stopped');
+    assert.equal(await frame.locator('#msg-detail').textContent(), 'Cancelled. Stopped');
 
     assert.deepEqual(seen.errors, []);
     assert.deepEqual(seen.violations, []);
@@ -163,7 +163,7 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     const img = now(frame).locator('figure.photo img');
     await until(() => img.evaluate((i) => i.complete && i.naturalWidth), Boolean, 'the goal photo to load');
     assert.equal(await img.getAttribute('alt'), 'A closed balisong trainer');
-    assert.match(await now(frame).locator('figure.photo figcaption').textContent(), /Start with a trainer\s*Photo: Jane Doe, CC BY-SA 4\.0, Wikimedia Commons/);
+    assert.match(await now(frame).locator('figure.photo figcaption').textContent(), /Start with a trainer\s*Photo by Jane Doe, CC BY-SA 4\.0, Wikimedia Commons/);
     await now(frame).locator('figure.photo a').click();
     await until(() => seen.links, (l) => l.includes(media.lesson.page), 'the credit link to go through the host');
     // The rig's cell is made when its step opens; shown, its canvas takes the cell's width.
@@ -445,7 +445,7 @@ test('how sure: a confident mistake is a surprise the tutor hears of, and a luck
     await now(frame).locator('.band .explain').fill('A sorted array makes the pivot the largest item every time.');
     await press(frame);
     const reason = await now(frame).locator('.band').textContent();
-    assert.match(reason, /^Correct, but you weren’t sure\s*Your reason: “A sorted array makes the pivot/);
+    assert.match(reason, /^Correct, but you weren’t sure\s*You said “A sorted array makes the pivot/);
     assert.ok(reason.includes(q.because), "the lesson's reason beside it");
     assert.match(reason, /comes back at the end/);
     await until(() => seen.context, (c) => c.some((t) => /"explained":"A sorted array/.test(t)), 'the reason in the context');

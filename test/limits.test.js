@@ -284,12 +284,12 @@ test('practice works for every topic research takes: the heading and the goal it
   const said = (goal) => goal.match(/^More practice on (.*), new problems each time\.$/)[1];
   // One that fits is there whole.
   const short = await set('Quicksort');
-  assert.deepEqual([short.topic, said(short.goal)], ['Practice: Quicksort', 'Quicksort']);
+  assert.deepEqual([short.topic, said(short.goal)], ['Quicksort', 'Quicksort']);
   const words = 'How the moon makes the tides: why most coasts get two high tides a day, what spring and neap tides are, and how to read a tide table before a walk on the beach.'.padEnd(BRIEF_LIMITS.short, '.');
   // Writing with next to no spaces, and characters that count as two.
   for (const [what, long, cut] of [['words', words, /^How the moon .*[a-z]…$/], ['one space', '潮汐 '.padEnd(BRIEF_LIMITS.short, '潮'), /^潮汐 潮{80,}…$/], ['pairs', '🌊'.repeat(BRIEF_LIMITS.short / 2), /^(?:🌊){45,}…$/u]]) {
     const { topic, goal } = await set(long);
-    assert.match(topic.replace(/^Practice: /, ''), cut, what);
+    assert.match(topic, cut, what);
     assert.match(said(goal), cut, what);
     assert.ok(topic.length <= LIMITS.title && goal.length <= LIMITS.goal, what);
     assert.ok(long.startsWith(said(goal).slice(0, -1)), what);

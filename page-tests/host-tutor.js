@@ -12,7 +12,7 @@ import { useHost, results, load, openHost, msg, until, now, press, opened, shoot
 useHost();
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 const COPY = 'If it didn’t reach the chat, you can copy it from here.';
 
 // A request the student can send as it is: it asks something, it doesn't stop on a colon for them to finish, and it
@@ -426,6 +426,10 @@ test('while the lesson is written the page says so, then shows its topic, its go
     const named = blocks.map((b, k) => `${k + 1}${b.title}`);
     assert.deepEqual(await shown(), { heading: null, goal: '', msg: 'Writing your lesson', steps: ['', '', '', '', ''] });
 
+    // A dash is taken out of the topic and of a step's name here already, as it will be in the lesson.
+    await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic: `${topic} — the pivot`, goal, blocks: [{ ...blocks[0], title: 'The pivot — it stays' }, { type: 'algorithm' }] } } });
+    await until(shown, (s) => s.heading === `${topic}, the pivot`, 'the topic without its dash');
+    assert.deepEqual((await shown()).steps, ['1The pivot. It stays', '', '', '', '']);
     // Arguments as they stream in (if the host sends them): the topic, the goal and each step's name once it is written.
     await bridge.sendToolInputPartial({ arguments: { research: args.research, lesson: { topic, goal, blocks: [blocks[0], { type: 'algorithm' }] } } });
     await until(shown, (s) => s.heading === topic, 'the topic from the partial arguments');

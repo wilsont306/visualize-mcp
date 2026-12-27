@@ -45,7 +45,7 @@
       "kind": "order",
       "topic": "What goes into each stage, and what comes out",
       "q": "Put these in order, from the light to the sugar.",
-      "because": "Light has to come first, as it charges ATP and NADPH. Only with those two charged can the plant build sugar from CO₂.",
+      "because": "Light has to come first, because it charges ATP and NADPH. Only with those two charged can the plant build sugar from CO₂.",
       "items": ["Light hits the green in the leaf", "Water is split", "ATP and NADPH are charged", "CO₂ is built into a small sugar"]
     },
     {
@@ -61,7 +61,7 @@
       "kind": "number",
       "topic": "Counting with the equation",
       "q": "With every 44 g of CO₂ that a plant takes in, it gives off 32 g of oxygen. How much oxygen goes with 10 g of CO₂? Give it to one decimal place or more.",
-      "solution": ["With 1 g of CO₂ goes 32 ÷ 44 = 0.727 g of oxygen.", "With 10 g goes ten times as much: 7.27 g."],
+      "solution": ["With 1 g of CO₂ goes 32 ÷ 44 = 0.727 g of oxygen.", "With 10 g goes ten times as much, so 7.27 g."],
       "answer": 7.27,
       "tolerance": 0.05,
       "unit": "g",

@@ -211,6 +211,9 @@ test('save_research says how long the lesson may take, by what the student has a
   const saved = async (research, minutes) => (await call('save_research', { ...research, minutes })).text.split('\n').find((l) => l.startsWith('Keep it to'));
   const NOTES = (await load('photosynthesis-notes')).research;
   assert.match(await saved(QUICK.research, 9), /^Keep it to 9 minutes: .*\. So about four questions and problems in all beside notes and drawings, two with a run/);
+  // The shortest that is not few minutes has room for one less: with four it comes out too long, and goes back to be cut.
+  assert.match(await saved(QUICK.research, 8), /^Keep it to 8 minutes: .*\. So about three questions and problems in all beside notes and drawings, two with a run/);
+  assert.match(await saved({ ...QUICK.research, kind: 'concept' }, 8), /\. So about three questions and problems in all beside notes and drawings, two with how-to steps/);
   assert.match(await saved(QUICK.research), /^Keep it to 12 minutes at most: teach's text says how long each thing takes\. So about four questions/);
   assert.match(await saved(NOTES), /^Keep it to 15 minutes at most, since it covers what they gave you: .*\. So about six questions and problems in all/);
   assert.match(await saved(NOTES, 10), /^Keep it to 10 minutes: .*\. So about four questions and problems in all/);

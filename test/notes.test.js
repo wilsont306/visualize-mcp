@@ -271,10 +271,10 @@ test('the tools and their fields say what is the student’s own, and what is no
 test('the reply to save_research counts what is theirs, says how the page names it, and what to put right', async () => {
   const { text } = await saved(LEAF.research);
   const lines = text.split('\n');
-  assert.match(lines[0], /"Photosynthesis: the two stages" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
+  assert.match(lines[0], /"The two stages of photosynthesis" \(concept\), 4 parts of their notes, 3 web pages, 9 facts, 2 misconceptions, 1 source exercises\.$/);
   assert.match(text, /^The page shows a part of their notes as "Your notes, Big picture": cite it in each block that teaches from it or gets them ready for its questions, a diagram too\. /m);
   assert.match(text, /^Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks\. If they asked to be quizzed or tested on it, call exam\. If the lesson takes only a part of it, say which .*and offer the next in the chat\.$/m);
-  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say …, but …"\), with both the part and the web page in that block's sources\. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
+  const at = lines.findIndex((l) => /^Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it \("Your notes say the Calvin cycle runs at night\. But it runs in the day\."\), with both the part and the web page in that block's sources\. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat\. Let one of the "keyPoints" say what to change in their notes:$/.test(l));
   // Whole, however long: what is right comes last.
   assert.deepEqual(lines.slice(at + 1, at + 1 + LEAF.research.corrections.length), LEAF.research.corrections.map((c) => `- ${c.text}`));
   const longest = `${'The notes say one thing and the book another. '.repeat(10)}So it is the water.`;
@@ -296,10 +296,10 @@ test('the reply to save_research counts what is theirs, says how the page names 
   const mixed = await saved(other((own) => Object.assign(own[1], { type: 'slides', part: 'slide 4' })));
   assert.match(mixed.text, /4 parts of their notes and slides, 3 web pages/);
   const says = await saved(changed(LEAF.research, (b) => b.sources.filter(isOwn).forEach((s) => (s.type = 'chapter'))));
-  assert.match(says.text, /\("Your chapter says …, but …"\)/);
+  assert.match(says.text, /\("Your chapter says the Calvin cycle runs at night\. But it runs in the day\."\)/);
   // Of two kinds, the one that has it wrong.
   const slides = await saved(changed(LEAF.research, (b) => Object.assign(b.sources.find((s) => s.id === b.corrections[0].sources[0]), { type: 'slides', part: 'slide 4' })));
-  assert.match(slides.text, /as "Your notes, Big picture": [\s\S]*\("Your slides say …, but …"\)/);
+  assert.match(slides.text, /as "Your notes, Big picture": [\s\S]*\("Your slides say the Calvin cycle runs at night\. But it runs in the day\."\)/);
 });
 
 test('what that reply asks for, teach takes: it names the blocks that take no sources, and has the block before one say where it is from', async () => {

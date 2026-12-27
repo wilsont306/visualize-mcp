@@ -6,7 +6,7 @@ import { story } from './motor-story.js';
 const PARTS = {
   magnet: ['Magnet', 'Stays still, and its field pushes on the coil'], coil: ['Coil', 'One long wire, wound round the iron core'], commutator: ['Commutator', 'A split ring that swaps the current every half turn'],
   brush: ['Brush', 'Rubs on the ring and hands the current on'], core: ['Iron core', 'Leads the field right through the coil'], battery: ['Battery', 'Keeps the current going round'],
-  current: ['Current', 'Dot: it comes towards you. Cross: it goes away'], field: ['Field', 'It runs from the north pole to the south pole'], push: ['Push', 'Always at right angles to field and current'],
+  current: ['Current', 'At a dot it comes towards you, at a cross it goes away'], field: ['Field', 'It runs from the north pole to the south pole'], push: ['Push', 'Always at right angles to field and current'],
   gap: ['Gap', 'When it passes the brushes, the current changes direction'], lead: ['Wire to the coil', 'Joins one half of the ring to the coil'], shaft: ['Shaft', 'Turns with the core, and drives the wheel or the fan'], spring: ['Spring', 'Keeps the brush pressed on the ring'], holder: ['Holder', 'Keeps the brush in place, and lets no current through'],
   sheet: ['Iron sheets', 'Thin ones stay cooler than one thick block'], back: ['Back of the coil', 'Each turn goes round here, and up again on the other side'], housing: ['Housing', 'Steel that leads the field back round'], cable: ['Wire', 'Brings the current in, or takes it back'],
 };

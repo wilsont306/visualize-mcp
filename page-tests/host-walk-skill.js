@@ -154,7 +154,7 @@ test('in full screen on a phone the model stays in view under the step bar while
     const said = `after picking step 3: ${JSON.stringify(w)}`;
     assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
     assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `step 3 is in view, not under the model, ${said}`);
-    assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake: ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
+    assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake. ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -395,7 +395,7 @@ for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each ste
       // A part the model doesn't have is named under the key, by its label in the diagram, so the step still shows it.
       const rest = how.items[i].highlight.filter((id) => !(id in named)).map((id) => diagram.labels.find((l) => l.on === id).text.replace(/\s*\([^)]*\)\s*$/, ''));
       const also = now(frame).locator('.steps-rig .rig-also');
-      if (rest.length) assert.equal(await also.textContent(), `Also: ${rest.join(', ')}`, `step ${i + 1} names the parts the model lacks`);
+      if (rest.length) assert.equal(await also.textContent(), `Also ${rest.join(', ')}`, `step ${i + 1} names the parts the model lacks`);
       else assert.ok(await also.isHidden(), `step ${i + 1} has no part the model lacks`);
       assert.equal(await now(frame).locator('.steps-rig .rig-key li.dim').count(), rig.parts.length - lit.length, 'and dims the rest');
       // Dimmed, a name is fainter than a lit one, and still readable.
@@ -485,7 +485,7 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
 
 test('on a phone the footage step says Load my clip can film the try; on a computer it says to film on a phone', { timeout: 60000 }, async () => {
   for (const [ctx, touch, width, said] of [
-    [PHONE, true, 390, 'This chat can’t use your camera. Load my clip can film your try: press it and pick the camera.'],
+    [PHONE, true, 390, 'This chat can’t use your camera. Load my clip can film your try. Press it and pick the camera.'],
     [INLINE, false, 760, 'This chat can’t use your camera. Film your try on your phone, then press Load my clip.'],
   ]) {
     const { tab, frame, bridge, seen } = await openHost(CAPS, ctx, { width, touch });
@@ -526,7 +526,7 @@ test('on a phone whose camera is refused, the footage step says Load my clip can
     const film = now(frame).getByRole('button', { name: 'Film my try' });
     assert.equal(await film.isDisabled(), false);
     await film.click();
-    await until(() => now(frame).locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Load my clip can film your try: press it and pick the camera.', 'the refusal, with what works on a phone');
+    await until(() => now(frame).locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Load my clip can film your try. Press it and pick the camera.', 'the refusal, with what works on a phone');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

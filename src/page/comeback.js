@@ -83,7 +83,17 @@ export function inShort(question, room = ROOMS[0]) {
   return `${from > 0 ? '... ' : ''}${said}${after && ` ${after}...`}`;
 }
 // A step with a task and no question: its name whole, and the task in the room that leaves.
-const told = (asked, room) => (typeof asked === 'string' ? inShort(asked, room) : [straight(asked.name), room > asked.name.length + 20 && inShort(asked.task, room - asked.name.length - 2)].filter(Boolean).join(': '));
+function told(asked, room) {
+  if (typeof asked === 'string') return inShort(asked, room);
+  const name = straight(asked.name);
+  const task = room > asked.name.length + 20 && inShort(asked.task, room - asked.name.length - 2);
+  return task ? `${name}${/[.!?]$/.test(name) ? '' : '.'} ${task}` : name;
+}
+// "a", "b" and "c": in quotes, as nothing in one can close them.
+function listed(all) {
+  const each = all.map((words) => `"${words}"`);
+  return [each.slice(0, -1).join(', '), each.at(-1)].filter(Boolean).join(' and ');
+}
 
 // ---- The words, and where they go ----------------------------------------------------------------------------------------
 
@@ -104,7 +114,7 @@ export function wordsBack(given, fits = (words) => claudeAddress(words) !== null
   return words;
 }
 const AIMS = [['missed', 'what I missed'], ['unsure', 'what I got right but wasn\'t sure of'], ['unchecked', 'what the lesson page could not check']];
-const begin = (research) => `call research_plan with research ${research}, then practice.`;
+const begin = (research) => `Call research_plan with research ${research}, then practice.`;
 // The words with n of the questions, the subject in so many letters and each question in so much room.
 function put({ topic, research, ...lists }, n, letters, room) {
   const subject = straight(topic);
@@ -113,12 +123,12 @@ function put({ topic, research, ...lists }, n, letters, room) {
   const aims = AIMS.flatMap(([list, what]) => {
     const named = (lists[list] ?? []).slice(0, left);
     left -= named.length;
-    return named.length ? [`${what}: ${named.map((q) => `"${told(q, room)}"`).join('; ')}`] : [];
+    return named.length ? [`${what}, ${listed(named.map((q) => told(q, room)))}`] : [];
   });
-  return `Give me 3 new questions on "${about}": ${begin(research)}${aims.map((aim, i) => `${i ? '. And' : ' Aim'} at ${aim}`).join('')}`;
+  return `Give me 3 new questions on "${about}". ${begin(research)}${aims.map((aim, i) => `${i ? '. And' : ' Aim'} at ${aim}`).join('')}`;
 }
 
-const HERE = 'Paste this into a new chat with Claude on the computer you learnt it on:';
+const HERE = 'Paste this into a new chat with Claude on the computer you learnt it on.';
 const stamp = (when) => when.toISOString().replace(/[-:]|\.\d+/g, ''); // 20261226T151500Z
 const until = (when) => new Date(when.getTime() + MINUTES * 60 * 1000);
 const inHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -132,8 +142,8 @@ export function googleLink(given, when) {
   const link = (details) => `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${inAddress(TITLE)}&dates=${stamp(when)}/${stamp(until(when))}&icc=PRIVATE&crm=AVAILABLE&details=${inAddress(details)}`;
   const own = (words) => link(`${HERE}<br><br>${inHtml(words)}`);
   const open = (words, under) => link(`<a href="${claudeAddress(words)}">Open Claude with my 3 questions</a>, then press send.<br><br>${under}`);
-  const twice = (words) => open(words, `Or paste this into a new chat with Claude:<br>${inHtml(words)}`);
-  const once = (words) => open(words, `If it opens empty, write: Give me 3 new questions: ${begin(given.research)}`);
+  const twice = (words) => open(words, `Or paste this into a new chat with Claude.<br>${inHtml(words)}`);
+  const once = (words) => open(words, `If it opens empty, write this.<br>Give me 3 new questions. ${begin(given.research)}`);
   const fits = (made) => (words) => made(words).length <= LINK;
   if (given.local) return own(wordsBack(given, fits(own)));
   const whole = wordsBack(given);
@@ -161,7 +171,7 @@ export const FILE = { name: 'review-questions.ics', type: 'text/calendar' };
 export function calendarFile(given, when, { id = crypto.randomUUID(), now = new Date() } = {}) {
   const words = wordsBack(given);
   const address = given.local ? null : claudeAddress(words);
-  const says = given.local ? `${HERE}\n\n${words}` : `Open Claude with my 3 questions, then press send:\n${address}\n\nOr paste this into a new chat with Claude:\n${words}`;
+  const says = given.local ? `${HERE}\n\n${words}` : `Open Claude with my 3 questions, then press send.\n${address}\n\nOr paste this into a new chat with Claude.\n${words}`;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -192,11 +202,11 @@ export function calendarFile(given, when, { id = crypto.randomUUID(), now = new 
 export function askClaude(given, when, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const on = `${say(when, { weekday: 'long', month: 'long', day: 'numeric' })} at ${say(when, { hour: 'numeric', minute: '2-digit' })}`;
   return [
-    `Please remind me on ${on}${zone ? ` (${zone})` : ''}, or sooner if my exam is before that. Use what you have here: a task that runs once, a reminder, or a private calendar event. No alarm. Call it “${TITLE}”, and put these words in it as they are:`,
+    `Please remind me on ${on}${zone ? ` (${zone})` : ''}, or sooner if my exam is before that. Use what you have here, such as a task that runs once, a reminder, or a private calendar event. No alarm. Call it “${TITLE}”, and put these words in it as they are.`,
     wordsBack(given),
     given.local
-      ? `In a reminder or an event, put this line over them: “${HERE}”`
-      : 'In a reminder or an event, add a link that opens Claude with them typed in: https://claude.ai/new?q= and then the words, encoded.',
+      ? `In a reminder or an event, put this line over them. “${HERE}”`
+      : 'In a reminder or an event, add a link that opens Claude with them typed in. It is https://claude.ai/new?q= and then the words, encoded.',
     'If you have none of these here, tell me in one line.',
   ].join('\n\n');
 }

@@ -8,6 +8,7 @@
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, textTells, LIMITS } from '../lesson/check.js';
 import { pieces, onOneLine, namesLine } from '../lesson/lines.js';
+import { languageOf, mendSigns } from '../lesson/signs.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, examSeconds, minutesSaid, isSet as isProblemSet } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
@@ -344,6 +345,8 @@ export function start() {
 
   // Lines as sentences, to say aloud: no two run together. One that ends in code with lines of its own needs no full stop.
   const ended = (line) => (/(?:[.,:;!?…][)\]"”’»]*|\n```)$/.test(line) ? line : `${line}.`);
+  // A sentence that goes on from words before it: its first word is small then, but a name keeps its capital.
+  const within = (line) => line.replace(/^(?:The|An?|Your?|Both|Each|Every|All|No|It|Its|They|One|Two|On|In|At)\b/, (word) => word.toLowerCase());
   const spoken = (lines) => sentences(...lines.map(ended));
   // Whether the student has this step before them: what comes late on another (a run that waited for Python) is not said.
   const onShow = (step) => !panel && (paced ? steps[at] === step : steps.includes(step));
@@ -590,7 +593,7 @@ export function start() {
     if (m.width > 0 && m.height > 0) sized(m.width, m.height);
     else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));
     img.addEventListener('error', () => (fig.hidden = true));
-    const credit = el('span', { className: 'credit' }, 'Photo: ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
+    const credit = el('span', { className: 'credit' }, m.author ? 'Photo by ' : 'Photo, ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
     return fig;
   }
@@ -895,7 +898,7 @@ export function start() {
     };
     const alsoOf = (ids) => {
       const rest = ids.filter((id) => !rigParts.has(id)).map(nameOf);
-      return rest.length ? `Also: ${rest.join(', ')}` : '';
+      return rest.length ? `Also ${rest.join(', ')}` : '';
     };
     // Its place is kept from step to step, as wide as the longest of them, so that nothing under the key moves.
     const longest = b.items.map((s) => alsoOf(s.highlight ?? [])).reduce((a, x) => (x.length > a.length ? x : a), '');
@@ -908,9 +911,9 @@ export function start() {
       const extra = el(
         'div',
         { className: 'step-extra', hidden: true },
-        s.tip && el('p', {}, el('b', {}, 'Tip: '), own(s.tip)),
-        s.mistake && el('p', {}, el('b', {}, 'Common mistake: '), own(s.mistake)),
-        s.why && el('p', {}, el('b', {}, 'Why: '), own(s.why)),
+        s.tip && el('p', {}, el('b', {}, 'Tip. '), own(s.tip)),
+        s.mistake && el('p', {}, el('b', {}, 'Common mistake. '), own(s.mistake)),
+        s.why && el('p', {}, el('b', {}, 'Why? '), own(s.why)),
         photo(media[`${b.id}:${i}`]),
       );
       const open = el('button', { type: 'button', className: 'btn-row' }, el('span', {}, rich(s.text)));
@@ -947,7 +950,7 @@ export function start() {
       else c.primary('Continue');
       c.setOutcome(...outcome());
       if (!quiet) {
-        say(`${i + 1} of ${n}: ${b.items[i].text}`);
+        say(`${i + 1} of ${n}. ${b.items[i].text}`);
         tell({ block: b.id, type: 'steps', step: i + 1, of: n, text: b.items[i].text });
         inView(() => bring(beside));
       }
@@ -1050,7 +1053,7 @@ export function start() {
         'section',
         { className: 'try-it', hidden: true, ariaLabel: 'Try it' },
         el('h3', {}, 'Try it'),
-        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if: ', own(what)) : null, el('p', {}, `Your target: ${target} of ${times}.`)),
+        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if ', own(ended(within(what)))) : null, el('p', {}, `Your target is ${target} of ${times}.`)),
         el('label', { className: 'field-label', htmlFor: id }, 'How many worked?'),
         el('div', { className: 'answer-row' }, field, el('span', { className: 'unit' }, `of ${times}`)),
       );
@@ -1138,9 +1141,9 @@ export function start() {
     c.asks = () => {
       const { count: times, target } = b.tries ?? {};
       const worked = c.step.tries?.rounds.at(-1);
-      const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked; my target is ${target}.`;
-      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there: ${quoted(b.items[shown].text)}`), list: !trial ? STEP_ASKS.steps : worked < target ? TRIES_ASKS.short : TRIES_ASKS.steps };
-      return { about: counted || `I’m about to do it ${times} times; my target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
+      const counted = worked === undefined ? '' : `I did it ${times} times and ${worked} worked. My target is ${target}.`;
+      if (!trial || trial.node.hidden) return { about: sentences(counted, `I’m at part ${shown + 1} of ${n} there, ${closed(quoted(b.items[shown].text))}`), list: !trial ? STEP_ASKS.steps : worked < target ? TRIES_ASKS.short : TRIES_ASKS.steps };
+      return { about: counted || `I’m about to do it ${times} times. My target is ${target}.`, list: !counted ? TRIES_ASKS.open : worked < target ? TRIES_ASKS.short : TRIES_ASKS.met };
     };
     if (model) c.leave = model.stop;
     show(0, { quiet: true });
@@ -1349,7 +1352,7 @@ export function start() {
     c.asks = () => {
       if (!queue.length) return { about: `I’ve learnt all ${b.cards.length} cards.`, list: CARD_ASKS.done };
       const card = b.cards[queue[0]];
-      return flipped ? { about: `The card: ${quoted(card.front)} Its back: ${quoted(card.back)}`, list: CARD_ASKS.back } : { about: `The card: ${quoted(card.front)} I haven’t turned it over yet.`, list: CARD_ASKS.front, sealed: true };
+      return flipped ? { about: `The card says ${closed(quoted(card.front))} Its back says ${closed(quoted(card.back))}`, list: CARD_ASKS.back } : { about: `The card says ${closed(quoted(card.front))} I haven’t turned it over yet.`, list: CARD_ASKS.front, sealed: true };
     };
     show();
   }
@@ -1462,7 +1465,7 @@ export function start() {
         out.radio.checked = false;
         out.radio.disabled = true;
         out.tag.replaceChildren(aside('ruled out'));
-        return `It isn't ${out.letter} either: ${q.why?.[out.k] ?? q.options[out.k]}`;
+        return [`It isn't ${out.letter} either.`, q.why?.[out.k]].filter(Boolean).join(' ');
       },
       // After the last check: the diagram the question reveals; and, to unfold, what the lesson says of each wrong answer: why
       // it is wrong, or a question that leads on from it.
@@ -1474,10 +1477,7 @@ export function start() {
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
-        // The full stop of a sentence goes, for the colon; the dots of "2, 4, 6..." and "a.m." stay.
-        const named = (o) => o.replace(/(?<!\.|\.\p{L})\.$/u, '');
-        const colon = (o) => (/:`?$/.test(o) ? '' : ':'); // a line of code may end in one
-        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(named(o))] : [rich(`${named(o)}${colon(o)}`), ' ']), rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(o)] : [el('b', {}, rich(o)), el('br')]), rich(y))))) : null;
       },
       onChange: null,
     };
@@ -1512,7 +1512,7 @@ export function start() {
       grade: () => {
         const placed = order.filter((item, k) => item === k).length;
         const right = placed === order.length;
-        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : placed ? `${placed} of ${order.length} in the right place: ${placed === 1 ? 'it stays' : 'they stay'} there.` : 'None is in its place yet.', because: q.because ?? null };
+        return { right, said: order.map((k) => q.items[k]).join(' → '), truth: q.items.join(' → '), why: right ? '' : placed ? `${placed} of ${order.length} in the right place. ${placed === 1 ? 'It stays' : 'They stay'} there.` : 'None is in its place yet.', because: q.because ?? null };
       },
       mark: (r) => {
         marks = order.map((item, k) => resultOf(r, item === k));
@@ -1662,7 +1662,7 @@ export function start() {
       grade: () => {
         const own = picks.filter((p) => !p.given);
         const wrong = own.filter((p) => !p.right()).length;
-        return { right: !wrong, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: wrong ? `${own.length - wrong} of ${own.length} right: the wrong ${wrong === 1 ? 'one is' : 'ones are'} marked.` : '', because: q.because ?? null };
+        return { right: !wrong, said: picks.map((p, k) => `${k + 1} = ${p.select.value}`).join(', '), truth: texts.map((t, k) => `${k + 1} = ${t}`).join(', '), why: wrong ? `${own.length - wrong} of ${own.length} right. The wrong ${wrong === 1 ? 'one is' : 'ones are'} marked.` : '', because: q.because ?? null };
       },
       mark: (r) =>
         picks.forEach((p) => {
@@ -1671,7 +1671,7 @@ export function start() {
         }),
       reveal: () =>
         picks.forEach((p, k) => {
-          if (!p.right()) p.slot.append(el('span', { className: 'tag' }, `Answer: ${texts[k]}`));
+          if (!p.right()) p.slot.append(el('span', { className: 'tag' }, `Should be ${texts[k]}`));
         }),
       // The names that were right stay, with their mark: only the others are to choose again.
       reset: () => {
@@ -1813,7 +1813,7 @@ export function start() {
     const reason = (text, { lead, back = false } = {}) => c.reason(text, { lead, back: back && later, write });
     // Why the right answer is right (the question's because), wherever the answer is confirmed or shown: the reason is
     // what the student keeps. Not after a first miss, where it would give the answer away.
-    const because = (opts) => reason((last ?? v.grade()).because, { lead: 'Why:', ...opts });
+    const because = (opts) => reason((last ?? v.grade()).because, { lead: 'Why?', ...opts });
     const workedSteps = () => el('ol', {}, ...solution.map((line) => el('li', {}, rich(line))));
     // What ends a comment once the question is settled: the diagram it reveals, then what folds away and the sources.
     const settled = (...folds) => [v.figure?.(), c.more([v.fold?.(), ...folds], sources)];
@@ -1950,15 +1950,15 @@ export function start() {
       const box = el('textarea', { className: 'explain', id, rows: 2, dir: 'auto', placeholder: 'It is right because…' });
       const boxFull = holds(box, HOLDS.reason);
       const skipWhy = btn('Skip');
-      c.tell('unsure', head, r.note, el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words:'), box, boxFull);
+      c.tell('unsure', head, r.note, el('label', { htmlFor: id, className: 'field-label' }, 'Explain why it is right, in a few words'), box, boxFull);
       const off = () => (box.value.trim() ? '' : 'Write why first');
       box.addEventListener('input', () => c.gate(off()));
       c.primary('Explain', () => {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
         const ask = MAY_ASK && btn('Ask Claude to check it');
-        if (ask) ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
-        c.tell('unsure', head, r.note, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
+        if (ask) ask.addEventListener('click', () => askTutor(`Is my reason right? The question is ${closed(quoted(v.q))} The answer is ${closed(quoted(r.truth))} Here is my reason. ${words}`, c.step, ask));
+        c.tell('unsure', head, r.note, el('p', {}, el('b', {}, 'You said '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why is it right?', back: true }), ...settled());
         finish('right');
         c.secondary(ask, leaves());
       }, off());
@@ -1998,7 +1998,7 @@ export function start() {
       };
     }
     if (!q.image) return null;
-    const inWords = () => el('p', { className: 'small-note' }, 'The photo didn’t come. It shows: ', rich(q.image.alt));
+    const inWords = () => el('p', { className: 'small-note' }, 'The photo didn’t come. This is what it shows. ', rich(q.image.alt));
     const shot = photo(media[key]);
     shot?.querySelector('img').addEventListener('error', () => shot.replaceWith(inWords()));
     const node = el('div', {}, shot ?? inWords());
@@ -2041,7 +2041,7 @@ export function start() {
       const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
       look?.whole.classList.add('look-back');
       if (told) look?.tell?.();
-      return el('li', {}, ...(hasBlock(q.q) && saidOfLines(q) ? inParts(q, (words) => words) : [rich(q.q)]), ...(told ? [' ', el('b', {}, 'Answer: '), rich(answerOf(q))] : []), look?.whole);
+      return el('li', {}, ...(hasBlock(q.q) && saidOfLines(q) ? inParts(q, (words) => words) : [rich(q.q)]), ...(told ? [' ', el('b', {}, 'The answer is '), rich(ended(answerOf(q)))] : []), look?.whole);
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];
@@ -2154,7 +2154,7 @@ export function start() {
       await over;
       await cardBack();
       if (!proved || picture.stage !== k) return;
-      if (!k) say(`Now in 3D: ${[...letters.keys()].filter((id) => picture.model.at(0).some((g) => g.id === id && !g.hidden)).map((id) => names.get(id)).join(', ')}.`);
+      if (!k) say(`Now in 3D you see ${[...letters.keys()].filter((id) => picture.model.at(0).some((g) => g.id === id && !g.hidden)).map((id) => names.get(id)).join(', ')}.`);
       c.busy(false);
       if (k === proof) verdict();
     }
@@ -2282,7 +2282,7 @@ export function start() {
       return { text: parts.join(' · '), state: blockState(keys) };
     };
     const more = kind === 'practice' && MAY_ASK ? btn('More problems like these') : null;
-    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
+    more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${closed(quoted(subject()))} These are the problems I had. ${list.map((q) => closed(quoted(clip(q.q, 160)))).join(' ')} Give me new ones that are different, one at a time, and wait for my answer. My score so far is ${tally()}.` : `Please give me more practice on ${quoted(subject())}, with new problems, different from these (use the practice tool). My score so far is ${tally()}.` }], tutorNote(c.acts)));
     const keep = () => (kept[k] = { node: holder.firstChild, kind: kindNow, said: [...c.band.childNodes], foot: [...c.foot.childNodes], asks: c.asks });
     // The way on from one that is over: to the next, which is there as it was left where it was answered already.
     function wayOn(j) {
@@ -2350,7 +2350,7 @@ export function start() {
       // questions for the block wait until every question in it has its answer on the card.
       c.asks = () => {
         const { r, shown } = state();
-        const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`}: ${quoted(q.q)}`, r, shown);
+        const a = checkAsks(`${list.length > 1 ? `${noun[0].toUpperCase()}${noun.slice(1)} ${j + 1} of ${list.length}` : `The ${noun}`} is ${closed(quoted(q.q))}`, r, shown);
         return { ...a, seen: offered(q, diagrams.get(q.diagram)), sealed: a.sealed || !keys.every((key, i) => finished.has(i) && outcomes.has(key)) };
       };
       if (j === 0) return;
@@ -2597,7 +2597,7 @@ export function start() {
       c.body.append(...[figure, way, safety].filter(Boolean));
       c.body.classList.toggle('many', lesson.blocks.length > 6);
       c.setOutcome(goal);
-      c.asks = () => (problems ? { about: `It has ${plural(problems, 'problem')} to work out.`, list: PRACTICE_ASKS } : { about: `Its goal: ${quoted(goal)}` });
+      c.asks = () => (problems ? { about: `It has ${plural(problems, 'problem')} to work out.`, list: PRACTICE_ASKS } : { about: `Its goal is ${closed(quoted(goal))}` });
       // Straight to the checks, past the steps that teach; a run opens on its practice. Where every step is a check and
       // none is a run (a set of practice problems), the main button goes the same way, so there is no second one.
       const firstTest = steps.findIndex((s) => s.block && TESTS.has(s.block.type));
@@ -2620,7 +2620,7 @@ export function start() {
   function planRow({ key, n, title, what, mark, word, how, goes }) {
     const more = [what, started && how].filter(Boolean).map(plain);
     const row = el('button', { type: 'button', className: 'btn-row', title: more.join('\n') }, el('span', { className: 'n' }, n), el('span', { className: 't', dir: 'auto' }, rich(title)), started && mark ? disc(mark) : null);
-    row.setAttribute('aria-label', `Step ${n}: ${plain(title)}${started && mark ? `, ${word}` : ''}`);
+    row.setAttribute('aria-label', `Step ${n}, ${plain(title)}${started && mark ? `, ${word}` : ''}`);
     row.setAttribute('aria-description', spoken(more));
     row.dataset.step = key;
     row.addEventListener('click', goes);
@@ -2759,7 +2759,7 @@ export function start() {
       // Ask is about the question as the review asks it. The lesson's own questions stay with the step it came from.
       c.asks = () => {
         const { r, shown } = state();
-        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'wasn’t sure of' : o ? 'missed' : 'skipped'}. The ${noun}: ${quoted(asked.q)}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
+        return { ...checkAsks(`I’m going over a ${noun} I ${last ? (last.skipped ? 'skipped' : 'missed') : o?.right ? 'wasn’t sure of' : o ? 'missed' : 'skipped'}. The ${noun} is ${closed(quoted(asked.q))}`, r, shown), seen: offered(asked, diagrams.get(asked.diagram)) };
       };
     };
     return step;
@@ -2776,8 +2776,8 @@ export function start() {
   function whyItPrinted(c, step, { key, b, o }) {
     const lines = String(b.code).split('\n');
     const notes = (b.notes ?? []).map((n) => {
-      const line = (lines[n.line - 1] ?? '').trim().replace(/:$/, ''); // the colon of a line that ends in one is the one after it
-      return el('li', {}, `Line ${n.line}, `, el('code', {}, line), ': ', own(n.text));
+      const line = (lines[n.line - 1] ?? '').trim();
+      return el('li', {}, el('b', {}, `Line ${n.line} `), el('code', {}, line), el('br'), own(n.text));
     });
     const reasons = [b.because && el('p', {}, rich(b.because)), notes.length && el('ul', { className: 'reasons' }, ...notes)].filter(Boolean);
     if (!reasons.length && b.hint) reasons.push(el('p', {}, rich(b.hint)));
@@ -2795,8 +2795,8 @@ export function start() {
       boxFull,
     );
     // Ask is about the code, the prediction and what Python printed: a hint first, until the student has written why.
-    const exercise = `The code exercise: ${quoted(b.prompt)} Here is the code:${fenced(b.code, LIMITS.code, 'python')}`;
-    c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
+    const exercise = `The code exercise is ${closed(quoted(b.prompt))} Here is the code.${fenced(b.code, LIMITS.code, 'python')}`;
+    c.asks = () => ({ about: `${exercise}I predicted this.${fenced(o.said, 400)}It printed this.${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip');
     const notYet = btn('Not yet');
     const check = MAY_ASK && btn('Ask Claude to check it');
@@ -2816,7 +2816,7 @@ export function start() {
         const words = box.value.trim();
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
-        if (check) check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
+        if (check) check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed this.${fenced(o.truth, 600)}Here is my reason. ${words}`, step, check));
         if (!reasons.length) {
           if (MAY_ASK) c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
@@ -2867,7 +2867,7 @@ export function start() {
     if (isSet()) return ['How would you solve a problem like these?'];
     if (!lesson.goal) return ['What is it, and how does it work?'];
     const goal = lesson.goal.trim();
-    return ['Your goal: ', own(/[.!?。！？]$/.test(goal) ? goal : `${goal}.`), ' How would you teach it to a friend?'];
+    return [el('b', {}, 'Your goal. '), own(/[.!?。！？]$/.test(goal) ? goal : `${goal}.`), ' How would you teach it to a friend?'];
   }
 
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
@@ -2900,11 +2900,11 @@ export function start() {
         }
         if (keys) keys.open = true; // recalled: now the key points
         const what = isSet()
-          ? `Here is how I solve problems on ${subject()}, in my own words:`
+          ? `Here is how I solve problems on ${subject()}, in my own words.`
           : lesson.goal
-            ? `My goal in this lesson on ${lesson.topic}: ${plain(lesson.goal)}\n\nHere is my answer, in my own words:`
-            : `Here is my explanation of ${lesson.topic}, in my own words:`;
-        const message = `${what}\n\n${text}\n\nPlease check it against the sources: say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
+            ? `My goal in this lesson on ${lesson.topic} was ${closed(quoted(plain(lesson.goal)))}\n\nHere is my answer, in my own words.`
+            : `Here is my explanation of ${lesson.topic}, in my own words.`;
+        const message = `${what}\n\n${text}\n\nPlease check it against the sources. Say what I got right and what is missing or wrong, then ask me one question that makes me think. Don't rewrite it for me.`;
         await post([{ type: 'text', text: ALONE ? withSources(message, brief.sources, new Set(lesson.blocks.flatMap((b) => b.sources ?? []))) : message }], sent);
       };
       send.addEventListener('click', sendIt);
@@ -2965,11 +2965,11 @@ export function start() {
         return ['quiz', 'practice', 'code', 'algorithm']
           .map((kind) => [kind, count(kind)])
           .filter(([, list]) => list.length)
-          .map(([kind, list]) => `${{ quiz: 'questions', practice: 'practice problems', code: 'code exercises', algorithm: 'algorithm practice' }[kind]}: ${list.filter((o) => o.right).length} of ${list.length} right first time`)
-          .concat(r.length ? [`in the review: ${r.filter((x) => x.right).length} of ${r.length} right`] : [])
-          .concat(shortTest && !shortTest.exam.running() ? [`in a short test on new cases: ${shortTest.exam.score('me')}`] : [])
-          .concat(counted.map((s) => `Try it${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}: ${s.tries.rounds.join(', then ')} of ${s.tries.count} worked, target ${s.tries.target}`))
-          .join('; ');
+          .map(([kind, list]) => `${list.filter((o) => o.right).length} of ${plural(list.length, { quiz: 'question', practice: 'practice problem', code: 'code exercise', algorithm: 'algorithm problem' }[kind])} right first time`)
+          .concat(r.length ? [`${r.filter((x) => x.right).length} of ${r.length} right in the review`] : [])
+          .concat(shortTest && !shortTest.exam.running() ? [`${shortTest.exam.score('me')} in a short test on new cases`] : [])
+          .concat(counted.map((s) => `${s.tries.rounds.join(', then ')} of ${s.tries.count} tries worked${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}, and my target was ${s.tries.target}`))
+          .join('. ');
       };
       // What the student did with one the first time, as they say it to Claude ("where I answered “12”") and as its row
       // says it to them ("You said “12”."): they skipped it (the row's mark says so), or had no Python to check it with, or
@@ -2987,7 +2987,7 @@ export function start() {
         const next = FROM_RIGHT.test(o.said) ? ' ← ' : ' → ';
         // Up to so many letters of it: a message has room for more than the row.
         const said = (max) => quoted(clip(String(o.said).trim().replace(/\s*\n\s*/g, kind === 'code' ? next : ' ').replace(/\s+/g, ' '), max));
-        if (kind !== 'code') return [`where I answered ${said(SAID)}`, o.right ? `You said ${said(80)}: right, but you weren’t sure.` : `You said ${closed(said(80))}`];
+        if (kind !== 'code') return [`where I answered ${said(SAID)}`, o.right ? `You said ${said(80)}, which is right, but you weren’t sure.` : `You said ${closed(said(80))}`];
         // A short one stays whole in the row.
         const whole = (lines) => closed(lines.split(next).map((line) => (line.length > 16 ? line : line.replaceAll(' ', '\u00a0'))).join(next));
         if (b.task === 'predict') return [`where I predicted ${said(SAID)}`, `You predicted ${whole(said(80))}`];
@@ -3010,7 +3010,7 @@ export function start() {
           const [of, more] = [first[list], then[list]];
           const each = [...of.slice(0, 4), ...more.slice(0, 4)];
           const left = of.length + more.length - each.length;
-          return [...each.map((x) => x.says), left ? `and ${left} more` : ''].filter(Boolean).join('; ');
+          return [...each.map((x, i) => `${i ? 'Also ' : ''}${ended(x.says)}`), left ? `And ${left} more.` : ''].filter(Boolean).join(' ');
         };
         return Object.fromEntries(Object.keys(first).map((list) => [list, some(list)]));
       };
@@ -3020,10 +3020,10 @@ export function start() {
       // Ask is about the whole lesson: how it went, and the steps with something still to put right.
       c.asks = () => {
         const having = (which) => blockSteps().filter((s) => itemKeys(s.block).some(which));
-        const named = (list) => list.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join('; ');
+        const named = (list) => list.slice(0, 4).map((s) => `step ${blockSteps().indexOf(s) + 1}, ${quoted(s.title)}`).join(', and ');
         const again = having((key) => owed(key) && !unchecked(key));
         const [still, open] = [named(again), named(having(unchecked))];
-        return { about: sentences(results() && `My results: ${results()}.`, still && `Still to put right: ${still}.`, open && `Not checked, as Python didn’t load: ${open}.`), list: recapAsks(again.length > 0, isSet(), skill ? undefined : step.testAsk()) };
+        return { about: sentences(results() && `Here are my results. ${results()}.`, still && `I still have to put right ${still}.`, open && `Python didn’t load, so nobody has checked ${open}.`), list: recapAsks(again.length > 0, isSet(), skill ? undefined : step.testAsk()) };
       };
 
       // What the button does, the most useful first.
@@ -3067,7 +3067,7 @@ export function start() {
           return /^not (?:tried|run yet)$/.test(text) ? '' : text.replace(/^./, (letter) => letter.toUpperCase());
         }
         const did = [didWith(owing[0])[1], reviewed.has(owing[0].key) ? 'Missed in the review.' : ''].filter(Boolean).join(' ');
-        return noun ? `${noun} ${owing[0].i + 1}${did.replace(/^./, (letter) => `: ${letter.toLowerCase()}`)}` : did;
+        return noun ? [`${noun} ${owing[0].i + 1}`, did].filter(Boolean).join('. ') : did;
       };
       // A row for a step to go over: its number and name, that line, and how it went. Where something is still to put
       // right it gives another go at it, fresh (retry); any other row opens its step.
@@ -3571,7 +3571,7 @@ export function start() {
       due ? el('span', { className: 'due' }, String(due)) : null,
       mark ? disc(mark) : null,
     );
-    button.setAttribute('aria-label', [`${n && !exam ? `Step ${n}: ` : ''}${plain(title)}`, word].filter(Boolean).join(', '));
+    button.setAttribute('aria-label', [`${n && !exam ? `Step ${n}, ` : ''}${plain(title)}`, word].filter(Boolean).join(', '));
     button.setAttribute('aria-description', spoken([what, how].filter((line) => line && line !== word).map(plain)));
     button.dataset.step = key;
     button.dataset.how = plain(how ?? '');
@@ -4263,7 +4263,7 @@ export function start() {
   const measures = (given, names) => orNot(Object.entries(names).filter(([key]) => Number.isFinite(given?.[key])).map(([key, name]) => `${name} ${given[key]}`).join(' · '));
   const yesNo = (flag) => (flag ? 'yes' : 'no');
   // Whether the host takes these from the page, and in which forms (text, image).
-  const takes = (cap) => (cap ? ['yes', listed(Object.keys(cap))].filter(Boolean).join(': ') : 'no');
+  const takes = (cap) => (cap ? ['yes', listed(Object.keys(cap))].filter(Boolean).join(', ') : 'no');
   const TOLD = ['message', 'updateModelContext', 'serverTools', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
   function aboutRows() {
     const ctx = host?.getHostContext?.() ?? {};
@@ -4277,7 +4277,7 @@ export function start() {
       ['Address', orNot(tool?._meta?.ui?.resourceUri)],
       ['Opened by', orNot(tool?.name)],
       ['Page can show', MODES.join(', ')],
-      ['Host', host ? `${orNot([app?.name, app?.version].filter(Boolean).join(' '))}${ctx.userAgent ? ` (${ctx.userAgent})` : ''}` : 'none: the page is open on its own'],
+      ['Host', host ? `${orNot([app?.name, app?.version].filter(Boolean).join(' '))}${ctx.userAgent ? ` (${ctx.userAgent})` : ''}` : 'none, the page is open on its own'],
       ['Platform', orNot([ctx.platform, ...inputs].filter(Boolean).join(' · '))],
       ['Display mode', orNot(ctx.displayMode)],
       ['Modes on offer', Array.isArray(ctx.availableDisplayModes) ? listed(ctx.availableDisplayModes) || 'none' : 'not given'],
@@ -4298,7 +4298,8 @@ export function start() {
     ];
     return rows.map(([name, value]) => [name, shortened(String(value))]);
   }
-  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name}: ${value}`)].join('\n');
+  // As text to copy, in two columns, as the rows stand on the page.
+  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name.padEnd(17)}${value}`)].join('\n');
   function drawAbout() {
     if (!$('about').open) return;
     $('about-list').replaceChildren(...aboutRows().map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))));
@@ -4398,7 +4399,7 @@ export function start() {
     if (goal) keepKeys(() => photoFor(goal, goal === step && cap > 0 ? past : null));
     let tooTall = false;
     if (lesson && paced && step && inlineInChat() && host) tooTall = cap > 0 ? past() > 0 : canFull && TALL.has(step.block?.type);
-    const says = canFull ? 'This step needs more room.' : 'This step goes on below: scroll to see the rest.';
+    const says = canFull ? 'This step needs more room.' : 'This step goes on below. Scroll to see the rest.';
     if ($('room-text').textContent !== says) $('room-text').textContent = says;
     $('room-btn').hidden = !canFull;
     const inPlace = tooTall ? room.parentElement === step.cell && !room.hidden : room.hidden;
@@ -4937,6 +4938,11 @@ export function start() {
     }
     return sure;
   }
+  // A text of what is being written as the lesson will have it, without the dashes and colons that are taken out of that.
+  const readsAs = (given) => {
+    const language = languageOf(given);
+    return (v) => (isText(v) ? mendSigns(cleanText(v), language) : '');
+  };
   // What is happening (now), and the topic, the goal, the photo's caption and the steps' names, each as soon as Claude has
   // written it. What is empty shows as a bar (CSS). Once the arguments are whole, they are read as the lesson will be, and
   // the page is laid out as the opening page will be. A practice set has a title at most, and no photo or steps to wait
@@ -4949,7 +4955,7 @@ export function start() {
     if (testing) return waitingTest(given ?? {}, whole);
     const laidOut = whole && readLesson(given?.lesson, { wrongPicture: () => '' }).lesson; // a picture is only named yet: the server puts it in
     const { topic, goal, image, blocks } = laidOut || given?.lesson || {};
-    const text = (v) => (isText(v) ? cleanText(v) : '');
+    const text = readsAs(PRACTISING ? given : given?.lesson);
     const about = text(PRACTISING ? given?.title : topic);
     const caption = text(image?.caption);
     const begun = Array.isArray(blocks); // the photo comes before them, if there is one
@@ -4973,7 +4979,7 @@ export function start() {
   // A test on its way: its subject, its level, and how many questions are written so far. Not its topics or its questions,
   // which are for the test itself; and something to do meanwhile, which is practice too.
   function waitingTest(given, whole) {
-    const text = (v) => (isText(v) ? cleanText(v) : '');
+    const text = readsAs(given);
     const [title, count] = [text(given.title), Array.isArray(given.questions) ? given.questions.length : 0];
     const now = whole ? 'Checking your test' : 'Writing your test';
     showWait(false);
@@ -5399,7 +5405,7 @@ export function start() {
       if (!note.isConnected) note = $('tutor-note'); // the lesson was started over
       // In full screen on a phone the lesson covers the chat: the note says where the answer is, with the way back.
       const covered = coversChat();
-      noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat: send it there if Claude asks.');
+      noteOn(note, covered ? 'Claude answers in the chat. Send it there if Claude asks.' : 'Check the chat. Send it there if Claude asks.');
       if (covered && !$('tutor').contains(note)) boxUnder(note);
       $('tutor-back').hidden = !covered;
       if (!inlineInChat() && landing === mine && scrollY === y) showNote(note);
@@ -5419,7 +5425,7 @@ export function start() {
     const address = claudeAddress(text);
     if (!address) return offerCopy(text, note, 'This is too long to open in Claude by itself. Copy it, then paste it into a new chat.');
     window.open(address, '_blank', 'noopener');
-    const sent = 'It’s in Claude, in the new tab: send it there.';
+    const sent = 'It’s in Claude, in the new tab. Send it there.';
     offerCopy(text, note, `${sent} No new tab? Copy it.`, { box: false, bare: sent });
     return true;
   }
@@ -5478,7 +5484,7 @@ export function start() {
 
   let queue = Promise.resolve();
   const later = (fn) => {
-    queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson: ${err.message}`));
+    queue = queue.then(fn).catch((err) => showMessage('unreadable', `Could not show the lesson. ${err.message}`));
   };
 
   const WRITING = PRACTISING ? 'Writing your practice problems' : 'Writing your lesson';
@@ -5510,7 +5516,7 @@ export function start() {
         showMessage('failed', why, { tellModel: false });
       });
     });
-    app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled: ${p.reason}` : '', { tellModel: false })));
+    app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled. ${capital(String(p.reason))}` : '', { tellModel: false })));
     app.addEventListener('hostcontextchanged', () => takeHostTheme(app.getHostContext()));
     app.onteardown = () => {
       clear();
@@ -5522,7 +5528,7 @@ export function start() {
         if (isTest(null)) later(() => !whole && waiting(null, WRITING, false)); // the host has said by now that it is a test
         tellHost();
       },
-      (err) => showMessage('nohost', `No MCP Apps host answered: ${err.message}`, { tellModel: false }),
+      (err) => showMessage('nohost', `No MCP Apps host answered. ${err.message}`, { tellModel: false }),
     );
   }
 }
