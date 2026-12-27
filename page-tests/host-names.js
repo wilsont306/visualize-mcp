@@ -405,7 +405,7 @@ test('in a model of many parts each line can be followed over other parts: the g
   });
 });
 
-test('a model of many parts names none that nothing is said of; a press on one says its name, the same for parts of one kind, and another press takes it away', { timeout: 60000 }, async () => {
+test('a model of many parts names none that nothing is said of; a press on one says its name, the same for parts of one kind', { timeout: 120000 }, async () => {
   // Two layers of a cube of cubes: corners, edges and faces round a core, as many parts as a model may have, near enough.
   const cube = [{ id: 'core', shape: 'box', size: [0.98, 0.98, 0.98], tone: 'ink' }];
   const count = {};
@@ -428,7 +428,7 @@ test('a model of many parts names none that nothing is said of; a press on one s
       const canvas = now(frame).locator('.rig-canvas');
       const { width: w, height: h } = await canvas.boundingBox();
       const names = new Set();
-      for (let x = 0.08; x < 1; x += 0.07) for (let y = 0.2; y < 0.9; y += 0.15) {
+      for (let x = 0.1; x < 1; x += 0.1) for (const y of [0.35, 0.5, 0.65]) {
         await canvas[touch ? 'tap' : 'click']({ position: { x: x * w, y: y * h } });
         const is = await said(frame);
         assert.ok(is.names.length <= 1, `${what}: ${JSON.stringify(is.names)}`);

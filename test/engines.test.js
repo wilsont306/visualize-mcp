@@ -60,6 +60,22 @@ test('a rig eases between keyframes and carries joints forward', () => {
   assert.deepEqual(partOrder({ parts: [...knife.parts].reverse() }).map((p) => p.id), ['safe', 'blade', 'bite']);
 });
 
+test('a slide is eased and stays; what a pose leaves out goes and comes back; names, arrows, what flows and what is half there are of their own pose', () => {
+  const rig = {
+    parts: [{ id: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'cart', parent: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'loop', parent: 'base', shape: 'ring', size: [1, 1, 1] }],
+    keyframes: [
+      { t: 0, names: { cart: 'Go' }, arrows: [{ on: 'cart', way: [1, 0, 0] }] },
+      { t: 2, slide: { cart: [4, 0, 2] }, hide: ['loop'], flow: { loop: -1 }, half: ['loop'] },
+      { t: 4 },
+    ],
+  };
+  assert.deepEqual(poseAt(rig, 1).slide, { cart: [2, 0, 1] }, 'half way');
+  assert.ok(poseAt(rig, 0.4).slide.cart[0] < 0.8, 'it starts gently');
+  assert.deepEqual(poseAt(rig, 4).slide, { cart: [4, 0, 2] }, 'it stays until it is changed');
+  assert.deepEqual([0, 1, 2, 3, 4].map((t) => poseAt(rig, t).hidden.loop ?? 0), [0, 0.5, 1, 0.5, 0]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((t) => poseAt(rig, t)).map((f) => [Object.keys(f.names).length, f.arrows.length, f.flow.loop ?? 0, f.half.length]), [[1, 1, 0, 0], [1, 1, 0, 0], [0, 0, -1, 1], [0, 0, -1, 1], [0, 0, 0, 0]]);
+});
+
 test('at a keyframe a rig shows that keyframe: its caption and number, as Next pose lands there', () => {
   const rig = { ...knife, keyframes: knife.keyframes.map((k, i) => ({ ...k, caption: `pose ${i + 1}` })) };
   for (const [i, k] of rig.keyframes.entries()) {

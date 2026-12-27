@@ -178,7 +178,7 @@ export function studio(renderer, eye) {
   const ink = { value: new THREE.Color() };
   const lines = Object.fromEntries(Object.entries(LINES).map(([name, wide]) => [name, new THREE.ShaderMaterial({
     side: THREE.BackSide, vertexShader: LINE_POINTS, fragmentShader: LINE_COLOUR,
-    uniforms: { wide: { value: wide }, size, color: ink, opacity: { value: 1 }, ends: { value: [new THREE.Vector4(), new THREE.Vector4()] } },
+    uniforms: { wide: { value: wide }, size, color: ink, opacity: { value: 1 }, ends: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] } },
   })]));
   const paints = new Map();
   function paint(name, how = {}) {
@@ -255,7 +255,7 @@ export function studio(renderer, eye) {
 
   // A part that goes on out of the picture gets paler towards these of its ends: [{ at, long }], as ENDS has them.
   function runOut(group, to) {
-    const ends = { value: [0, 1].map((k) => (to[k] ? new THREE.Vector4(...to[k].at.toArray(), to[k].long) : new THREE.Vector4())) };
+    const ends = { value: [0, 1].map((k) => (to[k] ? new THREE.Vector4(...to[k].at.toArray(), to[k].long) : new THREE.Vector4(0, 0, 0, 0))) };
     group.traverse((o) => {
       if (!o.isMesh) return;
       const { material } = o;
