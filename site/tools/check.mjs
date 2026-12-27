@@ -19,23 +19,23 @@ const NODE = 'Needs Node 20.6 or newer.';
 
 // Every way to install: its tab, the exact text its copy button gives (on Windows, where that differs), the address its button opens, what it has to say, and where a link in that leads. The commands were tried; change one here only with the page, and try it again.
 const WAYS = {
-  agent: { tab: 'Your agent', copies: 'Add the "learn" MCP server for me. It runs with the command npx -y visualize-mcp', says: NODE },
+  agent: { tab: 'Your agent', copies: 'Add the "visualize" MCP server for me. It runs with the command npx -y visualize-mcp', says: NODE },
   desktop: { tab: 'Claude Desktop', opens: FILE, says: 'Download the file, double-click it and confirm.' },
   web: { tab: 'Claude web', copies: 'https://learn-mcp.wilstang306.workers.dev/mcp', says: 'In Claude, open Plugins → Add → Add custom connector, then paste this.', leads: 'https://claude.ai/customize/connectors' }, // the page that Claude's own help sends one to: https://claude.com/docs/connectors/custom/add-unlisted
   code: {
     tab: 'Claude Code',
-    copies: 'claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp',
-    windows: 'claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp',
+    copies: 'claude mcp add --scope user --transport stdio visualize -- npx -y visualize-mcp',
+    windows: 'claude mcp add --scope user --transport stdio visualize "--" npx -y visualize-mcp',
     says: NODE,
   },
-  codex: { tab: 'Codex', copies: 'codex mcp add learn -- npx -y visualize-mcp', says: NODE },
-  gemini: { tab: 'Gemini CLI', copies: 'gemini mcp add --scope user learn npx -- -y visualize-mcp', says: NODE },
-  cursor: { tab: 'Cursor', opens: 'cursor://anysphere.cursor-deeplink/mcp/install?name=learn&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0=', says: NODE },
+  codex: { tab: 'Codex', copies: 'codex mcp add visualize -- npx -y visualize-mcp', says: NODE },
+  gemini: { tab: 'Gemini CLI', copies: 'gemini mcp add --scope user visualize npx -- -y visualize-mcp', says: NODE },
+  cursor: { tab: 'Cursor', opens: 'cursor://anysphere.cursor-deeplink/mcp/install?name=visualize&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0=', says: NODE },
   vscode: {
     tab: 'VS Code',
     opens: 'vscode:mcp/install?%7B%22name%22%3A%22learn%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22visualize-mcp%22%5D%7D',
-    copies: `code --add-mcp '{"name":"learn","command":"npx","args":["-y","visualize-mcp"]}'`,
-    windows: String.raw`code --add-mcp '{\"name\":\"learn\",\"command\":\"npx\",\"args\":[\"-y\",\"visualize-mcp\"]}'`,
+    copies: `code --add-mcp '{"name":"visualize","command":"npx","args":["-y","visualize-mcp"]}'`,
+    windows: String.raw`code --add-mcp '{\"name\":\"visualize\",\"command\":\"npx\",\"args\":[\"-y\",\"visualize-mcp\"]}'`,
     says: NODE,
   },
 };
@@ -601,7 +601,7 @@ const lessons = () => {
       assert.deepEqual([Number(steps), Number(minutes)], [one.steps, one.minutes]);
       const [red] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number));
       assert.ok(red > 200 || red < 1.01 && red > .9, `its paper is dark: ${red}`);
-      assert.equal(await page.locator('.around').getByRole('link', { name: 'Get learn' }).evaluate((a) => a.href), `${site.address}#install`);
+      assert.equal(await page.locator('.around').getByRole('link', { name: 'Get Visualize' }).evaluate((a) => a.href), `${site.address}#install`);
       const photo = page.locator('.photo img').first();
       if (await photo.count()) assert.ok(await photo.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 300; }));
     });
@@ -718,7 +718,7 @@ const lessons = () => {
     await page.route('**/lessons/lesson.js', async (route) => { await held; await route.abort(); });
     await page.reload({ waitUntil: 'commit' });
     await page.locator('#msg').waitFor();
-    assert.match(await page.locator('body').innerText(), new RegExp(`made by learn\\.\\s+Get learn\\s+${LOADS}$`));
+    assert.match(await page.locator('body').innerText(), new RegExp(`made by Visualize\\.\\s+Get Visualize\\s+${LOADS}$`));
     fail();
     await page.getByText('This lesson did not load.').waitFor();
     assert.equal(await page.getByText(LOADS).isVisible(), false);
@@ -753,7 +753,7 @@ const lessons = () => {
   });
 
   check('without scripts a lesson’s own page says what it needs', { path: LESSONS.biology.page, javaScriptEnabled: false }, async (page) => {
-    assert.match(await page.locator('body').innerText(), /^learn\s+A real lesson[^]*This lesson did not load\. It needs scripts, and a connection\. Try again Back to the page$/);
+    assert.match(await page.locator('body').innerText(), /^Visualize\s+A real lesson[^]*This lesson did not load\. It needs scripts, and a connection\. Try again Back to the page$/);
   });
 
   for (const [subject, { title }] of Object.entries(LESSONS)) {
@@ -1193,7 +1193,7 @@ const lessons = () => {
     await page.waitForURL(`**/${LESSONS.chemistry.page}#go`);
     await page.locator('.step[data-state=now] h2').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-    await page.getByRole('link', { name: 'Get learn' }).tap();
+    await page.getByRole('link', { name: 'Get Visualize' }).tap();
     await page.waitForURL(/\/#install$/);
   });
 };
@@ -1941,6 +1941,14 @@ const wholePage = () => {
     }
   });
 
+  check('the name at the top keeps clear of the button beside it', PHONE, async (page) => {
+    for (const width of [320, 340, 359, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const [name, button] = await page.locator('.top-row').evaluate((row) => [row.querySelector('.brand'), row.querySelector('.btn')].map((one) => { const { left, right } = one.getBoundingClientRect(); return { left, right }; }));
+      assert.ok(button.left - name.right >= 16, `at ${width} there are ${button.left - name.right} px between them`);
+    }
+  });
+
   check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
     const menu = page.locator('.menu nav'), button = page.locator('.menu summary');
     await button.click();
@@ -2078,7 +2086,7 @@ const wholePage = () => {
     for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, and the lesson page's own are held where it is made (src/page/)
       for (const text of quoted((await read(file)).replace(/^export const CODE = .*$/m, ''))) if (/[a-z]{3}/i.test(text) && !/^\s*[(<]|calc\(|\bvoid main\b|\bvec3\b|^uniform /.test(text)) { look(text, file); said++; }
     }
-    // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with learn.
+    // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with Visualize.
     const pictures = new URL('../../src/pictures/', import.meta.url), data = [['lessons.js', LESSONS]];
     for (const { page } of Object.values(LESSONS)) data.push([page, await wordsOf(page.match(/(\w+)\.html$/)[1])]);
     for (const file of (await readdir(pictures)).filter((one) => one.endsWith('.json'))) data.push([file, JSON.parse(await readFile(new URL(file, pictures), 'utf8'))]);

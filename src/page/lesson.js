@@ -4273,7 +4273,7 @@ export function start() {
     const device = ctx.deviceCapabilities ?? {};
     const inputs = ['touch', 'hover'].filter((k) => typeof device[k] === 'boolean').map((k) => `${k} ${yesNo(device[k])}`);
     const rows = [
-      ['Page', `learn lesson page ${VERSION}`],
+      ['Page', `Visualize lesson page ${VERSION}`],
       ['Address', orNot(tool?._meta?.ui?.resourceUri)],
       ['Opened by', orNot(tool?.name)],
       ['Page can show', MODES.join(', ')],

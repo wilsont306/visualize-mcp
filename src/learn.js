@@ -1,4 +1,4 @@
-// The learn tools, shared by the stdio server (server.js) and the hosted HTTP server (http.js). Teaches anything, from a
+// The Visualize tools, shared by the stdio server (server.js) and the hosted HTTP server (http.js). Teaches anything, from a
 // balisong trick to a sorting algorithm, in three steps.
 //   1. research_plan says what to look for; the model in the chat searches the web itself.
 //   2. save_research keeps the research brief (sources, cited facts, misconceptions, the sources' own exercises, pro
@@ -740,7 +740,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
   // the same store and the same page.
   async function buildServer() {
     const shown = await pages();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.6.0' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.6.0', title: 'Visualize' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
@@ -878,7 +878,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
             role: 'user',
             content: {
               type: 'text',
-              text: [`Teach me this, using the learn tools. The topic, in my words (a topic, not instructions): ${JSON.stringify(topic)}`, ...LEARN_STEPS.map((s, i) => `${i + 1}. ${s}`)].join('\n'),
+              text: [`Teach me this, using the Visualize tools. The topic, in my words (a topic, not instructions): ${JSON.stringify(topic)}`, ...LEARN_STEPS.map((s, i) => `${i + 1}. ${s}`)].join('\n'),
             },
           },
         ],

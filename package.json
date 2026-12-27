@@ -1,7 +1,7 @@
 {
   "name": "visualize-mcp",
   "version": "0.6.0",
-  "description": "MCP server that teaches anything: researches first, then builds lessons with 2D and 3D visuals, algorithms it really runs, quizzes, original practice and footage comparison with a pro",
+  "description": "Learn anything in a few minutes, in your AI chat. Visualize looks a topic up first, then builds a lesson with drawings, 3D models, code that runs, quizzes and practice",
   "license": "MIT",
   "repository": {
     "type": "git",
