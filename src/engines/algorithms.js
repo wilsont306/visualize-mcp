@@ -29,7 +29,7 @@ const PSEUDO = {
     'mergeSort(lo, hi):',
     '  if hi − lo < 1: return',
     '  mid = (lo + hi) / 2; mergeSort(lo, mid); mergeSort(mid+1, hi)',
-    '  merge the two halves: take the smaller front item each time',
+    '  merge the two halves, the smaller front item first',
     '  copy the merged run back into a[lo..hi]',
   ],
   quick: [
@@ -41,7 +41,7 @@ const PSEUDO = {
     '  quickSort(lo, i−1); quickSort(i+1, hi)',
   ],
   heap: [
-    'build a max-heap: siftDown(i) for i = n/2−1 down to 0',
+    'build a max-heap with siftDown(i) for i = n/2−1 down to 0',
     'for end = n−1 down to 1:',
     '  swap a[0] and a[end]   (the largest goes to the end)',
     '  siftDown(0) within a[0..end−1]',

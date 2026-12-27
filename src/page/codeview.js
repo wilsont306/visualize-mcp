@@ -141,7 +141,7 @@ const a = (type) => `${/^[aeiou]/i.test(type) ? 'an' : 'a'} ${type}`; // an int,
 const A = (type) => a(type).replace('a', 'A');
 const PLAIN = [
   [/^NameError: name '(.+)' is not defined/, (m) => `Python doesn't know the name \`${m[1]}\`. It may be spelt differently above, or used before it is given a value.`],
-  [/^UnboundLocalError: .*'(\w+)'/, (m) => `\`${m[1]}\` is changed inside the function, so Python treats it as new there, and it has no value yet at this line.`],
+  [/^UnboundLocalError: .*'(\w+)'/, (m) => `\`${m[1]}\` is changed inside the function, so Python treats it as new there. It has no value yet at this line.`],
   [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and ${a(m[1])} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
   [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on ${a(m[2])} and ${a(m[3])}, which don't go together.`],
   [/^TypeError: '(\w+)' object is not callable/, (m) => `You used ${a(m[1])} as if it were a function, with brackets after it.`],
@@ -150,7 +150,7 @@ const PLAIN = [
   [/^TypeError: (\w+)\(\) missing (\d+) required positional arguments?/, (m) => `${m[1]}() needs ${m[2]} more value${m[2] === '1' ? '' : 's'} in its brackets.`],
   [/^AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => `Something here is None, so it has no .${m[1]}. Often a method like .sort() or .append() changed a list in place and gave back None.`],
   [/^AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `${A(m[1])} has no .${m[2]}. Check the spelling, or what kind of value this is.`],
-  [/^IndexError: (list|string|tuple) index out of range/, (m) => `You asked for a position past the end of the ${m[1]}. Positions start at 0, so the last one is len(...) - 1.`],
+  [/^IndexError: (list|string|tuple) index out of range/, (m) => `You asked for a position past the end of the ${m[1]}. Positions start at 0, so the last one is \`len(...) - 1\`.`],
   [/^KeyError: (.+)/, (m) => `The dictionary has no key ${m[1]}. Check the spelling, or add the key first.`],
   [/^ZeroDivisionError/, () => 'You divided by zero.'],
   [/^ValueError: invalid literal for int\(\) with base 10: (.+)/, (m) => `int() can only turn whole-number text into a number, not ${m[1]}.`],

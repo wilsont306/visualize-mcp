@@ -9,7 +9,7 @@ import { plainError } from '../src/page/codeview.js';
 const tb = (line, last) => `Traceback (most recent call last):\n  File "<exec>", line ${line}, in <module>\n${last}`;
 
 test('the errors beginners meet most are explained in plain words, with their line', () => {
-  assert.deepEqual(plainError(tb(2, 'IndexError: list index out of range')), { line: 2, text: 'You asked for a position past the end of the list. Positions start at 0, so the last one is len(...) - 1.' });
+  assert.deepEqual(plainError(tb(2, 'IndexError: list index out of range')), { line: 2, text: 'You asked for a position past the end of the list. Positions start at 0, so the last one is `len(...) - 1`.' });
   assert.match(plainError(tb(1, "NameError: name 'totl' is not defined")).text, /doesn't know the name `totl`/);
   assert.match(plainError(tb(3, "TypeError: unsupported operand type(s) for +: 'int' and 'list'")).text, /on an int and a list,/);
   assert.match(plainError(tb(3, 'TypeError: can only concatenate str (not "int") to str')).text, /joined text and an int with \+/);
