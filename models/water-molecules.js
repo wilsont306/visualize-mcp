@@ -24,65 +24,65 @@ export const BONDS = [[1, 1, 4], [1, 2, 5], [2, 1, 1], [3, 1, 1], [6, 1, 2], [7,
 // 1 2 6 7 8 3, and 4 and 5 are the two other neighbours of 1. It is turned so that from the front none hides another.
 // Liquid was found by moving and turning them at random until they lay as close as water's molecules can, the six bonds of step 5 kept.
 export const LIQUID = {
-  1: [[1.3294, 0.9049, -0.1942], [0.4539, -0.3515, -0.5045, 0.6448]],
-  2: [[-0.3888, 1.2977, -2.394], [-0.0105, -0.3369, -0.3296, 0.8819]],
-  3: [[0.5932, -1.5787, -1.6137], [-0.0585, -0.2729, 0.2368, 0.9306]],
-  4: [[1.6751, -1.2605, 1.4989], [0.9736, 0.0868, -0.173, 0.1213]],
-  5: [[-0.5688, 0.1605, 3.1707], [0.9404, -0.1185, -0.0447, 0.3155]],
-  6: [[-1.7337, 1.2387, 0.4497], [0.2482, 0.1745, 0.2113, 0.9291]],
-  7: [[-2.6569, -0.6298, -1.3878], [0.603, 0.6623, 0.3263, 0.3023]],
-  8: [[-1.1719, -2.0765, 0.4704], [0.1056, 0.3464, -0.3414, 0.8673]],
+  1: [[1.3021, 0.8124, -0.1562], [0.2161, -0.3376, -0.6261, 0.6688]],
+  2: [[-0.3442, 1.5026, -2.2846], [0.3834, -0.197, -0.2814, 0.8573]],
+  3: [[0.5663, -1.4736, -1.7883], [-0.023, -0.2996, 0.1379, 0.9438]],
+  4: [[1.7128, -1.3155, 1.5626], [0.988, 0.0542, -0.1381, 0.0429]],
+  5: [[-0.5452, 0.1457, 3.1879], [0.8302, 0.1047, 0.0642, 0.5438]],
+  6: [[-1.737, 1.2758, 0.513], [-0.3186, 0.8992, -0.0486, -0.2959]],
+  7: [[-2.6032, -0.5131, -1.422], [0.6018, 0.658, 0.3321, 0.3075]],
+  8: [[-1.1143, -2.0218, 0.3876], [0.1132, 0.3613, -0.3602, 0.8526]],
 };
 export const ICE = {
-  1: [[1.2727, 0.486, -0.4158], [0.3582, 0.3687, -0.4259, 0.7446]],
-  2: [[-0.7084, 1.7892, -1.828], [-0.042, -0.2668, -0.5714, 0.775]],
-  3: [[0.391, -2.0304, 0.297], [0.5372, 0.799, -0.0536, 0.2647]],
-  4: [[3.5277, 0.2586, -1.9909], [-0.0478, -0.2658, -0.5544, 0.7872]],
-  5: [[1.8806, 1.9264, 1.8587], [0.1726, 0.9848, 0.0101, -0.0166]],
-  6: [[-2.9633, 2.0165, -0.2529], [-0.5626, 0.101, -0.1489, 0.8069]],
-  7: [[-3.8451, -0.4998, 0.4599], [0.5544, 0.7872, -0.0478, 0.2658]],
-  8: [[-1.864, -1.8031, 1.8721], [0.9128, 0.2754, -0.293, -0.0717]],
+  1: [[1.0702, 1.2576, -0.4028], [-0.2118, -0.3726, -0.6073, 0.6689]],
+  2: [[-1.0196, 2.6411, 0.753], [0.275, 0.2155, -0.5951, 0.7238]],
+  3: [[0.0676, -0.6761, -2.0979], [0.5631, 0.7489, 0.2841, -0.2034]],
+  4: [[2.5819, 0.0575, 1.57], [0.883, 0.4618, -0.0106, -0.083]],
+  5: [[2.6509, 3.0078, -1.8365], [0.5792, 0.7365, 0.2796, -0.2095]],
+  6: [[-2.6004, 0.8909, 2.1867], [-0.0722, 0.2965, 0.0428, 0.9514]],
+  7: [[-3.603, -1.0428, 0.4917], [0.5792, 0.7365, 0.2796, -0.2095]],
+  8: [[-1.5132, -2.4264, -0.6642], [0.5926, 0.6819, -0.2199, 0.3679]],
 };
 export const STEAM = {
-  1: [[2.2294, 9.9049, -1.1942], [0.3088, -0.5048, 0.6708, 0.4471]],
-  2: [[-0.3, 3, -3.4], [-0.0757, -0.1921, 0.5665, 0.7978]],
-  3: [[-0.1068, 8.8213, -0.6137], [-0.6046, 0.611, 0.391, 0.3291]],
-  4: [[2.9, -1.5, -1.2], [0.7019, -0.676, 0.0557, -0.2175]],
-  5: [[3, 2.3, 1], [0.7536, 0.6039, 0.2168, -0.1427]],
-  6: [[-3.1, 2.7, 0.6], [-0.0618, 0.0071, -0.9112, -0.4073]],
-  7: [[-3, -1.3, -1.6], [0.0517, 0.196, 0.4798, 0.8536]],
-  8: [[0.3, -2.6, 1.8], [-0.2433, -0.9334, 0.1174, -0.2363]],
+  1: [[3.2, 3, -1.8], [0.8906, -0.3518, -0.1739, 0.2299]],
+  2: [[0, 2.9, 2], [0.9463, -0.2603, -0.0291, 0.1896]],
+  3: [[2.1, -2.5, -3.2], [-0.0384, -0.9619, -0.0231, 0.2695]],
+  4: [[2.75, 0.1, 2.2], [-0.6582, 0.7191, -0.1686, 0.1457]],
+  5: [[0, 0.3, -1.1], [-0.7796, 0.6025, -0.1695, 0.0239]],
+  6: [[-3.2, 3, -1.8], [0.1815, -0.4464, -0.7804, 0.3985]],
+  7: [[-2.75, 0.1, 2.2], [-0.5807, -0.7428, 0.3047, 0.1348]],
+  8: [[-2.1, -2.5, -3.2], [-0.1554, 0.9618, -0.1238, 0.1882]],
 };
 // ---- how each goes there: from when to when in the step, and how far beside the straight way, so that they don't run into each other
 const FREEZE = {
-  1: [0.2, 0.68, -0.23, 0.32, -0.05],
-  2: [0.26, 0.74, -0.09, 0.11, -0.14],
-  3: [0.44, 0.92, -0.09, -0.2, -0.02],
-  4: [0.12, 0.6, 0.66, -0.32, 0.23],
-  5: [0.15, 0.63, -0.03, 0.01, 0.01],
-  6: [0.32, 0.8, 0, 0.08, 0.05],
-  7: [0.36, 0.84, -0.1, -0.11, -0.02],
-  8: [0.4, 0.88, 0, -0.01, 0.01],
+  1: [0.2, 0.68, -0.39, -0.33, -0.12],
+  2: [0.26, 0.74, -0.43, 0.48, -0.38],
+  3: [0.44, 0.92, 0.03, 0.02, -0.04],
+  4: [0.12, 0.6, 0.04, -0.09, 0.06],
+  5: [0.15, 0.63, 0.86, 0.72, 0.7],
+  6: [0.32, 0.8, -0.01, 0.15, 0.14],
+  7: [0.36, 0.84, -0.07, -0.1, -0.07],
+  8: [0.4, 0.88, 0.31, -0.03, 0.2],
 };
 const MELT = {
-  1: [0.32, 0.85, -0.32, 0.09, -0.11],
-  2: [0.34, 0.88, -0.13, 0.22, -0.17],
-  3: [0.36, 0.9, -0.02, -0.09, -0.01],
-  4: [0.3, 0.85, 0.59, -0.19, 0.14],
-  5: [0.3, 0.8, -0.01, -0.02, 0.02],
-  6: [0.38, 0.94, 0.02, 0.01, 0],
-  7: [0.4, 0.96, -0.06, -0.23, 0.01],
-  8: [0.42, 0.97, 0.01, 0, -0.03],
+  1: [0.32, 0.85, -0.28, -0.24, 0.04],
+  2: [0.34, 0.88, -0.33, 0.35, -0.09],
+  3: [0.36, 0.9, 0.01, -0.02, -0.21],
+  4: [0.3, 0.85, 0, -0.05, 0.05],
+  5: [0.3, 0.8, 1.06, 0.93, 0.61],
+  6: [0.38, 0.94, 0.06, 0.33, 0.17],
+  7: [0.4, 0.96, -0.16, -0.02, 0.01],
+  8: [0.42, 0.97, 0.25, -0.07, 0.01],
 };
 const BOIL = {
-  1: [0.12, 0.5, -0.01, -0.03, -0.03],
-  2: [0.38, 0.82, -0.24, 0.08, -0.46],
-  3: [0.42, 0.86, 0.14, -0.09, 0.41],
-  4: [0.32, 0.78, 0.03, 0, 0.01],
-  5: [0.28, 0.72, 0, -0.01, -0.03],
-  6: [0.44, 0.88, 0, -0.01, -0.01],
-  7: [0.5, 0.94, -0.01, 0, -0.03],
-  8: [0.55, 0.97, -0.03, -0.03, 0.02],
+  1: [0.1, 0.44, 0.01, 0.02, 0],
+  2: [0.26, 0.6, 0.72, 0.05, -0.23],
+  3: [0.5, 0.84, -0.01, 0.01, 0.02],
+  4: [0.18, 0.52, 0.01, 0, -0.02],
+  5: [0.66, 1, 0.78, -1.29, 0.64],
+  6: [0.34, 0.68, -0.34, 0.41, 0.15],
+  7: [0.42, 0.76, -0.72, 0.18, 0.14],
+  8: [0.58, 0.92, 0.06, -0.01, -0.02],
 };
 
 const ARMS = [1, -1].map((s) => V(s * sin(HOH / 2), cos(HOH / 2), 0));
@@ -152,28 +152,36 @@ export function make() {
   const up = V(0, 1, 0), rod = stick(OH * SCALE);
 
   // ---- the balls and their letters. A letter looks to where one stands, each from its own place. It is of no part (flow), so that it stays dark
-  // when its ball lights up
+  // when its ball lights up. The oxygen of 1 is a copy, so that it stays red while its halo lights up
   for (const n of NS) for (const i of [0, 1, 2]) {
-    const id = i ? `hydrogen${n}${' ab'[i]}` : `oxygen${n}`, r = i ? RH : RO, gone = n === 1 || n === 3 ? 5.97 : 9;
-    const b = put(id, solid(balls[i ? 1 : 0], i ? white : red, { line: THIN, crease: 3 })); moves.push((t, at) => { b.position.copy(at[n][i]); b.visible = t < gone; });
+    const id = i ? `hydrogen${n}${' ab'[i]}` : `oxygen${n}`, r = i ? RH : RO;
+    const b = put(id, solid(balls[i ? 1 : 0], i ? white : red, { line: THIN, crease: 3 })); if (n === 1 && !i) b.userData.copy = 1; moves.push((t, at) => { b.position.copy(at[n][i]); });
     const middle = (...ts) => ts.reduce((s, t) => s.add(world(atoms(n, t)[i])), V(0, 0, 0)).multiplyScalar(1 / ts.length);
-    for (const [text, from, to, where] of [[i ? 'H' : 'O', -1, 2.5, middle(0, 1)], [i ? 'δ+' : 'δ−', 2.5, 4.08, middle(2)], [i ? 'H' : 'O', 4.08, gone, n === 1 || n === 3 ? middle(5) : middle(5, 6)]]) {
+    for (const [text, from, to, where] of [[i ? 'H' : 'O', -1, 2.5, middle(0, 1)], [i ? 'δ+' : 'δ−', 2.5, 4.08, middle(2)], [i ? 'H' : 'O', 4.08, 9, middle(5, 6)]]) {
       const m = put('flow', new THREE.Mesh(letter(text, text.length > 1 ? (i ? 0.62 : 0.78) : i ? 0.5 : 0.62, r), dark)); m.castShadow = m.receiveShadow = false;
       m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(EYE, where, up));
       moves.push((t, at) => { m.position.copy(at[n][i]); m.visible = t >= from && t < to; });
     }
   }
-  // ---- the sticks
+  // ---- the sticks. In the last step the picture lights those of 1 and 3 no more, for on its page they are gone. Here they stay, and light up with 2
   for (const n of NS) for (const i of [1, 2]) for (const [from, to] of [[0, 1], [1, 4], [4, 5], [5, 6]]) {
-    const m = put(`covalent${n}${' ab'[i]}`, solid(rod, grey, { line: THIN, crease: 0.9 })), lean = new THREE.Quaternion().setFromUnitVectors(up, ARMS[i - 1]);
-    moves.push((t) => { const { p, q } = molecule(n, clamp(t, from, to - (to < 6 ? 1e-6 : 0))); m.position.copy(world(p)); m.quaternion.copy(FACE).multiply(q).multiply(lean); m.visible = (t >= from || !from) && (t < to || to === 6) && !((n === 1 || n === 3) && t >= 5.97); });
+    const m = put(`covalent${from === 5 && (n === 1 || n === 3) ? 2 : n}${' ab'[i]}`, solid(rod, grey, { line: THIN, crease: 0.9 })), lean = new THREE.Quaternion().setFromUnitVectors(up, ARMS[i - 1]);
+    moves.push((t) => { const { p, q } = molecule(n, clamp(t, from, to - (to < 6 ? 1e-6 : 0))); m.position.copy(world(p)); m.quaternion.copy(FACE).multiply(q).multiply(lean); m.visible = (t >= from || !from) && (t < to || to === 6); });
+  }
+  // ---- a halo behind molecule 1's oxygen, while its neighbours are counted: a round plate that looks to where one stands
+  {
+    const plate = new THREE.LatheGeometry([[0, -0.05], [0.9, -0.05], [0.95, 0], [0.9, 0.05], [0, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 48); plate.rotateX(PI / 2);
+    const m = put('oxygen1', solid(plate, white, { line: THIN, crease: 0.6 })), where = world(atoms(1, 2)[0]); m.castShadow = m.receiveShadow = false;
+    m.position.copy(where); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(EYE, where, up));
+    moves.push((t) => { m.visible = t > 1 && t < 2.3; m.scale.setScalar(m.visible ? max(0.4, step(1, 1.25, t) * (1 - step(2, 2.25, t))) : 1); });
   }
   // ---- the dots of the hydrogen bonds: three on the way from a hydrogen to the next oxygen. In ice they stand still and swell when a step counts
   // them, afterwards they go along until they let go
   const WAY = 2.71, [first, last] = [RH + 0.33, WAY - RO - 0.33], share = [first, (first + last) / 2, last].map((d) => d / WAY);
   const dot = new THREE.SphereGeometry(DOT, 16, 12), four = [[1, 2], [1, 1], [3, 1], [2, 1]]; // the bonds of molecule 1, in the order they are counted
   const starts = { '1 1': 0.7, '1 2': 0.7, '2 1': 0.75, '6 1': 0.8, '7 1': 0.84, '7 2': 0.88, '8 1': 0.92, '3 1': 0.92 };
-  const ends = { '1 2': 4.55, '6 1': 4.65, '1 1': 5.18, '2 1': 5.24, '3 1': 5.18, '7 1': 5.63, '7 2': 5.65, '8 1': 5.53 }; // when it is stretched by a third
+  // when each lets go: as it is stretched in the melt, and before the first of its two goes in the boil
+  const ends = { '1 2': 4.55, '6 1': 4.65, ...Object.fromEntries(BONDS.filter(([n, h]) => !(h === 2 && n === 1) && n !== 6).map(([n, h, m]) => [`${n} ${h}`, 5 + Math.min(BOIL[n][0], BOIL[m][0]) + 0.06])) };
   const between = (at, [n, h, m], k) => at[n][h].clone().lerp(at[m][0], share[k]);
   for (const bond of BONDS) {
     const [n, h] = bond, key = `${n} ${h}`, id = `hbond${n}${' ab'[h]}`, turn = four.findIndex(([a, b]) => a === n && b === h);
@@ -194,15 +202,15 @@ export function make() {
   return {
     model, steps: 6, floor: -7.2, view: { yaw: YAW, pitch: PITCH, dist: DIST, look: V(0, 0, 0), reach: 8 },
     times: [6000, 4800, 1800, 3600, 5600, 5600],
-    lit: { ...Object.fromEntries(NS.flatMap((n) => [[`oxygen${n}`, 0.1], [`hydrogen${n}a`, 0.12], [`hydrogen${n}b`, 0.12], [`covalent${n}a`, 0.9], [`covalent${n}b`, 0.9]])), ...Object.fromEntries(BONDS.map(([n, h]) => [`hbond${n}${' ab'[h]}`, 0.9])) },
-    simplified: 'Real atoms are soft clouds that touch. Here the balls are drawn smaller, so that one sees the bonds. Sticks and dots only stand for bonds. The first page leaves out the dots. These eight spread out more than real water does when it freezes. Ice takes up just a tenth more room than water. Steam is much thinner than here.',
+    lit: { ...Object.fromEntries(NS.flatMap((n) => [[`oxygen${n}`, n === 1 ? 0.95 : 0.1], [`hydrogen${n}a`, 0.12], [`hydrogen${n}b`, 0.12], [`covalent${n}a`, 0.9], [`covalent${n}b`, 0.9]])), ...Object.fromEntries(BONDS.map(([n, h]) => [`hbond${n}${' ab'[h]}`, 0.9])) },
+    simplified: 'Real atoms are soft clouds that touch. Here the balls are smaller, so that one sees the bonds. Sticks and dots only stand for bonds. The start leaves out the dots, though liquid water has hydrogen bonds too. These eight spread out more than real water does when it freezes. Ice takes up just a tenth more room. Real steam is much thinner than here.',
     pose(t) { const at = placesAt(t); for (const m of moves) m(t, at); },
     names(t) {
       const net = t >= 0.8 && t < 4.3, now = (ice, other) => (net ? ice : other), at = placesAt(t), half = at[7][0].clone().lerp(at[7][1], 0.53);
       return [
-        { id: 'hbond1a', at: between(at, BONDS[0], 1).add(seen(V(0, 0, DOT))), dx: now(32, 150), dy: now(130, 30), near: 13 },
+        { id: 'hbond1a', at: between(at, BONDS[0], 1).add(seen(V(0, 0, DOT))), dx: now(-28, 150), dy: now(141, 30), near: 13 },
         { id: 'hydrogen4a', at: at[4][1].clone().add(seen(V(0.26, -0.2, 0.32))), dx: 130, dy: now(100, t > 5.5 ? -70 : 90), near: 13 },
-        { id: 'oxygen7', at: at[7][0].clone().add(seen(t > 5.5 ? V(0.12, -0.45, 0.4) : V(-0.42, -0.2, 0.4))), dx: t > 5.5 ? -40 : -130, dy: t > 5.5 ? 100 : 40, near: 13 },
+        { id: 'oxygen7', at: at[7][0].clone().add(seen(V(-0.42, -0.2, 0.4))), dx: -130, dy: 40, near: 13 },
         { id: 'covalent7a', at: half.add(seen(V(0, 0, STICK))), dx: -130, dy: now(-120, -60), near: 13 },
       ];
     },
