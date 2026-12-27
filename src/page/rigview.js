@@ -254,7 +254,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const spokenOf = b.parts.flatMap((p, i) => {
     const line = spoken.flat().find((l) => l.parts.includes(i));
     const given = frames.flatMap((f) => (Object.hasOwn(f.names, p.id) ? [f.names[p.id]] : []));
-    return line ? [line.name] : !given.length ? [] : given.includes('') ? [kindOf(i).name] : [capital(plain(given[0])).split(',')[0]];
+    return line ? [line.name] : !given.length ? [] : given.includes('') ? [kindOf(i).name] : [capital(plain(given[0])).split(/,\s/)[0]];
   });
   const shows = [...new Set(spokenOf.length ? spokenOf : parts.map((l) => l.name))];
   canvas.ariaLabel = `3D model, ${plain(b.title ?? b.id)}. It shows ${shows.join(', ')}. Drag or use the arrow keys to turn it.`;
@@ -353,7 +353,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     });
     makeWay(list);
     findTaken();
-    const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: model.spotsOf(of[0], text, camera.position).map(inPicture), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches, readable()) : [];
+    const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: model.spotsOf(of[0], text, camera.position).map(inPicture), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches, readable(), Object.keys(shownPose.flow).map((id) => at.get(id))) : [];
     spots = new Map(list.map(({ key }, k) => [key, found[k]]));
     points = new Map([...spots].flatMap(([key, spot]) => (spot?.box ? [[key, middle(spot.on)]] : [])));
     for (const [key, { node, line }] of tags) {

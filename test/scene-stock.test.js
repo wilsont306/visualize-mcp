@@ -159,7 +159,7 @@ test('the tutor is told what the student reads: what is simplified in the model,
 });
 
 test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', async () => {
-  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA']]);
+  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA'], ['side', 'Side 1']]);
   for (const [text, said] of [
     ['The blood pushes {a} and {b} shut.', 'The blood pushes the tricuspid valve and the mitral valve shut.'],
     ['{a} and {b}', 'The tricuspid valve and the mitral valve'],
@@ -167,6 +167,7 @@ test('a picture’s words name its parts as a sentence does, wherever they stand
     ['The third {pin} still stands, a stiff {pin}, on its {pin}.', 'The third upper pin still stands, a stiff upper pin, on its upper pin.'],
     ['On this page {a} is flat', 'On this page the tricuspid valve is flat'],
     ['Copy {dna}', 'Copy the DNA'],
+    ['{side} goes up. What of the current in {side}? {side} is over the top.', 'Side 1 goes up. What of the current in side 1? Side 1 is over the top.'],
   ]) assert.equal(asSentence(text, names), said);
   // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
   const { explained } = pictureStock(PICTURES);

@@ -9,7 +9,7 @@ const GAP = 4; // the least room between two names, and round a name on its part
 const FAR = 96; // the longest a line may be, over the size of its part
 const OVER = 6; // how much a tag loses for each point of the grid where it is over another part, in pixels of line
 const LIES = 90; // and once, for not being on the paper
-const SPOKEN = 20; // where that part has a name in the picture too
+const SPOKEN = 20; // where that part has a name in the picture too, or a current runs along it
 const READ = 300; // and once for each letter it hides that one could read
 const ACROSS = 40; // and for each over its own, where there is no other way
 const PAST = STEP; // and for each point where its line goes over another part
@@ -217,12 +217,13 @@ const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p
 // touches(part, point): how well one sees the part itself there, where that can be asked: 0 not at all, 1 through something, 2 with
 // nothing before it. A line never ends on nothing.
 // letters: what is printed on the parts, and faces who looks ({ part, x, y, w, h }).
-export function place(names, seen, taken = [], was = [], touches = () => CLEAR, letters = []) {
+// busy: the parts along which something runs, so that its arrowheads stay in sight.
+export function place(names, seen, taken = [], was = [], touches = () => CLEAR, letters = [], busy = []) {
   const { cols, rows, dx, dy, w, h, front, all, middles } = seen;
   const shown = seen.shown.map((n, i) => (middles[i] ? Math.max(1, n) : n));
   const cells = (box, pad = 0) => [Math.floor((box.x - pad) / dx), Math.ceil((box.x + box.w + pad) / dx), Math.floor((box.y - pad) / dy), Math.ceil((box.y + box.h + pad) / dy)];
   // What a tag there would lie over: how many points of its own part, and what it loses for those of others.
-  const spoken = new Set(names.flatMap((name) => name.parts));
+  const spoken = new Set([...names.flatMap((name) => name.parts), ...busy]);
   const under = (box, pad, on) => {
     const [x0, x1, y0, y1] = cells(box, pad);
     let [own, others] = [0, 0];
