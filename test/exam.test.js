@@ -490,3 +490,18 @@ test('the numbers a worked solution names', () => {
   for (const [text, n] of [['8/3', 8 / 3], ['3 1/2 h', 3.5], ['½', 0.5], ['40 %', 0.4], ['40 %', 40], ['that is 10⁵', 1e5]]) assert.ok(numbersIn(text).includes(n), `${text}: ${n}`);
   assert.ok(!numbersIn('that is 18').includes(8));
 });
+
+test('a test far too large is refused at once, with an answer of a usual length', async () => {
+  const many = (n, what) => Array.from({ length: n }, (_, k) => `${what} ${k}`);
+  const cases = {
+    'a very long list of options': (t) => { const q = t.questions.find((x) => x.kind === 'choice'); q.options = many(4000, 'the same as the one above, but'); q.why = q.options.map(() => 'No.'); },
+    'a very long list of sources': (t) => { t.topics[0].sources = Array.from({ length: 200_000 }, (_, k) => k + 100); },
+  };
+  for (const [what, change] of Object.entries(cases)) {
+    const from = performance.now();
+    const r = await send(change);
+    const took = performance.now() - from;
+    assert.ok(took < 3000, `${what} took ${took.toFixed(0)} ms`);
+    assert.ok(r.text.length < 20_000, `${what} is answered in ${r.text.length} letters`);
+  }
+});
