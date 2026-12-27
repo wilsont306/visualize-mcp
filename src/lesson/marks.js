@@ -98,7 +98,7 @@ export function marksLeft(lesson) {
 const SHOWN = 8; // the most texts shown in one reply
 // A new round costs the student a minute or two, and what they have done. So a lesson is asked for once more only when its
 // writer has passed the rule by: a colon here and there is for the next one. Lessons written before there was a rule have
-// about eight of these texts, and one written by it has none or a few.
+// about six of these texts, and one written by it has none or a few.
 const MANY = 10;
 export const isMany = (left) => left.length >= MANY;
 const HOW = 'full stops and commas, as you would say it to a friend';
