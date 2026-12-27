@@ -95,12 +95,12 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
     assert.deepEqual(await shownBars(frame), inOrder.input);
     assert.match(await count(frame), new RegExp(`^Move 0 of ${inOrder.steps.length} · 0 comparisons`));
     assert.equal(await focusedText(frame), 'Next move');
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17');
+    assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled');
     // To the end: 28 comparisons, shown beside the 17.
     await playToEnd(frame, inOrder.steps.length);
     assert.match(await count(frame), /· 28 comparisons · 0 writes/);
     assert.match(await note(frame), /Sorted, in 28 comparisons and 0 writes\.$/);
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
+    assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled · 28 in order');
     assert.deepEqual(await runs(frame).locator('b').allTextContents(), ['17', '28'], 'the numbers stand out');
     await until(() => seen.context, (c) => c.some((t) => t.includes('"watched":"in order","comparisons":{"shuffled":17,"in order":28}')), 'the comparison, for the tutor');
     await shoot(tab, frame, 'walk-content');
@@ -108,9 +108,9 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
     // Reversed: largest first, from the start; its count joins the line at its end.
     await group.getByRole('button', { name: 'Reversed' }).click();
     assert.deepEqual(await shownBars(frame), reversed.input);
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
+    assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled · 28 in order');
     await playToEnd(frame, reversed.steps.length);
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28 · reversed 28');
+    assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled · 28 in order · 28 reversed');
     // Start again keeps the numbers and the line.
     await more(frame).getByRole('button', { name: 'Start again' }).click();
     assert.deepEqual(await shownBars(frame), reversed.input);
@@ -124,7 +124,7 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
     assert.deepEqual(await shownBars(frame), ascending(fresh).reverse());
     // (A new array drawn already largest first, one in thousands, has no other order to show yet.)
     const named = fresh.join() === ascending(fresh).join() ? 'in order' : fresh.join() === ascending(fresh).reverse().join() ? 'reversed' : 'shuffled';
-    if (named !== 'reversed') assert.equal((await runs(frame).textContent()).trim(), `Comparisons: ${named} ${trace('quick', fresh).comparisons}`);
+    if (named !== 'reversed') assert.equal((await runs(frame).textContent()).trim(), `${trace('quick', fresh).comparisons} comparisons when ${named}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -164,7 +164,7 @@ test('in a frame the chat caps, In order brings the run into view down to Next m
       assert.equal(await focusedText(frame), 'Next move');
       for (let k = 0; k < inOrder.steps.length; k++) await tab.keyboard.press('Enter');
       assert.match(await count(frame), new RegExp(`^Move ${inOrder.steps.length} of ${inOrder.steps.length} `));
-      assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
+      assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled · 28 in order');
       assert.ok(await inSight(runs(frame)), 'the comparisons in view at the end');
       assert.equal(await frame.evaluate(() => document.activeElement?.classList.contains('algo-runs')), true, 'focus on the line that says how it went');
       assert.deepEqual(seen.errors, []);
@@ -184,7 +184,7 @@ test('the buttons work for any sorting algorithm: insertion sort on the numbers 
   try {
     await more(frame).getByRole('button', { name: 'In order' }).click();
     await playToEnd(frame, inOrder.steps.length);
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 19 · in order 7');
+    assert.equal((await runs(frame).textContent()).trim(), '19 comparisons when shuffled · 7 in order');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -214,7 +214,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     assert.ok(!(await band().textContent()).includes(order.because), 'no reason before the answer');
     // Show answer: the order, then why.
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.deepEqual(await band().locator('.comment').last().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why: ${order.because}`]);
+    assert.deepEqual(await band().locator('.comment').last().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why? ${order.because}`]);
     await shoot(tab, frame, 'walk-content-why');
     await press(frame); // Next question
 
@@ -233,7 +233,7 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     assert.ok(!(await band().textContent()).includes(labels.because), 'nor after a second miss');
     for (const more of ['Need a hint?', 'Show answer']) await now(frame).getByRole('button', { name: more }).click();
     assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'The answer']);
-    assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why: ${labels.because}`);
+    assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why? ${labels.because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -282,7 +282,7 @@ test('the balisong steps card ends with Try it: the whole move 10 times, what co
     await press(frame);
     const box = now(frame).locator('.try-it');
     assert.ok(await box.isVisible());
-    assert.deepEqual(await box.locator('p').allTextContents(), ['Do it 10 times, start to finish.', `It worked if: ${how.tries.what}`, 'Your target: 8 of 10.']);
+    assert.deepEqual(await box.locator('p').allTextContents(), ['Do it 10 times, start to finish.', `This is a try that worked. ${how.tries.what}`, 'Your target is 8 of 10.']);
     await box.getByLabel('How many worked?').fill('8');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^8 of 10 worked/);

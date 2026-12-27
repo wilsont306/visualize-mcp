@@ -310,7 +310,7 @@ export function examSteps({ questions, topics }, kit) {
       const [first] = byTopic();
       tell({ type: 'test', handedIn: true });
       go(last);
-      if (!first.knows) say(`${told(count(all)).join(', ')}. Go over ${plain(first.name)} first.`);
+      if (!first.knows) say(`${told(count(all)).join(', ')}. Go over this first. ${plain(first.name)}`);
     };
     last.refresh = () => {
       if (kit.isOpen(last)) fromEnd = false;

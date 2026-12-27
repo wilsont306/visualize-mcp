@@ -5507,7 +5507,7 @@ export function start() {
         showMessage('failed', why, { tellModel: false });
       });
     });
-    app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled. ${p.reason}` : '', { tellModel: false })));
+    app.addEventListener('toolcancelled', (p) => later(() => showMessage('cancelled', p?.reason ? `Cancelled. ${capital(String(p.reason))}` : '', { tellModel: false })));
     app.addEventListener('hostcontextchanged', () => takeHostTheme(app.getHostContext()));
     app.onteardown = () => {
       clear();

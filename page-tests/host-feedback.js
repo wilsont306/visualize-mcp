@@ -61,7 +61,7 @@ test('a right answer says why it is right, straight under the options, with the 
     await checkAs(frame, 'Sure');
     assert.equal(await focused(frame), 'Continue');
     assert.equal(await band(frame).locator('.band-h').textContent(), 'Correct');
-    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because}`);
+    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why? ${q.because}`);
     // The fold of why each wrong answer is wrong shows it opens: a chevron after its words, which points down once open.
     const summary = band(frame).locator('summary');
     assert.equal(await summary.textContent(), 'Notes on the wrong answers');
@@ -111,7 +111,7 @@ test('a first miss keeps the answer back; a second miss shows the answer and why
     await now(frame).locator('.opt input').nth(wrong).press('Enter');
     assert.deepEqual(await heads(frame), ['Not quite', 'The answer']);
     assert.equal(await comments(frame).first().locator('.band-h + p').textContent(), q.why[wrong], 'why theirs is wrong stays');
-    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`], 'the answer, then why it is right');
+    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why? ${q.because}`], 'the answer, then why it is right');
     assert.equal(await focused(frame), 'Continue', 'focus left the locked option for Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -130,7 +130,7 @@ test('Show answer says why the answer is right', { timeout: 60000 }, async () =>
     assert.equal(await focused(frame), 'Try again', 'the hint button went away: focus is on Try again');
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
     assert.deepEqual(await heads(frame), ['Not quite', 'The answer'], 'under what was said of the try, and the hint is over');
-    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why: ${q.because}`]);
+    assert.deepEqual(await comments(frame).last().locator(':scope > p').allTextContents(), ['The answer', q.options[q.answer], `Why? ${q.because}`]);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -147,7 +147,7 @@ test('right but not sure: Skip on the explain box still says why it is right', {
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
     assert.match(await band(frame).textContent(), /^Correct, but you weren’t sure/);
-    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${q.because} This question comes back at the end.`);
+    assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why? ${q.because} This question comes back at the end.`);
     assert.equal(await focused(frame), 'Continue');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -162,7 +162,7 @@ test('what is said after a reason that ends in a bracket or a quotation mark get
       await now(frame).locator('.opt').nth(question().answer).click();
       await checkAs(frame, 'Not sure');
       await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why: ${because} This question comes back at the end.`);
+      assert.equal(await band(frame).locator('.band-h + p').textContent(), `Why? ${because} This question comes back at the end.`);
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();
@@ -186,7 +186,7 @@ test('after a reason that ends in code with lines of its own, what comes next st
     await now(frame).locator('.opt').nth(question().answer).click();
     await checkAs(frame, 'Not sure');
     await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
-    assert.deepEqual(await said(), ['Why:', 'It does the same as this:', CODE, later('question')], 'why it is right');
+    assert.deepEqual(await said(), ['Why?', 'It does the same as this:', CODE, later('question')], 'why it is right');
     await press(frame); // on the test path, straight to the next check
     assert.equal(await at(frame), 'step-practice');
     // Wrong twice: that it comes back, then, with the hint taken, that the worked solution is there.
@@ -317,7 +317,7 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     assert.equal(await fold.locator('summary').textContent(), 'Why it prints this');
     assert.equal(await fold.getAttribute('open'), null, 'folded on a right guess');
     const notes = block('predict-list').notes;
-    assert.deepEqual(await fold.locator('p').allTextContents(), notes.map((n) => `Why, line ${n.line}: ${n.text.replace(/`/g, '')}`));
+    assert.deepEqual(await fold.locator('p').allTextContents(), notes.map((n) => `Line ${n.line}. ${n.text.replace(/`/g, '')}`));
     assert.doesNotMatch(await card().textContent(), /opens after your guess/, 'the card is not stale');
     assert.match(await card().textContent(), /puts one item on the end of the list/, 'the open card shows its note now');
 
@@ -333,7 +333,7 @@ test('code: a wrong prediction says why from the line notes, marks only what dif
     const rows = out().locator('.diff > span:nth-child(even)');
     assert.deepEqual(await rows.nth(0).locator('mark').allTextContents(), [', 90'], 'your extra 90 is marked');
     assert.equal(await rows.nth(1).locator('mark').count(), 0, "nothing in Python's output is marked");
-    assert.equal(await out().locator('.diff + p').textContent(), `Why, line ${note.line}: ${note.text.replace(/`/g, '')}`);
+    assert.equal(await out().locator('.diff + p').textContent(), `Why? Line ${note.line}. ${note.text.replace(/`/g, '')}`);
     assert.equal(await card().isVisible(), false, 'the note is said once: the card on its line has gone');
     await line(note.line).click();
     assert.equal(await card().isVisible(), true, 'and is there for a press');

@@ -355,7 +355,7 @@ async function everyState({ frame }, look) {
   await beside(frame, 'Need a hint?').click();
   await look('names', 'a hint', names((part) => ` “${next(part)}” ✗, wrong rule`), [WRONG, HINT]);
   await beside(frame, 'Show answer').click();
-  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Answer: ${part}`), [WRONG, ANSWER]);
+  await look('names', 'the answer', names((part) => ` “${next(part)}” ✗, wrong rule, Should be ${part}`), [WRONG, ANSWER]);
   await press(frame);
   await choose((k) => parts[k]);
   await press(frame);

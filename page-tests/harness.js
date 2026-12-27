@@ -743,7 +743,7 @@ const WALKS = {
     // A tap on a step goes straight to it: the one with a common mistake, the one with a why, then the last, for Try it.
     const items = blockOf('balisong-y2k', 'steps').items;
     const tap = (k) => card.locator('.step-list > li > button').nth(k).click();
-    for (const [aside, has, starts] of [['a common mistake', 'mistake', /^Common mistake: /], ['a why', 'why', /^Why: /]]) {
+    for (const [aside, has, starts] of [['a common mistake', 'mistake', /^Common mistake\. /], ['a why', 'why', /^Why\? /]]) {
       await tap(items.findIndex((item) => item[has]));
       assert.match(await card.locator('.step-extra:visible').textContent(), starts);
       await look(`how-to steps, ${aside}`);

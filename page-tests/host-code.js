@@ -394,7 +394,7 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await press(frame);
   await until(() => band.textContent(), (t) => /Not quite/.test(t), 'Python to run', 180000);
   const said = await band.locator('p').allTextContents();
-  assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why: Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3: Does anybody stand in front?', 'Line 4: It calls itself.']);
+  assert.deepEqual(said.filter((t) => /^(Why|Line)/.test(t)), ['Why? Each copy says asked before it calls the next. The last to start is the first to end.', 'Line 3. Does anybody stand in front?', 'Line 4. It calls itself.']);
   assert.doesNotMatch(await band.textContent(), /wait for/, 'the hint has gone');
   assert.ok(!(await band.locator('mark').allTextContents()).some((t) => /^\s*,\s*$/.test(t)), 'the commas are no mistake');
   // In the review: the guess and what was printed, line by line as after the guess, the program with its numbers, the reason

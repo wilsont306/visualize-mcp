@@ -152,7 +152,7 @@ test('its list says the hour and what each way needs; Google Calendar gets a lin
   await on(toEnd(), async ({ frame, seen }) => {
     await press(frame);
     assert.equal(await ways(frame).locator('.eyebrow').textContent(), 'Remind me Saturday at 4:15 PM');
-    assert.deepEqual(await rows(frame), ['Google Calendar | It opens filled in. You press Save.', 'Another calendar | Apple, Outlook and others: a file to open.', 'Ask Claude to remind me | Needs a paid plan, or your calendar connected.']);
+    assert.deepEqual(await rows(frame), ['Google Calendar | It opens filled in. You press Save.', 'Another calendar | A file to open in Apple, Outlook and others.', 'Ask Claude to remind me | Needs a paid plan, or your calendar connected.']);
     assert.equal(await focused(frame), 'google');
     assert.equal(await label(frame), 'Come back tomorrow');
     assert.match(await now(frame).locator('.acts').innerText(), /Pick one/);
@@ -259,13 +259,13 @@ test('right, but not sure: nowhere is it said that they missed it, and what they
       assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
       await press(frame);
       const words = await sent(seen, 1);
-      assert.ok(words.includes(first ? `Aim at what I missed: "${QUESTIONS[7]}". And at what I got right but wasn't sure of: "${QUESTIONS[1]}"` : `then practice. Aim at what I got right but wasn't sure of: "${QUESTIONS[1]}"`), words);
+      assert.ok(words.includes(first ? `Aim at what I missed, "${QUESTIONS[7]}". And at what I got right but wasn't sure of, "${QUESTIONS[1]}"` : `then practice. Aim at what I got right but wasn't sure of, "${QUESTIONS[1]}"`), words);
       await until(() => foot(frame), ([main]) => main === 'Practise more', 'the way back to be taken');
       await until(() => now(frame).locator('.acts').innerText(), (text) => text.includes(first ? 'On what you missed' : 'On what you weren’t sure of'), 'what more practice is on');
-      const unsure = 'what I got right but wasn’t sure of: step 4, “What happens at night”, question 1, where I answered “The charged ATP”';
+      const unsure = 'what I got right but wasn’t sure of. That was step 4, “What happens at night”, question 1, where I answered “The charged ATP”';
       await press(frame);
       const more = await sent(seen, 2);
-      assert.ok(more.includes(first ? ` Ask again, on new cases, ${unsure}. ` : `, aimed at ${unsure}. `), more);
+      assert.ok(more.includes(first ? ` Ask again, on new cases, ${unsure}. ` : `. Aim at ${unsure}. `), more);
       assert.equal(/missed/.test(more), first, more);
       await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the message to be through');
       await frame.locator('#ask-btn').click();
@@ -351,7 +351,7 @@ test('another way taken meanwhile: the late answer of the first changes nothing'
 });
 
 const SENDING = 'Sending to the chat…';
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 const shows = (frame, text) => until(() => ways(frame).innerText(), (all) => all.includes(text), text);
 const claudeWaits = async (frame, bridge) => {
   const { promise, answer } = later();

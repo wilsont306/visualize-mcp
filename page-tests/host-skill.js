@@ -127,8 +127,8 @@ test('Try it: the student counts how many tries worked, against the target, goes
     const box = now(frame).locator('.try-it');
     assert.ok(await box.isVisible());
     assert.match(await box.textContent(), /Do it 10 times, start to finish\./);
-    assert.match(await box.textContent(), /It worked if: The handle lands back in your grip, fingers clear\./);
-    assert.match(await box.textContent(), /Your target: 8 of 10/);
+    assert.match(await box.textContent(), /This is a try that worked\. The handle lands back in your grip, fingers clear\./);
+    assert.match(await box.textContent(), /Your target is 8 of 10/);
     assert.equal((await items(frame)).some((s) => s.current), false, 'no step in play while trying');
     // Check stays off until there is a count from 0 to 10, and says why. Pressing it, or Enter, keeps the student in the
     // field (not in the model's Speed, which comes first in the card), so what they type next lands there.

@@ -163,7 +163,7 @@ test('the steps as a list: buttons on the opening card, and Contents and the nam
     assert.ok(await frame.locator('#ol-box').isVisible(), 'and the numbers of the steps');
     // The opening card's list, there from the start: a button for each step, with what it is for in its tooltip, and
     // nothing yet on how it went; one opens that step.
-    assert.deepEqual(await plan(frame), blocks.map((b, k) => ({ n: String(k + 1), name: b.title, mark: null, shows: true, called: `Step ${k + 1}: ${b.title}`, full: [b.summary] })));
+    assert.deepEqual(await plan(frame), blocks.map((b, k) => ({ n: String(k + 1), name: b.title, mark: null, shows: true, called: `Step ${k + 1}, ${b.title}`, full: [b.summary] })));
     await now(frame).locator('.plan button').nth(quiz - 1).click();
     assert.equal(await at(frame), `step-${blocks[quiz - 1].id}`);
 
@@ -195,12 +195,12 @@ test('the steps as a list: buttons on the opening card, and Contents and the nam
     const missed = '0 of 1 right first time · 1 back in Review';
     assert.deepEqual([list[quiz + 1].mark, list[quiz + 1].said], ['wrong', 'Not quite']);
     assert.deepEqual(list[quiz + 1].full, [names[quiz], blocks[quiz].summary, missed]);
-    assert.equal(list[quiz + 1].called, `Step ${quiz + 1}: ${names[quiz]}, not quite`);
+    assert.equal(list[quiz + 1].called, `Step ${quiz + 1}, ${names[quiz]}, not quite`);
     // A step with nothing done in it has no mark and no word: a screen reader hears it with the row's name.
     assert.deepEqual([list[quiz].mark, list[quiz].said], [null, null], 'the run, walked past');
-    assert.equal(list[quiz].called, `Step ${quiz}: ${names[quiz - 1]}, not tried`);
+    assert.equal(list[quiz].called, `Step ${quiz}, ${names[quiz - 1]}, not tried`);
     assert.deepEqual([list[1].mark, list[1].said], [null, null], 'a step not opened yet');
-    assert.equal(list[1].called, `Step 1: ${names[0]}, not started`);
+    assert.equal(list[1].called, `Step 1, ${names[0]}, not started`);
     assert.deepEqual([list.at(-3).mark, list.at(-3).said], [null, 'You are here']);
     assert.deepEqual([list.at(-2).summary, list.at(-2).called], ['1 to go over', 'Review, 1 to go over'], 'what waits in the review');
     await shoot(tab, frame, 'map');
@@ -236,7 +236,7 @@ test('the steps as a list: buttons on the opening card, and Contents and the nam
     const again = await plan(frame);
     assert.deepEqual(again.map((r) => r.mark), [null, null, 'wrong', 'done', null]);
     assert.deepEqual((await rows(frame, '#chips')).slice(1, -2).map((r) => r.mark), again.map((r) => r.mark), 'the marks the numbers have');
-    assert.deepEqual(again.map((r) => r.called), blocks.map((b, k) => `Step ${k + 1}: ${b.title}${['', '', ', not quite', ', read', ''][k]}`));
+    assert.deepEqual(again.map((r) => r.called), blocks.map((b, k) => `Step ${k + 1}, ${b.title}${['', '', ', not quite', ', read', ''][k]}`));
     assert.deepEqual(again.map((r) => r.full), ['not started', 'not run yet', missed, 'read', '1 of 2 tried · 1 right first time'].map((went, k) => [blocks[k].summary, went]), 'what each is for, and how each went');
     assert.deepEqual(seen.errors, []);
   } finally {

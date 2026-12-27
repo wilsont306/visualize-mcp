@@ -21,7 +21,7 @@ async function openHost(...args) {
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
 const FULL = { displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 const FOOT = 'The answer comes in the chat. Ask anything else there.';
 const NAME = 'Ask about this step';
 const HINT = 'Can you give me a hint?';
@@ -30,7 +30,7 @@ const SAY = 'Can you say the question another way?';
 const FIVE = 'Explain it like I’m 5';
 const FIVE_SENT = `${FIVE} with a new comparison, not one from the lesson.`;
 const TEST = 'Can you test me on this?';
-const TEST_SENT = `${TEST} Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool).`;
+const TEST_SENT = `${TEST} Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research, or the practice tool if you don’t have it).`;
 const NEEDED = 'Which idea do I need here?';
 const SIMILAR = 'Can you show me a similar example?';
 const IDEA = 'Can you explain the idea behind this?';
@@ -126,7 +126,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.equal(await list(frame).locator('.eyebrow').textContent(), 'Ask');
     assert.equal(await list(frame).locator('input, textarea').count(), 0, 'no box to type in: Claude’s own takes anything else');
     assert.deepEqual(seen.messages, [], 'opening the list sends nothing');
-    assert.equal(await tap(frame, seen, 'What should I know before I start?'), `I’m starting the lesson “${topic}”. Its goal: “${goal}” What should I know before I start?`);
+    assert.equal(await tap(frame, seen, 'What should I know before I start?'), `I’m starting the lesson “${topic}”. Its goal is “${goal}” What should I know before I start?`);
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     assert.deepEqual([(await button.innerText()).trim(), await button.getAttribute('aria-label')], ['Ask', NAME]);
 
@@ -151,7 +151,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.deepEqual(await ask(frame), ['Why does it make this move?', own, FIVE, 'What should I watch for here?']);
     const move = await tap(frame, seen, 'Why does it make this move?');
     assertStands(move, from(2, n, run, topic));
-    assert.match(move, new RegExp(`In the quicksort run on ${run.input.join(', ')}, move 1 of \\d+: “[^”]+” Why does it make this move\\?$`));
+    assert.match(move, new RegExp(`The quicksort run on ${run.input.join(', ')} is at move 1 of \\d+\\. It says “[^”]+” Why does it make this move\\?$`));
     await ask(frame);
     assert.ok((await tap(frame, seen, own)).endsWith(` ${run.ask[0]}`), 'its own question goes as the lesson wrote it');
     // Its practice has an answer to give: a hint first, and the lesson's own wait. Ask is far above it at the top of the
@@ -166,7 +166,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await frame.locator('.chip').nth(3).click();
     assert.equal(await at(frame), `step-${check.id}`);
     assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED]);
-    const asked = `${from(3, n, check, topic)} The question: “${q.q}”`;
+    const asked = `${from(3, n, check, topic)} The question is “${q.q}”`;
     assert.equal(await tap(frame, seen, HINT), `${asked} I haven’t answered it yet. ${HINT}`);
     // After a miss, with a try left: why, with a hint first. The card has a hint of its own to press, so the list has none.
     await now(frame).locator('.opt').nth(wrong).click();
@@ -193,7 +193,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     assert.deepEqual(await ask(frame), ['Can you test me on this?', 'Can you go over what I got wrong?', 'What should I learn next?', 'Where is this used in real life?']);
     assert.equal(
       await tap(frame, seen, 'Can you go over what I got wrong?'),
-      `I’m at the recap of the lesson “${topic}”. My results: questions: 0 of 1 right first time. Still to put right: step 3, “${check.title}”. Can you go over what I got wrong?`,
+      `I’m at the recap of the lesson “${topic}”. Here are my results. 0 of 1 question right first time. I still have to put right step 3, “${check.title}”. Can you go over what I got wrong?`,
     );
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -215,12 +215,12 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     await press(code.frame);
     await code.frame.locator('.chip').nth(blocks.indexOf(predict) + 1).click();
     assert.deepEqual(await ask(code.frame), [HINT, 'Which line should I look at first?']);
-    assert.equal(await tap(code.frame, code.seen, HINT), `${from(blocks.indexOf(predict) + 1, blocks.length, predict, topic)} The code exercise: “${predict.prompt}” Here is the code:\n\`\`\`python\n${predict.code}\n\`\`\`\nI haven’t run it yet. ${HINT}`);
+    assert.equal(await tap(code.frame, code.seen, HINT), `${from(blocks.indexOf(predict) + 1, blocks.length, predict, topic)} The code exercise is “${predict.prompt}” Here is the code.\n\`\`\`python\n${predict.code}\n\`\`\`\nI haven’t run it yet. ${HINT}`);
     await code.frame.locator('.chip').nth(blocks.indexOf(modify) + 1).click();
     assert.deepEqual(await ask(code.frame), [HINT, 'What is wrong with my code?', 'Can you say the task another way?']);
     const mine = await tap(code.frame, code.seen, 'What is wrong with my code?');
     assertStands(mine, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
-    assert.ok(mine.endsWith(` The code exercise: “${modify.prompt}” Here is my code:\n\`\`\`python\n${modify.code}\n\`\`\`\nWhat is wrong with my code? A hint first, please.`), mine);
+    assert.ok(mine.endsWith(` The code exercise is “${modify.prompt}” Here is my code.\n\`\`\`python\n${modify.code}\n\`\`\`\nWhat is wrong with my code? A hint first, please.`), mine);
     // Nothing went wrong but the Python download this test blocks.
     assert.deepEqual(code.seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
   } finally {
@@ -242,14 +242,14 @@ test('the list follows what the student has done: the how-to step in play and th
     await skill.frame.locator('.chip').nth(k).click();
     assert.equal(await at(skill.frame), `step-${how.id}`);
     assert.deepEqual(await ask(skill.frame), [FIVE, ...how.ask, 'What is the most common mistake here?']);
-    assert.equal(await tap(skill.frame, skill.seen, FIVE), `${start} I’m at part 1 of ${how.items.length} there: “${how.items[0].text}” ${FIVE_SENT}`);
+    assert.equal(await tap(skill.frame, skill.seen, FIVE), `${start} I’m at part 1 of ${how.items.length} there, “${how.items[0].text}” ${FIVE_SENT}`);
     await press(skill.frame);
     await ask(skill.frame);
-    assert.equal(await tap(skill.frame, skill.seen, how.ask[0]), `${start} I’m at part 2 of ${how.items.length} there: “${how.items[1].text}” ${how.ask[0]}`);
+    assert.equal(await tap(skill.frame, skill.seen, how.ask[0]), `${start} I’m at part 2 of ${how.items.length} there, “${how.items[1].text}” ${how.ask[0]}`);
     for (let i = 2; i < how.items.length; i++) await press(skill.frame);
     await press(skill.frame); // Try it
     assert.deepEqual(await ask(skill.frame), ['How do I know I did it right?', ...how.ask, 'What is the most common mistake here?']);
-    assert.equal(await tap(skill.frame, skill.seen, 'How do I know I did it right?'), `${start} I’m about to do it ${how.tries.count} times; my target is ${how.tries.target}. How do I know I did it right?`);
+    assert.equal(await tap(skill.frame, skill.seen, 'How do I know I did it right?'), `${start} I’m about to do it ${how.tries.count} times. My target is ${how.tries.target}. How do I know I did it right?`);
     const short = how.tries.target - 2;
     await now(skill.frame).locator('.try-it input').fill(String(short));
     await press(skill.frame);
@@ -257,14 +257,14 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.deepEqual(await ask(skill.frame), ['How can I make more tries work?', ...how.ask, 'What is the most common mistake here?']);
     assert.equal(
       await tap(skill.frame, skill.seen, 'How can I make more tries work?'),
-      `${start} I did it ${how.tries.count} times and ${short} worked; my target is ${how.tries.target}. How can I make more tries work?`,
+      `${start} I did it ${how.tries.count} times and ${short} worked. My target is ${how.tries.target}. How can I make more tries work?`,
     );
     // Back on the step where it went wrong: the count, and that step.
     await now(skill.frame).locator('.went-wrong button').nth(2).click();
     await ask(skill.frame);
     assert.equal(
       await tap(skill.frame, skill.seen, 'What is the most common mistake here?'),
-      `${start} I did it ${how.tries.count} times and ${short} worked; my target is ${how.tries.target}. I’m at part 3 of ${how.items.length} there: “${how.items[2].text}” What is the most common mistake here?`,
+      `${start} I did it ${how.tries.count} times and ${short} worked. My target is ${how.tries.target}. I’m at part 3 of ${how.items.length} there, “${how.items[2].text}” What is the most common mistake here?`,
     );
     assert.deepEqual(skill.seen.errors, []);
   } finally {
@@ -293,10 +293,10 @@ test('the list follows what the student has done: the how-to step in play and th
     await toStep(py.frame, blocks.indexOf(cards) + 1);
     const [card] = cards.cards;
     assert.deepEqual(await ask(py.frame), [HINT, 'How can I remember these?']);
-    assert.equal(await tap(py.frame, py.seen, HINT), `${where(cards)} The card: “${card.front}” I haven’t turned it over yet. ${HINT}`);
+    assert.equal(await tap(py.frame, py.seen, HINT), `${where(cards)} The card says “${card.front}” I haven’t turned it over yet. ${HINT}`);
     await press(py.frame); // Show the back
     assert.deepEqual(await ask(py.frame), ['Can you explain this answer?', 'How can I remember this one?', 'Can you quiz me another way?']);
-    assert.equal(await tap(py.frame, py.seen, 'How can I remember this one?'), `${where(cards)} The card: “${card.front}” Its back: “${card.back}” How can I remember this one?`);
+    assert.equal(await tap(py.frame, py.seen, 'How can I remember this one?'), `${where(cards)} The card says “${card.front}” Its back says “${card.back}”. How can I remember this one?`);
     assert.deepEqual(py.seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
   } finally {
     await py.tab.close();
@@ -327,7 +327,7 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.deepEqual(await ask(review.frame), [HINT, SAY, NEEDED]);
     assert.equal(
       await tap(review.frame, review.seen, HINT),
-      `I’m reviewing step ${blocks.indexOf(check) + 1} of ${blocks.length}, “${check.title}”, in the lesson “${topic}”. I’m going over a question I missed. The question: “${q.again.q}” I haven’t answered it yet. ${HINT}`,
+      `I’m reviewing step ${blocks.indexOf(check) + 1} of ${blocks.length}, “${check.title}”, in the lesson “${topic}”. I’m going over a question I missed. The question is “${q.again.q}” I haven’t answered it yet. ${HINT}`,
     );
     assert.deepEqual(review.seen.errors, []);
   } finally {
@@ -820,7 +820,7 @@ test('in a host that takes no messages, a tap shows the question to copy', { tim
     assert.equal(await copy(), null, 'nothing to copy until a question is picked');
     await list(frame).getByRole('button', { name: 'Why is this worth learning?', exact: true }).click();
     await until(copy, Boolean, 'the question to copy');
-    assert.equal(await copy(), `I’m starting the lesson “${topic}”. Its goal: “${goal}” Why is this worth learning?`);
+    assert.equal(await copy(), `I’m starting the lesson “${topic}”. Its goal is “${goal}” Why is this worth learning?`);
     assert.equal(await note(frame), 'Copy this into the chat to send it.');
     assert.equal(await frame.evaluate(() => document.activeElement?.id), 'copy-text', 'ready to copy');
     assert.ok(await list(frame).isHidden());
@@ -894,8 +894,8 @@ test('a message is in a form Claude takes: long code is cut, runs of blank lines
     const m = await tap(frame, seen, HINT);
     assertStands(m, from(blocks.indexOf(modify) + 1, blocks.length, modify, topic));
     assert.ok(m.length < 4000, `${m.length} characters`);
-    assert.match(m, /Here is my code:\n```python\ntotal = total \+ 1\n/);
-    assert.match(m, /…\n```\n\(There is more: this is the start\.\)\nCan you give me a hint\?$/, 'cut, and said so');
+    assert.match(m, /Here is my code\.\n```python\ntotal = total \+ 1\n/);
+    assert.match(m, /…\n```\n\(This is only the start\. There is more\.\)\nCan you give me a hint\?$/, 'cut, and said so');
     assert.doesNotMatch(m, /\n{4}/, 'at most three line breaks in a row');
     assert.doesNotMatch(m, /[ \t]{65}/, 'at most 64 spaces in a row');
     assert.doesNotMatch(m, /[\u00AD\u200B\u2060\uFEFF]/, 'no invisible characters');

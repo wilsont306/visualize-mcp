@@ -139,7 +139,7 @@ test('another clip loaded while two are compared ends that, says why, and the co
     assert.equal(await compare.getAttribute('aria-disabled'), null);
   }
   await compare.click();
-  await until(report, (t) => /^Match: \d+%/.test(t), 'the comparison', 30000);
+  await until(report, (t) => /^\d+% match/.test(t), 'the comparison', 30000);
 });
 
 // ---- Python ----------------------------------------------------------------------------------------------------------

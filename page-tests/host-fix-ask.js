@@ -20,7 +20,7 @@ async function openHost(...args) {
 }
 
 const BOTH = { message: { text: {} }, updateModelContext: { text: {} } };
-const CHECK = 'Check the chat: send it there if Claude asks.';
+const CHECK = 'Check the chat. Send it there if Claude asks.';
 const NAME = 'Ask about this step';
 const FOOT = 'The answer comes in the chat. Ask anything else there.';
 const HINT = 'Can you give me a hint?';
@@ -275,7 +275,7 @@ test('keys-2: a letter pressed in the open list picks no answer: the answer, the
     await tab.keyboard.press('Tab');
     await tab.keyboard.press('Enter');
     await until(() => seen.messages, (m) => m.length === 1, 'the question');
-    assert.equal(seen.messages[0], `${from(quiz + 1, blocks.length, check, topic)} The question: “${check.questions[0].q}” I haven’t answered it yet. ${HINT}`);
+    assert.equal(seen.messages[0], `${from(quiz + 1, blocks.length, check, topic)} The question is “${check.questions[0].q}” I haven’t answered it yet. ${HINT}`);
     assert.ok(await now(frame).locator('.band').isHidden(), 'nothing was checked');
     // With the list closed, a letter picks an answer again, from the card. On Ask, which has the keyboard, it does
     // nothing: a key pressed on a button is for that button only.
@@ -546,11 +546,11 @@ test('content-1, chat-4: right but not sure, while the card asks why, Ask offers
     await picture(tab, frame, seen, 'fix-ask');
     assert.equal(
       await tap(frame, seen, WHY_HINT),
-      `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I answered “${q.options[q.answer]}” without being sure and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
+      `${from(quiz + 1, blocks.length, check, topic)} The question is “${q.q}” I answered “${q.options[q.answer]}” without being sure and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
     );
     // Skip shows the lesson's reason: then why, in full, and the lesson's own questions.
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).click();
-    assert.match(await now(frame).locator('.band').textContent(), /Why:/);
+    assert.match(await now(frame).locator('.band').textContent(), /Why\?/);
     assert.deepEqual(await ask(frame), ['Why is that the right answer?', ...check.ask, 'Can you ask me a harder one like this?']);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -631,7 +631,7 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
     const check = await told('attempt');
     assert.deepEqual([check.attempt, check.printed, check.right], [right, '1\n4\n9\n16\n25\n', true], 'the code that was checked, with what it printed');
     // The student's message says the same: what was right is not what is in the box now.
-    const start = `${from(blocks.indexOf(squares) + 1, blocks.length, squares, topic)} The code exercise: “${squares.prompt}” My code was right. Then I changed it. Here is my code now:\n\`\`\`python\n`;
+    const start = `${from(blocks.indexOf(squares) + 1, blocks.length, squares, topic)} The code exercise is “${squares.prompt}” My code was right. Then I changed it. Here is my code now.\n\`\`\`python\n`;
     await ask(frame);
     assert.equal(await tap(frame, seen, 'What does this code do?'), `${start}print("not checked")\n\`\`\`\nI haven’t run it since I changed it. What does this code do?`);
     // Run, and changed again meanwhile.
@@ -660,7 +660,7 @@ test('content-3: code changed while it was checked or run: Claude hears of the c
     await picture(tab, frame, seen, 'fix-ask-changed');
     assert.equal(
       await tap(frame, seen, 'Is my code right?'),
-      `${from(blocks.indexOf(total) + 1, blocks.length, total, topic)} The code exercise: “${total.prompt}” I’ve seen the worked solution. Then I changed my code. Here is my code now:\n\`\`\`python\n${mine}\n\`\`\`\nIt printed:\n\`\`\`\n5\n\`\`\`\nIs my code right?`,
+      `${from(blocks.indexOf(total) + 1, blocks.length, total, topic)} The code exercise is “${total.prompt}” I’ve seen the worked solution. Then I changed my code. Here is my code now.\n\`\`\`python\n${mine}\n\`\`\`\nIt printed this.\n\`\`\`\n5\n\`\`\`\nIs my code right?`,
     );
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -687,11 +687,11 @@ test('content-4: the recap’s messages carry Try it’s count; Practise more as
     assert.match(await now(frame).locator('.band').textContent(), /^9 of 10 worked/);
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
-    const tried = `Try it: 9 of ${how.tries.count} worked, target ${how.tries.target}`;
+    const tried = `9 of ${how.tries.count} tries worked, target ${how.tries.target}`;
     await ask(frame);
-    assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. My results: ${tried}. Can you quiz me on this lesson?`);
+    assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. Here are my results. ${tried}. Can you quiz me on this lesson?`);
     assert.equal(await now(frame).locator('[data-primary] .go-label').textContent(), 'Practise more');
-    assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${topic} (use the practice tool). My results: ${tried}.`);
+    assert.equal(await sent(frame, seen, now(frame).locator('[data-primary]')), `Please give me more practice on ${topic} (use the practice tool). Here are my results. ${tried}.`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -728,11 +728,11 @@ test('content-4: with the run’s practice right and a question missed, the reca
 
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
-    const said = 'questions: 0 of 1 right first time; algorithm practice: 1 of 1 right first time';
+    const said = '0 of 1 question right first time. 1 of 1 algorithm problem right first time';
     await ask(frame);
     assert.equal(
       await tap(frame, seen, 'Can you go over what I got wrong?'),
-      `I’m at the recap of the lesson “${topic}”. My results: ${said}. Still to put right: step ${quiz + 1}, “${check.title}”. Can you go over what I got wrong?`,
+      `I’m at the recap of the lesson “${topic}”. Here are my results. ${said}. I still have to put right step ${quiz + 1}, “${check.title}”. Can you go over what I got wrong?`,
     );
     // The recap's one button, each time what is most worth doing: the review (skipped here), then the first step not
     // opened, on through the practice (both right), and only then more practice, aimed at the question still missed.
@@ -754,7 +754,7 @@ test('content-4: with the run’s practice right and a question missed, the reca
     assert.equal(await label(frame), 'Come back tomorrow');
     assert.equal(
       await sent(frame, seen, now(frame).getByRole('button', { name: 'Practise more', exact: true })),
-      `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. My results: questions: 0 of 1 right first time; practice problems: 2 of 2 right first time; algorithm practice: 1 of 1 right first time.`,
+      `Please give me more practice on ${topic} (use the practice tool). Aim at what I missed the first time. That was step ${quiz + 1}, “${check.title}”, where I answered “${q.options[wrong]}”. Here are my results. 0 of 1 question right first time. 2 of 2 practice problems right first time. 1 of 1 algorithm problem right first time.`,
     );
     // Back on the opening card.
     await toStep(frame, 0);
@@ -802,7 +802,7 @@ test('content-4: for a code exercise, Practise more says what the student predic
       assert.equal(await label(frame), 'Practise more');
       assert.equal(
         await sent(frame, seen, now(frame).locator('[data-primary]')),
-        `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: ${named.join('; ')}. My results: code exercises: 0 of ${list.length} right first time.`,
+        `Please give me more practice on ${topic} (use the practice tool). Aim at what I missed the first time. That was ${named.join('. Also ')}. Here are my results. 0 of ${list.length} code exercises right first time.`,
       );
     };
     // Wrong predictions, code that prints nothing, and code that stops on a misspelt name.
@@ -839,7 +839,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     await press(frame);
     await toRecap(frame);
     await ask(frame);
-    assert.equal(await tap(frame, seen, 'Can you test me on this?'), `I’m at the recap of the lesson “${topic}”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool).`);
+    assert.equal(await tap(frame, seen, 'Can you test me on this?'), `I’m at the recap of the lesson “${topic}”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research, or the practice tool if you don’t have it).`);
     assert.equal(await label(frame), 'Go to step 2', 'step 1 was opened; the run was not');
 
     // Every step opened, and every check skipped: done, with each one still to put right.
@@ -855,7 +855,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
     await ask(frame);
-    assert.match(await tap(frame, seen, 'Can you test me on this?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level \\(use the exam tool with the same research; if you don’t have it, the practice tool\\)\\. Ask again, on new cases, what I missed the first time: step 2, `));
+    assert.match(await tap(frame, seen, 'Can you test me on this?'), new RegExp(`^I’ve finished the lesson “${topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}”\\. Can you test me on this\\? Please make it a mock exam of 10 new questions at my level \\(use the exam tool with the same research, or the practice tool if you don’t have it\\)\\. Ask again, on new cases, what I missed the first time\\. That was step 2, `));
     // The review skipped too: more practice, aimed at the four.
     assert.equal(await label(frame), 'Review the 4');
     await press(frame);
@@ -864,7 +864,7 @@ test('content-4: with nothing done, the recap says the student is at it, and off
     assert.equal(await label(frame), 'Come back tomorrow');
     assert.equal(
       await sent(frame, seen, now(frame).getByRole('button', { name: 'Practise more', exact: true })),
-      `Please give me more practice on ${topic} (use the practice tool), aimed at what I missed the first time: ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('; ')}.`,
+      `Please give me more practice on ${topic} (use the practice tool). Aim at what I missed the first time. That was ${[skipped(1), skipped(2), skipped(4, ', problem 1'), skipped(4, ', problem 2')].join('. Also ')}.`,
     );
 
     // A lesson to read, with nothing to get right: practice, aimed at nothing.
@@ -937,7 +937,7 @@ test('content-5: with the run’s round question open, Ask treats it as a check:
     assert.deepEqual(await ask(frame), [HINT, SAY, NEEDED], 'a hint first, and the lesson’s own wait');
     assert.equal(
       await tap(frame, seen, HINT),
-      `${from(k + 1, blocks.length, run, topic)} In the quicksort run on ${run.input.join(', ')}, move ${move} of ${of}: “${note}” The run asks: “${asked}” I haven’t answered it yet. ${HINT}`,
+      `${from(k + 1, blocks.length, run, topic)} The quicksort run on ${run.input.join(', ')} is at move ${move} of ${of}. It says “${note}” The run asks “${asked}” I haven’t answered it yet. ${HINT}`,
     );
     // Answered: the move again, with the lesson's own question.
     await round.locator('button').first().click();
@@ -1045,14 +1045,14 @@ test('content-9: Ask Claude to check it names the question, for order and label 
       }
     }
     const why = 'You can only roll it once it has swung out.';
-    assert.equal(await reasonChecked(why), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${order.q}” The answer: “${order.items.join(' → ')}”. My reason: ${why}`);
+    assert.equal(await reasonChecked(why), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question is “${order.q}” The answer is “${order.items.join(' → ')}”. Here is my reason. ${why}`);
     await press(frame); // Next question
 
     // The label question, each part named.
     const names = label.targets.map((t) => parts.labels.find((l) => l.on === t).text);
     for (const [i, text] of names.entries()) await now(frame).locator('.label-picks select').nth(i).selectOption(text);
     const because = 'The bite handle is on the edge side.';
-    assert.equal(await reasonChecked(because), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question: “${label.q}” The answer: “${names.map((t, i) => `${i + 1} = ${t}`).join(', ')}”. My reason: ${because}`);
+    assert.equal(await reasonChecked(because), `${from(k + 1, blocks.length, quiz, topic)} Is my reason right? The question is “${label.q}” The answer is “${names.map((t, i) => `${i + 1} = ${t}`).join(', ')}”. Here is my reason. ${because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

@@ -95,7 +95,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     assert.equal(await label(frame), 'Continue', 'Claude still has the guess');
     // The next code step has code to write: Claude checks that, too. The one sent is called neither right nor wrong.
     await jump(frame, 'squares');
-    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, sent');
+    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3, Grow a list, then read its end, sent');
     await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
     assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await label(frame), 'Check without running');
