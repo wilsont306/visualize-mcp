@@ -158,6 +158,7 @@ const photoName = z
   .refine((s) => fileName(s).length <= LIMITS.file, { error: ({ input }) => `must be at most ${LIMITS.file} characters, not ${fileName(input).length}` })
   .meta({ maxLength: LIMITS.file });
 const INPUTS = {
+  picture_model: z.strictObject({ id: z.string().max(60) }),
   research_plan: listed(
     z.strictObject({
       topic: z.string().max(160).describe('What the student wants to learn'),
@@ -863,6 +864,24 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
         return { contents: [{ uri: address.href, mimeType: 'application/json', text: await modelText(id) }] };
       },
     );
+    // A chat may let its page call tools but not read resources: the same model, by a tool that only the page is to see. Where a chat
+    // shows it to Claude all the same, what comes back in "content" is one line.
+    if (Object.keys(models).length) {
+      server.registerTool(
+        'picture_model',
+        {
+          title: 'Model of a 3D picture',
+          description: 'For the lesson page only: the 3D model of a ready-made picture. Never call it yourself.',
+          inputSchema: INPUTS.picture_model,
+          annotations: { readOnlyHint: true },
+          _meta: { ui: { visibility: ['app'] } },
+        },
+        async ({ id }) =>
+          Object.hasOwn(models, id)
+            ? { content: [{ type: 'text', text: 'The model is for the lesson page.' }], structuredContent: { model: await modelText(id) } }
+            : { isError: true, content: [{ type: 'text', text: 'There is no such model.' }] },
+      );
+    }
     // Each page's earlier addresses answer too, without being listed.
     registerAppResource(
       server,

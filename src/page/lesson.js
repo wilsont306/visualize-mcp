@@ -2077,12 +2077,31 @@ export function start() {
 
   // The model of a picture (src/pictures/models/): baked into a page that stands alone, else asked of the server, which not every chat
   // lets a page do.
+  const MODEL_WAIT = 4000; // milliseconds for each way to get a model
+  let modelCame = ''; // how the last one came, or why it didn't: told in About this view
   async function loadModel(id) {
     const own = window.__PARAMS__?.models?.[id];
     if (own) return own;
-    if (!host?.getHostCapabilities()?.serverResources) throw new Error('nobody to ask for it');
-    const { contents } = await host.readServerResource({ uri: `ui://learn/model/${id}` });
-    return JSON.parse(contents[0].text);
+    // A chat may let the page ask the server in two ways, in one, or not at all. The second is tried where the first gives nothing.
+    const caps = host?.getHostCapabilities() ?? {};
+    const ways = [
+      ['as a resource', caps.serverResources, async () => (await host.readServerResource({ uri: `ui://learn/model/${id}` })).contents[0].text],
+      ['by a tool', caps.serverTools, async () => (await host.callServerTool({ name: 'picture_model', arguments: { id } })).structuredContent.model],
+    ].filter(([, may]) => may);
+    if (!ways.length) modelCame = 'this chat lets the page ask for none';
+    for (const [name, , ask] of ways) {
+      try {
+        const text = await Promise.race([ask(), new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), MODEL_WAIT))]);
+        const model = JSON.parse(text);
+        modelCame = `came ${name}`;
+        return model;
+      } catch (err) {
+        modelCame = `did not come ${name}: ${err?.message ?? err}`;
+      } finally {
+        drawAbout();
+      }
+    }
+    throw new Error(modelCame);
   }
 
   let nearTold = false; // the lesson has said that a part can be pressed
@@ -4277,7 +4296,7 @@ export function start() {
   const yesNo = (flag) => (flag ? 'yes' : 'no');
   // Whether the host takes these from the page, and in which forms (text, image).
   const takes = (cap) => (cap ? ['yes', listed(Object.keys(cap))].filter(Boolean).join(': ') : 'no');
-  const TOLD = ['message', 'updateModelContext', 'serverTools', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
+  const TOLD = ['message', 'updateModelContext', 'serverTools', 'serverResources', 'sampling', 'openLinks', 'sandbox']; // the capabilities with a row of their own
   function aboutRows() {
     const ctx = host?.getHostContext?.() ?? {};
     const caps = host?.getHostCapabilities?.() ?? {};
@@ -4303,6 +4322,8 @@ export function start() {
       ['Messages', takes(caps.message)],
       ['Model context', takes(caps.updateModelContext)],
       ['Server tools', yesNo(caps.serverTools)],
+      ['Server resources', yesNo(caps.serverResources)],
+      ...(modelCame ? [['3D model', modelCame]] : []),
       ['Sampling', yesNo(caps.sampling)],
       ['Open links', yesNo(caps.openLinks)],
       // What the host says it let the frame use, of what the page asks for (the camera, to film a try).
