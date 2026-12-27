@@ -206,7 +206,7 @@ export function make() {
   const tree = vessels(); add('artery', together(tree.red.map((v) => [v]), blood), together(tree.dark.map((v) => [v]), blood2));
 
   // ---- the light. Each ray: its corners when set for far, when the pencil has come, and when the lens is thick
-  const ends = { far: [[-9.1, 0.97, 0.3], [-5.22, 0.97, 0.12], [-3.33, 0.86, 0.05], [-1.55, 0.74, 0.05], [4.08, 0, -0.2]], blur: [[-8, 0.02, 0.5], [-5.24, 0.92, 0.2], [-3.3, 0.98, 0.05], [-1.6, 0.93, 0.05], [4.0, 0.33, -0.2]], sharp: [[-8, 0.02, 0.5], [-5.24, 0.92, 0.2], [-3.8, 0.95, 0.05], [-1.42, 0.83, 0.05], [4.08, 0, -0.2]] };
+  const ends = { far: [[-9.1, 0.97, 0.3], [-5.22, 0.97, 0.12], [-3.33, 0.82, 0.05], [-1.55, 0.67, 0.05], [4.08, 0, -0.2]], blur: [[-8, 0.02, 0.5], [-5.24, 0.92, 0.2], [-3.3, 0.98, 0.05], [-1.6, 0.93, 0.05], [4.0, 0.33, -0.2]], sharp: [[-8, 0.02, 0.5], [-5.24, 0.92, 0.2], [-3.8, 0.95, 0.05], [-1.42, 0.83, 0.05], [4.08, 0, -0.2]] };
   const rayShape = (corners, side) => { const c = corners.map(([x, y, z]) => V(x, y * side, z)), P = []; for (let i = 0; i < 4; i++) for (const q of i === 0 ? [0, 0.5, 0.501, 0.62, 0.63, 0.96] : [0.04, 0.96]) P.push(c[i].clone().lerp(c[i + 1], q)); P.push(c[4]); const { pos, nor, tri } = threadAt(P, 0.075, 8); for (const [i, r] of [[2, 0.2], [3, 0.03]]) for (let j = 0; j < 8; j++) for (let q = 0; q < 3; q++) { const o = 3 * (8 * i + j) + q; pos[o] = P[i].toArray()[q] + nor[o] * r; } for (let j = 0; j < 8; j++) for (let q = 0; q < 3; q++) pos[3 * (32 + j) + q] = P[4].toArray()[q] + nor[3 * (32 + j) + q] * 0.075; return { pos, nor, tri }; };
   const blue = paint('#3f74e0', { rough: 0.45, coat: 0.3 }), rays = [1, -1].map((side) => { const s = Object.fromEntries(Object.entries(ends).map(([k, c]) => [k, rayShape(c, side)])), m = together([[s.far]], blue, { line: NEAR }); m.geometry.morphAttributes = {}; add(side > 0 ? 'ray1' : 'ray2', m); return { s, at: m.geometry.attributes.position }; });
   // where the light lands: a point, or a patch
@@ -237,16 +237,20 @@ export function make() {
     add('frontRing', sheet(1, 40, (u, v) => round3(-1.1, 1e-3 + u * 4.2, v * 2 * PI), { looks: () => V(-1, 0, 0), map, closed: true, mat: DULL, colour: () => rgb('#6b3436') }));
     const along = range(56, (i) => { const a = (i / 56) * 2 * PI + 0.02 * cos(i * 5); return range(6, (j) => { const [p, q] = [wall[j], wall[min(6, j + 1)]], o = 0.02; return map(round3((p[0] + q[0]) / 2 - o, (p[1] + q[1]) / 2 + o, a)); }).slice(i % 2, 5 - (i % 3 === 0 ? 1 : 0)); }); model.add(lines(along.flatMap((l) => chain(l)), stroke(0.8, '#c4584b'))); }
 
+  // the pupil is a hole: a line across it, with a stop at each end
+  const gauge = new THREE.Group(), px = irisX[0](PUPIL) - 0.1, gate = PUPIL - 0.05; gauge.add(as('pupil', lines([V(px, -gate, 0.06), V(px, gate, 0.06), ...[-1, 1].flatMap((s) => [V(px - 0.17, s * gate, 0.06), V(px + 0.17, s * gate, 0.06)])].flatMap((p) => p.toArray()), stroke(2.2)))); model.add(gauge);
   const near = (t) => step(1.05, 1.95, t) * (1 - step(4.05, 4.95, t)), place = (u, k) => round3(...((p, q) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k])(crest(0, u), crest(1, u)), 0);
   const mid = (a, b, k) => V(...a, 0.01).lerp(V(...b, 0.01), k);
   return { model, steps: 5, squeeze, floor: -6.75,
-    lit: { ray1: 0.08, ray2: 0.08, ray3: 0.08, lens: 0.3, frontLens: 0.3 },
-    simplified: 'Lens and cornea are really clear as glass, and clear jelly fills the ball. The front part, the layers and the threads are drawn too large, and so is the change of the lens. The pupil also gets smaller, which isn’t shown. The pencil stands too near. The nerve really leaves nearer the nose.',
+    lit: { ray1: 0.08, ray2: 0.08, ray3: 0.08, lens: 0.3, frontLens: 0.3, muscle: 0.4, frontRing: 0.4 },
+    small: { frontRing: { at: RINGAT.clone().add(V(-1.55, 0.35, 0.75)), room: 1.2, beside: [-150, 60], wide: true } },
+    simplified: 'Lens and cornea are really clear as glass, and clear jelly fills the ball. The front part, the layers and the threads are drawn too large, and so is the change of the lens. For near things the pupil also gets smaller, which isn’t shown. The small ring is the same muscle and lens again, seen from the front. The pencil stands too near. The nerve really leaves nearer the nose.',
     view: { yaw: YAW, pitch: PITCH, dist: 33, look: V(-0.6, -1.4, -0.6), reach: 7.6 },
     pose(t) {
       const come = step(0.3, 0.95, t) * (1 - step(4.05, 4.9, t)), k = near(t); squeeze.value = k;
       for (const { s, at } of rays) { const [A, B, C] = [s.far.pos, s.blur.pos, s.sharp.pos], a = at.array; for (let i = 0; i < a.length; i++) a[i] = t < 1 ? A[i] + come * (B[i] - A[i]) : t < 4 ? B[i] + k * (C[i] - B[i]) : A[i] + come * (C[i] - A[i]); }
       { const a = spot.geometry.attributes.position.array, w = come * (t < 4 ? 1 - k : 0); for (let i = 0; i < a.length; i++) a[i] = SPOT[0][i] + w * (SPOT[1][i] - SPOT[0][i]); }
+      gauge.position.x = (irisX[1](PUPIL) - irisX[0](PUPIL)) * k;
       for (const d of dashes) d.visible = t > 0.8 && t < 1.25;
       pencil.visible = t > 0.08 && t < 4.12; pencil.position.y = -1.6 * (1 - step(0.05, 0.6, t));
       foots.forEach((m, i) => (m.visible = t > 2.1 + 0.5 * i / foots.length && t < 4.12)); picture.forEach((m, i) => (m.visible = t > 2.62 + (i < 6 ? 0.045 * i : 0.25) && t < 4.12));
@@ -254,7 +258,7 @@ export function make() {
     },
     names(t) {
       const k = near(t), at = (p) => ({ at: p }), lens = mid(lensAt(0, 1.35, 0.78), lensAt(1, 1.35, 0.78), k), thread = mid(CREST[0][10], CREST[1][10], k).lerp(mid(lensAt(0, 1), lensAt(1, 1), k), 0.45);
-      const iris = irisAt(0)(0.5, 0.36).lerp(irisAt(1)(0.5, 0.36), k), hole = V(irisX[0](PUPIL) + (irisX[1](PUPIL) - irisX[0](PUPIL)) * k, 0, -0.1);
-      return [{ id: 'cornea', ...at(V(...clearAt(3.95, 0.63), 0).add(V(0, 0, 0.01))), dx: -175, dy: -34, near: 11 }, { id: 'retina', ...at(bowl(0.85, 0.55)), spots: [bowl(0.75, 0.9)], dx: 150, dy: -60, near: 14 }, { id: 'nerve', ...at(nerveAt(7.15).add(V(0, -0.35, 0.62))), dx: 60, dy: 90, near: 11 }, { id: 'muscle', at: mid(CREST[0][11], CREST[1][11], k).add(V(-0.05, 0.42, 0)), dx: -75, dy: -72, near: 10 }, { id: 'iris', at: iris, dx: -190, dy: -24, near: 10 }, { id: 'pupil', at: hole, dx: -215, dy: 28, near: 10 }, { id: 'lens', at: V(lens.x, -lens.y, 0.02), dx: 60, dy: 150, near: 11 }, { id: 'fibres', at: thread, dx: -215, dy: -64, near: 9 }];
+      const iris = irisAt(0)(0.5, 0.36).lerp(irisAt(1)(0.5, 0.36), k), hole = V(px + (irisX[1](PUPIL) - irisX[0](PUPIL)) * k, -0.12, 0.06);
+      return [{ id: 'cornea', ...at(V(...clearAt(3.95, 0.63), 0).add(V(0, 0, 0.01))), dx: -175, dy: -34, near: 11 }, { id: 'retina', ...at(bowl(1.3, 0.5)), spots: [bowl(0.75, 0.9)], dx: 150, dy: -60, near: 14 }, { id: 'nerve', ...at(nerveAt(7.15).add(V(0, -0.35, 0.62))), dx: 60, dy: 90, near: 11 }, { id: 'muscle', at: mid(CREST[0][11], CREST[1][11], k).add(V(-0.05, 0.42, 0)), dx: -75, dy: -72, near: 10 }, { id: 'iris', at: iris, dx: -190, dy: -24, near: 10 }, { id: 'pupil', at: hole, dx: -215, dy: 28, near: 10 }, { id: 'lens', at: V(lens.x, -lens.y, 0.02), dx: 60, dy: 150, near: 11 }, { id: 'fibres', at: thread, dx: -215, dy: -64, near: 9 }];
     } };
 }

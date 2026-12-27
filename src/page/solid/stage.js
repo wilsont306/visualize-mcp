@@ -218,8 +218,9 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   /** The names there are now, each with the place it points at. */
   function wanted() {
     const all = model.names.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: n.spots ? n.spots[0].map((_, k) => point(n.spots.map((s) => s[k]))) : [], beside: [0, 1].map((k) => atTime(n.beside.map((b) => b[k]), share())), state: n.state ? n.state[Math.round(share() * (n.state.length - 1))] : '' }));
-    if (!near) return all;
-    return [...all, ...model.small.map((n) => ({ key: n.id, id: n.id, at: new THREE.Vector3(...n.at), more: [], beside: [0, 0], close: true }))];
+    // The names that are there only from near, and those of them that the model wants to be seen on the whole picture too.
+    const close = model.small.filter((n) => (near || (n.beside && !(small && n.wide))) && (!n.during || n.during.some(([from, to]) => t >= from && t <= to)));
+    return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: new THREE.Vector3(...n.at), more: [], beside: n.beside ?? [0, 0], close: !n.beside || (small && n.wide) }))];
   }
   function setNames() {
     if (front && front.share < 0.6) {
@@ -232,6 +233,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const busy = moving || drag;
     const look3d = near || turned() > 0.12;
     if (!busy) hidden = new Map();
+    for (const { node: tag, line } of made.values()) for (const it of [tag, line]) it.classList.add('off');
     const list = wanted().map((n) => {
       if (look3d && !hidden.has(n.key)) {
         const seen = [n.at, ...n.more].findIndex((p) => !covered(p));

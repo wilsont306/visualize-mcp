@@ -240,8 +240,8 @@ export function make() {
   function slab(id, low, high, n = 40, out = 0.1) { const across = [[0, -0.01], [0.05, 0.6], [0.16, 1], [0.5, 1.12], [0.84, 1], [0.95, 0.6], [1, -0.01]], P = []; for (let i = 0; i <= n; i++) { const a = low(i / n), b = high(i / n), k = min(1, 5 * hypot(b[0] - a[0], b[1] - a[1])); for (const [s, o] of across) P.push(face(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, out * o * k)); } return skin(id, MAT.rock, () => P, sheet(n, 6, true), (i) => hard(((i / 7) | 0) / n, i % 7), { ...still, line: THIN, pale: true }); }
   const dyke = new THREE.CatmullRomCurve3([[-2.3, -2.2], [-2.55, -1.4], [-2.72, -0.6], [-3.0, 0.2], [-3.08, 0.85], [-3.25, 1.32]].map(([x, y]) => V(x, y, 0)));
   const edge = (s) => (u) => { const p = dyke.getPoint(u), T = dyke.getTangent(u), w = s * 0.17 * (1 - 0.92 * u ** 7) * (1 + 0.1 * sin(u * 19)); return [p.x + T.y * w, p.y - T.x * w]; };
-  add(slab('dike', edge(1), edge(-1), 46, 0.12));
-  const sillX = (u) => 0.68 + 4.7 * u, sillH = (u) => 0.2 * min(1, (1 - u) * 5) ** 0.6; add(slab('sill', (u) => [sillX(u), bed(2, sillX(u)) - sillH(u) * 0.8], (u) => [sillX(u), bed(2, sillX(u)) + sillH(u)], 50, 0.12));
+  add(slab('dike', edge(1), edge(-1), 46, 0.04));
+  const sillX = (u) => 0.68 + 4.7 * u, sillH = (u) => 0.2 * min(1, (1 - u) * 5) ** 0.6; add(slab('sill', (u) => [sillX(u), bed(2, sillX(u)) - sillH(u) * 0.8], (u) => [sillX(u), bed(2, sillX(u)) + sillH(u)], 50, 0.04));
   { const c = new THREE.CatmullRomCurve3([[0.6, -0.02], [1.6, 0.12], [2.9, 0.32], [3.95, 0.7], [4.5, 1.2], [SIDE, 1.72]].map(([x, y]) => V(x, y, 0)), false, 'centripetal'), n = 60, m = 18, P = [];
     for (let i = 0; i <= n + 3; i++) { const u = min(1, i / n), p = c.getPoint(u), T = c.getTangent(u), k = i > n ? [0.7, 0.4, 0.02][i - n - 1] : 1, r = (0.2 + 0.03 * sin(u * 21)) * k; for (let j = 0; j <= m; j++) { const w = (j / m) * 2 * PI; P.push(face(p.x - T.y * r * cos(w), p.y + T.x * r * cos(w) + (i > n ? 0.05 * (i - n) : 0), r * sin(w))); } }
     add(skin('branch', MAT.rock, () => P, sheet(n + 3, m, false), (i) => hard((i / 19 | 0) / 40, (i % 19) / 6), { ...still, line: THIN, pale: true })); }
@@ -292,7 +292,7 @@ export function make() {
   add(lumps('column', COLUMN, rising, eruption, grey));
   // in the vent: gas that rushes up, with torn bits of magma in it
   const JET = Array.from({ length: 11 }, (_, i) => [(i % 2 ? 0.13 : -0.13), -0.05 + i * 0.29, 0.06 * sin(i * 3), 0.4 + 0.03 * sin(i * 5)]), rush = ([x, y, z, r], t) => { const { up, s } = second(t < 0.9 ? 2 : t), g = step(1.1, 1.5, s); return [x, 2.4 + (y - 2.4) * g + up * step(1, 3, y), z, r * (0.6 + 0.4 * g) * (1 - 0.6 * clamp((s - 2.02) / 0.3))]; };
-  add(lumps('jet', JET, rush, eruption, (k, [, b]) => mixed('#8fb6dd', '#d3e6f8', 0.5 + 0.45 * b), { unit: BALL[1] }));
+  add(lumps('jet', JET, rush, eruption, (k, [, b]) => mixed('#aab4c4', '#eef2f7', 0.5 + 0.45 * b), { unit: BALL[1] }));
   const shard = ball(0);
   const torn = (id, list, at, spans, color, line = THIN) => { const own = list.flatMap((l, k) => shard.pts.map(([a, b, c]) => { const j = (q) => 1 + 0.75 * noise(a * 3 + k * 3.1 + 9 * l[0], b * 3 + q, c * 3 + k + l[0]); return [a * j(1) * 1.15, b * j(1) * 0.85, c * j(1)]; })), n = shard.pts.length, P = (t) => list.flatMap((l, k) => { const [x, y, z, r] = at(l, t, k); return own.slice(k * n, k * n + n).map(([a, b, c]) => [x + a * r, y + b * r, z + c * r]); }); return during(skin(id, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.5 }), P, list.flatMap((_, k) => shard.tri.map((i) => i + k * n)), (i) => mixed(color, '#ffffff', 0.12 * (i % 3)), { line, pale: true }), ...spans); };
   add(torn('jet', Array.from({ length: 13 }, (_, i) => [0.36 * sin(i * 2.1), 0.05 + i * 0.235, 0.46 + 0.05 * cos(i * 3), 0.1 + 0.045 * (i % 3)]), rush, eruption, C.red));
@@ -313,12 +313,12 @@ export function make() {
   const on = (r, a, S) => { const p = ring(r, a, S(r, a) + 0.02); return V(...p); }, cut = (x, y) => V(...face(x, y, 0.03));
   const view = { yaw: -0.16, pitch: 0.265, dist: 34, look: V(0, 1.45, 0), reach: 7.6 };
   return { model, steps: 6, floor: LOW, view,
-    lit: { cloud: 0.25, column: 0.25, gas14: 0.3, run: 0.3 }, times: [1400, 1800, 1500, 1800, 1500, 2800],
-    simplified: 'Not to scale. A real vent is far thinner, most bubbles are tiny and sit inside the magma, the chamber lies kilometres down, slopes are gentler, and one eruption adds far less. Magma and plug are shown whole, not cut.',
+    lit: { cloud: 0.25, column: 0.25, gas14: 0.3, run: 0.3, coat1: 0.3, coat2: 0.3, plug: 0.35 }, small: { plug: { at: V(0.1, 1.5, 0.64), room: 0.5, beside: [-215, -120], during: [[0, 0.35], [4.75, 5.15]] } }, times: [1400, 1800, 1500, 1800, 1500, 2800],
+    simplified: 'Not to scale. A real vent is far thinner, most bubbles are tiny and sit inside the magma, the chamber lies kilometres down, slopes are gentler, and one eruption adds far less. Wind really drops more ash on one side. Magma and plug are shown whole, not cut.',
     pose(t) { for (const act of acts) act(t); },
     names(t) {
       const r = raised(t);
-      return [{ id: 'cloud', at: on(1.62, 2.6, (a, b) => slope(a, b) + r).lerp(V(-1.9, 6.75, 0.75), max(step(1.05, 1.6, t) - step(3, 3.4, t), step(5.15, 5.6, t))), dx: -170, dy: -40 - 30 * (1 - max(step(1.05, 1.6, t) - step(3, 3.4, t), step(5.15, 5.6, t))), near: 21 }, { id: 'crater', at: on(1.28, 1.75, (a, b) => slope(a, b) + r), spots: [on(1.3, 2.2, (a, b) => slope(a, b) + r)], dx: 170, dy: -60, near: 12 },
+      return [{ id: 'cloud', at: on(1.62, 2.6, (a, b) => slope(a, b) + r).lerp(V(-1.9, 6.75, 0.75), max(step(1.05, 1.6, t) - step(3, 3.4, t), step(5.15, 5.6, t))), dx: -170, dy: -40 - 30 * (1 - max(step(1.05, 1.6, t) - step(3, 3.4, t), step(5.15, 5.6, t))), near: 21 }, { id: 'crater', at: on(1.02, 2.3, (a, b) => slope(a, b) + r), spots: [on(1.3, 2.2, (a, b) => slope(a, b) + r)], dx: 170, dy: -60, near: 12 },
         { id: 'ash1', at: cut(-2.35, 2.12), spots: [on(4, 2.3, S0)], dx: -210, dy: -40, near: 12 }, { id: 'lava2', at: cut(2.1, 1.62), spots: [], dx: 230, dy: -70, near: 12 },
         { id: 'gas14', at: V(-0.1, along([[0, -1.15], [1, 1.95], [1.4, -0.7], [6, -0.7]], t), 0.75), dx: -230, dy: along([[0, 30], [1, 105], [1.4, 30]], t), near: 10 }, { id: 'branch', at: cut(3.9, 0.68).add(V(0, 0, 0.18)), dx: 190, dy: -40, near: 12 },
         { id: 'vent', at: V(0.45, 0.35, 0.4), dx: 250, dy: 60, near: 14 }, { id: 'chamber', at: V(...face(-1.9, -3.0, 0.65)), dx: -200, dy: 20, near: 16 }];

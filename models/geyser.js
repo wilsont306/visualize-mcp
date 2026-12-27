@@ -84,7 +84,7 @@ function rock(model) {
   const dark = color('#a3a9bb'), deep = color('#838ba0'), pale = color('#d9d6d0'), hot = color('#a5452f'), sinter = color('#f3ece0');
   const heights = [...span(-7.31, NECK, 60), ...span(NECK, RIMY, 130).slice(1)];
   const inside = (y0, y1) => { const ys = heights.filter((y) => y >= y0 - 1e-9 && y <= y1 + 1e-9); return sheet(80, ys.length - 1, (u, v) => wall(u * PI, v), tinted({ side: THREE.DoubleSide }), { vs: (j) => ys[j], tint: (u, y) => {
-    const in2 = sin(u * PI), c = pale.clone().lerp(dark, 0.35 + 0.65 * in2).lerp(deep, 0.5 * in2 * (0.5 + 0.5 * noise(4 * u * PI, 3 * y))); c.lerp(hot, 0.85 * step(-5.6, -7.1, y)); return c.lerp(sinter, step(0.15, 0.85, y)); } }); };
+    const in2 = sin(u * PI), c = pale.clone().lerp(dark, 0.35 + 0.65 * in2).lerp(deep, 0.5 * in2 * (0.5 + 0.5 * noise(4 * u * PI, 3 * y))); c.lerp(hot, 0.85 * step(-5.6, -7.1, y)); return c.lerp(sinter, 0.8 * step(-2.4, -0.6, y) + 0.2 * step(0.15, 0.85, y)); } }); };
   add('tube', inside(NECK, RIMY)); add('room', inside(-7.31, NECK));
   // the cut, layer by layer, on both sides of the hollow
   const paints = LAYERS.map(([, c], k) => (k < HOT ? stone(c) : glowing(c, k === HOT ? 0.12 : 0.42))), top = (x) => (abs(x) < 1.5 ? RIMY : land(x, 0).y);
@@ -178,8 +178,8 @@ export function make() {
   };
   const G = 3.2, clear = paint('#8fbdf4', { rough: 0.2, coat: 0.7 }); seed = 91;
   const splash = drop('high', Array.from({ length: 26 }, (_, i) => { const a = PI * ((i + 0.5 * chance()) / 26), k = 1.0 + 1.1 * chance(); return { p: V(0.5 * cos(a), POOL, -0.35 - 0.4 * sin(a)), v: V(k * cos(a), 3.6 + 1.5 * chance(), -0.8 * k * sin(a) + 0.15), r: 0.06 + 0.075 * chance(), long: 0.5 }; }), clear);
-  seed = 17; const arms = [[0, 0.25, 0, 0.42], [0, 0.6, 0, 0.5], [0.05, 1.0, 0, 0.46], [0, 1.4, 0, 0.32], [0.05, 1.75, 0, 0.2]]; for (let i = 0; i < 16; i++) { const a = (2 * PI * i) / 16 + 0.3 * chance(), out = 0.55 + 0.85 * chance(), tall = 1.7 + 1.1 * chance(); for (let k = 0; k <= 12; k++) { const u = k / 12, d = 0.25 + out * u; arms.push([d * cos(a), 0.6 + tall * (1.9 * u - 1.05 * u * u), 0.62 * d * sin(a), 0.2 - 0.15 * u]); } }
-  const crown = add('high', cloud(arms, 0.075, (o) => cool.clone().lerp(shine, step(0.2, 0.7, o)).lerp(color('#ffffff'), 0.5 * step(0.7, 1, o)), wet(), { lump: 0.03, soft: 0.05, streak: 0.03, hull: THIN })); crown.position.set(0, 0.3, -0.8);
+  seed = 17; const arms = [[0, 0.25, 0, 0.42], [0, 0.6, 0, 0.5], [0.05, 1.0, 0, 0.34]]; for (let i = 0; i < 16; i++) { const a = (2 * PI * i) / 16 + 0.3 * chance(), out = 0.55 + 0.85 * chance(), tall = 0.7 + 1.5 * chance(); for (let k = 0; k <= 12; k++) { const u = k / 12, d = 0.25 + out * u; arms.push([d * cos(a), 0.6 + tall * (1.9 * u - 1.05 * u * u), 0.62 * d * sin(a), 0.2 - 0.15 * u]); } }
+  const crown = add('high', cloud(arms, 0.075, (o) => cool.clone().lerp(shine, step(0.2, 0.7, o)).lerp(color('#ffffff'), 0.5 * step(0.7, 1, o)), wet(), { lump: 0.03, soft: 0.05, streak: 0.03, hull: THIN })); crown.position.set(0, 0.05, -0.8);
   // ---- the outbreak: a column of water and steam in the tube, and what it throws high above the ground
   const white = color('#ffffff'), grey = color('#bccbe2'), sky = color('#7fb4ee'), foam = tinted({ roughness: 0.6, clearcoat: 0.1, envMapIntensity: 0.55 }), mist = (o) => grey.clone().lerp(white, step(0.1, 0.72, o));
   seed = 31; const upTube = []; for (let i = 0; i < 46; i++) { const y = -4.9 + (5.7 * i) / 45, w = between(WIDE, y); upTube.push([between(MID, y) + (2 * chance() - 1) * 0.55 * w, y, -0.42 - 0.1 * chance(), max(0.2, w * (0.42 + 0.25 * chance()))]); }
@@ -199,10 +199,10 @@ export function make() {
   return {
     model, steps: 2, floor: LOW, view: { yaw: 0.24, pitch: 0.38, dist: 40.5, look: V(0, -0.2, -1.6), reach: 8.4 },
     lit: { jet: 0.12, high: 0.12, low: 0.25, rise: 0.2 }, times: [1600, 2200],
-    simplified: 'Real tubes are crooked and can be more than 20 m deep. The jet and the tube are not to one scale. Steam is really clear, and the white is tiny drops of water.',
+    simplified: 'Real tubes are crooked and can be more than 20 m deep. The jet and the tube are not to one scale. Red and pink only show heat, for the real rock and water don’t glow. Steam is really clear, and the white is tiny drops of water.',
     pose(t) {
       const out = step(0.5, 0.95, t), go = step(1.05, 1.4, t), shoot = step(1.18, 1.95, t);
-      const level = POOL + 0.12 * step(0.25, 0.5, t) + (-1.33 - POOL - 0.12) * step(0.55, 1, t), bottom = NECK + (0.2 - NECK) * go; // the cooler water sinks to three fifths, then all of it is thrown out
+      const level = POOL + 0.12 * step(0.25, 0.5, t) + (-0.75 - POOL - 0.12) * step(0.55, 1, t), bottom = NECK + (0.2 - NECK) * go; // the cooler water sinks to three fifths, then all of it is thrown out
       stretch(high, NECK, POOL, bottom, max(level + (1.0 - level) * go, bottom + 0.02)); high.visible = t < 1.4;
       stretch(low, -7.3, NECK, -7.3, NECK + (-6.4 - NECK) * step(1.05, 1.7, t));
       for (const { b, x, from, wait, end, r } of bubbles) {
@@ -221,7 +221,7 @@ export function make() {
     },
     names(t) {
       return [
-        { id: 'jet', at: V(0, 4.3, -0.4), dx: -190, dy: -30, near: 21 },
+        { id: 'jet', at: V(0.42, 4.7, -0.5), dx: -190, dy: -30, near: 21 },
         { id: 'tube', at: V(edge(-1, -3.4) - 0.05, -3.4, 0.02), dx: -210, dy: 6, near: 11 },
         { id: 'low', at: V(-0.5, -6.85, -BACK), dx: -190, dy: 14, near: 13 },
         { id: 'high', at: V(between(MID, -1.95), -1.95, -BACK).lerp(V(2.45, land(2.45, -0.6).y + 0.12, -0.6), step(1.1, 1.4, t)), dx: 200, dy: -34, near: 12 },

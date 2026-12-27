@@ -38,22 +38,23 @@ export function make() {
   goes.add(...as('cone', lathe([...dome, ...under], 0, 2 * PI, cap)));
 
   // ---- arrows: the current round the coil, the push on it, and the sound
-  const wire = paint('#2f58c4', { rough: 0.45, coat: 0.3 }), push = paint('#2f9670', { rough: 0.45, coat: 0.3 }), air = paint('#7fa3d8', { rough: 0.6, coat: 0 }), x = (FROM + end) / 2;
+  const wire = paint('#2f58c4', { rough: 0.45, coat: 0.3 }), push = paint('#2f9670', { rough: 0.45, coat: 0.3 }), air = paint('#8e98a8', { rough: 0.6, coat: 0 }), x = (FROM + end) / 2;
   const circle = (a, b) => { const it = around(x, 2.78, a, b, wire, { thick: 0.15, head: 0.44, long: 0.85 }); const m = solid(it.geometry, it.mat, { crease: 0.7, line: it.line, cast: false }); goes.add(...as('flow', m)); return m; };
   const one = circle(80 * TURN, -34 * TURN), other = circle(-34 * TURN, 60 * TURN);
   const thrust = (from, to) => { const y = 3.75 * sin(0.2), z = 3.75 * cos(0.2), m = arrow(V(from, y, z), V(to, y, z), push, { r: 0.23, head: 0.58, long: 0.95 }); m.children[0].castShadow = false; goes.add(...as('flow', m)); return m; };
   const outward = thrust(-1.2, 1.9), inward = thrust(2.5, -0.6);
   const waves = [0, 1, 2].map((k) => { const p = Array.from({ length: 25 }, (_, i) => { const a = (i / 24 - 0.5) * 1.05; return V(cos(a), sin(a), 0); }), m = solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, 0.016, 10, false), air, { crease: 3, line: FINE, cast: false }); m.position.x = -1; model.add(...as('flow', m)); return { m, k }; });
-  const far = (t, k) => 8.2 + 3.3 * (t - 2) - 1.55 * k;
+  const far = (t, k) => 9.1 + 2.3 * (t - 2) - 1.1 * k; // the first one starts beyond the rim of the cone
 
   const shift = (t) => along([[0.2, 0], [0.9, OUT], [1.3, OUT], [1.95, IN]], t);
   model.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = false; }); // signs
   return { model, steps: 2, floor: -7.1, view: { yaw: 0.42, pitch: 0.26, dist: 36, look: V(0.2, -0.1, 0), reach: 7.4 },
+    lit: { coil: 0.4 },
     small: { slot: { at: V((X[2] + X[3]) / 2, (BORE + TUBE[1] + 4 * WIRE) / 2, 0.02), room: 0.4 } }, // between the iron and the wire, on the cut
-    simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The curved lines in front stand for the sound.',
+    simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The dark blue arrow is the current, and the green one is the push. The curved lines in front stand for the sound.',
     pose(t) {
       goes.position.x = shift(t); one.visible = outward.visible = t > 0.08 && t < 1.15; other.visible = inward.visible = t > 1.2;
-      for (const { m, k } of waves) { const R = far(t, k); m.visible = R > 4.1 && t > 0.6; m.scale.setScalar(max(3, R)); }
+      for (const { m, k } of waves) { const R = far(t, k); m.visible = R > 6 && t > 0.6; m.scale.setScalar(max(5, R)); }
     },
     names(t) {
       const d = shift(t), move = (p) => p.add(V(d, 0, 0));
