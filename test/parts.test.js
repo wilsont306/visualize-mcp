@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 globalThis.THREE = THREE; // as on the page
 const { buildPart, buildLink, pathOf, SHAPES } = await import('../src/page/rig/parts.js');
-const { HAND_POSES } = await import('../src/page/rig/hand.js');
+const { HAND_POSES, handSize } = await import('../src/page/rig/hand.js');
 const { creased, skin } = await import('../src/page/rig/solids.js');
 const { volume } = await import('../src/page/rig/shapes.js');
 const { pitchRadius, halfTooth } = await import('../src/page/rig/machine.js');
@@ -121,6 +121,35 @@ function openEdges(mesh) {
   return [...edges.values()].filter(Boolean).length;
 }
 
+// How squarely one looks at a point of a print as the model opens: 1 from straight before it, 0 along the surface, below 0 from behind.
+const EYE = new THREE.Vector3(Math.sin(0.5) * Math.cos(0.4), Math.sin(0.4), Math.cos(0.5) * Math.cos(0.4));
+const printsOf = (group) => {
+  const all = [];
+  group.updateMatrixWorld(true);
+  group.traverse((o) => o.userData.print && all.push(points(o)));
+  return all;
+};
+
+test('a print on a round part has its middle where one looks as the model opens', () => {
+  for (const shape of ['cylinder', 'sphere']) {
+    for (const print of ['A', 'B2', 'PISTON']) {
+      const [at] = printsOf(buildPart(partOf(shape, [1.2, 1.2, 1.2], { print }), kit));
+      const turns = at.map((p) => Math.atan2(p.x, p.z) - 0.5).filter((turn) => Math.abs(turn) < 1);
+      const [first, last] = [Math.min(...turns), Math.max(...turns)];
+      assert.ok(Math.abs(first + last) < 0.02 && last - first < 1.7, `${shape} ${print}: from ${first} to ${last}`);
+    }
+  }
+});
+
+test('no letter on the round side of a magnet is cut by its edge as the model opens', () => {
+  for (const [kind, arc] of [[undefined, [180, 360]], [undefined, [0, 180]], [undefined, [20, 340]], ['N', [145, 215]], ['S', [-35, 35]]]) {
+    for (const at of printsOf(buildPart(partOf('magnet', [1.6, 1.6, 0.8], { kind, arc }), kit))) {
+      const seen = at.filter((p) => Math.abs(p.z) < 0.399).map((p) => p.clone().setZ(0).normalize().dot(EYE));
+      assert.ok(seen.every((v) => v > 0.3) || seen.every((v) => v < 0), `${kind} ${arc}: ${Math.min(...seen)} to ${Math.max(...seen)}`);
+    }
+  }
+});
+
 test('closed solids with their faces outward, no point missing, and not too many triangles', () => {
   for (const p of [...boxed.map((shape) => partOf(shape, [1, 1.4, 0.8])), ...MORE]) {
     const what = `${p.shape} ${p.kind ?? ''} n ${p.n} arc ${p.arc}`;
@@ -207,6 +236,32 @@ test('a hand is made once for each pose', () => {
   const from = performance.now();
   buildPart(partOf('hand', [3, 1, 2]), kit);
   assert.ok(performance.now() - from < 120);
+});
+
+test('hands can be made ready a little at a time, and are the same hands', async () => {
+  const slow = await import('../src/page/rig/hand.js?slices'); // with nothing made yet
+  const parts = [partOf('hand', [4, 1, 2], { kind: 'left grip' }), partOf('box', [1, 1, 1])];
+  assert.equal(await slow.handsReady(parts, { slice: 0, stop: () => true }), false);
+  let others = 0; // what else the page does meanwhile
+  const beat = setInterval(() => others++);
+  assert.equal(await slow.handsReady(parts, { slice: 0 }), true);
+  clearInterval(beat);
+  assert.ok(others > 3, 'the page goes on meanwhile');
+  const [one, other] = [slow.hand(parts[0], kit), buildPart(parts[0], kit)].map((group) => solidsOf(group).map(points));
+  assert.deepEqual(one, other);
+});
+
+// The rod's place is the one that lessons are told: 0.225 and 0.1 of the box from its middle, 0.118 of its length thick.
+test('a rod along the thumb fits into the grip, with the fingers round it', () => {
+  const [x, y, z] = handSize('right grip');
+  const flesh = solidsOf(buildPart(partOf('hand', [x, y, z], { kind: 'right grip' }), kit)).find((m) => m.material.vertexColors);
+  const skinAt = points(flesh).map((p) => ({ out: Math.hypot(p.x - 0.225 * x, p.y - 0.1 * y), round: Math.atan2(p.y - 0.1 * y, p.x - 0.225 * x), z: p.z }));
+  const thick = 0.118 * x;
+  assert.ok(skinAt.every((p) => p.out > thick / 2), 'nothing runs into the rod');
+  const tip = skinAt.reduce((far, p) => (p.z > far.z ? p : far));
+  assert.ok(tip.z > 0.49 * z && tip.out > thick, 'the thumb stands out beside the rod');
+  const fingers = skinAt.filter((p) => p.z < 0.1 * z && p.out < 3 * thick);
+  for (const way of [-90, -45, 0, 45, 90]) assert.ok(fingers.some((p) => Math.abs(p.round - (way * Math.PI) / 180) < 0.1), `a finger at ${way} degrees round the rod`);
 });
 
 test('a part between two others reaches from the one to the other, and its ends keep their form', () => {

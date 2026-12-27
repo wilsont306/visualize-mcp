@@ -4,6 +4,8 @@
 //
 // Its own frame, for the right one: the fingers along +x, the palm looks along +y, the thumb is at +z. (thumb × fingers =
 // palm: that makes it a right hand.) The left one is its mirror image: its thumb is at -z.
+import { TONES } from '../palette.js';
+import { creased } from './solids.js';
 import { loft, merged, turned, rounded } from './shapes.js';
 
 const { PI, abs, ceil, cos, hypot, max, min, sin, sqrt } = Math;
@@ -34,7 +36,9 @@ const FINGERS = [
 const THUMB = { at: [0.24, 0.05, 0.3], bones: [0.72, 0.5, 0.36], r: [0.24, 0.185, 0.166, 0.138] };
 
 // The poses. bend: how far each finger's three joints bend towards the palm; lean: how far it leans towards the thumb
-// (degrees). thumb: the ways of its three bones; nail: the side its nail is on; ball: the flesh at its root; closed: where flesh shuts the hollow under a bent thumb.
+// (degrees). thumb: the ways of its three bones; nail: the side its nail is on; ball: the flesh at its root; long: how much
+// longer a thumb is that has to be seen. In a shut hand, fist: no hollow inside the curled fingers; closed and filled: where
+// flesh shuts the hollow under a bent thumb, and the one between it and the first curled finger.
 const CURLED = [[87, 108, 74], [88, 109, 74], [88, 109, 72], [84, 108, 70]];
 const POSES = {
   open: {
@@ -47,19 +51,19 @@ const POSES = {
   },
   fist: {
     bend: CURLED, lean: [3, 1, -1, -4],
-    thumb: [[0.48, 0.4, 0.42], [0.36, 0.38, -0.15], [0.1, 0.03, -0.34]], nail: [0.1, 0.98, 0.1], ball: [0.56, 0.2, 0.36], closed: [0.78, 0.31, 0.27],
+    thumb: [[0.48, 0.4, 0.42], [0.36, 0.38, -0.15], [0.1, 0.03, -0.34]], nail: [0.1, 0.98, 0.1], ball: [0.56, 0.2, 0.36], closed: [0.78, 0.33, 0.3], fist: true, filled: [1.13, 0.37, 0.43],
   },
   point: {
     bend: [[3, 6, 5], ...CURLED.slice(1)], lean: [1, 1, -1, -4],
-    thumb: [[0.48, 0.42, 0.4], [0.38, 0.36, -0.22], [0.12, 0.01, -0.33]], nail: [0.1, 0.98, 0.1], ball: [0.56, 0.2, 0.36], closed: [0.78, 0.31, 0.22],
+    thumb: [[0.48, 0.42, 0.4], [0.38, 0.36, -0.22], [0.12, 0.01, -0.33]], nail: [0.1, 0.98, 0.1], ball: [0.56, 0.2, 0.36], closed: [0.78, 0.33, 0.26], fist: true, filled: [1.13, 0.4, 0.16],
   },
   grip: {
-    bend: [[56, 66, 44], [57, 65, 44], [58, 66, 44], [60, 68, 44]], lean: [2, 0.5, -1, -3],
-    thumb: [[0.42, 0.3, 0.86], [0.1, 0.08, 0.99], [-0.06, 0, 1]], nail: [-0.85, -0.5, 0], ball: [0.52, 0.16, 0.42],
+    bend: [[62, 66, 52], [63, 66, 52], [63, 67, 52], [64, 70, 52]], lean: [5, 1.5, -2.5, -8],
+    thumb: [[0.42, 0.26, 0.87], [0.1, 0.05, 0.99], [0.01, 0, 1]], nail: [-0.85, -0.5, 0], ball: [0.52, 0.14, 0.42], long: 1.16,
   },
   thumb: {
     bend: CURLED, lean: [3, 1, -1, -4],
-    thumb: [[0.46, 0.22, 0.86], [0.06, 0.06, 1], [-0.16, -0.04, 0.98]], nail: [-0.93, -0.36, 0], ball: [0.52, 0.16, 0.42],
+    thumb: [[0.46, 0.22, 0.86], [0.06, 0.06, 1], [-0.16, -0.04, 0.98]], nail: [-0.93, -0.36, 0], ball: [0.52, 0.16, 0.42], long: 1.16, fist: true,
   },
 };
 export const HAND_POSES = Object.keys(POSES);
@@ -81,7 +85,7 @@ function skeleton(pose) {
   });
   const j = [THUMB.at];
   const d = pose.thumb.map((way, i) => {
-    j.push(step(j[i], unit(way), THUMB.bones[i]));
+    j.push(step(j[i], unit(way), THUMB.bones[i] * (i ? pose.long ?? 1 : 1)));
     return unit(way);
   });
   const thumb = { r: THUMB.r, j, d, back: d.map((way) => unit(cross(cross(way, pose.nail), way))), bend: [0, 0, 0] };
@@ -183,6 +187,14 @@ function fieldOf({ fingers, thumb }, pose) {
     ];
     all.push(...soft);
   }
+  // a shut fist has no hollow: flesh between the curled fingers and the palm, as wide as the fingers that are curled
+  const shut = fingers.filter((f) => f.bend[0] > 40);
+  if (pose.fist) {
+    const core = (f) => between(between(f.j[0], f.j[1], 0.55), f.j[3], 0.6);
+    const [first, last] = [core(shut[0]), core(shut.at(-1))];
+    all.push([bone(between(first, last, 0.12), between(first, last, 0.9), 0.18, 0.14), 0.03]);
+  }
+  if (pose.filled) all.push([pad(pose.filled, [0.33, 0.36, 0.17]), 0.06]);
   const root = thumb.back[2];
   all.push([bone(thumb.j[2], thumb.j[3], thumb.r[2], thumb.r[3]), 0.05]);
   all.push([bone(step(between(thumb.j[2], thumb.j[3], 0.4), root, -0.035), step(between(thumb.j[2], thumb.j[3], 0.85), root, -0.03), 0.145, 0.13), 0.05]);
@@ -219,8 +231,9 @@ function slope(field, [x, y, z], e = 0.004) {
 const CELL = 0.0495; // how fine the mesh is
 const BLOCK = 4;
 
-// One point in each small cube the skin passes through, drawn onto the skin, joined to its neighbours.
-function skinOf(field, bones, base) {
+// One point in each small cube the skin passes through, drawn onto the skin, joined to its neighbours. It stops at every
+// yield, where who builds it may let the page breathe (as all that is a function* here).
+function* skinOf(field, bones) {
   const joints = [...bones.fingers, bones.thumb].flatMap((f) => f.j);
   const low = [0, 1, 2].map((i) => min(...joints.map((p) => p[i])) - 0.3);
   const high = [0, 1, 2].map((i) => max(...joints.map((p) => p[i])) + 0.3);
@@ -231,6 +244,7 @@ function skinOf(field, bones, base) {
   const at = (i, j, k) => i + nx * (j + ny * k);
   const far = new Float32Array(nx * ny * nz);
   for (let k0 = 0; k0 < nz; k0 += BLOCK) {
+    yield;
     for (let j0 = 0; j0 < ny; j0 += BLOCK) {
       for (let i0 = 0; i0 < nx; i0 += BLOCK) {
         // a block far from the skin is filled in one go
@@ -253,7 +267,7 @@ function skinOf(field, bones, base) {
     [[0.55, 0.3, 0.45], 0.34], [[0.55, 0.28, -0.42], 0.3],
     ...fingers.map((f) => [step(f.j[0], [0, 1, 0], 0.18), 0.17]),
   ];
-  const [skin, rose, fold] = [new THREE.Color(base), new THREE.Color(COLOURS.rose), new THREE.Color(COLOURS.fold)];
+  const [skin, rose, fold] = [new THREE.Color(TONES.skin), new THREE.Color(COLOURS.rose), new THREE.Color(COLOURS.fold)];
   const colour = new THREE.Color();
   const corners = Array.from({ length: 8 }, (_, c) => [c & 1, (c >> 1) & 1, c >> 2]);
   const edges = corners.flatMap((_, a) => [1, 2, 4].filter((b) => !(a & b)).map((b) => [a, a | b]));
@@ -263,6 +277,7 @@ function skinOf(field, bones, base) {
   const normal = [];
   const colours = [];
   for (let k = 0; k < nz - 1; k++) {
+    yield;
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         let inside = 0;
@@ -293,7 +308,7 @@ function skinOf(field, bones, base) {
           const q = ((spot[0] - w[0]) ** 2 + (spot[1] - w[1]) ** 2 + (spot[2] - w[2]) ** 2) / (r * r);
           if (q < 1) glow = max(glow, (1 - q) * (1 - q));
         }
-        colour.copy(skin).lerp(rose, glow * 0.42).lerp(fold, (1 - open) * 0.6);
+        colour.copy(skin).lerp(rose, glow * 0.42).lerp(fold, (1 - open) * 0.85);
         colours.push(colour.r, colour.g, colour.b);
       }
     }
@@ -368,7 +383,7 @@ const PALM = [
   [[[1.02, -0.52], [1.05, -0.38], [1.12, -0.18], [1.22, 0.02], [1.37, 0.2]], 0.0105],
 ];
 
-function drawnOn(field, bones) {
+function* drawnOn(field, bones) {
   const lines = [];
   const nails = [];
   const add = (points, wide, closed) => {
@@ -383,6 +398,7 @@ function drawnOn(field, bones) {
     }
   }
   for (const f of [...bones.fingers, bones.thumb]) {
+    yield;
     const isThumb = f === bones.thumb;
     const k = f.r[1] / 0.154;
     // round a finger a part of the way, by the angle from its back; bow: how far the line's middle is drawn along the bone
@@ -441,8 +457,9 @@ function sleeveOf() {
   const lay = (geo) => geo.rotateZ(WRIST).translate(0, -0.03, 0);
   // an outline [along the arm, how far out], turned round the arm and pressed flat a little
   const round = (outline, wide, high) => lay(turned(rounded(outline.map(([x, r, e]) => [r, x, e]), { steps: 3 }), { segs: 44 }).rotateZ(-PI / 2).scale(1, high, wide));
-  const linen = round([[-0.72, 0], [-0.72, 0.9], [-0.55, 1.03], [-0.25, 1.05, 0.05], [-0.25, 0.93, 0.05], [-0.4, 0.9], [-0.4, 0]], 0.5, 0.4);
-  const coat = round([[-1.32, 0], [-1.32, 1.2, 0.05], [-0.49, 1.15, 0.06], [-0.49, 0.99, 0.05], [-0.62, 0.96], [-0.62, 0]], 0.52, 0.42);
+  // Cuff and sleeve end in cones inside: a flat end seen from its edge would glint through.
+  const linen = round([[-1.1, 0], [-0.55, 1.03], [-0.25, 1.05, 0.05], [-0.25, 0.93, 0.05], [-0.4, 0.9], [-1, 0]], 0.5, 0.4);
+  const coat = round([[-1.32, 0], [-1.32, 1.2, 0.05], [-0.49, 1.15, 0.06], [-0.49, 0.99, 0.05], [-0.62, 0.96], [-1.15, 0]], 0.52, 0.42);
   const a = 52 * DEG;
   const buttons = [-0.68, -0.86].map((x) => {
     const button = turned(rounded([[0, -0.02], [0.046, -0.02], [0.046, 0.02, 0.014], [0, 0.02]], { steps: 2 }), { segs: 18 });
@@ -457,16 +474,47 @@ function sleeveOf() {
 
 const made = new Map(); // pose -> its solids, and the box they fill
 
-function solidsOf(name, base) {
+function* solidsInSlices(name) {
   if (made.has(name)) return made.get(name);
   const pose = POSES[name];
   const bones = skeleton(pose);
   const field = fieldOf(bones, pose);
-  const solids = { skin: skinOf(field, bones, base), ...drawnOn(field, bones), ...sleeveOf() };
+  const solids = { skin: yield* skinOf(field, bones), ...(yield* drawnOn(field, bones)) };
+  yield;
+  Object.assign(solids, sleeveOf());
+  for (const key of ['nails', 'linen', 'coat', 'buttons']) {
+    yield;
+    solids[key] = creased(solids[key], key === 'nails' ? 0.9 : 0.6); // once for all, so that the kit need not
+  }
   const box = new THREE.Box3();
   for (const geo of Object.values(solids)) box.union(new THREE.Box3().setFromBufferAttribute(geo.attributes.position));
-  made.set(name, { solids, box });
+  if (!made.has(name)) made.set(name, { solids, box }); // someone may have built it at once in the meantime
   return made.get(name);
+}
+
+function solidsOf(name) {
+  const work = solidsInSlices(name);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+// Makes ready what the hands among these parts are made of, a little at a time, so that the page goes on meanwhile: after it
+// each hand is built at once by buildPart. Without it buildPart makes them itself, and the page waits for it. slice: how long
+// it works at a stretch, in ms. It gives true when all is ready, and false once `stop()` says that nobody waits for it.
+export async function handsReady(parts, { slice = 8, stop = () => false } = {}) {
+  const poses = new Set(parts.filter((p) => p.shape === 'hand').map((p) => handKind(p.kind).pose));
+  for (const name of poses) {
+    const work = solidsInSlices(name);
+    let from = performance.now();
+    while (!work.next().done) {
+      if (performance.now() - from < slice) continue;
+      await new Promise((go) => setTimeout(go));
+      if (stop()) return false;
+      from = performance.now();
+    }
+  }
+  return true;
 }
 
 // "right fist" → its side and its pose; an open right hand where a word is missing.
@@ -477,13 +525,13 @@ export function handKind(kind = '') {
 
 // How long, high and wide each pose is by itself. A box in these proportions leaves the hand its own form.
 export function handSize(kind) {
-  return solidsOf(handKind(kind).pose, '#f0c3a2').box.getSize(new THREE.Vector3()).toArray();
+  return solidsOf(handKind(kind).pose).box.getSize(new THREE.Vector3()).toArray();
 }
 
 export function hand(p, kit) {
   const { left, pose } = handKind(p.kind);
-  const paint = kit.paint(p.tone ?? 'skin', { rough: 0.62, coat: 0.12 });
-  const { solids, box } = solidsOf(pose, '#f0c3a2');
+  const paint = kit.paint('skin', { rough: 0.62, coat: 0.12 });
+  const { solids, box } = solidsOf(pose);
   const body = new THREE.Group();
   const flesh = paint.clone();
   flesh.color.set('#ffffff'); // the skin's colours are in its points
@@ -492,10 +540,10 @@ export function hand(p, kit) {
   body.add(
     kit.solid(solids.skin, flesh),
     new THREE.Mesh(solids.lines, plain),
-    kit.solid(solids.nails, kit.paint('nail', { rough: 0.32, coat: 0.6 }), { line: null, crease: 0.9 }),
-    kit.solid(solids.linen, kit.paint('current', { rough: 0.8, coat: 0 }), { crease: 0.6 }),
-    kit.solid(solids.coat, kit.paint('cuff', { rough: 0.85, coat: 0 }), { crease: 0.6 }),
-    kit.solid(solids.buttons, kit.paint('brass'), { line: 'fine', crease: 0.6 }),
+    kit.solid(solids.nails, kit.paint('nail', { rough: 0.32, coat: 0.6 }), { line: null }),
+    kit.solid(solids.linen, kit.paint('current', { rough: 0.8, coat: 0 })),
+    kit.solid(solids.coat, kit.paint('cuff', { rough: 0.85, coat: 0 })),
+    kit.solid(solids.buttons, kit.paint('brass'), { line: 'fine' }),
   );
   // into its box; the left hand is the right one in a mirror
   const [size, middle] = [box.getSize(new THREE.Vector3()), box.getCenter(new THREE.Vector3())];

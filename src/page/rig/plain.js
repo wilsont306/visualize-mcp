@@ -3,7 +3,7 @@
 import { PRINT } from '../palette.js';
 import { ball, band, bar, fit, rounded, turned, wire } from './shapes.js';
 
-const { PI, cos, max, min, sin } = Math;
+const { PI, cos, hypot, max, min, sin } = Math;
 const rad = (d) => (d * PI) / 180;
 
 // ---------- print ----------
@@ -48,6 +48,22 @@ export const roundY = (rx, rz, y = 0, turn = 0) => (u, v) => {
   const a = turn + u / ((rx + rz) / 2);
   return [rx * sin(a), y + v, rz * cos(a)];
 };
+
+// The side a model is seen from as it opens (START in rigview.js): how far round, how far from above. A print on a round body
+// stands there whole, and again further round it, so that one meets it from most sides: a narrow one three times, else twice.
+const EYE = [0.5, 0.4];
+const NARROW = 1.1; // radians a print may take of a round body to stand there three times
+export function around(rx, rz, letters) {
+  if (max(rx, rz) > 1.4 * min(rx, rz)) return { turns: [0, PI], wide: 1.5 }; // pressed flat: it has a front and a back
+  const count = letters < 3 ? 3 : 2;
+  return { turns: Array.from({ length: count }, (_, i) => EYE[0] + (i * 2 * PI) / count), wide: count === 3 ? NARROW : 1.5 };
+}
+// Whether a print facing these ways (normals at its corners) is whole or not to be seen at all from that side.
+export function wholeOrHidden(normals) {
+  const eye = [sin(EYE[0]) * cos(EYE[1]), sin(EYE[1]), cos(EYE[0]) * cos(EYE[1])];
+  const seen = normals.map((n) => (n[0] * eye[0] + n[1] * eye[1] + n[2] * eye[2]) / hypot(...n));
+  return seen.every((v) => v > 0.35) || seen.every((v) => v < -0.1);
+}
 
 // How far a print lies over the surface: a hair, so that it never sinks in.
 export const HAIR = 0.004;
@@ -131,7 +147,11 @@ export function cylinder(p, kit) {
   const g = new THREE.Group();
   const solid = turned(rounded([[0, -y / 2], [d / 2, -y / 2, b], [d / 2, y / 2, b], [0, y / 2]]), { segs: 56 });
   g.add(kit.solid(fit([solid], p.size)[0], kit.paint(tone, { rough: 0.45, coat: 0.3 }), { crease: 0.6 }));
-  if (p.print) g.add(printed(kit, p.print, { high: min(0.62 * y, 0.9 * d), wide: 0.9 * d, color: kit.inkOn(tone), fine: 2, spots: [0, PI].map((turn) => roundY((x / 2) * (1 + HAIR), (z / 2) * (1 + HAIR), 0, turn)) }));
+  if (p.print) {
+    const { turns, wide } = around(x, z, p.print.length);
+    const spots = turns.map((turn) => roundY((x / 2) * (1 + HAIR), (z / 2) * (1 + HAIR), 0, turn));
+    g.add(printed(kit, p.print, { high: min(0.62 * y, 0.9 * d), wide: (wide * (x + z)) / 4, color: kit.inkOn(tone), fine: 2, spots }));
+  }
   return g;
 }
 
@@ -141,12 +161,17 @@ export function sphere(p, kit) {
   const g = new THREE.Group();
   g.add(kit.solid(ball(p.size), kit.paint(tone, { rough: 0.35, coat: 0.6 }), { crease: 3 }));
   if (p.print) {
+    const { turns, wide } = around(x, z, p.print.length);
+    const up = 0.75 * EYE[1]; // a little over the middle, as one looks from above
+    const k = 1 + 1.5 * HAIR;
     const onto = (turn) => (u, v) => {
-      const [a, b] = [u / x, v / y];
-      const k = 1 + 1.5 * HAIR;
-      return [k * x * sin(a) * cos(b) * turn, k * y * sin(b), k * z * cos(a) * cos(b) * turn];
+      // on a ball of 1: first about its front, then lifted, then turned round
+      const [a, b] = [(2 * u) / (x + z), v / y];
+      const [px, py, pz] = [sin(a) * cos(b), sin(b), cos(a) * cos(b)];
+      const [ly, lz] = [py * cos(up) + pz * sin(up), pz * cos(up) - py * sin(up)];
+      return [k * x * (px * cos(turn) + lz * sin(turn)), k * y * ly, k * z * (lz * cos(turn) - px * sin(turn))];
     };
-    g.add(printed(kit, p.print, { high: 0.8 * y, wide: 1.5 * x, color: kit.inkOn(tone), fine: 2, spots: [onto(1), onto(-1)] }));
+    g.add(printed(kit, p.print, { high: 0.8 * y, wide: (wide * (x + z)) / 2, color: kit.inkOn(tone), fine: 2, spots: turns.map(onto) }));
   }
   return g;
 }
