@@ -191,7 +191,7 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - questions with a reason to each answer, and none that gives its answer away: `test/questions.test.js`
 - a test: what it must hold to, and what is left out of one: `test/exam.test.js`
 - pictures with questions, and hints: `test/pictures.test.js`
-- the ready-made 3D pictures, how each is drawn and which one fits a topic: `test/scene-stock*.test.js`, `test/scene.test.js`
+- the ready-made 3D pictures, how each is drawn and which one fits a topic: `test/scene-stock.test.js`, `test/scene-stock-drawn.test.js`, `test/scene-stock-names.test.js`, `test/scene-stock-phone-1.test.js` to `-3`, `test/scene.test.js`
 - plain words where the lesson teaches: `test/plain.test.js`
 - how long a lesson takes, and what to do when the student has little time: `test/time.test.js`
 - coming back to it: the hour, the words, the link and the file, and what `research_plan` gives back: `test/come-back.test.js`
