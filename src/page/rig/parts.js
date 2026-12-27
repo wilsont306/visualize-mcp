@@ -14,6 +14,7 @@ const BUILDERS = { box, cylinder, sphere, cone, ring, tube, coil, spring, gear, 
 export const SHAPES = Object.keys(BUILDERS);
 
 export function buildPart(p, kit) {
+  if (p.shape === 'none') return new THREE.Group(); // it only holds what hangs from it
   const build = BUILDERS[p.shape];
   if (!build) throw new Error(`No such shape: ${p.shape}`);
   const group = build(p, kit);

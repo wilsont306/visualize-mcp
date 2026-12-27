@@ -71,7 +71,7 @@ const capital = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (first) => first.to
 export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
   const frames = filled(b);
   const nameOf = (p) => capital(plain(names[p.id] ?? words(p.id)));
-  const parts = kinds(b.parts, nameOf, said);
+  const parts = kinds(b.parts, nameOf, said).filter((l) => b.parts[l.parts[0]].shape !== 'none'); // that one only holds others
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
   if (!renderer) return { nodes: compact ? [] : posesList(frames, rich, mayAsk), drawn: false };

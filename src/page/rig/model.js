@@ -2,7 +2,7 @@
 // the small arrowheads that glide where something flows. It takes a pose from the engine (engines/rig.js) and says what the figure
 // (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
 // and what stands in for each part when the names look for room (rignames.js).
-import { poseAt, filled, partOrder } from '../../engines/rig.js';
+import { poseAt, filled, framesAt, linkEnds, isRoot } from '../../engines/rig.js';
 import { buildPart, buildLink, pathOf } from './parts.js';
 import { arcOf } from './plain.js';
 import { handSpots } from './hand.js';
@@ -115,26 +115,22 @@ export async function modelOf(b, studio) {
     return sight;
   };
 
-  // ---- The parts. Each has a hinge, which holds the part itself (body) at its offset, and the hinges of what hangs from it.
-  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, dashes: null, there: 1, half: 0, pale: 1, middle: vector(), set: turned(p.tilt) }));
+  // ---- The parts. Each has its own space (hinge), where the engine puts it, and in that the part itself (body) at its offset.
+  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, dashes: null, there: 1, half: 0, pale: 1, middle: vector() }));
   const partOf = (id) => parts[at.get(id)];
-  let root = null;
-  for (const p of partOrder(b)) {
-    const part = partOf(p.id);
-    const { hinge } = part;
-    part.up = p.parent ? partOf(p.parent) : null;
-    if (p.between && !p.parent) continue; // it goes with the root, below
-    if (!p.parent) root = part;
-    (part.up?.hinge ?? spin).add(hinge);
+  const root = parts.find(({ p }) => isRoot(p));
+  for (const part of parts) {
+    part.up = part.p.parent ? partOf(part.p.parent) : null;
+    part.hinge.matrixAutoUpdate = false;
+    spin.add(part.hinge);
   }
   for (const [i, part] of parts.entries()) {
     const { p, hinge } = part;
     if (p.between) {
       part.up ??= root;
-      if (!hinge.parent) root.hinge.add(hinge);
       part.link = buildLink(p, kit);
       part.body = part.link.group;
-      if (frames.some((f) => f.half.includes(p.id))) {
+      if (frames.some((f) => p.id in f.half)) {
         // Dashes, for the poses in which it is half there: they are inside it, and it fades from over them.
         part.dashes = new THREE.Group();
         const dash = lathe([[0, -0.5], [p.thick / 2, -0.5], [p.thick / 2, 0.5], [0, 0.5]], { around: 24, crease: 0.5 });
@@ -145,11 +141,9 @@ export async function modelOf(b, studio) {
     } else {
       part.body = buildPart(p, kit);
       part.body.position.fromArray(p.offset ?? [0, 0, 0]);
-      hinge.position.fromArray(p.at ?? [0, 0, 0]);
       if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5)); // its box is not centred on it
-      for (const sight of p.shape === 'hand' ? cellsOf(part.body, p.size) : sightsOf(p)) see(i, part.body, sight);
+      if (p.shape !== 'none') for (const sight of p.shape === 'hand' ? cellsOf(part.body, p.size) : sightsOf(p)) see(i, part.body, sight);
     }
-    part.base = hinge.position.clone();
     hinge.add(part.body);
     await breathe();
   }
@@ -162,20 +156,17 @@ export async function modelOf(b, studio) {
   }
   const world = (part, out) => part.body.localToWorld(out.copy(part.middle));
 
-  // Lays a part between its two ends. Where an end is a ball it starts on it, a little inside, or for an arrow and a spring just off it.
+  // Lays a part between its two ends, which are on the skin of a ball. A rod starts a little inside it, or a gap would show round its
+  // flat end; an arrow and a spring just off it.
   const [from, to, way] = [vector(), vector(), vector()];
-  function lay(part) {
-    const { p, hinge, link, sight } = part;
-    const ends = p.between.map(partOf);
-    world(ends[0], from);
-    world(ends[1], to);
+  function lay(part, frames) {
+    const { p, link, sight } = part;
+    linkEnds(b, p, frames).forEach((end, k) => (k ? to : from).fromArray(end));
     way.copy(to).sub(from).normalize();
     const loose = p.shape === 'arrow' || p.shape === 'spring';
-    ends.forEach(({ p: end }, k) => {
-      if (ROUND.has(end.shape)) (k ? to : from).addScaledVector(way, (k ? -1 : 1) * (Math.min(...end.size) / 2) * (loose ? 1.02 : 0.9));
+    p.between.map(partOf).forEach(({ p: end }, k) => {
+      if (ROUND.has(end.shape)) (k ? to : from).addScaledVector(way, (k ? 1 : -1) * (end.size[0] / 2) * (loose ? -0.02 : 0.1));
     });
-    hinge.worldToLocal(from);
-    hinge.worldToLocal(to);
     link.set(from, to, true);
     way.copy(to).sub(from);
     if (part.dashes) {
@@ -202,34 +193,21 @@ export async function modelOf(b, studio) {
   let now = null;
   function pose(t) {
     now = poseAt(b, t);
-    for (const { p, hinge, base, set, link } of parts) {
-      if (link) continue;
-      hinge.position.copy(base);
-      const slid = now.slide?.[p.id];
-      if (slid) hinge.position.add(vector(slid));
-      if (p.parent) {
-        if (p.axis) hinge.quaternion.setFromAxisAngle(AXIS[p.axis], rad(now.joints[p.id] ?? 0)).multiply(set);
-        else hinge.quaternion.copy(set);
-      } else {
-        hinge.position.add(vector(now.move));
-        hinge.quaternion.copy(turned(now.turn)).multiply(set);
-      }
+    const places = framesAt(b, now);
+    for (const part of parts) {
+      if (part.link) lay(part, places);
+      else part.hinge.matrix.fromArray(places.get(part.p.id));
     }
     spin.updateMatrixWorld(true);
-    for (const part of parts) if (part.link) lay(part);
     for (const { index, entry } of arrows) if (index === now.index) aim(entry);
-    const next = frames[now.index + 1];
-    const on = next ? THREE.MathUtils.smoothstep(t, frames[now.index].t, next.t) : 0;
     for (const part of parts) {
-      part.half = THREE.MathUtils.lerp(Number(now.half.includes(part.p.id)), Number(next?.half.includes(part.p.id) ?? false), on);
-      part.there = 1 - gone(part);
-      if (part.link) part.there = Math.min(part.there, ...part.p.between.map((id) => 1 - gone(partOf(id))));
+      part.there = 1 - (now.hidden[part.p.id] ?? 0);
+      part.half = now.half[part.p.id] ?? 0;
     }
     shade();
     spin.updateMatrixWorld(true);
     return now;
   }
-  const gone = (part) => Math.max(now.hidden?.[part.p.id] ?? 0, part.up ? gone(part.up) : 0);
   // How much one sees of each: less of what is going, and of what the step in play is not about.
   function shade() {
     for (const part of parts) {
@@ -297,7 +275,7 @@ export async function modelOf(b, studio) {
   let low = null; // the lowest point, and the part it is on
   const corners = [];
   for (const part of parts) {
-    corners.push(part.link ? [] : cornersOf(part.body));
+    corners.push(part.link || part.p.shape === 'none' ? [] : cornersOf(part.body));
     await breathe();
   }
   // A board or a table that nothing is said of may run out of the picture: the camera goes by the rest.

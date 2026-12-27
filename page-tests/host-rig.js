@@ -5,7 +5,7 @@
 // three.js has it, and what is drawn is counted at the graphics card.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, openHost, show, now, press, at, primary, steady, claude, goTo, until, blockOf, resource } from './harness.js';
+import { useHost, openHost, show, now, press, at, primary, steady, claude, goTo, until, blockOf } from './harness.js';
 
 useHost(['quicksort']);
 
@@ -13,8 +13,6 @@ const CAPS = { updateModelContext: { text: {} }, message: { text: {} }, openLink
 const CHAT = claude('light', { plain: true });
 const FULL = { ...CHAT, displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-// What a lesson may ask of a model is the check's (test/check.test.js); here it is about the drawing alone.
-const page = () => resource.replace("if (b.type === 'rig') {", 'if (false) {');
 
 // A small machine that has a bit of everything: a cart that slides on a board, a wheel, a wire loop, two balls and what joins them,
 // a block behind a screen, and a leaning mast.
@@ -83,7 +81,7 @@ const spy = (frame, slow = 0) => frame.evaluate((ms) => {
 }, slow);
 
 async function open(blocks, { slow = 0, context = FULL, ...rest } = {}) {
-  const host = await openHost(CAPS, context, { width: 900, page: page(), ...rest });
+  const host = await openHost(CAPS, context, { width: 900, ...rest });
   await spy(host.frame, slow);
   await show(host, { example: 'quicksort', lesson: { blocks, keyPoints: undefined, image: undefined, pace: 'steps' } });
   await press(host.frame);
@@ -284,7 +282,7 @@ test('on a slow device the shadow gets coarser and what flows stands still, and 
 });
 
 test('the card stands there with its words and its buttons before the model is made', { timeout: 60000 }, async () => {
-  const host = await openHost(CAPS, FULL, { width: 900, page: page() });
+  const host = await openHost(CAPS, FULL, { width: 900 });
   const { tab, frame } = host;
   await frame.evaluate(() => {
     window.first = null;
@@ -347,7 +345,7 @@ const taken = (frame, but) => frame.evaluate((without) => {
 
 for (const [width, height, tallest] of [[900, 860, 430], [1866, 860, 430], [390, 844, 300]]) {
   test(`in a window of ${width} by ${height} the picture is as large as leaves its words and Play in view, and the model fills it`, { timeout: 60000 }, async () => {
-    const host = await openHost(CAPS, FULL, { width, height, touch: width < 600, page: page() });
+    const host = await openHost(CAPS, FULL, { width, height, touch: width < 600 });
     const { tab, frame } = host;
     await tab.setViewportSize({ width: Math.max(width, 800), height });
     await spy(frame);
