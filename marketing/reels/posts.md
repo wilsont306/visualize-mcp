@@ -18,6 +18,36 @@ What that suggests (three reels, so a hint, not proof):
 
 Ours are 19 to 24 seconds, less than half as long, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
+## What the top faceless AI accounts do
+
+Twelve reels from seven accounts, downloaded and measured on 27 December 2026. Followers and likes are from Instagram. Cuts are counted by software over the first minute at most, so slow dissolves are missed; words per second cover the first 40 seconds, pauses included.
+
+| Reel | Followers | Likes | Length | Cuts per 10 s | Words per s |
+|---|---|---|---|---|---|
+| [charles.zhengg, chip machine](https://www.instagram.com/p/DfiQlwOP9CX/) | 624K | 162,145 | 167 s | 1.5 | 3.7 |
+| [speedy_devv, "Do you own your GPU?"](https://www.instagram.com/p/Dg_GWaFzzJU/) | 308K | 62,289 | 93 s | 0 | 4.0 |
+| [charles.zhengg, light](https://www.instagram.com/p/DgEhDUXhjxF/) | 624K | 44,793 | 179 s | 1.5 | 4.0 |
+| [what_if_animator, sparrows](https://www.instagram.com/p/DhYEkihSPOw/) | 60.7K | 17,253 | 64 s | 2.5 | 2.2 |
+| [speedy_devv, zip bomb](https://www.instagram.com/p/DhVvumohiNp/) | 308K | 6,129 | 118 s | 0.8 | 3.4 |
+| [agentpoly, "am I a robot?"](https://www.instagram.com/p/DhaSmBLyEti/) | 37.2K | 1,849 | 83 s | 2.0 | 1.5 |
+| [ashutoshwithclaude, new models](https://www.instagram.com/p/DhOgkOVhXab/) | not shown | 524 | 104 s | 2.5 | 3.4 |
+| [agentpoly, texting](https://www.instagram.com/p/DhQClOiyCWZ/) | 37.2K | 401 | 46 s | 2.8 | 2.1 |
+| [ashutoshwithclaude, 5 upgrades](https://www.instagram.com/p/DhVhbcANCo5/) | not shown | 215 | 60 s | 0 | 3.1 |
+| [agentpoly, free trial](https://www.instagram.com/p/DhNWFfFysok/) | 37.2K | 171 | 31 s | 3.9 | 1.8 |
+| [jayantcreates.ai, "replaced my team"](https://www.instagram.com/p/DhaxM2yBTGV/) | 64.7K | 25 | 40 s | 1.7 | 3.4 |
+| [jayantcreates.ai, connector steps](https://www.instagram.com/p/DhbL9fVvJKv/) | 64.7K | 18 | 47 s | 12.7 | 3.1 |
+
+Big accounts get more likes anyway, and some posts were only a day or two old, so this shows what winners look like, not what causes a win.
+
+- **How they draw Claude.** agentpoly: an orange box with four or so legs, stub arms and two dark slits for eyes, no mouth; it blinks, tilts and leans. jayantcreates.ai: the flat pixel version, with the logo as a separate object above it. ashutoshwithclaude: a round orange robot with a dark screen for a face. **None of them puts a face on the logo.**
+- **Pace comes from the voice, not from cutting.** The most liked reels barely cut. One object stays on screen and changes on the word that names it: "graphics card" comes apart, "explode" explodes. The one that cut most had the fewest likes. speedy_devv [says the same](https://getkeyframes.com/blogs/guides/how-people-make-claude-reels), and that viewers stay about 30 of 84 seconds on the 18M-view reel.
+- **First frame.** The real object, large and already moving, with the voice from the first instant. charles.zhengg also holds a headline with one boxed word for about 3 seconds.
+- **Look.** Near-black background, one or two lights, one accent colour, glow, reflections. Small white captions, two to five words, one highlighted.
+- **Ending.** Comment one word, shown as if typed.
+- **neuronvisuals** (1M followers) uses another format: silent stick figures, two labels, about 11 seconds. [Postiz reports](https://postiz.com/blog/claude-animation-faceless-videos) 228M views on three of them (not checked here).
+
+What changed in ours: Claude is a clay block with slit eyes and its logo turning above it, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 23 seconds. If people watch to the end, try a 45 to 60 second quicksort next.
+
 ## Captions
 
 Send the link in the DM to everyone who comments LEARN. If you can't answer them all, set up an auto-reply first, or change the ending.
@@ -56,6 +86,6 @@ From the `virality` skill (its author's own 262 posts): the winners had a known 
 
 ## Before you post
 
-- One of the two characters is Claude: its logo with a face, by the owner's choice. `docs/business/plan.md` advises plain text only, and Anthropic could ask for these to come down. So the student, not Claude, makes the offer at the end, and the end card and captions say "not made by Anthropic". Keep both, and never use the logo as the product's own icon.
+- One of the two characters is Claude: a block character with its logo above it, by the owner's choice. `docs/business/plan.md` advises plain text only, and Anthropic could ask for these to come down. So the student, not Claude, makes the offer at the end, and the end card and captions say "not made by Anthropic". Keep both, and never use the logo as the product's own icon.
 - "Claude just killed learning" is a hook that the second line takes back. Keep that line within the first 3 seconds.
 - Instagram may ask you to label realistic AI media. These are cartoons with computer voices; check its current rule when you upload.

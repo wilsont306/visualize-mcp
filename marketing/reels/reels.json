@@ -64,12 +64,6 @@
      ],
      "fx": [
       [
-       "speed",
-       0,
-       540,
-       560
-      ],
-      [
        "hit",
        "killed"
       ],
@@ -81,12 +75,6 @@
       ],
       [
        "spark",
-       "killed",
-       540,
-       520
-      ],
-      [
-       "crack",
        "killed",
        540,
        520
@@ -143,20 +131,12 @@
        0.2
       ]
      ],
-     "after": 0,
-     "fx": [
-      [
-       "speed",
-       "hot",
-       540,
-       560
-      ]
-     ]
+     "after": 0
     },
     {
      "who": "bot",
      "say": "So stop reading. *Watch it run.*",
-     "shot": "bot",
+     "shot": "wide",
      "panel": "algo",
      "tag": "THIS IS *REAL*",
      "bot": "happy/up/up",
@@ -171,10 +151,6 @@
        "blips",
        0.2
       ]
-     ],
-     "cut": [
-      "botx",
-      0.75
      ]
     },
     {
@@ -185,15 +161,7 @@
      "tag": "THIS IS *REAL*",
      "sam": "shock/up",
      "bot": "happy/sam",
-     "after": 0,
-     "fx": [
-      [
-       "what",
-       "hot",
-       770,
-       1010
-      ]
-     ]
+     "after": 0
     },
     {
      "who": "bot",
@@ -218,7 +186,7 @@
     {
      "who": "bot",
      "say": "It reads *real sources* first.",
-     "shot": "wide",
+     "shot": "bot",
      "panel": "sources",
      "tag": "*2* · IT RESEARCHES",
      "bot": "smug/up",
@@ -238,7 +206,7 @@
     {
      "who": "bot",
      "say": "Then it builds you the *lesson.*",
-     "shot": "bot2",
+     "shot": "wide",
      "panel": "rig",
      "tag": "*3* · IT BUILDS",
      "bot": "happy/up/up",
@@ -253,16 +221,12 @@
        "whoosh",
        0.5
       ]
-     ],
-     "cut": [
-      "wide",
-      0.75
      ]
     },
     {
      "who": "sam",
      "say": "And when I get it *wrong?*",
-     "shot": "sam",
+     "shot": "wide",
      "panel": "quiz",
      "tag": "*4* · IT CHECKS YOU",
      "sam": "sad/bot",
@@ -290,10 +254,6 @@
        0.0
       ]
      ],
-     "cut": [
-      "botx",
-      0.6
-     ],
      "fx": [
       [
        "glitch",
@@ -318,7 +278,7 @@
     {
      "who": "bot",
      "say": "It just got *good.*",
-     "shot": "stone",
+     "shot": "stone2",
      "sam": "happy/cam/up",
      "bot": "happy/cam/up",
      "after": 0.25,
@@ -404,12 +364,6 @@
      "after": 0.12,
      "fx": [
       [
-       "speed",
-       0,
-       560,
-       820
-      ],
-      [
        "ring",
        0.6,
        540,
@@ -451,12 +405,6 @@
        700
       ],
       [
-       "crack",
-       0.32,
-       540,
-       700
-      ],
-      [
        "spark",
        0.74,
        330,
@@ -492,10 +440,6 @@
      ],
      "fx": [
       [
-       "speed",
-       0.41
-      ],
-      [
        "hit",
        0.74
       ]
@@ -520,7 +464,7 @@
     {
      "who": "bot",
      "say": "*Up and out.* Not down.",
-     "shot": "bot2",
+     "shot": "bot",
      "panel": "rig2",
      "tag": "THE *KICKFLIP*, SLOWLY",
      "bot": "happy/up/point",
@@ -529,16 +473,6 @@
      "sfx": [
       [
        "whoosh",
-       0.1
-      ]
-     ],
-     "cut": [
-      "wide",
-      0.65
-     ],
-     "fx": [
-      [
-       "speed",
        0.1
       ]
      ]
@@ -587,29 +521,17 @@
        "ding",
        0.6
       ]
-     ],
-     "cut": [
-      "botx",
-      0.8
      ]
     },
     {
      "who": "sam",
      "say": "Who *made* this?",
-     "shot": "sam",
+     "shot": "wide",
      "panel": "steps",
      "tag": "STEP *3* OF 4",
      "sam": "shock/bot",
      "bot": "happy/sam",
-     "after": 0,
-     "fx": [
-      [
-       "what",
-       "hot",
-       760,
-       1000
-      ]
-     ]
+     "after": 0
     },
     {
      "who": "bot",
@@ -666,10 +588,6 @@
       ]
      ],
      "fx": [
-      [
-       "speed",
-       0.63
-      ],
       [
        "hit",
        1.41
@@ -741,12 +659,6 @@
      ],
      "after": 0.05,
      "fx": [
-      [
-       "speed",
-       0,
-       540,
-       560
-      ],
       [
        "hit",
        0.86
@@ -840,12 +752,6 @@
      "tag": "*QUICKSORT* · WHICH FINISHES FIRST?",
      "fx": [
       [
-       "speed",
-       0,
-       540,
-       600
-      ],
-      [
        "ring",
        0,
        540,
@@ -866,15 +772,7 @@
        0.0
       ]
      ],
-     "tag": "*QUICKSORT* · SAME 32 NUMBERS",
-     "fx": [
-      [
-       "what",
-       "hot",
-       860,
-       1330
-      ]
-     ]
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
     },
     {
      "who": "sam",
@@ -889,11 +787,7 @@
        0.0
       ]
      ],
-     "tag": "*QUICKSORT* · SAME 32 NUMBERS",
-     "cut": [
-      "race",
-      0.6
-     ]
+     "tag": "*QUICKSORT* · SAME 32 NUMBERS"
     },
     {
      "who": "bot",
@@ -940,10 +834,6 @@
       ]
      ],
      "tag": "*QUICKSORT* · SAME 32 NUMBERS",
-     "cut": [
-      "sam0",
-      1.0
-     ],
      "fx": [
       [
        "hit",
@@ -971,10 +861,6 @@
        "pop",
        0.0
       ]
-     ],
-     "cut": [
-      "wide",
-      0.8
      ],
      "fx": [
       [

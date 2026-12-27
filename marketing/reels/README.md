@@ -16,9 +16,9 @@ Words, voices, moods, camera shots and sound cues are in `reels.json`. **When th
 
 Pace: `speed` under `voices` is how fast they talk, `after` is the pause after a line in seconds, and `"cut": ["botx", 0.75]` switches camera that many seconds into a line. A sound cue can be timed to `"hot"`, the first word in *stars*.
 
-**The student.** `node render.mjs cast` draws all four (`kai`, `mina`, `jun`, `yuna`, in `cast.js`) side by side. Set `student` at the top of `reels.json` to use one everywhere; while it is empty, each reel uses its own. In the script the student is always called `sam`. The other character, `bot`, is Claude (its logo with a face, `claudeBot` in `stage.js`). Run `voice.py` after changing it, because the voice changes too.
+**The student.** `node render.mjs cast` draws all four (`kai`, `mina`, `jun`, `yuna`, in `cast.js`) side by side. Set `student` at the top of `reels.json` to use one everywhere; while it is empty, each reel uses its own. In the script the student is always called `sam`. The other character, `bot`, is Claude (a clay block with its logo above it, `claudeBot` in `stage.js`). Run `voice.py` after changing it, because the voice changes too.
 
-**Effects** (`effects.js`) go in a line's `fx`: `["hit", "killed"]` punches the picture when that word is said. The others are `ring`, `spark`, `speed`, `crack`, `bolt`, `glitch` and `what` ("?!"), with an optional x and y in pixels. Every camera cut gets a whip or zoom blur by itself.
+**Effects** (`effects.js`) go in a line's `fx`: `["hit", "killed"]` punches the picture when that word is said. `ring`, `spark`, `bolt` and `glitch` are the others in use, with an optional x and y in pixels; `speed`, `crack` and `what` still work but look dated next to the reels in `posts.md`. Every camera cut gets a slight zoom blur by itself.
 
 `claude.svg` is Claude's logo from [Simple Icons](https://simpleicons.org); it belongs to Anthropic (see `posts.md`). `letters.json` holds the Rubik Black outlines for the 3D words.
 
