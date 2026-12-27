@@ -1,5 +1,5 @@
 // A geyser: a block of ground cut open through its opening. Its moments are the steps of the picture: 0 full of water and still, 1 the first
-// bubbles have pushed water out on top, 2 steam has burst out and throws the water up.
+// bubbles have pushed a little water out on top, 2 steam has burst out and throws the water up, 3 it is over and new water has seeped in.
 import { THREE, V, INK, paint, solid } from './kit/kit.js';
 import { clamp, step } from './kit/field.js';
 import { lines, stroke, chain, THIN, HAIR } from './kit/parts.js';
@@ -112,15 +112,15 @@ function rock(model) {
   // brighter veins in the hot rock
   const vein = glowing('#ff7a45', 0.75), ribbon = (p, w, mat, z) => { const c = new THREE.CatmullRomCurve3(p.map(([x, y]) => V(x, y, 0)), false, 'centripetal'), n = 26, L = [], R = []; for (let i = 0; i <= n; i++) { const q = c.getPoint(i / n), t = c.getTangent(i / n), h = w(i / n); L.push([q.x - t.y * h, q.y + t.x * h]); R.unshift([q.x + t.y * h, q.y - t.x * h]); } return [flat([...L, ...R], mat, z), [...L, ...R]]; };
   for (const [x, y, l, r] of [[-5.6, -7.75, 1.5, 0.1], [-3.6, -7.92, 1.9, -0.1], [-2.7, -7.55, 1.1, 0.2], [-0.9, -7.85, 1.7, 0.05], [1.6, -7.6, 1.4, -0.2], [2.6, -7.95, 1.8, 0.1], [4.5, -7.65, 1.5, -0.1]]) add('heat', ribbon([[x, y], [x + l * 0.3, y + 0.1 + r / 2], [x + l * 0.65, y - 0.04], [x + l, y + r]], (u) => 0.012 + 0.065 * sin(PI * u), vein, 0.01)[0]);
-  // the cracks that rain sinks through: wide at the top, water in them, down to the chamber
-  const gap = stone('#5b6478'), seep = paint('#6f9fe6', { rough: 0.35 });
-  const crack = (points, w0, w1, wet = true) => { let was = null; const p = []; for (const q of points) { if (was) for (const k of [0.33, 0.67]) p.push([was[0] + (q[0] - was[0]) * k + 0.12 * (chance() - 0.5), was[1] + (q[1] - was[1]) * k + 0.1 * (chance() - 0.5)]); p.push(q); was = q; }
-    const [g, line] = ribbon(p, (u) => w0 + (w1 - w0) * u + 0.012 * sin(17 * u), gap, 0.018); model.add(...as('rock', g)); fine.push(...chain(line.map(([x, y]) => V(x, y, 0.022)), true)); if (wet) model.add(...as('rock', ribbon(p, (u) => (w0 + (w1 - w0) * u) * 0.55, seep, 0.026)[0])); };
+  // the cracks that rain sinks through: wide at the top, down to the chamber
+  const gap = stone('#717a8e');
+  const crack = (id, points, w0, w1) => { let was = null; const p = []; for (const q of points) { if (was) for (const k of [0.33, 0.67]) p.push([was[0] + (q[0] - was[0]) * k + 0.12 * (chance() - 0.5), was[1] + (q[1] - was[1]) * k + 0.1 * (chance() - 0.5)]); p.push(q); was = q; }
+    const [g, line] = ribbon(p, (u) => w0 + (w1 - w0) * u + 0.012 * sin(17 * u), gap, 0.018); model.add(...as(id, g)); fine.push(...chain(line.map(([x, y]) => V(x, y, 0.022)), true)); return p; };
   const from = (x) => [x, top(x) + 0.01];
-  crack([from(-5.35), [-5.1, -0.9], [-4.6, -1.7], [-4.45, -2.9], [-3.7, -3.7], [-3.3, -4.75], [-2.4, -5.45], [edge(-1, -5.9), -5.9]], 0.085, 0.045);
-  crack([[-4.52, -2.2], [-5.2, -3.1], [-5.35, -4.1], [-5.85, -4.7]], 0.05, 0.012); crack([[-3.6, -3.9], [-2.6, -4.05], [-1.9, -3.7]], 0.045, 0.01);
-  crack([from(4.75), [4.85, -0.8], [4.2, -1.8], [4.3, -2.7], [3.55, -3.6], [3.4, -4.6], [2.75, -5.3], [edge(1, -5.95), -5.95]], 0.085, 0.045);
-  crack([[4.22, -2.0], [5.1, -2.7], [5.3, -3.7]], 0.05, 0.012); crack([from(3.05), [2.95, -0.5], [2.45, -1.2], [2.5, -2.0]], 0.055, 0.012); crack([from(-3.0), [-3.05, -0.55], [-2.6, -1.35]], 0.05, 0.012);
+  const left = crack('crack1', [from(-5.35), [-5.1, -0.9], [-4.6, -1.7], [-4.45, -2.9], [-3.7, -3.7], [-3.3, -4.75], [-2.4, -5.45], [edge(-1, -5.9), -5.9]], 0.1, 0.06);
+  crack('crack3', [[-4.52, -2.2], [-5.2, -3.1], [-5.35, -4.1], [-5.85, -4.7]], 0.05, 0.012); crack('crack3', [[-3.6, -3.9], [-2.6, -4.05], [-1.9, -3.7]], 0.045, 0.01);
+  const right = crack('crack2', [from(4.75), [4.85, -0.8], [4.2, -1.8], [4.3, -2.7], [3.55, -3.6], [3.4, -4.6], [2.75, -5.3], [edge(1, -5.95), -5.95]], 0.1, 0.06);
+  crack('crack4', [[4.22, -2.0], [5.1, -2.7], [5.3, -3.7]], 0.05, 0.012); crack('rock', [from(3.05), [2.95, -0.5], [2.45, -1.2], [2.5, -2.0]], 0.055, 0.012); crack('rock', [from(-3.0), [-3.05, -0.55], [-2.6, -1.35]], 0.05, 0.012);
   // small marks in the stone: joints and grains
   const free = (x, y) => abs(x - between(MID, y)) > between(WIDE, y) + 0.45, marks = []; seed = 77;
   for (let i = 0; i < 170; i++) { const x = (2 * chance() - 1) * (W - 0.4), y = -0.8 - 5.6 * chance(), l = 0.12 + 0.3 * chance(), up = chance() < 0.3; if (free(x, y)) marks.push(...chain(up ? [V(x, y, 0.004), V(x + 0.06, y - l * 0.7, 0.004)] : [V(x, y, 0.004), V(x + l, y + 0.05 * (chance() - 0.5), 0.004)])); }
@@ -128,6 +128,7 @@ function rock(model) {
   seed = 5; const pebble = paint('#b8b0a6', { rough: 0.8, coat: 0 });
   for (let i = 0, n = 0; i < 400 && n < 22; i++) { const x = (2 * chance() - 1) * (W - 0.3), z = -0.35 - (DEEP - 0.6) * chance(); if (hypot(x, z) < 5.55) continue; n++; const r = 0.08 + 0.13 * chance() ** 2, g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position; for (let q = 0; q < p.count; q++) { const k = 1 + 0.25 * noise(p.getX(q) / r + i, p.getY(q) / r, p.getZ(q) / r); p.setXYZ(q, p.getX(q) * k * 1.25, p.getY(q) * k * 0.75, p.getZ(q) * k); } g.translate(x, land(x, z).y + r * 0.35, z); g.computeVertexNormals(); add('rock', solid(g, pebble, { line: HAIR, crease: 3 })); }
   model.add(...as('rock', lines(lips, stroke(1, '#8b7c6c')), lines(ink, stroke(1.35)), lines(fine, stroke(0.8, '#5a6072', 0.0008)), lines(marks, stroke(0.9, '#8d93a3', 0.0006))));
+  return { left, right, ribbon };
 }
 
 /** Round clouds as one skin: balls [x, y, z, r] that run into each other, with smaller lumps on them. */
@@ -149,7 +150,7 @@ function cloud(balls, h, tint, mat, { lump = 0.13, soft = 0.22, streak = 0, hull
 }
 
 export function make() {
-  const model = new THREE.Group(); rock(model);
+  const model = new THREE.Group(), { left, right, ribbon } = rock(model);
   const add = (id, ...m) => (model.add(...as(id, ...m)), m[0]);
   // ---- the water. Its front stands a little behind the cut and goes on into the rock at both sides, so that it always reaches the wall.
   const wet = () => tinted({ roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.25, side: THREE.DoubleSide }), shine = color('#a9ccfb'), cool = color('#5f93ea'), warm = color('#9a8fdd'), rose = color('#e58fa0'), burning = color('#e0626a');
@@ -165,10 +166,10 @@ export function make() {
   const low = water('low', -7.3, NECK, () => 2.35, (y) => burning.clone().lerp(rose, step(-7.1, -5.9, y)).lerp(warm, 0.8 * step(-5.6, NECK, y)), color('#f3b3bd'));
   // ---- the bubbles: they grow as they rise, half in front of the water
   const gas = paint('#eef6ff', { rough: 0.22, coat: 0.7 }), bubbles = []; seed = 21;
-  for (let i = 0; i < 15; i++) { const b = solid(new THREE.SphereGeometry(1, 20, 14), gas, { line: THIN, crease: 3, cast: false }); add('rise', b); bubbles.push({ b, x: 2 * chance() - 1, from: -7 + 0.35 * chance(), wait: 0.42 * (i / 15), end: i, r: 0.1 + 0.07 * chance() }); }
+  for (let i = 0; i < 15; i++) { const b = solid(new THREE.SphereGeometry(1, 20, 14), gas, { line: THIN, crease: 3, cast: false }); add(i ? `bub${1 + (i % 4)}` : 'bub5', b); bubbles.push({ b, x: 2 * chance() - 1, from: -7 + 0.35 * chance(), wait: 0.42 * (i / 15), end: i, r: i ? 0.1 + 0.07 * chance() : 0.17 }); }
   // ---- what runs over the edge: water over the steps, in tongues that go down to the ground
-  const flood = (id, thick, tongues, c0, c1) => add(id, sheet(150, 110, (u, v) => { const a = u * PI, r = hollow(a, RIMY) - 0.12, l = 1.15 + 3.5 * tongues(a), d = r + l * v, x = d * cos(a), z = -d * sin(a) - 0.0, side = 0.06 * v; return V(x, (v < 0.02 ? RIMY - 0.02 : land(x, z).y) + thick * (1 - v ** 2) + 0.02 * noise(4 * x, 4 * z) - side - 0.03 * step(0.93, 1, v) * 3, z); }, wet(), { tint: (u, v) => color(c0).lerp(color(c1), 0.5 + 0.5 * noise(26 * u, 7 * v)), cast: false }));
-  const fingers = (a) => 0.5 * max(0, sin(5.0 * a + 0.35)) ** 0.7 + 0.42 * max(0, noise(3.1 * a, 2)), spill = flood('high', 0.12, fingers, '#6fa3f0', '#a7cbfb');
+  const flood = (id, thick, tongues, c0, c1) => add(id, sheet(150, 110, (u, v) => { const a = u * PI, r = hollow(a, RIMY) - 0.12, l = 0.75 + 2.5 * tongues(a), d = r + l * v, x = d * cos(a), z = -d * sin(a) - 0.0, side = 0.06 * v; return V(x, (v < 0.02 ? RIMY - 0.02 : land(x, z).y) + thick * (1 - v ** 2) + 0.02 * noise(4 * x, 4 * z) - side - 0.03 * step(0.93, 1, v) * 3, z); }, wet(), { tint: (u, v) => color(c0).lerp(color(c1), 0.5 + 0.5 * noise(26 * u, 7 * v)), cast: false }));
+  const fingers = (a) => 0.5 * max(0, sin(5.0 * a + 0.35)) ** 0.7 + 0.42 * max(0, noise(3.1 * a, 2)), spill = flood('spill', 0.12, fingers, '#6fa3f0', '#a7cbfb');
   // the first splash: a low crown of water over the opening, and drops
   const drop = (id, all, mat) => { // drops in one piece: [place, way, pull, size]. All go at the same time.
     const ball = new THREE.IcosahedronGeometry(1, 1), n = ball.attributes.position.count, P = new Float32Array(3 * n * all.length), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const N = new Float32Array(P.length); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -177,9 +178,14 @@ export function make() {
     m.userData.set(1, 1); return add(id, m);
   };
   const G = 3.2, clear = paint('#8fbdf4', { rough: 0.2, coat: 0.7 }); seed = 91;
-  const splash = drop('high', Array.from({ length: 26 }, (_, i) => { const a = PI * ((i + 0.5 * chance()) / 26), k = 1.0 + 1.1 * chance(); return { p: V(0.5 * cos(a), POOL, -0.35 - 0.4 * sin(a)), v: V(k * cos(a), 3.6 + 1.5 * chance(), -0.8 * k * sin(a) + 0.15), r: 0.06 + 0.075 * chance(), long: 0.5 }; }), clear);
-  seed = 17; const arms = [[0, 0.25, 0, 0.42], [0, 0.6, 0, 0.5], [0.05, 1.0, 0, 0.34]]; for (let i = 0; i < 16; i++) { const a = (2 * PI * i) / 16 + 0.3 * chance(), out = 0.55 + 0.85 * chance(), tall = 0.7 + 1.5 * chance(); for (let k = 0; k <= 12; k++) { const u = k / 12, d = 0.25 + out * u; arms.push([d * cos(a), 0.6 + tall * (1.9 * u - 1.05 * u * u), 0.62 * d * sin(a), 0.2 - 0.15 * u]); } }
-  const crown = add('high', cloud(arms, 0.075, (o) => cool.clone().lerp(shine, step(0.2, 0.7, o)).lerp(color('#ffffff'), 0.5 * step(0.7, 1, o)), wet(), { lump: 0.03, soft: 0.05, streak: 0.03, hull: THIN })); crown.position.set(0, 0.05, -0.8);
+  const splash = drop('drop1', Array.from({ length: 9 }, (_, i) => { const a = PI * ((i + 0.3 + 0.4 * chance()) / 9), k = 1.0 + 0.9 * chance(); return { p: V(0.8 * cos(a), POOL, -0.35 - 0.6 * sin(a)), v: V(k * cos(a), 2.6 + 1.3 * chance(), -0.8 * k * sin(a) + 0.15), r: 0.09 + 0.05 * chance(), long: 0.5 }; }), clear);
+  // ---- the new water: it runs down the two long cracks, drop after drop, and leaves them full
+  const seep = paint('#4f8cf2', { rough: 0.35 }), bead = paint('#6ea6fa', { rough: 0.2, coat: 0.7 }), seeps = [[left, 'drops1'], [right, 'drops2']].map(([p, id]) => {
+    const c = new THREE.CatmullRomCurve3(p.map(([x, y]) => V(x, y, 0)), false, 'centripetal'), n = 16, at = (u) => c.getPointAt(clamp(u));
+    const wet = Array.from({ length: n }, (_, i) => { const pts = span(i / n, min(1, (i + 1.12) / n), 5).map((u) => { const q = at(u); return [q.x, q.y]; }); return add(id, ribbon(pts, (u) => 0.078 - 0.03 * ((i + u) / n), seep, 0.03)[0]); });
+    const beads = Array.from({ length: 5 }, () => { const g = new THREE.SphereGeometry(0.17, 18, 12); g.scale(1, 1.2, 1); return add(id, solid(g, bead, { line: THIN, crease: 3, cast: false })); });
+    return { at, wet, beads, n };
+  });
   // ---- the outbreak: a column of water and steam in the tube, and what it throws high above the ground
   const white = color('#ffffff'), grey = color('#bccbe2'), sky = color('#7fb4ee'), foam = tinted({ roughness: 0.6, clearcoat: 0.1, envMapIntensity: 0.55 }), mist = (o) => grey.clone().lerp(white, step(0.1, 0.72, o));
   seed = 31; const upTube = []; for (let i = 0; i < 46; i++) { const y = -4.9 + (5.7 * i) / 45, w = between(WIDE, y); upTube.push([between(MID, y) + (2 * chance() - 1) * 0.55 * w, y, -0.42 - 0.1 * chance(), max(0.2, w * (0.42 + 0.25 * chance()))]); }
@@ -194,40 +200,50 @@ export function make() {
   ].map((b) => add('jet', cloud(b.flatMap(([x, y, z, r]) => [[x, y, z, r * 0.86], ...Array.from({ length: 9 }, () => { const a = 2 * PI * chance(), c = 1.7 * chance() - 0.6; return [x + r * 0.62 * cos(a), y + r * 0.6 * c, z + r * 0.55 * sin(a), r * (0.34 + 0.2 * chance())]; })]), 0.13, mist, foam, { lump: 0.05, soft: 0.1, hull: THIN })));
   seed = 63; const spray = drop('jet', Array.from({ length: 46 }, () => { const a = 2 * PI * chance(), k = 0.7 + 1.7 * chance() ** 0.8, up = 5.4 + 3.6 * chance(); return { p: V(0, 1.1, -0.75), v: V(k * cos(a), up, 0.45 * k * sin(a)), r: 0.04 + 0.06 * chance(), long: 1.3 }; }), clear);
 
-  /** Between two heights y0 and y1 as built, a thing now goes from a to b. */
+  const LESS = NECK + 0.85 * (POOL - NECK), THIRD = -7.3 + 0.35 * (NECK + 7.3); // the cooler water after the bubbles, the hot water after the outbreak
+  const shoot = (t) => step(1.18, 1.95, t) * (1 - step(2, 2.24, t));
+  /** Where a bubble is, how large, and whether it is there. */
+  const bubble = (i, t) => { const { x, from, wait, r } = bubbles[i], s = clamp((t - 0.06 - wait) / 0.62), stop = -6.6 + 6.0 * (1 - i / 15) ** 0.9, y = from + (stop - from) * step(0, 1, s), size = r * (0.55 + 0.95 * clamp((y + 7) / 5.5)) * step(0, 0.12, s); return { x: between(MID, y) + x * max(0, between(WIDE, y) - size - 0.12) * 0.85, y, size, on: t > 0.05 && t < 1.3 && s > 0 }; };
+  const spilt = (() => { const a = 0.244, d = hollow(a, RIMY) - 0.12 + 0.5 * (0.75 + 2.5 * fingers(a)), x = d * cos(a), z = -d * sin(a); return V(x, land(x, z).y + 0.12, z); })(), slit = seeps[0].at(0.3).setZ(0.05);
+  /** Between two heights y0 and y1 as built and y1 as built, a thing now goes from a to b. */
   const stretch = (o, y0, y1, a, b) => { const s = max(1e-3, (b - a) / (y1 - y0)); o.scale.y = s; o.position.y = a - y0 * s; };
   return {
-    model, steps: 2, floor: LOW, view: { yaw: 0.24, pitch: 0.38, dist: 40.5, look: V(0, -0.2, -1.6), reach: 8.4 },
-    lit: { jet: 0.12, high: 0.12, low: 0.25, rise: 0.2 }, times: [1600, 2200],
-    simplified: 'Real tubes are crooked and can be more than 20 m deep. The jet and the tube are not to one scale. Red and pink only show heat, for the real rock and water don’t glow. Steam is really clear, and the white is tiny drops of water.',
+    model, steps: 3, floor: LOW, view: { yaw: 0.24, pitch: 0.38, dist: 40.5, look: V(0, -0.2, -1.6), reach: 8.4 },
+    lit: { jet: 0.12, high: 0.12, low: 0.12, rise: 0.12, drops1: 0.1, drops2: 0.1 }, times: [1700, 2200, 3600],
+    simplified: 'Real tubes are crooked and can be more than 20 m deep. Real cracks are much thinner and hold water too. The chamber can also lie to the side. The jet and the tube are not to one scale. Red and pink only show heat. Steam is really clear, and the white is tiny drops of water.',
     pose(t) {
-      const out = step(0.5, 0.95, t), go = step(1.05, 1.4, t), shoot = step(1.18, 1.95, t);
-      const level = POOL + 0.12 * step(0.25, 0.5, t) + (-0.75 - POOL - 0.12) * step(0.55, 1, t), bottom = NECK + (0.2 - NECK) * go; // the cooler water sinks to three fifths, then all of it is thrown out
-      stretch(high, NECK, POOL, bottom, max(level + (1.0 - level) * go, bottom + 0.02)); high.visible = t < 1.4;
-      stretch(low, -7.3, NECK, -7.3, NECK + (-6.4 - NECK) * step(1.05, 1.7, t));
-      for (const { b, x, from, wait, end, r } of bubbles) {
-        const s = clamp((t - 0.06 - wait) / 0.62), stop = -6.6 + 5.0 * (1 - end / 15) ** 0.8, y = from + (stop - from) * step(0, 1, s), w = between(WIDE, y), size = r * (0.55 + 0.95 * clamp((y + 7) / 5.5)) * step(0, 0.12, s); b.position.set(between(MID, y) + x * max(0, w - size - 0.12) * 0.85, y, -BACK + 0.02); b.scale.setScalar(max(1e-3, size)); if (t < 0.01) b.scale.setScalar(r); b.visible = t > 0.05 && t < 1.3 && s > 0;
-      }
-      spill.position.y = -0.34 * (1 - out); spill.visible = t > 0.45;
-      crown.visible = t > 0.45 && t < 1.27; const c = t < 0.4 ? 1 : max(0.02, step(0.44, 0.85, t) * (1 - step(1.1, 1.32, t))); crown.scale.set(0.5 + 0.5 * c, c, 0.5 + 0.5 * c);
-      splash.visible = t > 0.55 && t < 1.32; const f = t < 0.5 ? 0.5 : clamp((t - 0.55) / 0.45) * 0.5 + max(0, t - 1) * 1.2; splash.userData.set(f, 1);
-      // the outbreak
-      const up = t < 0.9 ? 1 : go; fill.visible = froth.visible = t > 1.08; stretch(fill, NECK, 0.95, NECK - 0.3, NECK + (0.95 - NECK) * up); stretch(froth, NECK, 0.9, NECK, NECK + 0.05 + (0.85 - NECK) * up);
-      boil.visible = t > 1.06; const b = t < 0.9 ? 1 : max(0.05, step(1.04, 1.55, t)); stretch(boil, -6.4, NECK, NECK + (-6.4 - NECK) * b, NECK);
-      // the water that ran over stays on the land
-      const h = t < 0.9 ? 1 : max(0.03, shoot), wide = t < 0.9 ? 1 : 0.55 + 0.45 * step(1.3, 2, t); column.visible = t > 1.17; column.scale.set(wide, h, wide);
-      puffs.forEach((p, i) => { const s = t < 0.9 ? 1 : max(0.04, step(1.28 + 0.06 * i, 2, t)); p.visible = t > 1.3 + 0.06 * i; p.scale.setScalar(s); p.position.set(0, 0.8 * (1 - s), -0.9 * (1 - s)); });
-      spray.visible = t > 1.52; spray.userData.set(t < 0.9 ? 1.6 : 0.25 + 1.35 * clamp((t - 1.35) / 0.65), 1);
+      const out = step(0.45, 0.85, t) * (1 - step(2.1, 2.5, t)), go = step(1.05, 1.4, t), over = step(2, 2.3, t), first = t < 0.9; // what shows later stands whole at first, for so it is baked
+      // the cooler water: up to the brim, a little lower, all of it thrown out, and in the end full again
+      const level = t > 2 ? NECK + 0.02 + (POOL - NECK - 0.02) * step(2.68, 2.98, t) : POOL + 0.22 * step(0.2, 0.45, t) + (LESS - POOL - 0.22) * step(0.55, 0.95, t), bottom = t > 2 ? NECK : NECK + (0.2 - NECK) * go;
+      stretch(high, NECK, POOL, bottom, max(t > 2 ? level : level + (1.0 - level) * go, bottom + 0.02)); high.visible = t < 1.4 || t > 2.7;
+      stretch(low, -7.3, NECK, -7.3, NECK + (THIRD - NECK) * step(1.05, 1.7, t) * (1 - step(2.42, 2.75, t)));
+      bubbles.forEach(({ b }, i) => { const { x, y, size, on } = bubble(i, t); b.position.set(x, y, -BACK + 0.02); b.scale.setScalar(t < 0.01 ? bubbles[i].r : max(1e-3, size)); b.visible = on; });
+      spill.position.y = -0.34 * (1 - out); spill.visible = t > 0.4 && t < 2.5;
+      splash.visible = t > 0.45 && t < 1.32; splash.userData.set(t < 0.4 ? 0.5 : clamp((t - 0.45) / 0.55) * 0.5 + clamp(t - 1, 0, 0.35) * 1.6, 1);
+      // the outbreak, and how it dies down
+      const up = first ? 1 : go * (1 - over); fill.visible = froth.visible = t > 1.08 && t < 2.3; stretch(fill, NECK, 0.95, NECK - 0.3, NECK + (0.95 - NECK) * up); stretch(froth, NECK, 0.9, NECK, NECK + 0.05 + (0.85 - NECK) * up);
+      boil.visible = t > 1.06 && t < 2.4; const b = first ? 1 : max(0.05, step(1.04, 1.55, t) * (1 - step(2.1, 2.4, t))); stretch(boil, THIRD, NECK, NECK + (THIRD - NECK) * b, NECK);
+      const h = first ? 1 : max(0.03, shoot(t)), wide = first ? 1 : 0.55 + 0.45 * step(1.3, 2, t) * (1 - over); column.visible = t > 1.17 && t < 2.24; column.scale.set(wide, h, wide);
+      puffs.forEach((p, i) => { const s = first ? 1 : max(0.04, step(1.28 + 0.06 * i, 2, t) * (1 - step(2.02 + 0.04 * i, 2.36 + 0.04 * i, t))), off = step(2, 2.4, t); p.visible = t > 1.3 + 0.06 * i && t < 2.32 + 0.04 * i; p.scale.setScalar(s); p.position.set(3.4 * off, 0.8 * (1 - s) + 5.6 * off * (1 - s), -0.9 * (1 - s)); }); // the last steam drifts off
+      spray.visible = t > 1.52 && t < 2.16; spray.userData.set(first ? 1.6 : 0.25 + 1.35 * clamp((t - 1.35) / 0.65) + 1.6 * clamp(t - 2, 0, 0.2), 1);
+      // new water in the cracks: the first drop comes down to the chamber before that begins to fill
+      for (const { at, wet, beads, n } of seeps) { wet.forEach((w, i) => (w.visible = t > 2.12 + (0.36 * (i + 0.5)) / n)); beads.forEach((d, i) => { const from = 2.1 + 0.11 * i, q = at(min(0.96 - 0.19 * i, max(0, t - from) / 0.36)); d.position.set(q.x, q.y, 0.04); d.visible = t > from + 0.02; }); }
     },
     names(t) {
       return [
         { id: 'jet', at: V(0.42, 4.7, -0.5), dx: -190, dy: -30, near: 21 },
         { id: 'tube', at: V(edge(-1, -3.4) - 0.05, -3.4, 0.02), dx: -210, dy: 6, near: 11 },
         { id: 'low', at: V(-0.5, -6.85, -BACK), dx: -190, dy: 14, near: 13 },
-        { id: 'high', at: V(between(MID, -1.95), -1.95, -BACK).lerp(V(2.45, land(2.45, -0.6).y + 0.12, -0.6), step(1.1, 1.4, t)), dx: 200, dy: -34, near: 12 },
+        { id: 'high', at: V(between(MID, -1.3), -1.3, -BACK), dx: 235, dy: -62, near: 12 },
         { id: 'rock', at: V(3.5, -3.0, 0), spots: [V(W, -3, -2.5)], dx: 150, dy: 0, near: 20 },
-        { id: 'heat', at: V(3.9, -7.8, 0.01), spots: [V(W, -7.8, -2.5)], dx: 140, dy: -58, near: 16 },
+        { id: 'heat', at: V(3.1, -7.15, 0.01), spots: [V(W, -7.8, -2.5)], dx: 160, dy: -30, near: 16 },
       ];
+    },
+    small: {
+      room: { at: V(edge(-1, -6.3) - 0.12, -6.3, 0.02), room: 0.3 },
+      crack1: { at: slit, room: 0.3, beside: [-150, -26], whole: [[0, 0.3], [2.2, 3]], wide: [[2.4, 3]] },
+      bub5: { at: (t) => { const { x, y } = bubble(0, clamp(t, 0.1, 1.3)); return V(x, y, 0.05); }, room: 0.25, beside: [-190, -34], whole: [[0.5, 1.2]], wide: [[0.8, 1.2]] },
+      spill: { at: spilt, room: 0.4, beside: [150, -74], whole: [[0.7, 1.3]], wide: [[0.8, 1.2]] },
     },
   };
 }
