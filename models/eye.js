@@ -243,7 +243,7 @@ export function make() {
   const mid = (a, b, k) => V(...a, 0.01).lerp(V(...b, 0.01), k);
   return { model, steps: 5, squeeze, floor: -6.75,
     lit: { ray1: 0.08, ray2: 0.08, ray3: 0.08, lens: 0.3, frontLens: 0.3, muscle: 0.4, frontRing: 0.4 },
-    small: { frontRing: { at: RINGAT.clone().add(V(-1.55, 0.35, 0.75)), room: 1.2, beside: [-150, 60], wide: true } },
+    small: { frontRing: { at: RINGAT.clone().add(V(1.5, -0.55, 0.75)), room: 1.2, beside: [125, 42], wide: true } },
     simplified: 'Lens and cornea are really clear as glass, and clear jelly fills the ball. The front part, the layers and the threads are drawn too large, and so is the change of the lens. For near things the pupil also gets smaller, which isn’t shown. The small ring is the same muscle and lens again, seen from the front. The pencil stands too near. The nerve really leaves nearer the nose.',
     view: { yaw: YAW, pitch: PITCH, dist: 33, look: V(-0.6, -1.4, -0.6), reach: 7.6 },
     pose(t) {

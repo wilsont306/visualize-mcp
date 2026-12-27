@@ -507,6 +507,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     /** The size it is drawn at, whether it is a small one, and the corners that something else stands in. */
     size(W, H, isSmall, corners) {
       [w, h, small, taken] = [W, H, isSmall, corners];
+      if (hint.offsetWidth) taken = [...taken, [w - hint.offsetWidth - 12, h - hint.offsetHeight - 8, w, h]]; // no name under the hint either
       wide = 0;
       dots = 0;
       camera.aspect = w / h;
