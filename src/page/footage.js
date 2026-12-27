@@ -131,7 +131,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   // films on their phone.
   const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
   const mayFilm = canFilm();
-  let camera = mayFilm ? '' : `This chat can’t use your camera. ${ELSEWHERE}`; // why it can't be used
+  let camera = mayFilm ? '' : `${mayAsk ? 'This chat can’t use your camera.' : 'The camera can’t be used here.'} ${ELSEWHERE}`; // why it can't be used
   you.note = el('p', { className: 'small-note try-note' }, camera);
   let recorder = null;
   const load = () => {

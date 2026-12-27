@@ -248,12 +248,13 @@ export function start() {
   // it went is in the chat.
   const askedKeys = new Map();
   const askedWord = (key) => (askedKeys.get(key) ? 'sent' : 'not checked');
-  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
+  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known). Not
+  // code that could not be checked, while Python is still not there and nobody can be asked: the review could not either.
   const needsReview = (key) => {
     const o = outcomes.get(key);
     return o ? !o.right || o.sure === 'guess' : skippedKeys.has(key);
   };
-  const toReview = (key) => needsReview(key) && !reviewed.has(key);
+  const toReview = (key) => needsReview(key) && !reviewed.has(key) && !(noPython && askedKeys.has(key) && !MAY_ASK);
   // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
   // the page makes one.
   const cardsMade = new Map();
@@ -283,6 +284,7 @@ export function start() {
   const isLeft = (key) => !outcomes.has(key) && !skippedKeys.has(key);
   let runPython = null;
   let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
+  let noPython = false; // it did not load, and has not since
 
   let paced = true; // step by step (the default); false shows every cell at once
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
@@ -366,8 +368,11 @@ export function start() {
   let display = globalThis.__DISPLAY__ ?? 'inline';
   // The website's home page has a lesson in a frame of its own that is always as tall as the lesson (data-frame="tall" on
   // its <html>). A chat fits its frame the same way, so the lesson is laid out and brought into view as there: nothing
-  // sticks, and nothing goes by the frame's height. The style is still the student's.
+  // sticks by itself, and nothing goes by the frame's height. The style is still the student's. That page is of the same site,
+  // so the lesson can see where in its window the frame is (AROUND): it holds the foot of the open card there (holdFoot), and
+  // moves nothing while the reader is elsewhere (toScreen). Each time that page scrolls, it says so by a scroll event here.
   const TALL_FRAME = document.documentElement.dataset.frame === 'tall';
+  const AROUND = TALL_FRAME && frameElement ? { box: frameElement, page: parent } : null;
   if (TALL_FRAME) document.documentElement.dataset.display = display;
   const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__ || TALL_FRAME) && display === 'inline';
   const wearsChat = () => inlineInChat() && !TALL_FRAME;
@@ -2235,7 +2240,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ mayAsk: MAY_ASK, leaves: LEAVING, say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ mayAsk: MAY_ASK, leaves: LEAVING, say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, tall: TALL_FRAME, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -2300,10 +2305,15 @@ export function start() {
     });
   };
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
+  function loadPython() {
+    const load = python()('').then(() => true);
+    pythonReady = load;
+    load.then(() => (noPython = false), () => (noPython = load === pythonReady || noPython));
+    return load;
+  }
   function reloadPython() {
     runPython = null;
-    pythonReady = python()('').then(() => true);
-    pythonReady.then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
+    loadPython().then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
     return pythonReady;
   }
 
@@ -2439,7 +2449,7 @@ export function start() {
   // about how long it takes, and its level.
   const onlyProblems = ({ blocks }) => (blocks.every((b) => b.type === 'practice') ? blocks.reduce((n, b) => n + b.problems.length, 0) : 0);
   const sizeOf = (l) =>
-    [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references).all)} min`, l.level].filter(Boolean).join(' · ');
+    [onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references, { explained: MAY_ASK }).all)} min`, l.level].filter(Boolean).join(' · ');
   function introStep() {
     const goal = isSet() ? subject() : lesson.goal ?? lesson.topic; // a goal the page could not read was left out
     const step = makeStep({ kind: 'intro', id: 'goal', title: isSet() ? 'Start' : 'Goal', heading: goal });
@@ -4229,7 +4239,29 @@ export function start() {
   const headSticks = () => sticks($('head'));
   const footNow = () => (panel ? PANELS[panel] : !lesson ? $('wait') : paced ? steps[at]?.cell : null)?.querySelector(':scope > .acts:not([hidden])') ?? null;
   const footSticks = () => sticks(footNow());
-  const footCover = () => (footSticks() ? footNow().offsetHeight + parseFloat(getComputedStyle(footNow()).bottom) : insets.bottom);
+  const footCover = () => (AROUND && footNow() ? footNow().offsetHeight + UNDER : footSticks() ? footNow().offsetHeight + parseFloat(getComputedStyle(footNow()).bottom) : insets.bottom);
+  // Nothing sticks in a frame as tall as the lesson. There the foot of what is open is moved up instead, by as much as it is past the end
+  // of the window around the frame, UNDER px over that end, but no nearer to the top of its card than CARD px. As the card
+  // scrolls by, the foot does what one that sticks does.
+  const UNDER = 16;
+  const CARD = 320;
+  let lifted = { foot: null, by: 0 }; // the foot that is moved up, and by how much
+  function holdFoot() {
+    const foot = AROUND && footNow();
+    if (lifted.foot !== foot) letDown();
+    if (!foot) return null;
+    const [{ top, bottom }, card] = [foot.getBoundingClientRect(), foot.parentElement.getBoundingClientRect()];
+    const by = lifted.by + Math.min(AROUND.box.getBoundingClientRect().top + bottom + UNDER - AROUND.page.innerHeight, top - card.top - CARD);
+    if (by <= 0) return letDown();
+    foot.style.translate = `0 ${-by}px`;
+    lifted = { foot, by };
+    return foot;
+  }
+  function letDown() {
+    if (lifted.foot) lifted.foot.style.translate = '';
+    lifted = { foot: null, by: 0 };
+    return null;
+  }
   // What covers the top of the view: the host's top inset, or the head where it sticks, with as much room under it as over
   // it.
   function topClear() {
@@ -4242,7 +4274,7 @@ export function start() {
   // the count) or next to nothing, as at 400% zoom (.lowest, for it to give its room to the words). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
   // card's, too: each time a rule came or went by it, the browser would lay the code out again, with a bar at its side.
   function markStuck() {
-    const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : null];
+    const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : holdFoot()];
     const { style } = document.documentElement;
     style.setProperty('--bar-h', `${topClear() - insets.top}px`);
     style.setProperty('--foot-h', `${footCover()}px`);
@@ -4268,7 +4300,7 @@ export function start() {
     // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
     const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
     foot.classList.toggle('more', more);
-    if (!panel) markMore(more);
+    if (!panel) markMore(more && !AROUND); // "More below" reads on in the page's own view
   }
   // What the open card says, or the panel in its place, in the parts that end it. A photo beside the words can end after them.
   const SAYS = ':scope > .body, .body > .photo > img, .body > .photo > figcaption > :not(.credit), :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope.panel > :has(~ .acts)';
@@ -4307,8 +4339,22 @@ export function start() {
   // Brings parts into view on the screen, inline, where the chat scrolls the frame: only scrollIntoView reaches the chat
   // from inside the frame. Each comes into view scrolling as little as it can, in turn, so where they don't all fit the
   // last wins: name the one that matters most last. Each scroll is there before the next is worked out, in a chat that
-  // scrolls smoothly too.
-  const toScreen = (...parts) => parts.filter(isShown).forEach((part) => part.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
+  // scrolls smoothly too. A foot that is held at the window's end is there already, as one that sticks is.
+  function toScreen(...parts) {
+    if (readerElsewhere()) return;
+    const foot = AROUND && footNow();
+    for (const part of parts) if (isShown(part) && !foot?.contains(part)) part.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (AROUND) markStuck();
+  }
+  // Whether the reader of the page around a tall frame has gone on, down that page or to something else on it, while the
+  // lesson was still at work (Python on its way, a run that plays): then the page stays where they are. What covers the
+  // window's top there is in that page's scroll padding.
+  function readerElsewhere() {
+    if (!AROUND) return false;
+    const { top, bottom } = AROUND.box.getBoundingClientRect();
+    const covered = parseFloat(AROUND.page.getComputedStyle(AROUND.page.document.documentElement).scrollPaddingTop) || 0;
+    return !document.hasFocus() || bottom <= covered || top >= AROUND.page.innerHeight;
+  }
   // Part of a card in view with the card's actions, where the student sees them: on the screen inline, else in the
   // frame. Where they don't both fit, the part does, from its first line. One that has gone since (a comment, once the
   // student tries again) moves nothing.
@@ -4655,8 +4701,8 @@ export function start() {
     document.title = plain(lesson.topic);
     media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
-    pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
-    pythonReady?.catch(() => {});
+    pythonReady = null;
+    if (lesson.blocks.some((b) => b.type === 'code')) loadPython();
     addStep(introStep());
     lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
     addStep(recapStep());

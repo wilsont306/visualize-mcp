@@ -7,6 +7,7 @@ import { openHost, useHost, now, primary, label, checkAs, press, until, mediaFor
 import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
 import { readLesson } from '../src/lesson/check.js';
+import { minutesSaid, secondsOf } from '../src/lesson/time.js';
 
 useHost(['quicksort', 'balisong-y2k', 'photosynthesis-notes']);
 
@@ -449,7 +450,7 @@ test('on show, a reason for an answer one was not sure of stands beside the less
   }
 });
 
-test('on show, a program Python did not come for is read and gone on from, without a guess; its lines without a note are no buttons', { timeout: 60000 }, async () => {
+test('on show, a program Python did not come for is read and gone on from, without a guess, and does not come back while Python is missing; its lines without a note are no buttons', { timeout: 60000 }, async () => {
   const { blocks } = results.quicksort.result.structuredContent.lesson;
   const code = { id: 'guess', type: 'code', title: 'What does it print?', prompt: 'Read it first.', language: 'python', task: 'predict', code: 'a = [3, 1, 2]\na.sort()\nprint(a)', because: 'sort puts them in order.', notes: [{ line: 2, text: 'sort changes the list itself.' }], sources: blocks[0].sources };
   const { ctx, page } = await onShow('quicksort', { blocks: [blocks[0], code] });
@@ -461,11 +462,63 @@ test('on show, a program Python did not come for is read and gone on from, witho
     assert.deepEqual(pressed, ['span', 'button', 'span']);
     assert.equal(await label(page), 'Continue');
     await primary(page).click();
-    assert.match(await now(page).getAttribute('id'), /review/, 'it comes back, as one skipped does');
-    await now(page).getByText('Read the code, then go on.').waitFor();
-    await primary(page).click();
     await now(page).getByRole('heading', { name: 'Recap' }).waitFor();
     assert.match(await now(page).innerText(), /It couldn’t be checked without Python\./);
+    assert.equal(await page.locator('.step[id*=review]').count(), 0, 'the review could not check it either');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a line’s note leads the keyboard back, also when no line has a note any more', { timeout: 60000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const code = { id: 'change', type: 'code', title: 'Turn it round', prompt: 'Print the largest first.', language: 'python', task: 'modify', code: 'a = [3, 1, 2]\na.sort()\nprint(a)', solution: 'a = [3, 1, 2]\na.sort(reverse=True)\nprint(a)', because: 'reverse turns the order round.', notes: [{ line: 2, text: 'sort changes the list itself.' }], sources: blocks[0].sources };
+  const { ctx, page } = await onShow('quicksort', { blocks: [blocks[0], code] });
+  try {
+    await page.locator('#chips [data-step="change"]').click();
+    const gutter = now(page).locator('.code-gutter').first(), line = gutter.getByRole('button'), close = now(page).getByRole('button', { name: 'Close', exact: true });
+    const on = () => page.evaluate(() => document.activeElement.closest('.code-gutter, .step')?.className ?? 'nowhere');
+    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [1, 'group', 'Lines: pick one to read about it']);
+    await line.click();
+    await now(page).getByText('sort changes the list itself.').waitFor();
+    await close.click();
+    assert.match(await on(), /code-gutter/);
+    await line.click();
+    await now(page).locator('.code-edit').fill('a = [3, 1, 2]\na.sort(reverse=True)\nprint(a)'); // the line it is about is another one now
+    await close.press('Enter');
+    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [0, null, null], 'there is nothing to pick');
+    assert.notEqual(await on(), 'nowhere');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a clip lesson where the page may not film says so in words of its own, and is walked to its end', { timeout: 60000 }, async () => {
+  const { ctx, page, lesson } = await onShow('balisong-y2k');
+  try {
+    await page.addInitScript(() => { for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { configurable: true, value: { allowsFeature: () => false } }); });
+    await page.reload();
+    await page.waitForSelector('html[data-ready]');
+    let clips = 0;
+    for (const { id, type } of lesson.blocks) {
+      await page.locator(`#chips [data-step="${id}"]`).click();
+      assert.doesNotMatch(await said(page), NEEDS_CLAUDE, id);
+      if (type !== 'footage') continue;
+      clips++;
+      assert.match(await now(page).locator('.try-note').first().innerText(), /^The camera can’t be used here\. Film your try on your phone, then press Load my clip\.$/);
+    }
+    assert.ok(clips, 'the lesson has a clip');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a lesson says how long it takes without the part it does not ask for', { timeout: 25000 }, async () => {
+  const { lesson } = results.quicksort.result.structuredContent, sources = results.quicksort.result.structuredContent.brief?.references;
+  const { ctx, page } = await onShow('quicksort');
+  try {
+    const opens = await page.locator('#cell-goal .plan-h').innerText();
+    assert.ok(opens.includes(`about ${minutesSaid(secondsOf(lesson, sources, { explained: false }).all)} min`), opens);
   } finally {
     await ctx.close();
   }
@@ -501,14 +554,15 @@ test('on show, a lesson that can’t be shown says so and offers nothing', { tim
   }
 });
 
-test('in a frame as tall as the lesson nothing sticks, and the style is still the student’s', { timeout: 25000 }, async () => {
+test('in a frame as tall as the lesson nothing sticks by itself, and the style is still the student’s', { timeout: 25000 }, async () => {
   const { ctx, page } = await onShow('quicksort', {}, { viewport: { width: 820, height: 500 } }, 'data-frame="tall"');
   try {
     await page.evaluate(() => localStorage.setItem('learn-settings', JSON.stringify({ style: 'paper' })));
     await page.reload();
     await page.waitForSelector('html[data-ready]');
     assert.deepEqual(await page.evaluate(() => { const { display, style } = document.documentElement.dataset; return [display, style]; }), ['inline', 'paper']);
-    assert.equal(await now(page).locator('.acts').evaluate((acts) => getComputedStyle(acts).position), 'static');
+    assert.equal(await now(page).locator('.acts').evaluate((acts) => getComputedStyle(acts).position), 'relative');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((one) => getComputedStyle(one).position === 'sticky').map((one) => one.className)), []);
     await page.locator('#settings-btn').click();
     await page.getByRole('radio', { name: 'Bold' }).check();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.style), 'bold');

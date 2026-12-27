@@ -184,8 +184,7 @@ export function plainError(error) {
 // (marks): 'noted' has a note, 'differs' behaves differently from the Python, 'err' is where the error was.
 const SAID = { noted: ', has a note', differs: ', differs from Python', err: ', the error is here' };
 function codeLines({ btn, touch, mayAsk }, what, open, close) {
-  const node = el('div', { className: 'code-gutter', ariaLabel: 'Lines: pick one to read about it' });
-  node.setAttribute('role', 'group');
+  const node = el('div', { className: 'code-gutter' });
   const notes = el('div', { className: 'line-notes', ariaLabel: 'Line notes' });
   notes.setAttribute('role', 'group');
   let at = null; // the line the open card is about
@@ -207,14 +206,19 @@ function codeLines({ btn, touch, mayAsk }, what, open, close) {
       return (touch() || !mayAsk) && !told.includes(k) ? el('span', { ariaHidden: 'true', ...props }, String(k)) : button(el('button', { type: 'button', ...props }, String(k)), k, marks.get(k));
     };
     node.replaceChildren(...Array.from({ length: count }, number));
+    // A group to pick from, as long as there is a line to pick.
+    for (const [name, value] of [['role', 'group'], ['aria-label', 'Lines: pick one to read about it']]) node.querySelector('button') ? node.setAttribute(name, value) : node.removeAttribute(name);
     notes.hidden = !touch() || !told.length;
     notes.replaceChildren(el('span', { ariaHidden: 'true' }, 'Line notes'), ...told.map((k) => button(btn(String(k), 'compact'), k, marks.get(k))));
     on(at);
   }
-  // The keyboard on line k's button, or on the last there is if the code no longer has line k.
+  // The keyboard on line k's button, or on the last there is if the code no longer has line k. False where there is none: on
+  // show, once the lines with a note were changed.
   function focus(k) {
     const buttons = [...(touch() ? notes : node).querySelectorAll('button')];
-    (buttons.find((b) => b.textContent === String(k)) ?? buttons.at(-1))?.focus();
+    const to = buttons.find((b) => b.textContent === String(k)) ?? buttons.at(-1);
+    to?.focus();
+    return Boolean(to);
   }
   draw();
   return { node, notes, draw, on, focus };
@@ -389,7 +393,7 @@ export function codeBlock(b, ctx) {
     const close = tool('Close', 'x');
     close.addEventListener('click', () => {
       closeCard();
-      of.focus(k); // back to the line's button, which opened the card
+      if (!of.focus(k)) c.refocus(); // back to the line's button, which opened the card
     });
     const said = note ? el('p', {}, rich(note)) : null;
     lineCard.replaceChildren(
@@ -575,10 +579,11 @@ export function codeBlock(b, ctx) {
     atFoot();
     const shows = down.getClientRects().length > 0; // not on another card
     if (shows) ctx.say(`${down.firstChild.textContent} ${instead.textContent}`.trim());
-    // From Try again or Run, the keyboard goes to Try again, unless the student is typing meanwhile.
-    if (pressed || (retried && ![guess, ed].includes(document.activeElement))) tryAgain.focus();
+    // From Try again or Run, the keyboard goes to Try again, unless the student is typing meanwhile, here or outside this page.
+    const goes = document.hasFocus() && (pressed || (retried && ![guess, ed].includes(document.activeElement)));
+    if (goes) tryAgain.focus({ preventScroll: true });
     // A run or a check that waited for Python ends with this: what to do instead, in view with the button for it.
-    if (shows && busy) ctx.inView(() => ctx.showInTurn(down, c.acts));
+    if (shows && (busy || goes)) ctx.inView(() => ctx.showInTurn(down, c.acts));
   }
   if (ctx.ready) watch(ctx.ready);
 
@@ -765,12 +770,19 @@ export function codeBlock(b, ctx) {
     c.refocus();
   }
 
-  // modify or make: run theirs and the solution, and compare what they print.
+  // modify or make: run theirs and the solution, and compare what they print. The code as they got it is no try yet: it runs,
+  // as the exercise may ask them to do first, and a note says that it is still to change.
+  const asGiven = (says) => {
+    for (const note of c.band.querySelectorAll(':scope > .note')) note.remove();
+    c.band.hidden = !c.band.childElementCount;
+    if (says) c.tell('note', 'Nothing changed yet', says);
+  };
   async function check() {
     const code = ed.value;
     const mine = await exec(code);
     if (!mine) return;
     show(mine, code);
+    asGiven();
     const target = await exec(b.solution, { keep: true });
     if (!target) return;
     if (target.error) {
@@ -779,6 +791,10 @@ export function codeBlock(b, ctx) {
       return finish();
     }
     const right = !mine.error && sameOutput(mine.out, target.out);
+    if (!right && code === start) {
+      asGiven('It ran as you got it. Change the code, then check it again.');
+      return ctx.tell({ block: b.id, type: 'code', task: b.task, ran: code, printed: mine.out, error: mine.error ?? null });
+    }
     once(right, { said: mine.out.trim(), truth: target.out.trim(), stopped: mine.timedOut ? 'time' : mine.error ? 'error' : null });
     if (right) {
       solved = true;

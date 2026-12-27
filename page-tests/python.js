@@ -245,6 +245,16 @@ test('a wrong prediction is "not yet", with your guess and what Python printed s
 test("a change-it exercise is marked against its solution's output, with a hint, then the solution, as misses add up", { timeout: 60000 }, async () => {
   await reach('squares');
   assert.equal(await label(), 'Check');
+  // As they got it, it is no try yet.
+  const given = await now().locator('.code-edit').inputValue();
+  await primary().click();
+  await settled();
+  const note = band().locator('.note');
+  await note.waitFor();
+  assert.match(await band().textContent(), /^\s*Nothing changed yet\s*It ran as you got it\. Change the code, then check it again\.$/);
+  assert.equal(await now().locator('.code-edit').inputValue(), given);
+  assert.notEqual(await out().textContent(), '', 'what it printed is there to read');
+  assert.equal(await now().getByRole('button', { name: 'Need a hint?' }).count(), 0, 'nothing was missed');
   await now().locator('.code-edit').fill('for n in range(1, 5):\n    print(n * n)');
   await primary().click();
   await settled();

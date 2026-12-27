@@ -523,6 +523,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
  * and the rule over it, from edge to edge of the card, is the edge of what scrolls. */
 :root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
+/* In a frame as tall as the lesson (the website's home page) nothing sticks: there lesson.js moves the foot up (holdFoot). */
+:root[data-frame="tall"] :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: relative; z-index: 3; }
 .acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); border-top: var(--ds-line) solid var(--ds-hair); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
 /* Where the text ends just over the rule it looks like all of it: a shade falls on it while more is under the foot (.more, from lesson.js). */

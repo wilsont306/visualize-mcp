@@ -187,7 +187,8 @@ One thing lies over the card: the names of the steps, while they are out. They h
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
 dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
 Inline nothing sticks: the chat scrolls, not the page. So it is on the website's home page, whose frame is always as tall
-as the lesson (`data-frame="tall"`); only the style is the student's there. Where the host gives the page its height (the side panel and full
+as the lesson (`data-frame="tall"`); only the style is the student's there. The foot is held at the window's end there all
+the same, moved up by the page, with the ground, hairline and shade it has below; it stops 320px under its card's top. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
 window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
@@ -566,7 +567,8 @@ Five kinds. One state set for all of them.
 - **On show** (the website's lessons, `data-ask="off"` on the page's `<html>`) nobody is there to ask. No Ask, no button
   that opens Claude, no line that speaks of it, and no "About this view" in Settings. What is left stands by itself: the
   recap asks for no explanation and has its key points open, and with nothing left to do it has no foot; a line of code
-  without a note is no button; a program that Python did not come for is read, and Continue goes on.
+  without a note is no button; a program that Python did not come for is read, Continue goes on, and it stays out of the
+  review while Python is missing; the time at the opening leaves the explanation out.
 - That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
   with "Copy", for as long as it is the last message sent.
 - The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave
