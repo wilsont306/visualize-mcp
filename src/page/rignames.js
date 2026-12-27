@@ -10,6 +10,7 @@ const FAR = 96; // the longest a line may be, over the size of its part
 const OVER = 6; // how much a tag loses for each point of the grid where it is over another part, in pixels of line
 const LIES = 90; // and once, for not being on the paper
 const SPOKEN = 20; // where that part has a name in the picture too
+const READ = 300; // and once for each letter it hides that one could read
 const ACROSS = 40; // and for each over its own, where there is no other way
 const PAST = STEP; // and for each point where its line goes over another part
 const CROSS = 400; // and for each line it goes across
@@ -214,7 +215,8 @@ const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p
 // part it is at, its box (null where there is no room for it), and the line from its part to it.
 // touches(part, point): how well one sees the part itself there, where that can be asked: 0 not at all, 1 through something, 2 with
 // nothing before it. A line never ends on nothing.
-export function place(names, seen, taken = [], was = [], touches = () => CLEAR) {
+// letters: what is printed on the parts, and faces who looks ({ part, x, y, w, h }).
+export function place(names, seen, taken = [], was = [], touches = () => CLEAR, letters = []) {
   const { cols, rows, dx, dy, w, h, front, all, middles } = seen;
   const shown = seen.shown.map((n, i) => (middles[i] ? Math.max(1, n) : n));
   const cells = (box, pad = 0) => [Math.floor((box.x - pad) / dx), Math.ceil((box.x + box.w + pad) / dx), Math.floor((box.y - pad) / dy), Math.ceil((box.y + box.h + pad) / dy)];
@@ -230,8 +232,10 @@ export function place(names, seen, taken = [], was = [], touches = () => CLEAR) 
         else if (part >= 0) others += spoken.has(part) ? SPOKEN : OVER;
       }
     }
-    return [own, others];
+    return [own, others + READ * read.filter((letter) => box.x < letter.x + letter.w && letter.x < box.x + box.w && box.y < letter.y + letter.h && letter.y < box.y + box.h).length];
   };
+  // The letters with nothing before them.
+  const read = letters.filter(({ part, x, y, w: wide, h: high }) => front[Math.floor((y + high / 2) / dy) * cols + Math.floor((x + wide / 2) / dx)] === part);
   const inside = (box) => box.x >= GAP && box.y >= GAP && box.x + box.w <= w - GAP && box.y + box.h <= h - GAP;
   const boxes = [...taken];
   const lines = [];
@@ -298,13 +302,14 @@ export function place(names, seen, taken = [], was = [], touches = () => CLEAR) 
     };
     return { stand, kept: was[i]?.line && was[i].on === on ? was[i] : null, held: null };
   });
-  // The point most of the way out to the edge of its part, along its line.
+  // The points of its part along its line, from most of the way out to its edge on in: the edge is only known so well as the grid is
+  // fine, which on a small part can be a point beside it.
   const nearEdge = ([from, to], on) => {
     const long = Math.hypot(to.x - from.x, to.y - from.y);
     const at = (far) => ({ x: from.x + ((to.x - from.x) * far) / long, y: from.y + ((to.y - from.y) * far) / long });
     let far = 0;
     for (let p = at(far); far < long && front[Math.min(rows - 1, Math.floor(p.y / dy)) * cols + Math.min(cols - 1, Math.floor(p.x / dx))] === on; far += 2) p = at(far + 2);
-    return at(Math.max(0, 0.86 * far - 2));
+    return [0.86, 0.7, 0.54, 0.38].map((out) => at(Math.max(0, out * far - 2)));
   };
   const hold = (at) => {
     boxes.push(at.box);
@@ -351,8 +356,8 @@ export function place(names, seen, taken = [], was = [], touches = () => CLEAR) 
     search(false);
     if (!best && (names[i].must || names[i].wish)) search(true);
     if (!best) return;
-    const edge = names[i].aside && nearEdge(best.line, out[i].on);
-    if (edge && touches(out[i].on, edge)) best.line = [edge, best.line[1]];
+    const edge = names[i].aside && nearEdge(best.line, out[i].on).find((at) => touches(out[i].on, at));
+    if (edge) best.line = [edge, best.line[1]];
     Object.assign(out[i], { box: best.box, line: best.line, way: best.way, far: best.far, over: best.over });
     hold(best);
   }

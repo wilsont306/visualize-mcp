@@ -8,6 +8,7 @@ const rad = (d) => (d * PI) / 180;
 
 // ---------- print ----------
 
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 // The same letters printed on several places of a part, as one mesh. high and wide: the room there is for them. Each spot
 // tells where on the part a point of the print lies: (u, v) → [x, y, z], from the middle of the print, u to its right, v up.
 export function printed(kit, text, { high, wide = Infinity, color, spots, fine = 1 }) {
@@ -38,6 +39,7 @@ export function printed(kit, text, { high, wide = Infinity, color, spots, fine =
   geo.computeVertexNormals();
   mesh.geometry = geo;
   mesh.scale.set(1, 1, 1);
+  mesh.userData.corners = spots.map((spot) => CORNERS.map(([x, y]) => spot((x * w * k) / 2, (y * h * k) / 2))); // of each, the lower left first
   return mesh;
 }
 

@@ -177,6 +177,28 @@ test('the line of a part with letters on it starts near its edge, off what there
   assert.ok(off({ aside: true }) > 40);
 });
 
+test('on a ball so small that the grid is coarser than it, the line still starts on the ball and off its letters', () => {
+  const ball = [{ id: 'ball', shape: 'sphere', size: [0.8, 0.8, 0.8] }];
+  const { seen, middle } = sight(ball, { yaw: 0, pitch: 0, size: [322, 276], dist: 13 });
+  const round = (322 / 2 / (Math.tan(rad(35 / 2)) * (322 / 276))) * (0.4 / 13); // how many pixels it is from its middle to its edge
+  const far = ({ x, y }) => Math.hypot(x - middle('ball').x, y - middle('ball').y);
+  const { line: [from] } = place([{ parts: [0], w: 60, h: 18, must: true, aside: true }], seen, [], [], (_, at) => (far(at) < round ? 2 : 0))[0];
+  assert.ok(far(from) > 0.3 * round && far(from) < round, `${far(from)} of ${round} pixels from its middle`);
+});
+
+test('a name lies on what one could read only where there is no other room, and not for letters behind something', () => {
+  const wall = [{ id: 'wall', shape: 'box', size: [30, 5, 0.1] }, { ...PAIR[3], parent: 'wall', offset: [0, 0, 0.3] }];
+  const { seen } = sight(wall, { yaw: 0, pitch: 0 });
+  const [name] = sized(kinds(wall, (p) => words(p.id))).slice(1);
+  const at = (letters, taken = []) => place([{ ...name, must: true }], seen, taken, [], undefined, letters)[0].box;
+  const first = at([]);
+  const letter = { part: 0, x: first.x + 4, y: first.y + 2, w: 12, h: 14 };
+  const beside = at([letter]);
+  assert.ok(over(first, letter) && beside && !over(beside, letter), JSON.stringify([first, beside]));
+  assert.deepEqual(at([{ ...letter, part: 1 }]), first, 'letters of a part that is not in front there are not read');
+  assert.ok(at([{ part: 0, x: 0, y: 0, w: W, h: H }]), 'it is there all the same where all of it is letters');
+});
+
 test('several boxes that stand in for one part are one part: it shows, is counted and is named as one', () => {
   // A ring of four boxes, with a ball in front of it.
   const side = (at, size) => ({ id: `side-${at}`, shape: 'box', size, offset: at });

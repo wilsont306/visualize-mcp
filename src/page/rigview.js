@@ -75,7 +75,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const frames = filled(b);
   const nameOf = (p) => capital(plain(Object.hasOwn(names, p.id) ? names[p.id] : words(p.id)));
   const parts = kinds(b.parts, nameOf, said).filter((l) => b.parts[l.parts[0]].shape !== 'none'); // that one only holds others
-  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model, ${plain(b.title ?? b.id)}. ${parts.length > 1 ? 'Its parts are' : 'Its one part is'} ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
+  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img' }); // its label is below, with what the captions speak of
   const renderer = rendererFor(canvas);
   // The words that stand in the picture of each pose, for who hears the page or has no picture: the names it gives, and what its
   // arrows say.
@@ -248,6 +248,16 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     const found = one.map((l) => ({ l, at: spokenAt(l.name, plain(f.caption)) })).filter((x) => x.at >= 0).sort((x, y) => x.at - y.at).map((x) => x.l);
     return found.length ? found : one.length <= NAMES ? one : []; // a model of a few parts has them named whatever is said
   });
+  // For who hears the page: the parts that the captions speak of or a pose names, called as in those, and no other. The rest only
+  // holds the model up, or fills it. A name that a pose gives can say more than what the part is ("Methyl, CH₃"): so far as its
+  // comma. Of a model that nothing is said of, all of them.
+  const spokenOf = b.parts.flatMap((p, i) => {
+    const line = spoken.flat().find((l) => l.parts.includes(i));
+    const given = frames.flatMap((f) => (Object.hasOwn(f.names, p.id) ? [f.names[p.id]] : []));
+    return line ? [line.name] : !given.length ? [] : given.includes('') ? [kindOf(i).name] : [capital(plain(given[0])).split(',')[0]];
+  });
+  const shows = [...new Set(spokenOf.length ? spokenOf : parts.map((l) => l.name))];
+  canvas.ariaLabel = `3D model, ${plain(b.title ?? b.id)}. It shows ${shows.join(', ')}. Drag or use the arrow keys to turn it.`;
   function wanted() {
     const arrows = model.saying(); // a part whose arrow says something needs no name beside that
     const own = Object.entries(shownPose.names).filter(([id]) => at.has(id)).map(([id, text], k) => ({ text: text ? capital(plain(text)) : nameOf(b.parts[at.get(id)]), parts: [at.get(id)], now: k === 0, must: k === 0, wish: true }));
@@ -309,6 +319,15 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     ray.setFromCamera(new THREE.Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2), camera);
     return model.meets(ray, part);
   };
+  // What there is to read on the parts, as boxes in the picture: the letters that face who looks.
+  const readable = () => model.letters().flatMap(({ part, corners }) => {
+    const spots = corners.map(inPicture);
+    const [from, right, , up] = spots;
+    if ((right.x - from.x) * (up.y - from.y) >= (right.y - from.y) * (up.x - from.x)) return [];
+    const [xs, ys] = [spots.map((p) => p.x), spots.map((p) => p.y)];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return [{ part, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }];
+  });
   // What hides much of a part that the pose names goes pale, so that one sees what is spoken of. (An arrow shows through by itself.)
   let before = new Set();
   let paling = 0;
@@ -334,7 +353,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     });
     makeWay(list);
     findTaken();
-    const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: model.spotsOf(of[0], text, camera.position).map(inPicture), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches) : [];
+    const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: model.spotsOf(of[0], text, camera.position).map(inPicture), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches, readable()) : [];
     spots = new Map(list.map(({ key }, k) => [key, found[k]]));
     points = new Map([...spots].flatMap(([key, spot]) => (spot?.box ? [[key, middle(spot.on)]] : [])));
     for (const [key, { node, line }] of tags) {

@@ -360,6 +360,53 @@ test('an arrowhead that flows is a dart from its side; seen from its tip it is a
   }
 });
 
+test('what flows in a wire that runs through another part is seen on the skin of that, all along it, and stays on the wire where that is bare', { timeout: 60000 }, async () => {
+  const parts = [
+    { id: 'board', shape: 'box', size: [9, 0.3, 5], tone: 'wood' },
+    { id: 'wire', parent: 'board', shape: 'cylinder', size: [0.2, 8, 0.2], tilt: [0, 0, 90], at: [0, 1.6, 0], tone: 'copper' },
+    { id: 'sleeve', parent: 'board', shape: 'box', size: [4.6, 1.1, 1.1], at: [-1.7, 1.6, 0], tone: 'yellow' },
+  ];
+  const { tab, frame, seen } = await openModel({ view: [20, 30], parts, keyframes: [{ t: 0, caption: 'It runs.', flow: { wire: 1 } }, { t: 1, caption: 'It stands.' }] });
+  // From the eye to the middle of each arrowhead: what stands before it, and how far it is from the wire.
+  const all = await frame.evaluate(() => {
+    const [scene, camera] = [window.scenes.find((s) => s.getObjectByName('sleeve')), window.cameras.at(-1)];
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const wire = scene.getObjectByName('wire').getWorldPosition(new THREE.Vector3());
+    const ray = new THREE.Raycaster();
+    const solids = ['wire', 'sleeve'].flatMap((id) => {
+      const its = [];
+      scene.getObjectByName(id).traverseVisible((o) => o.isMesh && !o.userData.line && !o.userData.flow && its.push(o));
+      return its;
+    });
+    const found = [];
+    scene.traverseVisible((o) => {
+      if (!o.userData.dart) return;
+      const at = o.getWorldPosition(new THREE.Vector3());
+      ray.set(eye, at.clone().sub(eye).normalize());
+      found.push({ x: at.x - wire.x, off: Math.hypot(at.y - wire.y, at.z - wire.z), hidden: ray.intersectObjects(solids, false).some((hit) => hit.distance < at.distanceTo(eye)) });
+    });
+    return found;
+  });
+  const [inside, bare] = [all.filter(({ x }) => x < 0.4), all.filter(({ x }) => x > 1.2)];
+  assert.ok(inside.length && bare.length, JSON.stringify(all));
+  assert.ok(all.every(({ hidden }) => !hidden), JSON.stringify(all));
+  assert.ok(inside.every(({ off }) => off > 0.5) && bare.every(({ off }) => off < 0.5), JSON.stringify(all));
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('who hears the page is told of the parts that the poses name or the captions speak of, as they are called there, and not of what only holds them', { timeout: 60000 }, async () => {
+  const label = async (over) => {
+    const { tab, frame } = await openModel(over);
+    const is = await now(frame).locator('.rig-canvas').getAttribute('aria-label');
+    await tab.close();
+    return is;
+  };
+  assert.equal(await label(), '3D model, The machine. It shows Cart, Loop, Ball a, The prize, Screen. Drag or use the arrow keys to turn it.');
+  const parts = [{ id: 'foot', shape: 'box', size: [3, 0.4, 3], tone: 'wood' }, { id: 'post', parent: 'foot', shape: 'cylinder', size: [0.4, 2, 0.4], at: [0, 1.2, 0], tone: 'metal' }];
+  assert.match(await label({ parts, keyframes: [{ t: 0, caption: 'It stands.' }, { t: 1, caption: 'It stands on.' }] }), /It shows Foot, Post\. /, 'of a model that nothing is said of, all of them');
+});
+
 test('a spring between two parts ends where it comes to them, not inside', { timeout: 60000 }, async () => {
   const parts = [{ id: 'board', shape: 'box', size: [6, 0.4, 4], tone: 'wood' }, { id: 'block', parent: 'board', shape: 'box', size: [2, 1.2, 2], at: [0, 3, 0], tone: 'red' }, { id: 'coil', shape: 'spring', between: ['board', 'block'], thick: 0.8, tone: 'copper' }];
   const { tab, frame } = await openModel({ parts, keyframes: [{ t: 0, caption: 'Up.' }, { t: 1, caption: 'Down.', slide: { block: [0, -0.8, 0] } }] });

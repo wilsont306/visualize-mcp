@@ -289,6 +289,14 @@ export async function modelOf(b, studio) {
     solids.set(body, meshes);
     return meshes;
   };
+  const prints = new Map();
+  const printsIn = (body) => {
+    if (!prints.has(body)) {
+      prints.set(body, []);
+      body.traverse((o) => o.userData.print && prints.get(body).push(o));
+    }
+    return prints.get(body);
+  };
   // ---- Arrows: from the skin of a part out, the way the lesson says, in the root's own space
   let arrows = [];
   let flows = [];
@@ -496,7 +504,7 @@ export async function modelOf(b, studio) {
 
   // ---- What flows: small arrowheads on the path of a part, as far from one another as they are along all of it
   // They are twice as wide as the wire they run along, and never large.
-  const GAP = 0.6 * reach;
+  const GAP = 0.45 * reach;
   const headOf = (thick) => {
     const wide = Math.max(0.016 * reach, Math.min(0.03 * reach, thick));
     return { wide, long: 4 * wide };
@@ -532,6 +540,27 @@ export async function modelOf(b, studio) {
       return node;
     });
   };
+  // What a part runs in, for a good piece of its way, and moves with: a sleeve on a wire, or a coloured side on a coil.
+  const carrier = ({ p, up }) => (up && !moves(p) ? carrier(up) : p.id);
+  const holds = ({ shape, size, node }, spot) => {
+    const [x, y, z] = node.worldToLocal(point.copy(spot)).toArray().map((v, k) => (2 * v) / size[k]);
+    return shape === 'sphere' ? Math.hypot(x, y, z) < 1 : shape === 'cylinder' ? Math.hypot(x, z) < 1 && Math.abs(y) < 1 : Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 1;
+  };
+  function sleevesOf(part, path) {
+    const spots = Array.from({ length: 40 }, (_, k) => part.body.localToWorld(path.getPointAt((k + 0.5) / 40)));
+    return parts.filter((other, i) => other !== part && !other.link && !glass(other.p) && carrier(other) === carrier(part)
+      && spots.filter((spot) => sights.some((sight) => sight.part === i && holds(sight, spot))).length >= 4);
+  }
+  // How far it is from a point inside a sleeve to the skin of that, towards the eye: 0 where the point is not in it.
+  function toSkin(sleeve, spot, way) {
+    const far = 3 * reach;
+    const skin = (side) => {
+      ray.set(point.copy(spot).addScaledVector(way, side * far), way.clone().multiplyScalar(-side));
+      return far - (ray.intersectObjects(solidsIn(sleeve.body), false)[0]?.distance ?? Infinity);
+    };
+    const out = skin(1);
+    return out > 0 && skin(-1) > 0 ? out : 0;
+  }
   flows = parts.flatMap((part) => {
     const { p } = part;
     const ways = new Map(frames.flatMap((f, k) => (f.flow[p.id] ? [[k, f.flow[p.id]]] : [])));
@@ -544,7 +573,7 @@ export async function modelOf(b, studio) {
     // How far the part's own skin can be from the path: so far towards the eye the arrowhead is, whole and on the same spot of the
     // picture.
     const off = (p.shape === 'ring' ? Math.max(path.thick, ((1 - (p.hole ?? 0.6)) / 2) * Math.max(p.size[0], p.size[1])) : path.thick) / 2;
-    return [{ of: [part], turn: () => ways.get(now.index), cones, cone, off, round, long: () => long, at: (u) => [path.getPointAt(u), path.getTangentAt(u)] }];
+    return [{ of: [part], turn: () => ways.get(now.index), cones, cone, off, sleeves: sleevesOf(part, path), round, long: () => long, at: (u) => [path.getPointAt(u), path.getTangentAt(u)] }];
   });
   // Rods and strings that go on from one another, as the links of a chain do, are one way: its arrowheads are as far apart as they
   // are along one long wire, however short the rods.
@@ -575,11 +604,11 @@ export async function modelOf(b, studio) {
     }
   }
   // Puts them where they are after so much time, for one who looks from there at a picture so many pixels tall. time: in seconds.
-  const eye = vector();
+  const [eye, seat, sight] = [vector(), vector(), vector()];
   function glide(time, camera, tall) {
     const pixel = (2 * Math.tan(rad(camera.fov) / 2)) / tall; // how large a pixel is, at one from the eye
     const least = LEAST * (tall < 300 ? 0.82 : 1) * pixel;
-    for (const { turn: way, cones, cone, off, long, round, at: whereAt } of flows) {
+    for (const { turn: way, cones, cone, off, sleeves = [], long, round, at: whereAt } of flows) {
       const turn = way();
       if (!turn) continue;
       const n = cones.length;
@@ -598,11 +627,13 @@ export async function modelOf(b, studio) {
         const facing = along.dot(eye.normalize());
         const { dart, tip, tail } = mesh.userData;
         [dart.visible, tip.visible, tail.visible] = [Math.abs(facing) < END_ON, facing >= END_ON, facing <= -END_ON];
-        let near = off + 1.2 * size * cone.wide;
+        // Inside a sleeve nobody would see it: it is on the skin of that.
+        const over = sleeves.length ? Math.max(...sleeves.map((sleeve) => (sleeve.there > 0.5 ? toSkin(sleeve, space.localToWorld(seat.copy(spot)), sight.copy(eye).transformDirection(space.matrixWorld)) : 0))) : 0;
+        let near = Math.max(off, over) + 1.2 * size * cone.wide;
         if (!dart.visible) {
           // The wire comes on towards the eye there, or goes off behind the coin's edge: the coin is before all of that.
           mesh.quaternion.setFromUnitVectors(AXIS.y, eye);
-          near = (off + 1.6 * size * cone.wide) / Math.max(0.2, Math.sqrt(1 - facing * facing));
+          near = Math.max((off + 1.6 * size * cone.wide) / Math.max(0.2, Math.sqrt(1 - facing * facing)), over + 1.6 * size * cone.wide);
         }
         mesh.position.addScaledVector(eye, near);
       });
@@ -697,6 +728,8 @@ export async function modelOf(b, studio) {
       .filter(({ part, index }) => (part < parts.length ? parts[part].there > 0.5 : index === now.index))
       .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, through: part >= parts.length, clear: part < parts.length && (glass(parts[part].p) || aside.has(part) || (lit.size > 0 && !lit.has(parts[part].p.id))) })),
     there: (i) => parts[i].there > 0.5,
+    // What is printed on the parts that are there: { part, corners: where its four corners are in the world, the lower left first }.
+    letters: () => parts.flatMap(({ body, there }, part) => (there > 0.5 ? printsIn(body) : []).flatMap((mesh) => mesh.userData.corners.map((corners) => ({ part, corners: corners.map((at) => mesh.localToWorld(vector(at))) })))),
     lettered: (i) => i < parts.length && Boolean(parts[i].p.print || parts[i].p.shape === 'atom'),
     // What stands before the parts a pose is about, and is seen through (a set of their numbers). They go pale a little at a time, by
     // so much each time this is asked; says whether they are there yet.
