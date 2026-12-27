@@ -665,7 +665,7 @@ test('an answer that ends in dots or “a.m.” keeps them in the list of why ea
     await now(frame).getByRole('button', { name: 'Try again' }).click();
     await pick('None is left.');
     await now(frame).getByText('Notes on the wrong answers').click();
-    assert.deepEqual(await now(frame).locator('.band details li').allTextContents(), ['It goes 2, 4, 6... It stops.', 'At 10 a.m. No clock here.', 'None is left. One is.']);
+    assert.deepEqual(await now(frame).locator('.band details li').allInnerTexts(), ['It goes 2, 4, 6...\nIt stops.', 'At 10 a.m.\nNo clock here.', 'None is left.\nOne is.']);
     // It comes back in the review, with what was said.
     await press(frame);
     await until(() => now(frame).textContent(), (t) => t.includes('You said “None is left.” Try it again.'), 'the review');

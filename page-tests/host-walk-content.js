@@ -282,7 +282,7 @@ test('the balisong steps card ends with Try it: the whole move 10 times, what co
     await press(frame);
     const box = now(frame).locator('.try-it');
     assert.ok(await box.isVisible());
-    assert.deepEqual(await box.locator('p').allTextContents(), ['Do it 10 times, start to finish.', `This is a try that worked. ${how.tries.what}`, 'Your target is 8 of 10.']);
+    assert.deepEqual(await box.locator('p').allTextContents(), ['Do it 10 times, start to finish.', `It worked if ${how.tries.what}`, 'Your target is 8 of 10.']);
     await box.getByLabel('How many worked?').fill('8');
     await press(frame);
     assert.match(await now(frame).locator('.band').textContent(), /^8 of 10 worked/);

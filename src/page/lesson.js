@@ -344,6 +344,8 @@ export function start() {
 
   // Lines as sentences, to say aloud: no two run together. One that ends in code with lines of its own needs no full stop.
   const ended = (line) => (/(?:[.,:;!?…][)\]"”’»]*|\n```)$/.test(line) ? line : `${line}.`);
+  // A sentence that goes on from words before it: its first word is small then, but a name keeps its capital.
+  const within = (line) => line.replace(/^(?:The|An?|Your?|Both|Each|Every|All|No|It|Its|They|One|Two|On|In|At)\b/, (word) => word.toLowerCase());
   const spoken = (lines) => sentences(...lines.map(ended));
   // Whether the student has this step before them: what comes late on another (a run that waited for Python) is not said.
   const onShow = (step) => !panel && (paced ? steps[at] === step : steps.includes(step));
@@ -1050,7 +1052,7 @@ export function start() {
         'section',
         { className: 'try-it', hidden: true, ariaLabel: 'Try it' },
         el('h3', {}, 'Try it'),
-        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'This is a try that worked. ', own(ended(what))) : null, el('p', {}, `Your target is ${target} of ${times}.`)),
+        el('div', { id: `${id}-how` }, el('p', {}, `Do it ${times} times, start to finish${what ? '.' : ', and count the ones that worked.'}`), what ? el('p', {}, 'It worked if ', own(ended(within(what)))) : null, el('p', {}, `Your target is ${target} of ${times}.`)),
         el('label', { className: 'field-label', htmlFor: id }, 'How many worked?'),
         el('div', { className: 'answer-row' }, field, el('span', { className: 'unit' }, `of ${times}`)),
       );
@@ -1474,7 +1476,7 @@ export function start() {
       },
       fold() {
         const others = q.options.map((o, k) => [o, q.why?.[k]]).filter(([, y]) => y);
-        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(o)] : [el('b', {}, rich(ended(o))), ' ']), rich(y))))) : null;
+        return others.length ? el('details', {}, el('summary', {}, 'Notes on the wrong answers'), el('ul', {}, ...others.map(([o, y]) => el('li', {}, ...(hasBlock(o) ? [rich(o)] : [el('b', {}, rich(o)), el('br')]), rich(y))))) : null;
       },
       onChange: null,
     };
