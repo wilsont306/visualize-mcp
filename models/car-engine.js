@@ -172,19 +172,20 @@ export function make() {
 
   // ---- the drops of petrol: in through the port with the air, then packed closer and closer
   const petrol = paint('#e08a2e', { rough: 0.3, coat: 0.5 }), smoke = paint('#8f78b8', { rough: 0.8, coat: 0 }), line3 = (P) => { const c = new THREE.CatmullRomCurve3(P.map((p) => V(...p)), false, 'centripetal'); c.arcLengthDivisions = 120; return c; };
-  const inn = PATH.intake.filter((_, i) => i > 4 && i % 3 === 0).reverse(), drops = Array.from({ length: 26 }, (_, i) => {
-    const row = i % 5, x = -1.6 + 3.2 * ((i * 0.7549 + 0.1) % 1), u = 0.1 + 0.78 * ((i * 0.5698 + 0.07) % 1), end = [x, crownAt(1) + u * (top(x) - crownAt(1)), 0.06], side = (row - 2) * 0.17;
-    const p = line3([[MOUTH + 0.4, PORT + side, 0.1], ...inn.map(([a, b, dx, dy]) => [a - dy * side, b + dx * side, 0.08]), [1.62, 8.42, 0.12], [1.66, 7.95, 0.12], [x * 0.5 + 0.7, 7.1, 0.1], end]);
-    const o = solid(new THREE.IcosahedronGeometry(0.115 + 0.02 * (i % 3), 2), petrol, { crease: 3, line: FINE }); stay(`drop${i % 8 + 1}`, o); return { o, p, x, u, start: i / 26 };
+  const inn = PATH.intake.filter((_, i) => i > 4 && i % 3 === 0).reverse(), drops = Array.from({ length: 22 }, (_, i) => {
+    const row = i % 5, x = -1.62 + 3.24 * (i + 0.5) / 22, u = 0.08 + 0.82 * ((i * 0.382 + 0.1) % 1), end = [x, crownAt(1) + u * (top(x) - crownAt(1)), 0.06], side = (row - 2) * 0.17;
+    const p = line3([[MOUTH + 0.4, PORT + side, 0.1], ...inn.map(([a, b, dx, dy]) => [a - dy * side, b + dx * side, 0.08]), ...(row > 2 ? [[0.62, 8.86, 0.12], [0.34, 8.62, 0.12], [0.05 + 0.1 * (row - 3), 8.2, 0.12], [x * 0.6 - 0.1, 7.3, 0.1]] : [[1.42 + 0.07 * row, 8.4, 0.12], [1.56 + 0.07 * row, 7.95, 0.12], [x * 0.5 + 0.7, 7.1, 0.1]]), end]);
+    const o = solid(new THREE.IcosahedronGeometry(0.115 + 0.02 * (i % 3), 2), petrol, { crease: 3, line: FINE }); stay(`drop${i % 8 + 1}`, o); return { o, p, x, u, start: (i * 0.618 + 0.05) % 1 };
   });
   const dropAt = (d, t) => { if (t < 1) { const g0 = 0.95 * d.start, g = min(1, g0 + (1 - g0) * t / (0.9 - 0.42 * d.start)); const q = d.p.getPointAt(min(1, g)); q.y = max(q.y, crownAt(t) + 0.12); return q; } const y = crownAt(t); return V(d.x, y + 0.08 + (d.u - 0.02) * (top(d.x) - y - 0.1), 0.06); };
   // ---- and the burnt gas: small clouds, drawn to the open valve and out
   const out = PATH.exhaust.filter((_, i) => i > 4 && i % 3 === 0), puffs = Array.from({ length: 24 }, (_, i) => {
     const x = -1.55 + 3.1 * ((i * 0.7549 + 0.3) % 1), u = 0.08 + 0.8 * ((i * 0.5698 + 0.2) % 1), row = (i % 5 - 2) * 0.13, near = hypot(x + 1.6, (u - 1) * 3), parts = [0, 1, 2].map((k) => { const g = new THREE.IcosahedronGeometry(0.12 + 0.02 * k, 2); g.translate(0.11 * (k - 1), 0.05 * (k % 2), 0.02 * k); return g; });
-    const g = new THREE.Group(); for (const q of parts) { const o = solid(q, smoke, { crease: 3, line: FINE }); g.add(o); } g.rotation.z = i; stay(`smoke${i % 8 + 1}`, g); return { g, x, u, row, near };
+    const g = new THREE.Group(); for (const q of parts) { const o = solid(q, smoke, { crease: 3, line: FINE }); g.add(o); } g.rotation.z = i; return { g, x, u, row, near };
   }).sort((a, b) => a.near - b.near);
+  puffs.forEach(({ g }, k) => stay(`smoke${k % 8 + 1}`, g));
   const puffAt = (d, k, t) => { // each waits its turn, then goes by the edge of the valve, through the port and away
-    const y = crownAt(t), home = V(d.x, y + 0.12 + d.u * (top(d.x) - y - 0.2), 0.1), go = 4.45 + k * 0.066, s = (t - go) / 0.62; if (s <= 0) return home;
+    const y = crownAt(t), home = V(d.x, y + 0.12 + d.u * (top(d.x) - y - 0.2), 0.1), go = 4.45 + k * 0.074, s = (t - go) / 0.62; if (s <= 0) return home;
     const y0 = crownAt(go), from = V(d.x, y0 + 0.12 + d.u * (top(d.x) - y0 - 0.2), 0.1); d.p ??= line3([from.toArray(), [-1.68, 7.85, 0.14], [-1.6, 8.4, 0.12], ...out.map(([a, b, dx, dy]) => [-(a - dy * d.row), b + dx * d.row, 0.1]), [-MOUTH - 0.6, PORT + d.row, 0.1], [-MOUTH - 2.6, PORT + 0.35 + 2 * d.row, 0.1]]); const q = d.p.getPointAt(min(1, s)); if (s < 0.3) q.y = max(q.y, y + 0.14); return q; };
 
   // ---- arrows: the way in, the way out, the push, and the turning
@@ -193,34 +194,36 @@ export function make() {
   const push = [-1.15, 0, 1.15].map((x, i) => ({ x, o: sign(`push${i + 1}`, arrow(V(0, 0, 0), V(0, -1.35, 0), crimson, { r: 0.15, head: 0.38, long: 0.6 })) }));
   const turn = (id, a, b) => sign(id, bent(Array.from({ length: 17 }, (_, i) => { const w = (a + (b - a) * i / 16) * PI / 180; return V(0.12 + 2.15 * sin(w), 2.15 * cos(w), 0.75); }), navy, { r: 0.16, head: 0.42, long: 0.8 })), onLeft = turn('turn1', 222, 325), onRight = turn('turn2', 35, 140);
 
-  const wrist = (t) => V(0, wristAt(t), 0.5), pinAt = (t) => V(THROW * sin(angle(t)), THROW * cos(angle(t)), 0.44), still = (t) => abs(t - round(t)) < 0.02;
+  const SPOT = [[0, -1.75], [-1.15, -1.5], [0.1, -1.2], [0, -1.75], [0, -1.6], [-1.15, -1.5], [0.1, -1.2]], spot = (t) => { const i = min(5, t | 0), f = t - i; return [0, 1].map((k) => SPOT[i][k] * (1 - f) + SPOT[i + 1][k] * f); };
+  const wrist = (t) => V(0, wristAt(t), 0.5), pinAt = (t) => V(THROW * sin(angle(t)), THROW * cos(angle(t)), 0.44);
   return {
     model, steps: 6, floor: -3.36, view: { yaw: 0.3, pitch: 0.16, dist: 37, look: V(0, 4.65, 0), reach: 8.6 }, times: [2600, 2200, 3200, 2200, 2800, 2600],
-    lit: { gas: 0.06, spent: 0.05, fire: 0.04, spark: 0.05, piston: 0.3, intake: 0.2, exhaust: 0.2, capin: 0.2, capout: 0.2, ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`smoke${i + 1}`, 0.05])) },
-    simplified: 'The front half of the engine is cut away. So are the front of the piston and the front half of the crankshaft with its weight. The cams that push the valves open are left out, and so is the oil. The drops, the clouds of burnt gas and the spark are drawn far too big. Real air and burnt gas are nearly clear. The room left at the top is higher than in a real engine, and the valves open wider. Real valves and sparks are a little early or late.',
+    lit: { gas: 0.06, spent: 0.05, fire: 0.04, spark: 0.05, piston: 0.2, intake: 0.12, exhaust: 0.12, capin: 0.12, capout: 0.12, ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`smoke${i + 1}`, 0.05])) },
+    simplified: 'The front half of the engine is cut away. So are the front of the piston and the front half of the crankshaft. The cams that push the valves open are left out, and so is the oil. The drops, the clouds of burnt gas and the spark are drawn far too big. Real air and burnt gas are nearly clear. The room left at the top is higher than in a real engine, and the valves open wider. Real valves and sparks are a little early or late.',
     small: {
-      water: { at: V(2.62, 5.0, 0), room: 0.3 }, outport: { at: V(-3.3, PORT, 0.02), room: 0.5 }, gas: { at: (t) => V(-0.7, (crownAt(t) + DECK) / 2 + 0.1, 0), room: 0.4 },
-      pin: { at: pinAt, room: 0.4 }, wrist: { at: wrist, room: 0.25 }, drop1: { at: (t) => dropAt(drops[8], t), room: 0.2 }, smoke1: { at: (t) => puffAt(puffs[16], 16, t), room: 0.2 }, spark: { at: V(0, GAP.y, 0.3), room: 0.3 },
+      water: { at: V(2.62, 5.0, 0), room: 0.3, beside: [150, 0], wide: true }, outport: { at: V(-3.3, PORT, 0.02), room: 0.5 }, gas: { at: (t) => V(-1.35, (crownAt(t) + 2 * DECK) / 3 - 0.15, 0), room: 0.4, beside: [-200, 14], wide: [[0.4, 2.3]], during: [[0, 2.5]] },
+      pin: { at: pinAt, room: 0.4 }, wrist: { at: wrist, room: 0.25 }, drop1: { at: (t) => dropAt(drops[8], t), room: 0.2 }, smoke1: { at: (t) => (t > 4.4 ? V(-0.95, (crownAt(t) + DECK) / 2 + 0.2, 0) : puffAt(puffs[16], 16, t)), room: 0.3, beside: [-200, 10], wide: [[4.5, 6]], during: [[4.5, 6]] }, spark: { at: V(0.6, GAP.y + 0.12, 0.3), room: 0.3, beside: [180, -20], wide: [[2.5, 3.1]], during: [[2.5, 3.1]] },
     },
     pose(t) {
       const a = angle(t), y = crownAt(t); crank.rotation.z = -a; rod.position.set(THROW * sin(a), THROW * cos(a), 0); rod.rotation.z = asin(THROW * sin(a) / ROD); piston.position.y = wristAt(t);
-      open.intake(lifts.intake(t)); open.exhaust(lifts.exhaust(t)); for (const c of cells) c.go(t); flame(t); star.visible = t > 2.52 && t < 3.12; star.scale.setScalar(t < 2.6 ? 0.7 : t < 2.7 ? 1.15 : 1);
+      open.intake(lifts.intake(t)); open.exhaust(lifts.exhaust(t)); for (const c of cells) c.go(t); flame(t); star.visible = t > 2.52 && t < 3.12; star.scale.setScalar(t < 2.6 ? 0.8 : t < 2.7 ? 1.5 : 1.3);
       blown.forEach((o, i) => (o.visible = t > 4.4 + 0.08 * i));
       const s = along([[LIGHT, 0.12], [3, 1]], t); for (const d of drops) { d.o.position.copy(dropAt(d, t)); const p = d.o.position; d.o.visible = t < LIGHT || (t < 3 && hypot(p.x / 2, p.y - GAP.y) > s); }
-      puffs.forEach((d, k) => { d.g.position.copy(puffAt(d, k, t)); d.g.visible = t > BURNT && t < 4.45 + k * 0.066 + 0.6; });
+      puffs.forEach((d, k) => { d.g.position.copy(puffAt(d, k, t)); d.g.visible = t > BURNT && t < 4.45 + k * 0.074 + 0.6; });
       enter.visible = t < 0.85; leave.visible = t > 4.6; for (const { x, o } of push) { o.visible = t > 3.12 && t < 4.05; o.position.set(x, y + 1.5, 0.45); }
       onLeft.visible = (t > 0.06 && t < 1.02) || (t > 3.06 && t < 5.02); onRight.visible = (t > 1.06 && t < 2.55) || t > 5.06;
     },
     names(t) {
       const m = (s, id, h, z) => { const l = h - lifts[id](t); return V(s * (SEAT[0] + S * l), SEAT[1] + C * l, z); }, a = angle(t), on = (x, y, z) => V(x * cos(a) + y * sin(a), y * cos(a) - x * sin(a), z), rodAt = (k) => V(THROW * sin(a) * (1 - k), THROW * cos(a) + (wristAt(t) - THROW * cos(a)) * k, 0.12);
+      const right = (t > 0.6 && t < 2.6) || t > 4.6, low = (t > 0.6 && t < 1.6) || (t > 4.6 && t < 5.6); // the crankshaft's name: on its weight, but off the rod and the arrow
       return [
         { id: 'liner', at: V(-2.11, 3.15, 0.01), dx: -170, dy: 0, near: 16 },
-        { id: 'intake', at: m(1, 'intake', 0.02, 0.72), spots: [m(1, 'intake', 3.78, 0.1)], dx: 190, dy: -40, near: 11 },
-        { id: 'exhaust', at: m(-1, 'exhaust', 0.02, 0.66), spots: [m(-1, 'exhaust', 3.78, 0.1)], dx: -190, dy: -40, near: 11 },
+        { id: 'intake', at: m(1, 'intake', 0.02, 0.72), spots: [m(1, 'intake', 3.78, 0.1)], dx: 200, dy: 40, near: 11 },
+        { id: 'exhaust', at: m(-1, 'exhaust', 0.02, 0.66), spots: [m(-1, 'exhaust', 3.78, 0.1)], dx: -200, dy: abs(t - 3) < 0.4 ? -34 : 34, near: 11 },
         { id: 'plug', at: V(0, 11.05, 0.33), dx: 150, dy: -60, near: 11 },
         { id: 'piston', at: V(-1.0, crownAt(t) - 0.12, 1.66), dx: -190, dy: 0, near: 14 },
-        { id: 'web', at: on(0, -1.75, -0.41), spots: [on(-1, -1.6, -0.41), on(1, -1.6, -0.41)], dx: -190, dy: 30, near: 14 },
-        { id: 'rod', at: rodAt(0.42), dx: 190, dy: 0, near: 14 },
+        { id: 'web', at: on(...spot(t), -0.41), spots: [on(-1.1, -1.5, -0.41), on(1.1, -1.5, -0.41)], dx: right ? 170 : -190, dy: low ? -14 : right ? 50 : 30, near: 14 },
+        { id: 'rod', at: rodAt(low ? 0.34 : 0.5), dx: 190, dy: low ? 24 : -14, near: 14 },
       ];
     },
   };
