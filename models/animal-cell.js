@@ -263,7 +263,7 @@ export function make() {
       new1: { at: (t) => (t < 1.6 || t > 5.6 ? pAt(0, t < 1.6 ? min(t, 1) : t) : newAt(0, max(t, 2.3))).add(V(0, 0, 0.12)), room: 0.2, beside: (t) => (t > 4.3 && t < 5.5 ? [25, -210] : [140, -170]), during: [[0, 1.05], [2.3, 5.45], [5.75, 6]] },
       cab: { at: (t) => cabAt(clamp(t, 3.5, 4.25)).add(V(0.02, -BAG, 0.0)), room: 0.4, beside: [40, 260], during: [[3.55, 4.3]] },
     },
-    simplified: 'The front of the cell and of the parts in it is cut away. The vesicles, the proteins, the DNA, all skins and the ribosomes are drawn far too big or thick. The ribosome with the name is the biggest of all. A real cell has far more of nearly everything. The closed green ones are mitochondria too. The lilac tubes at the bottom are the smooth ER, where the cell makes fats. The helper proteins and the inner threads are left out, but for a few rails at the centrosome.',
+    simplified: 'The front of the cell and of the parts in it is cut away. The vesicles, the proteins, the DNA, all skins and the ribosomes are drawn far too big or thick. The ribosome with the name is the biggest of all. A real cell has far more of nearly everything. The closed green shapes are mitochondria too. The lilac tubes at the bottom are the smooth ER, where the cell makes fats. The helper proteins and the inner threads are left out, but for a few rails at the centrosome.',
     view: { yaw: 0.27, pitch: 0.27, dist: 27, look: V(0.4, 0, -0.6), reach: 7.6 },
     names: (t) => [
       { id: 'skin', at: V(...cellAt(2.35, CUT, -TH / 2)), dx: -120, dy: -50, near: 13 },

@@ -210,7 +210,7 @@ export function make() {
   return {
     model, steps: 2, floor: BOARD - 0.36, view: { yaw: 0, pitch: PITCH, dist: 22.6, look: V(-0.4, 3.6, -0.4), reach: 7 },
     times: [5200, 13000], lit: { water: 0.06, poured: 0.06 },
-    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick, so it is on the inside that the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway down.',
+    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick. On the inside the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway down.',
     pose(t) { for (const p of poses) p(moment(t)); },
     small: { poured: { at: V(CAN + 1.2, 0.5, 0.02), room: 0.6, beside: [125, 95], during: [[0.35, 2]] } },
     names(t) {
