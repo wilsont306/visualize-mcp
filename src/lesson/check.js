@@ -9,7 +9,7 @@ import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, namesLine, onOneLine } from './lines.js';
-import { checkRig, mendRig } from './rig.js';
+import { checkRig, mendRig, tidyRig } from './rig.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -462,7 +462,8 @@ export function cleanLesson(lesson, found = []) {
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, inLines, found });
+  const clean = cleanAll(lesson, '', { lines, inLines, found });
+  return Array.isArray(clean.blocks) ? { ...clean, blocks: clean.blocks.map((b) => (b?.type === 'rig' ? tidyRig(b) : b)) } : clean;
 }
 
 // The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are

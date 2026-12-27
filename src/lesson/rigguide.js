@@ -36,25 +36,32 @@ export const EXAMPLE = {
   keyframes: [
     { t: 0, caption: 'The red rod joins the piston to a pin on the wheel.', names: { rod: '', piston: '', pin: '' } },
     { t: 2, caption: 'Hot gas pushes the piston down. The rod pushes the pin, so the wheel has to turn.', joints: { wheel: -90 }, slide: { piston: [0, -1.17, 0] }, arrows: [{ on: 'piston', way: [0, -1.4, 0], says: 'Pushed down' }] },
-    { t: 4, caption: 'Now the rod stands straight, so a push down would turn nothing. The heavy wheel keeps going by itself.', joints: { wheel: -180 }, slide: { piston: [0, -2, 0] }, names: { wheel: 'Keeps turning' } },
+    { t: 4, caption: 'Now the rod stands straight, so a push down would turn nothing. The heavy wheel keeps going by itself.', joints: { wheel: -180 }, slide: { piston: [0, -2, 0] }, arrows: [{ on: 'wheel', kind: 'turn', says: 'Keeps turning' }] },
     { t: 6, caption: 'The pin lifts the piston again. Books call this wheel with its pin a crank.', joints: { wheel: -270 }, slide: { piston: [0, -1.17, 0] }, names: { wheel: 'Crank' }, arrows: [{ on: 'piston', way: [0, 1.4, 0], kind: 'move', says: 'Lifted' }] },
   ],
 };
 
 const GUIDE = `How to build a 3D model (a rig block), if one shows what the lesson is about.
 It has to be understood at a glance.
-- Leave out what the idea does not need. 8 to 25 parts are enough.
-- Put the thing it is about in the middle and make it big. Keep the parts round it small and further off, with air between them. Never crowd one spot.
-- Set "view" to [round, up], in degrees to the right and up, so that the part that matters is seen broad side on. A flat coil wants [20, 45], a wheel that faces z wants [20, 15]. What a pose names must not stand behind other parts.
-- Nothing hangs in the air. Put a machine on a board and hold its parts with stands. Atoms and planets need none.
-Places. x goes right, y up, z towards the viewer. One part has no parent and all others hang from it. "at" is where a part sits in its parent and "tilt" sets it at an angle. With an "axis" it can turn, by "joints". Any part can be pushed along with "slide". "between" joins two parts and follows them, for a bond, a rod or a spring. A wire is a tube with a "path". A wire that goes on and on is made much longer than all the rest, and then it runs out of the picture.
-Shapes. Cylinder, bolt, battery, spring, cone, arrow, bulb and beaker stand along y, with the tip, plus or head up. "tilt" [90, 0, 0] lays one along z and [0, 0, 90] along x. Ring, gear, wheel, pulley, lens and coil face z. A coil that lies flat has "tilt" [-90, 0, 0], and its two ends then come out towards the viewer.
-- A magnet has N at -x and S at +x. "kind" N or S makes it one pole. The bent ones of a motor have "arc" [145, 215] and [-35, 35], and a horseshoe has [180, 360].
-- Gears with teeth of one size mesh. For a tooth size m the gear is m × (n + 2) wide, and two stand m × (n1 + n2) / 2 apart. The second, to the right, has "tilt" [0, 0, 180 / n2] if n2 is even, and turns -n1 / n2 times as far.
-- Atoms are 2 to 2.8 apart. H is 1 wide, C, N and O 1.5, Cl and S 1.8, Br 2.1. Bonds are cylinders "between" them, 0.3 thick. One that is half made or half broken in a pose goes in "half", and one that is not there in "hide".
-- A hand has its fingers at +x and its palm at +y. The thumb is at +z on a right hand and at -z on a left one. Sizes are [4.5, 1.25, 2.6] open, [4.55, 1.1, 2.55] flat, [3.05, 1.7, 1.55] fist, [4.3, 1.7, 1.55] point, [3.4, 1.95, 2.7] grip and [3.05, 1.65, 2.7] thumb, or a multiple. A grip of this size holds a rod up to 0.4 thick, which runs along the hand's z. Give it "offset" [-0.77, -0.2, 0], and the rod goes through its "at". Around an upright wire "tilt" [-90, 0, 180] points the right thumb up.
-Colours mean something. Give the two parts to tell apart two strong tones and call them by these in the captions. Give stands paper, wood or metal.
-Poses. 3 to 6, each about one thing. Name 1 to 3 parts with "names", where "" is the part's own name. Give an arrow to what pushes or moves. A push is green, a move yellow and a current white, so take one that has another colour than what it stands on. Give "flow" to what a current or water runs through. Work out where parts are in each pose, so that a rod stays as long as it was. Where a slide does not go evenly with a turn, set a pose at least every 90 degrees.
-Captions are for a child. Say what happens and why, in one to three short sentences, and the course's word last. Write no dashes, colons or semicolons in them.
+- Few parts beat true ones. 8 to 25 are enough.
+- What it is about takes a third of the picture and stands in the middle, with air round it. All parts have to fit in, so far ones make everything small. A flat board may run out, and so does a wire much longer than all the rest.
+- "view" is [round, up], in degrees to the right and up. See what matters broad side on, what moves towards the viewer from the side, and wires slanting. A flat coil wants [20, 45], a wheel that faces z [20, 15]. What a pose names must not stand behind other parts.
+- Nothing hangs in the air but atoms and planets. A machine has a board and stands.
+Places. x goes right, y up, z towards the viewer. The root has no parent, all others hang from it. "at" is the place in the parent. "tilt" sets a part in, about z first, then y, then x. A turn above 0 goes anticlockwise, seen from the + end of the axis. So [0, 0, 90] points a tip that was up to -x, [0, 0, -90] to +x and [90, 0, 0] to +z. "joints" turn a part about its "axis", which is the parent's, whatever its own tilt. "slide" goes by the parent too. What hangs from a part goes with all of this, not with its "offset". "between" joins the middles of two parts and follows them, with no parent, for a bond, a rod or a spring. A wire is a tube with a "path".
+Shapes. Cylinder, bolt, battery, spring, cone, arrow, bulb and beaker stand along y, with the tip, plus or head up. Ring, gear, wheel, pulley, lens and coil face z. A coil with "tilt" [-90, 0, 0] lies flat, its ends towards the viewer.
+- A magnet has N at -x and S at +x, already lettered. "kind" N or S makes it one pole. The bent ones of a motor have "arc" [145, 215] and [-35, 35], a horseshoe [180, 360]. With "arc", "size" is still that of the whole ring.
+- To show what is inside, make the shell "glass", or a ring with an "arc" that leaves the front open.
+- For teeth of one size m a gear is m × (n + 2) wide, and two stand m × (n1 + n2) / 2 apart. The second, to the right, has "tilt" [0, 0, 180 / n2] if n2 is even, and turns -n1 / n2 times as far.
+- Atoms are 2 to 2.8 apart. H is 1 wide, C, N and O 1.5, Cl and S 1.8, Br 2.1. C is dark, H white, O red, N blue, Cl green, Br brown, S yellow. Bonds are cylinders "between" them, 0.3 thick.
+- A hand has its fingers at +x and its palm at +y. The thumb is at +z on a right hand, at -z on a left one. Sizes are [4.5, 1.25, 2.6] open, [4.55, 1.1, 2.55] flat, [3.05, 1.7, 1.55] fist, [4.3, 1.7, 1.55] point, [3.4, 1.95, 2.7] grip and [3.05, 1.65, 2.7] thumb, or a multiple. For the push on a wire take "right flat". Its thumb is the current, its fingers the field, its palm the push. A grip holds a rod up to 0.4 thick along its z, with "offset" [-0.77, -0.2, 0]. Round an upright wire "tilt" [-90, 0, 180] points the right thumb up.
+Colours. Two parts to tell apart have strong tones, and the captions call them by these. Neighbours never share one. Stands are paper, wood or metal.
+Poses. 3 to 6. Each teaches one new thing and has a caption, as the student stops at every one. If a hand is right already, let thumb, fingers and palm come one after another.
+- The change is seen, not told, so no two poses look alike. What has moved away leaves something at its old place, or has an arrow.
+- An arrow starts on its part's surface. "way" is its direction and length, in the root's frame, whatever the part's own turn. A push is green, a move yellow, a current white, so not on a part of that tone.
+- What turns gets an arrow of "kind" turn, and a bolt or pedal in another tone on its rim. "way" is then the axis, by the right hand. Without it the part's own is taken, the way it turns next.
+- "flow" 1 runs from the first point of a path to the last, from the first part of "between" to the second, up a rod, and anticlockwise round a ring or coil seen from +z. -1 runs back.
+- "names" has 1 to 3 parts, "" for the part's own name. An arrow that says something names its part too. "half" is for a bond half made, "hide" for what is not there. Both fade from pose to pose.
+- Work out where parts are, so that a rod stays as long as it was. Where a slide does not go evenly with a turn, set a pose at least every 90 degrees.
+Captions are for a child. Say what happens and why, in one to three short sentences, the course's word last, with no dashes, colons or semicolons.
 A whole one, to go by and not to copy:
 ${JSON.stringify(EXAMPLE)}`;

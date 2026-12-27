@@ -587,6 +587,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const long = practice ? null : timeNote(lesson, brief);
     const sentences = practice ? null : plainNotes(lesson, brief, { again: Boolean(long) });
     const toMend = (note) => (sentences?.again ? note.replace(/([Nn])ext time (\w)/g, (_, n, first) => (n === 'N' ? first.toUpperCase() : first)) : note);
+    // A model with something to better is no reason to send a lesson again: the student sees it by now, and can turn it round.
+    const aboutModels = (notes) => (notes.length && !sentences?.again ? ['For the next 3D model you make (this lesson can stay as it is):'] : []).concat(notes.map(toMend));
     const lines = [
       practice ? `${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -601,7 +603,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...[...modelNotes(lesson), ...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
+      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...aboutModels(modelNotes(lesson)), ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,

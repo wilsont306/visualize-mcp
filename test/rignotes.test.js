@@ -7,7 +7,7 @@ import { checkLesson, LIMITS } from '../src/lesson/check.js';
 import { modelNotes, rigNotes } from '../src/lesson/rignotes.js';
 
 const box = (id, at, size = [1, 1, 1], more = {}) => ({ id, parent: 'board', shape: 'box', size, at, ...more });
-const model = (parts, frame = {}, more = {}) => ({ type: 'rig', id: 'm', parts: [{ id: 'board', shape: 'box', size: [12, 0.4, 8], tone: 'wood' }, ...parts], keyframes: [{ t: 0, names: { board: '' } }, { t: 1, names: { board: '' }, ...frame }], ...more });
+const model = (parts, frame = {}, more = {}) => ({ type: 'rig', id: 'm', parts: [{ id: 'board', shape: 'box', size: [12, 0.4, 8], tone: 'wood' }, ...parts], keyframes: [{ t: 0, names: { board: '' } }, { t: 1, names: { board: '' }, move: [0, 0, 1], ...frame }], ...more });
 // Its remarks, for a model that breaks no rule.
 const said = (b) => {
   assert.deepEqual(checkLesson({ topic: 'T', goal: 'G', blocks: [b] }), []);
@@ -27,7 +27,8 @@ test('parts that go through each other as one turns are told, not those that tou
 
 const gear = (id, x, n, size, more = {}) => ({ id, parent: 'board', shape: 'gear', n, size: [size, size, 0.4], at: [x, 3, 0], axis: 'z', ...more });
 const posts = [box('left', [0, 1.6, -0.6], [0.4, 3, 0.6]), box('right', [3, 1.6, -0.6], [0.4, 3, 0.6])];
-const pair = (two = {}, joints = { a: 90, b: -45 }, x = 3) => model([...posts, gear('a', 0, 10, 2.4), gear('b', x, 20, 4.4, { tilt: [0, 0, 9], ...two })], { joints });
+const seen = ['a', 'b'].map((on) => ({ on, kind: 'turn' }));
+const pair = (two = {}, joints = { a: 90, b: -45 }, x = 3) => model([...posts, gear('a', 0, 10, 2.4), gear('b', x, 20, 4.4, { tilt: [0, 0, 9], ...two })], { joints, arrows: seen });
 test('gears that are to mesh and don’t are told, with the size, the place or the turn that is right', () => {
   quiet(pair(), 'teeth of 0.2, 3 apart, half a tooth on, half as far and the other way');
   quiet(pair({}, { a: 90, b: 45 }, 5), 'each by itself');
@@ -41,7 +42,7 @@ test('gears that are to mesh and don’t are told, with the size, the place or t
     const [far, wide] = [(0.2 * (10 + n)) / 2, 0.2 * (n + 2)];
     const at = [far * Math.cos((b * Math.PI) / 180), 6 + far * Math.sin((b * Math.PI) / 180), 0];
     const tilt = [0, 0, b * (1 + 10 / n) + 180 + 180 / n];
-    const two = (z) => model([box('wall', [0, 5, -0.6], [9, 9.8, 0.6]), { ...gear('a', 0, 10, 2.4), at: [0, 6, 0] }, { ...gear('b', 0, n, wide), at, tilt: [0, 0, z] }], { joints: { a: 90, b: -900 / n } });
+    const two = (z) => model([box('wall', [0, 5, -0.6], [9, 9.8, 0.6]), { ...gear('a', 0, 10, 2.4), at: [0, 6, 0] }, { ...gear('b', 0, n, wide), at, tilt: [0, 0, z] }], { joints: { a: 90, b: -900 / n }, arrows: seen });
     quiet(two(tilt[2]), `${n} teeth at ${b}°`);
     assert.match(said(two(tilt[2] + 180 / n)), /stand on each other/, `${n} teeth at ${b}°, half a tooth on`);
   }
@@ -52,17 +53,42 @@ test('a named part that others hide where the model is first seen from is told, 
   const lamp = box('lamp', [0, 1.2, 0], [1, 2, 1]);
   const named = { names: { lamp: '' } };
   const note = said(model([wall, lamp], named, { view: [0, 10] }));
-  assert.match(note, /other parts hide much of "lamp" at 1 s, just when the pose speaks of it\. Next time try "view": \[(-?\d+), (\d+)\], or spread the parts/);
+  assert.match(note, /"lamp" is mostly behind "wall" at 1 s \(the page makes that pale then\)\. Next time try "view": \[(-?\d+), (\d+)\], from which all of it can be seen/);
   const view = note.match(/"view": \[(-?\d+), (\d+)\]/).slice(1).map(Number);
   quiet(model([wall, lamp], named, { view }), 'from the side it advises');
   quiet(model([{ ...wall, tone: 'glass' }, lamp], named, { view: [0, 10] }), 'glass hides nothing');
-  assert.doesNotMatch(said(model([wall, lamp], {}, { view: [0, 10] })), /hide much/, 'no pose speaks of it');
-  assert.match(said(model([wall, lamp], { names: {}, arrows: [{ on: 'lamp', way: [1, 0, 0], says: 'Here' }] }, { view: [0, 10] })), /hide much of "lamp"/, 'an arrow with words names it too');
+  assert.doesNotMatch(said(model([wall, lamp], {}, { view: [0, 10] })), /mostly behind/, 'no pose speaks of it');
+  assert.match(said(model([wall, lamp], { names: {}, arrows: [{ on: 'lamp', way: [1, 0, 0], says: 'Here' }] }, { view: [0, 10] })), /the arrow on "lamp" is mostly behind "wall"/, 'so is an arrow');
   quiet(model([wall, lamp], { ...named, hide: ['wall'] }, { view: [0, 10] }), 'the wall is not there');
-  assert.match(said(model([wall, lamp], named)), /^$|hide/, 'without a view it is seen as the page shows it');
+  assert.match(said(model([wall, lamp], named)), /^$|behind/, 'without a view it is seen as the page shows it');
   // Shut in on all sides there is no better view to name.
   const shut = said(model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } }));
-  assert.match(shut, /hide much of "gem" at 1 s, just when the pose speaks of it\. Next time spread/);
+  assert.match(shut, /"gem" is mostly behind "chest" at 1 s .*Next time move them apart, or give what is before them the tone "glass", as no other view/);
+});
+
+test('letters that others are before are told, on a named part and on the middle atom of a molecule', () => {
+  const crate = box('crate', [0, 2.2, 0], [4, 4, 1], { print: 'N' });
+  const post = (x) => box('post', [x, 2.2, 1.5], [1.6, 3, 0.4]);
+  const named = { names: { crate: '' } };
+  const front = { view: [0, 5] };
+  const note = said(model([crate, post(0)], named, front));
+  assert.match(note, /the letters on "crate" can't be read at 1 s, as other parts are before them\. Next time try "view": \[-?\d+, \d+\]\./);
+  quiet(model([crate, post(0)], named, { view: note.match(/"view": \[(-?\d+), (\d+)\]/).slice(1).map(Number) }), 'from the side it advises');
+  quiet(model([crate, post(1.6)], named, front), 'beside the letters');
+  quiet(model([{ ...crate, print: undefined }, post(0)], named, front), 'nothing is printed there');
+  quiet(model([crate, post(0)], {}, front), 'no pose speaks of it');
+  quiet(model([crate, post(0)], { ...named, hide: ['post'] }, front), 'what was before it is gone');
+
+  const ball = (id, kind, at, size) => ({ id, ...(at ? { parent: 'c', at } : {}), shape: 'atom', kind, size: [size, size, size] });
+  const bond = (id, more = {}) => ({ id: `to-${id}`, shape: 'cylinder', between: ['c', id], thick: 0.2, ...more });
+  const molecule = (front, others = ['left', 'right']) => {
+    const at = { left: [-2, 0, 0], right: [2, 0, 0] };
+    const parts = [ball('c', 'C', null, 1.6), ball('front', 'H', front, 1), ...others.map((id) => ball(id, 'H', at[id], 1))];
+    return { type: 'rig', id: 'm', view: [0, 5], parts: [...parts, ...parts.slice(1).map((p) => bond(p.id))], keyframes: [{ t: 0, names: { front: '' } }, { t: 1, names: { front: '' }, move: [0, 0, 1] }] };
+  };
+  assert.match(said(molecule([0, 0.1, 2])), /the letters on "c" can't be read at 0 s/);
+  quiet(molecule([0, 2, 0.5]), 'over it');
+  quiet(molecule([0, 0.1, 2], ['left']), 'it holds two others only');
 });
 
 test('a part that hangs in the air is told, not atoms, hands, a field, planets or what moves', () => {
@@ -74,7 +100,7 @@ test('a part that hangs in the air is told, not atoms, hands, a field, planets o
   quiet(model([...legs, box('field', [3, 4, 0], [2, 2, 0.1], { shape: 'ring' })], { flow: { field: 1 } }), 'something runs in it');
   quiet(model([...legs, box('lid', [3, 4, 0]), { id: 'string', shape: 'tube', between: ['lid', 'foot'], thick: 0.1 }]), 'it hangs from a string');
   const planet = (id, x) => box(id, [x, 0, 0], [1, 1, 1], { shape: 'sphere', parent: 'sun' });
-  quiet({ type: 'rig', id: 'm', parts: [{ id: 'sun', shape: 'sphere', size: [3, 3, 3] }, planet('mars', 4), planet('venus', -6), planet('earth', 8)], keyframes: [{ t: 0, names: { mars: '' } }, { t: 1, names: { mars: '' } }] }, 'all stand apart');
+  quiet({ type: 'rig', id: 'm', parts: [{ id: 'sun', shape: 'sphere', size: [3, 3, 3] }, planet('mars', 4), planet('venus', -6), planet('earth', 8)], keyframes: [{ t: 0, names: { mars: '' } }, { t: 1, names: { mars: '' }, move: [0, 0, 1] }] }, 'all stand apart');
 });
 
 test('a hand pulled out of its form is told, with a size that fits', () => {
@@ -105,7 +131,7 @@ test('a pose that names nothing, in the picture or in its caption, is told', () 
   const clean = (b) => JSON.parse(JSON.stringify(b));
   assert.match(said(clean(at({ caption: 'Now it goes on.' }))), /the pose at 1 s names no part, in the picture or in the caption\. Next time say with "names" what to look at/);
   quiet(clean(at({ caption: 'Now the legs carry it.' })), 'the caption speaks of a leg');
-  quiet(clean(at({ arrows: [{ on: 'leg', way: [0, 1, 0] }] })));
+  quiet(clean(at({ arrows: [{ on: 'leg', way: [-1, 0, 0] }] })));
   // Called as on the drawing of the steps that play it.
   const blocks = [
     { type: 'diagram', id: 'd', step: false, view: [10, 10], shapes: [{ kind: 'circle', id: 'leg', at: [5, 5], r: 2 }], labels: [{ on: 'leg', text: 'Strut' }] },
@@ -125,6 +151,30 @@ test('a tone or letters that do nothing are told', () => {
   quiet(part({ shape: 'bulb', tone: 'yellow' }));
 });
 
+test('two poses that look alike are told, not where something moves, goes, gets an arrow or goes all the way round', () => {
+  const pose = (frame) => model([box('bar', [0, 1, 0], [3, 1, 1], { axis: 'y' })], { move: [0, 0, 0], ...frame });
+  assert.match(said(pose({})), /the poses at 0 s and 1 s look alike, as nothing moves/);
+  assert.match(said(pose({ names: { bar: '' } })), /look alike/, 'a name is no change');
+  quiet(pose({ joints: { bar: 20 } }));
+  quiet(pose({ joints: { bar: 360 } }), 'once round');
+  quiet(pose({ slide: { bar: [1, 0, 0] } }));
+  quiet(pose({ hide: ['bar'] }));
+  quiet(pose({ arrows: [{ on: 'bar', way: [0, 1, 0] }] }));
+});
+
+test('a round part whose turning nobody sees is told, not one with a turn arrow, a flow or a mark', () => {
+  const drum = box('drum', [0, 2, 0], [2, 2, 2], { shape: 'cylinder', axis: 'y' });
+  const stand = box('stand', [0, 0.6, 0], [0.4, 0.8, 0.4]);
+  const pin = { ...box('pin', [0.7, 1.1, 0], [0.3, 0.3, 0.3]), parent: 'drum' };
+  const turned = (frame, more = [], round = drum) => model([round, stand, ...more], { joints: { drum: 180 }, ...frame });
+  assert.match(said(turned()), /hard to see that "drum" turns, .* Next time put an arrow of kind "turn" on it, or a mark off its middle/);
+  quiet(turned({ joints: { drum: 60 } }), 'a small turn');
+  quiet(turned({ arrows: [{ on: 'drum', kind: 'turn' }] }));
+  quiet(turned({ flow: { drum: 1 } }));
+  quiet(turned({}, [pin]));
+  quiet(turned({}, [], { ...drum, size: [2, 2, 2], tilt: [90, 0, 0] }), 'it goes over like a rolling log seen end on');
+});
+
 test('of an old model only the pose that names nothing is told, and three lines at most of one with everything wrong', () => {
   const { blocks } = JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8')).lesson;
   assert.deepEqual(modelNotes({ blocks }), ['In the 3D model "move" the pose at 2.4 s names no part, in the picture or in the caption. Next time say with "names" what to look at.']);
@@ -132,7 +182,7 @@ test('of an old model only the pose that names nothing is told, and three lines 
   const bad = model([...legs, box('lid', [3, 4, 0]), box('chest', [0, 1.7, 0], [3, 3, 3]), box('gem', [0, 1.7, 0]), hand, box('bar', [-5, 0.7, 3], [1, 1, 1], { shape: 'magnet', tone: 'ink' })], { caption: 'A violet one.', names: { gem: '' } });
   const notes = rigNotes(bad);
   assert.equal(notes.length, 3);
-  assert.match(notes[0], /hide much of "gem"/, 'the worst first');
+  assert.match(notes[0], /"gem" is mostly behind "chest"/, 'the worst first');
 });
 
 test('the largest model there can be is looked at in good time', () => {

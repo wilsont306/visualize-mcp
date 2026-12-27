@@ -8,6 +8,7 @@ export const PART_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'ring', 'tube',
 export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper', 'blue', 'green', 'red', 'yellow', 'violet', 'copper', 'brass', 'glass'];
 export const AXES = ['x', 'y', 'z'];
 export const ARROWS = ['push', 'move', 'current'];
+export const POSE_ARROWS = [...ARROWS, 'turn']; // an arrow of a pose can also go round its part
 const ELEMENTS = new Set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' '));
 const HAND = /^(?:left|right) (?:open|flat|fist|point|grip|thumb)$/;
 
@@ -15,7 +16,7 @@ const HAND = /^(?:left|right) (?:open|flat|fist|point|grip|thumb)$/;
 // need theirs.
 const KINDS = {
   atom: { fits: (v) => ELEMENTS.has(v), needed: true, say: 'must be the sign of an element, such as "C", "H" or "Br"' },
-  hand: { fits: (v) => typeof v === 'string' && HAND.test(v), needed: true, say: 'must be "left" or "right" and one of open, flat, fist, point, grip, thumb, such as "right fist"' },
+  hand: { fits: (v) => typeof v === 'string' && HAND.test(v), needed: true, say: 'must be "left" or "right" and one of open, flat, fist, point, grip, thumb, such as "right flat"' },
   magnet: { fits: (v) => v === 'N' || v === 'S', say: 'must be "N" or "S", for one pole. Leave it out for a whole magnet with both' },
   arrow: { fits: (v) => ARROWS.includes(v), say: `must be one of ${ARROWS.join(', ')}` },
   coil: { fits: (v) => v === 'square' || v === 'round', say: 'must be "square" or "round"' },
@@ -176,10 +177,7 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
     })));
     const away = gone([...hidden]);
     const unseen = (id) => (away.has(id) ? 'is hidden in this pose: take it out of "hide", or leave this out' : '');
-    // An arrow with words stands for its part, so the part needs no name beside it.
-    const says = new Map((Array.isArray(f.arrows) ? f.arrows : []).filter((a) => isTable(a) && typeof a.says === 'string').map((a) => [a.on, a.says]));
     each('names', 'must map part ids to what each is called in this pose ("" for its own name)', limits.names, (p, v, id) => {
-      if (says.has(id)) return `has an arrow that says "${says.get(id).slice(0, limits.says)}": keep one of the two`;
       if (typeof v !== 'string') return 'must be some words, or "" for the part\'s own name';
       return unseen(id) || (v.length > limits.says ? `must be at most ${limits.says} characters, not ${v.length}` : '');
     });
@@ -197,10 +195,40 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       if (!table(spot, a, ['on', 'way', 'kind', 'says'])) return;
       const hiddenOn = parts.has(a.on) ? unseen(a.on) : 'must be the id of a part';
       if (hiddenOn) bad(`${spot}.on`, hiddenOn);
-      if (!isTriple(a.way) || !a.way.some(Boolean)) bad(`${spot}.way`, 'must be [x, y, z], not all 0: the way it points, as long as the arrow is');
-      leaving(['keyframes', k, 'arrows', n, 'kind'], () => oneOf(`${spot}.kind`, a.kind, ARROWS, { optional: true }));
+      const way = isTriple(a.way) && a.way.some(Boolean);
+      if (a.kind !== 'turn') way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the way it points, as long as the arrow is');
+      else if (a.way !== undefined) way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the axis it turns about');
+      else if (!hiddenOn && (isRoot(parts.get(a.on)) || parts.get(a.on).axis === undefined)) bad(`${spot}.way`, `is needed, as "${a.on}" has no "axis" of its own: [x, y, z], the axis it turns about`);
+      leaving(['keyframes', k, 'arrows', n, 'kind'], () => oneOf(`${spot}.kind`, a.kind, POSE_ARROWS, { optional: true }));
       leaving(['keyframes', k, 'arrows', n, 'says'], () => text(`${spot}.says`, a.says, limits.says, { optional: true }));
     })));
+  });
+}
+
+// A rig block as it is meant, where that is plain: a part's id with spaces takes hyphens for them ("guide wheel" is guide-wheel),
+// everywhere in the block, and a part has no name beside an arrow that speaks for it. The block given is not changed.
+export function tidyRig(b) {
+  const parts = Array.isArray(b.parts) ? b.parts : [];
+  const ids = parts.filter(isTable).map((p) => p.id).filter((id) => typeof id === 'string');
+  const joined = (id) => id.trim().replace(/\s+/g, '-');
+  const taken = new Map();
+  for (const id of new Set(ids)) taken.set(joined(id), (taken.get(joined(id)) ?? 0) + 1);
+  // Two that would have one name stay as they are, and are told so.
+  const to = (id) => (typeof id === 'string' && taken.get(joined(id)) === 1 ? joined(id) : id);
+  const all = (list) => (Array.isArray(list) ? list.map(to) : list);
+  const keys = (table) => (isTable(table) ? Object.fromEntries(Object.entries(table).map(([id, v]) => [to(id), v])) : table);
+  const mended = (thing, how) => (isTable(thing) ? { ...thing, ...Object.fromEntries(Object.keys(how).filter((name) => name in thing).map((name) => [name, how[name](thing[name])])) } : thing);
+  const pose = (given) => {
+    const k = mended(given, { joints: keys, slide: keys, names: keys, flow: keys, half: all, hide: all, arrows: (list) => (Array.isArray(list) ? list.map((a) => mended(a, { on: to })) : list) });
+    if (!isTable(k?.names) || !Array.isArray(k.arrows)) return k;
+    const spoken = new Set(k.arrows.filter((a) => isTable(a) && typeof a.says === 'string').map((a) => a.on));
+    const names = Object.entries(k.names).filter(([id]) => !spoken.has(id));
+    const { names: _, ...rest } = k;
+    return names.length ? { ...rest, names: Object.fromEntries(names) } : rest;
+  };
+  return mended(b, {
+    parts: (list) => (Array.isArray(list) ? list.map((p) => mended(p, { id: to, parent: to, between: all })) : list),
+    keyframes: (list) => (Array.isArray(list) ? list.map(pose) : list),
   });
 }
 
