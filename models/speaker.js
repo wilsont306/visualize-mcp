@@ -48,7 +48,7 @@ export function make() {
 
   const shift = (t) => along([[0.2, 0], [0.9, OUT], [1.3, OUT], [1.95, IN]], t);
   model.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = false; }); // signs
-  return { model, steps: 2, floor: -7.1, view: { yaw: 0.42, pitch: 0.26, dist: 36, look: V(0.2, -0.1, 0), reach: 7.4 },
+  return { model, steps: 2, floor: -7.1, view: { yaw: 0.42, pitch: 0.26, dist: 36, look: V(0.75, -0.1, 0), reach: 8.8 },
     lit: { coil: 0.4 },
     small: { slot: { at: V((X[2] + X[3]) / 2, (BORE + TUBE[1] + 4 * WIRE) / 2, 0.02), room: 0.4 } }, // between the iron and the wire, on the cut
     simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The dark blue arrow is the current, and the green one is the push. The curved lines in front stand for the sound.',
