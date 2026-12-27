@@ -462,8 +462,9 @@ function behind(b, poses) {
   return [`the letters on ${quoted([...new Set(covered.map(({ id }) => id))].slice(0, 3))} can't be read at ${at(covered[0].t)}, as other parts are before them. Next time ${better ? `try "view": [${better.join(', ')}]` : 'spread the parts so that air is between them'}.`];
 }
 
-// Two poses, one after the other, between which nothing is seen to change: no part moves, comes or goes, and arrows, current and
-// half bonds are the same. The student presses Next and sees the same picture.
+// Poses in a row between which nothing is seen to change: no part moves, comes or goes, and arrows, current and half bonds are the
+// same. The student presses Next and sees the same picture. Two are told only where they name the same too, as other names on one
+// picture make a good second pose. Three are, whatever they name.
 function alike(b) {
   const poses = b.keyframes.map((k) => stand(b, k.t));
   const wide = span(poses);
@@ -476,11 +477,15 @@ function alike(b) {
     return q.gone || spots(q).every((spot, k) => far(spot, to[k]) < 0.01 * wide);
   });
   const signs = (k) => JSON.stringify([(k.arrows ?? []).map((a) => [a.on, a.way, a.kind ?? 'push']), Object.entries(k.flow ?? {}).sort(), [...(k.half ?? [])].sort()]);
+  const words = (k) => JSON.stringify([Object.entries(k.names ?? {}).sort(), (k.arrows ?? []).map((a) => a.says ?? '')]);
+  let run = [b.keyframes[0]]; // poses in a row that show the same picture
   for (let k = 1; k < poses.length; k++) {
     const [one, other] = [b.keyframes[k - 1], b.keyframes[k]];
     // A whole turn ends where it began, and is seen all the same.
-    if (signs(one) !== signs(other) || !stays(poses[k - 1], poses[k]) || !stays(poses[k - 1], stand(b, one.t + (other.t - one.t) * 0.4))) continue;
-    return [`the poses at ${at(one.t)} and ${at(other.t)} look alike, as nothing moves, comes, goes or gets an arrow between them. Next time show there what the caption tells, or make one pose of the two.`];
+    const same = signs(one) === signs(other) && stays(poses[k - 1], poses[k]) && stays(poses[k - 1], stand(b, one.t + (other.t - one.t) * 0.4));
+    run = same ? [...run, other] : [other];
+    const like = same && words(one) === words(other) ? [one, other] : run.length > 2 ? run : null;
+    if (like) return [`the poses at ${list(like.map(({ t }) => at(t)))} look alike, as nothing moves, comes, goes or gets an arrow between them. Next time show there what the captions tell, or make fewer poses of them.`];
   }
   return [];
 }
