@@ -317,6 +317,8 @@ export async function stopped() {
 // has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
 export async function steady(frame) {
   await answered.get(frame)?.();
+  // A 3D model comes a moment after its card (rigview.js, build).
+  await until(() => frame.evaluate(() => [...document.querySelectorAll('.rig-stage:not([data-drawn])')].filter((s) => s.checkVisibility()).length), (n) => n === 0, 'the 3D model to be drawn');
   await frame.evaluate(stopped);
 }
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself

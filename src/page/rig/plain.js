@@ -1,5 +1,6 @@
 // The plain parts of a 3D model: box, cylinder, sphere, cone, ring, tube and arrow. And what every family of parts uses:
 // letters printed on a part, and glass.
+import { PRINT } from '../palette.js';
 import { ball, band, bar, fit, rounded, turned, wire } from './shapes.js';
 
 const { PI, cos, max, min, sin } = Math;
@@ -96,7 +97,7 @@ export function shine(...onto) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(index);
-  white ??= new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  white ??= new THREE.MeshBasicMaterial({ color: PRINT.pale, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const mesh = new THREE.Mesh(geo, white);
   mesh.renderOrder = 2;
   return mesh;

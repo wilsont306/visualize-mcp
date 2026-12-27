@@ -2,8 +2,9 @@
 // the small arrowheads that glide where something flows. It takes a pose from the engine (engines/rig.js) and says what the figure
 // (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
 // and what stands in for each part when the names look for room (rignames.js).
-import { poseAt, duration, filled, partOrder } from '../../engines/rig.js';
+import { poseAt, filled, partOrder } from '../../engines/rig.js';
 import { buildPart, buildLink, pathOf } from './parts.js';
+import { arcOf } from './plain.js';
 import { lathe } from './solids.js';
 
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -29,13 +30,14 @@ const SIGHTS = {
   cylinder: ({ size }) => [{ shape: 'cylinder', size }],
   cone: ({ size: [x, y, z] }) => [0.85, 0.5, 0.2].map((wide, k) => ({ shape: 'cylinder', size: [x * wide, y / 3, z * wide], at: [0, ((k - 1) * y) / 3, 0] })),
   wheel: ({ size: [x, y, z] }) => [{ shape: 'cylinder', size: [x, z, y], turn: [90, 0, 0] }], // round and flat, and faces z
-  ring({ size: [x, y, z], hole = 0.6, arc = [0, 360] }) {
-    const count = Math.max(3, Math.round(((arc[1] - arc[0]) / 360) * 14));
+  ring(p) {
+    const { size: [x, y, z], hole = 0.6 } = p;
+    const { from, to } = arcOf(p) ?? { from: 0, to: 2 * Math.PI };
+    const count = Math.max(3, Math.round((to - from) * 2.2));
     const [far, thick] = [(1 + hole) / 4, (1 - hole) / 2];
     return Array.from({ length: count }, (_, k) => {
-      const a = arc[0] + ((arc[1] - arc[0]) * (k + 0.5)) / count;
-      const wide = (2 * Math.PI * far * (arc[1] - arc[0])) / 360 / count;
-      return { shape: 'box', size: [thick * x, wide * y, z], at: [far * x * Math.cos(rad(a)), far * y * Math.sin(rad(a)), 0], turn: [0, 0, a] };
+      const a = from + ((to - from) * (k + 0.5)) / count;
+      return { shape: 'box', size: [thick * x, ((to - from) * far * y) / count, z], at: [far * x * Math.cos(a), far * y * Math.sin(a), 0], turn: [0, 0, (a * 180) / Math.PI] };
     });
   },
   tube(p) {
@@ -56,10 +58,21 @@ function sightsOf(p) {
   return (SIGHTS[p.shape] ?? SIGHTS[LIKE[p.shape]] ?? (({ size }) => [{ shape: 'box', size }]))(p);
 }
 
+// Lets the page go on for a moment where the work so far has taken long: a hand or a model of many parts takes longer to make than a
+// page may stand still.
+function breather() {
+  let from = performance.now();
+  return async () => {
+    if (performance.now() - from < 12) return;
+    await new Promise((go) => setTimeout(go));
+    from = performance.now();
+  };
+}
+
 // b: the rig block. studio: rig/studio.js.
-export function modelOf(b, studio) {
+export async function modelOf(b, studio) {
+  const breathe = breather();
   const { kit } = studio;
-  const T = duration(b);
   const frames = filled(b);
   const spin = new THREE.Group();
   studio.scene.add(spin);
@@ -99,11 +112,12 @@ export function modelOf(b, studio) {
       part.body = buildPart(p, kit);
       part.body.position.fromArray(p.offset ?? [0, 0, 0]);
       hinge.position.fromArray(p.at ?? [0, 0, 0]);
-      if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5));
+      if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5)); // its box is not centred on it
       for (const sight of sightsOf(p)) see(i, part.body, sight);
     }
     part.base = hinge.position.clone();
     hinge.add(part.body);
+    await breathe();
   }
 
   // How far a part reaches from its middle one way (in its own space): to the side of its box, or of its ball.
@@ -187,16 +201,17 @@ export function modelOf(b, studio) {
     }
   }
   // Goes through the move, some moments between each two poses.
-  function through(some, look) {
+  async function through(some, look) {
     const steps = Math.max(2, Math.min(6, Math.round(36 / frames.length)));
-    frames.forEach((f, k) => {
-      if (!some(f)) return;
+    for (const [k, f] of frames.entries()) {
+      if (!some(f)) continue;
       const long = (frames[k + 1]?.t ?? f.t) - f.t;
       for (let i = 0; i < (long ? steps : 1); i++) {
         pose(f.t + (long * i) / steps);
         look();
+        await breathe();
       }
-    });
+    }
   }
   // The furthest points of a part's own shape, in its space.
   function cornersOf(body) {
@@ -227,9 +242,13 @@ export function modelOf(b, studio) {
   let flows = [];
   const box = new THREE.Box3();
   let low = null; // the lowest point, and the part it is on
-  const corners = parts.map((part) => (part.link ? [] : cornersOf(part.body)));
+  const corners = [];
+  for (const part of parts) {
+    corners.push(part.link ? [] : cornersOf(part.body));
+    await breathe();
+  }
   const point = vector();
-  through(() => true, () => parts.forEach((part, n) => {
+  await through(() => true, () => parts.forEach((part, n) => {
     if (part.there < 0.02) return;
     for (const corner of corners[n]) {
       point.copy(corner).applyMatrix4(part.body.matrixWorld);
@@ -277,25 +296,27 @@ export function modelOf(b, studio) {
     const ways = new Map(frames.flatMap((f, k) => (f.flow[p.id] ? [[k, f.flow[p.id]]] : [])));
     if (!ways.size) return [];
     head ??= lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
-    const path = p.between ? null : pathOf(p) ?? new THREE.LineCurve3(vector([0, -p.size[1] / 2, 0]), vector([0, p.size[1] / 2, 0]));
+    const path = p.between ? null : pathOf(p);
+    if (!path && !p.between) return []; // nothing runs in such a part
     const long = path ? path.getLength() : 1.2 * reach;
     const count = Math.max(1, Math.min(6, Math.round(long / GAP)));
     const cones = Array.from({ length: count }, () => {
       const mesh = kit.solid(head, kit.paint('current'), { line: 'fine' });
-      mesh.castShadow = false;
+      mesh.castShadow = mesh.receiveShadow = false;
       mesh.userData.flow = true;
       part[p.between ? 'hinge' : 'body'].add(mesh);
       return mesh;
     });
-    const thick = p.thick ?? (p.shape === 'cylinder' ? p.size[0] : p.shape === 'coil' ? 0.08 * p.size[0] : Math.min(p.size[2], (p.size[0] * (1 - (p.hole ?? 0.6))) / 2));
+    const thick = path?.thick ?? p.thick;
+    const round = Boolean(path) && path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
     // On a thin wire the arrowhead is round the wire. On a thick part it lies on the side one sees.
     const off = thick < 1.5 * cone.wide ? 0 : thick / 2 + 0.3 * cone.wide;
-    return [{ part, ways, cones, path, off, long }];
+    return [{ part, ways, cones, path, off, long, round }];
   });
   // Puts them where they are after so much time, for one who looks from there. time: in seconds.
   const eye = vector();
   function glide(time, camera) {
-    for (const { part, ways, cones, path, off, long } of flows) {
+    for (const { part, ways, cones, path, off, long, round } of flows) {
       const turn = ways.get(now.index);
       if (!turn) continue;
       const n = cones.length;
@@ -307,7 +328,7 @@ export function modelOf(b, studio) {
         mesh.position.copy(line.getPointAt(u));
         mesh.quaternion.setFromUnitVectors(AXIS.y, line.getTangentAt(u).multiplyScalar(turn));
         // It grows as it comes in at the one end and shrinks as it goes out at the other, where the path has ends.
-        mesh.scale.setScalar(Math.max(0.01, line.closed ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
+        mesh.scale.setScalar(Math.max(0.01, round ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
         if (off) mesh.position.addScaledVector(space.worldToLocal(eye.copy(camera.position)).sub(mesh.position).normalize(), off);
       });
     }
@@ -315,7 +336,7 @@ export function modelOf(b, studio) {
   }
 
   // Its arrows have to be in the picture too.
-  through((f) => f.arrows.length > 0, () => {
+  await through((f) => f.arrows.length > 0, () => {
     for (const { index, entry } of arrows) if (index === now.index) for (const end of entry.ends) for (const by of CUBE) furthest(point.copy(end).addScaledVector(by, entry.thick * 0.7));
   });
   const points = [...new Map(best.map(({ at: p }) => [p.toArray().join(' '), p])).values()];
@@ -356,6 +377,5 @@ export function modelOf(b, studio) {
       lit = new Set(ids);
       shade();
     },
-    T,
   };
 }

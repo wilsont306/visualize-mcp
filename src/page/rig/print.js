@@ -5,7 +5,7 @@ import { PRINT } from '../palette.js';
 const HIGH = 160; // how fine the letters are drawn: this many dots to their height, enough for the largest on a sharp screen
 const PAD = 12;
 
-// Gives print(words, height, { color, facing }) and free(). color: "pale", the colour from PRINT that a dark part wants, or "dark",
+// Gives print(words, height, { color, facing }) and turnTo(camera). color: "pale", the colour from PRINT that a dark part wants, or "dark",
 // or a colour of the palette. facing: how far from the middle of its part the sheet stands, for a ball: it is then always on the
 // side one looks from, and turned to who looks (turnTo).
 export function printer() {
@@ -61,14 +61,5 @@ export function printer() {
     }
   }
 
-  function free() {
-    for (const { material } of sheets.values()) {
-      material.map.dispose();
-      material.dispose();
-    }
-    plane.dispose();
-    sheets.clear();
-    turned.length = 0;
-  }
-  return { print, turnTo, free };
+  return { print, turnTo };
 }

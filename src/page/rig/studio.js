@@ -113,7 +113,6 @@ export function studio(renderer) {
       o.material?.dispose();
     });
   }
-  shine();
 
   // ---- The light: from all round, the sun from above at the left, which casts the shadow, and one from behind
   const around = new THREE.HemisphereLight();
@@ -197,17 +196,17 @@ export function studio(renderer) {
   }
 
   // How much of a part is there, from 0 to 1: it and its line fade together. One that is half there still hides its own far side and
-  // its line there, so it is a pale shape with an edge and not a tangle, and everything that is whole shows through it.
+  // its line there, so it is a pale shape with an edge and not a tangle, and everything that is whole shows through it. What one
+  // sees through anyway, glass and what goes with it, stays as it is drawn, only paler.
   const faded = new Map();
   function half(material, level) {
     if (!faded.has(material)) faded.set(material, []);
     const kept = faded.get(material);
     if (!kept[level]) {
       const copy = material.clone();
-      copy.transparent = true;
       if (copy.uniforms) copy.uniforms = { ...material.uniforms, opacity: { value: level / LEVELS } };
       else copy.opacity = (material.opacity * level) / LEVELS;
-      if (material.map === undefined || !material.map) copy.depthWrite = true;
+      copy.transparent = true;
       kept[level] = copy;
     }
     return kept[level];
@@ -219,12 +218,16 @@ export function studio(renderer) {
     group.userData.level = level;
     group.traverse((o) => {
       if (!o.isMesh) return;
-      o.userData.whole ??= { material: o.material, order: o.renderOrder, casts: o.castShadow };
-      const { material, order, casts } = o.userData.whole;
+      o.userData.whole ??= { material: o.material, order: o.renderOrder, casts: o.castShadow, takes: o.receiveShadow };
+      const { material, order, casts, takes } = o.userData.whole;
       const all = level === LEVELS;
       o.material = all ? material : half(material, Math.max(1, level));
-      o.renderOrder = all ? order : 2 + (o.userData.line ? 1 : o.userData.print ? 2 : 0);
-      o.castShadow = casts && 2 * level > LEVELS;
+      if (o.userData.print) o.renderOrder = all ? order : 4;
+      else if (!material.transparent) o.renderOrder = all ? order : 2 + Number(Boolean(o.userData.line));
+      // With soft shadows whatever takes a shadow casts one too.
+      const dark = 2 * level > LEVELS;
+      o.castShadow = casts && dark;
+      o.receiveShadow = takes && dark;
     });
   }
 
@@ -259,20 +262,23 @@ export function studio(renderer) {
   }
   const moved = () => (renderer.shadowMap.needsUpdate = true);
 
-  const { print, turnTo, free: noPrint } = printer();
-  // What a browser took with the drawing and does not give back by itself: the room's shine, and the shadow.
+  const { print, turnTo } = printer();
+  // What takes a moment to make, before the first picture; and what a browser took with the drawing and does not give back by itself:
+  // the room's shine, and the shadow.
   function renew() {
     shine();
     moved();
   }
+  // Gives the graphics card back what it had. Shapes and paints that the parts share between models would hold on to this drawing
+  // else. Should it be drawn again, all of it is made anew by itself.
   function free() {
-    noPrint();
-    shining?.dispose();
-    scene.traverse((o) => o.geometry?.dispose());
+    scene.traverse((o) => {
+      o.geometry?.dispose();
+      if (o.material) for (const material of [o.material, o.userData.whole?.material]) material?.dispose();
+    });
     for (const copies of faded.values()) for (const copy of copies) copy?.dispose();
-    for (const material of [...paints.values(), ...Object.values(lines), squares.material, shaded.material]) material.dispose();
-    sun.shadow.map?.dispose();
-    sun.shadow.mapPass?.dispose();
+    shining?.dispose();
+    renderer.renderLists.dispose();
   }
   return { scene, kit: { paint, solid, print, inkOn }, stand, look, fade, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
 }

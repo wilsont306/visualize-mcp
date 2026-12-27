@@ -3,7 +3,7 @@
 // light with a thin ink line round each part (rig/studio.js, rig/model.js); what a pose is about has a name beside it, three at
 // most, and a press on any other part says its name. Where the device can't draw 3D (no WebGL), the poses' captions show as a
 // numbered list instead. THREE is the inlined three.js (a classic script before this one).
-import { filled } from '../engines/rig.js';
+import { poseAt, duration, filled } from '../engines/rig.js';
 import { look, place, kinds } from './rignames.js';
 import { studio } from './rig/studio.js';
 import { modelOf } from './rig/model.js';
@@ -78,8 +78,8 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
   const place3d = studio(renderer);
-  const model = modelOf(b, place3d);
-  const { T } = model;
+  const T = duration(b);
+  let model = null; // it comes once the card has shown its frame (build)
   const dark = () => document.documentElement.dataset.theme === 'dark';
   place3d.look(dark());
 
@@ -108,7 +108,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     dist = Math.max(dist, x.back, y.back, 1e-3);
     camera.position.copy(from).multiplyScalar(dist).addScaledVector(across, x.at).addScaledVector(up, y.at);
     camera.lookAt(camera.position.clone().sub(from));
-    camera.near = dist / 100;
+    camera.near = dist / 20;
     camera.far = dist * 20;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
@@ -125,7 +125,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const dotsNow = () => (EASIER[ease].calm && moves() ? 1 : Math.min(2, window.devicePixelRatio || 1));
   function draw(named = true) {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-    if (!w || !h) return;
+    if (!w || !h || !model) return;
     const dots = dotsNow();
     if (sized !== `${w} ${h} ${dots}`) {
       if (!sized.startsWith(`${w} ${h} `)) {
@@ -179,7 +179,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // long as there is something that flows and somebody can see it.
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let running = 0;
-  const runs = () => inSight && !document.hidden && !calm.matches && !EASIER[ease].calm && !playing && canvas.clientWidth > 0 && model.flowing();
+  const runs = () => inSight && !document.hidden && !calm.matches && !EASIER[ease].calm && !playing && canvas.clientWidth > 0 && model?.flowing();
   function run() {
     if (running || !runs()) return;
     let before = performance.now();
@@ -264,6 +264,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   }
   let spots = new Map(); // where each tag stands now, by its key
   function nameParts() {
+    if (!model) return;
     const list = wanted().map((n) => {
       const key = `${n.parts.join(' ')} ${n.text}`;
       return { ...n, key, tag: tagOf(key, n.text) };
@@ -298,7 +299,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   let played = () => {};
   function show(time) {
     t = Math.max(0, Math.min(T, time));
-    const f = model.pose(t);
+    const f = model?.pose(t) ?? poseAt(b, t);
     place3d.moved();
     stage.dataset.t = t.toFixed(2);
     if (f.index !== lastIndex || !caption.hasChildNodes()) {
@@ -347,6 +348,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const hint = el('span', { className: 'caption rig-hint', ariaHidden: 'true' }, 'Drag to turn'); // until it has been
   const ray = new THREE.Raycaster();
   function partUnder(e) {
+    if (!model) return -1;
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
     return model.hit(ray);
@@ -455,6 +457,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
         if (canvas.isConnected || given) return;
         stop();
         hear(false);
+        place3d.free();
         given = gl.getExtension('WEBGL_lose_context');
         given?.loseContext();
       }, 1000);
@@ -465,11 +468,34 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // this rig's parts named, every part shows as it is.
   function highlight(ids = []) {
     lit = new Set(ids.filter((id) => at.has(id)));
-    model.highlight(lit);
+    model?.highlight(lit);
     place3d.moved();
     stage.dataset.lit = [...lit].join(' ');
     draw();
   }
+
+  // The model itself is made once the card stands there with its words and its buttons, and in pieces, so that the page never stops
+  // for it. Where it fails, the card says the poses in words.
+  async function build() {
+    await new Promise((go) => {
+      requestAnimationFrame(() => setTimeout(go));
+      setTimeout(go, 250); // out of sight there is no frame to wait for
+    });
+    place3d.renew();
+    const made = await modelOf(b, place3d);
+    made.highlight(lit);
+    made.pose(t);
+    model = made;
+    place3d.moved();
+    draw();
+    run();
+    stage.dataset.drawn = 'true';
+  }
+  build().catch((err) => {
+    console.error(err);
+    stop();
+    stage.replaceWith(...posesList(frames, rich, mayAsk));
+  });
 
   if (compact) {
     const play = player(['Play this step', 'Play the move'], 'compact');
