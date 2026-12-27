@@ -2,7 +2,7 @@
 // The numbers lie in one stream, each as two bytes, all the low ones first; a list of them is mostly the steps from one to the next.
 export const FORMAT = 1;
 /** The pictures that have a model. test/models.test.js holds that these are the files there are. */
-export const MODELS = ['heart', 'speaker', 'geyser', 'eye', 'volcano'];
+export const MODELS = ['heart', 'speaker', 'geyser', 'eye', 'volcano', 'lungs'];
 
 async function bytesOf(data) {
   const packed = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
