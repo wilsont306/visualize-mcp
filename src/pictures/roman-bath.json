@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "id": "roman-bath",
+  "caption": "A Roman bath, cut from the furnace to the wall.",
+  "simplified": "A real bath was much wider, on many more stacks. A boiler over the fire heated its water.",
+  "guess": {"q": "On this page {stacks} look like a fence. What is between them in a real bath?", "options": ["Free room on all sides", "Walls that go to the back", "Water"], "answer": 0, "because": "They are stacks of tiles that stand free, so hot air reaches the whole floor from below.", "after": 0},
+  "parts": [
+    {"id": "earth", "shape": "box", "at": [0, -0.4], "size": [11, 0.8], "deep": 5, "tone": "straw"},
+    {"id": "fire", "name": "Furnace", "about": "Slaves kept a wood fire burning in it.", "on": "earth", "x": -4.6, "shape": "box", "size": [1.6, 1.5], "deep": 2, "tone": "red"},
+    {"id": "hearth", "small": "Fire room", "about": "Here the wood burns. The hot smoke goes in under the floor.", "empty": true, "in": "fire", "shape": "box", "at": [-4.45, 0.5], "size": [1.3, 0.8]},
+    {"id": "wood", "in": "hearth", "shape": "oval", "at": [-4.85, 0.2], "size": [0.2, 0.2], "deep": 1.2, "row": {"n": 3, "step": 0.26}, "tone": "straw"},
+    {"id": "flames", "in": "hearth", "shape": "path", "smooth": true, "points": [[-4.6, 0.24], [-4.3, 0.3], [-4.18, 0.46], [-4.27, 0.68], [-4.37, 0.53], [-4.46, 0.6], [-4.56, 0.88], [-4.7, 0.62], [-4.8, 0.54], [-4.92, 0.72], [-5.02, 0.46], [-4.9, 0.3]], "deep": 0.3, "hide": true, "tone": "red"},
+    {"id": "core", "in": "flames", "shape": "path", "smooth": true, "points": [[-4.6, 0.27], [-4.42, 0.33], [-4.4, 0.47], [-4.49, 0.44], [-4.58, 0.66], [-4.69, 0.45], [-4.77, 0.5], [-4.79, 0.34]], "hide": true, "tone": "straw"},
+    {"id": "stacks", "name": "Stacks of tiles", "about": "They carry the floor and leave room for the hot air.", "on": "earth", "x": -3.2, "shape": "path", "points": [[-3.03, 0], [-3.03, 0.1675], [-3.08, 0.1875], [-3.03, 0.2075], [-3.03, 0.355], [-3.08, 0.375], [-3.03, 0.395], [-3.03, 0.5425], [-3.08, 0.5625], [-3.03, 0.5825], [-3.03, 0.75], [-3.37, 0.75], [-3.37, 0.5825], [-3.32, 0.5625], [-3.37, 0.5425], [-3.37, 0.395], [-3.32, 0.375], [-3.37, 0.355], [-3.37, 0.2075], [-3.32, 0.1875], [-3.37, 0.1675], [-3.37, 0]], "round": "standing", "row": {"n": 10, "step": 0.7, "rows": 2}, "tone": "red"},
+    {"id": "floor", "name": "Floor", "about": "It got so hot that people wore sandals to protect their feet.", "on": "stacks", "x": 0, "shape": "box", "size": [7.2, 0.35], "deep": 4, "tone": "cream"},
+    {"id": "wall", "name": "Wall", "about": "The hot air inside warms it, and it warms the whole room.", "on": "earth", "x": 4.1, "shape": "box", "size": [0.9, 4], "deep": 4, "tone": "cream"},
+    {"id": "flue", "name": "Hollow tiles", "about": "Clay tiles like boxes without ends, one on the other: a chimney.", "empty": true, "in": "wall", "shape": "box", "at": [3.85, 2.2], "size": [0.2, 3.6]},
+    {"id": "tub", "small": "Tub", "about": "Lined with a mortar that lets no water through.", "on": "floor", "x": 0, "shape": "box", "size": [4.4, 1], "deep": 3, "tone": "white"},
+    {"id": "basin", "empty": true, "in": "tub", "shape": "box", "at": [0, 1.7], "size": [4, 0.8]},
+    {"id": "bath", "name": "Warm water", "about": "It comes hot from a boiler. The warm floor helps to keep it so.", "in": "basin", "shape": "fill", "level": 0.85, "tone": "blue"},
+    {"id": "air", "name": "Hot air", "about": "Hot smoke from the fire. The chimneys in the wall draw it along.", "hide": true, "shape": "arrow", "points": [[-4.05, 0.4], [3.3, 0.4]]},
+    {"id": "up", "hide": true, "shape": "arrow", "points": [[3.85, 0.6], [3.85, 3.9]]}
+  ],
+  "stages": [
+    {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "The smoke has no other way out, so it passes every stack before it can leave.", "show": ["flames", "core", "air", "up"]},
+    {"do": "Keep it burning for a day", "then": "The floor is hot now and keeps the water warm", "say": "Thick stone warms slowly. It also stays warm for hours after the fire is out.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
+  ]
+}

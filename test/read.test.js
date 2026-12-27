@@ -114,9 +114,9 @@ test('it shows nothing with no topic, no block it can show, or a lesson that doe
   assert.equal(read(footage, BALI.research).lesson, null, 'footage of a reference the research does not have');
 });
 
-test('a goal, level, pace or photo it cannot read is dropped, and the lesson is shown without it', () => {
+test('a goal, level, pace, photo or key points it cannot read are dropped, and the lesson is shown without them', () => {
   const l = copy(QUICK.lesson);
-  Object.assign(l, { goal: { text: 'Sort it', image: 'x.jpg' }, level: 'expert', pace: 'swipe', image: { url: 'https://example.com/a.jpg' } });
+  Object.assign(l, { goal: { text: 'Sort it', image: 'x.jpg' }, level: 'expert', pace: 'swipe', image: { url: 'https://example.com/a.jpg' }, keyPoints: 'Split around a pivot.' });
   const r = read(l);
   assert.deepEqual(Object.keys(r.lesson).sort(), ['blocks', 'topic']);
   assert.equal(r.lesson.blocks.length, QUICK.lesson.blocks.length);

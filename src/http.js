@@ -13,17 +13,19 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLesson } from './page.js';
+import { readPictures } from './pictures.js';
 import { hostedStore } from './store.js';
-import { createWebApp, MAX_BODY } from './web.js';
+import { MAX_CALL, TOO_LARGE } from './learn.js';
+import { createWebApp } from './web.js';
 
 const number = (name, fallback) => {
   const v = Number(process.env[name]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
 };
 
-export function startHttp({ port = number('PORT', 3000), host = process.env.HOST || '127.0.0.1', store } = {}) {
+export async function startHttp({ port = number('PORT', 3000), host = process.env.HOST || '127.0.0.1', store } = {}) {
   store ??= hostedStore({ dir: process.env.LEARN_DATA_DIR || null, days: number('LEARN_KEEP_DAYS', 30), max: number('LEARN_MAX_BRIEFS', 5000) });
-  const app = createWebApp({ store, page: () => buildLesson() });
+  const app = createWebApp({ store, page: () => buildLesson(), pictures: await readPictures() });
 
   const server = createServer(async (req, res) => {
     try {
@@ -36,7 +38,8 @@ export function startHttp({ port = number('PORT', 3000), host = process.env.HOST
       res.end();
     } catch (err) {
       if (res.headersSent) return res.destroy();
-      res.writeHead(err.status ?? 500, { 'content-type': 'text/plain; charset=utf-8' });
+      // A call that is too large is not read to its end, so this connection can take no other: the client is told.
+      res.writeHead(err.status ?? 500, { 'content-type': 'text/plain; charset=utf-8', ...(err.status === 413 ? { connection: 'close' } : {}) });
       res.end(err.status ? `${err.message}\n` : 'Internal error\n');
       if (!err.status) console.error(`[learn-mcp] ${err.stack ?? err}`);
     }
@@ -51,7 +54,7 @@ export function startHttp({ port = number('PORT', 3000), host = process.env.HOST
   });
 }
 
-// Node's request as a web Request, its body read up to MAX_BODY; aborted if the client goes away.
+// Node's request as a web Request, its body read up to MAX_CALL; aborted if the client goes away.
 async function toRequest(req, res) {
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
@@ -63,7 +66,7 @@ async function toRequest(req, res) {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw Object.assign(new Error('Request body too large'), { status: 413 });
+      if (size > MAX_CALL) throw Object.assign(new Error(TOO_LARGE), { status: 413 });
       chunks.push(chunk);
     }
     body = Buffer.concat(chunks);
