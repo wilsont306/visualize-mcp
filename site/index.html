@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>Learn anything in a few minutes, in your chat | learn</title>
-<meta name="description" content="Ask your chat to teach you something. learn looks it up first, then builds a lesson you play with. Free and open source, for Claude, Codex, Cursor and more.">
+<title>Learn anything in a few minutes, in your chat | Visualize</title>
+<meta name="description" content="Ask your chat to teach you something. Visualize looks it up first, then builds a lesson you play with. Free and open source, for Claude, Codex, Cursor and more.">
 <link rel="canonical" href="https://learn-mcp.pages.dev/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="learn">
+<meta property="og:site_name" content="Visualize">
 <meta property="og:url" content="https://learn-mcp.pages.dev/">
 <meta property="og:title" content="Learn anything in a few minutes">
 <meta property="og:description" content="It looks things up first, then builds a lesson you play with, right in your chat. Free and open source.">
@@ -36,14 +36,14 @@
 
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="#top" aria-label="learn, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>learn</a>
+    <a class="brand" href="#top" aria-label="Visualize, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>Visualize</a>
     <nav aria-label="Main">
       <a href="#what">What it does</a>
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/wilsont306/visualize-mcp">GitHub</a>
     </nav>
-    <a class="btn btn-small" href="#install">Get learn</a>
+    <a class="btn btn-small" href="#install">Get Visualize</a>
     <details class="menu">
       <summary aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></summary>
       <nav aria-label="Menu">
@@ -250,7 +250,7 @@
   </section>
   </div>
 
-  <!-- A lesson as learn makes it. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
+  <!-- A lesson as Visualize makes it. What is marked data-fact comes from lessons/lessons.js, which tools/lessons.mjs makes out of the lessons. -->
   <section class="wrap taken" id="lesson" aria-labelledby="what-t">
     <h2 id="what-t">Now a <span class="marked arrives">whole lesson</span></h2>
     <div class="beside">
@@ -262,7 +262,7 @@
           <noscript><p>It needs scripts, and they are off in your browser.</p></noscript>
         </div>
         <div class="own" hidden>
-          <a class="btn" href="#install">Get learn</a>
+          <a class="btn" href="#install">Get Visualize</a>
           <a class="other" href="lessons/cell.html" target="_blank" rel="noopener" data-alone>Open it on a page of its own</a>
         </div>
       </div>
@@ -299,7 +299,7 @@
   </section>
 
   <section class="wrap part beside" id="install" aria-labelledby="install-t">
-    <h2 id="install-t">Get learn</h2>
+    <h2 id="install-t">Get Visualize</h2>
     <div class="kit">
       <div class="tabs" hidden>
         <div role="tablist" aria-label="Install via">
@@ -317,7 +317,7 @@
       <div class="way" role="tabpanel" id="install-agent" aria-labelledby="tab-agent">
         <h3>Your agent</h3>
         <p class="how">Paste this into Claude Code, Codex, Cursor or any agent.</p>
-        <div class="box"><code id="for-agent">Add the "learn" MCP server for me. It runs with the command npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-agent"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <div class="box"><code id="for-agent">Add the "visualize" MCP server for me. It runs with the command npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-agent"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
         <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
 
@@ -343,11 +343,11 @@
           <div class="system" role="group" aria-label="Your system" hidden><button type="button" data-pick-system="unix">Mac or Linux</button><button type="button" data-pick-system="windows">Windows</button></div>
           <div data-system="unix">
             <p class="how">On Mac or Linux, run this in a terminal.</p>
-            <div class="box"><code id="for-code">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> learn <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+            <div class="box"><code id="for-code">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> visualize <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
           </div>
           <div data-system="windows">
             <p class="how">On Windows, run this in PowerShell.</p>
-            <div class="box"><code id="for-code-windows">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> learn <span class="nb">"--"</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+            <div class="box"><code id="for-code-windows">claude mcp add <span class="nb">--scope user</span> <span class="nb">--transport stdio</span> visualize <span class="nb">"--"</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-code-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
           </div>
         </div>
         <p class="needs">Needs Node 20.6 or newer.</p>
@@ -356,21 +356,21 @@
       <div class="way" role="tabpanel" id="install-codex" aria-labelledby="tab-codex">
         <h3>Codex</h3>
         <p class="how">Run this in a terminal.</p>
-        <div class="box"><code id="for-codex">codex mcp add learn <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-codex"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <div class="box"><code id="for-codex">codex mcp add visualize <span class="nb">--</span> npx <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-codex"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
         <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
 
       <div class="way" role="tabpanel" id="install-gemini" aria-labelledby="tab-gemini">
         <h3>Gemini CLI</h3>
         <p class="how">Run this in a terminal.</p>
-        <div class="box"><code id="for-gemini">gemini mcp add <span class="nb">--scope user</span> learn npx <span class="nb">--</span> <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-gemini"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+        <div class="box"><code id="for-gemini">gemini mcp add <span class="nb">--scope user</span> visualize npx <span class="nb">--</span> <span class="nb">-y</span> <span class="nb">visualize-mcp</span></code><button class="copy" type="button" data-copy="#for-gemini"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
         <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
 
       <div class="way" role="tabpanel" id="install-cursor" aria-labelledby="tab-cursor">
         <h3>Cursor</h3>
         <p class="how">Press the button, then confirm in Cursor.</p>
-        <div class="box"><a class="btn" href="cursor://anysphere.cursor-deeplink/mcp/install?name=learn&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0="><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add to Cursor</a><code class="file">npx -y visualize-mcp</code></div>
+        <div class="box"><a class="btn" href="cursor://anysphere.cursor-deeplink/mcp/install?name=visualize&amp;config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0="><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add to Cursor</a><code class="file">npx -y visualize-mcp</code></div>
         <p class="needs">Needs Node 20.6 or newer.</p>
       </div>
 
@@ -382,11 +382,11 @@
           <div class="system" role="group" aria-label="Your system" hidden><button type="button" data-pick-system="unix">Mac or Linux</button><button type="button" data-pick-system="windows">Windows</button></div>
           <div data-system="unix">
             <p class="how">Or, on Mac or Linux, run this in a terminal.</p>
-            <div class="box"><code id="for-vscode">code <span class="nb">--add-mcp</span> <span class="nb">'{"name":"learn",</span><wbr><span class="nb">"command":"npx",</span><wbr><span class="nb">"args":["-y",</span><wbr><span class="nb">"visualize-mcp"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+            <div class="box"><code id="for-vscode">code <span class="nb">--add-mcp</span> <span class="nb">'{"name":"visualize",</span><wbr><span class="nb">"command":"npx",</span><wbr><span class="nb">"args":["-y",</span><wbr><span class="nb">"visualize-mcp"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
           </div>
           <div data-system="windows">
             <p class="how">Or, on Windows, run this in PowerShell.</p>
-            <div class="box"><code id="for-vscode-windows">code <span class="nb">--add-mcp</span> <span class="nb">'{\"name\":\"learn\",</span><wbr><span class="nb">\"command\":\"npx\",</span><wbr><span class="nb">\"args\":[\"-y\",</span><wbr><span class="nb">\"visualize-mcp\"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
+            <div class="box"><code id="for-vscode-windows">code <span class="nb">--add-mcp</span> <span class="nb">'{\"name\":\"visualize\",</span><wbr><span class="nb">\"command\":\"npx\",</span><wbr><span class="nb">\"args\":[\"-y\",</span><wbr><span class="nb">\"visualize-mcp\"]}'</span></code><button class="copy" type="button" data-copy="#for-vscode-windows"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i done" aria-hidden="true"><use href="#i-check"/></svg><span>Copy</span></button></div>
           </div>
         </div>
         <p class="needs">Needs Node 20.6 or newer.</p>
@@ -430,7 +430,7 @@
 </main>
 
 <footer class="wrap foot">
-  <a class="brand" href="#top" aria-label="learn, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>learn</a>
+  <a class="brand" href="#top" aria-label="Visualize, back to the top"><svg class="i" aria-hidden="true"><use href="#i-book-open"/></svg>Visualize</a>
   <nav aria-label="Footer">
     <a href="#what">What it does</a>
     <a href="#install">Install</a>

@@ -788,8 +788,8 @@ test('About this view, at the foot of the settings, lists what the host told the
       'Safe area': 'top 0 · right 0 · bottom 12 · left 0',
       Theme: 'dark',
       'Style variables': `${Object.keys(TOKENS).length}, fonts no`,
-      Messages: 'yes: text',
-      'Model context': 'yes: text',
+      Messages: 'yes, text',
+      'Model context': 'yes, text',
       'Server tools': 'yes',
       'Server resources': 'no',
       Sampling: 'no',
@@ -812,7 +812,7 @@ test('About this view, at the foot of the settings, lists what the host told the
     await shootBeside(host, 'side-report', 620);
 
     // Copy: this frame may not write to the clipboard, so the text shows in a box, selected, to copy by hand.
-    const text = ['About this view', ...Object.entries(moved).map(([name, value]) => `${name}: ${value}`)].join('\n');
+    const text = ['About this view', ...Object.entries(moved).map(([name, value]) => `${name.padEnd(17)}${value}`)].join('\n');
     const box = frame.locator('#about-text');
     assert.ok(await box.isHidden(), 'no box before Copy');
     await frame.locator('#about-copy').click();

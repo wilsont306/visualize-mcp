@@ -49,6 +49,41 @@ test('gears that are to mesh and don’t are told, with the size, the place or t
   }
 });
 
+test('a turn arrow whose way goes round against its part is told, and only where it can’t be meant so', () => {
+  // A bar on a post, with a bolt fixed to it and a pedal that hangs at its end. turns: how each stands at 0, 2 and 4 s.
+  const parts = [box('post', [0, 1.6, -0.6], [0.4, 3, 0.6]), box('bar', [0, 3, 0], [3, 0.4, 0.4], { axis: 'z' }), { ...box('bolt', [1, 0, 0.3], [0.2, 0.2, 0.2]), parent: 'bar' }, { ...box('pedal', [1.4, 0, 0.6], [0.3, 0.2, 0.8]), parent: 'bar', axis: 'z' }];
+  const turning = (on, way, turns, pose = 1) => {
+    const keyframes = [0, 1, 2].map((n) => ({ t: 2 * n, names: { bar: '' }, joints: Object.fromEntries(Object.entries(turns).map(([id, angles]) => [id, angles[n]])), ...(n === pose && { arrows: [{ on, kind: 'turn', ...(way && { way }), says: 'Round' }] }) }));
+    return { ...model(parts), keyframes };
+  };
+  const told = /the turn arrow on "(bar|bolt)" at 2 s goes the other way round than the part turns then\. Next time leave out its "way", or turn it round: \[0, 0, -1\]/;
+  const right = { bar: [0, -50, -100] };
+  assert.match(said(turning('bar', [0, 0, 1], right)), told);
+  assert.match(said(turning('bolt', [0, 0, 1], right)), told, 'what is fixed to it turns as it does');
+  assert.match(said(turning('bar', [0, 0, 1], { bar: [1080, 0, -1080] })), told, 'however fast');
+  assert.match(said(turning('bar', [0, 0, 1], { bar: [0, 0, -50] })), told, 'it starts there');
+  quiet(turning('bar', [0, 0, -2], right), 'with it');
+  quiet(turning('bar', undefined, right), 'the page takes the right way');
+  quiet(turning('bar', [0, 0, 1], { bar: [0, 50, 0] }), 'it tells how the part came there');
+  quiet(turning('bar', [0, 0, 1], { bar: [0, -50, -50] }), 'the part stands still then: it may be a push back');
+  quiet(turning('bar', [0, 0, 1], right, 2), 'in the last pose nothing comes any more');
+  quiet(turning('bar', [0, 1, 0], right), 'about another axis');
+  quiet(turning('pedal', [0, 0, -1], { bar: [0, -50, -100], pedal: [0, 50, 100] }), 'a pedal that stays level goes round with its crank');
+  quiet(turning('pedal', [0, 0, 1], { bar: [0, -50, -100], pedal: [0, 50, 100] }), 'and turns on it the other way');
+  // Also where the crank is the root, which turns by itself.
+  const wheel = (on, z) => ({ type: 'rig', id: 'm', parts: [{ id: 'crank', shape: 'box', size: [4, 0.4, 0.4] }, { ...box('pedal', [1.7, 0, 0.5], [0.3, 0.2, 0.8]), parent: 'crank', axis: 'z' }], keyframes: [{ t: 0, names: { crank: '' }, arrows: [{ on, kind: 'turn', way: [0, 0, z], says: 'Round' }] }, { t: 2, names: { pedal: '' }, turn: [0, 0, -100], joints: { pedal: 30 } }] });
+  quiet(wheel('pedal', -1), 'with the crank');
+  quiet(wheel('crank', -1), 'the root goes with it');
+  assert.match(said(wheel('crank', 1)), /"crank" at 0 s goes the other way.* Next time turn it round: \[0, 0, -1\]/, 'the root has no hinge the page could take');
+  // The page would take the hinge of the pedal, which does not turn.
+  assert.match(said(turning('pedal', [0, 0, 1], right)), /"pedal" at 2 s goes the other way.* Next time turn it round: \[0, 0, -1\]/);
+  // What slows a part down is right to go against it.
+  const slowed = turning('bar', [0, 0, 1], right);
+  const arrow = (over) => ({ ...slowed, keyframes: slowed.keyframes.map((k) => (k.arrows ? { ...k, arrows: over(k.arrows[0]) } : k)) });
+  quiet(arrow((a) => [{ ...a, says: 'Friction' }]), 'friction');
+  quiet(arrow((a) => [{ on: 'bar', kind: 'turn', says: 'Turns' }, { ...a, says: 'The wind' }]), 'the other arrow shows how it turns');
+});
+
 test('the side it advises shows both what is named and the letters', () => {
   // A part, and a screen that hides it from one side only.
   const toward = ([round, up], [x, y, z], far) => {

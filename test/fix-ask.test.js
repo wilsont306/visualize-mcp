@@ -19,7 +19,7 @@ const words = (q) => (Array.isArray(q) ? q[0] : q);
 // ---- What Ask offers ------------------------------------------------------------------------------------------------
 
 test('content-1, chat-4: right but not sure, with the reason still to write, Ask offers a hint toward it, not the reason', () => {
-  const what = 'The question: “How many comparisons?”';
+  const what = 'The question is “How many comparisons?”';
   const guessed = { right: true, said: '28', truth: '28', sure: 'guess' };
   const open = checkAsks(what, guessed, false);
   assert.equal(open.about, `${what} I answered “28” without being sure and it was right. The lesson asks me to say why in my own words first.`);

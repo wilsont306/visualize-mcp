@@ -454,7 +454,7 @@ Five kinds. One state set for all of them.
   row too.)
 - The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
   and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
-  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Answer: …" once the
+  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Should be …" once the
   answer is shown, under the name where the row has no room for it. A typed answer: the disc stands in the field's end, and
   the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
@@ -520,7 +520,7 @@ Five kinds. One state set for all of them.
 - "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
   or on a right answer that was not sure, once that is settled.
 - "The answer", after a second miss of options or a guess, or Show answer, is a comment of its own under the first: a ✓ disc and the word in
-  `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
+  `--ds-right`, the answer, "Why?" and the reason, the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try, and is in view then: with the question where both fit, else before it.
@@ -621,7 +621,7 @@ Five kinds. One state set for all of them.
 - Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`; 296 at 1050px+), 24 apart, where the names keep at least 240
   (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
   shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence;
-  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia
+  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo, author and licence on Wikimedia
   Commons"). On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it. At 1050px+ the steps stay beside the photo however many there are: up to nine in one column, more in two.
@@ -699,7 +699,7 @@ Five kinds. One state set for all of them.
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
   that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
   difference; between two values of one printed line it is a difference. A program that prints nothing has "(nothing)" there.
-- After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
+- After the verdict on a guess comes "Why?" and the lesson's reason, then the notes, each after "Line 3". A right guess has the
   notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
   change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that

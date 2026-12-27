@@ -5,7 +5,7 @@
 // its results a short lesson on a topic a press away. The other the page makes at the end of a lesson, of the lesson's new
 // cases that nobody has been asked yet (short): it opens at once on its first question, its topics are the lesson's steps,
 // and its results lead back to them.
-import { checkAsks, teachAsk, clip, closed, quoted, sentences } from './asks.js';
+import { checkAsks, teachAsk, clip, closed, ended, quoted, sentences } from './asks.js';
 import { countsFrom } from './answers.js';
 
 const RULES = 'No help and no marks until you hand it in.';
@@ -144,13 +144,13 @@ export function examSteps({ questions, topics }, kit) {
         const r = results[i];
         if (stateOf(i) === 'decide') {
           return {
-            about: `Question ${i + 1} of ${n}: ${quoted(q.q)} I answered ${closed(quoted(clip(r.said, 200)))} The page can’t tell if that means the same as its answer, ${closed(quoted(clip(r.truth, 200)))}`,
+            about: `Question ${i + 1} of ${n} is ${closed(quoted(q.q))} I answered ${closed(quoted(clip(r.said, 200)))} The page can’t tell if that means the same as its answer, ${closed(quoted(clip(r.truth, 200)))}`,
             list: [['Does my answer mean the same?', 'Check it against the sources and tell me plainly.'], 'Why is that the right answer?', 'Can you ask me another one like this?'],
           };
         }
-        const about = checkAsks(`Question ${i + 1} of ${n}: ${quoted(q.q)}`, given(i) ? r : null, true);
+        const about = checkAsks(`Question ${i + 1} of ${n} is ${closed(quoted(q.q))}`, given(i) ? r : null, true);
         return {
-          about: given(i) ? sentences(about.about, t.counted[i] ? 'I counted it as right myself, because I think it means the same.' : '') : `Question ${i + 1} of ${n}: ${quoted(q.q)} I left it open. The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts && ` ${r.counts}`}`,
+          about: given(i) ? sentences(about.about, t.counted[i] ? 'I counted it as right myself, because I think it means the same.' : '') : `Question ${i + 1} of ${n} is ${closed(quoted(q.q))} I left it open. The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts && ` ${r.counts}`}`,
           list: [about.list[0], ...(stateOf(i) === 'miss' || t.counted[i] ? [['Could my answer be right too?', 'Check it against the sources and tell me plainly.']] : []), ...about.list.slice(1)],
         };
       };
@@ -178,7 +178,7 @@ export function examSteps({ questions, topics }, kit) {
     // Whether the right one is on the card already: among the options, by the parts of a drawing, or as their own.
     const shows = Boolean(q.options) || (q.kind === 'label' && given(i)) || r.right;
     // An order as a list, a line for each: in one line its items run into each other.
-    const answer = shows ? null : q.items ? el('div', {}, el('p', {}, el('b', {}, 'The right order:')), el('ol', {}, ...q.items.map((item) => el('li', {}, rich(item))))) : el('p', {}, el('b', {}, 'The answer: '), rich(r.truth));
+    const answer = shows ? null : q.items ? el('div', {}, el('p', {}, el('b', {}, 'The right order')), el('ol', {}, ...q.items.map((item) => el('li', {}, rich(item))))) : el('p', {}, el('b', {}, 'The answer is '), rich(ended(r.truth)));
     const steps = q.solution ? el('ol', {}, ...q.solution.map((line) => el('li', {}, rich(line)))) : null;
     // What a page reads of a word or a number can fall short of what was meant, and the student knows what they meant. Not where
     // it can't mean the same (near, by the question's view). They can take it back.
@@ -203,7 +203,7 @@ export function examSteps({ questions, topics }, kit) {
       answer,
       shows ? null : r.counts,
       r.may ? mine : null, // right under what it is to be held against
-      r.because ? c.reason(r.because, { lead: 'Why:' }) : null,
+      r.because ? c.reason(r.because, { lead: 'Why?' }) : null,
       steps,
       v.figure?.(),
       r.may ? null : mine,
@@ -267,8 +267,8 @@ export function examSteps({ questions, topics }, kit) {
       // On to a short lesson from Claude; or, after a lesson, back to its step, which is still here.
       const row = (x) => {
         const to = short
-          ? button(`topic-${x.k}`, `Step ${x.step}`, `Go to step ${x.step}: ${plain(x.name)}`, () => short.back(x.of.find((i) => stateOf(i) === 'miss') ?? x.of.find((i) => stateOf(i) !== 'ok')))
-          : button(`topic-${x.k}`, 'Teach me', `Teach me: ${plain(x.name)}`, (e) => teach(x, e.currentTarget));
+          ? button(`topic-${x.k}`, `Step ${x.step}`, `Go to step ${x.step}, ${plain(x.name)}`, () => short.back(x.of.find((i) => stateOf(i) === 'miss') ?? x.of.find((i) => stateOf(i) !== 'ok')))
+          : button(`topic-${x.k}`, 'Teach me', `Teach me ${plain(x.name)}`, (e) => teach(x, e.currentTarget));
         return el('li', {}, words(x), to);
       };
       const group = (title, rows) => (rows.length ? [el('h3', { className: 'eyebrow' }, title), el('ul', { className: 'by-topic' }, ...rows)] : []);
@@ -297,7 +297,7 @@ export function examSteps({ questions, topics }, kit) {
       else c.primary('See the answers', () => ((browsing = true), go(cards[0])));
       if (leaves && !unread && (short || weak.length)) c.aside(leaves);
       c.asks = () => ({
-        about: sentences(`My results: ${told(count(all), 'me').join(', ')}.`, `By ${short ? 'step' : 'topic'}: ${list.map((x) => `${quoted(x.name)} ${told(x, 'me').join(', ')}`).join('; ')}.`),
+        about: sentences(`My results are ${told(count(all), 'me').join(', ')}. This is how each ${short ? 'step' : 'topic'} went.`, ...list.map((x) => `${quoted(x.name)}, ${told(x, 'me').join(', ')}.`)),
         list: [...(weak.length ? ['What should I go over first, and why?'] : ['What should I learn next?']), ['Make me a plan until my exam.', 'Ask me first when it is and how long I have a day.'], ...(all.filter((i) => stateOf(i) === 'miss').length > 1 ? ['What do my mistakes have in common?'] : [])],
       });
     };
@@ -310,7 +310,7 @@ export function examSteps({ questions, topics }, kit) {
       const [first] = byTopic();
       tell({ type: 'test', handedIn: true });
       go(last);
-      if (!first.knows) say(`${told(count(all)).join(', ')}. To go over first: ${plain(first.name)}`);
+      if (!first.knows) say(`${told(count(all)).join(', ')}. Go over this first. ${plain(first.name)}`);
     };
     last.refresh = () => {
       if (kit.isOpen(last)) fromEnd = false;

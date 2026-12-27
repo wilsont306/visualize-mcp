@@ -1,9 +1,9 @@
 {
   "research": {
-    "topic": "Python first steps: numbers, strings, lists and for loops",
+    "topic": "First steps in Python with numbers, strings, lists and for loops",
     "kind": "concept",
     "minutes": 20,
-    "summary": "Python's basic values are numbers and strings, and the most versatile container is the list. Strings and lists are indexed from 0 and sliced with the start included and the end excluded. Lists can change; strings cannot. Assigning a list to a second name does not copy it. A for loop runs its body once for each item of a sequence, and range() makes the sequence of numbers to loop over, never including its end point.",
+    "summary": "Python's basic values are numbers and strings, and the most versatile container is the list. Strings and lists are indexed from 0 and sliced with the start included and the end excluded. Lists can change, but strings cannot. Assigning a list to a second name does not copy it. A for loop runs its body once for each item of a sequence, and range() makes the sequence of numbers to loop over, never including its end point.",
     "sources": [
       {
         "id": 1,
@@ -112,39 +112,39 @@
     ],
     "misconceptions": [
       {
-        "text": "b = a makes a copy of the list. It does not: both names refer to one list.",
+        "text": "People think b = a makes a copy of the list. But both names refer to one list.",
         "sources": [
           1,
           3
         ]
       },
       {
-        "text": "range(1, 10) includes 10. The end point is never part of the sequence.",
+        "text": "People think range(1, 10) includes 10. But the end point is never part of the sequence.",
         "sources": [
           2
         ]
       },
       {
-        "text": "t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.",
+        "text": "People think t = t.sort() or t = t.remove(x) gives back the changed list. But these methods return None, so t becomes None.",
         "sources": [
           3
         ]
       },
       {
-        "text": "The first item is at index 1. Indexing starts at 0.",
+        "text": "People think the first item is at index 1. But indexing starts at 0.",
         "sources": [
           1,
           3
         ]
       },
       {
-        "text": "Dividing two whole numbers with / gives a whole number. / always gives a float; use // for floor division.",
+        "text": "People think dividing two whole numbers with / gives a whole number. But / always gives a float. Use // for floor division.",
         "sources": [
           1
         ]
       },
       {
-        "text": "It is fine to add or delete items in a collection while looping over it. It is tricky to get right; loop over a copy or build a new collection.",
+        "text": "People think it is fine to add or delete items in a collection while looping over it. But it is tricky to get right. Loop over a copy or build a new collection.",
         "sources": [
           2
         ]
@@ -193,16 +193,16 @@
       }
     ],
     "prerequisites": [
-      "A way to run Python: the python command in a terminal, or an online Python editor"
+      "A way to run Python, like the python command in a terminal or an online Python editor"
     ]
   },
   "lesson": {
-    "topic": "Python first steps: numbers, strings, lists and for loops",
+    "topic": "First steps in Python with numbers, strings, lists and for loops",
     "goal": "Predict what short Python with lists prints, and write a loop that adds up a list.",
     "level": "beginner",
     "keyPoints": [
-      "Counting starts at 0: `fruits[0]` is the first item, and `fruits[-1]` is the last.",
-      "A slice or a `range` leaves out its end: `range(1, 4)` gives 1, 2 and 3.",
+      "Counting starts at 0. So `fruits[0]` is the first item, and `fruits[-1]` is the last.",
+      "A slice or a `range` leaves out its end. So `range(1, 4)` gives 1, 2 and 3.",
       "`b = a` gives one list a second name, so a change through either shows in both. `a[:]` makes a copy.",
       "To add up a list, start a total at 0 and add each item to it inside a `for` loop."
     ],
@@ -212,7 +212,7 @@
         "id": "intro",
         "title": "Three rules that trip up beginners",
         "summary": "From 0, ends left out, shared lists.",
-        "text": "Give a cat a second name, and it is still one cat. Python’s names, called variables, work like that: a second name is not a copy. Two more rules: counting starts at 0, and a slice (a piece of a list) or `range` from 1 to 4 stops before 4. A name can stand for a number (`7`), a string (`'kiwi'`), or a list that holds values in order (`['fig', 'kiwi']`).",
+        "text": "Give a cat a second name, and it is still one cat. Python’s names, called variables, work like that. A second name is not a copy. Counting starts at 0, and a slice (a piece of a list) or `range` from 1 to 4 stops before 4. A name can stand for a number (`7`), a string (`'kiwi'`), or a list that holds values in order (`['fig', 'kiwi']`).",
         "sources": [
           1,
           2,
@@ -321,7 +321,7 @@
             "side": "below"
           }
         ],
-        "text": "Many lifts start at floor 0, and so does a list. The third item, `'lime'` (shaded), is at 2, its index. A minus counts from the end: `[-1]` is the last item, `'plum'`.",
+        "text": "Many lifts start at floor 0, and so does a list. The third item, `'lime'` (shaded), is at 2, its index. A minus counts from the end, so `[-1]` is the last item, `'plum'`.",
         "sources": [
           1,
           3
@@ -351,7 +351,7 @@
           },
           {
             "line": 3,
-            "text": "`len()` counts the items. `fruits[-1]` counts from the end: the last item."
+            "text": "`len()` counts the items. `fruits[-1]` counts from the end, so it is the last item."
           }
         ],
         "also": [
@@ -379,7 +379,7 @@
               },
               {
                 "line": 3,
-                "text": "In brackets a minus doesn't count from the end here: `fruits[-1]` is `undefined`. The last item is `fruits.at(-1)`, or `fruits[fruits.length - 1]`."
+                "text": "In brackets a minus doesn't count from the end here, so `fruits[-1]` is `undefined`. The last item is `fruits.at(-1)`, or `fruits[fruits.length - 1]`."
               }
             ]
           },
@@ -407,7 +407,7 @@
               },
               {
                 "line": 3,
-                "text": "No counting from the end here: the last item is `get(size() - 1)`."
+                "text": "You can't count from the end here. The last item is `get(size() - 1)`."
               }
             ]
           }
@@ -534,7 +534,7 @@
         "notes": [
           {
             "line": 2,
-            "text": "`scores[:]` is a slice of the whole list, like a photocopy: a new list with the same items."
+            "text": "`scores[:]` is a slice of the whole list. Like a photocopy, it is a new list with the same items."
           }
         ]
       },
@@ -604,7 +604,7 @@
         "stages": [
           {
             "name": "Take the next item",
-            "text": "for n in range(2, 5): Python takes the next number and names it n."
+            "text": "`for n in range(2, 5):` Python takes the next number and names it `n`."
           },
           {
             "name": "Run the body",
@@ -626,7 +626,7 @@
         "summary": "Change the loop to print 1, 4, 9, 16, 25.",
         "language": "python",
         "task": "modify",
-        "prompt": "Change this loop so it prints the squares of 1 to 5, one per line: 1, 4, 9, 16, 25.",
+        "prompt": "Change this loop so it prints the squares of 1 to 5, one per line. They are 1, 4, 9, 16 and 25.",
         "code": "for n in range(1, 4):\n    print(n)",
         "sources": [
           2
@@ -636,7 +636,7 @@
         "notes": [
           {
             "line": 1,
-            "text": "`range(1, 4)` gives 1, 2 and 3: it stops before the second number."
+            "text": "`range(1, 4)` gives 1, 2 and 3. It stops before the second number."
           }
         ],
         "ask": [
@@ -684,7 +684,7 @@
             "why": [
               null,
               "That would happen with `y = x`.",
-              "Adding to a list is allowed. Lists can change: they are mutable."
+              "Adding to a list is allowed. Lists can change. They are mutable."
             ],
             "because": "x[:] is like a photocopy. Adding to the copy leaves x as [5, 6].",
             "again": {
@@ -751,16 +751,16 @@
         "problems": [
           {
             "kind": "number",
-            "q": "total = 0, then for n in range(2, 7): total = total + n. What is total after the loop?",
+            "q": "`total = 0`, then `for n in range(2, 7): total = total + n`. What is `total` after the loop?",
             "answer": 20,
             "wrong": [
               {
                 "answer": 27,
-                "why": "27 goes one too far: a range stops before its end."
+                "why": "27 goes one too far. A range stops before its end."
               },
               {
                 "answer": 18,
-                "why": "18 starts one too late: a range includes its first number."
+                "why": "18 starts one too late. A range includes its first number."
               }
             ],
             "hint": "List the values of n first. 7 is not one of them.",
@@ -769,16 +769,16 @@
               "2 + 3 + 4 + 5 + 6 = 20."
             ],
             "again": {
-              "q": "total = 0, then for n in range(3, 6): total = total + n. What is total after the loop?",
+              "q": "`total = 0`, then `for n in range(3, 6): total = total + n`. What is `total` after the loop?",
               "answer": 12,
               "wrong": [
                 {
                   "answer": 18,
-                  "why": "18 goes one too far: a range stops before its end."
+                  "why": "18 goes one too far. A range stops before its end."
                 },
                 {
                   "answer": 9,
-                  "why": "9 starts one too late: a range includes its first number."
+                  "why": "9 starts one too late. A range includes its first number."
                 }
               ],
               "hint": "List the values of n first. 6 is not one of them.",
@@ -803,7 +803,7 @@
             "wrong": [
               {
                 "answer": "1:3",
-                "why": "Those are the right numbers. Now write them as Python reads them: the list's name, then the numbers in square brackets."
+                "why": "Those are the right numbers. Now write them as Python reads them. Put the list's name first, then the numbers in square brackets."
               },
               {
                 "answer": "fruits[1:2]",
@@ -910,7 +910,7 @@
         "type": "code",
         "id": "total",
         "title": "Add up a list with a loop",
-        "summary": "Write it yourself: this is the goal.",
+        "summary": "Write it yourself. This is the goal.",
         "language": "python",
         "task": "make",
         "prompt": "Add up the prices with a `for` loop and print the total.",
@@ -946,7 +946,7 @@
           },
           {
             "front": "fruits[-1]?",
-            "back": "'lime'. A minus counts from the end: -1 is the last item."
+            "back": "'lime'. A minus counts from the end, so -1 is the last item."
           },
           {
             "front": "fruits[0:2]?",
@@ -966,7 +966,7 @@
           },
           {
             "front": "Can you do word[0] = 'J' on a string?",
-            "back": "No: a string can't be changed, so Python stops with a TypeError. Build a new string instead."
+            "back": "No. A string can't be changed, so Python stops with a TypeError. Build a new string instead."
           }
         ]
       }

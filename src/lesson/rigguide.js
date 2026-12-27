@@ -37,7 +37,7 @@ export const EXAMPLE = {
     { t: 0, caption: 'The red rod joins the piston to a pin on the wheel.', names: { rod: '', piston: '', pin: '' } },
     { t: 2, caption: 'Hot gas pushes the piston down. The rod pushes the pin, so the wheel has to turn.', joints: { wheel: -90 }, slide: { piston: [0, -1.17, 0] }, arrows: [{ on: 'piston', way: [0, -1.4, 0], says: 'Pushed down' }] },
     { t: 4, caption: 'Now the rod stands straight, so a push down would turn nothing. The heavy wheel keeps going by itself.', joints: { wheel: -180 }, slide: { piston: [0, -2, 0] }, arrows: [{ on: 'wheel', kind: 'turn', says: 'Keeps turning' }] },
-    { t: 6, caption: 'The pin lifts the piston again. Books call this wheel with its pin a crank.', joints: { wheel: -270 }, slide: { piston: [0, -1.17, 0] }, names: { wheel: 'Crank' }, arrows: [{ on: 'piston', way: [0, 1.4, 0], kind: 'move', says: 'Lifted' }] },
+    { t: 6, caption: 'The pin lifts the piston again. This wheel with its pin is called a crank.', joints: { wheel: -270 }, slide: { piston: [0, -1.17, 0] }, names: { wheel: 'Crank' }, arrows: [{ on: 'piston', way: [0, 1.4, 0], kind: 'move', says: 'Lifted' }] },
   ],
 };
 

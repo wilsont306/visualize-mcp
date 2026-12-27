@@ -44,7 +44,7 @@ const plan = async (kind, more = {}) => (await call('research_plan', { topic: 'x
 
 // ---- A word to the student before the search ---------------------------------------------------------------------
 
-const FIRST_WORDS = /Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes\. Don't give away what the lesson will ask them to guess\./;
+const FIRST_WORDS = /Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes\. No dashes or colons in it\. Don't give away what the lesson will ask them to guess\./;
 
 test('the instructions ask for a word to the student before the search, right after the order of the tools', () => {
   const [first] = INSTRUCTIONS.split('\n');

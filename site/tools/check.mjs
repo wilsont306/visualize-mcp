@@ -19,23 +19,23 @@ const NODE = 'Needs Node 20.6 or newer.';
 
 // Every way to install: its tab, the exact text its copy button gives (on Windows, where that differs), the address its button opens, what it has to say, and where a link in that leads. The commands were tried; change one here only with the page, and try it again.
 const WAYS = {
-  agent: { tab: 'Your agent', copies: 'Add the "learn" MCP server for me. It runs with the command npx -y visualize-mcp', says: NODE },
+  agent: { tab: 'Your agent', copies: 'Add the "visualize" MCP server for me. It runs with the command npx -y visualize-mcp', says: NODE },
   desktop: { tab: 'Claude Desktop', opens: FILE, says: 'Download the file, double-click it and confirm.' },
   web: { tab: 'Claude web', copies: 'https://learn-mcp.wilstang306.workers.dev/mcp', says: 'In Claude, open Plugins → Add → Add custom connector, then paste this.', leads: 'https://claude.ai/customize/connectors' }, // the page that Claude's own help sends one to: https://claude.com/docs/connectors/custom/add-unlisted
   code: {
     tab: 'Claude Code',
-    copies: 'claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp',
-    windows: 'claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp',
+    copies: 'claude mcp add --scope user --transport stdio visualize -- npx -y visualize-mcp',
+    windows: 'claude mcp add --scope user --transport stdio visualize "--" npx -y visualize-mcp',
     says: NODE,
   },
-  codex: { tab: 'Codex', copies: 'codex mcp add learn -- npx -y visualize-mcp', says: NODE },
-  gemini: { tab: 'Gemini CLI', copies: 'gemini mcp add --scope user learn npx -- -y visualize-mcp', says: NODE },
-  cursor: { tab: 'Cursor', opens: 'cursor://anysphere.cursor-deeplink/mcp/install?name=learn&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0=', says: NODE },
+  codex: { tab: 'Codex', copies: 'codex mcp add visualize -- npx -y visualize-mcp', says: NODE },
+  gemini: { tab: 'Gemini CLI', copies: 'gemini mcp add --scope user visualize npx -- -y visualize-mcp', says: NODE },
+  cursor: { tab: 'Cursor', opens: 'cursor://anysphere.cursor-deeplink/mcp/install?name=visualize&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0=', says: NODE },
   vscode: {
     tab: 'VS Code',
     opens: 'vscode:mcp/install?%7B%22name%22%3A%22learn%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22visualize-mcp%22%5D%7D',
-    copies: `code --add-mcp '{"name":"learn","command":"npx","args":["-y","visualize-mcp"]}'`,
-    windows: String.raw`code --add-mcp '{\"name\":\"learn\",\"command\":\"npx\",\"args\":[\"-y\",\"visualize-mcp\"]}'`,
+    copies: `code --add-mcp '{"name":"visualize","command":"npx","args":["-y","visualize-mcp"]}'`,
+    windows: String.raw`code --add-mcp '{\"name\":\"visualize\",\"command\":\"npx\",\"args\":[\"-y\",\"visualize-mcp\"]}'`,
     says: NODE,
   },
 };
@@ -601,7 +601,7 @@ const lessons = () => {
       assert.deepEqual([Number(steps), Number(minutes)], [one.steps, one.minutes]);
       const [red] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number));
       assert.ok(red > 200 || red < 1.01 && red > .9, `its paper is dark: ${red}`);
-      assert.equal(await page.locator('.around').getByRole('link', { name: 'Get learn' }).evaluate((a) => a.href), `${site.address}#install`);
+      assert.equal(await page.locator('.around').getByRole('link', { name: 'Get Visualize' }).evaluate((a) => a.href), `${site.address}#install`);
       const photo = page.locator('.photo img').first();
       if (await photo.count()) assert.ok(await photo.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 300; }));
     });
@@ -718,7 +718,7 @@ const lessons = () => {
     await page.route('**/lessons/lesson.js', async (route) => { await held; await route.abort(); });
     await page.reload({ waitUntil: 'commit' });
     await page.locator('#msg').waitFor();
-    assert.match(await page.locator('body').innerText(), new RegExp(`made by learn\\.\\s+Get learn\\s+${LOADS}$`));
+    assert.match(await page.locator('body').innerText(), new RegExp(`made by Visualize\\.\\s+Get Visualize\\s+${LOADS}$`));
     fail();
     await page.getByText('This lesson did not load.').waitFor();
     assert.equal(await page.getByText(LOADS).isVisible(), false);
@@ -753,7 +753,7 @@ const lessons = () => {
   });
 
   check('without scripts a lesson’s own page says what it needs', { path: LESSONS.biology.page, javaScriptEnabled: false }, async (page) => {
-    assert.match(await page.locator('body').innerText(), /^learn\s+A real lesson[^]*This lesson did not load\. It needs scripts, and a connection\. Try again Back to the page$/);
+    assert.match(await page.locator('body').innerText(), /^Visualize\s+A real lesson[^]*This lesson did not load\. It needs scripts, and a connection\. Try again Back to the page$/);
   });
 
   for (const [subject, { title }] of Object.entries(LESSONS)) {
@@ -784,7 +784,7 @@ const lessons = () => {
     await running(page).locator('.step[data-state=now] h2').waitFor();
     const asks = (await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
     assert.ok(asks, 'no question of it has answers to pick from');
-    await goTo(page, `Step ${asks}:`);
+    await goTo(page, `Step ${asks},`);
     assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480));
     const sure = await cameUp(page, '.sure');
     assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
@@ -794,7 +794,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       if (await page.locator('.go').isVisible()) await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      await goTo(page, `Step ${i + 1}:`);
+      await goTo(page, `Step ${i + 1},`);
       const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
       await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
       for (let was = ''; /^Next/.test(await leads()); walked++) {
@@ -820,7 +820,7 @@ const lessons = () => {
       await page.waitForFunction(() => { const inside = document.activeElement.contentDocument?.activeElement.getBoundingClientRect(), { top } = document.activeElement.getBoundingClientRect(); return inside && inside.top + top > 61 && inside.bottom + top < innerHeight; });
       assert.ok(await page.locator('.own').isVisible() && !await page.locator('.go').isVisible());
       for (const [i] of (await stepsOf(subject)).entries()) {
-        await goTo(page, `Step ${i + 1}:`);
+        await goTo(page, `Step ${i + 1},`);
         await frame.locator(`.step[data-state=now] .acts [data-primary]`).waitFor();
         await page.evaluate(stands, 3);
         const [scrolls, tall, lesson] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight, e.contentDocument.querySelector('main').offsetHeight]; });
@@ -848,7 +848,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const cards = ['Goal', ...(await stepsOf(subject)).map((_, i) => `Step ${i + 1}:`), 'Recap'];
+      const cards = ['Goal', ...(await stepsOf(subject)).map((_, i) => `Step ${i + 1},`), 'Recap'];
       for (const card of cards) {
         await goTo(page, card);
         await page.evaluate(stands, 3);
@@ -867,7 +867,7 @@ const lessons = () => {
     await running(page).locator('.step[data-state=now] h2').waitFor();
     const blocks = await stepsOf(SUBJECTS[0].subject);
     let n = 0; // the first of its steps that is much higher than this window
-    for (let high = 0; high < 700; high = await running(page).locator('.step[data-state=now] > .cell').evaluate((card) => card.offsetHeight)) { assert.ok(n < blocks.length, 'none of its steps is higher than the window'); await goTo(page, `Step ${++n}:`); await page.evaluate(stands, 3); }
+    for (let high = 0; high < 700; high = await running(page).locator('.step[data-state=now] > .cell').evaluate((card) => card.offsetHeight)) { assert.ok(n < blocks.length, 'none of its steps is higher than the window'); await goTo(page, `Step ${++n},`); await page.evaluate(stands, 3); }
     const begins = await page.evaluate(() => scrollY + document.querySelector('.lesson').getBoundingClientRect().top), seen = [];
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), begins + 900);
     await page.evaluate(frame);
@@ -928,7 +928,7 @@ const lessons = () => {
   };
   const startsAt = async (page, type) => { // at the first step of its kind, in each lesson that has one
     const found = [];
-    for (const subject of Object.keys(LESSONS)) { const at = (await stepsOf(subject)).findIndex((block) => block.type === type); if (at >= 0) found.push(async () => { await afresh(page); await page.locator(`.which [data-lesson=${subject}]`).click(); await page.locator('.go .btn').click(); await running(page).locator('.step[data-state=now] h2').waitFor(); await goTo(page, `Step ${at + 1}:`); await page.evaluate(stands, 3); return running(page).locator('.step[data-state=now]'); }); }
+    for (const subject of Object.keys(LESSONS)) { const at = (await stepsOf(subject)).findIndex((block) => block.type === type); if (at >= 0) found.push(async () => { await afresh(page); await page.locator(`.which [data-lesson=${subject}]`).click(); await page.locator('.go .btn').click(); await running(page).locator('.step[data-state=now] h2').waitFor(); await goTo(page, `Step ${at + 1},`); await page.evaluate(stands, 3); return running(page).locator('.step[data-state=now]'); }); }
     return found;
   };
 
@@ -1119,7 +1119,7 @@ const lessons = () => {
       // the settings take the place of a step, whichever of the two is higher
       const settings = running(page).getByRole('button', { name: 'Settings' });
       for (const [i] of (await stepsOf(subject)).entries()) {
-        await goTo(page, `Step ${i + 1}:`);
+        await goTo(page, `Step ${i + 1},`);
         await page.evaluate(stands, 3);
         const was = await high();
         fits(was, `step ${i + 1} of “${title}”`);
@@ -1142,7 +1142,7 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
-    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
+    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1},`);
     const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
     for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
@@ -1156,7 +1156,7 @@ const lessons = () => {
   for (const { page: path, title } of Object.values(LESSONS)) {
     if (RUNS.includes(path)) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
       const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
-      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1}:"]`).first().click();
+      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1},"]`).first().click();
       await step.locator('.code-edit').waitFor();
       if (await guess.count()) await guess.fill('20');
       await step.getByRole('button', { name: /^Run/ }).click();
@@ -1171,7 +1171,7 @@ const lessons = () => {
     await running(page).locator('#settings-done').click();
     await page.waitForFunction((least) => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'), steps = [...contentDocument.querySelectorAll('.step')]; return steps.length > 3 && steps.every((step) => step.checkVisibility()) && clientHeight > least && contentDocument.documentElement.scrollHeight <= clientHeight; }, LEAST);
     for (const number of [LESSONS[SUBJECTS[0].subject].steps, 2]) {
-      await goTo(page, `Step ${number}:`);
+      await goTo(page, `Step ${number},`);
       const title = running(page).locator('h2:focus');
       await page.evaluate(stands, 20); // it goes there smoothly
       const { y } = await title.boundingBox();
@@ -1193,7 +1193,7 @@ const lessons = () => {
     await page.waitForURL(`**/${LESSONS.chemistry.page}#go`);
     await page.locator('.step[data-state=now] h2').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-    await page.getByRole('link', { name: 'Get learn' }).tap();
+    await page.getByRole('link', { name: 'Get Visualize' }).tap();
     await page.waitForURL(/\/#install$/);
   });
 };
@@ -1941,6 +1941,14 @@ const wholePage = () => {
     }
   });
 
+  check('the name at the top keeps clear of the button beside it', PHONE, async (page) => {
+    for (const width of [320, 340, 359, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const [name, button] = await page.locator('.top-row').evaluate((row) => [row.querySelector('.brand'), row.querySelector('.btn')].map((one) => { const { left, right } = one.getBoundingClientRect(); return { left, right }; }));
+      assert.ok(button.left - name.right >= 16, `at ${width} there are ${button.left - name.right} px between them`);
+    }
+  });
+
   check('the menu on a phone opens, closes and leads on', PHONE, async (page) => {
     const menu = page.locator('.menu nav'), button = page.locator('.menu summary');
     await button.click();
@@ -2075,10 +2083,12 @@ const wholePage = () => {
       for (const text of page.split(/<\/?(?:p|h\d|li|ul|ol|div|section|header|footer|nav|main|a|button|label|figure|figcaption|blockquote|option|select|summary|details|title|svg|text|g)\b[^>]*>/)) look(plain(text.replace(/<[^>]*>/g, '')), file);
     }
     // What the scripts of the home page say, in quotes: the names in the pictures, their stories, answers, buttons. The text of a program on a drawn card is not ours, what begins with a bracket is a question to the browser, and the programs for the graphics card stay.
-    for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, and the lesson page's own are held where it is made (src/page/)
+    for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, as are the labels of the lesson page. Its other words are held where it is made (src/page/)
       for (const text of quoted((await read(file)).replace(/^export const CODE = .*$/m, ''))) if (/[a-z]{3}/i.test(text) && !/^\s*[(<]|calc\(|\bvoid main\b|\bvec3\b|^uniform /.test(text)) { look(text, file); said++; }
     }
-    // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with learn.
+    // The labels in the lessons, which an older page wrote with a colon. One that is back means the lessons are to be made again by lessons.mjs.
+    assert.deepEqual((await read('lessons/lesson.js')).match(/["'`](?:Photo|Tip|Why|Answer|Your goal|Your reason): /g), null, 'the lesson page here is an old one');
+    // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with Visualize.
     const pictures = new URL('../../src/pictures/', import.meta.url), data = [['lessons.js', LESSONS]];
     for (const { page } of Object.values(LESSONS)) data.push([page, await wordsOf(page.match(/(\w+)\.html$/)[1])]);
     for (const file of (await readdir(pictures)).filter((one) => one.endsWith('.json'))) data.push([file, JSON.parse(await readFile(new URL(file, pictures), 'utf8'))]);

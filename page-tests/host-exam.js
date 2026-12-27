@@ -353,7 +353,7 @@ test('the results have the weakest topic first, then what is known; each answer 
     // Wrong: 1 (choice), 2 (number), 4 (word), 5 (order). Not sure: 6. Left open: 7 (number), 9 (choice).
     await take(frame, QUESTIONS, (i) => ({ 0: false, 1: false, 3: false, 4: false, 5: 'unsure', 6: null, 8: null })[i] ?? (i in { 6: 1, 8: 1 } ? null : true));
     await press(frame);
-    assert.equal(await said(frame), 'Results. 4 of 8 correct, 2 left open, 1 not sure. To go over first: What goes into each stage, and what comes out.');
+    assert.equal(await said(frame), 'Results. 4 of 8 correct, 2 left open, 1 not sure. Go over this first. What goes into each stage, and what comes out.');
     assert.deepEqual(await results(frame), {
       score: '4 of 8 correct · 2 left open · 1 not sure',
       'Go over these': [
@@ -380,16 +380,16 @@ test('the results have the weakest topic first, then what is known; each answer 
     assert.deepEqual(Object.keys(by), [1, 2, 4, 5, 6, 7, 9].map((k) => `step-question-${k}`));
     const has = (k, ...lines) => lines.forEach((line) => assert.ok(by[`step-question-${k}`].includes(line), `question ${k} says “${line}”: ${by[`step-question-${k}`].join(' / ')}`));
     const options = (k) => frame.locator(`#step-question-${k} .opt:not([hidden])`).evaluateAll((rows) => rows.map((row) => `${row.children[2].textContent}: ${row.querySelector('.tag').textContent}`).sort());
-    has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Notes on the wrong answers');
+    has(1, 'Not quite', QUESTIONS[0].why[2], `Why? ${QUESTIONS[0].because}`, 'Notes on the wrong answers');
     assert.deepEqual(await options(1), ['ATP: Answer', 'Glucose: Yours, not quite']);
-    has(2, 'Not quite', 'The answer: 18', ...QUESTIONS[1].solution);
+    has(2, 'Not quite', 'The answer is 18.', ...QUESTIONS[1].solution);
     assert.ok(!by['step-question-2'].includes('Mine means the same'), '1 is not another way to write 18');
-    has(4, 'The answer: stroma', 'Mine means the same');
-    has(5, 'Not quite', 'The right order:', ...QUESTIONS[4].items, `Why: ${QUESTIONS[4].because}`);
+    has(4, 'The answer is stroma.', 'Mine means the same');
+    has(5, 'Not quite', 'The right order', ...QUESTIONS[4].items, `Why? ${QUESTIONS[4].because}`);
     assert.deepEqual(await frame.locator('#step-question-5 .comment ol > li').allTextContents(), QUESTIONS[4].items, 'the right order is a list');
-    has(6, 'Correct, but you weren’t sure', `Why: ${QUESTIONS[5].because}`);
+    has(6, 'Correct, but you weren’t sure', `Why? ${QUESTIONS[5].because}`);
     assert.deepEqual(await options(6), ['ATP and NADPH: , not sure']);
-    has(7, 'You left this one open', 'The answer: 7.27 g', 'Anything from 7.22 to 7.32 counts.');
+    has(7, 'You left this one open', 'The answer is 7.27 g.', 'Anything from 7.22 to 7.32 counts.');
     assert.ok(!by['step-question-7'].includes('Your answer'), 'no empty box');
     has(9, 'You left this one open');
     assert.deepEqual(await options(9), ['It needs what only the light can make: Answer']);
@@ -487,7 +487,7 @@ test('a word marked wrong can be counted by the student’s own word, and taken 
     // Two quick presses count it, and don't take it back at once.
     const box = await button(frame, 'Mine means the same').boundingBox();
     await tab.mouse.dblclick(box.x + 20, box.y + box.height / 2);
-    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer is stroma\./);
     assert.equal(await now(frame).locator('.typed .disc').getAttribute('class'), 'disc right');
     assert.ok(await held('Undo'), 'the keyboard stays on what takes it back');
     assert.equal(await label(frame), 'Back to the results', 'not on to a question that was right');
@@ -533,10 +533,10 @@ test('a right word with more round it is the student’s to decide: the answer s
     assert.equal((await results(frame)).score, '9 of 10 correct · 1 to decide');
     await press(frame);
     assert.equal(await at(frame), 'step-question-4');
-    assert.match(await now(frame).locator('.comment').innerText(), /^Does yours mean the same\?\s+The answer: stroma\s+Mine means the same\s+/);
+    assert.match(await now(frame).locator('.comment').innerText(), /^Does yours mean the same\?\s+The answer is stroma\.\s+Mine means the same\s+/);
     assert.equal(await now(frame).locator('.typed .disc').getAttribute('class'), 'disc unsure');
     await button(frame, 'Mine means the same').press('Enter');
-    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer is stroma\./);
     await until(() => told(seen).results, (text) => text === '9 of 10 correct, 1 counted by the student', 'Claude to be told');
     assert.equal(told(seen).toDecide, undefined);
     await button(frame, 'Undo').press('Enter');
@@ -549,11 +549,11 @@ test('a right word with more round it is the student’s to decide: the answer s
     await press(other.frame);
     await type(other.frame, 'not the stroma');
     await press(other.frame);
-    assert.match(await now(other.frame).locator('.comment').innerText(), /^Not quite\s+The answer: stroma/);
+    assert.match(await now(other.frame).locator('.comment').innerText(), /^Not quite\s+The answer is stroma\./);
     assert.equal(told(other.seen).results, '9 of 10 correct', 'it is not left to decide');
     assert.equal(told(other.seen).toDecide, undefined);
     await button(other.frame, 'Mine means the same').press('Enter');
-    assert.match(await now(other.frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: stroma/);
+    assert.match(await now(other.frame).locator('.comment').innerText(), /^Counted as correct\s+The answer is stroma\./);
   } finally {
     await other.tab.close();
   }
@@ -620,10 +620,10 @@ test('a very large answer and what counts for it are shown with a power of ten, 
     await press(frame);
     await frame.locator('#chips .chip').nth(2).click();
     const text = await now(frame).locator('.comment').innerText();
-    assert.match(text, /The answer: 6\.02 × 10²³\s+Anything from 6\.01 × 10²³ to 6\.03 × 10²³ counts\./);
+    assert.match(text, /The answer is 6\.02 × 10²³\.\s+Anything from 6\.01 × 10²³ to 6\.03 × 10²³ counts\./);
     assert.doesNotMatch(await everything(frame), /\de\+\d/);
     await frame.locator('#chips .chip').nth(7).click();
-    assert.match(await now(frame).locator('.comment').innerText(), /Not quite\s+The answer: 125 mL/);
+    assert.match(await now(frame).locator('.comment').innerText(), /Not quite\s+The answer is 125 mL\./);
     assert.equal(await button(frame, 'Mine means the same').isVisible(), false);
   } finally {
     await tab.close();
@@ -641,7 +641,7 @@ test('a more exact number than a rounded answer can be counted, where the soluti
     await press(frame);
     await frame.locator('#chips .chip').nth(2).click();
     await button(frame, 'Mine means the same').click();
-    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: 312 g/);
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer is 312 g\./);
   } finally {
     await tab.close();
   }
@@ -653,19 +653,19 @@ test('Teach me sends one message, also for two quick presses, with what went wro
     await press(frame);
     await take(frame, QUESTIONS, (i) => (i === 1 ? false : i === 5 ? 'unsure' : i === 6 ? null : true));
     await press(frame);
-    const to = now(frame).getByRole('button', { name: 'Teach me: Counting with the equation' });
+    const to = now(frame).getByRole('button', { name: 'Teach me Counting with the equation' });
     const box = await to.boundingBox();
     await tab.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await until(() => now(frame).locator('.by-topic li').first().locator('.tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the note');
     assert.deepEqual(seen.messages, [
-      `Please teach me “Counting with the equation” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “Photosynthesis” and got 0 of 1 correct, 1 left open there. Question 2: “${QUESTIONS[1].q}” I said “1”. The answer: “18”. Question 7: “${QUESTIONS[6].q}” I left it open. The answer: “7.27 g”. Anything from 7.22 to 7.32 counts. Start from what I got wrong, and end with two new questions on it. Then offer me “How the two stages need each other” the same way.`,
+      `Please teach me “Counting with the equation” in a short lesson of 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “Photosynthesis” and got 0 of 1 correct, 1 left open there. Question 2 is “${QUESTIONS[1].q}” I said “1”. The answer is “18”. Question 7 is “${QUESTIONS[6].q}” I left it open. The answer is “7.27 g”. Anything from 7.22 to 7.32 counts. Start from what I got wrong, and end with two new questions on it. Then offer me “How the two stages need each other” the same way.`,
     ]);
     // The results are drawn again only where they change: the keyboard and the note stay.
     await to.focus();
     await frame.locator('#ask-btn').click();
     await frame.locator('#ask-btn').click();
     assert.ok(await now(frame).locator('.by-topic .tutor-note').isVisible());
-    await now(frame).getByRole('button', { name: 'Teach me: How the two stages need each other' }).click();
+    await now(frame).getByRole('button', { name: 'Teach me How the two stages need each other' }).click();
     await until(() => seen.messages.length, (n) => n === 2, 'the second message');
     assert.match(seen.messages[1], /which is right, but I was not sure\. Start from what I was not sure of, and end with two new questions on it\. Then offer me “Counting with the equation” the same way\.$/);
   } finally {
@@ -686,12 +686,12 @@ test('Ask, once it is handed in: what to go over first, and whether an answer co
     assert.deepEqual(await asks(), ['What should I go over first, and why?', 'Make me a plan until my exam.', 'What do my mistakes have in common?']);
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
-    assert.match(seen.messages[0], /^I took the test “Photosynthesis”\. My results: 8 of 10 correct\. By topic: “Counting with the equation” 1 of 2 correct; .* What should I go over first, and why\?$/);
+    assert.match(seen.messages[0], /^I took the test “Photosynthesis”\. My results are 8 of 10 correct\. This is how each topic went\. “Counting with the equation”, 1 of 2 correct\. .* What should I go over first, and why\?$/);
     await press(frame);
     assert.deepEqual(await asks(), ['Why is my answer wrong?', 'Could my answer be right too?', 'Can you explain the idea behind this?', 'Can you ask me another one like this?']);
     await now(frame).locator('.ask-list .btn-row').nth(1).click();
     await until(() => seen.messages.length, (n) => n === 2, 'the message');
-    assert.equal(seen.messages[1], `I took the test “Photosynthesis” and am looking at its answers. Question 1 of 10: “${QUESTIONS[0].q}” I answered “Glucose”, but it wasn’t right. The answer was “ATP”. Could my answer be right too? Check it against the sources and tell me plainly.`);
+    assert.equal(seen.messages[1], `I took the test “Photosynthesis” and am looking at its answers. Question 1 of 10 is “${QUESTIONS[0].q}” I answered “Glucose”, but it wasn’t right. The answer was “ATP”. Could my answer be right too? Check it against the sources and tell me plainly.`);
   } finally {
     await tab.close();
   }
@@ -717,7 +717,7 @@ test('all of a test on one page: a number that can’t be read says so, the keyb
     assert.match(await card(1).innerText(), /Not quite/);
     assert.match(await card(3).innerText(), /You left this one open/);
     // A result that changes elsewhere on the page leaves the keyboard on its row.
-    const teach = last.getByRole('button', { name: 'Teach me: Where the oxygen comes from' });
+    const teach = last.getByRole('button', { name: 'Teach me Where the oxygen comes from' });
     await teach.focus();
     await frame.locator('#step-question-1 summary').evaluate((line) => line.click());
     assert.equal(await teach.evaluate((b) => b === document.activeElement), true);
@@ -840,7 +840,7 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     await press(frame);
     await press(frame);
     assert.equal(await label(frame), 'Ten new ones from Claude');
-    await button(frame, 'Go to step 4: What happens at night').click();
+    await button(frame, 'Go to step 4, What happens at night').click();
     assert.equal(await at(frame), 'step-night');
     assert.match(await now(frame).innerText(), /The sun goes down\. Which of the two runs out first\?/, 'both of its two were missed: on the first');
     // The lesson's last card has a line for it, and more tests come from Claude.
@@ -855,8 +855,8 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     assert.equal(await at(frame), 'step-results');
     await press(frame);
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
-    const from4 = `step 4, “What happens at night”, question 1, on a new case, where I answered “The building of sugar”; step 4, “What happens at night”, question 2, on a new case, where I answered “`;
-    assert.ok(seen.messages[0].startsWith(`I took a short test at the end of the lesson “Photosynthesis: the two stages”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 6 of 6 right first time; practice problems: 3 of 3 right first time; in a short test on new cases: 6 of 8 correct. Ask again, on new cases, what I missed the first time: ${from4}`), seen.messages[0]);
+    const from4 = `step 4, “What happens at night”, question 1, on a new case, where I answered “The building of sugar”. Also step 4, “What happens at night”, question 2, on a new case, where I answered “`;
+    assert.ok(seen.messages[0].startsWith(`I took a short test at the end of the lesson “The two stages of photosynthesis”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research, or the practice tool if you don’t have it). Here are my results so far. 6 of 6 questions right first time. 3 of 3 practice problems right first time. 6 of 8 correct in a short test on new cases. Ask again, on new cases, what I missed the first time. That was ${from4}`), seen.messages[0]);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -878,7 +878,7 @@ test('from the results a press goes to the step on the question whose new case w
       await press(frame);
     }
     await press(frame);
-    await button(frame, 'Go to step 4: What happens at night').click();
+    await button(frame, 'Go to step 4, What happens at night').click();
     assert.equal(await at(frame), 'step-night');
     assert.equal(await asked(), night.questions[0].q);
     assert.equal(await over(), 'Question 1 of 2 · You missed one like this in the short test');
@@ -895,7 +895,7 @@ test('from the results a press goes to the step on the question whose new case w
     assert.equal(await at(frame), 'step-exam');
     await toStep(frame, -1);
     await now(frame).locator('.look-again .btn-row').click();
-    await button(frame, 'Go to step 6: Count with the equation').click();
+    await button(frame, 'Go to step 6, Count with the equation').click();
     assert.equal(await asked(), count.problems[1].q);
     assert.match(await over(), /^Problem 2 of 3 · You left one like this open in the short test$/);
     assert.equal(await now(frame).locator('.answer').inputValue(), count.problems[1].accept[0]);
@@ -906,20 +906,20 @@ test('from the results a press goes to the step on the question whose new case w
     // The step opens there again however it was left; and Ask is on the question it shows.
     await toStep(frame, -1);
     await now(frame).locator('.look-again .btn-row').click();
-    await button(frame, 'Go to step 6: Count with the equation').click();
+    await button(frame, 'Go to step 6, Count with the equation').click();
     assert.equal(await asked(), count.problems[1].q);
     const before = seen.messages.length;
     await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === before + 1, 'the message');
-    assert.ok(seen.messages.at(-1).includes(`Problem 2 of 3: “${count.problems[1].q}”`), seen.messages.at(-1));
+    assert.ok(seen.messages.at(-1).includes(`Problem 2 of 3 is “${count.problems[1].q}”`), seen.messages.at(-1));
     // On one page too.
     await toStep(frame, -1);
     await now(frame).locator('.look-again .btn-row').click();
     await frame.locator('#settings-btn').click();
     await frame.locator('#settings label.seg', { hasText: 'Whole' }).click();
     await frame.locator('#settings-btn').click();
-    await frame.locator('#step-results').getByRole('button', { name: 'Go to step 4: What happens at night', exact: true }).click();
+    await frame.locator('#step-results').getByRole('button', { name: 'Go to step 4, What happens at night', exact: true }).click();
     assert.equal(await frame.locator('#step-night .q').innerText(), night.questions[0].q);
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -940,20 +940,20 @@ test('with something missed, also once the review has put it right, Come back to
     assert.equal(await heading(frame), 'Question 1 of 6');
     await button(frame, 'Back to the lesson').click();
     assert.equal(await at(frame), 'step-recap');
-    const missed = 'step 4, “What happens at night”, question 1, where I answered “The CO₂ in the air”; step 6, “Count with the equation”, problem 2, where I answered “chlorophyll”';
-    const went = 'questions: 5 of 6 right first time; practice problems: 2 of 3 right first time; in the review: 2 of 2 right';
+    const missed = 'step 4, “What happens at night”, question 1, where I answered “The CO₂ in the air”. Also step 6, “Count with the equation”, problem 2, where I answered “chlorophyll”';
+    const went = '5 of 6 questions right first time. 2 of 3 practice problems right first time. 2 of 2 right in the review';
     // Two quick presses are one.
     const box = await button(frame, 'Practise more').boundingBox();
     await tab.mouse.dblclick(box.x + 20, box.y + box.height / 2);
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
-    assert.deepEqual(seen.messages, [`Please give me more practice on Photosynthesis: the two stages (use the practice tool), aimed at what I missed the first time: ${missed}. My results: ${went}.`]);
+    assert.deepEqual(seen.messages, [`Please give me more practice on The two stages of photosynthesis (use the practice tool). Aim at what I missed the first time. That was ${missed}. Here are my results. ${went}.`]);
     // Ask's first line sends what Test me would.
     await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the first message to be through');
     await frame.locator('#ask-btn').click();
     assert.deepEqual(await now(frame).locator('.ask-list .btn-row').allTextContents(), ['Can you test me on this?', 'What should I learn next?', 'Where is this used in real life?']);
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === 2, 'the message');
-    assert.equal(seen.messages[1], `I’ve finished the lesson “Photosynthesis: the two stages”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: ${went}. Ask again, on new cases, what I missed the first time: ${missed}.`);
+    assert.equal(seen.messages[1], `I’ve finished the lesson “The two stages of photosynthesis”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research, or the practice tool if you don’t have it). Here are my results so far. ${went}. Ask again, on new cases, what I missed the first time. That was ${missed}.`);
     // Once the way back is asked for, which here only Claude can see to, the short test stands beside more practice.
     await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the second message to be through');
     await press(frame);
@@ -988,7 +988,7 @@ test('with fewer than four new cases left, Test me asks Claude; where the chat t
     assert.equal(await label(frame), 'Practise more', 'nothing is here to be tested with at once');
     await button(frame, 'Test me').click();
     assert.equal(await at(frame), 'step-recap');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^I’ve finished the lesson “Photosynthesis: the two stages”\. Can you test me on this\? Please make it a mock exam/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^I’ve finished the lesson “The two stages of photosynthesis”\. Can you test me on this\? Please make it a mock exam/);
   } finally {
     await tab.close();
   }
@@ -1081,7 +1081,7 @@ test('all of a lesson on one page: the short test takes the page, and the lesson
     assert.equal(await frame.locator('#steps > .step').count(), 9);
     await give(frame.locator('#step-question-2'), CASES[1], false);
     await frame.locator('#step-results [data-primary]').click();
-    await frame.locator('#step-results').getByRole('button', { name: 'Go to step 4: What happens at night' }).click();
+    await frame.locator('#step-results').getByRole('button', { name: 'Go to step 4, What happens at night' }).click();
     assert.equal(await frame.locator('#steps > .step').count(), 8);
     await until(() => frame.locator('#step-night').evaluate((step) => step.getBoundingClientRect().top), (top) => top >= 0 && top < 200, 'step 4 to be up');
     assert.equal(await frame.locator('#chips [aria-current]').getAttribute('data-step'), 'night');
@@ -1171,8 +1171,8 @@ test('on a page of its own, a test’s Teach me and a lesson’s Test me open in
     await give(now(page), QUESTIONS[0], false);
     await page.locator('#chips .chip').last().click();
     await primary(page).click();
-    await now(page).getByRole('button', { name: 'Teach me: What goes into' }).click();
-    assert.match(await text(), /^Please teach me “What goes into each stage, and what comes out” in a short lesson: 3 or 4 steps, about 5 minutes\. I took a test on “Photosynthesis”/);
+    await now(page).getByRole('button', { name: 'Teach me What goes into' }).click();
+    assert.match(await text(), /^Please teach me “What goes into each stage, and what comes out” in a short lesson of 3 or 4 steps, about 5 minutes\. I took a test on “Photosynthesis”/);
   } finally {
     await exam.close();
   }
@@ -1230,7 +1230,7 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.equal(await at(page), 'step-results');
     assert.deepEqual(await results(page), how);
     await page.locator('#chips .chip').nth(2).click();
-    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer: 1800/);
+    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer is 1800\./);
     // Their word counts only where they could give it: not for another number, whatever the browser holds.
     await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace('"1.800"', '"1"')), KEPT);
     await again();
@@ -1486,7 +1486,7 @@ test('a test that comes while another is on the page takes its place, and has no
     assert.equal(told(seen).answered, '0 of 10');
     await bridge.sendToolInput({ arguments: given.lesson.args });
     await bridge.sendToolResult(given.lesson.result);
-    await until(() => frame.locator('#title').textContent(), (text) => text.startsWith('Photosynthesis: '), 'the lesson');
+    await until(() => frame.locator('#title').textContent(), (text) => text.startsWith('The two stages'), 'the lesson');
     assert.ok(await frame.locator('#ask-btn').isVisible());
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -1500,9 +1500,9 @@ test('where the chat takes no message, Teach me gives its text to copy', { timeo
     await press(frame);
     await take(frame, QUESTIONS, (i) => i !== 1);
     await press(frame);
-    await now(frame).getByRole('button', { name: 'Teach me: Counting with the equation' }).click();
+    await now(frame).getByRole('button', { name: 'Teach me Counting with the equation' }).click();
     assert.ok(await now(frame).locator('.by-topic li').first().locator('#copy-text').isVisible(), 'under its row');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Please teach me “Counting with the equation” in a short lesson: .* and end with two new questions on it\.$/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^Please teach me “Counting with the equation” in a short lesson of 3 or 4 steps.* and end with two new questions on it\.$/);
     assert.deepEqual(seen.messages, []);
   } finally {
     await tab.close();
@@ -1584,7 +1584,7 @@ test('a lesson and its short test by the keyboard alone', { timeout: 120000 }, a
     await now(frame).locator('h2').focus();
     await key('Tab');
     const words = await frame.evaluate(() => document.activeElement.getAttribute('aria-label'));
-    const [, step] = words.match(/^Go to step (\d): /);
+    const [, step] = words.match(/^Go to step (\d), /);
     await key('Enter');
     assert.match(await now(frame).locator('h2').innerText(), new RegExp(`^${step}\\b`));
     assert.equal(await now(frame).evaluate((card) => card.contains(document.activeElement)), true, 'the keyboard is on that step');

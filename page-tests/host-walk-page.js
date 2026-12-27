@@ -387,7 +387,7 @@ test('a question missed again in the review comes back fresh from the recap, the
     const reviews = () => frame.evaluate(() => [...document.querySelectorAll('#steps > .step')].map((s) => s.id).filter((id) => id.endsWith('-review')));
     assert.deepEqual(await reviews(), ['step-check-0-review', 'step-check-1-review']);
     // The one row says which of the four questions it is, what was answered the first time, and that it was missed again.
-    assert.deepEqual((await recapOf(frame)).lists['Go over these'], [`${named('python', 'check')} | Question 1: you said “${q1.options[q1.answer === 0 ? 1 : 0]}”. Missed in the review. | Not quite`]);
+    assert.deepEqual((await recapOf(frame)).lists['Go over these'], [`${named('python', 'check')} | Question 1. You said “${q1.options[q1.answer === 0 ? 1 : 0]}”. Missed in the review. | Not quite`]);
     assert.equal(await tally(frame), '2 correct 1 not quite 1 answered right in the review 8 not tried');
 
     // Its row: a fresh card for the first, in place of the finished one; then straight back to the recap, past the
@@ -464,7 +464,7 @@ test('the recap asks for the goal itself, first, and sends the goal with the ans
     assert.equal(await at(frame), 'step-recap');
     const recap = now(frame);
     // The goal with a question, then straight away the box to answer it in, open.
-    const asks = `Your goal: ${goal} How would you teach it to a friend?`;
+    const asks = `Your goal. ${goal} How would you teach it to a friend?`;
     const box = recap.locator('.body > .explain-back:first-child');
     assert.equal(words(await box.locator('h3').textContent()), 'Explain it in your own words');
     assert.equal(words(await box.locator('h3 + p').textContent()), asks);
@@ -498,7 +498,7 @@ test('the recap says a goal as the lesson has it, with a question that fits any:
     try {
       await press(frame);
       await toStep(frame, -1);
-      assert.equal(words(await now(frame).locator('#explain-goal').textContent()), `Your goal: ${goal}${stop} How would you teach it to a friend?`);
+      assert.equal(words(await now(frame).locator('#explain-goal').textContent()), `Your goal. ${goal}${stop} How would you teach it to a friend?`);
       assert.deepEqual(errors(seen), []);
     } finally {
       await tab.close();

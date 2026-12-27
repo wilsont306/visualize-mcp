@@ -1,4 +1,4 @@
-// learn's page: copy buttons, the install tabs, the line for one's own topic, and what comes in when it is reached. The page reads whole without this file. The lessons have their own, lessons/show.js.
+// Visualize's page: copy buttons, the install tabs, the line for one's own topic, and what comes in when it is reached. The page reads whole without this file. The lessons have their own, lessons/show.js.
 'use strict';
 
 const one = (q, root = document) => root.querySelector(q);

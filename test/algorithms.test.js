@@ -81,8 +81,8 @@ test('the shape of an answer is checked before it is marked', () => {
 test('quicksort words each move plainly, keeps the pivot tagged for its whole partition and names i', () => {
   const t = trace('quick', QUICK);
   const compare = t.steps.find((s) => s.op === 'compare' && s.array[s.i] === 48);
-  assert.match(compare.note, /^Is 48 smaller than the pivot 14\? No: it stays/);
-  assert.equal(t.steps[0].note, 'Sort positions 0 to 7: split them around a pivot.');
+  assert.match(compare.note, /^Is 48 smaller than the pivot 14\? No, it stays/);
+  assert.equal(t.steps[0].note, 'Sort positions 0 to 7. Split them around a pivot.');
   for (const s of t.steps) assert.doesNotMatch(s.note, /a\[\d|compare a/, `plain words: ${s.note}`);
 
   // From the pivot to the step that puts it in place, the pivot is tagged and i is drawn and named.
