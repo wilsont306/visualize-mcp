@@ -140,7 +140,7 @@ export function make() {
     model, steps: 6, floor: lowest - 0.12, view: { yaw: YAW, pitch: PITCH, dist: 29, look: world(V(0, 0.4, 0)), reach: 8 },
     times: [3400, 3200, 4000, 4400, 5400, 4800],
     lit: Object.fromEntries([...IONS.map((id) => [id, 0.06]), ...NAMES.flatMap((id) => [[id, 0.06], [`${id}h1`, 0.12], [`${id}h2`, 0.12]])]),
-    simplified: 'Hugely enlarged. This is a tiny crystal of only 18 ions. A real grain of salt has far more. Most of the water is left out, and each coat is left open in front so that you can see the ion. Ions and water never really stand still. The colours are only there to tell them apart.',
+    simplified: 'Hugely enlarged. This is a tiny crystal of only 18 ions. A real grain of salt has far more. Most of the water is left out, and its balls are drawn a little too small. Each coat is left open in front so that you can see the ion. Ions and water never really stand still. The colours are only there to tell them apart.',
     pose(t) {
       for (const id of IONS) { const p = world(ion(id, t)); ions[id].b.position.copy(p); ions[id].s.position.copy(p); ions[id].s.visible = sign(id, t); }
       for (const id of NAMES) { const at = water(id, t); waters[id].forEach((m, i) => { m.position.copy(world(at[i])); m.visible = there(id, t); }); }
