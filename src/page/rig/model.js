@@ -16,8 +16,8 @@ const ROUND = new Set(['sphere', 'atom']);
 // The ways one can go from the middle of a box to a corner, an edge or a side of it, and ways all round a ball: a thing reaches as
 // far as its furthest point each way.
 const CUBE = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((w) => w.some(Boolean)).map(vector);
-const SPHERE = Array.from({ length: 240 }, (_, k) => {
-  const y = 1 - (2 * k + 1) / 240;
+const OUT = Array.from({ length: 160 }, (_, k) => {
+  const y = 1 - (2 * k + 1) / 160;
   const a = k * Math.PI * (3 - Math.sqrt(5));
   const out = Math.sqrt(1 - y * y);
   return new THREE.Vector3(out * Math.cos(a), y, out * Math.sin(a));
@@ -174,42 +174,35 @@ export function modelOf(b, studio) {
     for (const { part, ways, cones } of flows) for (const cone of cones) cone.visible = ways.has(now.index) && part.there > 0.5;
   }
 
-  // ---- How far the move reaches: for each way, its furthest point in all of the move
-  const extremes = parts.map((part) => (part.link ? [] : cornersOf(part.body)));
-  function reachOf(more) {
-    const best = SPHERE.map(() => ({ far: -Infinity, at: vector() }));
-    const point = vector();
-    const box = new THREE.Box3();
-    let low = null;
-    const steps = Math.max(2, Math.min(8, Math.round(48 / frames.length)));
-    for (let k = 0; k < frames.length; k++) {
-      for (let i = 0; i < (k < frames.length - 1 ? steps : 1); i++) {
-        pose(i ? frames[k].t + ((frames[k + 1].t - frames[k].t) * i) / steps : frames[k].t);
-        const add = (p) => {
-          box.expandByPoint(p);
-          best.forEach((one, n) => {
-            const far = p.dot(SPHERE[n]);
-            if (far > one.far) [one.far, one.at] = [far, p.clone()];
-          });
-        };
-        for (const [n, part] of parts.entries()) {
-          if (part.there < 0.02) continue;
-          for (const corner of extremes[n]) {
-            point.copy(corner).applyMatrix4(part.body.matrixWorld);
-            if (!low || point.y < low.y) low = { y: point.y, part };
-            add(point);
-          }
-        }
-        if (more) for (const p of more()) add(p);
-      }
+  // ---- How far the move reaches: for each way out, its furthest point in all of the move
+  const best = OUT.map(() => ({ far: -Infinity, at: vector() }));
+  function furthest(p) {
+    const { x, y, z } = p;
+    for (let n = 0; n < OUT.length; n++) {
+      const way = OUT[n];
+      const far = x * way.x + y * way.y + z * way.z;
+      if (far <= best[n].far) continue;
+      best[n].far = far;
+      best[n].at.copy(p);
     }
-    return { points: [...new Set(best.map(({ at: p }) => p))], box, low };
+  }
+  // Goes through the move, some moments between each two poses.
+  function through(some, look) {
+    const steps = Math.max(2, Math.min(6, Math.round(36 / frames.length)));
+    frames.forEach((f, k) => {
+      if (!some(f)) return;
+      const long = (frames[k + 1]?.t ?? f.t) - f.t;
+      for (let i = 0; i < (long ? steps : 1); i++) {
+        pose(f.t + (long * i) / steps);
+        look();
+      }
+    });
   }
   // The furthest points of a part's own shape, in its space.
   function cornersOf(body) {
     body.updateMatrixWorld(true);
     const inverse = body.matrixWorld.clone().invert();
-    const best = CUBE.map(() => ({ far: -Infinity, at: vector() }));
+    const found = CUBE.map(() => ({ far: -Infinity, at: vector() }));
     const point = vector();
     body.traverse((o) => {
       if (!o.isMesh || o.userData.line || o.userData.print) return;
@@ -217,7 +210,7 @@ export function modelOf(b, studio) {
       const own = inverse.clone().multiply(o.matrixWorld);
       for (let i = 0; i < position.count; i++) {
         point.fromBufferAttribute(position, i).applyMatrix4(own);
-        best.forEach((one, k) => {
+        found.forEach((one, k) => {
           const far = point.dot(CUBE[k]);
           if (far > one.far + 1e-9) {
             one.far = far;
@@ -226,14 +219,26 @@ export function modelOf(b, studio) {
         });
       }
     });
-    return [...new Set(best.map(({ at: p }) => p))];
+    return found.map(({ at: p }) => p).filter((p, k, all) => all.findIndex((other) => other.equals(p)) === k);
   }
 
   // ---- Arrows: from the side of a part out, the way the lesson says, in the root's own space
   let arrows = [];
   let flows = [];
-  const bare = reachOf();
-  const reach = Math.max(1e-6, bare.box.getSize(vector()).length() / 2); // half of the way across all of it
+  const box = new THREE.Box3();
+  let low = null; // the lowest point, and the part it is on
+  const corners = parts.map((part) => (part.link ? [] : cornersOf(part.body)));
+  const point = vector();
+  through(() => true, () => parts.forEach((part, n) => {
+    if (part.there < 0.02) return;
+    for (const corner of corners[n]) {
+      point.copy(corner).applyMatrix4(part.body.matrixWorld);
+      if (!low || point.y < low.y) low = { y: point.y, part };
+      box.expandByPoint(point);
+      furthest(point);
+    }
+  }));
+  const reach = Math.max(1e-6, box.getSize(vector()).length() / 2); // half of the way across all of it
   function aim(entry) {
     const { part, link, long, push, thick, sight } = entry;
     way.copy(push).applyQuaternion(root.hinge.getWorldQuaternion(new THREE.Quaternion()));
@@ -309,12 +314,13 @@ export function modelOf(b, studio) {
     if (flows.length) spin.updateMatrixWorld(true);
   }
 
-  // The whole of it, with its arrows: what the camera has to have in the picture.
-  const all = arrows.length
-    ? reachOf(() => arrows.filter(({ index }) => index === now.index).flatMap(({ entry }) => entry.ends.flatMap((p) => CUBE.filter((w) => w.lengthSq() === 1).map((w) => p.clone().addScaledVector(w, entry.thick)))))
-    : bare;
+  // Its arrows have to be in the picture too.
+  through((f) => f.arrows.length > 0, () => {
+    for (const { index, entry } of arrows) if (index === now.index) for (const end of entry.ends) for (const by of CUBE) furthest(point.copy(end).addScaledVector(by, entry.thick * 0.7));
+  });
+  const points = [...new Map(best.map(({ at: p }) => [p.toArray().join(' '), p])).values()];
+
   // The paper is right under what stands on it. What has a round foot, or moves up and down, hangs in the air over it.
-  const { low, box } = bare;
   const still = frames.every((f) => f.move[1] === 0 && f.turn[0] === 0 && f.turn[2] === 0) && low && !low.part.p.parent && !ROUND.has(low.part.p.shape);
   const floor = box.min.y - (still ? 0.002 : 0.09) * reach;
   studio.stand({ middle: box.getCenter(vector()), reach: 1.05 * reach, floor });
@@ -336,7 +342,7 @@ export function modelOf(b, studio) {
     pose,
     glide,
     hit,
-    points: all.points,
+    points,
     flowing: () => flows.some(({ ways }) => ways.has(now.index)),
     // The arrows of the pose that say something: { part: its number among the sights, says }.
     saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says }) => ({ part: number, says })),
