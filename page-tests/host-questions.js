@@ -209,7 +209,7 @@ test('a photo stands with its question and with its new case, with its credit; o
   const shot = card.locator('.look img');
   await until(() => shot.evaluate((img) => img.complete && img.naturalWidth > 0), Boolean, 'the photo');
   assert.ok((await shot.boundingBox()).height <= 200);
-  assert.match(await card.locator('.look').innerText(), /^Photo by A\. Photographer, CC0, Wikimedia Commons$/);
+  assert.match(await card.locator('.look').innerText(), /^Picture by A\. Photographer, CC0, Wikimedia Commons$/);
   if (SHOTS) await shoot(tab, frame, 'question-photo');
   await beside(card, 'Skip').click();
   for (const why of ['it did not load', 'the server found none']) {

@@ -135,7 +135,7 @@ test('watch first: the bars, their caption and key, with Next move as the main b
     await card(frame).getByRole('button', { name: 'Play' }).click();
     assert.deepEqual(await card(frame).locator('.acts .sec button').allTextContents(), ['Pause']);
     await until(() => count(frame), (t) => t.startsWith(`Move ${run.steps.length} of ${run.steps.length}`), 'the run to reach its end');
-    assert.match(await note(frame), new RegExp(`Sorted, in ${run.comparisons} comparisons and ${run.writes} writes\\.$`));
+    assert.match(await note(frame), new RegExp(`That took ${run.comparisons} comparisons and ${run.writes} writes\\.$`));
     assert.ok(await card(frame).locator('.algo-practice').isVisible(), 'practice opens once the run reaches its end');
     assert.equal(await label(frame), 'Check', 'the practice has the main button once there is no move left');
     assert.equal(await next(frame).count(), 0);

@@ -99,7 +99,7 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
     // To the end: 28 comparisons, shown beside the 17.
     await playToEnd(frame, inOrder.steps.length);
     assert.match(await count(frame), /· 28 comparisons · 0 writes/);
-    assert.match(await note(frame), /Sorted, in 28 comparisons and 0 writes\.$/);
+    assert.match(await note(frame), /That took 28 comparisons and 0 writes\.$/);
     assert.equal((await runs(frame).textContent()).trim(), '17 comparisons when shuffled · 28 in order');
     assert.deepEqual(await runs(frame).locator('b').allTextContents(), ['17', '28'], 'the numbers stand out');
     await until(() => seen.context, (c) => c.some((t) => t.includes('"watched":"in order","comparisons":{"shuffled":17,"in order":28}')), 'the comparison, for the tutor');

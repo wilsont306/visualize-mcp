@@ -220,7 +220,7 @@ export function algorithmBlock(b, ctx) {
     const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
     const compares = sofar.filter((x) => x.op === 'compare').length;
     count.replaceChildren(...counts(k + 1, compares, writes));
-    if (s) note.replaceChildren(...moveWords(end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
+    if (s) note.replaceChildren(...moveWords(end ? `${s.note} That took ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
     back.disabled = k < 0;
     turnTo();
     runs.hidden = took.size < 2 && !reordered();

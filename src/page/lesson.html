@@ -552,6 +552,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * under the card, its words on the card's text edge. In the foot it is "More below" first, while the text goes on under it. */
 .next { display: flex; align-items: center; gap: var(--ds-s2); max-width: 100%; min-height: var(--ds-tap); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
 .next b { min-width: 0; color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#next-word { flex: none; white-space: nowrap; }
 .next .num { font-variant-numeric: tabular-nums; }
 .next:is(:hover, :active) { background-color: transparent; }
 @media (hover: hover) { .next:hover b { text-decoration: underline; text-underline-offset: var(--ds-s1); } }
