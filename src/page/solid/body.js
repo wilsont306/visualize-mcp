@@ -5,7 +5,7 @@ import { SHEETS } from '../palette.js';
 import { moved, shows } from './unpack.js';
 
 const LIT = '#ffd84f'; // a part that a step is about goes over to this,
-const HOW = 0.6; // so far
+const HOW = 0.6; // so far, where its paint doesn't say otherwise: water has to stay blue, and steam white
 const COLOUR = `
 uniform vec3 color;
 void main() {
@@ -52,6 +52,7 @@ export function bodyOf(model) {
   const group = new THREE.Group();
   const size = { value: new THREE.Vector2(1, 1) };
   const ink = { value: new THREE.Color() };
+  const litTo = { value: new THREE.Color(LIT) };
   const paints = new Map();
   const inks = new Map();
   const gone = []; // what is given back at the end
@@ -66,14 +67,18 @@ export function bodyOf(model) {
       vertexColors: tints.length > 0, emissive: glow ? color : '#000000', emissiveIntensity: glow, side: both ? THREE.DoubleSide : THREE.FrontSide,
       depthTest: !over, transparent: over, // over: it shows through what stands before it, as dashes do in a book
     });
-    // Two colours at a point: the second one from where the mouth of a pipe begins, with a sharp edge at any size.
-    if (tints.length > 1) {
-      material.onBeforeCompile = (shader) => {
-        shader.vertexShader = `attribute vec3 deep;\nattribute float fin;\nvarying vec3 vDeep;\nvarying float vFin;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = deep;\nvFin = fin;');
-        shader.fragmentShader = `varying vec3 vDeep;\nvarying float vFin;\n${shader.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\nfloat edge = max(fwidth(vFin), 1e-5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vDeep, smoothstep(-edge, edge, vFin));');
-      };
-    }
-    paints.set(key, { id, material, plain: new THREE.Color(color), glow });
+    // Two colours at a point: the second one from where the mouth of a pipe begins, with a sharp edge at any size. And over all of it, as far
+    // as a step is about the part, the colour that says so.
+    const lit = { value: 0 };
+    const deep = tints.length > 1;
+    material.customProgramCacheKey = () => `solid ${deep}`;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { lit, litTo });
+      if (deep) shader.vertexShader = `attribute vec3 deep;\nattribute float fin;\nvarying vec3 vDeep;\nvarying float vFin;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = deep;\nvFin = fin;');
+      const mouth = deep ? 'float edge = max(fwidth(vFin), 1e-5);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vDeep, smoothstep(-edge, edge, vFin));\n' : '';
+      shader.fragmentShader = `${deep ? 'varying vec3 vDeep;\nvarying float vFin;\n' : ''}uniform float lit;\nuniform vec3 litTo;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>\n${mouth}diffuseColor.rgb = mix(diffuseColor.rgb, litTo, lit);`);
+    };
+    paints.set(key, { id, material, plain: new THREE.Color(color), glow, lit, most: paint.lit ?? HOW });
     gone.push(material);
     return material;
   }
@@ -187,12 +192,15 @@ export function bodyOf(model) {
     },
     /** Takes each part so far over to the colour of what happens now: share(id), from 0 to 1. */
     light(share) {
-      const to = new THREE.Color(LIT);
-      for (const { id, material, plain, glow } of paints.values()) {
-        const lit = share(id) * HOW;
-        material.color.copy(plain).lerp(to, lit);
-        if (glow) material.emissive.copy(material.color);
+      for (const { id, material, plain, glow, lit, most } of paints.values()) {
+        lit.value = share(id) * most;
+        if (glow) material.emissive.copy(plain).lerp(litTo.value, lit.value);
       }
+    },
+    /** Whether a part is not to be seen now, for its time hasn't come or is over. A room has no body of its own, and is always there. */
+    away(id) {
+      const own = solids.filter(({ piece }) => piece.id === id);
+      return own.length > 0 && own.every(({ mesh }) => !mesh.visible);
     },
     look: (dark) => ink.value.set(SHEETS[dark ? 'dark' : 'light'].line),
     lineAt: (w, h) => size.value.set(w, h),

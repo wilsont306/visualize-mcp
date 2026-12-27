@@ -15,7 +15,7 @@ const LA = [[2.44, 0.2], [2.7, 1.15], [2.92, 2.05], [3.4, 2.78], [4.2, 3.03], [5
 const LV0 = [[0.78, 0.3], [0.95, -0.8], [1.15, -1.9], [1.35, -3], [1.68, -4.1], [2.18, -5.1], [2.72, -5.68], [3.25, -5.35], [3.88, -4.3], [4.36, -3], [4.62, -1.7], [4.68, -0.6], [4.6, 0], [3.6, 0.15], [2.6, 0.1], [2.25, 0.3], [2.08, 0.55], [1.45, 0.65]];
 const LV1 = [[0.8, 0.3], [1.2, -0.8], [1.5, -1.9], [1.76, -2.9], [2.04, -3.75], [2.38, -4.5], [2.72, -4.88], [3.0, -4.62], [3.36, -3.75], [3.68, -2.8], [3.98, -1.7], [4.35, -0.65], [4.6, 0], [3.6, 0.15], [2.6, 0.1], [2.25, 0.3], [2.08, 0.55], [1.45, 0.65]];
 // the atria squeeze too, a little: their walls come closer, but for the floor with the doors in it
-const inwards = (room, x, y) => room.map(([a, b]) => { const k = 0.13 * step(-0.4, 1, b); return [a + (x - a) * k, b + (y - b) * k]; });
+const inwards = (room, x, y) => room.map(([a, b]) => { const k = 0.22 * step(-0.4, 1, b); return [a + (x - a) * k, b + (y - b) * k]; });
 // in the squeeze the outside follows: the thin wall of the right ventricle stays thin, the thick one of the left grows by a third
 const OUT1 = OUT.map((p, i) => ({ 8: [-5.15, -1.5], 9: [-4.6, -2.0], 10: [-4.1, -2.85], 11: [-3.3, -3.92], 12: [-2.2, -4.9], 13: [-0.72, -5.78], 14: [0.82, -6.46], 15: [2.1, -6.95], 16: [3.1, -6.92], 17: [4.15, -6.1], 18: [5.05, -4.65], 19: [5.7, -2.95], 20: [6.0, -1.35] })[i] ?? p);
 // ---- the tubes: [x, y, z, outer radius, wall]
@@ -172,11 +172,11 @@ export function make() {
   const flat = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.8, envMapIntensity: 0.5 });
   way.right.push(...dashes([[0.85, 4.75, -2.5], [-1, 4.75, -3.1], [-3.2, 4.62, -2.75], [-6.0, 4.4, -2.1]], flat('#17337f')));
   way.left.push(...dashes([[1.5, 2.6, -0.45], [1.25, 3.0, -0.95], [0.4, 3.85, -1.5], [-0.5, 4.75, -1.45]], flat('#7d1d13')));
-  const places = { A: [-4.75, 0.75], A1: [-5.45, 0.3], A2: [-3.7, 1.7], B: [-2.0, -4.5], B1: [-2.1, -4.55], B2: [-3.55, -2.4], B3: [-0.6, -3.4], C: [4.75, 2.05], C1: [3.3, 1.9], C2: [5.2, 1.3], D: [4.12, -2.45], D1: [4.05, -1.9], D2: [1.7, -2.3], D3: [2.9, -4.2] }; for (const k in places) places[k] = V(...back0(...places[k]));
+  const places = { A: [-4.75, 0.75], A1: [-5.45, 0.3], A2: [-3.7, 1.7], B: [-2.3, -4.3], B1: [-2.35, -4.3], B2: [-3.55, -2.4], B3: [-0.6, -3.4], C: [4.75, 2.05], C1: [3.3, 1.9], C2: [5.2, 1.3], D: [4.3, -2.3], D1: [4.25, -1.9], D2: [1.7, -2.3], D3: [2.9, -4.2] }; for (const k in places) places[k] = V(...back0(...places[k]));
   return { model, steps: 5, also: atria, squeeze, floor: -8.1,
     // what the arrows come from and go to: the words of the picture, where each stands and from when to when
     simplified: 'Blood fills every room. The arrows only show where it goes. The blue blood is really dark red. Flaps and strings are too thick, and one papillary muscle isn’t shown.',
-    signs: [{ id: 'body', at: [-4.7, 7.9, -1.25], from: 1.5, to: 2.45 }, { id: 'body2', at: [-6.2, -5.3, -1.35], from: 1.5, to: 2.45 }, { id: 'lungs', at: [7.25, 4.72, -0.3], from: 1.5, to: 2.45 }, { id: 'lungs2', at: [-8.4, 4.24, -2.4], from: 1.5, to: 2.45 }, { id: 'lungs', at: [9.1, 3.02, -1.6], from: 2.55, to: 3.15 }, { id: 'lungs2', at: [-9.0, 2.97, -2.2], from: 2.55, to: 3.15 }, { id: 'body', at: [-2.5, 8.88, -2.1], from: 2.55, to: 3.15 }], view: { yaw: 0.2, pitch: 0.17, dist: 38.6, look: V(0, 0.75, -1), reach: 7.4 },
+    signs: [{ id: 'body', at: [-4.7, 7.9, -1.25], arrow: [[-4.05, 8.55, -1.25], [-4.05, 6.35, -1.25]], from: 1.5, to: 2.45 }, { id: 'body2', at: [-6.2, -5.3, -1.35], arrow: [[-5.7, -5.9, -1.35], [-5.63, -4.1, -1.35]], from: 1.5, to: 2.45 }, { id: 'lungs', at: [7.25, 4.72, -0.3], arrow: [[4.95, 4.78, -0.2], [7.0, 4.72, -0.3]], from: 1.5, to: 2.45 }, { id: 'lungs2', at: [-8.4, 4.24, -2.4], arrow: [[-6.4, 4.36, -2.7], [-8.2, 4.24, -2.4]], from: 1.5, to: 2.45 }, { id: 'lungs', at: [9.1, 3.02, -1.6], arrow: [[8.9, 3, -1.6], [7.35, 2.77, -1.5]], from: 2.55, to: 3.15 }, { id: 'lungs2', at: [-9.0, 2.97, -2.2], arrow: [[-8.8, 2.95, -2.2], [-7.15, 2.76, -2.4]], from: 2.55, to: 3.15 }, { id: 'body', at: [-2.5, 8.88, -2.1], arrow: [[-0.72, 8.25, -2.5], [-2.3, 8.95, -2.2]], from: 2.55, to: 3.15 }], view: { yaw: 0.2, pitch: 0.17, dist: 38.6, look: V(0, 0.75, -1), reach: 7.4 },
     pose(t) {
       const { close, go, open } = beat(t); squeeze.value = go; atria.value = step(4.05, 5, t);
       for (const d of doors) d.set(close); for (const w of ways) w.set(open);

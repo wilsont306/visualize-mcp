@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { MeshoptSimplifier as thinner } from 'meshoptimizer';
 import { smallNames } from './sight.js';
+import { THREE } from './kit/kit.js';
 
 export const MOMENTS = 20; // from one step of a picture to the next
 const OFF = 0.017; // how far a thinned surface may be from the fine one, for a model as large as the heart (14 across): half a pixel
@@ -117,6 +118,7 @@ function paintOf(m) {
     shine: round(m.envMapIntensity, 2),
     ...(m.emissiveIntensity && m.emissive.getHex() ? { glow: round(m.emissiveIntensity, 2) } : {}),
     ...(m.side === 2 ? { both: true } : {}),
+    ...(m.userData.lit === undefined ? {} : { lit: m.userData.lit }),
   };
 }
 const idOf = (o) => (o ? (o.userData.id ?? idOf(o.parent)) : undefined);
@@ -168,11 +170,19 @@ function normalOf(g) {
   if (!g.attributes.normal) g.computeVertexNormals();
   return g.attributes.normal.array;
 }
+/** Which way each point of a mesh looks in the model, the mesh's own turn with it. */
+function facing(o) {
+  const list = Float32Array.from(normalOf(o.geometry));
+  const turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  const n = new THREE.Vector3();
+  for (let i = 0; i < list.length; i += 3) n.fromArray(list, i).applyMatrix3(turn).normalize().toArray(list, i);
+  return list;
+}
 const picked = (list, k, keep) => Float32Array.from(keep.flatMap((i) => Array.from(list.subarray(k * i, k * i + k))));
 
 /** it: what a model's make() gives: { model, pose(t), names(t), view, floor, steps, squeeze }, t from 0 to its last step. small: the ids of the parts that get their name only from near. */
 export function bake(it, id, { off = OFF, small = [] } = {}) {
-  const { squeeze = { value: 0 }, steps = 1, also, signs = [], simplified } = it;
+  const { squeeze = { value: 0 }, steps = 1, also, signs = [], simplified, times } = it;
   const moments = MOMENTS * steps + 1;
   const thinned = []; // to see what shows from the front
 
@@ -187,8 +197,8 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
   for (let k = 0; k < moments; k++) {
     const t = k / MOMENTS;
     it.pose(t);
-    if (!k) for (const s of surfaces) s.normal = Float32Array.from(normalOf(s.o.geometry)); // as it is at rest
     it.model.updateMatrixWorld(true);
+    if (!k) for (const s of surfaces) s.normal = facing(s.o); // as it is at rest
     for (const s of surfaces) {
       const g = s.o.geometry;
       s.shapes.push(placesOf(s.o, g.attributes.position.array, g.morphAttributes.position?.[0].array, squeeze.value, s.o.userData.also, also?.value));
@@ -334,7 +344,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     ...Object.entries(told).map(([id, n]) => ({ id, room: 0.5, ...n })),
   ].map(({ at, ...n }) => ({ ...n, at: place(at) }));
   const packed = stream.packed();
-  return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
+  return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), ...(times ? { times } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }
 
 if (import.meta.filename === process.argv[1]) {

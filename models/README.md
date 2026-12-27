@@ -18,10 +18,11 @@ After baking a new one, add its id to `MODELS` in `src/page/solid/unpack.js`. `t
 | `steps` | as many as the picture has `stages` |
 | `pose(t)` | sets the model for `t` from 0 (right after the answer) to `steps`. At a whole number it stands as that stage ends |
 | `names(t)` | one for each part with a `name` in the picture, always the same and in the same order: `{ id, at, spots, dx, dy, near, state }` |
-| `signs` | words that stand by an arrow, `{ id, at, from, to }`: the part's `print` in the picture is the word |
+| `signs` | words that stand by an arrow, `{ id, at, from, to, arrow }`: the part's `print` in the picture is the word, `from` and `to` are when it shows, and `arrow` is the arrow's two ends, which no name or sign may then cover |
 | `view` | `{ yaw, pitch, dist, look, reach }`: from where one sees all of it. `reach` is how far it goes from its middle |
 | `floor` | the height of the floor under it |
 | `squeeze`, `also` | for skins that go from one shape to another, as in `kit/parts.js`: what `pose` sets their share to |
+| `times` | how long each step takes, in milliseconds, where 1100 is too short to see what happens: `[1100, 2400]` |
 | `simplified` | what the model leaves out or makes simpler, in plain words, where that isn't the same as for the drawing |
 
 `at` is the place on the part its line ends at; it has to be in sight from the front at every step, and `spots` are other places to try when it isn't.
@@ -36,6 +37,11 @@ A mesh with `castShadow = receiveShadow = false` throws no shadow. That is for s
 What can be baked: meshes with a plain paint or with colours at their points, ink lines round them (`solid`, `moving`), lines on them (`lines`), and
 what moves, turns, bends or shows for some of the time. A part may move in at most six ways at once. No pictures, no letters and no see-through paint:
 cut a part open instead, so that one looks into it. An arrow whose way lies behind something has `userData.over` and is drawn as dashes.
+
+A part a step is about goes over to yellow. Where its own colour matters, as for water, steam or light, `userData.lit` of its paint says how far: 0.6
+is usual, 0.15 only a touch. Its name turns yellow anyway. While a part isn't shown its name isn't either.
+
+A mesh made with `moving()` that `pose` also changes: take its morph off, or it goes back to its first shape once `squeeze` is 1.
 
 ## What makes a good one
 

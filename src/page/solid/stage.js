@@ -13,9 +13,14 @@ const GO = 450; // to a part and back, in milliseconds
 const STEP = 1100; // from one step to the next
 const HELD = 4; // a hand that moved less, in pixels, has pressed
 const REACH = { mouse: 26, touch: 40 }; // so far beside a name's dot a press still means its part
+const FEW = 4; // so many names beside a part one is near to, on a small picture
+const FAR = 48; // a name that had to go farther than this, in pixels, shows that it is tight
 const GAP = 6; // between two names, and to the edge
 const COVERED = 0.35; // so much of the model before a place hides it
 const SLOW = 45; // frames that take longer than this, in milliseconds, are drawn with fewer dots from then on
+const LOST = 3000; // milliseconds a browser that took the drawing away has to give it back
+const ASIDE = 0.5; // turned farther than this, in radians, there is a button that turns it back to the front
+const AWAY = 1.2; // and farther than this, the next step turns it back by itself: from behind, one would not see it
 const NS = 'http://www.w3.org/2000/svg';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -39,7 +44,9 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   const hint = el('span', 'solid-hint', 'Drag to turn');
   for (const it of [lines, hint]) it.setAttribute('aria-hidden', 'true');
   Object.assign(canvas, { tabIndex: 0, role: 'img' });
-  const node = el('div', 'solid-stage', canvas, lines, tags, hint);
+  const toFront = el('button', 'btn solid-front', 'Turn back');
+  Object.assign(toFront, { type: 'button', hidden: true });
+  const node = el('div', 'solid-stage', canvas, lines, tags, hint, toFront);
 
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!gl) return null;
@@ -232,23 +239,38 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       }
       const which = hidden.get(n.key) ?? 0;
       const [x, y] = inPicture([n.at, ...n.more][Math.max(0, which)]);
-      const inside = x > 14 && x < w - 14 && y > 14 && y < h - 14;
+      // Near a part, a name whose place lies under the slip or the way back would point at that.
+      const inside = x > 14 && x < w - 14 && y > 14 && y < h - 14 && !(near && taken.some(([x0, y0, x1, y1]) => x > x0 - GAP && x < x1 + GAP && y > y0 - GAP && y < y1 + GAP));
       const { node: tag, line } = tagOf(n.key, n.id);
       const state = tag.querySelector('em');
       if (state.textContent !== (n.state ?? '')) state.textContent = n.state ?? '';
+      // On a small picture only the letter is seen: who hears the page gets the name.
+      const called = [parts.get(n.id).name ?? parts.get(n.id).small, n.state].filter(Boolean).join(' ');
+      if (tag.getAttribute('aria-label') !== called) tag.setAttribute('aria-label', called);
       // Near a part its slip says its name, and beside it stand the names of what else is there. Meanwhile none do.
       const off = near ? zoom < 1 || n.id === near.id || which < 0 || !inside : n.close || (look3d && which < 0);
+      const away = body.away(n.id);
       tag.classList.toggle('now', lit.to.has(n.id));
       tag.classList.toggle('on', pointed === n.id);
       let [dx, dy] = n.beside.map((v) => v * fit);
       if (near) [dx, dy] = [(x < w / 2 ? -1 : 1) * 64, y < h / 2 ? -34 : 34];
-      return { id: n.id, tag, line, x, y, hw: tag.offsetWidth / 2, hh: tag.offsetHeight / 2, lx: x + dx, ly: y + dy, off };
+      return { id: n.id, tag, line, x, y, hw: tag.offsetWidth / 2, hh: tag.offsetHeight / 2, lx: x + dx, ly: y + dy, off: off || away };
     });
-    for (const { id, at, from, to } of model.signs ?? []) {
+    if (near && small) {
+      // There is room for a few: those nearest to the part.
+      const far = (a) => Math.hypot(a.x - w / 2, a.y - h / 2);
+      for (const a of list.filter((it) => !it.off).sort((p, q) => far(p) - far(q)).slice(FEW)) a.off = true;
+    }
+    arrows = [];
+    for (const { id, at, from, to, arrow } of model.signs ?? []) {
       const { node: tag } = tagOf(`${id} ${at}`, id, true);
       const [x, y] = inPicture(new THREE.Vector3(...at));
       const hw = tag.offsetWidth / 2;
       list.push({ id, tag, sign: true, x, y, lx: x + (x < w / 2 ? -hw : hw), ly: y, hw, hh: tag.offsetHeight / 2, off: Boolean(near) || t < from || t > to });
+      if (!arrow || list.at(-1).off) continue;
+      const ends = arrow.map((p) => inPicture(new THREE.Vector3(...p)));
+      const wide = 0.42 * (h / (2 * HIGH * camera.position.distanceTo(look))); // half as wide as its head
+      arrows.push([Math.min(ends[0][0], ends[1][0]) - wide, Math.min(ends[0][1], ends[1][1]) - wide, Math.max(ends[0][0], ends[1][0]) + wide, Math.max(ends[0][1], ends[1][1]) + wide]);
     }
     const on = list.filter((a) => !a.off);
     apart(on);
@@ -265,14 +287,17 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       line.children[2].setAttribute('cy', y.toFixed(1));
     }
     shown = on.filter((a) => !a.sign);
+    toFront.hidden = Boolean(near || front) || turned() < ASIDE;
   }
+  let arrows = []; // where the arrows with a sign lie: neither names nor signs may cover them, for they say which way it goes
   let taken = []; // the corners where something else stands: [left, top, right, bottom]
   /** Moves names that touch each other, the edge or a taken corner. */
   function apart(on) {
+    const boxOf = (a) => [a.lx - a.hw, a.ly - a.hh, a.lx + a.hw, a.ly + a.hh];
     const keep = (a) => {
       a.lx = clamp(a.lx, a.hw + GAP, w - a.hw - GAP);
       a.ly = clamp(a.ly, a.hh + GAP, h - a.hh - GAP);
-      const boxes = a.sign ? taken : [...taken, ...fixed];
+      const boxes = [...taken, ...arrows, ...fixed];
       const free = (x, y) => boxes.every(([x0, y0, x1, y1]) => x + a.hw <= x0 - GAP + 1 || x - a.hw >= x1 + GAP - 1 || y + a.hh <= y0 - GAP + 1 || y - a.hh >= y1 + GAP - 1);
       if (free(a.lx, a.ly)) return;
       // Over what is in its way, under it or beside it: the nearest place that is free.
@@ -283,13 +308,17 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       if (best) [a.lx, a.ly] = best;
     };
     // The signs stand where their arrows end, and the names keep off them.
-    let fixed = [];
-    on.filter((a) => a.sign).forEach(keep);
-    fixed = on.filter((a) => a.sign).map((a) => [a.lx - a.hw, a.ly - a.hh, a.lx + a.hw, a.ly + a.hh]);
+    const fixed = [];
+    for (const a of on.filter((it) => it.sign)) {
+      keep(a);
+      fixed.push(boxOf(a));
+    }
     on = on.filter((a) => !a.sign);
-    on.forEach(keep);
-    for (let round = 0; round < 24; round++) {
-      let touch = false;
+    const wish = on.map((a) => [a.lx, a.ly]);
+    on.forEach((a) => keep(a));
+    let touch = true;
+    for (let round = 0; round < 24 && touch; round++) {
+      touch = false;
       for (const a of on) {
         for (const b of on) {
           if (a === b || a.ly > b.ly || (a.ly === b.ly && a.id > b.id) || Math.abs(a.lx - b.lx) >= a.hw + b.hw + GAP) continue;
@@ -300,8 +329,28 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
           b.ly += over / 2;
         }
       }
-      if (!touch) return;
-      on.forEach(keep);
+      if (touch) on.forEach((a) => keep(a));
+    }
+    const moved = (a, k) => Math.hypot(a.lx - wish[k][0], a.ly - wish[k][1]);
+    if (!touch && on.every((a, k) => moved(a, k) < FAR)) return;
+    // Where it is as tight as that, pushing doesn't come right. Then one after the other takes the best of the free places: near to where
+    // it wants to be and to what it names, and not over what another one names. The widest come first, for they fit in the fewest.
+    const put = [...taken, ...arrows, ...fixed];
+    on.forEach((a, k) => ([a.lx, a.ly] = wish[k]));
+    for (const a of [...on].sort((p, q) => q.hw - p.hw)) {
+      let best = null;
+      let least = Infinity;
+      for (let x = a.hw + 2; x <= w - a.hw - 2; x += 8) {
+        for (let y = a.hh + 2; y <= h - a.hh - 2; y += 6) {
+          let cost = Math.hypot(x - a.lx, y - a.ly) + 0.7 * Math.hypot(x - a.x, y - a.y);
+          if (cost >= least) continue;
+          for (const b of on) if (Math.abs(b.x - x) < a.hw + 12 && Math.abs(b.y - y) < a.hh + 12) cost += 120;
+          if (cost >= least || put.some(([x0, y0, x1, y1]) => x + a.hw > x0 - 3 && x - a.hw < x1 + 3 && y + a.hh > y0 - 3 && y - a.hh < y1 + 3)) continue;
+          [best, least] = [[x, y], cost];
+        }
+      }
+      if (best) [a.lx, a.ly] = best;
+      put.push(boxOf(a));
     }
   }
 
@@ -372,6 +421,17 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     hint.remove();
     ask();
   };
+  /** Back to where one sees it from the front. */
+  let turning = 0;
+  function straight(ms = GO) {
+    const mine = ++turning;
+    const [a, b] = [Math.atan2(Math.sin(yaw - home.yaw), Math.cos(yaw - home.yaw)), pitch - home.pitch];
+    return run(ms, (k) => ([yaw, pitch] = [home.yaw + a * (1 - k), home.pitch + b * (1 - k)]), () => mine === turning && !drag);
+  }
+  toFront.addEventListener('click', () => {
+    canvas.focus({ preventScroll: true });
+    straight();
+  });
   const counts = counter();
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
@@ -421,8 +481,14 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     e.preventDefault();
     turn(yaw + k[0], pitch + k[1]);
   });
-  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  let lost = 0;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    clearTimeout(lost);
+    if (!gone) lost = setTimeout(() => !gone && onFault(new Error('the browser took the drawing away')), LOST);
+  });
   canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(lost);
     place3d.renew();
     draw();
   });
@@ -468,8 +534,10 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       draw();
     },
     /** To a step. ms: 0 for at once. about: the ids of the parts it is about. */
-    async show(to, about, { ms = STEP, from = t } = {}) {
+    async show(to, about, { ms = (to > t && model.times?.[to - 1]) || STEP, from = t } = {}) {
       const mine = ++last;
+      if (Math.abs(to - t) <= 1) from = t; // from where it is, also in the middle of a step
+      if (turned() > AWAY) straight(ms);
       lit = { from: lit.share < 1 ? new Set() : lit.to, to: new Set(about), share: 0 };
       await run(Math.abs(to - from) > 1 ? 0 : ms, (k) => {
         t = from + (to - from) * k;

@@ -2077,7 +2077,7 @@ export function start() {
 
   // The model of a picture (src/pictures/models/): baked into a page that stands alone, else asked of the server, which not every chat
   // lets a page do.
-  const MODEL_WAIT = 4000; // milliseconds for each way to get a model
+  const MODEL_WAIT = 4000; // milliseconds until a way to get a model that hasn't answered is no longer the only one
   let modelCame = ''; // how the last one came, or why it didn't: told in About this view
   async function loadModel(id) {
     const own = window.__PARAMS__?.models?.[id];
@@ -2089,19 +2089,39 @@ export function start() {
       ['by a tool', caps.serverTools, async () => (await host.callServerTool({ name: 'picture_model', arguments: { id } })).structuredContent.model],
     ].filter(([, may]) => may);
     if (!ways.length) modelCame = 'this chat lets the page ask for none';
-    for (const [name, , ask] of ways) {
-      try {
-        const text = await Promise.race([ask(), new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), MODEL_WAIT))]);
-        const model = JSON.parse(text);
-        modelCame = `came ${name}`;
-        return model;
-      } catch (err) {
-        modelCame = `did not come ${name}: ${err?.message ?? err}`;
-      } finally {
+    // The next way is tried where one fails, or gives nothing for a while. On a slow line that one may still come: the first that does counts.
+    return new Promise((found, none) => {
+      let left = ways.length;
+      let done = false;
+      const tell = (text) => {
+        if (done) return;
+        modelCame = text;
         drawAbout();
+      };
+      const fail = () => none(new Error(modelCame));
+      if (!left) return fail();
+      function tryWay(k) {
+        if (done || k === ways.length) return;
+        const [name, , ask] = ways[k];
+        let on = false;
+        const next = () => !on && ((on = true), tryWay(k + 1));
+        const wait = setTimeout(() => {
+          tell(`is on its way ${name}`);
+          next();
+        }, MODEL_WAIT);
+        ask().then((text) => {
+          const model = JSON.parse(text);
+          tell(`came ${name}`);
+          done = true;
+          found(model);
+        }).catch((err) => {
+          tell(`did not come ${name}: ${err?.message ?? err}`);
+          if (!--left) fail();
+          next();
+        }).finally(() => clearTimeout(wait));
       }
-    }
-    throw new Error(modelCame);
+      tryWay(0);
+    });
   }
 
   let nearTold = false; // the lesson has said that a part can be pressed
@@ -2110,7 +2130,7 @@ export function start() {
   function sceneView(c, q, name, order, again) {
     const { guess, caption, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
-    const picture = solidPicture(q.picture, { load: loadModel, letters: lettersOf, style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
+    const picture = solidPicture(q.picture, { load: loadModel, letters: lettersOf, style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault, onSide: () => simplify() });
     const letters = lettersOf(picture.model);
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
@@ -2127,6 +2147,12 @@ export function start() {
       return frag;
     };
     const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
+    // What the 3D side makes simpler. A picture with a model has another one than without, and which it is can come out late.
+    const simpler = el('span');
+    function simplify() {
+      const text = picture.simplified ?? q.picture.simplified;
+      simpler.replaceChildren(...(text ? [' ', rich(text)] : []));
+    }
     const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
     const told = el('div', { className: 'scene-told', hidden: true });
     const back = btn('Back');
@@ -2244,11 +2270,9 @@ export function start() {
         answered = true;
         seat();
         for (const hidden of c.body.querySelectorAll('.part > .sr-only')) hidden.replaceWith(hidden.textContent);
-        const simplified = picture.simplified ?? q.picture.simplified;
-        if (simplified) {
-          about.append(' ', rich(simplified));
-          say(simplified);
-        }
+        about.append(simpler);
+        simplify();
+        if (simpler.textContent) say(simpler.textContent);
         if (!nearTold) about.append(hint);
         nearTold = true;
         v.only(v.picked());

@@ -27,10 +27,10 @@ const fits = (model, given) => model.steps === (given.stages ?? []).length && [.
 
 const awake = []; // the pictures that hold a drawing, the last one seen first
 
-/** As scenePicture, and load(id), which fetches a model. letters(model): the letter of each name, by its id. */
+/** As scenePicture, and load(id), which fetches a model. letters(model): the letter of each name, by its id. onSide(): it is known now which 3D side it has. */
 export function solidPicture(given, { load, letters, ...hooks }) {
   if (!MODELS.includes(given.id)) return scenePicture(given, hooks);
-  const { style, onNear = () => {}, onSize = () => {}, onFault = () => {} } = hooks;
+  const { style, onNear = () => {}, onSize = () => {}, onFault = () => {}, onSide = () => {} } = hooks;
   let model = null; // unpacked
   let ours = null; // whether the 3D side is the model's: known once the answer is given
   let small = false;
@@ -78,6 +78,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     back.hidden = slip.hidden = sides.hidden = solid.hidden = true;
     delete box.dataset.near;
     if (!was) return;
+    onSide();
     page.whole();
     page.jump(goal);
   }
@@ -207,6 +208,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
   function begin() {
     open = ours = true;
     box.classList.add('on');
+    onSide();
     sides.hidden = false;
   }
   new IntersectionObserver((all) => {
@@ -240,6 +242,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
       if (model) await ready().catch(giveUp);
       if (!stage) {
         ours = false;
+        onSide();
         return page.enter();
       }
       page.enter();
