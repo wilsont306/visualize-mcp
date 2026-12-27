@@ -299,8 +299,9 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
   for (const { o, shapes, shows } of drawn) {
     if (!shapes[0].length) continue;
     const all = shapes[0];
-    const last = shapes.at(-1);
-    const same = (i, j) => [0, 1, 2].every((k) => Math.abs(all[i + k] - all[j + k]) < 1e-5 && Math.abs(last[i + k] - last[j + k]) < 1e-5);
+    // Every shape it takes, each once: a line that is straight at its first and last moment may be bent between them.
+    const own = shapes.filter((p, i) => shapes.findIndex((q) => q.every((v, k) => Math.abs(v - p[k]) < 1e-6)) === i);
+    const same = (i, j) => own.every((p) => [0, 1, 2].every((k) => Math.abs(p[i + k] - p[j + k]) < 1e-5));
     const runs = [];
     for (let s = 0; s < all.length; s += 6) {
       if (!s || !same(s, s - 3)) runs.push([s]);
@@ -310,7 +311,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
       const kept = [run[0]];
       const offBy = (a, b, i) =>
         Math.max(
-          ...[all, last].map((p) => {
+          ...own.map((p) => {
             const ab = [0, 1, 2].map((k) => p[b + k] - p[a + k]);
             const ai = [0, 1, 2].map((k) => p[i + k] - p[a + k]);
             const u = Math.max(0, Math.min(1, ab.reduce((sum, v, k) => sum + v * ai[k], 0) / (ab.reduce((sum, v) => sum + v * v, 0) || 1)));
