@@ -1100,8 +1100,9 @@ test('what Python could not check is not called missed: not in the reminder, by 
     });
   }
   // Python is there by the review: right, and there is nothing to come back for; wrong, and it was missed.
+  const untitled = { 'predict-list': { title: undefined, prompt: 'What does this program print?' } }; // a step without a name
   for (const right of [true, false]) {
-    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails' }, async ({ tab, frame, card, seen }) => {
+    await lessonIn('python-basics', { only: ['predict-list'], python: 'fails', change: right ? undefined : untitled }, async ({ tab, frame, card, seen }) => {
       await goTo(frame, 'predict-list');
       await guess(frame, card, '4 pear');
       await goTo(frame, 'recap');
@@ -1119,7 +1120,7 @@ test('what Python could not check is not called missed: not in the reminder, by 
       const before = seen.messages.length;
       await press(frame);
       const words = (await until(() => seen.messages, (all) => all.length === before + 1, 'the message')).at(-1);
-      assert.match(words, /Aim at what I missed: "Grow a list/);
+      assert.match(words, /Aim at what I missed: "What does this program print\?"/);
       assert.doesNotMatch(words, /could not check/);
     });
   }

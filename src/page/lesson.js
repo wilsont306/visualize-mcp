@@ -3160,7 +3160,7 @@ export function start() {
   }
 
   // What an item asked, to say it again another day. Code and a run have no question of their own: their name, and their task.
-  const questionIn = ({ b, q }) => q?.q ?? (b.type === 'code' && b.prompt ? { name: b.title, task: b.prompt } : b.title);
+  const questionIn = ({ b, q }) => q?.q ?? (b.type !== 'code' || !b.prompt ? titleOf(b) : b.title ? { name: b.title, task: b.prompt } : b.prompt);
   // The ways back tomorrow, for the last card c. toAsk(): the questions to come back to, each { list, q, rank }: in which list
   // (backList), and which come first there, the surest mistake (0). Nothing on a page of its own, which doesn't know its research,
   // nor in a lesson from before the results named it.
