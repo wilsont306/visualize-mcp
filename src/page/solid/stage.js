@@ -184,14 +184,14 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   };
   const partAt = (x, y) => {
     ray.setFromCamera(new THREE.Vector2((2 * x) / w - 1, 1 - (2 * y) / h), camera);
-    return body.hit(ray, (id) => id !== 'flow');
+    return body.hit(ray, (id) => !/^flow\d*$/.test(id));
   };
   /** Whether something of the model stands before a place. */
   function covered(p) {
     const to = p.clone().sub(camera.position);
     const far = to.length();
     ray.set(camera.position, to.normalize());
-    const first = body.hit(ray, (id) => id !== 'flow');
+    const first = body.hit(ray, (id) => !/^flow\d*$/.test(id));
     return Boolean(first) && first.far < far - COVERED;
   }
   const point = (list) => new THREE.Vector3(...placeAt(list, share()));
