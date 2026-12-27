@@ -3,9 +3,9 @@
   "id": "cone",
   "checked": {"on": "2026-12-27", "sources": [{"title": "OpenStax, Prealgebra 2e: 9.6 Solve Geometry Applications: Volume and Surface Area", "url": "https://openstax.org/books/prealgebra-2e/pages/9-6-solve-geometry-applications-volume-and-surface-area"}, {"title": "OpenStax, Calculus Volume 1: 6.2 Determining Volumes by Slicing (why it is a third)", "url": "https://openstax.org/books/calculus-volume-1/pages/6-2-determining-volumes-by-slicing"}]},
   "caption": "A cone and a can, as wide and as high as each other, cut down the middle.",
-  "guess": {"q": "How many times must you pour {cone}, full of water, into {can} to fill it to the top?", "options": ["2 times", "3 times", "4 times"], "answer": 1, "because": "Flat on the page, the cone is half the can. But it narrows from front to back too. So a slice halfway down is only a quarter of the can’s. Slices above it are much larger. All together make a third.", "after": 2},
+  "guess": {"q": "How many times must you pour {cone}, full of water, into {can} to fill it to the top?", "options": ["2 times", "3 times", "4 times"], "answer": 1, "because": "On the page the cone is half the can. But it narrows from front to back too. So a slice halfway down is a quarter of the can’s. The ones above are larger. All slices together make a third of the can.", "after": 2},
   "parts": [
-    {"id": "cone", "name": "Cone", "about": "Halfway down it is half as wide, so a slice is only a quarter of the can’s.", "shape": "path", "points": [[-9, 10], [-5, 0], [-1, 10]], "round": "standing", "tone": "straw"},
+    {"id": "cone", "name": "Cone", "about": "Halfway down it is half as wide, so a slice there is a quarter of the can’s.", "shape": "path", "points": [[-9, 10], [-5, 0], [-1, 10]], "round": "standing", "tone": "straw"},
     {"id": "in", "empty": true, "in": "cone", "shape": "path", "points": [[-8.6, 10], [-5, 1], [-1.4, 10]]},
     {"id": "water", "name": "Water", "about": "It fills the cone to the rim. Nearly half of it is in the top fifth.", "in": "in", "shape": "fill", "level": 1, "tone": "blue"},
     {"id": "water2", "in": "in", "shape": "fill", "level": 1, "hide": true, "tone": "blue"},

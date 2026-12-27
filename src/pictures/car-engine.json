@@ -1329,7 +1329,7 @@
   {
    "id": "ring1",
    "small": "Piston ring",
-   "about": "It seals the gap, so that the hot gas can’t slip past.",
+   "about": "It seals the gap round the piston, so that hot gas can’t slip past.",
    "in": "piston",
    "shape": "box",
    "at": [
@@ -2162,6 +2162,78 @@
    "tone": "straw"
   },
   {
+   "id": "next1",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    10.9,
+    29.9
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next2",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    9.3,
+    30.6
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next3",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    7.7,
+    29.8
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next4",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    6.2,
+    30.6
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
    "id": "smoke1",
    "in": [
     "spent",
@@ -2607,7 +2679,7 @@
   {
    "do": "Turn the crank to the bottom",
    "then": "The cylinder is full, and the intake valve shuts",
-   "say": "It is like drawing up a syringe. The piston went down, and air and petrol came in behind it. Books call this the intake stroke. In some cars the petrol is sprayed straight into the cylinder.",
+   "say": "It is like drawing up a syringe. The piston went down, and air and petrol came in behind it. Books call this the intake stroke.",
    "first": [
     "piston",
     "hollow",
@@ -2628,7 +2700,11 @@
     "drop8"
    ],
    "show": [
-    "turn1"
+    "turn1",
+    "next1",
+    "next2",
+    "next3",
+    "next4"
    ],
    "lit": [
     "intake",
@@ -3080,7 +3156,7 @@
   {
    "do": "Turn it a quarter more",
    "then": "The piston comes up and pushes the rest out",
-   "say": "Books call this the exhaust stroke. Then all begins again. That is one push in two turns. In between, the other cylinders push, and a heavy wheel, the flywheel, keeps the crankshaft turning.",
+   "say": "Books call this the exhaust stroke. Then all begins again. The crankshaft turns twice for one push. In between, the other cylinders push, and a heavy wheel, the flywheel, keeps it turning.",
    "lit": [
     "spent",
     "piston",

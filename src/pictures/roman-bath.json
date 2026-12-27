@@ -29,6 +29,6 @@
   ],
   "stages": [
     {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "Hot smoke goes up in the wall like in a chimney. That pulls more hot smoke in behind it, under the whole floor.", "show": ["flames", "core", "air", "up"]},
-    {"do": "Keep the fire burning", "then": "The floor is hot now and keeps the water warm", "say": "The floor is thick tile and concrete. Once it is hot, it warms the whole room.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
+    {"do": "Keep the fire burning", "then": "The floor is hot now and helps to keep the water warm", "say": "The floor is thick tile and concrete. Once it is hot, it warms the whole room.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
   ]
 }
