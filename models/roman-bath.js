@@ -69,9 +69,9 @@ function courses(bag, { at, u, n, y0, y1, high, long, gap = 0.035, out = 0.05, s
 }
 
 /** Round clouds as one skin: balls [x, y, z, r] that run into each other, with smaller lumps on them. tint(how open it lies, place). */
-function cloud(id, balls, h, tint, { lump = 0.07, soft = 0.06, line = THIN } = {}) {
+function cloud(id, balls, h, tint, { lump = 0.03, soft = 0.022, line = THIN } = {}) {
   const lo = [0, 1, 2].map((k) => min(...balls.map((b) => b[k] - b[3])) - 3 * h), hi = [0, 1, 2].map((k) => max(...balls.map((b) => b[k] + b[3])) + 3 * h), n = lo.map((v, k) => Math.ceil((hi[k] - v) / h) + 1);
-  const F = (x, y, z) => { let sum = 0; for (const [a, b, c, r] of balls) { const d = (hypot(x - a, y - b, z - c) - r) / soft; if (d < 8) sum += exp(-d); } return soft * Math.log(max(sum, 1e-9)) + lump * (1 - 2 * abs(noise(3 * x, 3 * y, 3 * z))); };
+  const F = (x, y, z) => { let sum = 0; for (const [a, b, c, r] of balls) { const d = (hypot(x - a, y - b, z - c) - r) / soft; if (d < 8) sum += exp(-d); } return soft * Math.log(max(sum, 1e-9)) + lump * noise(3 * x, 3 * y, 3 * z); };
   const val = new Float32Array(n[0] * n[1] * n[2]), o = (i, j, k) => i + n[0] * (j + n[1] * k); for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) val[o(i, j, k)] = F(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
   const P = [], K = [], tri = [], at = new Map();
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
@@ -102,7 +102,7 @@ export function make() {
     add(b.mesh('earth', MAT.stone, RIM));
     const dots = []; for (let i = 0; i < 210; i++) { const x = x0 + 0.15 + (x1 - x0 - 0.3) * chance(), y = LOW + 0.1 + (-0.35 - LOW) * chance(), w = 0.02 + 0.05 * chance() ** 3; dots.push(...chain([V(x - w, y, 0.004), V(x + w, y + 0.02 * chance(), 0.004)])); } add(as('earth', lines(dots, stroke(1.5, '#bd9a55', 0.0008))));
     cut('earth', rect(FIRE[0] + 0.02, -0.17, 5.82, 0), '#e9ddd0', { z: 0.006 });
-    const f = new Bag(), xs = Array.from({ length: 25 }, (_, i) => FIRE[0] + (5.82 - FIRE[0]) * (i / 24)), dark = (x, z) => mixed('#a58877', '#2c1f1d', step(-0.4, 3.0, -z)).lerp(color('#6b4a40'), x < -3.9 ? 0.5 : 0);
+    const f = new Bag(), xs = Array.from({ length: 25 }, (_, i) => FIRE[0] + (5.82 - FIRE[0]) * (i / 24)), dark = (x, z) => mixed('#765a4e', '#17100f', step(-0.5, 2.6, -z)).lerp(color('#6b4a40'), x < -3.9 ? 0.5 : 0);
     for (let i = 0; i < 24; i++) for (let j = 0; j < 8; j++) { const [a, b, c, d] = [xs[i], xs[i + 1], (BACK * j) / 8, (BACK * (j + 1)) / 8]; if (b < LEFT[1] && c < -1.7) continue; f.face([V(a, 0.012, c), V(b, 0.012, c), V(b, 0.012, d), V(a, 0.012, d)], Y, [dark(a, c), dark(b, c), dark(b, d), dark(a, d)]); }
     add(f.mesh('earth', MAT.stone, null, false));
     // the dark back and right end of the hollow under the floor
@@ -117,9 +117,9 @@ export function make() {
   {
     const n = 8, th = 0.15, gap = 0.028;
     ROWS.forEach((z, r) => {
-      const bag = new Bag(), core = new Bag(), k = [0, 0.42, 0.66, 0.8][r];
+      const bag = new Bag(), core = new Bag(), k = [0, 0.58, 0.78, 0.88][r];
       for (let i = 0; i < MANY; i++) {
-        const x = FIRST + i * PITCH, tile = (y0, y1, w, c, bag, dx = 0, dz = 0) => { const o = (p, q) => V(x + dx + p, (y0 + y1) / 2, z + dz + q), h = (y1 - y0) / 2, s = bag === core ? 0 : 0.014; const [u, d] = [bag.brick.bind(bag), w]; u(o(0, 0), X, Y, Z, w, h, d, s, c); if (r < 3) { bag.face([V(x + dx - w + s, y1, z + dz + w - s), V(x + dx + w - s, y1, z + dz + w - s), V(x + dx + w - s, y1, z + dz - w), V(x + dx - w + s, y1, z + dz - w)], Y, c); } };
+        const x = FIRST + i * PITCH, tile = (y0, y1, w, c, bag, dx = 0, dz = 0) => { const o = (p, q) => V(x + dx + p, (y0 + y1) / 2, z + dz + q), h = (y1 - y0) / 2, s = bag === core ? 0 : 0.014; bag.brick(o(0, -w), X, Y, Z, w, h, 2 * w, s, c); if (r < 3) { bag.face([V(x + dx - w + s, y1, z + dz + w - s), V(x + dx + w - s, y1, z + dz + w - s), V(x + dx + w - s, y1, z + dz - w), V(x + dx - w + s, y1, z + dz - w)], Y, c); } };
         const own = () => mixed('#d9775c', '#b9553f', chance()).lerp(color('#3f2a28'), k);
         tile(0.012, 0.13, 0.37, own(), bag); tile(ROOF - 0.13, ROOF, 0.37, own(), bag);
         const h = (ROOF - 0.26) / n; for (let j = 0; j < n; j++) tile(0.13 + j * h + gap / 2, 0.13 + (j + 1) * h - gap / 2, HALF, own(), bag, 0.022 * (chance() - 0.5), 0.02 * (chance() - 0.5));
@@ -151,7 +151,7 @@ export function make() {
     for (let i = 0; i * q < FACE - x0 - 0.35; i++) for (let j = 0; j * q < -BACK - 0.2; j++) { const x = x0 + 0.24 + i * q, z = -0.16 - j * q, e = min(i, round((FACE - x0 - 0.45) / q) - i, round((-BACK - 0.35) / q) - j); if (!free(x, z)) continue; if (e === 1 || (e === 2 && (i + j) % 2)) stone(x, z, navy()); else if (e > 3) { const a = (i + 2) % 5, b = (j + 3) % 5, d = abs(a - 2) + abs(b - 2); if (d === 0) stone(x, z, red()); else if (d === 1) stone(x, z, navy(), 0.8); } }
     add(m.mesh('floor', MAT.stone, null, false));
     // the heat climbs through the thick floor: a hot band in the cut whose upper edge rises
-    { const n = 60, P = [], K = [], tri = [], wave = Array.from({ length: n + 1 }, (_, i) => 0.5 + 0.5 * noise(i * 0.33, 4)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * (i / n); for (const v of [0, 0.5, 1]) { P.push(x, ROOF, 0.012); K.push(...mixed('#e4553c', '#f3a68f', v ** 0.8).toArray()); } if (i) { const a = 3 * i - 3; tri.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } }
+    { const n = 60, P = [], K = [], tri = [], wave = Array.from({ length: n + 1 }, (_, i) => 0.5 + 0.5 * noise(i * 0.33, 4)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * (i / n); for (const v of [0, 0.5, 1]) { P.push(x, ROOF, 0.012); K.push(...mixed('#e2503f', '#f6b3a4', v ** 0.8).toArray()); } if (i) { const a = 3 * i - 3; tri.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(tri); const m = add(as('floor', new THREE.Mesh(g, MAT.stone))); m.receiveShadow = true;
       acts.push((t) => { const s = t < 1 ? 1 : clamp((t - 1.04) / 0.6); m.visible = t > 1.02; for (let i = 0; i <= n; i++) { const y = ROOF + (TOP - ROOF) * max(0.02, s - 0.45 * wave[i] * s * (1 - s) * 2); g.attributes.position.setY(3 * i + 1, (ROOF + y) / 2); g.attributes.position.setY(3 * i + 2, y); } }); }
   }
@@ -194,13 +194,14 @@ export function make() {
   {
     const b = new Bag(), inner = profile.filter(([x]) => x >= LEFT[1] && x < FACE).concat([[FACE, HIGH]]), poly = [[LEFT[1], TOP], [FACE, TOP], ...inner.toReversed()];
     for (const tri of THREE.ShapeUtils.triangulateShape(poly.map(([x, y]) => new THREE.Vector2(x, y)), [])) b.face(tri.map((i) => V(poly[i][0], poly[i][1], BACK)), Z, color('#f6ead0'));
+    b.face([V(LEFT[0], LEFTTOP - 0.03, BACK), V(LEFT[1], LEFTTOP - 0.03, BACK), V(LEFT[1], 3.55, BACK), V(LEFT[0], LEFTTOP, BACK)], Z, color('#f6ead0'));
     const topAt = (x) => { let i = 0; while (i < profile.length - 2 && x > profile[i + 1][0]) i++; const [[a, p], [c, q]] = [profile[i], profile[i + 1]]; return p + ((q - p) * (x - a)) / (c - a); };
     profile.slice(1).forEach(([x, y], i) => { const [p, q] = profile[i], n = V(q - y, x - p, 0).normalize(); b.face([V(p, q, BACK), V(x, y, BACK), V(x, y, OUT), V(p, q, OUT)], n, mixed('#efe5cf', '#dccfb2', chance())); });
     const poly2 = [[LEFT[0], 0], [WALL, 0], ...profile.toReversed()]; for (const tri of THREE.ShapeUtils.triangulateShape(poly2.map(([x, y]) => new THREE.Vector2(x, y)), [])) b.face(tri.map((i) => V(poly2[i][0], poly2[i][1], OUT)), minus(Z), color('#a99c84'));
     add(b.mesh('wall', MAT.stone, null));
     line('wall', inner.map(([x, y]) => [x, y, BACK + 0.004]), 1.3); line('wall', profile.map(([x, y]) => [x, y, OUT]), 1.2); for (const [x, y] of profile.slice(1, -2)) line('wall', [[x, y, BACK], [x, y, OUT]], 0.8);
     line('wall', [[LEFT[1], TOP, BACK + 0.004], [FACE, TOP, BACK + 0.004]], 1);
-    const o = new Bag(); courses(o, { at: (x, y) => V(x, y, OUT), u: X, n: minus(Z), y0: 0, y1: HIGH, high: 0.5, long: 0.95, wild: 0.5, out: 0.06, soft: 0.03, tints: ['#eadfc6', '#cfc0a0'], spans: (_, y) => { let x = LEFT[0]; while (x < WALL && topAt(x) < y + 0.05) x += 0.1; return x < WALL - 0.3 ? [[x, WALL]] : []; } }); add(o.mesh('wall', MAT.stone, THIN));
+    const o = new Bag(); courses(o, { at: (x, y) => V(x, y, OUT), u: X, n: minus(Z), y0: 0, y1: HIGH, high: 0.5, long: 0.95, wild: 0.5, out: 0.06, soft: 0.03, tints: ['#eadfc6', '#cfc0a0'], spans: (_, y) => { let x = LEFT[0]; while (x < WALL && topAt(x) < y - 0.03) x += 0.1; return x < WALL - 0.3 ? [[x, WALL]] : []; } }); add(o.mesh('wall', MAT.stone, THIN));
     // painted: a red foot line and plain fields
     for (const [y, k] of [[3.3, 2.2], [3.4, 0.9]]) line('wall', [[LEFT[1], y, BACK + 0.005], [FACE, y, BACK + 0.005]], k, '#b8604c', false, 0.0006);
     for (const [p, q, y] of [[-1.15, 0.55, 4.4], [0.95, 2.45, 5.05], [2.85, 4.45, 5.6]]) for (const [d, k] of [[0, 1.8], [0.1, 0.8]]) line('wall', [[p + d, 3.6 + d, BACK + 0.005], [q - d, 3.6 + d, BACK + 0.005], [q - d, y - d, BACK + 0.005], [p + d, y - d, BACK + 0.005]], k, k > 1 ? '#b8604c' : '#5c7a9c', true, 0.0006);
@@ -281,36 +282,36 @@ export function make() {
 
   // ---- the hot smoke: clouds between the stacks, up the hollow tiles and out on top, and arrows that say which way
   {
-    const tint = (open) => mixed('#8c6259', '#e8d3c8', step(0.12, 0.75, open)), pale = (open) => mixed('#8b8a94', '#f1efee', step(0.12, 0.7, open)), when = (x) => 0.22 + 0.4 * clamp((x + 5) / 10.4);
+    const tint = (open) => mixed('#4f4546', '#bdb2ae', step(0.15, 0.85, open)), pale = (open) => mixed('#6d6a72', '#d6d4d5', step(0.15, 0.8, open)), when = (x) => 0.22 + 0.4 * clamp((x + 5) / 10.4);
     const grow = (o, from, start, long = 0.12) => { o.geometry.translate(-from.x, -from.y, -from.z); o.position.copy(from); add(o); acts.push((t) => { o.visible = t > start; o.scale.setScalar(t < 0.02 ? 1 : max(0.05, step(start, start + long, t))); }); };
     seed = 71;
-    { const b = []; for (let i = 0; i < 9; i++) b.push([-4.85 + i * 0.16, 1.12 + 0.1 * chance(), -0.75 + 0.3 * (chance() - 0.5), 0.16 + 0.1 * chance()]); grow(cloud('air', b, 0.08, tint), V(-4.95, 1.1, -0.8), when(-4.9)); }
-    for (const [z, two, h, big] of [[-1.42, 1, 0.1, 1.25], [-2.67, 2, 0.15, 1.2], [-3.92, 2, 0.2, 1.2]]) for (let i = 0; i < MANY; i += two) { const from = FIRST - 0.55 + i * PITCH, b = []; for (let j = 0; j < 9 * two; j++) { const x = from + ((j + 0.5) * PITCH) / 9; if (x < 5.5) b.push([x, 1.32 + 0.16 * sin(2.1 * x + z) + 0.22 * (chance() - 0.5), z + 0.2 * (chance() - 0.5), (0.17 + 0.13 * chance()) * big]); } grow(cloud('air', b, h, tint, { lump: 0.09 }), V(from, 1.3, z), when(from)); }
+    { const b = []; for (let i = 0; i < 16; i++) b.push([-4.9 + i * 0.095, 1.08 + 0.3 * chance(), -0.8 + 0.5 * (chance() - 0.5), 0.14 + 0.13 * chance()]); grow(cloud('air', b, 0.08, tint), V(-4.95, 1.1, -0.8), when(-4.9)); }
+    for (const [z, two, h, big] of [[-1.42, 1, 0.09, 1.3], [-2.67, 2, 0.13, 1.2], [-3.92, 2, 0.2, 1.2]]) for (let i = 0; i < MANY; i += two) { const from = FIRST - 0.55 + i * PITCH, b = []; for (let j = 0; j < 11 * two; j++) { const x = from + ((j + 0.5) * PITCH) / 11; if (x < 5.5) b.push([x, 1.2 + 0.16 * sin(2.1 * x + z) + 0.34 * (chance() - 0.5), z + 0.2 * (chance() - 0.5), (0.17 + 0.13 * chance()) * big]); } grow(cloud('air', b, h, tint), V(from, 1.3, z), when(from)); }
     // up inside the wall
-    for (let i = 0; i < 5; i++) { const y0 = 1.2 + i * 1.1, b = []; for (let j = 0; j < 12; j++) b.push([MIDDLE + 0.3 * (chance() - 0.5), y0 + (j + 0.5) * 0.092, -0.34, 0.12 + 0.07 * chance()]); grow(cloud('up', b, 0.08, tint), V(MIDDLE, y0, -0.34), 0.62 + 0.045 * i, 0.08); }
+    for (let i = 0; i < 5; i++) { const y0 = 1.2 + i * 1.1, b = []; for (let j = 0; j < 12; j++) b.push([MIDDLE + 0.3 * (chance() - 0.5), y0 + (j + 0.5) * 0.092, -0.42, 0.1 + 0.09 * chance()]); grow(cloud('up', b, 0.08, tint), V(MIDDLE, y0, -0.42), 0.62 + 0.045 * i, 0.08); }
     // out on top, from each stack of tiles
-    for (const [k, [z, h]] of [[-0.3, 1.0], [-1.8, 0.8], [-3.4, 0.95], [-4.8, 0.7]].entries()) { const b = []; for (let j = 0; j < 26; j++) { const s = j / 25, w = 0.42 * s; b.push([MIDDLE + 0.75 * s ** 1.4 + w * 1.5 * (chance() - 0.5), HIGH + 0.02 + h * s + w * 0.6 * (chance() - 0.5), z + w * (chance() - 0.5), 0.13 + 0.17 * s * (0.5 + 0.9 * chance())]); } grow(cloud('up', b, 0.1, pale, { lump: 0.1 }), V(MIDDLE, HIGH, z), 0.84 + 0.02 * k, 0.12); }
-    const hot = paint('#f0682f', { rough: 0.45, coat: 0.3 }), sway = (x) => ROWS[0] + 0.66 * cos((PI * (x - FIRST)) / PITCH), seg = (id, points, start, o) => { const m = add(as(id, bent(points, hot, o))); m.castShadow = m.receiveShadow = false; acts.push((t) => (m.visible = t < 0.01 ? false : t > start)); };
+    for (const [k, [z, h]] of [[-0.3, 1.0], [-1.8, 0.8], [-3.4, 0.95], [-4.8, 0.7]].entries()) { const b = []; for (let j = 0; j < 26; j++) { const s = j / 25, w = 0.42 * s; b.push([MIDDLE + 0.75 * s ** 1.4 + w * 1.5 * (chance() - 0.5), HIGH + 0.02 + h * s + w * 0.6 * (chance() - 0.5), z + w * (chance() - 0.5), 0.13 + 0.17 * s * (0.5 + 0.9 * chance())]); } grow(cloud('up', b, 0.09, pale), V(MIDDLE, HIGH, z), 0.84 + 0.02 * k, 0.12); }
+    const hot = paint('#ff8420', { rough: 0.45, coat: 0.3 }), sway = (x) => ROWS[0] + 0.66 * cos((PI * (x - FIRST)) / PITCH), seg = (id, points, start, o) => { const m = add(as(id, bent(points, hot, o))); m.castShadow = m.receiveShadow = false; acts.push((t) => (m.visible = t < 0.01 ? false : t > start)); };
     const big = { r: 0.12, head: 0.29, long: 0.5 }, low = 0.85;
     const run = (a, b, start) => seg('air', Array.from({ length: 19 }, (_, i) => { const x = a + ((b - a) * i) / 18; return V(x, low, sway(x)); }), start, big);
     seg('air', [V(-4.95, 0.95, -0.4), V(-4.4, 0.9, -0.35), V(-3.65, low, -0.2)], when(-4), big);
     for (const i of [0, 2]) run(FIRST + (i + 0.7) * PITCH, FIRST + (i + 2.32) * PITCH, when(FIRST + (i + 2) * PITCH));
     seg('air', [...Array.from({ length: 13 }, (_, i) => { const x = FIRST + (4.7 + (1.3 * i) / 12) * PITCH; return V(x, low, sway(x)); }), V(FIRST + 6.35 * PITCH, low + 0.1, -0.14), V(MIDDLE, 1.6, -0.14), V(MIDDLE, 2.45, -0.14)], 0.62, big);
-    for (const [y, start] of [[2.8, 0.7], [4.95, 0.8]]) seg('up', [0, 0.65, 1.4].map((d) => V(MIDDLE, y + d, -0.12)), start, { r: 0.11, head: 0.26, long: 0.48 });
+    for (const [y, start] of [[2.8, 0.7], [4.95, 0.8]]) seg('up', [0, 0.65, 1.4].map((d) => V(MIDDLE, y + d, -0.06)), start, { r: 0.11, head: 0.26, long: 0.48 });
   }
 
   const names = [
     { id: 'fire', at: V(-5.8, 2.3, 0.02), dx: -90, dy: -90, near: 11 },
-    { id: 'stacks', at: V(FIRST + 3 * PITCH, 0.35, -0.5), dx: -60, dy: 110, near: 9 },
+    { id: 'stacks', at: V(FIRST + 3 * PITCH, 0.6, -0.5), dx: -60, dy: 110, near: 9 },
     { id: 'floor', at: V(-2.9, 2.3, 0.03), dx: -190, dy: -150, near: 11 },
     { id: 'wall', at: V(FACE, 4.3, -2.6), dx: 150, dy: -60, near: 14 },
-    { id: 'flue', at: V(MIDDLE - 0.25, 4.55, -0.45), dx: 150, dy: 0, near: 9 },
+    { id: 'flue', at: V(FLUE[1] - CLAY - 0.02, 4.6, -0.22), dx: 150, dy: 0, near: 9 },
     { id: 'bath', at: V(1.6, 3.35, -0.03), dx: -60, dy: -170, near: 11 },
-    { id: 'air', at: V(FIRST + 3.5 * PITCH, 1.35, -1.1), dx: 60, dy: 110, near: 9 },
+    { id: 'air', at: V(-4.35, 1.1, -0.4), dx: 30, dy: 130, near: 9 },
   ];
   return {
-    model, steps: 2, floor: LOW, view: { yaw: -0.3, pitch: 0.26, dist: 29, look: V(0.1, 3.1, -1.6), reach: 8.6 },
-    lit: { flames: 0.1, core: 0.1, air: 0.18, up: 0.18, bath: 0.15, floor: 0.22 }, times: [3000, 2600],
+    model, steps: 2, floor: LOW, view: { yaw: -0.42, pitch: 0.25, dist: 29.3, look: V(-0.25, 3.15, -1.9), reach: 8.6 },
+    lit: { flames: 0.1, core: 0.1, air: 0.06, up: 0.06, bath: 0.15, floor: 0.12 }, times: [3000, 2600],
     small: { hearth: { at: V(-4.75, 0.45, -1.3), room: 0.4 }, tub: { at: V(3.2, 3.35, 0.01), room: 0.3 } },
     simplified: 'A real bath was much wider and stood on many more stacks. A boiler over the fire heated its water. The walls on the left and at the back are cut off low so that one can look in. Red shows heat and is not the real colour of a warm floor or of warm water.',
     pose(t) { for (const act of acts) act(t); },
