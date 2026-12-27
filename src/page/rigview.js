@@ -162,6 +162,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       place3d.lineAt(w, h);
     }
     aim();
+    place3d.turnTo(camera); // first, as the names keep off the letters
     if (named) {
       since = moves() ? since % THIRD : 0;
       if (since) shiftNames();
@@ -170,7 +171,6 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     }
     late = !inSight;
     if (late || gl.isContextLost()) return;
-    place3d.turnTo(camera);
     model.glide(flowed, camera, h);
     renderer.render(place3d.scene, camera);
     timed(began);

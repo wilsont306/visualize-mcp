@@ -199,6 +199,20 @@ test('a name lies on what one could read only where there is no other room, and 
   assert.ok(at([{ part: 0, x: 0, y: 0, w: W, h: H }]), 'it is there all the same where all of it is letters');
 });
 
+test('the line of a name goes round the letters of another part where there is a way, and may touch those of its own', () => {
+  const wall = [{ id: 'wall', shape: 'box', size: [2.4, 5, 0.1] }, { ...PAIR[3], parent: 'wall', offset: [0, 0, 0.3] }];
+  const { seen } = sight(wall, { yaw: 0, pitch: 0 });
+  const [name] = sized(kinds(wall, (p) => words(p.id))).slice(1);
+  const line = (letters) => place([{ ...name, must: true }], seen, [], [], undefined, letters)[0].line;
+  const first = line([]);
+  const [x, y] = ['x', 'y'].map((k) => first[0][k] + (first[1][k] - first[0][k]) * 0.6);
+  const letter = { part: 0, x: x - 6, y: y - 6, w: 12, h: 12 };
+  const goes = ([from, to]) => Array.from({ length: 101 }, (_, k) => k / 100).some((k) => over({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, w: 0, h: 0 }, letter));
+  assert.ok(goes(first), JSON.stringify([first, letter]));
+  assert.ok(!goes(line([letter])), JSON.stringify([line([letter]), letter]));
+  assert.deepEqual(line([{ ...letter, part: 1 }]), first);
+});
+
 test('several boxes that stand in for one part are one part: it shows, is counted and is named as one', () => {
   // A ring of four boxes, with a ball in front of it.
   const side = (at, size) => ({ id: `side-${at}`, shape: 'box', size, offset: at });
