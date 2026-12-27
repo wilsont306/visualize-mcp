@@ -549,7 +549,7 @@
           },
           {
             "name": "Batteries get charged",
-            "text": "The push of the light is stored in two tiny batteries. Books call them ATP and NADPH. So far, these are the light reactions.",
+            "text": "The push of the light is stored in two tiny batteries. They are called ATP and NADPH. So far, these are the light reactions.",
             "diagram": "rooms",
             "highlight": [
               "sac1",
@@ -561,7 +561,7 @@
           },
           {
             "name": "Sugar gets built",
-            "text": "In the liquid, a helper called rubisco grabs CO₂. The batteries give the push to build it into a small sugar, G3P. Books call the grabbing carbon fixation, and all of this the Calvin cycle.",
+            "text": "In the liquid, a helper called rubisco grabs CO₂. The batteries give the push to build it into a small sugar, G3P. The grabbing is called carbon fixation, and all of this is the Calvin cycle.",
             "diagram": "rooms",
             "highlight": [
               "calvin",

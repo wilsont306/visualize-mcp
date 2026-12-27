@@ -2115,7 +2115,7 @@ export function start() {
           done = true;
           found(model);
         }).catch((err) => {
-          tell(`did not come ${name}: ${err?.message ?? err}`);
+          tell(`did not come ${name} (${err?.message ?? err})`);
           if (!--left) fail();
           next();
         }).finally(() => clearTimeout(wait));

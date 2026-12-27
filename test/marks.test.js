@@ -2,7 +2,7 @@
 // is mended before the page shows it (src/lesson/signs.js), and what the result names for the writer (src/lesson/marks.js).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
@@ -463,4 +463,12 @@ test('the before and after of the rule are what they say', () => {
 test('teach’s place in the list leaves room to spare', () => {
   const size = JSON.stringify(tools.find((t) => t.name === 'teach')).length;
   assert.ok(size <= 46700, `${size}`);
+});
+
+test('the ready-made pictures name a course word without “Books call it”, which so many of them said', async () => {
+  const folder = new URL('../src/pictures/', import.meta.url);
+  for (const file of (await readdir(folder)).filter((name) => name.endsWith('.json'))) {
+    const text = await readFile(new URL(file, folder), 'utf8');
+    assert.doesNotMatch(text, /\bbooks (call|say|name|speak)\b/i, file);
+  }
 });

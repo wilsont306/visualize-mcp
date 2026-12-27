@@ -279,7 +279,7 @@ const block = z.discriminatedUnion('type', [
       .optional()
       .describe('Skills: after the last step the student does the whole move count times and says how many worked, against the target. Then they pick the step that went wrong and go over it'),
     sources: cites,
-  }).describe('A how-to, one action at a time, each with its photo, diagram shapes or moment of a rig'),
+  }).describe('A how-to, one action at a time'),
   z.strictObject({
     type: z.literal('cycle'),
     ...more,
@@ -294,7 +294,7 @@ const block = z.discriminatedUnion('type', [
     rows: some(z.strictObject({ aspect: text(LIMITS.title).describe("The row's name, on its left"), cells: some(line, 2, LIMITS.columns).describe('One per column') }), 1, LIMITS.rows),
     sources: cites,
   }).describe('Things side by side, or a small table: the rows of some data, or what a query gives'),
-  z.strictObject({ type: z.literal('flashcards'), ...more, cards: some(z.strictObject({ front: line, back: line, diagram: bare(diagramRef), highlight: bare(highlight) }), 1, LIMITS.cards), sources: cites }).describe('Cards to turn over, for what has to be known by heart: terms, signs, numbers'),
+  z.strictObject({ type: z.literal('flashcards'), ...more, cards: some(z.strictObject({ front: line, back: line, diagram: bare(diagramRef), highlight: bare(highlight) }), 1, LIMITS.cards), sources: cites }).describe('Cards to turn over, for what has to be known by heart'),
   z.strictObject({ type: z.literal('quiz'), ...more, questions: some(question, 1, LIMITS.questions), sources: cites }).describe('Questions the page marks: choose, predict what happens, put in order, or label a diagram'),
   z.strictObject({ type: z.literal('practice'), ...more, problems: problems(pictureAgain), sources: cites }).describe('Problems to work out, each answered by a number, a short text or a choice, with a worked solution'),
   z.strictObject({
@@ -316,7 +316,7 @@ const block = z.discriminatedUnion('type', [
     track: z.enum(TRACKS).describe('What to track: hands (finger and wrist angles) or body (elbows, shoulders, hips, knees)'),
     references: some(name, 1, LIMITS.references).describe("Ids of the research brief's references: the pro moments to study"),
     checkpoints: some(z.strictObject({ name: text(LIMITS.short), what: line }), 1, LIMITS.checkpoints).optional().describe('What to look for when comparing'),
-  }).describe("The student's own video of a move beside a pro's, with timing and joint angles compared"),
+  }).describe("The student's own video of a move beside a pro's"),
   z.strictObject({
     type: z.literal('code'),
     ...more,
