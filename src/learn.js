@@ -529,16 +529,17 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   };
 
   // The models of a lesson's pictures, for a page that has nobody to ask for them.
-  const modelsFor = (lesson) => {
+  const modelText = (id) => (typeof models[id] === 'function' ? models[id]() : models[id]);
+  const modelsFor = async (lesson) => {
     const own = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
-    return own.length ? { models: Object.fromEntries(own.map((id) => [id, JSON.parse(models[id])])) } : {};
+    return own.length ? { models: Object.fromEntries(await Promise.all(own.map(async (id) => [id, JSON.parse(await modelText(id))]))) } : {};
   };
 
   // The page of a lesson, written as a file where the store keeps files: its path. The page in the chat needs none.
   async function fileOf(shown) {
     if (!store.saveLesson) return null;
     try {
-      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ ...shown, ...modelsFor(shown.lesson) }));
+      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ ...shown, ...await modelsFor(shown.lesson) }));
     } catch (err) {
       log(`The lesson's file could not be written: ${err.stack ?? err}`);
       return null;
@@ -857,9 +858,9 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       'Model of a 3D picture',
       new ResourceTemplate('ui://learn/model/{id}', { list: undefined }),
       { description: 'The 3D model of a ready-made picture, for the lesson page', mimeType: 'application/json' },
-      (address, { id }) => {
+      async (address, { id }) => {
         if (!Object.hasOwn(models, id)) throw new ResourceNotFoundError(address.href);
-        return { contents: [{ uri: address.href, mimeType: 'application/json', text: models[id] }] };
+        return { contents: [{ uri: address.href, mimeType: 'application/json', text: await modelText(id) }] };
       },
     );
     // Each page's earlier addresses answer too, without being listed.

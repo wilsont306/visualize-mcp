@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const DIR = new URL('./pictures/', import.meta.url);
 
-/** The 3D models some of them have, made ahead by models/bake.js: { heart: '{…}', … }, as text, for they go to the page as they are. */
+/** The 3D models some of them have, made ahead by models/bake.js: { heart: '{…}', … }, as text, for they go to the page as they are. Where they aren't read ahead, a function that gives the text may stand in its place. */
 export async function readModels() {
   const dir = new URL('./models/', DIR);
   const files = (await readdir(dir)).filter((file) => file.endsWith('.json')).sort();

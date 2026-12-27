@@ -172,6 +172,17 @@ test('in the Workers runtime a lesson gets a ready-made 3D picture by its name',
   }
 });
 
+test('in the Workers runtime the page gets the 3D model of a picture, which is a file beside the code', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    const { contents: [it] } = await client.readResource({ uri: 'ui://learn/model/heart' });
+    assert.equal(it.text, (await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8')).trim());
+    await assert.rejects(client.readResource({ uri: 'ui://learn/model/nothing' }));
+  } finally {
+    await client.close();
+  }
+});
+
 test('in the Workers runtime find_photos gives each photo with its picture, or without one that did not come', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
