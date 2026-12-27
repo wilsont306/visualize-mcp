@@ -296,14 +296,17 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     toFront.hidden = Boolean(near || front) || turned() < ASIDE;
   }
   let arrows = []; // where the arrows with a sign lie: neither names nor signs may cover them, for they say which way it goes
+  let hintSize = null; // it has one only once it is seen
   let taken = []; // the corners where something else stands: [left, top, right, bottom]
   /** Moves names that touch each other, the edge or a taken corner. */
   function apart(on) {
     const boxOf = (a) => [a.lx - a.hw, a.ly - a.hh, a.lx + a.hw, a.ly + a.hh];
+    if (!hintSize?.[0] && hint.isConnected) hintSize = [hint.offsetWidth, hint.offsetHeight];
+    const held = hint.isConnected && !near ? [...taken, [w - hintSize[0] - 12, h - hintSize[1] - 8, w, h]] : taken; // no name under the hint either
     const keep = (a) => {
       a.lx = clamp(a.lx, a.hw + GAP, w - a.hw - GAP);
       a.ly = clamp(a.ly, a.hh + GAP, h - a.hh - GAP);
-      const boxes = [...taken, ...arrows, ...fixed];
+      const boxes = [...held, ...arrows, ...fixed];
       const free = (x, y) => boxes.every(([x0, y0, x1, y1]) => x + a.hw <= x0 - GAP + 1 || x - a.hw >= x1 + GAP - 1 || y + a.hh <= y0 - GAP + 1 || y - a.hh >= y1 + GAP - 1);
       if (free(a.lx, a.ly)) return;
       // Over what is in its way, under it or beside it: the nearest place that is free.
@@ -341,7 +344,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     if (!touch && on.every((a, k) => moved(a, k) < FAR)) return;
     // Where it is as tight as that, pushing doesn't come right. Then one after the other takes the best of the free places: near to where
     // it wants to be and to what it names, and not over what another one names. The widest come first, for they fit in the fewest.
-    const put = [...taken, ...arrows, ...fixed];
+    const put = [...held, ...arrows, ...fixed];
     on.forEach((a, k) => ([a.lx, a.ly] = wish[k]));
     for (const a of [...on].sort((p, q) => q.hw - p.hw)) {
       let best = null;
@@ -510,7 +513,6 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     /** The size it is drawn at, whether it is a small one, and the corners that something else stands in. */
     size(W, H, isSmall, corners) {
       [w, h, small, taken] = [W, H, isSmall, corners];
-      if (hint.offsetWidth) taken = [...taken, [w - hint.offsetWidth - 12, h - hint.offsetHeight - 8, w, h]]; // no name under the hint either
       wide = 0;
       dots = 0;
       camera.aspect = w / h;

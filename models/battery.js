@@ -83,7 +83,7 @@ export function make() {
     put(id, lines(range(4, (i) => chain(range(7, (k) => { const a = (s < 0 ? 3.5 : 5.5) + (k / 6) * (i % 2 ? 0.16 : 0.28) * 1; return V(x + (R - WALL - 0.01) * cos(a) * 1, -1.08 + 0.17 * i, (R - WALL - 0.01) * sin(a)); }))).flat(), stroke(0.9, '#8da3bd', 0.0015)));
     const r = R - WALL - 0.005, wet = { roughness: 0.18, clearcoat: 0.9, clearcoatRoughness: 0.15, envMapIntensity: 0.6 }, shades = s < 0 ? [0] : range(8, (i) => i / 7);
     for (const f of shades) {
-      const g = new THREE.Group(), tone = (a, b) => (s < 0 ? rgb(b) : rgb(a).lerp(rgb(b), f)), top = tone('#9dbdf6', '#dcebfc'), high = tone('#7ba2ee', '#cfe2f8'), low = tone('#5b87e0', '#b7d0ee');
+      const g = new THREE.Group(), tone = (a, b) => (s < 0 ? rgb(b) : rgb(a).lerp(rgb(b), f)), top = tone('#9dbdf6', '#f0f5f9'), high = tone('#7ba2ee', '#e6eef4'), low = tone('#5b87e0', '#d5e0e9');
       const face = new THREE.PlaneGeometry(2 * r, WATER - FOOT, 1, 6); face.translate(x, (WATER + FOOT) / 2, 0); g.add(tinted(new THREE.Mesh(face, skin(wet)), (_, y) => low.clone().lerp(high, clamp((y - FOOT) / (WATER - FOOT)))));
       const lid = new THREE.CircleGeometry(r, 30, 0, PI); lid.rotateX(-PI / 2); lid.translate(x, WATER, 0); g.add(tinted(new THREE.Mesh(lid, skin(wet)), () => top)); for (const m of g.children) m.receiveShadow = true;
       put(s < 0 ? 'waterL' : 'waterR', g); if (s > 0) waters.push(g);
@@ -188,7 +188,7 @@ export function make() {
   land('cu2', 0, [-0.72, 1.36], 0.2, 0.9, ['others', 'others'], 'atoms'); land('cu3', 1, [-1.3, 0.55], 2.45, 2.95, ['others', 'others'], 'atom'); land('cu', 2, [-0.75, -0.45], 5.1, 5.45, ['others', 'others'], 'atoms'); land('cu4', 3, [-0.75, -1.4], 5.4, 5.75, ['others', 'others'], 'atoms');
 
   // ---- what goes through the bridge
-  const straw = paint('#efc873', { rough: 0.45, coat: 0.4 }), violet = paint('#a596ea', { rough: 0.45, coat: 0.4 }), IR = 0.3;
+  const straw = paint('#8fd0c4', { rough: 0.45, coat: 0.4 }), violet = paint('#a596ea', { rough: 0.45, coat: 0.4 }), IR = 0.3;
   const through = [
     ['so', straw, '2-', [[-bx, -1.75], [-bx, -2.5], [-1.5, -3.35]]], ['na', violet, '+', [[bx, -1.75], [bx, -2.5], [1.18, -3.5]]], ['na2', violet, '+', [[bx, -0.9], [bx, -1.6], [bx - 0.12, -2.78]]],
     ['so2', straw, '2-', [[-0.36, by + 0.88], [-0.88, by + 0.36], [-bx, -1.1]]], ['na3', violet, '+', [[-bx, -0.35], [-0.3, by + 0.9], [0.5, by + 0.8]]], ['na4', violet, '+', [[0.5, by + 0.8], [0.93, by + 0.15], [bx, -1.35]]],
@@ -200,8 +200,8 @@ export function make() {
   const flow = (t) => step(4.4, 4.96, t);
   return {
     model, steps: 6, floor: BOARD - 0.4, view: { yaw: YAW, pitch: PITCH, dist: 31, look: V(0, 0.5, -0.4), reach: 8 },
-    times: [3400, 2600, 3400, 1800, 3200, 3800], lit: { waterR: 0.08, zinc: 0.28, copper: 0.2, bridge: 0.6, e: 0.9, zn4: 0.8, atom: 0.6, so: 0.4, na: 0.25 },
-    simplified: 'All the balls are far too large, and one stands for very many. The round windows show the metal as if seen from very near. A real wire is full of electrons that crawl along. The sulfate in the water from the start is left out. The fronts of the glasses, the bridge, the wire and the lamp are cut away. The metal strips are drawn too thick. One real cell like this is too weak for a lamp.',
+    times: [3400, 2600, 3400, 1800, 3200, 3800], lit: { waterR: 0.08, zinc: 0.02, copper: 0.02, bridge: 0.6, e: 0.9, zn4: 0.8, atom: 0.6, so: 0.4, na: 0.25 },
+    simplified: 'All the balls are far too large, and one stands for very many. The round windows show the metal as if seen from very near. A real wire is full of electrons that crawl along. The sulfate in the water from the start is left out. The fronts of the glasses, the bridge, the wire and the lamp are cut away. The metal strips are drawn too thick. One real cell like this is too weak for a lamp, and in one day its strips would change far less.',
     pose(t) {
       const a = step(0.08, 0.95, t), b = step(5.05, 5.85, t); for (const [k, set] of [zinc, copper].entries()) set.forEach((p, i) => { p.set(a, b); p.m.visible = i ? t >= 0.3 : t < 0.3; });
       const on = burns(t); onInner.visible = hot.visible = on; offInner.visible = cold.visible = !on; const weak = 1 - 0.6 * step(5.4, 5.85, t); rays.forEach((r) => { r.visible = on; r.scale.setScalar(1); r.children[0].scale.y = weak; r.children[0].position.y = 1.5 - 0.2 * (1 - weak); });
@@ -229,7 +229,7 @@ export function make() {
         { id: 'waterR', at: V(3.88, -4.0, 0.02), dx: 160, dy: 10, near: 14 },
         { id: 'zinc', at: V(-2.38, -0.75, PLATE.deep + 0.01), dx: -200, dy: -10, near: 12 },
         { id: 'copper', at: V(2.3, -0.75, PLATE.deep + 0.01), dx: 200, dy: -10, near: 12 },
-        { id: 'bridge', at: V(0, by + bx + (out ? 0.06 - br : br - 0.06) + lifted(t), 0.05), dx: 0, dy: out ? 105 : -56, near: 12 },
+        { id: 'bridge', at: V(0, by + bx + (out ? 0.06 - br : br - 0.06) + lifted(t), 0.05), dx: 0, dy: out ? 200 : -56, near: 12 },
         { id: 'glow', at: V(0.55, BULB + 0.45, LAMP.z - 0.4), dx: 150, dy: -30, near: 10 },
         { id: 'e', at: e, dx: inside ? -20 : -110, dy: inside ? -135 : -70, near: 9 },
       ];

@@ -255,14 +255,14 @@ export function make() {
     inSacs.forEach((d) => { const y = d.y - 0.16 * sign(d.y) * step(4.1, 4.9, t); put(d, V(face(SACS[d.s], y, 0), y, ZC - 0.02)); d.o.visible = t > 4.08; });
   };
   return { model, steps: 6, pose, floor: -5.5, times: [2600, 3000, 5000, 2600, 3800, 1700],
-    lit: { ...Object.fromEntries(['p1', 'p2', 'p3', 'new1', 'new2', 'new3', 'chain', 'on1', 'on2', 'on3', 'on4', 'on5', 'on6', 'copy4'].map((id) => [id, 0.12])), big: 0.8, little: 0.8, cab: 0.8 },
+    lit: { ...Object.fromEntries(['p1', 'p2', 'p3', 'new1', 'new2', 'new3', 'chain', 'on1', 'on2', 'on3', 'on4', 'on5', 'on6', 'copy4'].map((id) => [id, 0.12])), big: 0.8, little: 0.8, cab: 0.3 },
     small: {
-      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45 }, cen1: { at: V(1.62, -1.44, 0.34), room: 0.4 },
-      copy4: { at: (t) => copyAt(copyS(clamp(t, 1, 3)), t < 2.1 ? 3 : 8).add(V(0, 0, 0.07)), room: 0.3, beside: [70, -150], during: [[1.1, 3.02]] },
-      new1: { at: (t) => (t < 1.6 || t > 5.6 ? pAt(0, t < 1.6 ? min(t, 1) : t) : newAt(0, max(t, 2.3))).add(V(0, 0, 0.12)), room: 0.2, beside: [140, -170], during: [[0, 1.05], [2.3, 5.45], [5.75, 6]] },
+      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45, beside: [150, 5], wide: true, during: [[1.95, 6]] }, cen1: { at: V(1.62, -1.44, 0.34), room: 0.4, beside: [15, 170], wide: true, during: [[1.95, 3.4], [5.9, 6]] },
+      copy4: { at: (t) => copyAt(copyS(clamp(t, 1, 3)), 17).add(V(0, 0, 0.07)), room: 0.3, beside: (t) => (t < 2.3 ? [-90, -135] : [70, -150]), during: [[1.1, 3.02]] },
+      new1: { at: (t) => (t < 1.6 || t > 5.6 ? pAt(0, t < 1.6 ? min(t, 1) : t) : newAt(0, max(t, 2.3))).add(V(0, 0, 0.12)), room: 0.2, beside: (t) => (t > 4.3 && t < 5.5 ? [25, -210] : [140, -170]), during: [[0, 1.05], [2.3, 5.45], [5.75, 6]] },
       cab: { at: (t) => cabAt(clamp(t, 3.5, 4.25)).add(V(0.02, -BAG, 0.0)), room: 0.4, beside: [40, 260], during: [[3.55, 4.3]] },
     },
-    simplified: 'The front of the cell and of the parts in it is cut away. Far too big or thick are the vesicles, the proteins, all skins, the ribosomes and above all the named one. A real cell has far more of nearly everything. The lilac tubes at the bottom are the smooth ER, where the cell makes fats. The helper proteins and the inner threads are left out, but for a few rails at the centrosome.',
+    simplified: 'The front of the cell and of the parts in it is cut away. The vesicles, the proteins, the DNA, all skins and the ribosomes are drawn far too big or thick. The ribosome with the name is the biggest of all. A real cell has far more of nearly everything. The closed green ones are mitochondria too. The lilac tubes at the bottom are the smooth ER, where the cell makes fats. The helper proteins and the inner threads are left out, but for a few rails at the centrosome.',
     view: { yaw: 0.27, pitch: 0.27, dist: 27, look: V(0.4, 0, -0.6), reach: 7.6 },
     names: (t) => [
       { id: 'skin', at: V(...cellAt(2.35, CUT, -TH / 2)), dx: -120, dy: -50, near: 13 },
@@ -271,7 +271,7 @@ export function make() {
       { id: 'big', at: V(...polar(READ, LAST + FAT + 0.3), ZC + 0.45), dx: -60, dy: -150, near: 9 },
       { id: 'sac2', at: V(face(SACS[1], 1.6, 0), 1.6, ZC - 0.3), dx: 260, dy: -165, near: 13 },
       { id: 'mito5', at: V(4.42, -2.78, 0.53), dx: 190, dy: 60, near: 9 },
-      { id: 'vesicle', at: t < 4 ? V(...[mix(DOCK.x - 0.1, EDGE_X - TH / 2, step(0.12, 0.9, min(t, 1))), mix(-BAG, -0.5, step(0.12, 0.9, min(t, 1))), CUT]) : vesicleAt(max(t, 4.86)).add(V(0.05, -BAG, 0)), dx: 150, dy: 70, near: 9 },
+      { id: 'vesicle', at: t < 4 ? V(...[mix(DOCK.x - 0.1, EDGE_X - TH / 2, step(0.12, 0.9, min(t, 1))), mix(-BAG, -0.5, step(0.12, 0.9, min(t, 1))), CUT]) : vesicleAt(max(t, 4.86)).add(V(0.05, -BAG, 0)), dx: 150 + 50 * step(0.3, 0.9, t) * (1 - step(1.1, 1.9, t)), dy: 70 - 20 * step(0.3, 0.9, t) * (1 - step(1.1, 1.9, t)), near: 9 },
     ] };
 }
 
@@ -310,7 +310,7 @@ function mitochondria(add) {
   const green = rgb('#5fbb98'), deep = rgb('#3f9676');
   const lay = (id, [x, y, z], turn, lean, things) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(0, lean, turn); g.add(...things); add(id, g); };
   const whole = (a, b) => { const long = a - b; return sheet(range(33), 32, (u, v) => { const s = u < 11 ? -long + b * (cos((1 - u / 10) * PI / 2) - 1) * 1 + 0 : 0, h = v * TAU; let x, r; if (u <= 10) { const q = u / 10 * PI / 2; x = -long - b * cos(q); r = b * sin(q); } else if (u >= 22) { const q = (u - 22) / 10 * PI / 2; x = long + b * sin(q); r = b * cos(q); } else { x = mix(-long, long, (u - 10) / 12); r = b; } r = max(r, 1e-3) * (1 + 0.02 * sin(7 * x + s * 0)); return [x, r * cos(h), r * sin(h)]; }, { closed: true, line: HULL, mat: WET, looks: (u, v) => [0, cos(v * TAU), sin(v * TAU)], colour: (u, v, [x, y, z]) => green.clone().lerp(deep, 0.35 + 0.4 * wave(x * 2, y * 2.5, z * 2.5)) }); };
-  lay('mito1', [-5.0, 2.72, -0.9], 0.5, 0.2, [whole(1.05, 0.46)]); lay('mito2', [2.35, 3.5, -0.75], -0.08, 0, [whole(1.1, 0.46)]); lay('mito3', [-4.6, -3.1, -0.7], -0.35, 0, [whole(1.05, 0.46)]);
+  lay('mito1', [-5.0, 2.72, -0.9], 0.5, 0.2, [whole(1.05, 0.46)]); lay('mito2', [2.35, 3.5, -0.75], -0.08, 0, cutMito(1.1, 0.5)); lay('mito3', [-4.6, -3.1, -0.7], -0.35, 0, [whole(1.05, 0.46)]);
   lay('mito5', [3.6, -3.22, 0.4], 0.32, 0, cutMito(1.32, 0.62));
 }
 function cutMito(a, b) {

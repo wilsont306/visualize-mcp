@@ -98,7 +98,7 @@ export function make() {
   const face = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, envMapIntensity: 0.55 });
   const steel = paint('#aeb8c8', { metal: 0.25, rough: 0.42, coat: 0.15 }), steelCut = face('#d3dae6'), deep = face('#7f8ba1');
   const brass = paint('#d29a4a', { metal: 0.25, rough: 0.38, coat: 0.2 }), brassCut = face('#ecc27f'), brassDeep = face('#a87438'), dark = face('#6d4a26');
-  const red = paint('#de5b4c', { rough: 0.4, coat: 0.35 }), blue = paint('#4f7fe0', { rough: 0.4, coat: 0.35 }), nickel = paint('#e6eaf1', { metal: 0.3, rough: 0.32, coat: 0.3 }), wire = paint('#8a93a5', { metal: 0.35, rough: 0.35, coat: 0.2 }), sky = paint('#a9cdf0', { rough: 0.5, coat: 0.2 });
+  const red = paint('#de5b4c', { rough: 0.4, coat: 0.35 }), blue = paint('#4f7fe0', { rough: 0.4, coat: 0.35 }), nickel = paint('#eef1f6', { metal: 0.05, rough: 0.4, coat: 0.3 }), wire = paint('#8a93a5', { metal: 0.35, rough: 0.35, coat: 0.2 }), sky = paint('#a9cdf0', { rough: 0.5, coat: 0.2 });
   const Q = PI / 2;
 
   // ---- the body: a round case with a tower for the springs, its front half cut away
@@ -191,7 +191,7 @@ export function make() {
   const small = (t, i) => now(HIGH[i], t);
   return {
     model, steps: 2, floor: -4.3 * S - 0.55, view: { yaw: -0.5, pitch: 0.27, dist: 29.5, look: V(-1.5 * S, 2.7 * S, 0), reach: 7.6 }, times: [3400, 6500],
-    lit: { upper: 0.88, lower: 0.5, key: 0.25 },
+    lit: { upper: 0.88, lower: 0.02, key: 0.25 },
     small: { cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(-3.35, 6.9, -0.1), room: 0.3 } },
     simplified: 'The front half of the body and a quarter of the plug are cut away, and the pins, the springs and the key are left whole. The gaps are drawn wider than they are. The bolt is left out. Only the arm that pulls it shows, at the back end of the plug. A real plug turns farther than this one.',
     pose(t) {
