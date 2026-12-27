@@ -24,9 +24,10 @@
   }
  },
  "brand": {
-  "name": "",
+  "name": "Visualize",
+  "site": "",
   "keyword": "LEARN",
-  "note": "name is empty until the new one is picked: set it and render again. It shows only on the end card."
+  "note": "The name is on the name card and the end card, and is spoken in every reel. Set `site` to the full address (with .com or similar) once it is bought and working; both cards then show it."
  },
  "voices": {
   "bot": {
@@ -304,8 +305,28 @@
      ]
     },
     {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP.",
+     "shot": "bot",
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
+    },
+    {
      "who": "sam",
-     "say": "Comment *learn* and I'll send you the link. It's *free.*",
+     "say": "It's *free* and open source. Comment *learn* for the link.",
      "shot": "cta",
      "panel": "cta",
      "sam": "happy/cam/wave",
@@ -555,7 +576,7 @@
     },
     {
      "who": "bot",
-     "say": "It's *free,* and it works for any topic.",
+     "say": "It works for *any* topic.",
      "shot": "wide",
      "bot": "happy/up/point",
      "sam": "happy/up",
@@ -565,9 +586,29 @@
        0.05
       ]
      ],
-     "after": 0.2,
+     "after": 0.45,
      "panel": "topics",
      "tag": "TYPE *ANYTHING*"
+    },
+    {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP. And it's *free.*",
+     "shot": "wide",
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
     },
     {
      "who": "sam",
@@ -999,8 +1040,30 @@
     },
     {
      "who": "bot",
-     "say": "This *free* tool does that for any topic.",
+     "say": "That's the *Visualize* MCP. It's free and *open source.*",
      "shot": "bot",
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
+    },
+    {
+     "who": "bot",
+     "say": "You type *any* topic.",
+     "shot": "bot",
+     "panel": "topics",
+     "tag": "TYPE *ANYTHING*",
      "bot": "happy/up/point",
      "sam": "flat/up",
      "sfx": [
@@ -1013,10 +1076,8 @@
        0.05
       ]
      ],
-     "after": 0.2,
-     "speed": 1.2,
-     "panel": "topics",
-     "tag": "TYPE *ANYTHING*"
+     "after": 0.5,
+     "speed": 1.2
     },
     {
      "who": "bot",
@@ -1286,7 +1347,7 @@
     },
     {
      "who": "bot",
-     "say": "Nothing. The code's *public.*",
+     "say": "It's *free.* And it's *open source.*",
      "shot": "bot",
      "bot": "happy/cam/up",
      "sam": "shock/up",
@@ -1303,6 +1364,26 @@
      "after": 0.35,
      "panel": "mit",
      "tag": "FREE · *OPEN SOURCE*"
+    },
+    {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP.",
+     "shot": "bot",
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
     },
     {
      "who": "sam",

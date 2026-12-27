@@ -55,7 +55,7 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 **1. killed**
 > Claude just killed (boring) learning. 🪦
 > Type one line. It looks up real sources, builds you an interactive lesson in the chat, and tells you why when you get it wrong.
-> Free and open source. Comment LEARN and I'll send you the link.
+> It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #claude #learnontiktok #studytok #ai
 
 **2. kickflip**
@@ -73,7 +73,7 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 **4. apps, open, delete** (one story, three openings)
 > Study apps make you memorize the answer. This one shows you why it's true.
 > Type any topic: it reads real sources, builds an interactive lesson in the chat, and explains what you got wrong.
-> Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
+> It's called the Visualize MCP. Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #opensource #claude #ai
 
 Post them about a week apart and compare how many people are still watching at 3 seconds. Keep the winner and write the next hooks in its style. The rest of the video is identical, so don't post all three on one day. No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
