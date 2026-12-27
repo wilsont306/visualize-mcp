@@ -9,7 +9,7 @@ const PARTS = {
   inversion: ['Inversion', 'H and the carbon groups CH₃ and C₂H₅ stay, but flip like an umbrella in the wind'], leaving: ['Leaving group', 'The bromine goes, and takes two electrons with it'], hill: ['Energy', 'Halfway costs the most, and from there it goes downhill'],
   pair: ['Electron pair', 'These two electrons become the new bond'], front: ['Front', 'No way in here, as the bromine is in the way'], made: ['Half-made bond', 'Oxygen and carbon begin to share two electrons'], broken: ['Half-broken bond', 'The bromine is taking both electrons of this bond'],
   plane: ['Flat', 'H, CH₃ and C₂H₅ lie in one plane, 120° apart'], bond: ['New bond', 'Made of the two electrons that the hydroxide brought'], kept: ['Electron pair', 'The two electrons of the old bond'],
-  s: ['S before', 'Like a left glove, it fits one hand only. S is for sinister, Latin for left'], r: ['R after', 'Like a left glove pulled inside out, it now fits the right hand. R is for rectus, right'],
+  s: ['Starts as S', 'Like a left glove, it fits one hand only. S is for sinister, Latin for left'], r: ['Ends as R', 'Like a left glove pulled inside out, it now fits the right hand. R is for rectus, right'],
 };
 // From far the small parts count as the one they belong to.
 const OWN = { pair: 'nucleophile', made: 'halfway', broken: 'halfway', plane: 'halfway', bond: 'inversion', kept: 'leaving', s: 'backside', r: 'inversion' };
