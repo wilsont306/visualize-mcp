@@ -1,7 +1,8 @@
-// A pin tumbler lock, cut open along the slot for the key. x runs along the key, which comes in from our left. The body has lost its front
+// A pin tumbler lock, cut open along the slot for the key. The key comes in from our right.
+// It is built the other way round, with the key on the left, and mirrored at the end: so x is minus the x of the picture, and its last pin is the first here. The body has lost its front
 // half but for its far end. The plug, a round rod in it, has lost only the upper quarter of its front, so that one sees both the pins in it and that it is round.
 // All measures are those of the picture: the plug's edge is 2.5 from its axis, a pin of length L stands on a notch that is 2.5 - L high.
-// 0 no key, 1 a key with its third notch too deep, 2 the right key, and the plug has turned.
+// 0 no key, 1 a key whose third notch is as deep as its second, too deep for the short third pin, 2 that key out, the right one in, and the plug has turned.
 import { THREE, V, LINE, FINE, paint, solid, rod, box } from './kit/kit.js';
 import { lines, chain, stroke } from './kit/parts.js';
 import { threads, thread } from './kit/solids.js';
@@ -9,7 +10,7 @@ const { PI, cos, sin, sqrt, asin, atan2, hypot, max, min, abs } = Math;
 
 const S = 0.67; // the whole of it is made this much smaller
 const EDGE = 2.5, BORE = 2.54, OUTER = 3.9, HOLE = 0.7, PIN = 0.6, FLOOR = -1.5, SLOT = 0.45, SLOTTOP = 1.9, SLOTLOW = -2.1;
-const AT = [-4, -2, 0, 2, 4], LOWER = [1.5, 2.3, 1.1, 2, 1.7], UPPER = 3.4, LID = 8.5;
+const AT = [-4, -2, 0, 2, 4], LOWER = [1.7, 2, 1.1, 2.3, 1.5], UPPER = 3.4, LID = 8.5;
 const BODY = [-6, 8.3], WHOLE = 6.7, TOWER = 2.2, HEAD = [-6.95, -6.1, 3.05], OPEN = [-5.5, 6.5], END = 8.6, SLOTEND = 6.1;
 const TOP = 1.55, FLAT = 0.35, STOP = HEAD[0]; // the key: how high its back is, half of a notch's floor, and where its shoulder comes to rest
 const RIGHT = LOWER.map((l) => EDGE - l), WRONG = RIGHT.map((h, i) => (i === 2 ? 0.2 : h));
@@ -37,13 +38,14 @@ function lift(edge, x, out) {
   return y;
 }
 // How far out the key is at each moment, 20 to a step, and which one. Between two moments all goes straight on.
-const OUT = [0, 23, 20, 16.5, 13, 11.9, 10.8, 9.7, 8.6, 7.5, 6.4, 5.3, 4.2, 3.1, 2, 1, 0, 0, 0, 0, 0, 1, 4.5, 9, 14, 21, 16.5, 12, 7.5, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-const ANGLE = OUT.map((_, k) => (k === 17 || k === 19 ? PLAY : k > 34 ? TURN * [0.07, 0.27, 0.53, 0.78, 0.95, 1][k - 35] : 0));
+const OUT = [23, 23, 20, 16.5, 13, 11.9, 10.8, 9.7, 8.6, 7.5, 6.4, 5.3, 4.2, 3.1, 2, 1, 0, 0, 0, 0, 0, 1, 3.2, 5.6, 8.4, 12.5, 18.5, 23, 15, 11.6, 8.4, 5.6, 3.2, 1, 0, 0, 0, 0, 0, 0, 0];
+const SWAP = 27, SHARE = [0.12, 0.5, 0.88, 1]; // when one key takes the place of the other, far out, and how the plug turns at the end
+const ANGLE = OUT.map((_, k) => (k === 17 || k === 19 ? PLAY : k > 36 ? TURN * SHARE[k - 37] : 0));
 const first = teeth(WRONG), second = teeth(RIGHT);
 /** The heights of a pin at each moment: as low as it can be so that no tooth goes through it on the way to the next moment either. */
 function heights(x) {
-  const known = (k, out) => (k < 1.5 ? FLOOR : lift(k <= 25 ? first : second, x, out)), H = OUT.map((o, k) => known(k, o));
-  const still = OUT.map((o, k) => o === 0 || k === 25);
+  const known = (k, out) => (k < 1.5 ? FLOOR : lift(k <= SWAP ? first : second, x, out)), H = OUT.map((o, k) => known(k, o));
+  const still = OUT.map((o, k) => o === 0 || k === SWAP);
   for (let round = 0; round < 60; round++) for (let k = 2; k < 40; k++) {
     let miss = 0; for (let j = 1; j < 12; j++) { const s = j / 12; miss = max(miss, known(k + s, OUT[k] + (OUT[k + 1] - OUT[k]) * s) - H[k] - (H[k + 1] - H[k]) * s); }
     if (miss > 1e-3) { const a = !still[k], b = !still[k + 1]; if (a) H[k] = min(TOP, H[k] + miss); if (b) H[k + 1] = min(TOP, H[k + 1] + miss); }
@@ -154,8 +156,8 @@ export function make() {
     // the slot and the holes, darker
     const slot = new Sheet(), half = sqrt(HOLE ** 2 - SLOT ** 2), comb = [[l, SLOTLOW], [l, SLOTTOP]]; for (const x of AT) comb.push([x - half, SLOTTOP], [x - half, FLOOR], [x + half, FLOOR], [x + half, SLOTTOP]); comb.push([SLOTEND, SLOTTOP], [SLOTEND, SLOTLOW]);
     slot.flat(comb, (x, y) => [x, y, -SLOT], [0, 0, 1]); slot.rows(1, 1, (u, v) => ({ p: [l + (SLOTEND - l) * u, SLOTLOW, -SLOT + 2 * SLOT * v], n: [0, 1, 0] })); slot.rows(1, 1, (u, v) => ({ p: [l + (SLOTEND - l) * u, SLOTLOW + (FLOOR - SLOTLOW) * v, SLOT], n: [0, 0, -1] })); slot.rows(1, 1, (u, v) => ({ p: [SLOTEND, SLOTLOW + (SLOTTOP - SLOTLOW) * u, -SLOT + SLOT * v], n: [-1, 0, 0] })); slot.rows(1, 1, (u, v) => ({ p: [SLOTEND, SLOTLOW + (FLOOR - SLOTLOW) * u, SLOT * v], n: [-1, 0, 0] }));
-    const holes = new Sheet(), deepest = asin(half / HOLE); for (const x of AT) { wall(holes, x, FLOOR, EDGE, -deepest, deepest); wall(holes, x, SLOTTOP, EDGE, -Q, -deepest); wall(holes, x, SLOTTOP, EDGE, deepest, Q); goes('plug', lines([...chain([V(x - half, SLOTTOP, -SLOT), V(x - half, FLOOR, -SLOT), V(x + half, FLOOR, -SLOT), V(x + half, SLOTTOP, -SLOT)])], ink(0.8))); }
-    goes('plug', cut.mesh(brassCut), slot.mesh(brassDeep), tunnel.mesh(dark)); goes('shaft', holes.mesh(brassDeep));
+    const holes = new Sheet(), deepest = asin(half / HOLE); for (const x of AT) { wall(holes, x, FLOOR, EDGE, -deepest, deepest); holes.flat(Array.from({ length: 9 }, (_, i) => { const w = deepest * (i / 4 - 1); return [x + HOLE * sin(w), -HOLE * cos(w)]; }), (u, q) => [u, FLOOR, q], [0, 1, 0]); wall(holes, x, SLOTTOP, EDGE, -Q, -deepest); wall(holes, x, SLOTTOP, EDGE, deepest, Q); goes('plug', lines([...chain([V(x - half, SLOTTOP, -SLOT), V(x - half, FLOOR, -SLOT), V(x + half, FLOOR, -SLOT), V(x + half, SLOTTOP, -SLOT)])], ink(0.8))); }
+    goes('plug', cut.mesh(brassCut)); goes('slot', slot.mesh(brassDeep), tunnel.mesh(dark)); goes('shaft', holes.mesh(brassDeep));
     // the arm behind, which would pull the bolt
     const ring = [];
     for (let i = 0; i <= 12; i++) { const w = i / 12 * PI; ring.push([0.8 * cos(w), 4.4 + 0.8 * sin(w)]); } const h = asin(0.8 / 1.7); for (let i = 0; i <= 30; i++) { const w = Q + h + (2 * PI - 2 * h) * i / 30; ring.push([1.7 * cos(w), 1.7 * sin(w)]); }
@@ -167,48 +169,65 @@ export function make() {
   const tip = (l) => solid(new THREE.LatheGeometry([[1e-4, 0], [0.3, 0], [PIN, 0.3], [PIN, l - 0.08], [PIN - 0.05, l - 0.03], [0.3, l - 0.004], [1e-4, l]].map((p) => new THREE.Vector2(...p)), 40), red, { crease: 0.5 });
   const pins = AT.map((x, i) => {
     const lower = tip(LOWER[i]), upper = solid(new THREE.LatheGeometry([[1e-4, 0], [PIN - 0.07, 0], [PIN, 0.07], [PIN, UPPER - 0.1], [PIN - 0.1, UPPER], [1e-4, UPPER]].map((p) => new THREE.Vector2(...p)), 40), blue, { crease: 0.5 });
-    lower.position.x = upper.position.x = x; lower.userData.copy = upper.userData.copy = i + 1; goes('lower', lower); stay('upper', upper);
+    lower.position.x = upper.position.x = x; lower.userData.copy = upper.userData.copy = i + 1; goes('lower', lower); stay('upper', upper); lower.userData.copy = upper.userData.copy = 5 - i;
     // a spring: its turns come nearer to each other when it is pushed together
     const n = 150, laps = 7, off = [], P = (L) => Array.from({ length: n + 1 }, (_, j) => { const u = j / n, w = u * laps * 2 * PI + 0.6; return V(0.37 * sin(w), 0.08 + (L - 0.16) * (0.06 * min(1, u * laps) + 0.88 * min(1, max(0, (u * laps - 1) / (laps - 2))) + 0.06 * max(0, u * laps - laps + 1)), 0.37 * cos(w)); });
-    const into = thread({ pos: [], nor: [], tri: [] }, P(4), 0.085, 7), spring = threads(into, wire, FINE), base = P(4); spring.position.x = x; stay('spring', spring);
+    const into = thread({ pos: [], nor: [], tri: [] }, P(4), 0.085, 7), spring = threads(into, wire, FINE), base = P(4); spring.position.x = x; stay('spring', spring); spring.userData.copy = 5 - i;
     for (let j = 0; j < into.pos.length / 3; j++) off.push(into.pos[3 * j + 1] - base[(j / 7) | 0].y);
     const long = (L) => { const a = spring.geometry.attributes.position, Y = P(L); for (let j = 0; j < off.length; j++) a.array[3 * j + 1] = Y[(j / 7) | 0].y + off[j]; a.needsUpdate = true; };
     return { lower, upper, spring, long };
   });
 
   // ---- the two keys: the same but for the third notch
-  const keys = [first, second].map((edge) => {
+  const keys = [first, second].map((edge, which) => {
     const bow = [], [cx, cy, rx, ry] = [-10.2, -0.2, 2.2, 2.6]; for (let i = 0; i <= 44; i++) { const w = 0.62 + (2 * PI - 1.24) * i / 44; bow.push([cx + rx * cos(w), cy + ry * sin(w)]); }
     const neck = [[STOP - 0.75, 1.31], [STOP - 0.6, 2.15], [STOP, 2.15]], under = [[STOP, -2.55], [STOP - 0.6, -2.55], [STOP - 0.75, -1.71]], tipEnd = [[5.9, -1.6], [5.9, -1.85], [5.75, -2], [STOP, -2]];
     const ramp = edge.at(-2), on = (y) => ramp[0] + (5.9 - ramp[0]) * (ramp[1] - y) / (ramp[1] + 1.6), body = edge.slice(0, -1), slit = [[on(-0.85), -0.85], [STOP + 0.02, -0.85], [STOP + 0.02, -1.25], [on(-1.25), -1.25]];
     const ring = (more) => [...neck, ...body, ...more, ...tipEnd, ...under, ...[...bow].reverse()], eye = Array.from({ length: 28 }, (_, i) => { const w = i / 28 * 2 * PI; return [cx - 0.95 + 0.62 * cos(w), cy + 0.62 * sin(w)]; });
     const g = new THREE.Group(); g.add(solid(plate(ring([]), [eye], -0.4, 0.22, 0, 0.05), nickel, { crease: 0.45 }), solid(plate(ring(slit), [eye], 0.22, 0.4, 0.05, 0), nickel, { crease: 0.45 }));
     for (const z of [-0.405, 0.405]) g.add(lines(chain(bow.map(([x, y]) => V(cx + (x - cx) * 0.85, cy + (y - cy) * 0.85, z))), ink(0.8, '#8c95a6')));
-    goes('key', g); return g;
+    goes(['key', 'key2'][which], g); return g;
   });
 
-  const p = (x, y, z) => V(x, y, z).multiplyScalar(S), swung = (t, x, y, z) => { const a = now(ANGLE, t); return p(x, y * cos(a) - z * sin(a), y * sin(a) + z * cos(a)); };
-  const small = (t, i) => now(HIGH[i], t);
+  // ---- mirrored, so that the key comes in from the right
+  { const done = new Set(), flip = (list, k = 3) => { if (done.has(list)) return; done.add(list); for (let i = 0; i < list.length; i += k) list[i] *= -1; };
+    model.traverse((o) => {
+      o.position.x *= -1; o.rotation.y *= -1; o.rotation.z *= -1; if (!o.isMesh) return; const g = o.geometry, A = g.attributes;
+      if (g.isInstancedBufferGeometry) { for (const n of ['a', 'a1']) flip(A[n].data.array); return; }
+      flip(A.position.array); if (A.normal) flip(A.normal.array); if (done.has(g)) return; done.add(g);
+      if (g.index) { const I = g.index.array; for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; }
+      else for (const a of [A.position, A.normal]) if (a) for (let i = 0; i < a.array.length; i += 9) for (let k = 0; k < 3; k++) [a.array[i + k], a.array[i + 3 + k]] = [a.array[i + 3 + k], a.array[i + k]];
+    }); }
+
+  // places are said as the model was built, and mirrored too
+  const p = (x, y, z) => V(-x, y, z).multiplyScalar(S), swung = (t, x, y, z) => { const a = now(ANGLE, t); return p(x, y * cos(a) - z * sin(a), y * sin(a) + z * cos(a)); };
+  const high = (t, i) => now(HIGH[i], t);
   return {
-    model, steps: 2, floor: -4.3 * S - 0.55, view: { yaw: -0.5, pitch: 0.27, dist: 29.5, look: V(-1.5 * S, 2.7 * S, 0), reach: 7.6 }, times: [3400, 6500],
-    lit: { upper: 0.88, lower: 0.02, key: 0.25 },
-    small: { cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(-3.35, 6.9, -0.1), room: 0.3 } },
-    simplified: 'The front half of the body and a quarter of the plug are cut away, and the pins, the springs and the key are left whole. The gaps are drawn wider than they are. The bolt is left out. Only the arm that pulls it shows, at the back end of the plug. A real plug turns farther than this one.',
+    model, steps: 2, floor: -4.3 * S - 0.55, view: { yaw: 0.5, pitch: 0.27, dist: 29.5, look: V(1.5 * S, 2.7 * S, 0), reach: 7.6 }, times: [3400, 8000],
+    lit: { upper: 0.1, lower: 0.12, key: 0.12, key2: 0.12 },
+    small: {
+      cap: { at: p(-3, LID + 0.4, 0.06), room: 0.4 }, shaft: { at: p(-3.35, 6.9, -0.1), room: 0.3 },
+      // its mouth while no key is in it, then its far end, which no key fills
+      slot: { at: (t) => (t < 0.15 ? p(HEAD[0], 0.4, 0) : swung(t, 5.6, 1.3, -SLOT)), room: 0.4, beside: [150, 128], whole: [[0, 0.02]] },
+    },
+    simplified: 'The front half of the body and a quarter of the plug are cut away. The pins, the springs and the keys are left whole. The gaps are drawn wider than they are. The bolt is left out. Only the arm that pulls it shows, at the back end of the plug. A real plug turns farther than this one.',
     pose(t) {
       const k = t * 20; turns.rotation.x = now(ANGLE, t);
-      keys[0].visible = k > 1.9 && k < 24.6; keys[1].visible = k > 25.4;
-      const out = -now(OUT, t); keys[0].position.x = k < 25.5 ? out : -21; keys[1].position.x = k < 25 ? (k < 0.5 ? 0 : -21) : out;
-      pins.forEach((q, i) => { const y = now(HIGH[i], t); q.lower.position.y = y; q.upper.position.y = y + LOWER[i]; q.spring.position.y = y + LOWER[i] + UPPER; q.long(LID - y - LOWER[i] - UPPER); });
+      keys[0].visible = k > 1.9 && k < SWAP - 0.6; keys[1].visible = k > SWAP + 0.4;
+      const out = now(OUT, t); keys[0].position.x = k < 0.5 || k > SWAP + 0.5 ? 0 : out; keys[1].position.x = k < SWAP - 0.5 ? 0 : out; // unseen, a key waits in its place
+      pins.forEach((q, i) => { const y = high(t, i); q.lower.position.y = y; q.upper.position.y = y + LOWER[i]; q.spring.position.y = y + LOWER[i] + UPPER; q.long(LID - y - LOWER[i] - UPPER); });
     },
     names(t) {
-      const k = Math.round(t * 20), out = k === 0 ? 24.5 : now(OUT, t);
+      const out = now(OUT, t), i = t < 1.02 ? 1 : 2; // the second step is about the third pin
+      const bow = swung(t, -9.2 - out, -0.2, 0.4);
       return [
-        { id: 'body', at: p(5.9, 6.2, 0), dx: 130, dy: -70, near: 15 },
-        { id: 'plug', at: swung(t, OPEN[1], 0.2, 1.3), dx: 170, dy: 30, near: 14 },
-        { id: 'key', at: swung(t, -9.2 - out, -0.2, 0.4), dx: -60, dy: 110, near: 15 },
-        { id: 'lower', at: swung(t, 2, small(t, 3) + 1.3, PIN), dx: 60, dy: 175, near: 9 },
-        { id: 'upper', at: p(0, small(t, 2) + LOWER[2] + 1.9, PIN), dx: -200, dy: -60, near: 10 },
-        { id: 'spring', at: p(-4.15, 7.6, 0.35), dx: -150, dy: -60, near: 10 },
+        { id: 'body', at: p(5.9, 6.2, 0), dx: -130, dy: -70, near: 15 },
+        { id: 'plug', at: swung(t, OPEN[1], 0.2, 1.3), dx: -170, dy: 30, near: 14 },
+        { id: 'key', at: bow, dx: 60, dy: 110, near: 15 },
+        { id: 'key2', at: bow, dx: 60, dy: 110, near: 15 },
+        { id: 'lower', at: swung(t, AT[i], high(t, i) + (i === 2 ? 0.65 : 1.3), PIN), dx: -60, dy: 175, near: 9 },
+        { id: 'upper', at: p(0, high(t, 2) + LOWER[2] + 2.2, PIN), dx: 200, dy: -60, near: 10 },
+        { id: 'spring', at: p(-4.15, 7.6, 0.35), dx: 150, dy: -60, near: 10 },
       ];
     },
   };
