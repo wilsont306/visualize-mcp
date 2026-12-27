@@ -1211,17 +1211,17 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .solid-lines circle { fill: var(--scene-ink); stroke: var(--scene-under); }
 .solid-lines g { transition: opacity var(--ds-dur-2) var(--ds-ease); }
 .solid :is(.solid-name, .solid-sign) { position: absolute; top: 0; left: 0; border: var(--ds-line) solid var(--scene-ink); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--scene-ink); background: var(--scene-paper); transition: opacity var(--ds-dur-2) var(--ds-ease); }
-.solid-name { display: flex; align-items: center; gap: var(--ds-s1); padding: 2px var(--ds-s2) 2px 3px; border-radius: var(--ds-r-md); pointer-events: auto; cursor: zoom-in; }
+.solid-name { display: flex; align-items: center; gap: var(--ds-s1); padding: var(--ds-ring-gap) var(--ds-s2) var(--ds-ring-gap) var(--ds-rule); border-radius: var(--ds-r-md); pointer-events: auto; cursor: zoom-in; }
 .solid-name:not(:has(b)) { padding-left: var(--ds-s2); }
 .solid-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
 .solid-name b { display: grid; place-items: center; box-sizing: border-box; width: 1.5em; height: 1.5em; border: var(--ds-line) solid; border-radius: 50%; font: inherit; line-height: 1; }
 .solid-name em { font-style: normal; }
 .solid-name:has(em:not(:empty)) > span { font: var(--ds-regular) var(--ds-cap) var(--font-ui); } /* so the word that changes, open or shut, stands out */
 .solid-name em:empty { display: none; }
-.solid-sign { padding: 1px var(--ds-s2); border-style: dashed; border-radius: var(--ds-r-sm); }
+.solid-sign { padding: var(--ds-line) var(--ds-s2); border-style: dashed; border-radius: var(--ds-r-sm); }
 .solid .solid-name:is(.now, .on, :hover) { border-color: var(--scene-edge); color: var(--scene-edge); background: var(--scene-now); }
 .solid :is(.solid-name, .solid-sign, .solid-lines g).off { opacity: 0; visibility: hidden; }
-.solid.small .solid-name { padding: 1px; border-radius: var(--ds-r-pill, 99px); }
+.solid.small .solid-name { padding: var(--ds-line); border-radius: var(--ds-r-round); }
 .solid.small .solid-name > span { display: none; }
 .solid.small .solid-name:not(:has(b)) > span { display: inline; }
 .solid.small .solid-name:not(:has(b)) { padding-inline: var(--ds-s2); }

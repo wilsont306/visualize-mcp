@@ -1024,6 +1024,7 @@ function rulesOf(css, within = []) {
 // Lengths a rule still has of its own, by the build that replaces the part, or by why they are no size of a part.
 const LENGTHS = {
   'words for a screen reader alone, in a box of one pixel': ['.sr-only'],
+  'the round badge of a letter on a 3D picture, which grows with its letter': ['.solid-name b'],
   'd-work: the indents of the pseudocode, and the column of line numbers on a phone, in the code’s own characters': ['.pseudo code', '.ln'],
 };
 
