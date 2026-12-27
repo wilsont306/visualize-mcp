@@ -7,7 +7,7 @@
 // Attempts are marked against real output: a prediction against what the code prints, an attempt against what the
 // block's solution prints, so nothing here trusts an expected output someone wrote. A guess comes before Run, and
 // help fades in as it is needed: a hint, then the worked solution after the hint or two misses.
-import { CODE_ASKS, HOLDS, changedAsks, clip, quoted, coded, fenced, sentences } from './asks.js';
+import { CODE_ASKS, HOLDS, changedAsks, clip, closed, quoted, coded, fenced, sentences } from './asks.js';
 import { holds } from './holds.js';
 import { asTyped, joints, sameOutput, samePrediction } from './answers.js';
 import { LIMITS } from '../lesson/check.js';
@@ -145,7 +145,7 @@ const PLAIN = [
   [/^TypeError: can only concatenate str \(not "(\w+)"\) to str/, (m) => `You joined text and ${a(m[1])} with +. Turn the ${m[1]} into text first with str(...), or use an f-string.`],
   [/^TypeError: unsupported operand type\(s\) for (.+?): '(\w+)' and '(\w+)'/, (m) => `You used ${m[1]} on ${a(m[2])} and ${a(m[3])}, which don't go together.`],
   [/^TypeError: '(\w+)' object is not callable/, (m) => `You used ${a(m[1])} as if it were a function, with brackets after it.`],
-  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `${A(m[1])} can't be read with [ ]: only lists, strings, tuples and dictionaries can.`],
+  [/^TypeError: '(\w+)' object is not subscriptable/, (m) => `${A(m[1])} can't be read with \`[ ]\`. Only lists, strings, tuples and dictionaries can.`],
   [/^TypeError: (\w+)\(\) takes (\d+) positional arguments? but (\d+) (?:was|were) given/, (m) => `${m[1]}() takes ${m[2]} values in its brackets, but got ${m[3]}.`],
   [/^TypeError: (\w+)\(\) missing (\d+) required positional arguments?/, (m) => `${m[1]}() needs ${m[2]} more value${m[2] === '1' ? '' : 's'} in its brackets.`],
   [/^AttributeError: 'NoneType' object has no attribute '(\w+)'/, (m) => `Something here is None, so it has no .${m[1]}. Often a method like .sort() or .append() changed a list in place and gave back None.`],
@@ -155,13 +155,13 @@ const PLAIN = [
   [/^ZeroDivisionError/, () => 'You divided by zero.'],
   [/^ValueError: invalid literal for int\(\) with base 10: (.+)/, (m) => `int() can only turn whole-number text into a number, not ${m[1]}.`],
   [/^RecursionError/, () => 'A function called itself about 1,000 times, and Python stopped it. Either no call ever reaches a case that ends it, or there are too many calls.'],
-  [/^IndentationError: expected an indented block/, () => 'A line ending in : needs the lines under it indented, usually by 4 spaces.'],
+  [/^IndentationError: expected an indented block/, () => 'A line ending in `:` needs the lines under it indented, usually by 4 spaces.'],
   [/^IndentationError: unexpected indent/, () => "This line is indented, but nothing above it opens a block. Move it back to line up with the line above."],
   [/^IndentationError: unindent does not match/, () => "This line's indent doesn't line up with any line above it."],
-  [/^SyntaxError: invalid character '([‘’‚‛“”„‟])'/, (m) => `This line has a curly quote, \`${m[1]}\`, as phones and word processors type it. Python needs a straight one: \`'\` or \`"\`.`],
-  [/^SyntaxError: invalid character '(.+)' \(U\+/, (m) => `Python can't read \`${m[1]}\` on this line. Phones and pasted text bring in characters like it: type it again from the keyboard.`],
+  [/^SyntaxError: invalid character '([‘’‚‛“”„‟])'/, (m) => `This line has a curly quote, \`${m[1]}\`, as phones and word processors type it. Python needs a straight one, \`'\` or \`"\`.`],
+  [/^SyntaxError: invalid character '(.+)' \(U\+/, (m) => `Python can't read \`${m[1]}\` on this line. Phones and pasted text bring in characters like it. Type it again from the keyboard.`],
   [/^SyntaxError: invalid non-printable character/, () => "This line has a hidden character Python can't read, often from pasted text. Delete the spaces round it and type them again."],
-  [/^SyntaxError: expected ':'/, () => 'A line starting with if, for, while, def or else needs a : at the end.'],
+  [/^SyntaxError: expected ':'/, () => 'A line starting with if, for, while, def or else needs a `:` at the end.'],
   [/^SyntaxError: '(.)' was never closed/, (m) => `A bracket ${m[1]} was opened and never closed.`],
   [/^SyntaxError: unterminated string literal/, () => 'A quote was opened and never closed on this line.'],
   [/^SyntaxError: invalid syntax\. Perhaps you forgot a comma/, () => 'Python expected a comma here, between two values.'],
@@ -207,7 +207,7 @@ function codeLines({ btn, touch, mayAsk }, what, open, close) {
     };
     node.replaceChildren(...Array.from({ length: count }, number));
     // A group to pick from, as long as there is a line to pick.
-    for (const [name, value] of [['role', 'group'], ['aria-label', 'Lines: pick one to read about it']]) node.querySelector('button') ? node.setAttribute(name, value) : node.removeAttribute(name);
+    for (const [name, value] of [['role', 'group'], ['aria-label', 'Pick a line to read about it']]) node.querySelector('button') ? node.setAttribute(name, value) : node.removeAttribute(name);
     notes.hidden = !touch() || !told.length;
     notes.replaceChildren(el('span', { ariaHidden: 'true' }, 'Line notes'), ...told.map((k) => button(btn(String(k), 'compact'), k, marks.get(k))));
     on(at);
@@ -404,7 +404,7 @@ export function codeBlock(b, ctx) {
     for (const p of programs) p.on(p === of ? k : null);
     if (quiet) return;
     ctx.inView(() => ctx.showInTurn(lineCard));
-    ctx.say(`Line ${k}${said ? `: ${said.textContent}` : ''}`);
+    ctx.say(`Line ${k}${said ? `. ${said.textContent}` : ''}`);
   }
   const pyMarks = () => {
     const m = new Map([...noted.keys()].map((k) => [k, 'noted']));
@@ -455,9 +455,9 @@ export function codeBlock(b, ctx) {
     const differs = new Map((a.differs ?? []).map((d) => [d.line, d.text]));
     const lines = a.code.split('\n');
     const otherLine = (k, { quiet = false } = {}) => {
-      const { note, waits } = noteOf(differs.get(k), 'Not like Python: ');
+      const { note, waits } = noteOf(differs.get(k), 'Not like Python. ');
       const extra = [];
-      for (const m of (a.match ?? []).filter((x) => x.line === k)) extra.push(el('p', { className: 'small-note' }, `Does the job of Python line ${m.python}: `, el('code', {}, (original[m.python - 1] ?? '').trim())));
+      for (const m of (a.match ?? []).filter((x) => x.line === k)) extra.push(el('p', { className: 'small-note' }, `Does the job of Python line ${m.python}, `, el('code', {}, (original[m.python - 1] ?? '').trim())));
       showLine(k, { lang: a.language, text: lines[k - 1], note, extra: [...extra, ...waits], of: other, quiet, again: (q) => otherLine(k, { quiet: q }) });
     };
     const told = [...new Set([...differs.keys(), ...(a.match ?? []).map((x) => x.line)])].sort((x, y) => x - y);
@@ -603,7 +603,7 @@ export function codeBlock(b, ctx) {
     errCard.hidden = !lastPlain?.text;
     if (lastPlain?.text) {
       const ask = btn(errLine ? 'Ask about this line' : 'Ask about this error', 'compact');
-      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}: ${clip(res.error.trim().split('\n').at(-1).replace(/\.$/, ''), 300)}. Can you help me see why? A hint first, please.`, ask));
+      ask.addEventListener('click', () => ctx.askTutor?.(`My code stopped with an error${errLine ? ` on line ${errLine}, ${coded(clip(code.split('\n')[errLine - 1] ?? '', 200))}` : ''}. Python says ${coded(clip(res.error.trim().split('\n').at(-1), 300))}. Can you help me see why? A hint first, please.`, ask));
       errCard.replaceChildren(el('p', { className: 'band-h' }, errLine ? `What went wrong on line ${errLine}` : 'What went wrong'), el('p', {}, rich(lastPlain.text)), ...(mayAsk ? [el('div', { className: 'lc-acts' }, ask, ...leaves())] : []));
     }
   };
@@ -728,9 +728,9 @@ export function codeBlock(b, ctx) {
   }
 
   // Why the code prints what it does: the lesson's reason, then the notes on its lines, a line each, in line order. A lesson with
-  // no such reason has only the notes to say why.
-  const because = () => (b.because ? c.reason(b.because, { lead: 'Why:' }) : null);
-  const noteLines = () => [...notes].sort(([x], [y]) => x - y).map(([k, text]) => el('p', {}, el('b', {}, b.because ? `Line ${k}: ` : `Why, line ${k}: `), own(text)));
+  // no such reason has only the notes to say why: the first of them asks it (why).
+  const because = () => (b.because ? c.reason(b.because, { lead: 'Why?' }) : null);
+  const noteLines = (why) => [...notes].sort(([x], [y]) => x - y).map(([k, text], i) => el('p', {}, el('b', {}, `${why && !i ? 'Why? ' : ''}Line ${k}. `), own(text)));
 
   async function predict() {
     const typed = guess.value;
@@ -739,7 +739,7 @@ export function codeBlock(b, ctx) {
     const right = !res.error && samePrediction(typed, res.out);
     const printed = printedBy(res);
     const [you, python] = diffRows(typed, printed);
-    const lines = noteLines();
+    const lines = noteLines(!right && !b.because);
     if (guessActs) guessActs.hidden = true;
     c.clear(); // the hint was for the guess
     if (right) {
@@ -807,7 +807,7 @@ export function codeBlock(b, ctx) {
       c.tell(
         'wrong',
         'Not quite',
-        mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print:',
+        mine.error ? 'It stopped with an error (shown above).' : 'It prints something different. It should print this.',
         mine.error ? null : el('div', { className: 'code-wrap' }, el('pre', { className: 'code-target' }, target.out || '(nothing)')),
         misses === 1 || (hintBtn && !hinted) ? c.reason(hintBtn && !hinted ? 'Try once more, or take a hint.' : 'Try once more.', { back: misses === 1 && ctx.comesBack }) : solBtn ? 'The worked solution is there when you want it.' : null,
       );
@@ -823,8 +823,8 @@ export function codeBlock(b, ctx) {
   // Where the chat did not take the message, its text is there to copy, and the step says it was not checked.
   async function checkInChat() {
     const text = predicting
-      ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nMy guess at what it prints:${fenced(guess.value, HOLDS.guess)}`
-      : `Python didn't load in the lesson, so I can't run my code. The task: ${quoted(b.prompt)}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
+      ? `Python didn't load in the lesson, so I can't run this code. Can you check my guess at what it prints?\n${fenced(b.code, LIMITS.code, 'python')}\nThis is my guess at what it prints.${fenced(guess.value, HOLDS.guess)}`
+      : `Python didn't load in the lesson, so I can't run my code. The task is ${closed(quoted(b.prompt))}\nCan you check whether my code does it?\n${fenced(ed.value, HOLDS.code, 'python')}`;
     const took = await ctx.post([{ type: 'text', text }], sent);
     if (took === null || !ctx.live()) return; // another message is still on its way
     unchecked(took);
@@ -906,13 +906,13 @@ export function codeBlock(b, ctx) {
   // run, or that it was changed or reset since. Once the exercise is over, the message says how it went; code changed
   // after that is the student's to play with, and the message says so rather than calling it right.
   c.asks = () => {
-    const what = `The code exercise: ${quoted(b.prompt)}`;
+    const what = `The code exercise is ${closed(quoted(b.prompt))}`;
     // Once the exercise is over, an emptied box leaves the code it was over with to ask about.
     const now = settled && !ed.value.trim() ? settled.code : ed.value;
-    const here = (whose) => `Here is ${whose}:${fenced(now, LIMITS.code, 'python')}`;
+    const here = (whose) => `Here is ${whose}.${fenced(now, LIMITS.code, 'python')}`;
     const printed = [ran, settled].find((run) => run?.code === now)?.text; // what it printed, if it was run as it is now
     const did = now === start ? 'reset' : 'changed';
-    const lastRun = printed !== undefined ? `It printed:${fenced(printed, 600)}` : ran || settled ? `I haven’t run it since I ${did} it.` : '';
+    const lastRun = printed !== undefined ? `It printed this.${fenced(printed, 600)}` : ran || settled ? `I haven’t run it since I ${did} it.` : '';
     if (b.task === 'run') return { about: sentences(what, here(now === start ? 'the code' : 'my code'), lastRun), list: CODE_ASKS.play };
     if (broken) return { about: sentences(what, here('my code'), lastRun, 'The lesson’s own solution does not run.'), list: CODE_ASKS.broken };
     if (!over) {
@@ -932,7 +932,7 @@ export function codeBlock(b, ctx) {
     }
     if (predicting) {
       const truth = fenced(predicted.truth, 600);
-      return { about: sentences(what, here('the code'), predicted.right ? `I predicted what it printed:${truth}` : `I predicted:${fenced(predicted.said, 400)}It printed:${truth}`), list: CODE_ASKS.ran };
+      return { about: sentences(what, here('the code'), predicted.right ? `I predicted what it printed.${truth}` : `I predicted this.${fenced(predicted.said, 400)}It printed this.${truth}`), list: CODE_ASKS.ran };
     }
     return { about: sentences(what, here('my code'), lastRun, shown ? 'I’ve seen the worked solution.' : 'It was right.'), list: shown ? CODE_ASKS.shown : CODE_ASKS.right };
   };

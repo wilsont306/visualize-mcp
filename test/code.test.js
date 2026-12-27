@@ -17,14 +17,14 @@ test('the errors beginners meet most are explained in plain words, with their li
   // The same error for a function with no case that ends it, one whose case is never reached, and one that is only too deep.
   assert.equal(plainError(tb(6, 'RecursionError: maximum recursion depth exceeded')).text, 'A function called itself about 1,000 times, and Python stopped it. Either no call ever reaches a case that ends it, or there are too many calls.');
   const syntax = 'Traceback (most recent call last):\n  File "<exec>", line 1\n    for n in range(3)\n                     ^\nSyntaxError: expected \':\'';
-  assert.deepEqual(plainError(syntax), { line: 1, text: 'A line starting with if, for, while, def or else needs a : at the end.' });
+  assert.deepEqual(plainError(syntax), { line: 1, text: 'A line starting with if, for, while, def or else needs a `:` at the end.' });
 });
 
 test('the line is the last one in the student code, and an unknown error has no words but keeps its line', () => {
   const nested = 'Traceback (most recent call last):\n  File "<exec>", line 5, in <module>\n  File "<exec>", line 2, in total\nZeroDivisionError: division by zero';
   assert.deepEqual(plainError(nested), { line: 2, text: 'You divided by zero.' });
   assert.deepEqual(plainError(tb(7, 'OverflowError: math range error')), { line: 7, text: null });
-  assert.deepEqual(plainError('Stopped after 5 seconds: the code may loop forever.'), { line: null, text: null });
+  assert.deepEqual(plainError('Stopped after 5 seconds. The code may loop forever.'), { line: null, text: null });
 });
 
 const { lesson: PYTHON, research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/python-basics.json', import.meta.url), 'utf8'));

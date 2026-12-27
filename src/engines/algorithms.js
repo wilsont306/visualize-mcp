@@ -118,13 +118,13 @@ export function trace(name, input) {
       let swapped = false;
       for (let i = 0; i < end; i++) {
         const [x, y] = [a[i], a[i + 1]];
-        compare(i, i + 1, 2, `Is ${x} bigger than ${y}, the next one? ${x > y ? 'Yes: they swap.' : 'No: they stay.'}`);
+        compare(i, i + 1, 2, `Is ${x} bigger than ${y}, the next one? ${x > y ? 'Yes, they swap.' : 'No, they stay.'}`);
         if (x > y) {
-          swap(i, i + 1, 3, `${x} and ${y} swap: ${x} moves right.`);
+          swap(i, i + 1, 3, `${x} and ${y} swap, and ${x} moves right.`);
           swapped = true;
         }
       }
-      step('done', end, null, 4, swapped ? `End of pass ${pass}: ${a[end]} is in its final place.` : `No swaps in pass ${pass}, so nothing is out of order.`);
+      step('done', end, null, 4, swapped ? `Pass ${pass} ends, and ${a[end]} is in its final place.` : `No swaps in pass ${pass}, so nothing is out of order.`);
       endRound();
       if (!swapped) break; // no swaps: already sorted
     }
@@ -142,7 +142,7 @@ export function trace(name, input) {
       let j = i - 1;
       while (j >= 0) {
         const bigger = a[j] > key;
-        compare(j, null, 2, `Is ${a[j]} bigger than the key ${key}? ${bigger ? 'Yes: it shifts right.' : 'No: the key goes after it.'}`);
+        compare(j, null, 2, `Is ${a[j]} bigger than the key ${key}? ${bigger ? 'Yes, it shifts right.' : 'No, the key goes after it.'}`);
         if (!bigger) break;
         write(j + 1, a[j], 3, `${a[j]} shifts right to position ${j + 1}.`);
         j--;
@@ -154,7 +154,7 @@ export function trace(name, input) {
     for (let i = 0; i < n - 1; i++) {
       let min = i;
       tag = { at: i, text: 'smallest' };
-      step('pivot', i, null, 1, `Find the smallest from position ${i} on. Smallest so far: ${a[i]}.`);
+      step('pivot', i, null, 1, `Find the smallest from position ${i} on. The smallest so far is ${a[i]}.`);
       if (i > 0) {
         const least = Math.min(...a.slice(i));
         ask(`Which number will pass ${i + 1} put at position ${i}?`, values(a.slice(i)), least, `${least} is the smallest from position ${i} on.`);
@@ -165,7 +165,7 @@ export function trace(name, input) {
         if (smaller) {
           min = j;
           tag = { at: min, text: 'smallest' };
-          step('pivot', min, null, 3, `New smallest so far: ${a[min]}.`);
+          step('pivot', min, null, 3, `Now the smallest so far is ${a[min]}.`);
         }
       }
       if (min !== i) {
@@ -185,7 +185,7 @@ export function trace(name, input) {
       sort(mid + 1, hi);
       const out = [];
       merged = { lo, hi, list: out };
-      step('range', lo, hi, 3, `Merge [${a.slice(lo, mid + 1).join(', ')}] and [${a.slice(mid + 1, hi + 1).join(', ')}]: take the smaller front number each time.`);
+      step('range', lo, hi, 3, `Merge [${a.slice(lo, mid + 1).join(', ')}] and [${a.slice(mid + 1, hi + 1).join(', ')}]. Take the smaller front number each time.`);
       if (rounds.length) {
         const x = a[lo];
         const smaller = a.slice(mid + 1, hi + 1).filter((v) => v < x).length;
@@ -197,7 +197,7 @@ export function trace(name, input) {
       while (p <= mid && q <= hi) {
         const [x, y] = [a[p], a[q]];
         out.push(Math.min(x, y));
-        compare(p, q, 3, x === y ? `${x} or ${y}: they are equal, so the left one goes next.` : `${x} or ${y}: ${Math.min(x, y)} is smaller, so it goes next.`);
+        compare(p, q, 3, x === y ? `${x} or ${y}? They are equal, so the left one goes next.` : `${x} or ${y}? ${Math.min(x, y)} is smaller, so it goes next.`);
         if (x <= y) p++;
         else q++;
       }
@@ -214,12 +214,12 @@ export function trace(name, input) {
         if (lo === hi) step('done', lo, null, 1, `${a[lo]} is alone in its part, so it is in place.`);
         return;
       }
-      step('range', lo, hi, 0, `Sort positions ${lo} to ${hi}: split them around a pivot.`);
+      step('range', lo, hi, 0, `Sort positions ${lo} to ${hi}. Split them around a pivot.`);
       const pivot = a[hi];
       let i = lo;
       tag = { at: hi, text: 'pivot' };
       ptr = { i };
-      step('pivot', hi, null, 2, `The pivot is the last number, ${pivot}. i = ${lo}: the next smaller number goes there.`);
+      step('pivot', hi, null, 2, `The pivot is the last number, ${pivot}. The next smaller number goes to i = ${lo}.`);
       if (rounds.length) {
         const smaller = a.slice(lo, hi).filter((v) => v < pivot).length;
         const at = lo ? `position ${lo} + ${smaller} = ${lo + smaller}` : `position ${smaller}`;
@@ -228,13 +228,13 @@ export function trace(name, input) {
       for (let j = lo; j < hi; j++) {
         const x = a[j];
         if (!(x < pivot)) {
-          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? No: it stays (i = ${i}).`);
+          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? No, it stays (i = ${i}).`);
         } else if (i === j) {
           ptr = { i: i + 1 };
-          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? Yes: it is already at i = ${i}, so i moves to ${i + 1}.`);
+          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? Yes, it is already at i = ${i}, so i moves to ${i + 1}.`);
           i++;
         } else {
-          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? Yes: it swaps to position i = ${i}.`);
+          compare(j, hi, 3, `Is ${x} smaller than the pivot ${pivot}? Yes, it swaps to position i = ${i}.`);
           const note = `${x} and ${a[i]} swap places, and i moves to ${i + 1}.`;
           ptr = { i: i + 1 };
           swap(i, j, 3, note);
@@ -270,7 +270,7 @@ export function trace(name, input) {
         i = big;
       }
     };
-    if (n > 1) step('range', 0, n - 1, 0, 'First build a max-heap: every parent at least as big as its children.');
+    if (n > 1) step('range', 0, n - 1, 0, 'First build a max-heap. Each parent is at least as big as its children.');
     for (let i = Math.floor(n / 2) - 1; i >= 0; i--) siftDown(i, n);
     endRound();
     for (let end = n - 1; end >= 1; end--) {
@@ -287,7 +287,7 @@ export function trace(name, input) {
   if (left.length && steps.length) {
     tag = null;
     ptr = null;
-    steps.push({ op: 'done', i: null, j: null, all: left, line: null, note: `${left.length === n ? 'Every number is' : left.length === 1 ? `${a[left[0]]} is` : 'The rest are'} in place: the array is sorted.`, array: a.slice() });
+    steps.push({ op: 'done', i: null, j: null, all: left, line: null, note: `${left.length === n ? 'Every number is' : left.length === 1 ? `${a[left[0]]} is` : 'The rest are'} in place, so the array is sorted.`, array: a.slice() });
   }
   return { name, input: input.slice(), output: a, steps, rounds, ends, asks, comparisons, writes };
 }
@@ -318,17 +318,17 @@ export const PRACTICE = {
 
 const ROUND = {
   bubble: (list) => `Do one pass of bubble sort on ${list}. What is the array after it?`,
-  insertion: (list, input) => `Insertion sort on ${list}: what is the array once the key ${input[1]}, at position 1, is in place?`,
+  insertion: (list, input) => `Do insertion sort on ${list}. What is the array once the key ${input[1]}, at position 1, is in place?`,
   selection: (list) => `Do one pass of selection sort on ${list}. What is the array after it?`,
   merge: (list) => `Merge sort on ${list} first merges positions 0 and 1. What is the array after that merge?`,
   quick: (list, input) => `Partition ${list} once, with the last number, ${input.at(-1)}, as the pivot. What is the array after it?`,
-  heap: (list) => `Build a max-heap from ${list}: sift down from the middle back to the front. What is the array then?`,
+  heap: (list) => `Build a max-heap from ${list}. Sift down from the middle back to the front. What is the array then?`,
 };
 const ROUND_HINT = {
-  bubble: () => 'Go from the left: compare each pair of neighbours, and swap them when the left one is bigger.',
+  bubble: () => 'Go from the left. Compare each pair of neighbours, and swap them when the left one is bigger.',
   insertion: () => 'Take the key out, shift each bigger number before it one place right, then put the key in the gap.',
   selection: () => 'Find the smallest number, then swap it with the number at position 0.',
-  merge: () => 'Positions 0 and 1 are each one number: the merge puts the smaller one first.',
+  merge: () => 'Positions 0 and 1 are each one number, and the merge puts the smaller one first.',
   quick: (input) => `Go from the left. Each number smaller than ${input.at(-1)} swaps to position i, and i moves on one. Last, ${input.at(-1)} swaps to position i.`,
   heap: (input) => `Start at position ${Math.floor(input.length / 2) - 1} and go back to 0. Swap each number with its bigger child while that child is bigger.`,
 };
@@ -376,7 +376,7 @@ export function practiceProblem(name, rand, { kind = PRACTICE[name][0], n = 6 } 
   }
   const info = ALGORITHMS[name];
   const list = `[${input.join(', ')}]`;
-  const each = `Each ${info.round} in turn`;
+  const each = `Add up each ${info.round} in turn. That makes`;
   if (kind === 'round') {
     const moves = t.steps.slice(0, t.ends[0] + 1).filter((s) => s.op !== 'range' || name === 'heap');
     return { name, kind, input, q: ROUND[name](list, input), answer: t.rounds[0], format: `${n} numbers, separated by commas`, hint: ROUND_HINT[name](input), why: ROUND_WHY[name](input), solution: moves.map((s) => s.note) };
@@ -384,13 +384,13 @@ export function practiceProblem(name, rand, { kind = PRACTICE[name][0], n = 6 } 
   if (kind === 'lands') {
     const pivot = input.at(-1);
     const smaller = input.filter((v) => v < pivot).length;
-    return { name, kind, input, q: `Partition ${list} with the last number, ${pivot}, as the pivot. At which position (counting from 0) does ${pivot} land?`, answer: smaller, format: 'a position, such as 2', hint: `Count the numbers smaller than ${pivot}: the pivot lands just after them.`, why: `${smaller ? `${numbers(smaller)} ${smaller === 1 ? 'is' : 'are'}` : 'No number is'} smaller than ${pivot}, so it lands at position ${smaller}.`, solution: [] };
+    return { name, kind, input, q: `Partition ${list} with the last number, ${pivot}, as the pivot. At which position (counting from 0) does ${pivot} land?`, answer: smaller, format: 'a position, such as 2', hint: `Count the numbers smaller than ${pivot}. The pivot lands just after them.`, why: `${smaller ? `${numbers(smaller)} ${smaller === 1 ? 'is' : 'are'}` : 'No number is'} smaller than ${pivot}, so it lands at position ${smaller}.`, solution: [] };
   }
   if (kind === 'swaps') {
     const swaps = t.steps.filter((s) => s.op === 'swap').length;
-    return { name, kind, input, q: `How many swaps does selection sort make to sort ${list}? It skips the swap when the smallest is already in place.`, answer: swaps, format: 'a whole number', hint: 'Each pass swaps the smallest of the rest to the front of the rest, unless it is there already.', why: `${each}: ${perRound(t, 'swap')}.`, solution: [] };
+    return { name, kind, input, q: `How many swaps does selection sort make to sort ${list}? It skips the swap when the smallest is already in place.`, answer: swaps, format: 'a whole number', hint: 'Each pass swaps the smallest of the rest to the front of the rest, unless it is there already.', why: `${each} ${perRound(t, 'swap')}.`, solution: [] };
   }
-  return { name, kind, input, q: `How many comparisons does ${info.short} make to sort ${list}?`, answer: t.comparisons, format: 'a whole number', hint: COUNT_HINT[name], why: `${each}: ${perRound(t, 'compare')}.`, solution: [] };
+  return { name, kind, input, q: `How many comparisons does ${info.short} make to sort ${list}?`, answer: t.comparisons, format: 'a whole number', hint: COUNT_HINT[name], why: `${each} ${perRound(t, 'compare')}.`, solution: [] };
 }
 
 const numbersIn = (typed) => String(typed).match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];

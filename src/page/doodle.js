@@ -897,7 +897,7 @@ export function drawDiagram(block, { lit = [], numbered = [], hidden = [], seed 
   const describe = () => {
     const said = named.filter((_, i) => !hidden.includes(block.labels[i].on));
     const kept = named.length - said.length;
-    svg.setAttribute('aria-label', [block.title ?? 'Diagram', said.length && `Labelled parts: ${said.join(', ')}`, kept && `Marked with a question mark: ${kept === 1 ? '1 part' : `${kept} parts`}`].filter(Boolean).join('. '));
+    svg.setAttribute('aria-label', [block.title ?? 'Diagram', said.length && `The labelled parts are ${said.join(', ')}`, kept && `${kept === 1 ? '1 part is' : `${kept} parts are`} marked with a question mark`].filter(Boolean).join('. '));
   };
   describe();
   const hatch = `hatch-${++uid}`;
