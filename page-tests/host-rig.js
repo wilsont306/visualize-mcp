@@ -244,6 +244,13 @@ test('what flows glides on by itself, three heads to a ring, 30 pictures a secon
   assert.equal(await drawnIn(frame, 600), 0, 'out of sight nothing is drawn');
   await frame.locator('body').press('Alt+ArrowLeft');
   await until(() => drawnIn(frame, 300), (n) => n > 0, 'it to go on as one comes back');
+  // Its card is there, but far down the page.
+  const far = (px) => now(frame).locator('.rig-stage').evaluate((stage, by) => (stage.style.marginTop = by), px);
+  await far('4000px');
+  await wait(200);
+  assert.equal(await drawnIn(frame, 600), 0, 'scrolled out of sight nothing is drawn');
+  await far('');
+  await until(() => drawnIn(frame, 300), (n) => n > 0, 'it to go on as it comes into sight');
   // The tab is hidden.
   await frame.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
