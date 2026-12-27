@@ -8,7 +8,7 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
-import { keepCode, namesLine, onOneLine } from './lines.js';
+import { keepCode, onOneLine, pointsAtLine } from './lines.js';
 import { checkRig, mendRig, tidyRig } from './rig.js';
 import { HAS_SIGN, isPrinted, languageOf, mendSigns } from './signs.js';
 
@@ -219,9 +219,9 @@ export function lessonNotes(lesson) {
   const silent = lesson.blocks.filter((b) => b.type === 'code' && b.task === 'predict' && b.because === undefined).map((b) => `"${b.id}"`);
   if (silent.length) notes.push(`No "because" on ${silent.join(', ')}. Next time say why the code prints this, in this order: the page shows it after the guess and in the review, before the notes on single lines.`);
   const coded = lesson.blocks.some((b) => b.type === 'code'); // a lesson with none has no block to name
-  const byNumber = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && namesLine(t));
-  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(byNumber)).map((b) => `"${b.id}"`);
-  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
+  const ofLines = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && pointsAtLine(t));
+  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(ofLines)).map((b) => `"${b.id}"`);
+  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of a line of the code, which is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
   const early = lesson.blocks.flatMap((b, i) => (b.type === 'steps' && b.code && lesson.blocks.slice(i).some((x) => x.id === b.code && x.task === 'predict') ? [`"${b.id}"`] : []));
   if (early.length) notes.push(`${early.join(', ')} ${early.length === 1 ? 'goes' : 'go'} through code before the student has guessed what it prints. Next time put the steps after the guess.`);
   // A drawing that is no step of its own has no heading.
@@ -434,8 +434,9 @@ export function cleanText(text) {
 // each text that had characters taken out (not counting line breaks). But for code with lines of its own in what a
 // question or problem asks, offers and says of the answer: it keeps them (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
-// Texts that are no sentences, or that something is held against: names, code, what a typed answer has to be.
-export const AS_WRITTEN = /(?:^|\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
+// Texts that are no sentences, or that something is held against: names, code, what a typed answer has to be. In a pose of a
+// 3D model "names" holds texts by the ids of the parts, and one may be called "solution".
+export const AS_WRITTEN = /(?:^|(?<!\.names)\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
 // mend(text, where) gives a text without its dashes; null where none is to be mended.
 function cleanAll(v, where, how) {
   const { lines, inLines, skip = [], found = [], mend } = how;
@@ -456,6 +457,7 @@ function cleanAll(v, where, how) {
   }
   return v;
 }
+const MAY_BE_MENDED = /[.,)] | \(/; // what stands in the place of a dash
 // Takes the dashes out of the texts of a whole, whose language is read when the first of them comes. mended gets where it
 // did.
 function mender(whole, mended = []) {
@@ -623,7 +625,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
     const { length } = onOneLine(v); // the rows round code don't count
-    if (length > max) return bad(where, `must be at most ${max} characters, not ${length}`), false;
+    // Where a dash was taken out (cleanLesson) the text may be longer by two letters, which is nothing its writer did.
+    if (length > max + (MAY_BE_MENDED.test(v) ? 2 : 0)) return bad(where, `must be at most ${max} characters, not ${length}`), false;
     return true;
   };
   // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so

@@ -129,7 +129,11 @@ export function secondsOf(lesson, clips = [], { explained = true } = {}) {
 // The time as it is said, in minutes: the first of these that is not more than a tenth too short. They are further apart
 // the longer it is, since the reckoning is a rough one and people read at very different paces.
 const SAID = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 120];
-export const minutesSaid = (seconds) => SAID.find((m) => seconds <= m * 60 * 1.1) ?? SAID.at(-1);
+const passes = (minutes) => minutes * 60 * 1.1; // the seconds that are still said so
+export const minutesSaid = (seconds) => SAID.find((m) => seconds <= passes(m)) ?? SAID.at(-1);
+// The same for the model that is to cut it, to the half minute: from the page's 12 to its 15 it would cut a question for ten seconds.
+const halves = (n) => `${Math.floor(n / 2) || ''}${n % 2 ? '½' : ''}`;
+const inHalves = (seconds) => halves(Math.max(1, Math.round(seconds / 30)));
 
 // The most minutes a lesson may take, as the page says them (minutesSaid): one number, which the plan, save_research and
 // teach's text ask for and teach holds a lesson to.
@@ -142,31 +146,30 @@ const LONGEST = 25;
 export const SHORTEST = 4;
 // Whether the student has less time than a lesson takes as teach describes it.
 export const isFew = (minutes) => minutes < 8;
-// Whether a lesson that takes so many seconds will do for this research (fits), and the most minutes one may take, in words.
+// How many seconds a lesson for this research may take (limit), and the most minutes one may take, in words.
 // Where the student said how long they have (minutes), a quarter more is near enough: a new round would cost them more
 // than it saves, so they are told.
-function room(seconds, { minutes, sources = [] }) {
+function room({ minutes, sources = [] }) {
   const own = sources.some((s) => !s.url); // what the student gave has no address
   const usual = own ? OWN : USUAL;
-  const said = minutesSaid(seconds);
-  if (minutes <= LONGEST) return { fits: seconds <= Math.max(minutes, SHORTEST) * 60 * 1.25 && (minutes > usual || said <= usual), most: `${minutes} they have` };
-  if (minutes) return { fits: said <= LONGEST, most: `${LONGEST} a lesson can hold` };
-  return { fits: said <= usual, most: `${usual} a lesson ${own ? 'on their own material ' : ''}may take` };
+  if (minutes <= LONGEST) return { limit: Math.min(Math.max(minutes, SHORTEST) * 60 * 1.25, minutes > usual ? Infinity : passes(usual)), most: `${minutes} they have` };
+  if (minutes) return { limit: passes(LONGEST), most: `${LONGEST} a lesson can hold` };
+  return { limit: passes(usual), most: `${usual} a lesson ${own ? 'on their own material ' : ''}may take` };
 }
 
-// What teach tells the model about a lesson that takes too long: how long, and where the time goes, for it to cut. null for
-// one that fits.
+// What teach tells the model about a lesson that takes too long: how long, how much of it is too much, and where the time
+// goes, for it to cut. null for one that fits.
 export function timeNote(lesson, brief = {}) {
   const { all, steps } = secondsOf(lesson, brief.references);
-  const { fits, most } = room(all, brief);
-  if (fits) return null;
+  const { limit, most } = room(brief);
+  if (all <= limit) return null;
   const longest = lesson.blocks
     .filter(isStep)
     .map((b, k) => [b.id, steps[k]])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
-    .map(([id, s]) => `"${id}" (${s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} min`})`);
-  return `It takes about ${minutesSaid(all)} min, more than the ${most}. Unless they have begun, cut it and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
+    .map(([id, s]) => `"${id}" (about ${inHalves(s)} min)`);
+  return `It takes about ${inHalves(all)} min, more than the ${most}. Unless they have begun, cut about ${halves(Math.ceil((all - limit) / 30))} min and send it again: keep what the goal needs, and offer the rest in the chat as the next lesson. ${longest.length > 1 ? `Most of the time goes to ${longest.join(', ')}.` : ''}`.trim();
 }
 
 // What it says of one that fits: that it was checked, how long the page says it takes, and what its sentences were found to

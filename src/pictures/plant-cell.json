@@ -3,7 +3,7 @@
   "id": "plant-cell",
   "checked": {"on": "2026-12-27", "sources": [{"title": "OpenStax, Biology 2e: 4.3 Eukaryotic Cells", "url": "https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells"}, {"title": "OpenStax, Biology 2e: 5.2 Passive Transport (a cell in salt water)", "url": "https://openstax.org/books/biology-2e/pages/5-2-passive-transport"}, {"title": "OpenStax, Biology 2e: 30.4 Leaves (how large a leaf cell is, and its many chloroplasts)", "url": "https://openstax.org/books/biology-2e/pages/30-4-leaves"}, {"title": "George Francis Atkinson, Elementary Botany: chapter II (beet and leaves in salt water and in fresh water)", "url": "https://www.gutenberg.org/ebooks/64601"}]},
   "caption": "A cell from a green leaf, cut open.",
-  "simplified": "A real cell is about 0.05 mm long, with many more chloroplasts. The jelly round the vacuole is left out. The membrane and the vacuole’s skin are far too thick.",
+  "simplified": "A real cell is about 0.05 mm long, with many more chloroplasts. The membrane and the vacuole’s skin are far too thick.",
   "guess": {"q": "You lay the leaf in very salty water. Which part of the cell shrinks most?", "options": ["{wall}", "{vacuole}", "{nucleus}"], "answer": 1, "because": "Salt water draws water out of {vacuole}. The skin round it all pulls away, but {wall} is stiff and keeps its shape.", "after": 1},
   "parts": [
     {"id": "wall", "name": "Cell wall", "about": "Stiff threads of cellulose. It gives the cell its shape.", "shape": "box", "at": [0, 0], "size": [16, 10], "corner": 1.8, "deep": 7, "tone": "green"},

@@ -326,7 +326,7 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
     hard(1)(lesson);
     lesson.blocks.push(...['p2', 'p3'].map((id) => ({ ...lesson.blocks.find((b) => b.type === 'practice'), id })));
   });
-  assert.match(long, /^It takes about \d+ min, more than the 12 a lesson may take\. Unless they have begun, cut it and send it again:/m);
+  assert.match(long, /^It takes about \d+½? min, more than the 12 a lesson may take\. Unless they have begun, cut about \d+½? min and send it again:/m);
   assert.match(long, /^In the same go, say these as to a bright five-year-old/m);
   assert.match(long, /^No "keyPoints"\. Give the lesson/m);
   assert.match(long, TURNED('Take'));

@@ -38,6 +38,7 @@ const PHRASES = [
   /(?<![\p{L},] )\b(?:In essence|Simply put|Put simply|To put it simply|In a nutshell|In summary|To sum up|In conclusion|At the end of the day)(?=,)/u,
   /\bit(?:['’]s| is) (?:worth (?:noting|remembering|mentioning)|important to (?:note|remember))\b/i,
   /\blet['’]s\b/i,
+  /\b(?:text)?books? calls? (?:it|this|that|these|them)\b/i,
   /\b(?:delv(?:e|es|ed|ing)|crucial(?:ly)?|testament to|(?:key|main) takeaways?|(?:vital|pivotal) role)\b/i,
   /(?<![\p{L},] )\bRemember:/u,
   new RegExp(`^(?:${PRAISE})[!,.]`),
@@ -45,7 +46,7 @@ const PHRASES = [
 // Most texts have none of these, and are read no further.
 const SIGNS = /[:;!]/;
 const DASHES = /[—―]|\s(?:--?|–)\s/;
-const WORDS = /\b(?:not|n['’]t|here|think of|put|essence|nutshell|sum|conclusion|end of the day|worth|important|let|delv|crucial|testament|takeaway|role|remember|great|excellent|awesome|perfect|well done|good|nice|congratulations)/i;
+const WORDS = /\b(?:not|n['’]t|here|think of|put|essence|nutshell|sum|conclusion|end of the day|worth|important|let|delv|crucial|testament|takeaway|role|remember|(?:text)?books? calls?|great|excellent|awesome|perfect|well done|good|nice|congratulations)/i;
 // "Stop!", but not "5!" or "n!", nor in a name in the middle of a sentence ("Yahoo! was"), in Spanish, where it has another
 // before it, or in what a first program prints. Nor in an option or on a card with a few words, which may be a greeting to
 // learn by heart or what a program prints.
@@ -118,16 +119,17 @@ const HOW = 'full stops and commas, as you would say it to a friend';
 /**
  * What is left (marksLeft), in lines for the result, or none. asks: the lesson is to be sent again for these. again: it is
  * to be sent again for another reason, so these go in the same go. set: "problems" or "test" for what is not a lesson,
- * which is never asked for again. mended: how many texts had a sign taken out before the page showed them.
+ * which is never asked for again. mended: how many texts had a sign taken out before the page showed them. told: another
+ * remark has said that the lesson is fine as it is.
  */
-export function markNotes(left, { asks = false, again = false, set = null, mended = 0 } = {}) {
+export function markNotes(left, { asks = false, again = false, set = null, mended = 0, told = false } = {}) {
   const rest = left.slice(SHOWN);
-  const fine = { problems: "The problems are fine as they are, so don't send them again.", test: "The test is fine as it is, so don't send it again." }[set] ?? "The lesson is fine as it is, so don't send it again.";
+  const fine = told ? '' : ` ${{ problems: "The problems are fine as they are, so don't send them again.", test: "The test is fine as it is, so don't send it again." }[set] ?? "The lesson is fine as it is, so don't send it again."}`;
   const lead = asks
     ? `What the student reads has the marks of a machine's writing in ${left.length} places (the page shows the lesson all the same). Unless they have begun, write these again with ${HOW}, change no fact, and call teach once more with the whole lesson:`
     : again
       ? `In the same go, write these with ${HOW}, and change no fact:`
-      : `Some of what the student reads has the marks of a machine's writing. ${fine} Next time write ${HOW}:`;
+      : `Some of what the student reads has the marks of a machine's writing.${fine} Next time write ${HOW}:`;
   const [text, its] = mended === 1 ? ['One text', 'its dash, colon or semicolon'] : [`${mended} texts`, 'their dashes, colons or semicolons'];
   return [
     ...(left.length ? [lead, ...left.slice(0, SHOWN).map(({ where, sentence, what }) => `- ${where}: ${quoted(clip(sentence, 120))} has ${what.join(', ')}.`)] : []),

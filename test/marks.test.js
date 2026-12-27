@@ -6,7 +6,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn, INSTRUCTIONS } from '../src/learn.js';
 import { hostedStore } from '../src/store.js';
-import { checkLesson, cleanBrief, cleanLesson, LIMITS } from '../src/lesson/check.js';
+import { checkLesson, cleanBrief, cleanLesson, LIMITS, readLesson } from '../src/lesson/check.js';
 import { isMany, markNotes, marksLeft } from '../src/lesson/marks.js';
 import { languageOf, mendSigns } from '../src/lesson/signs.js';
 
@@ -213,6 +213,32 @@ test('a lesson is mended in all the student reads, questions and titles too, and
   assert.deepEqual(cleanLesson(now), now);
 });
 
+// A drum on a board, which the poses name, with an arrow on it.
+const drum = (names, says) => ({
+  topic: 'The drum', goal: 'You see how the drum turns, and what it is that you push.',
+  blocks: [{ type: 'rig', id: 'm', parts: [{ id: 'board', shape: 'box', size: [6, 0.4, 4] }, { id: 'solution', shape: 'cylinder', size: [1, 2, 1], parent: 'board', at: [0, 1.2, 0] }], keyframes: [{ t: 0, names }, { t: 1, names, move: [0, 0, 1], arrows: [{ on: 'solution', way: [1, 0, 0], says }] }] }],
+});
+
+test('the names in the picture of a 3D model are mended and read too, whatever the part is called', () => {
+  const mended = [];
+  const [model] = cleanLesson(drum({ solution: 'Salt water — it is warm' }, 'Push'), [], mended).blocks;
+  assert.equal(model.keyframes[0].names.solution, 'Salt water. It is warm');
+  assert.deepEqual(mended, ['blocks[0].keyframes[0].names.solution', 'blocks[0].keyframes[1].names.solution']);
+  assert.deepEqual(marksLeft(drum({ solution: 'Salt water: warm' }, 'Push')).map(({ where, what }) => [where, ...what])[0], ['blocks[0].keyframes[0].names.solution', 'a colon']);
+});
+
+test('no lesson is refused for the letter that a mended dash adds to a text as long as it may be', () => {
+  const says = 'The rod pushes—the pin moves';
+  assert.equal(says.length, LIMITS.says);
+  const given = drum({ solution: 'Drum' }, says);
+  const lesson = cleanLesson(given);
+  assert.equal(lesson.blocks[0].keyframes[1].arrows[0].says, 'The rod pushes. The pin moves');
+  assert.deepEqual(checkLesson(lesson), []);
+  // Nor does the page leave the arrow out, which gets the lesson so.
+  for (const it of [given, lesson]) assert.deepEqual(readLesson(it).problems, []);
+  assert.deepEqual(checkLesson(drum({ solution: 'Drum' }, `${says.replace('—', '. ')} so`)).length, 1, 'one too long in itself still is');
+});
+
 test('what a program prints stays as it is in the answers of a question about it, and the question itself is mended', () => {
   const options = ['tea - very hot', 'cup — it is hot', 'x: it; y'];
   const asks = (q, more) => ({ kind: 'choice', q, options, answer: 0, why: [null, 'No — it stops.', 'No.'], because: 'The loop ends — so it stops.', ...more });
@@ -269,6 +295,8 @@ test('so are the phrases a machine is known by, in English', () => {
     ['In essence, the coil is a magnet.', 'In essence'],
     ['Simply put, the coil turns.', 'Simply put'],
     ["Let's look at the coil.", "Let's"],
+    ['The textbook calls this the axon.', 'textbook calls this'],
+    ['Books call it a torque.', 'Books call it'],
     ['The ring is crucial here.', 'crucial'],
     ['We delve into the coil.', 'delve'],
     ['The key takeaway is the ring.', 'key takeaway'],
@@ -283,7 +311,7 @@ test('what is fine is not named', () => {
     'The answer: `x = 5; y = 6`.', 'Your notes say "the pivot moves: it never stops".', '“E pur si muove” — Galileo Galilei', 'See https://example.org/a:b;c now.',
     'World War I (1914–1918) was long.', 'A C–C bond is strong.', 'Profit is revenue – costs.', 'Run git log -- file to see it.', 'for n in range(2, 5): print(n)',
     // Words that are a phrase only in another place.
-    'The nucleus is not a pump.', 'It is not the blade but the handle that turns.', 'Not a list, just a line.', 'He lets the rope go.', 'Remember the tail.', 'Great circles cut the globe in half.',
+    'The nucleus is not a pump.', 'It is not the blade but the handle that turns.', 'Not a list, just a line.', 'He lets the rope go.', 'The book calls to him.', 'The cook books calls for the shop.', 'Remember the tail.', 'Great circles cut the globe in half.',
     // The name of a film or a play, a step in code, and a sentence that only looks like a phrase.
     'He saw Star Wars: A New Hope in 1977.', 'He plays in Act 1, Scene 2: Verona.', 'for (i = 0; i < 3; i++)', 'print("a"); print("b")', 'lambda x: x + 1', 'A whale is not really a fish. It is a mammal.', '—Hola —dijo Juan— ¿qué tal?',
     // An exclamation mark that belongs to what is quoted or named.
