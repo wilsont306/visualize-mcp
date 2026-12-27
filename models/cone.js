@@ -175,7 +175,7 @@ export function make() {
 
   // ---- signs: both are as wide and as high as each other
   const dashes = (a, b, d = 0.17) => { a = a.clone().setZ(-0.03); b = b.clone().setZ(-0.03); const n = max(1, Math.round(a.distanceTo(b) / (2 * d))), out = []; for (let i = 0; i < n; i++) out.push(...chain([a.clone().lerp(b, (i + 0.2) / n), a.clone().lerp(b, (i + 0.8) / n)])); return out; };
-  const grey = stroke(1.8, '#4f5d78'), [L, Q] = [HOME.x - R, HOME.x + R];
+  const grey = stroke(2, '#5f6f8e'), [L, Q] = [HOME.x - R, HOME.x + R];
   const dotted = (P) => { const out = []; for (let i = 0; i + 1 < P.length; i += 2) out.push(...chain([P[i], P[i + 1]])); return out; };
   put('frame', lines([...dashes(V(L, H, 0), V(L, 0, 0)), ...dashes(V(Q, H, 0), V(Q, 0, 0)), ...dashes(V(L, 0, 0), V(Q, 0, 0)), ...dotted(back(R, 0, HOME.x, 31)), ...dotted(back(R, H, HOME.x, 31)), ...dashes(V(Q + 0.25, H, 0), V(CAN - R - 0.22, H, 0)), ...dashes(V(Q, 0, 0), V(CAN - R - 0.22, 0, 0))], grey));
 
@@ -185,8 +185,8 @@ export function make() {
   ends.forEach((from, i) => {
     if (i < 2) { const y = ((i + 1) * H) / 3, mark = put('thirds', lines([...chain(back(R - 0.012, y, CAN)), ...chain([V(CAN + R + 0.02, y, 0.01), V(CAN + R + 0.42, y, 0.01)])], stroke(1.5, '#4a5a78'))); poses.push((k) => (mark.visible = k >= from)); }
     const g = new THREE.Group(), y0 = (i * H) / 3 + 0.1, y1 = ((i + 1) * H) / 3 - 0.1, x = CAN - out - 0.32, size = 0.15, mid = (y0 + y1) / 2;
-    g.add(lines(chain([V(x + 0.13, y0, 0), V(x, y0, 0), V(x, y1, 0), V(x + 0.13, y1, 0)]), stroke(1.6, '#4a5a78')));
-    g.add(lines(chain(DIGITS[i].map(([a, b]) => V(x - 1.0 + 1.15 * a, mid + 1.15 * b, 0))), stroke(2.4, '#2b3854')));
+    g.add(lines(chain([V(x + 0.13, y0, 0), V(x, y0, 0), V(x, y1, 0), V(x + 0.13, y1, 0)]), stroke(1.8, '#5f74a0')));
+    g.add(lines(chain(DIGITS[i].map(([a, b]) => V(x - 1.0 + 1.15 * a, mid + 1.15 * b, 0))), stroke(3, '#5f74a0')));
     const small = new THREE.Group(); small.position.set(x - 0.42, mid - 0.4, 0); small.scale.setScalar(size * 1.2);
     const body = solid(new THREE.LatheGeometry([[0, -0.3], [R + 0.3, H], [R, H], [R - 0.1, H - 0.25], [0, H - 0.25]].map(([a, b]) => new THREE.Vector2(a, b)), 28), paint('#efd194', { rough: 0.8, coat: 0 }), { crease: 0.6, line: THIN, cast: false });
     const top = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 28).rotateX(-PI / 2).translate(0, H - 0.05, 0), paint('#7ba2ee', { rough: 0.2, coat: 0.8 })); small.add(body, top); g.add(small); g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = false; });
