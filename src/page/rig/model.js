@@ -2,7 +2,7 @@
 // the small arrowheads that glide where something flows. It takes a pose from the engine (engines/rig.js) and says what the figure
 // (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
 // and what stands in for each part when the names look for room (rignames.js).
-import { poseAt, filled, framesAt, linkEnds, isRoot } from '../../engines/rig.js';
+import { poseAt, filled, framesAt, linkEnds, isRoot, turnsWith } from '../../engines/rig.js';
 import { buildPart, buildLink, buildTurn, pathOf } from './parts.js';
 import { arcOf } from './plain.js';
 import { handSpots } from './hand.js';
@@ -405,22 +405,24 @@ export async function modelOf(b, studio) {
     sight.node.quaternion.setFromUnitVectors(AXIS.y, push);
     entry.thick = thick;
   }
-  // One that shows a turn: round the part's own axis, the way it turns next (or did last), or round the axis the lesson gives, by the
+  // One that shows a turn: round the axis the part turns with, its own or that of what it is fixed to, the way that turns next (or
+  // did last), or round the axis the lesson gives, by the
   // right hand. It goes round a little outside the part, or round the near end of a long shaft.
   function turning(a, index, number) {
     const part = partOf(a.on);
     const { p } = part;
     pose(frames[index].t);
-    const own = !a.way && p.axis;
+    const turner = a.way ? undefined : turnsWith(b.parts, a.on);
+    const own = turner && partOf(turner.id);
     const root3 = root.hinge.matrixWorld.clone().invert();
-    const axis = own ? AXIS[p.axis].clone().transformDirection(part.up.hinge.matrixWorld).transformDirection(root3) : vector(a.way ?? [0, 0, 1]).normalize();
+    const axis = own ? AXIS[turner.axis].clone().transformDirection(own.up.hinge.matrixWorld).transformDirection(root3) : vector(a.way ?? [0, 0, 1]).normalize();
     if (own) {
-      const angle = (k) => frames[k]?.joints[p.id] ?? 0;
+      const angle = (k) => frames[k]?.joints[turner.id] ?? 0;
       const by = (index + 1 < frames.length && angle(index + 1) - angle(index)) || (index > 0 && angle(index) - angle(index - 1)) || 1;
       axis.multiplyScalar(Math.sign(by));
     }
     // How far the part reaches from that axis, and along it.
-    const middle = (own ? vector().setFromMatrixPosition(part.hinge.matrixWorld) : part.link ? part.from.clone().add(part.to).multiplyScalar(0.5) : world(part, vector())).applyMatrix4(root3);
+    const middle = (own ? vector().setFromMatrixPosition(own.hinge.matrixWorld) : part.link ? part.from.clone().add(part.to).multiplyScalar(0.5) : world(part, vector())).applyMatrix4(root3);
     let [wide, least, most] = [0, Infinity, -Infinity];
     const spots = part.link ? [part.from, part.to] : corners[parts.indexOf(part)];
     for (const corner of spots) {

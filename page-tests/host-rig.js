@@ -433,6 +433,23 @@ test('an arrow that shows a turn goes round its part, the way that turns next, o
   await tab.close();
 });
 
+test('a turn arrow on a part fixed to one that turns goes round the axis of that one, the way it turns next', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'crank', parent: 'board', shape: 'box', size: [0.4, 2, 0.4], at: [-1, 2.5, 0], axis: 'x', tone: 'blue' }, { id: 'wheel', parent: 'crank', shape: 'cylinder', size: [2, 0.4, 2], at: [2, 0, 0], turn: [0, 0, 90], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ view: [60, 15], parts, keyframes: [{ t: 0, caption: 'It turns.', arrows: [{ on: 'wheel', kind: 'turn', says: 'Turns' }] }, { t: 1, caption: 'Turned.', joints: { crank: -90 } }] });
+  const [low, high] = await frame.evaluate(() => {
+    const box = new THREE.Box3();
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && !o.userData.through && o.material.color?.equals(new THREE.Color('#f6c945')) && box.expandByObject(o, true)));
+    return [box.min.toArray(), box.max.toArray()];
+  });
+  const [crank, wheel] = [await part(frame, 'crank'), await part(frame, 'wheel')];
+  assert.ok(high[0] - low[0] < 1 && high[2] - low[2] > 2, `in the plane of the wheel: ${JSON.stringify([low, high])}`);
+  assert.ok(Math.abs((low[2] + high[2]) / 2 - crank.at[2]) < 0.3 && Math.abs((low[0] + high[0]) / 2 - wheel.at[0]) < 0.3, 'round the axis of the crank, at the wheel');
+  // Seen from the right the crank turns to the right next.
+  assert.match(await now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').getAttribute('transform'), /^scale\(0/);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
 test('on a slow device the shadow gets coarser and what flows stands still, and the names stay', { timeout: 60000 }, async () => {
   const shadow = (frame) => frame.evaluate(() => {
     let dots = 0;
