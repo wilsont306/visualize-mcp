@@ -1,5 +1,5 @@
 // A paper cone in a wire stand and a tin can, as wide and as high as each other inside, both cut down the middle, and a tap to fill the cone.
-// Its moments are the steps of the picture: 0 full cone and empty can, 1 poured once and filled again, 2 poured twice more.
+// Its moments are the steps of the picture: 0 full cone and empty can, 1 poured once, the cone empty again, 2 filled and poured twice more.
 // The water is counted: what is in the cone, in the stream and in the can is at each moment as much as was filled in.
 // x to the right, y up, z to us. y = 0 is the inner floor of the can and the inner tip of the cone.
 import { THREE, V, paint, solid, box } from './kit/kit.js';
@@ -33,10 +33,9 @@ const PLAN = [];
   const pours = (shares) => shares.forEach((f) => add(V(LIP, low(tipped(f)), 0), tipped(f), f, { pour: true }));
   const back = () => { add(V(1.3, H + 1.2, 0), 0.66, 0); add(V(0.35, H + 1.6, 0), 0.1, 0); };
   stands(1); add(rest.clone().setY(H + UP / 2), 0, 1); add(rest.clone().setY(H + UP), 0, 1); add(rest.clone().setY(H + UP).lerp(over, 0.5), 0, 1); add(over, 0, 1);
-  pours([0.89, 0.74, 0.58, 0.42, 0.26, 0.11, 0]); back(); stands(0);
-  for (const f of [0.008, 0.34, 0.67, 1]) stands(f, { tap: true }); stands(1); stands(1);
+  pours([0.93, 0.84, 0.74, 0.64, 0.54, 0.44, 0.34, 0.24, 0.15, 0.07, 0]); back(); stands(0); stands(0); stands(0);
   const round = () => { add(rest.clone().setY(H + UP), 0, 1); add(over, 0, 1); pours([0.6, 0.22, 0]); back(); stands(0); };
-  round(); stands(0); stands(0); stands(0.008, { tap: true }); stands(1, { tap: true }); round(); // between the two all rests, with the can at two thirds
+  for (let i = 0; i < 2; i++) { stands(0.002, { tap: true }); stands(1, { tap: true }); round(); }
 }
 const at = (k) => PLAN[max(0, min(PLAN.length - 1, k))];
 /** The tip of the cone, from its edge. */
@@ -125,7 +124,7 @@ export function make() {
       const round = range(ROUND + 1, (i) => spot((i / ROUND) * PI)); round[0].clone().add(round[ROUND]).multiplyScalar(0.5).toArray(P, 3 * c); round.forEach((p, i) => p.toArray(P, 3 * (c + 1 + i)));
       g.attributes.position.needsUpdate = true;
       l.userData.set([...chain(round), ...chain(range(ROUND + 1, (i) => round[0].clone().lerp(round[ROUND], i / ROUND).setZ(0.005)))]);
-      m.visible = l.visible = k >= a && k <= b && (s.left > 0 || at(k - 1).left > 0 || at(k + 1).left > 0);
+      m.visible = l.visible = k >= a && k <= b && (s.left > 0 || at(k - 1).left > 0);
     });
     poses.at(-1)(-9); g.computeVertexNormals();
   }
@@ -210,8 +209,8 @@ export function make() {
   const moment = (t) => Math.round(t * 20);
   return {
     model, steps: 2, floor: BOARD - 0.36, view: { yaw: 0, pitch: PITCH, dist: 22.6, look: V(-0.4, 3.6, -0.4), reach: 7 },
-    times: [6000, 12000], lit: { poured: 0.06 },
-    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick, so it is on the inside that the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway up.',
+    times: [5200, 13000], lit: { water: 0.06, poured: 0.06 },
+    simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick, so it is on the inside that the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway down.',
     pose(t) { for (const p of poses) p(moment(t)); },
     small: { poured: { at: V(CAN + 1.2, 0.5, 0.02), room: 0.6, beside: [125, 95], during: [[0.35, 2]] } },
     names(t) {
