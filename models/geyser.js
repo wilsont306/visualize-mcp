@@ -2,7 +2,7 @@
 // bubbles have pushed water out on top, 2 steam has burst out and throws the water up.
 import { THREE, V, INK, paint, solid } from './kit/kit.js';
 import { clamp, step } from './kit/field.js';
-import { lines, stroke, chain, THIN, RIM, HAIR } from './kit/parts.js';
+import { lines, stroke, chain, THIN, HAIR } from './kit/parts.js';
 const { PI, sin, cos, hypot, atan2, max, min, abs, sqrt, floor, exp } = Math;
 
 const W = 6.6, DEEP = 5.2, LOW = -8.2; // half as wide as the block, how far it goes back, its foot
@@ -45,7 +45,7 @@ function land(x, z) {
 
 // ---- the layers under it, from above: the height of the lower edge of each at a place
 const bend = (x, z, k) => 0.16 * sin(0.42 * x + 0.9 * k + 0.3 * z) + 0.09 * noise(0.55 * x + 3 * k, 0.55 * z, k) + 0.03 * noise(2.2 * x, 2.2 * z, k + 9);
-const LAYERS = [[-0.62, '#e9e3da'], [-1.75, '#cfd0d4'], [-2.95, '#bcc0c9'], [-4.35, '#cbc8ca'], [-5.65, '#aeb3bf'], [-6.75, '#a09fab'], [-7.35, '#a8564c'], [LOW, '#d2503a']];
+const LAYERS = [[-0.62, '#e9e3da'], [-1.75, '#dedfe4'], [-2.95, '#cfd4de'], [-4.35, '#dedbdd'], [-5.65, '#c4c9d6'], [-6.75, '#b9b8c6'], [-7.35, '#c96f62'], [LOW, '#e25a42']];
 const under = (k, x, z) => (k < 0 ? null : k === LAYERS.length - 1 ? LOW : LAYERS[k][0] + bend(x, z, k) * (k === 0 ? 0.7 : 1) + (k === 0 ? 0.35 * exp(-((x / 3.4) ** 2) - (z / 3.4) ** 2) : 0));
 const HOT = 6; // from this layer on it is hot
 
@@ -81,7 +81,7 @@ function rock(model) {
   const lips = []; for (let k = 0; k < STEPS.length - 1; k++) for (const at of [0.87, 0.99]) { let run = []; for (let i = 0; i <= 300; i++) { const a = (PI * i) / 300; let v = 0; const r = hollow(a, RIMY), far = reach(a) - 0.02; const s = (d) => { const l = land(d * cos(a), -d * sin(a)); return l.u == null ? 99 : (1 - l.top) * STEPS.length + l.u; }; for (let d = r + 0.02; d < far; d += 0.02) if (s(d) >= k + at) { v = d; break; } if (v) run.push(V(v * cos(a), land(v * cos(a), -v * sin(a)).y + 0.03, -v * sin(a))); if ((!v || i === 300) && run.length) { if (run.length > 4) (at < 0.9 ? lips : fine).push(...chain(run)); run = []; } } }
   lips.push(...chain(span(0, PI, 160).map((a) => V(0, 0.012, 0).add(wall(a, RIMY)))));
   // the hollow's wall, darker the deeper one looks, and red from the heat at its foot
-  const dark = color('#7b8091'), deep = color('#5a6073'), pale = color('#d9d6d0'), hot = color('#a5452f'), sinter = color('#f3ece0');
+  const dark = color('#a3a9bb'), deep = color('#838ba0'), pale = color('#d9d6d0'), hot = color('#a5452f'), sinter = color('#f3ece0');
   const heights = [...span(-7.31, NECK, 60), ...span(NECK, RIMY, 130).slice(1)];
   const inside = (y0, y1) => { const ys = heights.filter((y) => y >= y0 - 1e-9 && y <= y1 + 1e-9); return sheet(80, ys.length - 1, (u, v) => wall(u * PI, v), tinted({ side: THREE.DoubleSide }), { vs: (j) => ys[j], tint: (u, y) => {
     const in2 = sin(u * PI), c = pale.clone().lerp(dark, 0.35 + 0.65 * in2).lerp(deep, 0.5 * in2 * (0.5 + 0.5 * noise(4 * u * PI, 3 * y))); c.lerp(hot, 0.85 * step(-5.6, -7.1, y)); return c.lerp(sinter, step(0.15, 0.85, y)); } }); };
@@ -98,7 +98,7 @@ function rock(model) {
     });
     ink.push(...chain(inner.map(([x, y]) => V(x, y, 0.004)))); ink.push(...chain([V(side * W, top(side * W), 0), V(side * W, LOW, 0)]));
     // the crust that the hot water has left along its way
-    const thick = (y) => (0.13 + 0.045 * noise(2.4 * y, side * 3)) * step(-7.32, -7.0, y) + 0.05 * step(0, 0.8, y);
+    const thick = (y) => (0.13 + 0.045 * noise(2.4 * y, side * 3)) * step(-7.32, -7.0, y) + 0.05 * step(0, 0.8, y) + (side < 0 ? 0.13 * exp(-(((y + 6.35) / 0.4) ** 2)) : 0);
     const crust = (id, y0, y1, c) => { const ys = heights.filter((y) => y >= y0 && y <= y1), at = (y) => { const d = 0.04, n = V(edge(side, y - d) - edge(side, y + d), 2 * d, 0); return [edge(side, y), y, n.x, n.y]; }; const out = ys.map((y) => { const [x] = at(y), slope = clamp((edge(side, y + 0.12) - edge(side, y - 0.12)) / 0.24 * side, -2.5, 2.5), l = hypot(1, slope); return [x + (side * thick(y)) / l, y - (thick(y) * slope) / l]; });
       const P = [], tri = []; ys.forEach((y, i) => { P.push(edge(side, y), y, 0.012, out[i][0], out[i][1], 0.012); if (i) { const a = 2 * i - 2; tri.push(...(side > 0 ? [a, a + 1, a + 2, a + 1, a + 3, a + 2] : [a, a + 2, a + 1, a + 1, a + 2, a + 3])); } }); add(id, skin(P, tri, stone(c), { cast: false })); fine.push(...chain(out.map(([x, y]) => V(x, y, 0.014)))); };
     crust('tube', NECK, 0.7, '#f4ece1'); crust('room', -7.2, NECK, '#f0ddd2');
@@ -127,13 +127,13 @@ function rock(model) {
   // loose stones on the ground
   seed = 5; const pebble = paint('#b8b0a6', { rough: 0.8, coat: 0 });
   for (let i = 0, n = 0; i < 400 && n < 22; i++) { const x = (2 * chance() - 1) * (W - 0.3), z = -0.35 - (DEEP - 0.6) * chance(); if (hypot(x, z) < 5.55) continue; n++; const r = 0.08 + 0.13 * chance() ** 2, g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position; for (let q = 0; q < p.count; q++) { const k = 1 + 0.25 * noise(p.getX(q) / r + i, p.getY(q) / r, p.getZ(q) / r); p.setXYZ(q, p.getX(q) * k * 1.25, p.getY(q) * k * 0.75, p.getZ(q) * k); } g.translate(x, land(x, z).y + r * 0.35, z); g.computeVertexNormals(); add('rock', solid(g, pebble, { line: HAIR, crease: 3 })); }
-  model.add(...as('rock', lines(lips, stroke(1, '#6d6257')), lines(ink, stroke(1.35)), lines(fine, stroke(0.8, '#5a6072', 0.0008)), lines(marks, stroke(0.9, '#8d93a3', 0.0006))));
+  model.add(...as('rock', lines(lips, stroke(1, '#8b7c6c')), lines(ink, stroke(1.35)), lines(fine, stroke(0.8, '#5a6072', 0.0008)), lines(marks, stroke(0.9, '#8d93a3', 0.0006))));
 }
 
 /** Round clouds as one skin: balls [x, y, z, r] that run into each other, with smaller lumps on them. */
-function cloud(balls, h, tint, mat, { lump = 0.13, soft = 0.22, hull = RIM } = {}) {
+function cloud(balls, h, tint, mat, { lump = 0.13, soft = 0.22, streak = 0, hull = THIN } = {}) {
   const lo = [0, 1, 2].map((k) => min(...balls.map((b) => b[k] - b[3])) - 0.6), hi = [0, 1, 2].map((k) => max(...balls.map((b) => b[k] + b[3])) + 0.6), n = lo.map((v, k) => Math.ceil((hi[k] - v) / h) + 1);
-  const F = (x, y, z) => { let sum = 0; for (const [a, b, c, r] of balls) { const d = (hypot(x - a, y - b, z - c) - r) / soft; if (d < 8) sum += exp(-d); } return soft * Math.log(max(sum, 1e-9)) + lump * (1 - 2 * abs(noise(1.7 * x, 1.7 * y, 1.7 * z))) + lump * 0.45 * (1 - 2 * abs(noise(3.9 * x, 3.9 * y, 3.9 * z))); };
+  const F = (x, y, z) => { let sum = 0; for (const [a, b, c, r] of balls) { const d = (hypot(x - a, y - b, z - c) - r) / soft; if (d < 8) sum += exp(-d); } return soft * Math.log(max(sum, 1e-9)) + lump * (1 - 2 * abs(noise(1.7 * x, 1.7 * y, 1.7 * z))) + lump * 0.45 * (1 - 2 * abs(noise(3.9 * x, 3.9 * y, 3.9 * z))) + (streak && streak * (1 - 3 * abs(noise(5.5 * x, 0.55 * y, 5.5 * z)))); };
   // a skin of even cells: one point in each cell that the edge goes through
   const val = new Float32Array(n[0] * n[1] * n[2]), o = (i, j, k) => i + n[0] * (j + n[1] * k); for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) val[o(i, j, k)] = F(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
   const P = [], K = [], tri = [], id = new Map();
@@ -161,14 +161,14 @@ export function make() {
     if (line) g.add(lines(chain([V(mid(y1) - h, y1, -BACK + 0.004), V(mid(y1) + h, y1, -BACK + 0.004)]), stroke(1.2))); model.add(...as(id, g)); return g;
   };
   const pipe = () => 1.45;
-  const high = water('high', NECK, POOL, pipe, (y, x) => warm.clone().lerp(cool, step(NECK, -2.6, y)).lerp(shine, 0.55 * step(-0.8, POOL, y)), color('#9cc4fa'));
-  const low = water('low', -7.3, NECK, (y) => 2.35, (y) => burning.clone().lerp(rose, step(-7.1, -5.9, y)).lerp(warm, 0.8 * step(-5.6, NECK, y)), color('#f3b3bd'));
+  const high = water('high', NECK, POOL, pipe, (y) => warm.clone().lerp(cool, step(NECK, -2.6, y)).lerp(shine, 0.55 * step(-0.8, POOL, y)), color('#9cc4fa'));
+  const low = water('low', -7.3, NECK, () => 2.35, (y) => burning.clone().lerp(rose, step(-7.1, -5.9, y)).lerp(warm, 0.8 * step(-5.6, NECK, y)), color('#f3b3bd'));
   // ---- the bubbles: they grow as they rise, half in front of the water
   const gas = paint('#eef6ff', { rough: 0.22, coat: 0.7 }), bubbles = []; seed = 21;
-  for (let i = 0; i < 15; i++) { const b = solid(new THREE.SphereGeometry(1, 20, 14), gas, { line: THIN, crease: 3, cast: false }); add(i < 0 ? 'low' : 'rise', b); bubbles.push({ b, x: 2 * chance() - 1, from: -7 + 0.35 * chance(), wait: 0.42 * (i / 15), end: i, r: 0.1 + 0.07 * chance() }); }
+  for (let i = 0; i < 15; i++) { const b = solid(new THREE.SphereGeometry(1, 20, 14), gas, { line: THIN, crease: 3, cast: false }); add('rise', b); bubbles.push({ b, x: 2 * chance() - 1, from: -7 + 0.35 * chance(), wait: 0.42 * (i / 15), end: i, r: 0.1 + 0.07 * chance() }); }
   // ---- what runs over the edge: water over the steps, in tongues that go down to the ground
   const flood = (id, thick, tongues, c0, c1) => add(id, sheet(150, 110, (u, v) => { const a = u * PI, r = hollow(a, RIMY) - 0.12, l = 1.15 + 3.5 * tongues(a), d = r + l * v, x = d * cos(a), z = -d * sin(a) - 0.0, side = 0.06 * v; return V(x, (v < 0.02 ? RIMY - 0.02 : land(x, z).y) + thick * (1 - v ** 2) + 0.02 * noise(4 * x, 4 * z) - side - 0.03 * step(0.93, 1, v) * 3, z); }, wet(), { tint: (u, v) => color(c0).lerp(color(c1), 0.5 + 0.5 * noise(26 * u, 7 * v)), cast: false }));
-  const fingers = (a) => 0.5 * max(0, sin(5.0 * a + 0.35)) ** 0.7 + 0.42 * max(0, noise(3.1 * a, 2)), spill = flood('high', 0.12, fingers, '#6fa3f0', '#a7cbfb'), rain = flood('jet', 0.11, fingers, '#8fbdf0', '#cfe4fb');
+  const fingers = (a) => 0.5 * max(0, sin(5.0 * a + 0.35)) ** 0.7 + 0.42 * max(0, noise(3.1 * a, 2)), spill = flood('high', 0.12, fingers, '#6fa3f0', '#a7cbfb');
   // the first splash: a low crown of water over the opening, and drops
   const drop = (id, all, mat) => { // drops in one piece: [place, way, pull, size]. All go at the same time.
     const ball = new THREE.IcosahedronGeometry(1, 1), n = ball.attributes.position.count, P = new Float32Array(3 * n * all.length), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const N = new Float32Array(P.length); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
@@ -178,24 +178,20 @@ export function make() {
   };
   const G = 3.2, clear = paint('#8fbdf4', { rough: 0.2, coat: 0.7 }); seed = 91;
   const splash = drop('high', Array.from({ length: 26 }, (_, i) => { const a = PI * ((i + 0.5 * chance()) / 26), k = 1.0 + 1.1 * chance(); return { p: V(0.5 * cos(a), POOL, -0.35 - 0.4 * sin(a)), v: V(k * cos(a), 3.6 + 1.5 * chance(), -0.8 * k * sin(a) + 0.15), r: 0.06 + 0.075 * chance(), long: 0.5 }; }), clear);
-  const gush = (n, tall, wide, r0, lean, tint, id, h = 46) => { // water that shoots up and bends out: a body with ragged tips
-    const g = new THREE.Group(); for (let i = 0; i < n; i++) { const a = PI * 2 * (i / n) + 0.4, k = i % 2 ? 0.72 : 1, H = tall * (0.45 + 0.55 * k * (0.65 + 0.35 * hash(i, 5, 1))), out = wide * (0.55 + 0.5 * hash(i, 1, 2)), at = (s) => V(0.16 * cos(a) + (out * s ** 1.7) * cos(a) + lean * s * s, H * (s - 0.16 * max(0, s - 0.6) ** 1.5 * 4), 0.16 * sin(a) + out * 0.7 * s ** 1.7 * sin(a)), R = (s) => r0 * (0.75 + 0.35 * sin(PI * min(1, s * 0.85 + 0.12)) + 0.18 * noise(6 * s + i, i)) * max(0, 1 - s ** 3.2);
-      const P = [], K = [], tri = [], m = 12; for (let j = 0; j <= h; j++) { const s = j / h, p = at(s), t = at(min(1, s + 0.01)).sub(at(max(0, s - 0.01))).normalize(), X = V(0, 0, 1).addScaledVector(t, -t.z).normalize(), Y = t.clone().cross(X); for (let q = 0; q < m; q++) { const b = (2 * PI * q) / m, r = R(s) * (1 + 0.16 * sin(3 * b + 9 * s + i)); P.push(...p.clone().addScaledVector(X, r * cos(b)).addScaledVector(Y, r * sin(b)).toArray()); K.push(...tint(s, 0.5 + 0.5 * sin(3 * b + 9 * s + i)).toArray()); } }
-      for (let j = 0; j < h; j++) for (let q = 0; q < m; q++) { const a = j * m + q, b = j * m + ((q + 1) % m); tri.push(a, a + m, b, b, a + m, b + m); } g.add(skin(P, tri, wet(), { K, hull: RIM })); }
-    g.position.set(0, 0.35, -0.75); model.add(...as(id, g)); return g; };
-  const crown = gush(9, 2.5, 1.35, 0.2, 0, (s, w) => cool.clone().lerp(shine, 0.25 + 0.6 * w), 'high', 24);
+  seed = 17; const arms = [[0, 0.25, 0, 0.42], [0, 0.6, 0, 0.5], [0.05, 1.0, 0, 0.46], [0, 1.4, 0, 0.32], [0.05, 1.75, 0, 0.2]]; for (let i = 0; i < 16; i++) { const a = (2 * PI * i) / 16 + 0.3 * chance(), out = 0.55 + 0.85 * chance(), tall = 1.7 + 1.1 * chance(); for (let k = 0; k <= 12; k++) { const u = k / 12, d = 0.25 + out * u; arms.push([d * cos(a), 0.6 + tall * (1.9 * u - 1.05 * u * u), 0.62 * d * sin(a), 0.2 - 0.15 * u]); } }
+  const crown = add('high', cloud(arms, 0.075, (o) => cool.clone().lerp(shine, step(0.2, 0.7, o)).lerp(color('#ffffff'), 0.5 * step(0.7, 1, o)), wet(), { lump: 0.03, soft: 0.05, streak: 0.03, hull: THIN })); crown.position.set(0, 0.3, -0.8);
   // ---- the outbreak: a column of water and steam in the tube, and what it throws high above the ground
-  const white = color('#ffffff'), grey = color('#a9bcd6'), sky = color('#7fb4ee'), foam = tinted({ roughness: 0.6, clearcoat: 0.1, envMapIntensity: 0.55 }), mist = (o) => grey.clone().lerp(white, step(0.1, 0.72, o));
+  const white = color('#ffffff'), grey = color('#bccbe2'), sky = color('#7fb4ee'), foam = tinted({ roughness: 0.6, clearcoat: 0.1, envMapIntensity: 0.55 }), mist = (o) => grey.clone().lerp(white, step(0.1, 0.72, o));
   seed = 31; const upTube = []; for (let i = 0; i < 46; i++) { const y = -4.9 + (5.7 * i) / 45, w = between(WIDE, y); upTube.push([between(MID, y) + (2 * chance() - 1) * 0.55 * w, y, -0.42 - 0.1 * chance(), max(0.2, w * (0.42 + 0.25 * chance()))]); }
   const fill = water('rise', NECK, 0.95, pipe, (y, x) => sky.clone().lerp(color('#b9dafb'), 0.5 + 0.5 * noise(3 * y, 4 * x)), color('#cfe4fb'), false), froth = add('rise', cloud(upTube, 0.085, (o) => sky.clone().lerp(white, step(0.05, 0.6, o)), foam, { lump: 0.05, soft: 0.07, hull: THIN }));
   seed = 53; const burst = []; for (let i = 0; i < 26; i++) { const x = 2 * chance() - 1; burst.push([0.2 + 1.35 * x, -5.95 + 0.75 * chance() * (1 - 0.6 * abs(x)) + 0.12, -0.55 - 0.2 * chance(), 0.24 + 0.2 * chance()]); } for (const y of [-5.2, -4.95, -4.7]) burst.push([0.12, y, -0.45, 0.36]);
   const boil = add('rise', cloud(burst, 0.09, (o) => color('#e7b9c6').lerp(white, step(0.05, 0.6, o)), foam, { lump: 0.07, soft: 0.09, hull: THIN }));
-  seed = 41; const jets = []; for (let i = 0; i < 17; i++) { const a = 2.4 * i, far = sqrt((i + 0.4) / 17), H = 7.3 * (1 - 0.42 * far ** 1.6 + 0.2 * (chance() - 0.5)), out = 1.25 * far; for (let k = 0; k <= 26; k++) { const s = k / 26, w = out * s ** 2.1; jets.push([(0.2 * far + w) * cos(a) + 0.12 * s + 0.05 * (chance() - 0.5), H * (s - 0.12 * far * s ** 6), (0.2 * far + 0.65 * w) * sin(a), (0.27 - 0.215 * s ** 1.3) * (0.8 + 0.45 * chance())]); } }
-  const column = add('jet', cloud(jets, 0.075, (o, y) => cool.clone().lerp(shine, step(0, 0.35, o)).lerp(white, step(0.3, 0.85, o) * (0.35 + 0.55 * step(1, 6.5, y))), foam, { lump: 0.035, soft: 0.05, hull: THIN })); column.position.set(0, 0.35, -0.75);
+  seed = 41; const jets = []; for (let i = 0; i < 30; i++) { const a = 2.4 * i, far = sqrt((i + 0.4) / 30), H = 7.3 * (1 - 0.42 * far ** 1.6 + 0.34 * (chance() - 0.5)), out = 1.15 * far; for (let k = 0; k <= 26; k++) { const s = k / 26, w = out * s ** 2.1; jets.push([(0.2 * far + w) * cos(a) + 0.12 * s + 0.05 * (chance() - 0.5), H * (s - 0.12 * far * s ** 6), (0.2 * far + 0.65 * w) * sin(a), (0.24 - 0.19 * s ** 1.1) * (0.8 + 0.45 * chance())]); } }
+  const column = add('jet', cloud(jets, 0.075, (o, y) => cool.clone().lerp(shine, step(0, 0.35, o)).lerp(white, step(0.3, 0.85, o) * (0.35 + 0.55 * step(1, 6.5, y))), foam, { lump: 0.03, soft: 0.04, streak: 0.05, hull: THIN })); column.position.set(0, 0.35, -0.75);
   const puffs = [ // steam: each heap [balls], where it grows from
-    [[0.15, 2.4, -1.3, 0.75], [0.5, 3.3, -1.5, 0.95], [-0.35, 3.6, -1.45, 0.85], [0.2, 4.4, -1.5, 1.1]], [[1.0, 4.7, -1.7, 1.05], [1.75, 5.4, -1.7, 1.1], [1.0, 6.0, -1.6, 1.1], [2.45, 6.2, -1.8, 0.85], [2.0, 6.75, -1.7, 0.8]],
-    [[-0.8, 4.9, -1.7, 0.95], [-1.45, 5.6, -1.7, 0.95], [-0.6, 6.1, -1.7, 1.0], [-1.7, 6.35, -1.7, 0.65], [0.2, 6.9, -1.7, 0.85]],
-  ].map((b) => add('jet', cloud(b.flatMap(([x, y, z, r]) => [[x, y, z, r * 0.86], ...Array.from({ length: 9 }, () => { const a = 2 * PI * chance(), c = 1.7 * chance() - 0.6; return [x + r * 0.62 * cos(a), y + r * 0.6 * c, z + r * 0.55 * sin(a), r * (0.34 + 0.2 * chance())]; })]), 0.13, mist, foam, { lump: 0.05, soft: 0.11 })));
+    [[0.4, 2.1, -1.4, 0.65], [0.75, 3.0, -1.5, 0.85], [-0.35, 3.5, -1.5, 0.75], [-0.75, 4.5, -1.6, 0.8], [0.1, 4.6, -1.6, 0.9]], [[1.35, 4.0, -1.6, 0.95], [1.95, 4.95, -1.7, 1.1], [1.0, 5.2, -1.6, 0.95], [2.85, 5.6, -1.8, 1.0]],
+    [[2.2, 6.4, -1.7, 1.0], [3.45, 6.6, -1.8, 0.9], [0.95, 6.5, -1.7, 0.9], [-0.35, 5.9, -1.7, 0.85], [4.35, 7.05, -1.8, 0.55]],
+  ].map((b) => add('jet', cloud(b.flatMap(([x, y, z, r]) => [[x, y, z, r * 0.86], ...Array.from({ length: 9 }, () => { const a = 2 * PI * chance(), c = 1.7 * chance() - 0.6; return [x + r * 0.62 * cos(a), y + r * 0.6 * c, z + r * 0.55 * sin(a), r * (0.34 + 0.2 * chance())]; })]), 0.13, mist, foam, { lump: 0.05, soft: 0.1, hull: THIN })));
   seed = 63; const spray = drop('jet', Array.from({ length: 46 }, () => { const a = 2 * PI * chance(), k = 0.7 + 1.7 * chance() ** 0.8, up = 5.4 + 3.6 * chance(); return { p: V(0, 1.1, -0.75), v: V(k * cos(a), up, 0.45 * k * sin(a)), r: 0.04 + 0.06 * chance(), long: 1.3 }; }), clear);
 
   /** Between two heights y0 and y1 as built, a thing now goes from a to b. */
@@ -211,25 +207,25 @@ export function make() {
       for (const { b, x, from, wait, end, r } of bubbles) {
         const s = clamp((t - 0.06 - wait) / 0.62), stop = -6.6 + 5.0 * (1 - end / 15) ** 0.8, y = from + (stop - from) * step(0, 1, s), w = between(WIDE, y), size = r * (0.55 + 0.95 * clamp((y + 7) / 5.5)) * step(0, 0.12, s); b.position.set(between(MID, y) + x * max(0, w - size - 0.12) * 0.85, y, -BACK + 0.02); b.scale.setScalar(max(1e-3, size)); if (t < 0.01) b.scale.setScalar(r); b.visible = t > 0.05 && t < 1.3 && s > 0;
       }
-      spill.position.y = -0.34 * (1 - out); spill.visible = t > 0.45 && t < 1.6;
-      crown.visible = t > 0.45 && t < 1.32; const c = t < 0.4 ? 1 : max(0.02, step(0.44, 0.85, t) * (1 - step(1.1, 1.32, t))); crown.scale.set(0.5 + 0.5 * c, c, 0.5 + 0.5 * c);
+      spill.position.y = -0.34 * (1 - out); spill.visible = t > 0.45;
+      crown.visible = t > 0.45 && t < 1.27; const c = t < 0.4 ? 1 : max(0.02, step(0.44, 0.85, t) * (1 - step(1.1, 1.32, t))); crown.scale.set(0.5 + 0.5 * c, c, 0.5 + 0.5 * c);
       splash.visible = t > 0.55 && t < 1.32; const f = t < 0.5 ? 0.5 : clamp((t - 0.55) / 0.45) * 0.5 + max(0, t - 1) * 1.2; splash.userData.set(f, 1);
       // the outbreak
       const up = t < 0.9 ? 1 : go; fill.visible = froth.visible = t > 1.08; stretch(fill, NECK, 0.95, NECK - 0.3, NECK + (0.95 - NECK) * up); stretch(froth, NECK, 0.9, NECK, NECK + 0.05 + (0.85 - NECK) * up);
       boil.visible = t > 1.06; const b = t < 0.9 ? 1 : max(0.05, step(1.04, 1.55, t)); stretch(boil, -6.4, NECK, NECK + (-6.4 - NECK) * b, NECK);
-      rain.visible = t > 1.45; rain.position.y = t < 0.9 ? 0 : -0.34 * (1 - step(1.45, 1.8, t));
+      // the water that ran over stays on the land
       const h = t < 0.9 ? 1 : max(0.03, shoot), wide = t < 0.9 ? 1 : 0.55 + 0.45 * step(1.3, 2, t); column.visible = t > 1.17; column.scale.set(wide, h, wide);
       puffs.forEach((p, i) => { const s = t < 0.9 ? 1 : max(0.04, step(1.28 + 0.06 * i, 2, t)); p.visible = t > 1.3 + 0.06 * i; p.scale.setScalar(s); p.position.set(0, 0.8 * (1 - s), -0.9 * (1 - s)); });
       spray.visible = t > 1.52; spray.userData.set(t < 0.9 ? 1.6 : 0.25 + 1.35 * clamp((t - 1.35) / 0.65), 1);
     },
     names(t) {
       return [
-        { id: 'jet', at: V(0, 1.55 + 3 * step(1.25, 2, t), -0.6), dx: -190, dy: -30, near: 21 },
+        { id: 'jet', at: V(0, 4.3, -0.4), dx: -190, dy: -30, near: 21 },
         { id: 'tube', at: V(edge(-1, -3.4) - 0.05, -3.4, 0.02), dx: -210, dy: 6, near: 11 },
         { id: 'low', at: V(-0.5, -6.85, -BACK), dx: -190, dy: 14, near: 13 },
-        { id: 'high', at: V(between(MID, -1.95), -1.95, -BACK + (t > 1.1 ? 0.12 : 0)), dx: 200, dy: -34, near: 12 },
+        { id: 'high', at: V(between(MID, -1.95), -1.95, -BACK).lerp(V(2.45, land(2.45, -0.6).y + 0.12, -0.6), step(1.1, 1.4, t)), dx: 200, dy: -34, near: 12 },
         { id: 'rock', at: V(3.5, -3.0, 0), spots: [V(W, -3, -2.5)], dx: 150, dy: 0, near: 20 },
-        { id: 'heat', at: V(3.9, -7.8, 0.01), spots: [V(W, -7.8, -2.5)], dx: 140, dy: 0, near: 16 },
+        { id: 'heat', at: V(3.9, -7.8, 0.01), spots: [V(W, -7.8, -2.5)], dx: 140, dy: -58, near: 16 },
       ];
     },
   };
