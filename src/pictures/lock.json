@@ -1,9 +1,9 @@
 {
   "v": 1,
   "id": "lock",
-  "checked": {"on": "2026-12-27", "sources": [{"title": "Matt Blaze, Notes on Picking Pin Tumbler Locks", "url": "https://www.mattblaze.org/papers/notes/picking/"}, {"title": "Lockwiki: Pin tumbler", "url": "https://lockwiki.com/index.php/Pin_tumbler"}]},
+  "checked": {"on": "2026-12-27", "sources": [{"title": "Archibald Williams, How It Works: The Yale Lock", "url": "https://www.gutenberg.org/ebooks/28553"}, {"title": "A. C. Hobbs and Charles Tomlinson, Rudimentary Treatise on the Construction of Locks: Mr. Yale’s lock", "url": "https://www.gutenberg.org/ebooks/63128"}]},
   "caption": "A door lock, cut along the slot for the key.",
-  "simplified": "Drawn much larger than it is, with wide gaps and without the bolt. In a real lock the pins ride up and down over the notches as a key goes in or out.",
+  "simplified": "Drawn much larger than it is, with wide gaps and without the bolt. In a real lock the notches lift the pins while the key slides in.",
   "guess": {"q": "A key fits the slot, but one of its notches is too deep. What happens when you push it in?", "options": ["One pin still blocks {plug}", "{plug} turns, but with force", "{plug} turns, because four pins are enough"], "answer": 0, "because": "The third notch is as deep as the second, but its pin is shorter. So the third {upper} stands across the edge of {plug}. One such pin is enough to stop it.", "after": 1},
   "parts": [
     {"id": "body", "name": "Body", "about": "The outer case. It is fixed in the door and never turns.", "shape": "box", "at": [0, 3], "size": [13, 14], "deep": 9, "tone": "grey"},

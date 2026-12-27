@@ -1,13 +1,13 @@
 {
   "v": 1,
   "id": "roman-bath",
-  "checked": {"on": "2026-12-27", "sources": [{"title": "Vitruvius, The Ten Books on Architecture, translated by M. H. Morgan: Book V, chapter 10, Baths", "url": "https://www.gutenberg.org/files/20239/20239-h/20239-h.htm"}, {"title": "NOVA, Secrets of Lost Empires: Roman Bath (how the chimneys draw the smoke)", "url": "https://www.pbs.org/wgbh/nova/transcripts/27rbroman.html"}, {"title": "NOVA, Roman Bath: the caldarium (the fire, and the tank for the water)", "url": "https://www.pbs.org/wgbh/nova/lostempires/roman/caldarium.html"}, {"title": "English Heritage, Baths and Bathing in Roman Britain", "url": "https://www.english-heritage.org.uk/learn/story-of-england/romans/roman-bathing/"}, {"title": "The Roman Baths, Bath: How the people of Aquae Sulis kept warm", "url": "https://www.romanbaths.co.uk/how-people-aquae-sulis-kept-warm"}, {"title": "Avalon Archaeology: Hypocaust Heating System (how slowly it warms)", "url": "https://swheritage.org.uk/avalon-archaeology/wp-content/uploads/sites/7/2023/05/7.-Hypocaust-Heating-System.pdf"}, {"title": "Wikipedia: Hypocaust (what the floor is made of)", "url": "https://en.wikipedia.org/wiki/Hypocaust"}, {"title": "An Experiment Measuring Water Consumption in Roman Hydrophobic Mortar, Cambridge University Press, 2024 (what lined the tubs)", "url": "https://www.cambridge.org/core/product/76A26D872FE7B429E7AAA5BC2A8EB3C0/core-reader"}]},
+  "checked": {"on": "2026-12-27", "sources": [{"title": "Vitruvius, The Ten Books on Architecture, translated by M. H. Morgan: Book V, chapter 10, Baths", "url": "https://www.gutenberg.org/files/20239/20239-h/20239-h.htm"}, {"title": "August Mau, Pompeii, Its Life and Art, translated by F. W. Kelsey: The Baths at Pompeii", "url": "https://www.gutenberg.org/ebooks/42715"}, {"title": "Thomas Wright, The Ruins of the Roman City of Uriconium: how the Romans warmed their houses", "url": "https://www.gutenberg.org/ebooks/62425"}, {"title": "Harold Whetstone Johnston, The Private Life of the Romans: Heating the Bath", "url": "https://www.gutenberg.org/ebooks/40549"}]},
   "caption": "A Roman bath, cut open from the furnace to the far wall.",
   "simplified": "A real bath had warm and cold rooms too. This is the hot one, without its roof and back wall. The boiler that stood over the fire is left out.",
   "guess": {"q": "On this page the floor stands on nine short bars ({stacks}). What are they really?", "options": ["Long walls that go to the back", "Posts that stand free", "Pipes full of hot water"], "answer": 1, "because": "They are stacks of tiles that stand free, so hot air reaches the whole floor from below.", "after": 0},
   "parts": [
     {"id": "earth", "shape": "box", "at": [-0.55, -0.4], "size": [10.5, 0.8], "deep": 5, "tone": "straw"},
-    {"id": "fire", "name": "Furnace", "about": "Slaves kept a wood fire burning in it.", "on": "earth", "x": -4.6, "shape": "box", "size": [1.6, 1.5], "deep": 2, "tone": "red"},
+    {"id": "fire", "name": "Furnace", "about": "A wood fire burned in it.", "on": "earth", "x": -4.6, "shape": "box", "size": [1.6, 1.5], "deep": 2, "tone": "red"},
     {"id": "hearth", "small": "Fire room", "about": "Here the wood burns. The hot smoke goes in under the floor.", "empty": true, "in": "fire", "shape": "box", "at": [-4.6, 0.58], "size": [1.1, 0.96], "deep": 1.6},
     {"id": "mouth", "small": "Mouth", "about": "Wood and fresh air go in here.", "empty": true, "in": "fire", "shape": "box", "at": [-5.2, 0.33], "size": [0.5, 0.46], "deep": 1.6},
     {"id": "throat", "empty": true, "in": "fire", "shape": "box", "at": [-4, 0.425], "size": [0.5, 0.65], "deep": 1.6},
@@ -17,11 +17,11 @@
     {"id": "side", "on": "earth", "x": -3.63, "shape": "box", "size": [0.34, 4], "deep": 4, "tone": "cream"},
     {"id": "arch", "empty": true, "in": "side", "shape": "box", "at": [-3.63, 0.375], "size": [0.34, 0.75], "deep": 1.6},
     {"id": "stacks", "name": "Stacks of tiles", "about": "They carry the floor and leave room for the hot air.", "on": "earth", "x": -3.2, "shape": "path", "round": "standing", "points": [[-3.02, 0], [-3.02, 0.0911], [-3.055, 0.1071], [-3.02, 0.1231], [-3.02, 0.1983], [-3.055, 0.2143], [-3.02, 0.2303], [-3.02, 0.3054], [-3.055, 0.3214], [-3.02, 0.3374], [-3.02, 0.4126], [-3.055, 0.4286], [-3.02, 0.4446], [-3.02, 0.5197], [-3.055, 0.5357], [-3.02, 0.5517], [-3.02, 0.6269], [-3.055, 0.6429], [-3.02, 0.6589], [-3.02, 0.75], [-3.27, 0.75], [-3.27, 0.6589], [-3.235, 0.6429], [-3.27, 0.6269], [-3.27, 0.5517], [-3.235, 0.5357], [-3.27, 0.5197], [-3.27, 0.4446], [-3.235, 0.4286], [-3.27, 0.4126], [-3.27, 0.3374], [-3.235, 0.3214], [-3.27, 0.3054], [-3.27, 0.2303], [-3.235, 0.2143], [-3.27, 0.1983], [-3.27, 0.1231], [-3.235, 0.1071], [-3.27, 0.0911], [-3.27, 0]], "back": 0.16, "row": {"n": 9, "step": [0.81, 0.95], "rows": 4}, "tone": "red"},
-    {"id": "floor", "name": "Floor", "about": "It got so hot that people wore sandals to protect their feet.", "shape": "box", "at": [0.095, 0.925], "size": [7.11, 0.35], "deep": 4, "tone": "cream"},
+    {"id": "floor", "name": "Floor", "about": "Thick tiles and concrete. The hot air below warms it.", "shape": "box", "at": [0.095, 0.925], "size": [7.11, 0.35], "deep": 4, "tone": "cream"},
     {"id": "wall", "name": "Wall", "about": "The hot air inside warms it, and it warms the whole room.", "on": "earth", "x": 4.1, "shape": "box", "size": [0.9, 4], "deep": 4, "tone": "cream"},
     {"id": "flue", "name": "Hollow tiles", "about": "Clay tiles like boxes without ends. One on the other they make a chimney.", "empty": true, "in": "wall", "shape": "box", "at": [3.93, 2.2], "size": [0.26, 3.6], "deep": 0.6, "row": {"n": 1, "step": [1, 1], "rows": 4}},
     {"id": "foot", "empty": true, "in": "wall", "shape": "box", "at": [3.855, 0.375], "size": [0.41, 0.75]},
-    {"id": "tub", "small": "Tub", "about": "Lined with a mortar that lets no water through.", "on": "floor", "x": -1.46, "shape": "box", "size": [4, 1], "deep": 3, "tone": "white"},
+    {"id": "tub", "small": "Tub", "about": "Built of brick or stone, at one end of the room.", "on": "floor", "x": -1.46, "shape": "box", "size": [4, 1], "deep": 3, "tone": "white"},
     {"id": "basin", "empty": true, "in": "tub", "shape": "box", "at": [-1.46, 1.7], "size": [3.6, 0.8]},
     {"id": "bath", "name": "Water", "about": "It comes hot from a boiler. The warm floor helps to keep it so.", "in": "basin", "shape": "fill", "level": 0.85, "tone": "blue"},
     {"id": "air", "name": "Hot air", "about": "Hot smoke from the fire. The chimneys in the wall draw it along.", "shape": "arrow", "points": [[-4.4, 0.4], [3.95, 0.4]], "hide": true},
@@ -29,6 +29,6 @@
   ],
   "stages": [
     {"do": "Light the fire", "then": "Hot air flows under the floor and up inside the wall", "say": "Hot smoke goes up in the wall like in a chimney. That pulls more hot smoke in behind it, under the whole floor.", "show": ["flames", "core", "air", "up"]},
-    {"do": "Keep it burning for a day", "then": "The floor is hot now and keeps the water warm", "say": "The floor is thick tile and concrete, and that warms slowly. So the fire was kept burning.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
+    {"do": "Keep the fire burning", "then": "The floor is hot now and helps to keep the water warm", "say": "The floor is thick tile and concrete. Once it is hot, it warms the whole room.", "lit": ["floor", "bath"], "change": {"floor": {"tone": "rose"}}}
   ]
 }
