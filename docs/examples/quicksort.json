@@ -2,7 +2,7 @@
   "research": {
     "topic": "Quicksort",
     "kind": "algorithm",
-    "summary": "Quicksort picks a pivot, partitions the array so smaller items go before it, and sorts each side the same way. It averages O(n log n) comparisons, but the simple Lomuto version, which takes the last item as the pivot, takes O(n²) on an array that is already sorted; a random or median-of-three pivot avoids that.",
+    "summary": "Quicksort picks a pivot, partitions the array so smaller items go before it, and sorts each side the same way. It averages O(n log n) comparisons, but the simple Lomuto version, which takes the last item as the pivot, takes O(n²) on an array that is already sorted. A random or median-of-three pivot avoids that.",
     "sources": [
       {
         "id": 1,
@@ -23,14 +23,14 @@
         "title": "Quicksort worst-case time complexity (Baeldung)",
         "url": "https://www.baeldung.com/cs/quicksort-time-complexity-worst-Case",
         "type": "article",
-        "note": "Worst case O(n²) from consistently unbalanced pivots; average O(n log n)."
+        "note": "Worst case O(n²) from pivots that split badly every time, average O(n log n)."
       },
       {
         "id": 4,
         "title": "Lomuto partitioning (Emory CS171)",
         "url": "https://math.oxford.emory.edu/site/cs171/partioningAlternateTechnique/",
         "type": "course",
-        "note": "The basic version selects the last element of the sub-array as the pivot; random or median-of-three pivots prevent the worst case recurring."
+        "note": "The basic version selects the last element of the sub-array as the pivot. Random or median-of-three pivots prevent the worst case recurring."
       }
     ],
     "facts": [
@@ -63,14 +63,14 @@
     ],
     "misconceptions": [
       {
-        "text": "Quicksort is always O(n log n): with a poor pivot rule it degrades to O(n²).",
+        "text": "Quicksort is always O(n log n). With a poor pivot rule it degrades to O(n²).",
         "sources": [
           2,
           3
         ]
       },
       {
-        "text": "A sorted input is the easiest case for every sort: for Lomuto quicksort it is the worst.",
+        "text": "A sorted input is the easiest case for every sort. For Lomuto quicksort it is the worst.",
         "sources": [
           2,
           4
@@ -93,7 +93,7 @@
         "id": "idea",
         "title": "Partition around a pivot",
         "summary": "Smaller ones go left of the last item.",
-        "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to the right, and that child is in place for good. Then do the same with each side. Quicksort does this with a list: the child you pick is the pivot, and the split is a partition. Taking the last item, as here, is Lomuto's way.",
+        "text": "Line up a class by height like this. Pick the last child in the row. Everyone shorter goes to the left, everyone taller to the right, and that child is in place for good. Then do the same with each side. Quicksort does this with a list. The child you pick is the pivot, and the split is a partition. Taking the last item, as here, is Lomuto's way.",
         "sources": [
           1,
           4
@@ -126,12 +126,12 @@
       {
         "type": "quiz",
         "id": "check",
-        "title": "Sorted input: how many comparisons?",
+        "title": "How many comparisons for a sorted list?",
         "summary": "Guess first, then see why.",
         "questions": [
           {
             "kind": "predict",
-            "q": "Step 2 sorted 8 shuffled numbers in 17 comparisons. The same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93): how many comparisons does Lomuto quicksort make?",
+            "q": "Step 2 sorted 8 shuffled numbers in 17 comparisons. How many does Lomuto quicksort make on the same 8 already in order (13, 14, 22, 38, 48, 69, 81, 93)?",
             "options": [
               "8",
               "17",
@@ -145,7 +145,7 @@
               null,
               "That is 8 × 8, as if all 8 items were compared each time. But after each partition fewer are left."
             ],
-            "because": "In order, the last one in the row is always the largest. So each partition compares all the others with it, and only the pivot leaves the row: 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls: the same 8 numbers, sorted.",
+            "because": "In order, the last one in the row is always the largest. So each partition compares all the others with it, and only the pivot leaves the row. That makes 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparisons, against 17 shuffled. To see it, go back to step 2 and press In order under More controls. You get the same 8 numbers, sorted.",
             "hint": "The first partition compares the pivot with the other 7. Where does the pivot land, and how many items are left for the next one?",
             "again": {
               "q": "Lomuto quicksort gets 10 numbers that are already in order. How many comparisons does it make?",
@@ -162,7 +162,7 @@
                 "That counts the pivot too, but a pivot is not compared with itself.",
                 "That is 10 × 10, as if all 10 items were compared each time. But after each partition fewer are left."
               ],
-              "because": "Each pivot is the largest item left. So each partition compares all the others with it, and only the pivot leaves the row: 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
+              "because": "Each pivot is the largest item left. So each partition compares all the others with it, and only the pivot leaves the row. That makes 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 45.",
               "hint": "The first partition compares the pivot with the other 9. How many are left for the next one?"
             }
           }
@@ -189,15 +189,15 @@
           {
             "aspect": "Average time",
             "cells": [
-              "O(n log n): twice the items, just over twice the work",
-              "O(n log n): the same"
+              "O(n log n), so twice the items take just over twice the work",
+              "O(n log n), the same"
             ]
           },
           {
             "aspect": "Already sorted input",
             "cells": [
-              "O(n²): lopsided splits, and twice the items make four times the work",
-              "O(n log n) expected: a bad pivot every time is very unlikely"
+              "O(n²), as the splits are lopsided and twice the items take four times the work",
+              "O(n log n) expected, as a bad pivot every time is very unlikely"
             ]
           }
         ],
@@ -223,8 +223,8 @@
             "answer": 15,
             "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
             "solution": [
-              "Partition of 6 items: 5 comparisons. The pivot 12 stays at the end.",
-              "Then 5 items are left: 4 comparisons. Then 3, 2 and 1.",
+              "Splitting 6 items takes 5 comparisons. The pivot 12 stays at the end.",
+              "Then 5 items are left, and they take 4. Then 3, 2 and 1.",
               "5 + 4 + 3 + 2 + 1 = 15."
             ],
             "again": {
@@ -232,8 +232,8 @@
               "answer": 21,
               "hint": "Each partition compares every other item left with the pivot. Then only the pivot leaves the row.",
               "solution": [
-                "Partition of 7 items: 6 comparisons. The pivot 35 stays at the end.",
-                "Then 6 items are left: 5 comparisons. Then 4, 3, 2 and 1.",
+                "Splitting 7 items takes 6 comparisons. The pivot 35 stays at the end.",
+                "Then 6 items are left, and they take 5. Then 4, 3, 2 and 1.",
                 "6 + 5 + 4 + 3 + 2 + 1 = 21."
               ]
             }

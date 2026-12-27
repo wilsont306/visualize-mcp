@@ -9,6 +9,7 @@ import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, namesLine, onOneLine } from './lines.js';
+import { HAS_SIGN, languageOf, mendSigns } from './signs.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -423,30 +424,48 @@ export function cleanText(text) {
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
-// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of the questions that do,
-// without their empty ones; skip, the names of fields
-// left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
-// But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
-// (lines.js).
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of
+// the questions that do, without their empty ones; skip, the names of fields left as they are. found gets the path of
+// each text that had characters taken out (not counting line breaks). But for code with lines of its own in what a
+// question or problem asks, offers and says of the answer: it keeps them (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
-function cleanAll(v, where, { lines = new Set(), inLines = new Set(), skip = [], found = [] }) {
+// Texts that are no sentences, or that something is held against: names, code, what a typed answer has to be.
+const AS_WRITTEN = /(?:^|\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
+// mend(text, where) gives a text without its dashes; null where none is to be mended.
+function cleanAll(v, where, how) {
+  const { lines, inLines, skip = [], found = [], mend } = how;
   if (typeof v === 'string') {
-    if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
-    const kept = cleanText(v);
-    if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    if (lines.has(where)) return kept;
-    return MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    let text = v;
+    if (/[^ -~]/.test(v)) { // else plain letters and signs, all of them seen
+      const kept = cleanText(v);
+      if (kept !== v.replace(BREAKS, '\n')) found.push(where);
+      text = lines?.has(where) ? kept : MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines?.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    }
+    return mend && HAS_SIGN.test(text) && !AS_WRITTEN.test(where) ? mend(text, where) : text;
   }
-  const at = (k) => (where ? `${where}.${k}` : k);
-  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, inLines, skip, found }));
-  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, inLines, skip, found })]));
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, how));
+  // A ready-made picture has its own words, which are ours.
+  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, where ? `${where}.${k}` : k, k === 'picture' ? { ...how, mend: null } : how)]));
   return v;
+}
+// Takes the dashes out of the texts of a whole, whose language is read when the first of them comes. mended gets where it
+// did.
+function mender(whole, mended = []) {
+  let language;
+  return (text, where) => {
+    if (language === undefined) language = languageOf(whole);
+    const now = mendSigns(text, language);
+    if (now !== text) mended.push(where);
+    return now;
+  };
 }
 
 // A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
-// is shown on one line, so it is put on one, but for code in a question. found gets where characters were taken out, worded as checkLesson words
-// where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
-export function cleanLesson(lesson, found = []) {
+// is shown on one line, so it is put on one, but for code in a question. The dashes between the parts of its sentences
+// are taken out, with the colons between two whole ones (signs.js). found gets where characters no one sees were taken
+// out, and mended where a sign was, both worded as checkLesson words where a problem is ("topic", "blocks[0].ask[0]").
+// The lesson given is not changed.
+export function cleanLesson(lesson, found = [], mended = []) {
   if (!isTable(lesson)) return lesson;
   const [lines, inLines] = [new Set(), new Set()];
   (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
@@ -457,12 +476,16 @@ export function cleanLesson(lesson, found = []) {
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, inLines, found });
+  return cleanAll(lesson, '', { lines, inLines, found, mend: mender(lesson, mended) });
 }
 
-// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
-// left as they are.
-export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
+// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are left as
+// they are, and so are the names of sources, signs and all. What it tells the student in our own words is mended too.
+const SAID = /^(?:safety|corrections)\[\d+\]\.text$|^references\[\d+\]\.what$|^sources\[\d+\]\.note$/;
+export const cleanBrief = (brief) => {
+  const mend = mender(brief);
+  return cleanAll(brief, '', { skip: ['url'], mend: (text, where) => (SAID.test(where) ? mend(text, where) : text) });
+};
 
 // How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,

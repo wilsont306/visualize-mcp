@@ -10,7 +10,7 @@ const LITTLE = new Set(['the', 'a', 'an', 'it', 'its', 'they', 'their', 'is', 'a
 // An answer of these alone says nothing without its question: who turns "up" and "down" about does so in the new case too.
 const SIDES = new Set(['to', 'up', 'down', 'left', 'right', 'clockwise', 'counterclockwise', 'anticlockwise', 'yes', 'no', 'true', 'false'].map(stem));
 // Where an option goes on to its reason: "It shifted right, as people want more trips".
-const REASON = /,\s+(?:as|since|so|for|which)\s|\s+because\s|\s\(|\s[–—]\s|[;:]\s/i;
+const REASON = /,\s+(?:as|since|so|for|which)\s|\s+because\s|\s\(|\s[–—]\s|[.;:]\s/i;
 // What an option says, to hold against another: its words but the little ones, in any form, clause by clause in any order,
 // without the reason. '' for one that goes by a number, too: the same wrong idea comes to another one in the new case.
 function gist(option) {

@@ -61,7 +61,7 @@
       "kind": "number",
       "topic": "Counting with the equation",
       "q": "With every 44 g of CO₂ that a plant takes in, it gives off 32 g of oxygen. How much oxygen goes with 10 g of CO₂? Give it to one decimal place or more.",
-      "solution": ["With 1 g of CO₂ goes 32 ÷ 44 = 0.727 g of oxygen.", "With 10 g goes ten times as much: 7.27 g."],
+      "solution": ["With 1 g of CO₂ goes 32 ÷ 44 = 0.727 g of oxygen.", "With 10 g goes ten times as much, so 7.27 g."],
       "answer": 7.27,
       "tolerance": 0.05,
       "unit": "g",

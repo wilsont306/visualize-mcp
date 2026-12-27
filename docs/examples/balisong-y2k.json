@@ -1,6 +1,6 @@
 {
   "research": {
-    "topic": "Balisong: the Y2K rollover",
+    "topic": "The Y2K rollover with a balisong",
     "kind": "skill",
     "minutes": 15,
     "summary": "The Y2K rollover (also called the thumb or zen rollover) is a beginner balisong trick where a handle rolls around the thumb during the opening and is caught back in a standard grip. Teachers put it after the basic openings, and every source starts learners on a trainer with no edge.",
@@ -10,7 +10,7 @@
         "title": "How to Butterfly Knife or Balisong (first-time owner guide)",
         "url": "https://www.squidindustries.co/blogs/squid-industries-blog/first-time-balisong-owner",
         "type": "article",
-        "note": "Progression: basic openings, then the thumb rollover (also known as the Y2K or zen rollover), then the Chaplin."
+        "note": "The order to learn in. Basic openings come first, then the thumb rollover (also known as the Y2K or zen rollover), then the Chaplin."
       },
       {
         "id": 2,
@@ -24,14 +24,14 @@
         "title": "Butterfly knife flipping safety: avoiding cuts while learning",
         "url": "https://artisancutlery.net/blogs/ai/butterfly-knife-flipping-safety-avoiding-cuts-while-learning",
         "type": "article",
-        "note": "Pinch points between the swinging handles; keep fingertips out of their path; practise over a soft surface."
+        "note": "The swinging handles pinch. Keep fingertips out of their path, and practise over a soft surface."
       },
       {
         "id": 4,
         "title": "How to use a butterfly knife trainer",
         "url": "https://www.bladehq.com/blog/how-to-use-a-butterfly-knife-trainer",
         "type": "article",
-        "note": "A trainer has no sharp edge and often a blunted tip; learn each move slowly on it first."
+        "note": "A trainer has no sharp edge and often a blunted tip. Learn each move slowly on it first."
       },
       {
         "id": 5,
@@ -83,13 +83,13 @@
     ],
     "misconceptions": [
       {
-        "text": "Speed makes it work: teachers say to learn each move slowly first; speed comes after the motion is clean.",
+        "text": "Speed makes it work. Teachers say to learn each move slowly first. Speed comes after the motion is clean.",
         "sources": [
           4
         ]
       },
       {
-        "text": "Gripping the handles tightly gives more control: the handles need room to swing, and fingertips in their path get pinched.",
+        "text": "Gripping the handles tightly gives more control. The handles need room to swing, and fingertips in their path get pinched.",
         "sources": [
           3
         ]
@@ -122,25 +122,25 @@
         "source": 5,
         "start": 0,
         "end": 20,
-        "what": "The rollover shown at full speed: watch the thumb stay still as the handle goes round it. The times are a guess: find the move in the video."
+        "what": "The rollover at full speed. Watch the thumb stay still as the handle goes round it. The times are a guess, so find the move in the video."
       },
       {
         "id": "pro-slow",
         "source": 6,
         "start": 0,
         "end": 30,
-        "what": "The walkthrough: watch where the fingers are as the handle comes back to the palm. The times are a guess: find the move in the video."
+        "what": "The rollover step by step. Watch where the fingers are as the handle comes back to the palm. The times are a guess, so find the move in the video."
       }
     ],
     "safety": [
       {
-        "text": "Learn on a trainer: it has no sharp edge and often a blunted tip.",
+        "text": "Learn on a trainer. It has no sharp edge and often a blunted tip.",
         "sources": [
           4
         ]
       },
       {
-        "text": "Keep fingertips out of the path of the closing handles: they are pinch points.",
+        "text": "Keep fingertips out of the path of the closing handles. They pinch.",
         "sources": [
           3
         ]
@@ -157,12 +157,12 @@
     ]
   },
   "lesson": {
-    "topic": "Balisong: the Y2K rollover",
+    "topic": "The Y2K rollover with a balisong",
     "level": "beginner",
     "goal": "Land the Y2K rollover, a butterfly-knife trick, on a trainer 8 times out of 10, with your fingers clear of the handles.",
     "keyPoints": [
       "The bite handle rolls around your thumb like a wheel around its axle. Keep the thumb still, and catch the handle in your normal grip.",
-      "Keep your fingertips out of the handles' path: closing handles pinch like a door, even on a trainer.",
+      "Keep your fingertips out of the handles' path. Closing handles pinch like a door, even on a trainer.",
       "Learn it slowly, on a trainer. Speed comes once the motion is clean.",
       "Once 8 tries out of 10 are clean, you are ready for the next move."
     ],
@@ -172,7 +172,7 @@
         "id": "intro",
         "title": "What the Y2K rollover is",
         "summary": "A handle rolls round your thumb.",
-        "text": "A wheel turns round an axle that stays still. Here the axle is your thumb, and the wheel is a knife handle. It rolls round your thumb and over your hand, and you catch it. This is the Y2K, thumb or zen rollover. The knife is a balisong, or butterfly knife: two handles swing around its blade. The rollover builds on the basic opening, so learn that first.",
+        "text": "A wheel turns round an axle that stays still. Here the axle is your thumb, and the wheel is a knife handle. It rolls round your thumb and over your hand, and you catch it. This is the Y2K, thumb or zen rollover. The knife is a balisong, or butterfly knife. Two handles swing around its blade. The rollover builds on the basic opening, so learn that first.",
         "sources": [
           1,
           2
@@ -373,7 +373,7 @@
           },
           {
             "t": 0.8,
-            "caption": "Open: the bite handle swings out like a door, and the blade starts to show.",
+            "caption": "The bite handle swings out like a door, and the blade starts to show.",
             "joints": {
               "bite": -90,
               "blade": 45
@@ -412,7 +412,7 @@
           },
           {
             "t": 3.2,
-            "caption": "Caught: both handles together, the blade open.",
+            "caption": "Both handles are together in your hand, and the blade is open.",
             "joints": {
               "bite": -360,
               "blade": 180
@@ -439,7 +439,7 @@
             ],
             "rig": "move",
             "t": 0,
-            "tip": "Go slowly: a clean, slow rollover beats a fast messy one."
+            "tip": "Go slowly. A clean, slow rollover beats a fast messy one."
           },
           {
             "text": "As you open, let the bite handle swing out from the pivot.",
@@ -451,7 +451,7 @@
             "t": 0.8
           },
           {
-            "text": "Let the handle roll around your thumb. Keep the thumb still: it is the axle.",
+            "text": "Let the handle roll around your thumb. Keep the thumb still. It is the axle.",
             "highlight": [
               "bite"
             ],
@@ -528,7 +528,7 @@
             "answer": 0,
             "why": [
               null,
-              "Slow is right: teachers say to learn it slowly.",
+              "Slow is right. Teachers say to learn it slowly.",
               "An edge would cut you, not pinch you."
             ],
             "because": "The handles close like a door, and a fingertip in their path gets pinched. So keep your fingertips clear of it.",
@@ -543,7 +543,7 @@
               "why": [
                 null,
                 "They grip it hard already, and still get pinched.",
-                "Speed doesn't clear the path: teachers say to learn it slowly first."
+                "Speed doesn't clear the path. Teachers say to learn it slowly first."
               ],
               "because": "Like a door, the handles need room to swing. A tight grip puts fingertips in their path, where they get pinched."
             }

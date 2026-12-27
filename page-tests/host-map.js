@@ -266,7 +266,7 @@ test('every step has one heading, its number and a name for what it is about, wi
       ['A Python list, also called an array, keeps its items in the order you put them in.', 'A Python list'],
       ['Remember: a list keeps its items in the order you put them in.', 'Remember: a list keeps its items in the order…'],
       ['Pick a pivot—any item will do—and move the smaller items to its left.', 'Pick a pivot'],
-      ['The pivot is — after one pass — in its final place in the list.', 'The pivot is — after one pass — in its final…'],
+      ['The pivot is — after one pass — in its final place in the list.', 'The pivot is, after one pass, in its final…'], // its dashes are commas by then
     ];
     lesson.blocks.push(...named.map(([text], i) => ({ type: 'note', id: `named-${i}`, text, sources: [1] })));
     await bridge.sendToolResult(withLesson(lesson));
