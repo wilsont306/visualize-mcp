@@ -44,6 +44,9 @@ async function call(name, args) {
 test('the tools are research_plan, find_photos, save_research, teach, practice and exam; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+  // One more is for the page alone: a chat keeps it from Claude.
+  assert.deepEqual(byName.picture_model._meta.ui, { visibility: ['app'] });
+  delete byName.picture_model;
   assert.deepEqual(Object.keys(byName).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
@@ -57,7 +60,7 @@ test('the tools are research_plan, find_photos, save_research, teach, practice a
 
 test('teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers', async () => {
   const { tools } = await client.listTools();
-  const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui).map((t) => [t.name, t]));
+  const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui?.resourceUri).map((t) => [t.name, t]));
   assert.deepEqual(Object.keys(showing).sort(), ['exam', 'practice', 'teach']);
   // The address and the older key some hosts read say the same, on each tool.
   for (const t of Object.values(showing)) assert.equal(t._meta['ui/resourceUri'], t._meta.ui.resourceUri, `one address on ${t.name}`);

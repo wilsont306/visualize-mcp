@@ -4,11 +4,14 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const DIR = new URL('./pictures/', import.meta.url);
 
-/** The 3D models some of them have, made ahead by models/bake.js: { heart: '{…}', … }, as text, for they go to the page as they are. Where they aren't read ahead, a function that gives the text may stand in its place. */
+/**
+ * The 3D models some of them have, made ahead by models/bake.js: { heart: async () => '{…}', … }. Each is read when it is asked for:
+ * they are large, and few lessons need one. As text, for it goes to the page as it is.
+ */
 export async function readModels() {
   const dir = new URL('./models/', DIR);
   const files = (await readdir(dir)).filter((file) => file.endsWith('.json')).sort();
-  return Object.fromEntries(await Promise.all(files.map(async (file) => [file.slice(0, -'.json'.length), (await readFile(new URL(file, dir), 'utf8')).trim()])));
+  return Object.fromEntries(files.map((file) => [file.slice(0, -'.json'.length), async () => (await readFile(new URL(file, dir), 'utf8')).trim()]));
 }
 
 export async function readPictures() {
