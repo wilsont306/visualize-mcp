@@ -58,8 +58,8 @@ function sideAt(u, a) { // from the rim of the top, over the round shoulder, dow
 const topY = (x) => (abs(x) < reachAt(0) * EDGE ? topAt(x, 0) : 0);
 
 // ---- the hole at each of its six states. h: how wide it is open, hb: how wide at the foot of its shaft, w: how wide the cave is, m: how far decay reaches beyond
-const HOLE = [{ h: 0.1, hb: 0.06, pit: 0.03, w: 0.3, m: 0.04, wd: 0.36 }, { h: 0.3, hb: 0.19, pit: 0.46, w: 0.3, m: 0.27, wd: 0.36 }, { h: 0.27, hb: 0.24, w: 1.25, y: 1.72, p: 2.7, m: 0.16, wd: 1.68, yd: 1.36, pd: 2.7 },
-  { h: 0.31, hb: 0.3, w: 1.68, y: 1.3, p: 2.9, m: 0.2, wd: 2.02, yd: 0.99, pd: 2.9 }, { h: 0.9, hb: 0.98, w: 1.88, y: 0.32, p: 2.3, m: 0.2, wd: 2.1, yd: 0.1, pd: 1.6 }, { h: 1.05, hb: 1.12, w: 2.08, m: 0.01, wd: 2.09 }];
+const HOLE = [{ h: 0.1, hb: 0.06, pit: 0.03, w: 0.3, m: 0.04, wd: 0.36 }, { h: 0.4, hb: 0.24, pit: 0.52, w: 0.3, m: 0.33, wd: 0.36 }, { h: 0.36, hb: 0.3, w: 1.25, y: 1.72, p: 2.7, m: 0.16, wd: 1.68, yd: 1.36, pd: 2.7 },
+  { h: 0.38, hb: 0.34, w: 1.68, y: 1.3, p: 2.9, m: 0.2, wd: 2.02, yd: 0.99, pd: 2.9 }, { h: 0.9, hb: 0.98, w: 1.88, y: 0.32, p: 2.3, m: 0.2, wd: 2.1, yd: 0.1, pd: 1.6 }, { h: 1.05, hb: 1.12, w: 2.08, m: 0.01, wd: 2.09 }];
 const FLAT = 0.6, KNEE = 1.52; // the drilled hole: level with this height in the pulp's room, and from there out to the enamel
 const floorAt = (k, x) => { const o = HOLE[k]; x = abs(x); if (k < 2) return edjY(x) - 0.004; if (x >= o.w) return edjY(x); if (k === 5) return x < KNEE ? FLAT : mix(FLAT, edjY(o.w), (x - KNEE) / (o.w - KNEE)); return min(edjY(x), o.y + (edjY(o.w) - o.y) * (x / o.w) ** o.p); };
 const deepAt = (k, x) => { const o = HOLE[k]; x = abs(x); if (k < 2) return edjY(x) - 0.012; if (k === 5) return floorAt(5, x); const y = min(edjY(x), o.yd + (edjY(o.wd) - o.yd) * min(1, x / o.wd) ** o.pd); return x > 1.55 ? y : k === 4 && roofY(x) > floorAt(4, x) ? floorAt(4, x) : max(y, roofY(x) + (k < 4 ? 0.05 : -0.02), k === 4 ? 0 : -9); }; // how far down the dentin is damaged
@@ -106,12 +106,7 @@ function between(pairs, mat, { z = 0, colour = () => rgb('#fff'), up = 1, rest =
 /** Ink along lines in the cut, at each state. */
 const flat = (l, z = 0.002) => l.map((p) => V(p[0], p[1], p[2] ?? z));
 const ink = (list, mat = stroke(1.25), z) => lines(list.flatMap((l) => chain(flat(l, z))), mat);
-// (One line for each step: the baking tool thins a line by its first and last shape only.)
-function keyInk(shapes, mat = stroke(1.25), z) {
-  const all = shapes.map((list) => list.flatMap((l) => chain(flat(l, z)))), g = new THREE.Group();
-  for (let i = 0; i < all.length - 1; i++) { const m = lines(all[i], mat), array = m.geometry.attributes.a.data.array, [a, b] = [all[i], all[i + 1]]; KEYED.push((k, t) => { const f = clamp(k - i); for (let j = 0; j < a.length; j++) array[j] = a[j] + f * (b[j] - a[j]); m.visible = (i === 0 || t > i) && (i === all.length - 2 || t <= i + 1); }); g.add(m); }
-  return g;
-}
+function keyInk(shapes, mat = stroke(1.25), z) { const all = shapes.map((list) => list.flatMap((l) => chain(flat(l, z)))), m = lines(all[0], mat); return key(m, all, m.geometry.attributes.a.data.array); }
 /** A flat face inside a line, with holes in it. */
 function inside(loop, mat, z, holes = [], colour = null) {
   const v2 = (l) => l.map(([x, y]) => new THREE.Vector2(x, y)), A = v2(loop), H = holes.map(v2); if (THREE.ShapeUtils.isClockWise(A)) A.reverse(); for (const h of H) if (!THREE.ShapeUtils.isClockWise(h)) h.reverse();
@@ -148,11 +143,11 @@ export function make() {
 
   // ---- the roots: dentin round the canal, a thin skin of cement, and the round side that stands out of the bone
   const T = 70; const rootLine = (s) => [...range(T + 1, (i) => side(s, ROOT_OUT.at(i / T))), ...range(T + 1, (i) => side(s, ROOT_IN.at(1 - i / T)))]; // from the neck round the tip to where the roots part
-  const cement = rgb('#d3b184'), cementDark = rgb('#b9925f');
+  const cement = rgb('#c49a68'), cementDark = rgb('#b9925f');
   for (const s of sides) {
     const put = (c) => range(T + 1, (i) => side(s, c.at(i / T))), [ro, co, ri, ci] = [ROOT_OUT, CANAL_OUT, ROOT_IN, CANAL_IN].map(put), tone = (i, e) => mixed('#f1d6a4', '#e9c78f', e);
     add('root', between([[ro, co]], DULL, { up: s, colour: tone }), between([[ri, ci]], DULL, { up: -s, colour: tone })); model.add(ink([co, ci], stroke(1.1)), ink([ro, ri]));
-    const band = (l, d) => [l, beside(l, (f) => d * (0.05 + 0.13 * step(0.35, 1, f)))]; add('root', between([band(ro, s)], DULL, { z: 0.003, up: s, colour: () => cement }), between([band(ri, -s)], DULL, { z: 0.003, up: -s, colour: () => cement })); model.add(ink([band(ro, s)[1], band(ri, -s)[1]], stroke(0.75, '#a47a45')));
+    const band = (l, d) => [l, beside(l, (f) => d * (0.05 + 0.31 * step(0.4, 0.86, f) * (1 - 0.5 * step(0.93, 1, f))))]; add('root', between([band(ro, s)], DULL, { z: 0.003, up: s, colour: () => cement }), between([band(ri, -s)], DULL, { z: 0.003, up: -s, colour: () => cement })); model.add(ink([band(ro, s)[1], band(ri, -s)[1]], stroke(0.75, '#a47a45')));
     const lines2 = []; for (const [a, b, d] of [[ROOT_OUT, CANAL_OUT, 1], [ROOT_IN, CANAL_IN, -1]]) for (let i = 1; i < 44; i++) { const f = i / 44, p = b.at(f), q = a.at(d > 0 ? f * 0.97 : 0.04 + f * 0.93), L = hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.2) continue; const e = 1 - 0.16 / L; lines2.push(range(6, (j) => { const g = mix(0.08, max(0.3, e), j / 5), w = 0.035 * sin(g * TAU) * d; return side(s, [mix(p[0], q[0], g), mix(p[1], q[1], g) + w]); })); } add('root', ink(lines2, stroke(0.8, '#c99f62', 0.0006), 0.003));
     const L = rootLine(s), n = L.length - 1, round = beside(L, s * 0.1); add('root', sheet(range(n + 1, (i) => i / n), 4, (u, v) => { const i = Math.round(u * n), f = v ** 2; return [mix(L[i][0], round[i][0], f), mix(L[i][1], round[i][1], f), -0.9 * v]; }, { looks: [s, 0.05, 0], probe: [0.2, 0.3], mat: DULL, colour: (u, v, p) => cement.clone().lerp(cementDark, 0.25 + 0.25 * wave(p[0] * 3, p[1] * 3, p[2] * 4) + 0.3 * v) }));
   }
@@ -227,8 +222,8 @@ export function make() {
   when((t) => t >= 0.5 && t < 4.3, add('decay', sheet(US, VS, holeAt, { states: HOLES, rest: 3, looks: [0, 0, 1], probe: [0.5, 0.35], mat: DULL, colour: dark })));
   when((t) => t >= 4.3, add('dentin', sheet(US, VS, (u, v) => holeAt(u, v, 5), { looks: [0, 0, 1], probe: [0.5, 0.35], mat: DULL, colour: (u, v, p) => clean(p) })));
   for (const s of sides) {
-    const E = STATES.map((k) => { const { A } = enamelLines(k, s), o = HOLE[k], a = A.slice(0, N_FOOT + N_WALL + 1); if (k < 2) return [a, a.map(([x, y], i) => (i < N_FOOT ? [x * (o.hb + o.m) / o.hb, y - 0.8 * o.m] : ((f) => [s * (mix(o.hb, o.h, f) + o.m), mix(y - 0.55 * o.m, topY(o.h + o.m) - 0.002, f)])((i - N_FOOT) / N_WALL)))]; return [a.map((p, i) => (i < N_FOOT ? [s * (o.hb + 0.001 * i), edjY(o.hb)] : p)), a.map(([, y], i) => { const f = i < N_FOOT ? 0 : (i - N_FOOT) / N_WALL, x = mix(o.hb, o.h, f) + o.m * (1.5 - 0.5 * f); return [s * x, mix(edjY(x), topY(x) - 0.002, f)]; })]; });
-    when((t) => t >= 0.5 && t < 4.3, add('decay', between(E, DULL, { z: 0.006, up: s, rest: 3, colour: (i, e) => mixed('#5e534b', '#b9ab99', e) })));
+    const E = STATES.map((k) => { const { A } = enamelLines(k, s), o = HOLE[k], a = A.slice(0, N_FOOT + N_WALL + 1); if (k < 2) return [a, a.map(([x, y], i) => (i < N_FOOT ? [x * (o.hb + o.m) / o.hb, y - 0.5 * o.m] : ((f) => [s * (mix(o.hb, o.h, f) + o.m), mix(y - 0.55 * o.m, topY(o.h + o.m) - 0.002, f)])((i - N_FOOT) / N_WALL)))]; return [a.map((p, i) => (i < N_FOOT ? [s * (o.hb + 0.001 * i), edjY(o.hb)] : p)), a.map(([, y], i) => { const f = i < N_FOOT ? 0 : (i - N_FOOT) / N_WALL, x = mix(o.hb, o.h, f) + o.m * (1.5 - 0.5 * f); return [s * x, mix(edjY(x), topY(x) - 0.002, f)]; })]; });
+    when((t) => t >= 0.5 && t < 4.3, add('decay', between(E, DULL, { z: 0.006, up: s, rest: 3, colour: (i, e) => mixed('#54463b', '#a08466', e) })));
     const D = STATES.map((k) => { const o = HOLE[k], n = 30; return [range(n + 1, (i) => { const x = o.w * i / n; return [s * x, floorAt(k, x)]; }), range(n + 1, (i) => { const x = o.wd * i / n; return [s * x, deepAt(k, x)]; })]; });
     when((t) => t >= 1.1 && t < 4.3, add('decay', between(D, DULL, { z: 0.006, up: s, rest: 3, colour: (i, e) => mixed('#5e534b', '#a8957c', e) }))); when((t) => t >= 1.1 && t < 4.3, model.add(keyInk(D.map(([, b]) => [b]), stroke(0.9, '#6d5a45'), 0.008)) && model.children.at(-1));
   }
@@ -255,9 +250,10 @@ export function make() {
   pocket.position.copy(PUS).add(V(0, 0, 0.05)); model.add(pocket);
 
   // ---- the filling, from the canals up
-  const sky = (p) => mixed('#8fc1ee', '#74abdf', 0.4 + 0.5 * wave(p[0] * 2, p[1] * 2, 0)), HARD = flesh({ roughness: 0.32, clearcoat: 0.7 }), FZ = 0.012, bands = [];
-  const strip = (id, from, to, n, at) => { const l = range(n + 1, (i) => at(mix(from, to, i / n))), m = add(id, between([[l.map((p) => p[0]), l.map((p) => p[1])]], HARD, { z: FZ, up: -1, colour: (i, e, p) => sky(p) })); const edge = ink([l.map((p) => p[0]), l.map((p) => p[1])], stroke(1.2), FZ + 0.003); model.add(edge); return [m, edge]; };
+  const sky = (p) => mixed('#a9d3f6', '#93c3ec', 0.4 + 0.5 * wave(p[0] * 2, p[1] * 2, 0)), deep = (p) => mixed('#5f8fc4', '#4d7cb3', 0.4 + 0.5 * wave(p[0] * 2, p[1] * 2, 0)), HARD = flesh({ roughness: 0.32, clearcoat: 0.7 }), FZ = 0.012, bands = [];
+  const strip = (id, from, to, n, at) => { const l = range(n + 1, (i) => at(mix(from, to, i / n))), m = add(id, between([[l.map((p) => p[0]), l.map((p) => p[1])]], HARD, { z: FZ, up: -1, colour: (i, e, p) => (id === 'filling' ? sky : deep)(p) })); const edge = ink([l.map((p) => p[0]), l.map((p) => p[1])], stroke(1.2), FZ + 0.003); model.add(edge); return [m, edge]; };
   const JOIN = -1.95; for (const [i, s] of [[0, -1], [1, 1]]) { const n = 6; for (let j = 0; j < n; j++) { const y0 = mix(-6.68, JOIN, j / n), y1 = mix(-6.68, JOIN, (j + 1) / n); bands.push([strip(i ? 'seal2' : 'seal', y0, y1, 8, (y) => { const a = side(s, [spot(CANAL_IN, y), y]), b = side(s, [spot(CANAL_OUT, y), y]); return s > 0 ? [b, a] : [a, b]; }).flat(), 4.56 + 0.2 * j / n]); } }
+  for (const s of sides) { const seam = ink([[side(s, [spot(CANAL_IN, JOIN), JOIN]), side(s, [spot(CANAL_OUT, JOIN), JOIN])]], stroke(1.3), FZ + 0.004); model.add(seam); bands.push([[seam], 4.77]); }
   for (const s of sides) bands.push([strip('filling', JOIN, -0.85, 8, (y) => { const a = side(s, [spot(CANAL_IN, y), y]), b = side(s, [spot(CANAL_OUT, y), y]); return s > 0 ? [b, a] : [a, b]; }), 4.77]);
   for (let j = 0; j < 3; j++) bands.push([strip('filling', mix(-0.85, FLAT, j / 3), mix(-0.85, FLAT, (j + 1) / 3), 5, (y) => { const x = y > 0 ? spot(ROOF.P.length ? { P: ROOF.P.slice(170) } : ROOF, y) : spot(CANAL_OUT, y); return [[lean(x, y), y], [lean(-x, y), y]]; }), 4.8 + 0.03 * j]);
   { const o = HOLE[5], right5 = [], low5 = []; for (let i = 0; i <= 14; i++) { const x = o.hb * i / 14, X1 = o.h * i / 14; right5.push([X1, topY(X1)]); low5.push([x, FLAT]); } right5.push([mix(o.h, o.hb, 0.98), edjY(o.hb)]); low5.push([o.hb + 0.002, FLAT]); for (let i = 1; i <= 14; i++) { const x = mix(o.hb, o.w, i / 14); right5.push([x, edjY(x)]); low5.push([x, floorAt(5, x)]); }
@@ -265,14 +261,14 @@ export function make() {
     const lid = add('filling', sheet(12, 48, (u, v) => { const a = v * PI, r = max(0.002, u) * (rimAt(5, a) + 0.01), p = crownAt(r, a); const q = crownAt(rimAt(5, a) + 0.01, a); return [p[0], mix(topY(0) + 0.05, q[1], u ** 2) + 0.012, p[2]]; }, { looks: [0, 1, 0], mat: HARD, colour: (u, v, p) => sky(p) })); parts.push(lid); const rim = lines(chain(range(49, (i) => { const a = (i / 48) * PI, p = crownAt(rimAt(5, a) + 0.01, a); return V(p[0], p[1] + 0.02, p[2]); })), stroke(1.15)); model.add(rim); parts.push(rim); bands.push([parts, 4.9]); }
   for (const [list, from] of bands) for (const m of list.flat()) when((t) => t >= from, m);
 
-  const cave = (t) => { const k = K(t), i = min(4, k | 0), at = (j) => (j < 2 ? V(0, topY(0) - HOLE[1].pit - 0.13, 0.01) : V(-0.33 * HOLE[j].w, mix(floorAt(j, 0.33 * HOLE[j].w), edjY(0.33 * HOLE[j].w), 0.55), -0.35 * HOLE[j].w)); return at(i).lerp(at(i + 1), k - i); };
-  return { model, steps: 5, squeeze, floor: LOW - 0.02, times: [1800, 1600, 1600, 2400, 3200], lit: { decay: 0.32, pus: 0.3, filling: 0.14, seal: 0.14, seal2: 0.14 },
-    small: { lig: { at: V(lean(-0.7, -3.75), -3.75, ZB + 0.12), room: 0.3 }, artery: { at: V(1.06, -0.62, -0.2), room: 0.3 }, vein: { at: V(1.375, 0.35, -0.19), room: 0.3 }, plaque: { at: V(...((p) => [p[0], p[1] + 0.12, p[2]])(crownAt(1.15, 0.5))), room: 0.5, beside: [70, -60], wide: [[0.95, 1.05]] }, germ2: { at: (t) => germAt(GERMS[2], t).add(V(0.1, 0, 0.08)), room: 0.4 }, filling: { at: V(0.35, 1.6, FZ), room: 0.8, beside: [250, -40], wide: [[4.9, 5]] }, pus: { at: PUS.clone().add(V(-0.3, -0.35, 0.15)), room: 0.6, beside: [-190, 20], wide: [[3.95, 4.05]] } },
-    simplified: 'Nerve, vessels and the layer of fibres are drawn too thick, and bacteria far too big. The roots are a little short. Nerve and vessels run in every root, and they fork far finer than here. Root and crown have no seam. The colours of nerve, vessels, pus and filling are for telling them apart.',
+  const cave = (t) => { const k = K(t), i = min(4, k | 0), at = (j) => (j < 2 ? V(-0.41, topY(0.4) - 0.22, 0.012) : V(-0.33 * HOLE[j].w, mix(floorAt(j, 0.33 * HOLE[j].w), edjY(0.33 * HOLE[j].w), 0.55), -0.35 * HOLE[j].w)); return at(i).lerp(at(i + 1), k - i); };
+  return { model, steps: 5, squeeze, floor: LOW - 0.02, times: [1800, 1600, 1600, 2400, 3200], lit: { decay: 0.02, pus: 0.3, filling: 0.14, seal: 0.04, seal2: 0.04 },
+    small: { lig: { at: V(lean(-0.95, -5.1), -5.1, ZB + 0.12), room: 0.3 }, artery: { at: V(1.06, -0.62, -0.2), room: 0.3 }, vein: { at: V(1.375, 0.35, -0.19), room: 0.3 }, plaque: { at: V(...((p) => [p[0], p[1] + 0.12, p[2]])(crownAt(1.15, 0.5))), room: 0.5, beside: [70, -60], wide: [[0.95, 1.05]] }, germ2: { at: (t) => germAt(GERMS[2], t).add(V(0.1, 0, 0.08)), room: 0.4, beside: (t) => [235, t > 3.3 ? -66 : 0], wide: true }, filling: { at: V(0.1, 0.1, FZ), room: 0.8, beside: [230, 62], wide: [[4.9, 5]] }, pus: { at: PUS.clone().add(V(-0.3, -0.35, 0.15)), room: 0.6, beside: [-190, 20], wide: [[3.95, 4.05]] } },
+    simplified: 'The canals get another material than the top, so here they have a darker blue. Nerve, vessels and the layer of fibres are drawn too thick, and bacteria far too big. The roots are a little short. Nerve and vessels run in every root, and they fork far finer than here. Root and crown have no seam. The colours of nerve, vessels, pus and filling are for telling them apart.',
     view: { yaw: 0.24, pitch: 0.27, dist: 33.5, look: V(0.1, -2.15, -1), reach: 8 },
-    pose(t) { const k = clamp(K(t), 0, 5); for (const f of KEYED) f(k, t); const m = clamp(film(t), 0, 5); for (const f of filmKeys) f(m, t); for (const f of rotKeys) f(t < 0.43 ? 3 : k, t); for (const [o, f] of shown) o.visible = f(t); for (const g of GERMS) g.m.position.copy(germAt(g, t)); const s = step(3.72, 3.97, t); pocket.visible = t > 3.72 && t < 4.24; pocket.scale.setScalar(max(0.05, s)); },
+    pose(t) { const k = clamp(K(t), 0, 5); for (const f of KEYED) f(k); const m = clamp(film(t), 0, 5); for (const f of filmKeys) f(m); for (const f of rotKeys) f(t < 0.43 ? 3 : k); for (const [o, f] of shown) o.visible = f(t); for (const g of GERMS) g.m.position.copy(germAt(g, t)); const s = step(3.72, 3.97, t); pocket.visible = t > 3.72 && t < 4.24; pocket.scale.setScalar(max(0.05, s)); },
     names(t) {
-      return [{ id: 'bone', at: V(...DOT, ZB + 0.004), dx: 175, dy: 20, near: 14 }, { id: 'gum', at: V(...gumAt(0.5, 0.07)), dx: 190, dy: -30, near: 13 }, { id: 'enamel', at: V(2.62, 2.4, 0.01), dx: 190, dy: -60, near: 13 }, { id: 'root', at: V(...side(-1, [2.3, -3.1]), 0.004), dx: -200, dy: 10, near: 13 }, { id: 'dentin', at: V(-2.0, 1.1, 0.004), dx: -200, dy: -20, near: 11 },
-        { id: 'pulp', at: V(0.1, -0.35, HEALTHY.dep(0.1, -0.35) + 0.01), dx: 230, dy: 60, near: 10 }, { id: 'nerve', at: V(lean(-1.72, -3.6), -3.6, -0.1), dx: -190, dy: 50, near: 10 }, { id: 'decay', at: cave(t), dx: -190, dy: -90, near: 9 }];
+      return [{ id: 'bone', at: V(...DOT, ZB + 0.004), dx: 175, dy: 20, near: 14 }, { id: 'gum', at: V(...gumAt(0.5, 0.07)), dx: 190, dy: -30, near: 13 }, { id: 'enamel', at: V(2.62, 2.4, 0.01), dx: 190, dy: -60, near: 13 }, { id: 'root', at: V(...side(-1, ((p) => [p[0] - 0.17, p[1]])(ROOT_OUT.at(0.84))), 0.006), dx: -200, dy: 5, near: 13 }, { id: 'dentin', at: V(-2.0, 1.1, 0.004), dx: -200, dy: -20, near: 11 },
+        { id: 'pulp', at: V(0.1, -0.35, HEALTHY.dep(0.1, -0.35) + 0.01), dx: 230, dy: 60, near: 10 }, { id: 'nerve', at: V(lean(-1.72, -3.6), -3.6, -0.1), dx: -190, dy: -10, near: 10 }, { id: 'decay', at: cave(t), dx: -190, dy: -90, near: 9 }];
     } };
 }
