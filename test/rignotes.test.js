@@ -65,6 +65,31 @@ test('a named part that others hide where the model is first seen from is told, 
   assert.match(shut, /hide much of "gem" at 1 s, just when the pose speaks of it\. Next time spread/);
 });
 
+test('letters that others are before are told, on a named part and on the middle atom of a molecule', () => {
+  const crate = box('crate', [0, 2.2, 0], [4, 4, 1], { print: 'N' });
+  const post = (x) => box('post', [x, 2.2, 1.5], [1.6, 3, 0.4]);
+  const named = { names: { crate: '' } };
+  const front = { view: [0, 5] };
+  const note = said(model([crate, post(0)], named, front));
+  assert.match(note, /the letters on "crate" can't be read at 1 s, as other parts are before them\. Next time try "view": \[-?\d+, \d+\], or spread/);
+  quiet(model([crate, post(0)], named, { view: note.match(/"view": \[(-?\d+), (\d+)\]/).slice(1).map(Number) }), 'from the side it advises');
+  quiet(model([crate, post(1.6)], named, front), 'beside the letters');
+  quiet(model([{ ...crate, print: undefined }, post(0)], named, front), 'nothing is printed there');
+  quiet(model([crate, post(0)], {}, front), 'no pose speaks of it');
+  quiet(model([crate, post(0)], { ...named, hide: ['post'] }, front), 'what was before it is gone');
+
+  const ball = (id, kind, at, size) => ({ id, ...(at ? { parent: 'c', at } : {}), shape: 'atom', kind, size: [size, size, size] });
+  const bond = (id, more = {}) => ({ id: `to-${id}`, shape: 'cylinder', between: ['c', id], thick: 0.2, ...more });
+  const molecule = (front, others = ['left', 'right']) => {
+    const at = { left: [-2, 0, 0], right: [2, 0, 0] };
+    const parts = [ball('c', 'C', null, 1.6), ball('front', 'H', front, 1), ...others.map((id) => ball(id, 'H', at[id], 1))];
+    return { type: 'rig', id: 'm', view: [0, 5], parts: [...parts, ...parts.slice(1).map((p) => bond(p.id))], keyframes: [{ t: 0, names: { front: '' } }, { t: 1, names: { front: '' } }] };
+  };
+  assert.match(said(molecule([0, 0.1, 2])), /the letters on "c" can't be read at 0 s/);
+  quiet(molecule([0, 2, 0.5]), 'over it');
+  quiet(molecule([0, 0.1, 2], ['left']), 'it holds two others only');
+});
+
 test('a part that hangs in the air is told, not atoms, hands, a field, planets or what moves', () => {
   const up = (more) => model([...legs, box('lid', [3, 4, 0], [1, 1, 1], more)]);
   assert.match(said(up()), /"lid" hangs in the air and touches no other part\. Next time give it a stand/);

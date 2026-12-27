@@ -209,6 +209,61 @@ function hiddenShare(parts, i, view) {
   return all ? gone / all : 0;
 }
 
+// Whether at least half of the letters on a part is behind others from there. Only an atom's sign, which turns to who looks, and
+// what is printed on a box are looked at: on what is round the letters stand more than once. The sizes are the page's
+// (page/rig/lab.js and plain.js), and its font's capitals are about so high and wide.
+const [HIGH, WIDE] = [0.7, 0.65];
+const [AWAY, WIDER] = [2.2, 1.7]; // how far off the camera is, in heights of the picture, as it sees 26 degrees (page/rigview.js), and how wide the picture is to its height
+const ACROSS = 7; // places looked at, along the letters
+const isLettered = (p) => p.shape === 'atom' || (p.shape === 'box' && Boolean(p.print));
+function lettersHidden(parts, i, view) {
+  const { p, outer: [{ middle, axes, half }] } = parts[i];
+  // As near as the camera stands, what is before the letters looks larger than they.
+  const there = parts.filter((q) => !q.gone);
+  const ends = [0, 1, 2].map((k) => [Math.min(...there.map((q) => q.middle[k] - q.reach)), Math.max(...there.map((q) => q.middle[k] + q.reach))]);
+  const [long, tall, deep] = ends.map(([a, c]) => c - a);
+  const away = AWAY * Math.max(tall, long / WIDER, deep / WIDER);
+  const eye = toViewer(view).map((v, k) => (ends[k][0] + ends[k][1]) / 2 + v * away);
+  const to = (point) => minus(eye, point).map((v) => v / far(eye, point));
+  const ahead = to(middle);
+  let [centre, right, up, high] = [];
+  let count = 1;
+  if (p.shape === 'atom') {
+    count = p.kind.length;
+    high = Math.min(...p.size) * (count > 1 ? 0.44 : 0.52);
+    right = toViewer([view[0] + 90, 0]);
+    up = [ahead[1] * right[2] - ahead[2] * right[1], ahead[2] * right[0] - ahead[0] * right[2], ahead[0] * right[1] - ahead[1] * right[0]];
+    centre = middle.map((v, k) => v + ahead[k] * 0.54 * Math.max(...p.size));
+  } else {
+    const side = dot(axes[2], ahead);
+    if (Math.abs(side) < 0.25) return false; // seen from the edge: nobody expects to read it there
+    count = p.print.length;
+    high = Math.min(0.62 * p.size[1], (0.8 * p.size[0]) / (WIDE * count));
+    [right, up] = axes;
+    centre = middle.map((v, k) => v + axes[2][k] * Math.sign(side) * half[2] * 1.02);
+  }
+  const [x, y] = [(high * WIDE * count) / 2, (high * HIGH) / 2];
+  const walls = there.filter((q) => q !== parts[i] && !isClear(q.p) && !OPEN.includes(q.p.shape)).flatMap(looks);
+  let gone = 0;
+  for (let k = 0; k < ACROSS * ACROSS; k++) {
+    const [u, v] = [k % ACROSS, Math.floor(k / ACROSS)].map((n) => (2 * n + 1) / ACROSS - 1);
+    const spot = centre.map((c, n) => c + u * x * right[n] + v * y * up[n]);
+    const way = to(spot);
+    if (walls.some((q) => enters(q, spot, way) !== Infinity)) gone++;
+  }
+  return gone >= (ACROSS * ACROSS) / 2;
+}
+// The atom that holds the most others, if these are three or more and no other holds as many: what the picture is about.
+function heart(b) {
+  const atoms = new Map(b.parts.filter((p) => p.shape === 'atom').map((p) => [p.id, new Set()]));
+  const bond = (one, other) => atoms.has(one) && atoms.has(other) && (atoms.get(one).add(other), atoms.get(other).add(one));
+  const links = b.parts.filter((p) => p.between);
+  for (const p of links) bond(...p.between);
+  if (!links.length) for (const p of b.parts) bond(p.id, p.parent);
+  const [first, second] = [...atoms].sort((x, y) => y[1].size - x[1].size);
+  return first && first[1].size >= 3 && first[1].size > (second?.[1].size ?? 0) ? first[0] : undefined;
+}
+
 // ---- The remarks --------------------------------------------------------------------------------------------------
 
 // Two solid parts that are clear of each other in one pose and deep in each other in another, as one of them has turned. What
@@ -321,22 +376,35 @@ function colours(b) {
   return [...missing].slice(0, 1).map(([colour, t]) => `the caption at ${at(t)} speaks of something ${colour}, and no part is ${colour}. Next time give the part it means that "tone".`);
 }
 
-// Parts that a pose names and that are mostly behind others where the model is first seen from. If all that is named can be
-// seen well from another side, the remark says which.
+// Parts that a pose names and that are mostly behind others where the model is first seen from, or, if there are none, whose
+// letters are; and the middle atom of a molecule whose sign is. If all of it can be seen well from another side, the remark says which.
 const HIDDEN = 0.4;
 function behind(b) {
-  const named = b.keyframes.flatMap((k) => {
+  const middle = heart(b);
+  const named = [];
+  const lettered = [];
+  for (const k of b.keyframes) {
     const ids = [...new Set([...Object.keys(k.names ?? {}), ...(k.arrows ?? []).filter((a) => a.says).map((a) => a.on)])];
-    if (!ids.length) return [];
+    if (!ids.length && !middle) continue;
     const { parts } = stand(b, k.t);
-    return ids.map((id) => ({ id, t: k.t, parts, i: b.parts.findIndex((p) => p.id === id) }));
-  });
-  const bad = named.filter(({ parts, i }) => hiddenShare(parts, i, b.view ?? VIEW) > HIDDEN);
-  if (!bad.length) return [];
-  const ids = [...new Set(bad.map(({ id }) => id))].slice(0, 3);
+    const all = [...new Set([...ids, ...(middle ? [middle] : [])])].map((id) => ({ id, t: k.t, parts, i: b.parts.findIndex((p) => p.id === id) }));
+    named.push(...all.filter(({ id }) => ids.includes(id)));
+    lettered.push(...all.filter(({ i }) => isLettered(b.parts[i]) && !parts[i].gone));
+  }
+  const view = b.view ?? VIEW;
+  const bad = named.filter(({ parts, i }) => hiddenShare(parts, i, view) > HIDDEN);
+  const covered = bad.length ? [] : lettered.filter(({ parts, i }) => lettersHidden(parts, i, view));
+  const worst = [...bad, ...covered];
+  if (!worst.length) return [];
+  const ids = [...new Set(worst.map(({ id }) => id))].slice(0, 3);
   const views = [15, 30, 45, 60].flatMap((up) => [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].map((round) => [round, up]));
-  const better = views.find((view) => [...bad, ...named].every(({ parts, i }) => hiddenShare(parts, i, view) < 0.75 * HIDDEN));
-  return [`other parts hide much of ${quoted(ids)} at ${at(bad[0].t)}, just when the pose speaks of ${ids.length === 1 ? 'it' : 'them'}. Next time ${better ? `try "view": [${better.join(', ')}], or ` : ''}spread the parts so that air is between them.`];
+  const seen = (from) => ({ parts, i }) => hiddenShare(parts, i, from) < 0.75 * HIDDEN;
+  const read = (from) => ({ parts, i }) => !lettersHidden(parts, i, from);
+  // First where all can be seen and read; if there is no such side and some can't be seen, one where they can.
+  const better = views.find((from) => lettered.every(read(from)) && named.every(seen(from))) ?? (bad.length ? views.find((from) => named.every(seen(from))) : undefined);
+  const next = `Next time ${better ? `try "view": [${better.join(', ')}], or ` : ''}spread the parts so that air is between them.`;
+  if (bad.length) return [`other parts hide much of ${quoted(ids)} at ${at(bad[0].t)}, just when the pose speaks of ${ids.length === 1 ? 'it' : 'them'}. ${next}`];
+  return [`the letters on ${quoted(ids)} can't be read at ${at(covered[0].t)}, as other parts are before them. ${next}`];
 }
 
 // Parts that stand behind others, or in them, from all the ways one may see the model as it opens, in every pose.
