@@ -137,6 +137,51 @@ test('the word on a sign of the heart stands in the middle of it, also where an 
   }
 });
 
+test('balls of one size have their letter in one size, and no dot of a name lies on a letter, at any step, on the page or in 3D', () => {
+  for (const name of ['battery', 'salt-dissolving', 'water-molecules']) {
+    const m = model(PICTURES[name]);
+    let compared = 0;
+    for (const W of [345, 620, 860]) {
+      const { seen, words, names } = layout(m, W, measure);
+      const sizes = {};
+      words.forEach((printed, stage) => {
+        const where = `${name}, ${W}px, step ${stage}`;
+        const { page, pieces } = seen[stage];
+        for (const word of printed) {
+          for (const side of ['page', 'solid'])
+            for (const { id, tips } of names) {
+              const [at, dot] = [word[side], tips[stage]?.[side]];
+              if (!at || !dot || dot[4] !== undefined) continue; // there the line ends at the edge and has no dot
+              assert.ok(Math.abs(dot[0] - at[0]) > at[2] * word.text.length * 0.3 || Math.abs(dot[1] - at[1]) > at[2] * 0.37, `${where}, ${side}: the dot of ${id} lies on the "${word.text}" of ${word.id}`);
+            }
+          const i = pieces.findIndex((g) => g.id === word.id && !g.hidden);
+          if (word.page) (sizes[`${word.text} ${pieces[i].shape} ${pieces[i].w.toFixed(2)}`] ??= []).push({ id: word.id, size: word.page[2], shows: page.filter((k) => k === i + 1).length, where: `${where}: ${word.id}` });
+        }
+      });
+      for (const kind of Object.values(sizes)) {
+        if (kind.every((k) => k.id === kind[0].id)) continue;
+        const most = Math.max(...kind.map((k) => k.shows));
+        const whole = kind.filter((k) => k.shows >= 0.8 * most); // the others are half covered and have less room
+        compared += whole.length;
+        for (const { size, where } of whole) assert.equal(size, whole[0].size, `${where} and ${whole[0].where}`);
+      }
+    }
+    assert.ok(compared > 50, `${name}: ${compared} letters`);
+  }
+});
+
+test('every atom of the water keeps its letter at every step and width of a phone, also where it stands further back in 3D', () => {
+  const m = model(PICTURES['water-molecules']);
+  for (let W = 270; W <= 500; W += 10) {
+    const { words } = layout(m, W, measure);
+    for (let stage = 0; stage <= m.count; stage++)
+      for (const { id, print: letter } of m.at(stage).filter((g) => g.print && !g.hidden)) {
+        const word = words[stage].find((w) => w.id === id);
+        assert.ok(word?.page && word.solid, `${W}px, step ${stage}: ${id} has no ${letter}`);
+      }
+  }
+});
+
 test('what is said under a picture is true at every step: it speaks of no moment', () => {
   for (const [name, { caption }] of Object.entries(PICTURES)) assert.doesNotMatch(caption, /\b(resting|at rest|just (after|before)|about to|now|not yet|still|before the|will)\b/i, name);
 });
@@ -201,7 +246,7 @@ test('what a picture says it was checked against are pages to read, and none tha
 });
 
 test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it says that none does', async () => {
-  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start', 'car-engine': 'How a car engine works' };
+  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start', 'car-engine': 'How a car engine works', 'electric-motor': 'How an electric motor works', 'salt-dissolving': 'How salt dissolves in water', 'water-molecules': 'Why ice floats' };
   assert.deepEqual(Object.keys(topics).sort(), NAMES);
   for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
   const heart = await plan(topics.heart);
@@ -265,10 +310,17 @@ test('a topic finds its picture in the words that people use, and not where they
     leaf: ['Photosynthesis', 'Stomata', 'Transpiration', 'Gas exchange in leaves', 'Gas exchange in plants', 'Photosynthesis and respiration', 'Why are leaves green'],
     'earth-layers': ['Earth’s interior', 'What is inside the Earth', 'Plate tectonics', 'Continental drift', 'Why the Earth’s core is hot'],
     'earthquake-fault': ['What is an earthquake', 'Seismic waves', 'The San Andreas Fault', 'Epicentre and hypocentre'],
+    'electric-motor': ['How do motors work', 'What the split ring does', 'The motor effect', 'How electric cars work', 'The force on a current-carrying wire', 'The commutator of a motor'],
+    'salt-dissolving': ['Why does table salt dissolve', 'Solubility', 'Solutes and solvents', 'Ionic bonds', 'Why is the sea salty', 'The crystal lattice of sodium chloride'],
+    'water-molecules': ['Hydrogen bonds', 'States of matter', 'Why does ice float on water', 'The structure of water molecules', 'Covalent bonds', 'Surface tension', 'Solids, liquids and gases', 'What happens when water freezes'],
   };
   for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
   for (const topic of ['Plant and animal cells', 'Eukaryotic cells', 'Organelles']) assert.deepEqual(fitting(topic), ['animal-cell', 'plant-cell'], topic);
-  for (const topic of ['Respiration in plants', 'How search engines work', 'Steam engines', 'How a jet engine works', 'Diesel engines', 'Engineering ethics', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+  assert.deepEqual(fitting('The Lorentz force'), ['electric-motor', 'speaker']);
+  for (const topic of ['Chemical bonds', 'Ionic and covalent bonds']) assert.deepEqual(fitting(topic), ['salt-dissolving', 'water-molecules'], topic);
+  assert.deepEqual(fitting('Electric car batteries'), ['battery', 'electric-motor']);
+  assert.deepEqual(fitting('What the salt bridge does'), ['battery']);
+  for (const topic of ['Motorcycle maintenance', 'Motor neurons', 'The structure of a motor neuron', 'The motor cortex', 'Fine motor skills', 'Motor proteins', 'The history of General Motors', 'Outboard motors', 'The Lorentz transformation', 'The commutator of two operators', 'Salted caramel', 'Salty snacks', 'Salt Lake City', 'Gandhi and the Salt March', 'Basalt columns', 'Bath salts', 'The dissolution of the monasteries', 'Parliament is dissolved', 'Dissociative disorders', 'Waterfalls', 'How waterfalls form', 'Watercolour painting', 'The water cycle', 'Water polo', 'Ice ages', 'Ice hockey', 'How to make ice cream', 'The hydrogen bomb', 'Polar bears', 'Polar coordinates', 'The Battle of Waterloo', 'Cohesion in writing', 'Respiration in plants', 'How search engines work', 'Steam engines', 'How a jet engine works', 'Diesel engines', 'Engineering ethics', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
 });
 
 test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {
