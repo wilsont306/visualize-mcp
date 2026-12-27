@@ -13,6 +13,7 @@ const SPOKEN = 20; // where that part has a name in the picture too
 const READ = 300; // and once for each letter it hides that one could read
 const ACROSS = 40; // and for each over its own, where there is no other way
 const PAST = STEP; // and for each point where its line goes over another part
+const STRIKE = 90; // and for each letter of another part that its line goes through
 const CROSS = 400; // and for each line it goes across
 const WHOLE = 0.85; // how much of a part shows for it to count as all of it
 const FAITH = 1; // how much another place loses for each pixel it is from the one a name had
@@ -298,7 +299,7 @@ export function place(names, seen, taken = [], was = [], touches = () => CLEAR, 
         const part = front[Math.min(rows - 1, Math.floor(y / dy)) * cols + Math.min(cols - 1, Math.floor(x / dx))];
         if (part >= 0 && part !== on) across += 1;
       }
-      return { end: !mine && !others, box, line, way, far, over, cost: long + ACROSS * mine + others + (others ? LIES : 0) + PAST * across + CROSS * lines.filter((other) => meet(line, other) || Math.hypot(other[1].x - to.x, other[1].y - to.y) < TOUCH).length };
+      return { end: !mine && !others, box, line, way, far, over, cost: long + ACROSS * mine + others + (others ? LIES : 0) + PAST * across + STRIKE * read.filter((letter) => letter.part !== on && crosses(heart, to, letter)).length + CROSS * lines.filter((other) => meet(line, other) || Math.hypot(other[1].x - to.x, other[1].y - to.y) < TOUCH).length };
     };
     return { stand, kept: was[i]?.line && was[i].on === on ? was[i] : null, held: null };
   });

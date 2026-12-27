@@ -407,6 +407,30 @@ test('who hears the page is told of the parts that the poses name or the caption
   assert.match(await label({ parts, keyframes: [{ t: 0, caption: 'It stands.' }, { t: 1, caption: 'It stands on.' }] }), /It shows Foot, Post\. /, 'of a model that nothing is said of, all of them');
 });
 
+test('a name keeps off the letter of a ball in the very picture in which that ball has turned round', { timeout: 60000 }, async () => {
+  const parts = [
+    { id: 'board', shape: 'box', size: [16, 0.3, 9], tone: 'wood' },
+    { id: 'large', parent: 'board', shape: 'atom', kind: 'C', size: [8, 8, 8], at: [0, 4.4, -1], axis: 'y' },
+    { id: 'bead', parent: 'board', shape: 'sphere', size: [0.7, 0.7, 0.7], at: [0, 2.9, 3.9], tone: 'yellow' },
+  ];
+  const { tab, frame, seen } = await openModel({ parts, keyframes: [{ t: 0, caption: 'It stands.', names: { large: 'It' } }, { t: 1, caption: 'It has turned.', joints: { large: 180 }, names: { bead: 'A bead' } }] });
+  await next(frame);
+  await steady(frame);
+  const [letter, name] = await frame.evaluate(() => {
+    const [scene, camera] = [window.scenes.find((s) => s.getObjectByName('bead')), window.cameras.at(-1)];
+    const canvas = document.querySelector('.step[data-state=now] .rig-canvas').getBoundingClientRect();
+    let sheet;
+    scene.getObjectByName('large').traverse((o) => o.userData.print && (sheet = o));
+    const spots = sheet.userData.corners[0].map((at) => sheet.localToWorld(new THREE.Vector3(...at)).project(camera)).map(({ x, y }) => [canvas.left + ((x + 1) / 2) * canvas.width, canvas.top + ((1 - y) / 2) * canvas.height]);
+    const tag = [...document.querySelectorAll('.step[data-state=now] .rig-name')].find((n) => n.textContent === 'A bead').getBoundingClientRect();
+    return [[0, 1].flatMap((k) => [Math.min(...spots.map((p) => p[k])), Math.max(...spots.map((p) => p[k]))]), [tag.left, tag.right, tag.top, tag.bottom]];
+  });
+  assert.ok(letter[1] - letter[0] > 30 && letter[3] - letter[2] > 30, `the letter is there to read: ${letter}`);
+  assert.ok(name[1] <= letter[0] || letter[1] <= name[0] || name[3] <= letter[2] || letter[3] <= name[2], `the name ${name} is not on the letter ${letter}`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
 test('a spring between two parts ends where it comes to them, not inside', { timeout: 60000 }, async () => {
   const parts = [{ id: 'board', shape: 'box', size: [6, 0.4, 4], tone: 'wood' }, { id: 'block', parent: 'board', shape: 'box', size: [2, 1.2, 2], at: [0, 3, 0], tone: 'red' }, { id: 'coil', shape: 'spring', between: ['board', 'block'], thick: 0.8, tone: 'copper' }];
   const { tab, frame } = await openModel({ parts, keyframes: [{ t: 0, caption: 'Up.' }, { t: 1, caption: 'Down.', slide: { block: [0, -0.8, 0] } }] });
