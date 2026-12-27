@@ -29,7 +29,7 @@ export function cssTokens() {
 export const TONES = {
   ink: '#3b4763',
   metal: '#ccd4e0',
-  wood: '#c48a55',
+  wood: '#d3a466',
   skin: '#f0c3a2',
   accent: '#e8703f',
   paper: '#f6ecd4',
@@ -85,11 +85,3 @@ export const SHEETS = {
 };
 // What shines in the metal: a pale room with a window over it, one at its left and a warm one behind who looks. [colour, how bright].
 export const ROOM = { walls: ['#c9d2e4', 0.75], floor: ['#8b8f9c', 0.6], above: ['#ffffff', 6], left: ['#ffffff', 3.2], warm: ['#fff3df', 2.2] };
-// The words on a part of each.
-export const ON_TONES = { ink: '#ffffff', metal: '#141413', wood: '#ffffff', skin: '#141413', accent: '#141413', paper: '#141413', blue: '#ffffff', green: '#141413' };
-// A shade under a white one on wood and blue: a face turned up to the light is too bright for white there (3:1), and with this
-// it is 4.5:1 on any.
-export const SHADED = ['wood', 'blue'];
-export const SHADE = 'rgb(20 20 19 / 0.32)';
-export const EDGES = { light: '#2b3448', dark: '#dedcd1' };
-export const LIGHTS = { sky: '#ffffff', floor: '#b8b0a0' };

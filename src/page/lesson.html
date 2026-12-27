@@ -49,7 +49,7 @@
   --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
   /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
-  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(180px, calc(100vh - 400px), 430px);
   /* The tallest a picture in 3D may be, and what of a window its question, three answers and the foot take: a low one has room for them with it, but its names need a height (--ds-scene-least). In the review there are two more lines with it (--ds-scene-again). */
   --ds-scene: 340px; --ds-scene-rest: 496px; --ds-scene-again: 56px; --ds-scene-least: 204px;
 
@@ -86,6 +86,8 @@
   <!--TOKENS-->
   --lit: var(--kinetic); --lit-text: var(--kinetic-text);
   --clip: #1B1F29;
+  /* The sheet of paper a 3D model stands on, and the marker over the name to look at, with the ink on it, the same in both looks. */
+  --ds-paper: #FBFCFE; --ds-marker: #FFE27A; --ds-on-marker: #1D2433;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -106,6 +108,7 @@
   --ds-go: #4ADE80; --ds-on-go: #052E16;
   --ds-lift: 0 4px 24px rgb(0 0 0 / 45%);
   --ds-shade: 0 -8px 24px rgb(0 0 0 / 70%);
+  --ds-paper: #1D1E21;
   --graphite: #8C909A; --kinetic: #F0904F; --kinetic-text: #F4A673;
   --potential: #7FA6EE; --velocity: #5FC796; --force: #EE7FB0;
 }
@@ -1082,31 +1085,29 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .cell:has(> .body > .algo-practice[hidden]) > .band { display: none; }
 
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
-/* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts that have
- * no name in the picture (a step that lights some parts dims the rest there too). Under it, the time in the move with the
- * speed, and a pose back or on. The drawing keeps a picture's shape, wider than it is tall, and in the chat it is kept
- * short, so that it is seen with the button that plays it. Beside the steps it is square; over them, on a phone, low and wide. */
-.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-fill); }
+/* In its own card a figure: the drawing, on a sheet of squared paper, and the pose's caption. Under it, the time in the move with
+ * the speed, and a pose back or on. The drawing is wider than it is tall, and leaves its caption and its buttons in view. Beside the
+ * steps it is square; over them, on a phone, low and wide. */
+.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: 1px solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
 @media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
-@media not all and (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
+@media not all and (min-width: 600px) { .rig-stage { aspect-ratio: 7 / 6; } .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
 .rig-stage > .caption { position: absolute; bottom: var(--ds-s1); pointer-events: none; }
-/* The parts' names, on them, or on the ground beside them with a line and a dot where it starts (rigview.js). The line has
- * the ground's colour on both sides, so that it shows where it goes over other parts. A name on a part has the colour that
- * reads there. */
+/* The parts' names: each a tag beside its part, with a line to it that ends in a dot (rigview.js). The line has the paper's colour
+ * on both sides, so that it shows where it goes over other parts. The first name of a pose is the one to look at: the marker. */
 .rig-names { position: absolute; inset: 0; pointer-events: none; }
-.rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text-2); stroke-width: var(--ds-line); }
-.rig-lines path:first-child { stroke: var(--ds-fill); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
-.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text-2); stroke: var(--ds-fill); }
-.rig-name { position: absolute; top: 0; left: 0; white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
-.rig-name.shaded { border-radius: var(--ds-r-sm); background: var(--shade); outline: var(--ds-s1) solid var(--shade); }
-.rig-name.dim { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text); stroke-width: var(--ds-line); }
+.rig-lines path:first-child { stroke: var(--ds-paper); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
+.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text); stroke: var(--ds-paper); }
+.rig-name { position: absolute; top: 0; left: 0; padding: 1px var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
+.rig-name.first { color: var(--ds-on-marker); background: var(--ds-marker); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }
+/* What a step is about that the model does not have. */
 .rig-key { margin-top: var(--ds-s2); }
-.rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
-.rig-key .dim .sw { opacity: .45; }
+.rig-key:empty { display: none; }
+.rig-also { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-scrub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
 .rig-scrub > input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
 .rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }

@@ -1,0 +1,355 @@
+// A 3D model as it stands in its studio: each part on its hinge, the parts that lie between two others, the arrows of each pose, and
+// the small arrowheads that glide where something flows. It takes a pose from the engine (engines/rig.js) and says what the figure
+// (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
+// and what stands in for each part when the names look for room (rignames.js).
+import { poseAt, duration, filled, partOrder } from '../../engines/rig.js';
+import { buildPart, buildLink, pathOf } from './parts.js';
+import { lathe } from './solids.js';
+
+const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const rad = (d) => (d * Math.PI) / 180;
+const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
+const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
+
+const DIM = 0.2; // how much one sees of a part that a step is not about
+const ROUND = new Set(['sphere', 'atom']);
+// The ways one can go from the middle of a box to a corner, an edge or a side of it, and ways all round a ball: a thing reaches as
+// far as its furthest point each way.
+const CUBE = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((w) => w.some(Boolean)).map(vector);
+const SPHERE = Array.from({ length: 240 }, (_, k) => {
+  const y = 1 - (2 * k + 1) / 240;
+  const a = k * Math.PI * (3 - Math.sqrt(5));
+  const out = Math.sqrt(1 - y * y);
+  return new THREE.Vector3(out * Math.cos(a), y, out * Math.sin(a));
+});
+
+// What stands in for a part when the names look for room, as boxes, balls and cylinders, in the part's own space.
+const SIGHTS = {
+  sphere: ({ size }) => [{ shape: 'sphere', size }],
+  cylinder: ({ size }) => [{ shape: 'cylinder', size }],
+  cone: ({ size: [x, y, z] }) => [0.85, 0.5, 0.2].map((wide, k) => ({ shape: 'cylinder', size: [x * wide, y / 3, z * wide], at: [0, ((k - 1) * y) / 3, 0] })),
+  wheel: ({ size: [x, y, z] }) => [{ shape: 'cylinder', size: [x, z, y], turn: [90, 0, 0] }], // round and flat, and faces z
+  ring({ size: [x, y, z], hole = 0.6, arc = [0, 360] }) {
+    const count = Math.max(3, Math.round(((arc[1] - arc[0]) / 360) * 14));
+    const [far, thick] = [(1 + hole) / 4, (1 - hole) / 2];
+    return Array.from({ length: count }, (_, k) => {
+      const a = arc[0] + ((arc[1] - arc[0]) * (k + 0.5)) / count;
+      const wide = (2 * Math.PI * far * (arc[1] - arc[0])) / 360 / count;
+      return { shape: 'box', size: [thick * x, wide * y, z], at: [far * x * Math.cos(rad(a)), far * y * Math.sin(rad(a)), 0], turn: [0, 0, a] };
+    });
+  },
+  tube(p) {
+    const path = pathOf(p);
+    const count = 14;
+    return Array.from({ length: count }, (_, k) => {
+      const [a, b] = [path.getPointAt(k / count), path.getPointAt((k + 1) / count)];
+      const way = b.clone().sub(a);
+      return { shape: 'cylinder', size: [p.thick, way.length(), p.thick], at: a.add(b).multiplyScalar(0.5).toArray(), way: way.normalize() };
+    });
+  },
+};
+const LIKE = { atom: 'sphere', bolt: 'cylinder', battery: 'cylinder', spring: 'cylinder', bulb: 'cylinder', beaker: 'cylinder', gear: 'wheel', pulley: 'wheel', lens: 'wheel' };
+function sightsOf(p) {
+  if (p.shape === 'coil') return SIGHTS.ring({ ...p, hole: 0.7 });
+  if (p.shape === 'magnet' && p.arc) return SIGHTS.ring({ ...p, hole: 0.6 });
+  if (p.shape === 'arrow') return [{ shape: 'cylinder', size: [p.size[0] * 0.5, p.size[1], p.size[2] * 0.5] }];
+  return (SIGHTS[p.shape] ?? SIGHTS[LIKE[p.shape]] ?? (({ size }) => [{ shape: 'box', size }]))(p);
+}
+
+// b: the rig block. studio: rig/studio.js.
+export function modelOf(b, studio) {
+  const { kit } = studio;
+  const T = duration(b);
+  const frames = filled(b);
+  const spin = new THREE.Group();
+  studio.scene.add(spin);
+  const at = new Map(b.parts.map((p, i) => [p.id, i]));
+  const sights = []; // what stands in for the parts: { part, shape, size, node }
+  const see = (part, body, { shape, size, at: where, turn, way }) => {
+    const node = new THREE.Object3D();
+    if (where) node.position.fromArray(where);
+    if (way) node.quaternion.setFromUnitVectors(AXIS.y, way);
+    else if (turn) node.quaternion.copy(turned(turn));
+    body.add(node);
+    const sight = { part, shape, size, node };
+    sights.push(sight);
+    return sight;
+  };
+
+  // ---- The parts. Each has a hinge, which holds the part itself (body) at its offset, and the hinges of what hangs from it.
+  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, there: 1, middle: vector(), set: turned(p.tilt) }));
+  const partOf = (id) => parts[at.get(id)];
+  let root = null;
+  for (const p of partOrder(b)) {
+    const part = partOf(p.id);
+    const { hinge } = part;
+    part.up = p.parent ? partOf(p.parent) : null;
+    if (!p.parent) root = part;
+    (part.up?.hinge ?? spin).add(hinge);
+  }
+  for (const [i, part] of parts.entries()) {
+    const { p, hinge } = part;
+    if (p.between) {
+      part.up ??= root;
+      if (!hinge.parent) root.hinge.add(hinge);
+      part.link = buildLink(p, kit);
+      part.body = part.link.group;
+      part.sight = see(i, hinge, { shape: 'cylinder', size: [p.thick, 1, p.thick] });
+    } else {
+      part.body = buildPart(p, kit);
+      part.body.position.fromArray(p.offset ?? [0, 0, 0]);
+      hinge.position.fromArray(p.at ?? [0, 0, 0]);
+      if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5));
+      for (const sight of sightsOf(p)) see(i, part.body, sight);
+    }
+    part.base = hinge.position.clone();
+    hinge.add(part.body);
+  }
+
+  // How far a part reaches from its middle one way (in its own space): to the side of its box, or of its ball.
+  function side({ p }, way) {
+    if (p.between || p.shape === 'tube') return p.thick / 2;
+    const share = way.toArray().map((v, k) => Math.abs(v) / (p.size[k] / 2));
+    return 1 / (ROUND.has(p.shape) ? Math.hypot(...share) : Math.max(...share));
+  }
+  const world = (part, out) => part.body.localToWorld(out.copy(part.middle));
+
+  // Lays a part between its two ends. Where an end is a ball it starts on it, a little inside, or for an arrow and a spring just off it.
+  const [from, to, way] = [vector(), vector(), vector()];
+  function lay(part) {
+    const { p, hinge, link, sight } = part;
+    const ends = p.between.map(partOf);
+    world(ends[0], from);
+    world(ends[1], to);
+    way.copy(to).sub(from).normalize();
+    const loose = p.shape === 'arrow' || p.shape === 'spring';
+    ends.forEach(({ p: end }, k) => {
+      if (ROUND.has(end.shape)) (k ? to : from).addScaledVector(way, (k ? -1 : 1) * (Math.min(...end.size) / 2) * (loose ? 1.02 : 0.9));
+    });
+    hinge.worldToLocal(from);
+    hinge.worldToLocal(to);
+    link.set(from, to, true);
+    way.copy(to).sub(from);
+    sight.size[1] = Math.max(1e-6, way.length());
+    sight.node.position.copy(from).add(to).multiplyScalar(0.5);
+    sight.node.quaternion.setFromUnitVectors(AXIS.y, way.normalize());
+    part.from = from.clone();
+    part.to = to.clone();
+  }
+
+  // ---- A moment of the move
+  let lit = new Set();
+  let now = null;
+  function pose(t) {
+    now = poseAt(b, t);
+    for (const { p, hinge, base, set, link } of parts) {
+      if (link) continue;
+      hinge.position.copy(base);
+      const slid = now.slide?.[p.id];
+      if (slid) hinge.position.add(vector(slid));
+      if (p.parent) {
+        if (p.axis) hinge.quaternion.setFromAxisAngle(AXIS[p.axis], rad(now.joints[p.id] ?? 0)).multiply(set);
+        else hinge.quaternion.copy(set);
+      } else {
+        hinge.position.add(vector(now.move));
+        hinge.quaternion.copy(turned(now.turn)).multiply(set);
+      }
+    }
+    spin.updateMatrixWorld(true);
+    for (const part of parts) if (part.link) lay(part);
+    for (const { index, entry } of arrows) if (index === now.index) aim(entry);
+    for (const part of parts) {
+      part.there = 1 - gone(part);
+      if (part.link) part.there = Math.min(part.there, ...part.p.between.map((id) => 1 - gone(partOf(id))));
+    }
+    shade();
+    spin.updateMatrixWorld(true);
+    return now;
+  }
+  const gone = (part) => Math.max(now.hidden?.[part.p.id] ?? 0, part.up ? gone(part.up) : 0);
+  // How much one sees of each: less of what is going, and of what the step in play is not about.
+  function shade() {
+    for (const part of parts) studio.fade(part.body, part.there * (lit.size && !lit.has(part.p.id) ? DIM : 1));
+    for (const { index, link } of arrows) link.group.visible = index === now.index;
+    for (const { part, ways, cones } of flows) for (const cone of cones) cone.visible = ways.has(now.index) && part.there > 0.5;
+  }
+
+  // ---- How far the move reaches: for each way, its furthest point in all of the move
+  const extremes = parts.map((part) => (part.link ? [] : cornersOf(part.body)));
+  function reachOf(more) {
+    const best = SPHERE.map(() => ({ far: -Infinity, at: vector() }));
+    const point = vector();
+    const box = new THREE.Box3();
+    let low = null;
+    const steps = Math.max(2, Math.min(8, Math.round(48 / frames.length)));
+    for (let k = 0; k < frames.length; k++) {
+      for (let i = 0; i < (k < frames.length - 1 ? steps : 1); i++) {
+        pose(i ? frames[k].t + ((frames[k + 1].t - frames[k].t) * i) / steps : frames[k].t);
+        const add = (p) => {
+          box.expandByPoint(p);
+          best.forEach((one, n) => {
+            const far = p.dot(SPHERE[n]);
+            if (far > one.far) [one.far, one.at] = [far, p.clone()];
+          });
+        };
+        for (const [n, part] of parts.entries()) {
+          if (part.there < 0.02) continue;
+          for (const corner of extremes[n]) {
+            point.copy(corner).applyMatrix4(part.body.matrixWorld);
+            if (!low || point.y < low.y) low = { y: point.y, part };
+            add(point);
+          }
+        }
+        if (more) for (const p of more()) add(p);
+      }
+    }
+    return { points: [...new Set(best.map(({ at: p }) => p))], box, low };
+  }
+  // The furthest points of a part's own shape, in its space.
+  function cornersOf(body) {
+    body.updateMatrixWorld(true);
+    const inverse = body.matrixWorld.clone().invert();
+    const best = CUBE.map(() => ({ far: -Infinity, at: vector() }));
+    const point = vector();
+    body.traverse((o) => {
+      if (!o.isMesh || o.userData.line || o.userData.print) return;
+      const { position } = o.geometry.attributes;
+      const own = inverse.clone().multiply(o.matrixWorld);
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(own);
+        best.forEach((one, k) => {
+          const far = point.dot(CUBE[k]);
+          if (far > one.far + 1e-9) {
+            one.far = far;
+            one.at.copy(point);
+          }
+        });
+      }
+    });
+    return [...new Set(best.map(({ at: p }) => p))];
+  }
+
+  // ---- Arrows: from the side of a part out, the way the lesson says, in the root's own space
+  let arrows = [];
+  let flows = [];
+  const bare = reachOf();
+  const reach = Math.max(1e-6, bare.box.getSize(vector()).length() / 2); // half of the way across all of it
+  function aim(entry) {
+    const { part, link, long, push, thick, sight } = entry;
+    way.copy(push).applyQuaternion(root.hinge.getWorldQuaternion(new THREE.Quaternion()));
+    const own = way.clone().applyQuaternion(part.body.getWorldQuaternion(new THREE.Quaternion()).invert());
+    if (part.link) from.copy(part.from).add(part.to).multiplyScalar(0.5).applyMatrix4(part.hinge.matrixWorld);
+    else world(part, from);
+    from.addScaledVector(way, side(part, own) + 0.012 * reach);
+    to.copy(from).addScaledVector(way, long);
+    entry.ends = [from.clone(), to.clone()];
+    root.hinge.worldToLocal(from);
+    root.hinge.worldToLocal(to);
+    link.set(from, to, true);
+    sight.node.position.copy(from).add(to).multiplyScalar(0.5);
+    sight.node.quaternion.setFromUnitVectors(AXIS.y, push);
+    entry.thick = thick;
+  }
+  arrows = frames.flatMap((f, index) => f.arrows.map((a, k) => {
+    const push = vector(a.way);
+    const long = push.length();
+    const thick = Math.min(0.055 * reach, 0.24 * long);
+    const link = buildLink({ shape: 'arrow', kind: a.kind ?? 'push', thick }, kit);
+    root.hinge.add(link.group);
+    const number = parts.length + k;
+    const sight = see(number, root.hinge, { shape: 'cylinder', size: [2 * thick, long, 2 * thick] });
+    const entry = { part: partOf(a.on), link, long, push: push.normalize(), thick, sight };
+    return { index, number, says: a.says ?? '', link, entry };
+  }));
+  for (const { index, entry } of arrows) entry.sight.index = index;
+
+  // ---- What flows: small arrowheads on the path of a part, as far from one another as they are along all of it
+  const cone = { wide: 0.042 * reach, long: 0.092 * reach };
+  const GAP = 0.34 * reach;
+  let head = null;
+  flows = parts.flatMap((part) => {
+    const { p } = part;
+    const ways = new Map(frames.flatMap((f, k) => (f.flow[p.id] ? [[k, f.flow[p.id]]] : [])));
+    if (!ways.size) return [];
+    head ??= lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
+    const path = p.between ? null : pathOf(p) ?? new THREE.LineCurve3(vector([0, -p.size[1] / 2, 0]), vector([0, p.size[1] / 2, 0]));
+    const long = path ? path.getLength() : 1.2 * reach;
+    const count = Math.max(1, Math.min(6, Math.round(long / GAP)));
+    const cones = Array.from({ length: count }, () => {
+      const mesh = kit.solid(head, kit.paint('current'), { line: 'fine' });
+      mesh.castShadow = false;
+      mesh.userData.flow = true;
+      part[p.between ? 'hinge' : 'body'].add(mesh);
+      return mesh;
+    });
+    const thick = p.thick ?? (p.shape === 'cylinder' ? p.size[0] : p.shape === 'coil' ? 0.08 * p.size[0] : Math.min(p.size[2], (p.size[0] * (1 - (p.hole ?? 0.6))) / 2));
+    // On a thin wire the arrowhead is round the wire. On a thick part it lies on the side one sees.
+    const off = thick < 1.5 * cone.wide ? 0 : thick / 2 + 0.3 * cone.wide;
+    return [{ part, ways, cones, path, off, long }];
+  });
+  // Puts them where they are after so much time, for one who looks from there. time: in seconds.
+  const eye = vector();
+  function glide(time, camera) {
+    for (const { part, ways, cones, path, off, long } of flows) {
+      const turn = ways.get(now.index);
+      if (!turn) continue;
+      const n = cones.length;
+      const gone = (time * 0.17 * reach * n) / long;
+      const space = cones[0].parent;
+      const line = path ?? new THREE.LineCurve3(part.from, part.to);
+      cones.forEach((mesh, k) => {
+        const u = ((k + (((0.5 + turn * gone) % 1) + 1)) % n) / n;
+        mesh.position.copy(line.getPointAt(u));
+        mesh.quaternion.setFromUnitVectors(AXIS.y, line.getTangentAt(u).multiplyScalar(turn));
+        // It grows as it comes in at the one end and shrinks as it goes out at the other, where the path has ends.
+        mesh.scale.setScalar(Math.max(0.01, line.closed ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
+        if (off) mesh.position.addScaledVector(space.worldToLocal(eye.copy(camera.position)).sub(mesh.position).normalize(), off);
+      });
+    }
+    if (flows.length) spin.updateMatrixWorld(true);
+  }
+
+  // The whole of it, with its arrows: what the camera has to have in the picture.
+  const all = arrows.length
+    ? reachOf(() => arrows.filter(({ index }) => index === now.index).flatMap(({ entry }) => entry.ends.flatMap((p) => CUBE.filter((w) => w.lengthSq() === 1).map((w) => p.clone().addScaledVector(w, entry.thick)))))
+    : bare;
+  // The paper is right under what stands on it. What has a round foot, or moves up and down, hangs in the air over it.
+  const { low, box } = bare;
+  const still = frames.every((f) => f.move[1] === 0 && f.turn[0] === 0 && f.turn[2] === 0) && low && !low.part.p.parent && !ROUND.has(low.part.p.shape);
+  const floor = box.min.y - (still ? 0.002 : 0.09) * reach;
+  studio.stand({ middle: box.getCenter(vector()), reach: 1.05 * reach, floor });
+
+  // Which part is under a ray, or -1.
+  function hit(ray) {
+    let [first, who] = [Infinity, -1];
+    for (const [i, part] of parts.entries()) {
+      if (part.there < 0.5) continue;
+      const meshes = [];
+      part.body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && meshes.push(o));
+      const [found] = ray.intersectObjects(meshes, false);
+      if (found && found.distance < first) [first, who] = [found.distance, i];
+    }
+    return who;
+  }
+
+  return {
+    pose,
+    glide,
+    hit,
+    points: all.points,
+    flowing: () => flows.some(({ ways }) => ways.has(now.index)),
+    // The arrows of the pose that say something: { part: its number among the sights, says }.
+    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says }) => ({ part: number, says })),
+    // What stands in for each part that is there now, for the names. clear: a pale one.
+    sights: () => sights
+      .filter(({ part, index }) => (part < parts.length ? parts[part].there > 0.5 : index === now.index))
+      .map(({ part, shape, size, node }) => ({ part, shape, size, inverse: node.matrixWorld.clone().invert().elements, clear: part < parts.length && lit.size > 0 && !lit.has(parts[part].p.id) })),
+    there: (i) => parts[i].there > 0.5,
+    lettered: (i) => i < parts.length && Boolean(parts[i].p.print || parts[i].p.shape === 'atom'),
+    highlight(ids) {
+      lit = new Set(ids);
+      shade();
+    },
+    T,
+  };
+}
