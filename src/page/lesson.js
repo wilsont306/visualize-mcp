@@ -27,7 +27,8 @@ import { holds } from './holds.js';
 import { counter } from './presses.js';
 import { typedRow } from './typed.js';
 import { buildAhead } from './scene.js';
-import { MODELS, modelOf, solidPicture } from './solid/picture.js';
+import { modelOf, solidPicture } from './solid/picture.js';
+import { MODELS } from './solid/unpack.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
@@ -2088,7 +2089,7 @@ export function start() {
   let nearLast = null; // the step with the picture in which the student went near a part last
 
   function sceneView(c, q, name, order, again) {
-    const { guess, caption, simplified, parts, stages = [] } = q.picture;
+    const { guess, caption, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
     const picture = solidPicture(q.picture, { load: loadModel, letters: lettersOf, style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
     const letters = lettersOf(picture.model);
@@ -2224,6 +2225,7 @@ export function start() {
         answered = true;
         seat();
         for (const hidden of c.body.querySelectorAll('.part > .sr-only')) hidden.replaceWith(hidden.textContent);
+        const simplified = picture.simplified ?? q.picture.simplified;
         if (simplified) {
           about.append(' ', rich(simplified));
           say(simplified);

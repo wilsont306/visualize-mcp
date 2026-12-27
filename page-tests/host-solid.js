@@ -1,0 +1,165 @@
+// A ready-made picture that has a 3D model of its own (src/page/solid/), as a student meets it: the textbook page and the question
+// as before, then the model, its steps, a part from near, the way back to the page, and what is there where the model can't be had.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { useHost, openHost, until, now, primary, press, said, claude, paintChat, show, SHOTS } from './harness.js';
+
+useHost(['quicksort']);
+
+const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8'));
+const ASKS = { updateModelContext: { text: {} }, message: { text: {} }, serverResources: {} };
+
+async function heartIn({ theme = 'light', width = 1200, height = 860, asks = ASKS, picture = HEART, before = () => {}, errors = 0 }, use) {
+  const touch = width < 600;
+  const host = await openHost(asks, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude(theme), ...(touch ? { platform: 'mobile', deviceCapabilities: { touch: true, hover: false } } : {}) }, { width, touch });
+  const { tab, frame, seen } = host;
+  tab.setDefaultTimeout(10000);
+  try {
+    await tab.setViewportSize({ width, height });
+    host.setContext({ displayMode: 'fullscreen' });
+    await paintChat(tab, theme);
+    await before(host);
+    await show(host, { lesson: { blocks: [{ id: 'heart', type: 'scene', title: 'One heartbeat', picture, sources: [1] }] } });
+    await press(frame);
+    await use(host);
+    assert.equal(seen.errors.length, errors, seen.errors.join('\n'));
+  } finally {
+    await tab.close();
+  }
+}
+const free = (frame) => until(() => primary(frame).getAttribute('aria-busy'), (busy) => busy === null, 'the main button to be free');
+async function answer(frame, k = 1) {
+  await now(frame).locator('.opt').nth(k).click();
+  await press(frame);
+  await free(frame);
+}
+// What shows of the picture: its side, the names on the model with their state, those in yellow, the signs, and the slip.
+const look = (frame) => frame.evaluate(() => {
+  const shown = (e) => Boolean(e?.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+  const box = document.querySelector('.step[data-state="now"] .solid');
+  const names = [...box.querySelectorAll('.solid-name')].filter(shown);
+  const rect = (e) => e.getBoundingClientRect();
+  const all = [...box.querySelectorAll('.solid-name, .solid-sign, .scene-back, .solid > .scene-slip, .solid > .scene-sides')].filter(shown).map((e) => ({ is: e.textContent, r: rect(e) }));
+  const touch = all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1).map((b) => `${a.is} / ${b.is}`));
+  const whole = rect(box);
+  return {
+    on: box.classList.contains('on'), side: box.dataset.side ?? 'page', solid: shown(box.querySelector('.solid-canvas')), high: box.offsetHeight,
+    names: names.map((n) => n.textContent).sort(), lit: names.filter((n) => n.matches('.now')).map((n) => n.dataset.id).sort(),
+    signs: [...box.querySelectorAll('.solid-sign')].filter(shown).map((s) => s.textContent).sort(),
+    slip: shown(box.querySelector(':scope > .scene-slip')) ? box.querySelector(':scope > .scene-slip').textContent : '',
+    old: shown(box.querySelector('.scene > .scene-sides')), touch,
+    out: all.filter(({ r }) => r.left < whole.left || r.right > whole.right || r.top < whole.top || r.bottom > whole.bottom).map(({ is }) => is),
+  };
+});
+const settled = async (frame) => { await frame.page().waitForTimeout(350); return look(frame); };
+
+for (const [width, theme] of [[1200, 'light'], [390, 'dark']]) test(`the heart at ${width}px, ${theme}: the page, the model, and every step with what it is about`, async () => {
+  await heartIn({ width, theme }, async ({ frame, tab, seen }) => {
+    const small = width < 600;
+    assert.equal((await look(frame)).on, false);
+    assert.deepEqual(seen.read, ['ui://learn/model/heart']);
+    await answer(frame);
+    let is = await settled(frame);
+    assert.ok(is.on && is.solid && is.side === 'solid' && !is.old);
+    assert.equal(is.names.length, 8);
+    assert.deepEqual([is.touch, is.out], [[], []]);
+    if (!small) assert.ok(is.high >= 400, `${is.high}px high`);
+    const about = [['aor1', 'mit2', 'pul1', 'tri1'], ['rv'], ['lv'], ['aor1', 'mit2', 'pul1', 'tri1'], ['la', 'ra']];
+    const signs = [[], ['Body', 'Body', 'Lungs', 'Lungs'], ['Body', 'Lungs', 'Lungs'], [], []];
+    for (const [k, ids] of about.entries()) {
+      await press(frame);
+      await free(frame);
+      is = await settled(frame);
+      assert.deepEqual([is.lit, is.signs, is.touch, is.out], [ids, signs[k], [], []], `step ${k + 1}`);
+      if (SHOTS) await tab.screenshot({ path: `${SHOTS}/heart-${width}-${k + 1}.png` });
+    }
+    await now(frame).getByRole('button', { name: 'Back', exact: true }).click();
+    is = await settled(frame);
+    assert.deepEqual(is.lit, about[3]);
+  });
+});
+
+test('a press on a part goes near it and says what it is; another goes on to that, and Escape, the button or a press beside it goes back', async () => {
+  await heartIn({}, async ({ frame, tab }) => {
+    await answer(frame);
+    await now(frame).locator('.solid-name[data-id="mit2"]').click();
+    let is = await settled(frame);
+    assert.match(is.slip, /^Mitral valve A one-way door/);
+    assert.match(await said(frame), /Mitral valve/);
+    assert.deepEqual([is.touch, is.out], [[], []]);
+    assert.ok(is.names.includes('Heart strings'), 'a small name shows only from near');
+    await now(frame).locator('.solid-name', { hasText: 'Heart strings' }).click();
+    is = await settled(frame);
+    assert.match(is.slip, /^Heart strings/);
+    await tab.keyboard.press('Escape');
+    is = await settled(frame);
+    assert.deepEqual([is.slip, is.names.length], ['', 8]);
+    // On the model itself: the arch of the aorta, which has no name of its own from afar.
+    const canvas = now(frame).locator('.solid-canvas');
+    const { width, height } = await canvas.boundingBox();
+    await canvas.click({ position: { x: 0.535 * width, y: 0.16 * height } });
+    assert.match((await settled(frame)).slip, /^Aorta/);
+    await now(frame).locator('.solid > .scene-back').click();
+    assert.equal((await settled(frame)).slip, '');
+    await canvas.click({ position: { x: 20, y: 20 } });
+    assert.equal((await settled(frame)).slip, '');
+  });
+});
+
+test('it goes back to the textbook page and to 3D again, at the step one is on; a part pressed on the page is shown in 3D', async () => {
+  await heartIn({}, async ({ frame }) => {
+    await answer(frame);
+    await press(frame);
+    await free(frame);
+    const side = (name) => now(frame).locator('.solid > .scene-sides .seg', { hasText: name });
+    await side('Textbook').click();
+    let is = await settled(frame);
+    assert.deepEqual([is.side, is.solid], ['page', false]);
+    await press(frame);
+    await free(frame);
+    await side('3D').click();
+    is = await settled(frame);
+    assert.deepEqual([is.solid, is.lit], [true, ['rv']]);
+    await side('Textbook').click();
+    await until(() => frame.locator('.scene-name:visible').count(), (n) => n === 8, 'the names on the page');
+    await now(frame).locator('.scene-name', { hasText: /Left\s+atrium/ }).click();
+    await until(() => look(frame), ({ slip }) => slip.startsWith('Left atrium'), 'the left atrium from near');
+  });
+});
+
+test('the keyboard alone: a name goes near its part, the way back keeps its place, and the arrows turn it', async () => {
+  await heartIn({}, async ({ frame, tab }) => {
+    await answer(frame);
+    const name = now(frame).locator('.solid-name[data-id="ra"]');
+    await name.focus();
+    await tab.keyboard.press('Enter');
+    assert.match((await settled(frame)).slip, /^Right atrium/);
+    assert.equal(await frame.evaluate(() => document.activeElement.textContent), 'Whole picture');
+    await tab.keyboard.press('Enter');
+    await settled(frame);
+    assert.equal(await frame.evaluate(() => document.activeElement.dataset.id), 'ra');
+    const canvas = now(frame).locator('.solid-canvas');
+    assert.match(await canvas.getAttribute('aria-label'), /^A heart, cut open/);
+    const where = () => name.evaluate((n) => n.style.transform);
+    const from = await where();
+    await canvas.focus();
+    await tab.keyboard.press('ArrowRight');
+    await until(where, (to) => to !== from, 'it to turn');
+  });
+});
+
+for (const [why, change] of [
+  ['the chat does not let a page ask the server', { asks: { updateModelContext: { text: {} }, message: { text: {} } } }],
+  ['the lesson is from before a step was added', { picture: { ...HEART, stages: HEART.stages.slice(0, 4) } }],
+  ['the device has no WebGL', { before: ({ frame }) => frame.evaluate(() => (HTMLCanvasElement.prototype.getContext = ((own) => function (kind, ...more) { return kind === 'webgl2' ? null : own.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext))) }],
+]) test(`where ${why}, the plain drawing is there, with its own switch and steps`, async () => {
+  await heartIn(change, async ({ frame }) => {
+    await answer(frame);
+    const is = await settled(frame);
+    assert.deepEqual([is.on, is.solid, is.old], [false, false, true]);
+    await press(frame);
+    await free(frame);
+    await until(() => frame.locator('.scene-name[data-lit="true"]:visible').count(), (n) => n === 4, 'the four valves in yellow');
+  });
+});

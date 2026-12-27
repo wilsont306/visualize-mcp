@@ -57,13 +57,14 @@ export function bodyOf(model) {
   const gone = []; // what is given back at the end
 
   // One paint for all that look alike and are lit together.
-  function paintOf({ id, paint, tints }) {
-    const key = JSON.stringify([id, paint, tints.length]);
+  function paintOf({ id, paint, tints, over = false }) {
+    const key = JSON.stringify([id, paint, tints.length, over]);
     if (paints.has(key)) return paints.get(key).material;
     const { color = '#ffffff', rough, coat = 0, metal = 0, shine, glow = 0, both } = paint;
     const material = new THREE.MeshPhysicalMaterial({
       color, roughness: rough, metalness: metal, clearcoat: coat, clearcoatRoughness: 0.4, envMapIntensity: shine,
       vertexColors: tints.length > 0, emissive: glow ? color : '#000000', emissiveIntensity: glow, side: both ? THREE.DoubleSide : THREE.FrontSide,
+      depthTest: !over, transparent: over, // over: it shows through what stands before it, as dashes do in a book
     });
     // Two colours at a point: the second one from where the mouth of a pipe begins, with a sharp edge at any size.
     if (tints.length > 1) {
@@ -103,6 +104,7 @@ export function bodyOf(model) {
     mesh.castShadow = !piece.pale;
     mesh.receiveShadow = true;
     mesh.userData.id = piece.id;
+    if (piece.over) mesh.renderOrder = 2;
     if (piece.line) {
       g.setAttribute('ink', list(piece.ones.ink ?? new Float32Array(piece.points).fill(1), 1));
       const edge = new THREE.Mesh(g, inkOf(ROUND, piece.line));

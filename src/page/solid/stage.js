@@ -83,7 +83,8 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   function aim() {
     const off = smooth(clamp(turned() / 0.8)); // turned, it can reach nearer to the eye: a little farther off then
     let at = look.clone().add(new THREE.Vector3(0, -0.35 * off, 0));
-    let dist = away() * (1 + 0.1 * off);
+    const signs = model.signs?.some(({ from, to }) => t >= from && t <= to); // on a small picture they need room too
+    let dist = away() * (1 + 0.1 * off) * (small && signs ? 1.22 : 1);
     let [a, b] = [yaw, pitch];
     if (front) {
       const k = front.share;
@@ -245,7 +246,8 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     for (const { id, at, from, to } of model.signs ?? []) {
       const { node: tag } = tagOf(`${id} ${at}`, id, true);
       const [x, y] = inPicture(new THREE.Vector3(...at));
-      list.push({ id, tag, sign: true, x, y, lx: x, ly: y, hw: tag.offsetWidth / 2, hh: tag.offsetHeight / 2, off: Boolean(near) || t < from || t > to });
+      const hw = tag.offsetWidth / 2;
+      list.push({ id, tag, sign: true, x, y, lx: x + (x < w / 2 ? -hw : hw), ly: y, hw, hh: tag.offsetHeight / 2, off: Boolean(near) || t < from || t > to });
     }
     const on = list.filter((a) => !a.off);
     apart(on);
@@ -269,11 +271,21 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const keep = (a) => {
       a.lx = clamp(a.lx, a.hw + GAP, w - a.hw - GAP);
       a.ly = clamp(a.ly, a.hh + GAP, h - a.hh - GAP);
-      for (const [x0, y0, x1, y1] of taken) {
-        const [right, down] = [Math.min(a.lx + a.hw, x1) - Math.max(a.lx - a.hw, x0), Math.min(a.ly + a.hh, y1) - Math.max(a.ly - a.hh, y0)];
-        if (right > -GAP && down > -GAP) a.ly = y0 < h / 2 ? y1 + GAP + a.hh : y0 - GAP - a.hh;
-      }
+      const boxes = a.sign ? taken : [...taken, ...fixed];
+      const free = (x, y) => boxes.every(([x0, y0, x1, y1]) => x + a.hw <= x0 - GAP + 1 || x - a.hw >= x1 + GAP - 1 || y + a.hh <= y0 - GAP + 1 || y - a.hh >= y1 + GAP - 1);
+      if (free(a.lx, a.ly)) return;
+      // Over what is in its way, under it or beside it: the nearest place that is free.
+      const [best] = boxes
+        .flatMap(([x0, y0, x1, y1]) => [[a.lx, y0 - GAP - a.hh], [a.lx, y1 + GAP + a.hh], [x0 - GAP - a.hw, a.ly], [x1 + GAP + a.hw, a.ly], [x1 + GAP + a.hw, y0 - GAP - a.hh], [x1 + GAP + a.hw, y1 + GAP + a.hh]])
+        .filter(([x, y]) => x >= a.hw + GAP && x <= w - a.hw - GAP && y >= a.hh + GAP && y <= h - a.hh - GAP && free(x, y))
+        .sort((p, q) => Math.hypot(p[0] - a.lx, p[1] - a.ly) - Math.hypot(q[0] - a.lx, q[1] - a.ly));
+      if (best) [a.lx, a.ly] = best;
     };
+    // The signs stand where their arrows end, and the names keep off them.
+    let fixed = [];
+    on.filter((a) => a.sign).forEach(keep);
+    fixed = on.filter((a) => a.sign).map((a) => [a.lx - a.hw, a.ly - a.hh, a.lx + a.hw, a.ly + a.hh]);
+    on = on.filter((a) => !a.sign);
     on.forEach(keep);
     for (let round = 0; round < 24; round++) {
       let touch = false;
@@ -283,8 +295,8 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
           const over = a.hh + b.hh + GAP - (b.ly - a.ly);
           if (over <= 0.5) continue;
           touch = true;
-          a.ly -= a.sign ? 0 : b.sign ? over : over / 2;
-          b.ly += b.sign ? 0 : a.sign ? over : over / 2;
+          a.ly -= over / 2;
+          b.ly += over / 2;
         }
       }
       if (!touch) return;
@@ -438,8 +450,14 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       body.look(dark);
       ask();
     },
-    /** Draws it once, unseen, for the first picture is the one that takes long. */
-    warm: () => draw(),
+    /** Draws it once, unseen, for the first picture is the one that takes long: its paints are got ready beside the page's own work. */
+    async warm() {
+      cancelAnimationFrame(asked);
+      asked = 0;
+      aim();
+      await renderer.compileAsync(place3d.scene, camera);
+      if (!gone) draw();
+    },
     /** Grows out of the page. page: { s, x, y }, the pixels to a unit there and where the middle of the thing's own measure lies in the picture. */
     async rise(page, ms) {
       const dist = h / (2 * HIGH * page.s);

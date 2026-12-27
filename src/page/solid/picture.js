@@ -4,10 +4,7 @@
 // so what this gives has the same handles as scenePicture.
 import { backTo, calm, dress, el, painted, scenePicture, sidesOf } from '../scene.js';
 import { stageOf } from './stage.js';
-import { unpack } from './unpack.js';
-
-/** The pictures that have a model. test/models.test.js holds that these are the files there are. */
-export const MODELS = ['heart'];
+import { MODELS, unpack } from './unpack.js';
 
 const WAIT = 1500; // so many milliseconds after the answer a model that is still on its way is waited for
 const RISE = 1300; // from the page to 3D, with the answer
@@ -91,7 +88,11 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     const { W, H } = page.page;
     return Math.round(Math.min(tallest(), Math.max(H, small ? 0.98 * W : 0.66 * W)));
   }
-  const corner = (it) => [it.offsetLeft, it.offsetTop, it.offsetLeft + it.offsetWidth, it.offsetTop + it.offsetHeight];
+  /** Where something stands in the picture at its full height: what hangs at the foot goes down with it. */
+  const corner = (it, H, low) => {
+    const top = it.offsetTop + (low ? H - box.clientHeight : 0);
+    return [it.offsetLeft, top, it.offsetLeft + it.offsetWidth, top + it.offsetHeight];
+  };
   let sized = '';
   function measure() {
     if (!stage || !page.page?.W) return;
@@ -99,8 +100,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     const H = high();
     const was = [sides.hidden, back.hidden];
     sides.hidden = false;
-    const near = Boolean(stage.near);
-    const taken = near ? [corner(back), corner(slip)] : [corner(sides)];
+    const taken = box.dataset.near ? [corner(back, H), corner(slip, H, true)] : [corner(sides, H, true)];
     [sides.hidden, back.hidden] = was;
     if (open) box.style.height = `${H}px`;
     solid.style.height = `${H}px`;
@@ -126,14 +126,13 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     dress([box], style().dark);
     stage.look(style().dark);
     measure();
-    stage.show(goal, about(goal), { ms: 0 });
-    if (solid.hidden) {
-      // The first picture takes long: it is drawn once before anybody waits for it.
-      await painted();
-      stage?.warm();
-    }
     awake.unshift(handle);
     for (const other of awake.splice(AWAKE)) other.sleep();
+    if (solid.hidden && !open) {
+      // The first picture takes long: it is drawn once before anybody waits for it.
+      await painted();
+      await stage?.warm();
+    } else stage.show(goal, about(goal), { ms: 0 });
   }
   function sleep() {
     stage?.free();
@@ -183,17 +182,24 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     sides.hidden = Boolean(part);
     measure();
     if (byName && part) back.focus({ preventScroll: true });
-    if (byName && !part) [...solid.querySelectorAll('button'), ...list.querySelectorAll('button')].find((it) => it.dataset.id === left)?.focus({ preventScroll: true });
+    if (byName && !part) settle = () => [...solid.querySelectorAll('button'), ...list.querySelectorAll('button')].find((it) => it.dataset.id === left)?.focus({ preventScroll: true });
     for (const it of page.list.children) it.setAttribute('aria-current', it.dataset.id === part?.id);
     onNear(part);
   }
-  back.addEventListener('click', () => stage?.leave());
+  let settle = null; // gives the keyboard back its place, once the names are there again
+  async function leave(ms) {
+    await stage?.leave(ms);
+    if (stage?.near) return;
+    settle?.();
+    settle = null;
+  }
+  back.addEventListener('click', () => leave());
   // The names under a small picture are the page's: here they go near a part of the model.
   list.addEventListener('click', (e) => {
     const id = e.target.closest('button')?.dataset.id;
     if (!ours || !id) return;
     e.stopPropagation();
-    if (stage?.near?.id === id) stage.leave();
+    if (stage?.near?.id === id) leave();
     else turnTo('solid').then(() => stage?.visit(id));
   }, true);
 
@@ -212,6 +218,10 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     node: box,
     list,
     model: page.model,
+    /** What is simplified in what it shows: the model leaves out other things than the drawing. */
+    get simplified() {
+      return (ours !== false && model?.simplified) || given.simplified;
+    },
     size: page.size,
     fit() {
       page.fit();
@@ -275,7 +285,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
         stage?.show(to, about(to), { ms: 0 });
       }).catch(giveUp);
     },
-    leave: (ms) => (ours ? stage?.leave(ms) : page.leave(ms)),
+    leave: (ms) => (ours ? leave(ms) : page.leave(ms)),
     get near() {
       return ours ? Boolean(stage?.near) : page.near;
     },
