@@ -18,14 +18,15 @@ const WALK = 'Can you walk me through it?';
 // comparison again: a new one.
 const FIVE = ['Explain it like I’m 5', 'with a new comparison, not one from the lesson.'];
 
-// A step with nothing to answer, by kind of block; and the opening card.
+// A step with nothing to answer, by kind of block; and the opening card. Each fits whatever a block of its kind is about: a
+// comparison may be of two tools or of the two halves of one process, and steps may be to do or to follow.
 export const STEP_ASKS = {
   note: [FIVE, 'Can you give me an example?', 'Why does this matter?'],
   diagram: ['What should I notice here?', FIVE, 'Why does this matter?'],
-  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
-  cycle: [FIVE, 'Why does it happen in this order?', 'Can you give me an example?'],
-  compare: ['Can you explain the difference?', FIVE, 'When would I use each one?', 'Can you give me an example of each?'],
-  rig: ['What should I watch for here?', FIVE, 'Can you describe the move in words?', 'What is the most common mistake here?'],
+  steps: [FIVE, 'What is the most common mistake here?', 'Why is it in this order?'],
+  cycle: [FIVE, 'Why does it happen in this order?', 'What happens if one stage is missing?'],
+  compare: ['Can you explain the difference?', FIVE, 'What do they have in common?', 'How can I remember which is which?'],
+  rig: ['What should I watch for here?', FIVE, 'Can you describe it in words?', 'Why does it move like this?'],
   footage: ['What should I look for here?', 'What is the most common mistake here?', 'How can I practise this safely?'],
   algorithm: ['What should I watch for here?', FIVE, 'Where is this used?'],
   intro: ['Can you explain this goal?', 'What should I know before I start?', 'Why is this worth learning?'],
@@ -35,8 +36,10 @@ export const MOVE_ASKS = ['Why does it make this move?', FIVE, 'What should I wa
 export const UNSHOWN_ASKS = ['Can you walk me through this step?'];
 // The opening card of a set of practice problems (a lesson that is only practice, as the practice tool sends).
 export const PRACTICE_ASKS = ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?'];
-// How-to steps at Try it: before a count, and once the count fell short of its target or met it.
+// How-to steps that end with Try it: on the way there, and at it, before a count and once the count fell short of its
+// target or met it.
 export const TRIES_ASKS = {
+  steps: [FIVE, 'What is the most common mistake here?', 'How do I know I did it right?'],
   open: ['How do I know I did it right?', 'What is the most common mistake here?'],
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
@@ -79,7 +82,7 @@ export const WHY_ASKS = {
 // list asks for a similar example instead. noun names the check in the hints ("the practice problem"), for one that
 // sits far from Ask, so they read as being about it.
 export function checkAsks(what, r, shown, noun = null) {
-  const said = r?.said == null ? null : `I ${r.sure === 'guess' ? 'guessed' : 'answered'} ${quoted(clip(r.said, 200))}`;
+  const said = r?.said == null ? null : `I answered ${quoted(clip(r.said, 200))}${r.sure === 'guess' ? ' without being sure' : ''}`;
   const hint = noun ? `Can you give me a hint for ${noun}?` : HINT;
   const needed = noun ? `Which idea do I need for ${noun}?` : NEEDED;
   if (!said) {
@@ -89,7 +92,7 @@ export function checkAsks(what, r, shown, noun = null) {
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts ? ` ${r.counts}` : ''}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
@@ -127,14 +130,14 @@ export const testAsk = ({ missed = '', results = '', alone = false } = {}) => [
   true,
 ];
 // A short lesson on one topic of a test. got: how that topic went, or '' where all of it was left open. each: its questions to
-// go over, { n, q, state, said, truth }. next: the topic to offer after it, if any.
+// go over, { n, q, state, said, truth, counts }. next: the topic to offer after it, if any.
 export function teachAsk({ topic, subject, got, each, next = null, alone = false }) {
   const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'decide' ? `I said ${quoted(clip(own, 120))}, which may mean the same.` : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
   const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
   return [
     `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
     `I took a test on ${quoted(subject)} and ${got ? `got ${got} there` : 'left its questions on this open'}.`,
-    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}`}`),
+    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}${x.counts ? ` ${x.counts}` : ''}`}`),
     `${from} with two new questions on it.`,
     next && `Then offer me ${quoted(next)} the same way.`,
   ].filter(Boolean).join(' ');

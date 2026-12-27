@@ -34,9 +34,9 @@ Tests: `page-tests/host-guidance.js`, "the worked examples follow the guidance";
 
 ## Finding your way
 
-The numbers of the steps stand beside the lesson, each with a mark for how it went. Point at them, or press the button on top, and their names come out over the lesson. Any step can be opened at any time, and any question can be skipped. A line under the step says what comes next, or "Skip to" the next step while there is more to the one you are on. On a phone the title is a button with a mark for each step, and a tap lists them.
+The numbers of the steps stand beside the lesson, each with a mark for how it went. Point at them, or press the button on top, and their names come out over the lesson. Any step can be opened at any time, and any question can be skipped. A line under the step says what comes next, or "Skip to" the next step while there is more to the one you are on. Full screen, where the buttons stay at the bottom, that line is "More below" until you have had the end of the text in sight, and brings it up; a shade over the buttons shows that text goes on, on a phone too. On a phone the title is a button with a mark for each step, and a tap lists them.
 
-Tests: `page-tests/host-outline.js`, "in the chat, at 760px and in the widest frame, the rail shows"; `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"; `page-tests/host-map.js`, "on a phone the head has a mark for every step under the title" and "the open card says what comes next, at every width"; `page-tests/host-skill.js`, "a how-to left before its last part is not marked as seen"
+Tests: `page-tests/host-outline.js`, "in the chat, at 760px and in the widest frame, the rail shows"; `page-tests/host-names.js`, "the names come out for a mouse that stays on the numbers"; `page-tests/host-map.js`, "on a phone the head has a mark for every step under the title" and "the open card says what comes next, at every width"; `page-tests/host-skill.js`, "a how-to left before its last part is not marked as seen"; `page-tests/host-d-frame.js`, "in its left slot “More below” brings it up"
 
 <img src="docs/screenshots/outline-chat-open-light.webp" width="520" alt="The names of the steps, out over the lesson beside their numbers, each with a line on what it is for"> <img src="docs/screenshots/map-phone-list.webp" width="250" alt="On a phone: the list of steps, each with its mark and what it is for">
 
@@ -50,23 +50,23 @@ Tests: `page-tests/host-notes.js`, "each step says which part of their notes it 
 
 ## Answers that say why
 
-You say how sure you are, then check. After a first miss you can try again, or take a hint. The answer is there to see once you had the hint, or at once where there is none. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "CO2" for CO₂, "the stroma" for "stroma", and 0.442 where the answer is 44.2 %, which the page then says.
+You say how sure you are, then check. After a first miss you can try again, or take a hint. The answer is there to see once you had the hint, or at once where there is none. Then the page says why the right answer is right and what was wrong with each of the others. A wrong answer that many people type can have a reason of its own. What you type is read as you mean it: "2,5" for 2.5, "CO2" for CO₂, "the stroma" for "stroma", "water, H2O" where each of the two is right, "3, 6, 12" for "3 6 12", and 0.442 where the answer is 44.2 %, which the page then says. `J/mol/K` is `J K⁻¹ mol⁻¹`, and "$120 an hour" is right where the question asks what a shop takes in an hour. A long word with a letter or two wrong is not right, but the page asks whether it is the spelling. Where commas or spaces are part of the answer, as in what `print(1, 2, 3)` prints, it says that only they are off. A number in another unit is asked again.
 
-Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it" and "a chance typed as 0.442 where a percent is asked counts"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point" and "what no keyboard has is typed another way"
+Tests: `page-tests/host-feedback.js`, "a right answer says why it is right" and "a first miss keeps the answer back"; `page-tests/host.js`, "how sure: a confident mistake is a surprise the tutor hears of"; `page-tests/host-as-written.js`, "a likely wrong answer gets the reason written for it" and "a chance typed as 0.442 where a percent is asked counts"; `test/as-written.test.js`, "may be left out, but not an"; `test/fix-input.test.js`, "a number reads a comma as the decimal point", "what no keyboard has is typed another way", "a unit is read by all its parts", "three or more numbers, words or letters in a row are right", "a comma for a space is a mistake where the program itself puts something between its values" and "one long word with a letter or two wrong stays wrong"; `page-tests/host-small.js`, "what is typed another way than the lesson has it", "a unit of several parts, and the rate the question names" and "in a lesson on a language or on code"
 
 <img src="docs/screenshots/feedback.webp" width="520" alt="A right answer, marked, with the reason under it and a fold that says why each wrong answer is wrong">
 
 ## Questions with a picture, an order or names
 
-A question can show a drawing or a photo. A line under a drawing says what to notice in it. A name in the drawing that would give the answer away is a question mark until you have answered. When you put things in order or give the parts of a drawing their names, what is right stays after a miss. The hint is the lesson's own. Where it has none, the page puts the first missed one right for you, unless only two are left.
+A question can show a drawing or a photo. A line under a drawing says what to notice in it. A name in the drawing that would give the answer away is a question mark until you have answered. As you name the parts of a drawing, the one whose list you are on lights up, and one wider than your screen moves to it. When you put things in order or give the parts of a drawing their names, what is right stays after a miss. The hint is the lesson's own. Where it has none, the page puts the first missed one right for you, unless only two are left.
 
-Tests: `page-tests/host-questions.js`, "a question shows its drawing", "what a drawing says to notice in it stands under it at a question", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"
+Tests: `page-tests/host-questions.js`, "a question shows its drawing", "what a drawing says to notice in it stands under it at a question", "a photo stands with its question", "an order: the hint puts the first missed place right" and "the hint names the first one missed"; `page-tests/host-d-work.js`, "wider than the phone shows the part it asks for"
 
 <img src="docs/screenshots/question-picture.webp" width="400" alt="A question about the lit part of a drawing of a lever: the names that would tell are question marks"> <img src="docs/screenshots/order-hint.webp" width="400" alt="Five steps to put in order: three are right and stay, and a hint says which one it has put in its place">
 
 ## Marks, the review and the recap
 
-A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or guessed comes back at the end, as a new case where the lesson has one. Once it is right there, its step has a ✓ too, and the words "right in review".
+A step's mark says what you did there: ✓ right, ✗ not quite, ? skipped or not sure, a ✓ in a ring for a step you read, and none for one you haven't tried. What you missed, skipped or were not sure of comes back at the end, as a new case where the lesson has one. Once it is right there, its step has a ✓ too, and the words "right in review".
 
 The recap first asks you to explain the goal in your own words, which Claude checks in the chat. Under it is how you did, what to go over, each with a fresh try, then the key points and the sources.
 
@@ -94,7 +94,7 @@ Tests: `page-tests/host-skill.js`, "the 3D move plays beside its steps" and "Try
 
 You see a page as in a textbook, with letters on its parts, and answer the question beside it. When you check, the page turns into the thing itself, cut open, and that shows the answer before the page says how it went. Then the picture's own steps go on. A switch goes back to the page, and a press on a part goes near it.
 
-There are eighteen: an animal cell, a battery, a cone, an ear, an earthquake fault, an eye, a geyser, a heart, the layers of the Earth, a leaf, a lock, lungs, a plant cell, a Roman bath, skin, a speaker, a tooth and a volcano. Claude is told of those that may fit the topic, and takes one by its name. Their words are in English.
+There are nineteen: an animal cell, a battery, a car engine, a cone, an ear, an earthquake fault, an eye, a geyser, a heart, the layers of the Earth, a leaf, a lock, lungs, a plant cell, a Roman bath, skin, a speaker, a tooth and a volcano. Claude is told of those that may fit the topic, and takes one by its name. Their words are in English.
 
 Tests: `page-tests/host-scene.js`, "the picture shows how the answer went before the page says it", "the thing grows out of the page it was, and back into it" and "from the 3D on a press on a part goes near it"; `test/scene-stock.test.js`, "research_plan names the pictures that fit the topic" and "a lesson with each picture by its name builds"
 
@@ -110,9 +110,9 @@ Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "F
 
 ## Python you can change
 
-You say what a program prints and then run it, change one until it does what is asked, or write one. A wrong guess stands beside what Python printed, with why. A line with a note has its number underlined: tap it. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
+You say what a program prints and then run it, change one until it does what is asked, or write one. There is a hint before the guess. After it, the page says why the program prints that, in that order, and a wrong guess stands beside what Python printed. Steps can go through the same program, with the lines of each step marked. A line with a note has its number underlined: tap it. The marks go along with their lines when you change the code. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
 
-Tests: `page-tests/python.js`, "a prediction is marked against what the code really prints", "a line number opens its note", "a run block can teach SQL", "a change-it exercise is marked against its solution" and "a loop that never ends is stopped after 5 seconds"; `page-tests/host-feedback.js`, "code: a wrong prediction says why from the line notes"; `page-tests/host-robust.js`, "a code step says so in one plain line"
+Tests: `page-tests/python.js`, "a prediction is marked against what the code really prints", "a line number opens its note", "a run block can teach SQL", "a change-it exercise is marked against its solution" and "a loop that never ends is stopped after 5 seconds"; `page-tests/host-feedback.js`, "code: a wrong prediction says why from the line notes"; `page-tests/host-code.js`, "a guess at what a program prints" and "steps through a program have it by them"; `page-tests/host-robust.js`, "a code step says so in one plain line"
 
 <img src="docs/screenshots/feedback-code.webp" width="400" alt="A wrong prediction beside what Python printed, the difference underlined, and why"> <img src="docs/screenshots/robust-python-failed.webp" width="400" alt="Python didn't load: the step says so, with Try again">
 
@@ -144,11 +144,11 @@ Tests: `page-tests/host-fix-safe.js`, "the practice page reads as a set of probl
 
 ## Test me
 
-A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. **Teach me** asks Claude for a short lesson on one topic.
+A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. Made from your own notes, it also lists what to change in them. **Teach me** asks Claude for a short lesson on one topic.
 
-A word or a close number that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once.
+A word that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once.
 
-Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word"
+Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word" and "what the student’s own notes get wrong stands on the results"
 
 ## Come back tomorrow
 
@@ -168,9 +168,9 @@ Tests: `page-tests/host-d-base.js`, "the styles are a row of three beside the ch
 
 ## On a phone, by keyboard, in large text
 
-Everything works by keyboard alone, and at the end of a step the keyboard goes on to the next thing to do. Larger text reaches answers, code and tables too. On a phone the labels of a drawing stay as large as the page's small text, a formula too long for the line breaks before its "=", and a table too wide for the screen says that it goes on and scrolls to its last column. A result has a sign and a word, never a colour alone. The page keeps to the colours a reader has set for all pages, and reads from the right in a right-to-left script. For who asked for less motion, a 3D model shows each step at once instead of playing it.
+Everything works by keyboard alone, and at the end of a step the keyboard goes on to the next thing to do. Larger text reaches answers, code and tables too. On a phone the labels of a drawing stay as large as the page's small text, a formula too long for the line breaks before its "=", a short piece of code is never torn in two at a line's end, and a table too wide for the screen says that it goes on and scrolls to its last column. A result has a sign and a word, never a colour alone. The page keeps to the colours a reader has set for all pages, and reads from the right in a right-to-left script. For who asked for less motion, a 3D model shows each step at once instead of playing it.
 
-Tests: `page-tests/host-fix-input.js`, "a keyboard-only walk of quicksort"; `page-tests/host-robust.js`, "the Larger text setting scales the options", "on a phone diagram labels show at the size", "a formula is on one line where it fits one" and "a table that is too wide says that it goes on"; `page-tests/host-d-answers.js`, "their signs still tell them apart"; `page-tests/host-d-base.js`, "own colours the main button and what is chosen are filled"; `page-tests/host-as-written.js`, "a lesson in a right-to-left script reads from the right"; `page-tests/host-skill.js`, "the 3D move plays beside its steps"
+Tests: `page-tests/host-fix-input.js`, "a keyboard-only walk of quicksort"; `page-tests/host-robust.js`, "the Larger text setting scales the options", "on a phone diagram labels show at the size", "a formula is on one line where it fits one", "a short piece of code in a sentence is on one line" and "a table that is too wide says that it goes on"; `page-tests/host-d-answers.js`, "their signs still tell them apart"; `page-tests/host-d-base.js`, "own colours the main button and what is chosen are filled"; `page-tests/host-as-written.js`, "a lesson in a right-to-left script reads from the right"; `page-tests/host-skill.js`, "the 3D move plays beside its steps"
 
 <img src="docs/screenshots/robust-diagram-phone.webp" width="250" alt="A labelled drawing on a phone">
 

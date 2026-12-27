@@ -377,21 +377,74 @@ test('the results have the weakest topic first, then what is known; each answer 
     assert.deepEqual(Object.keys(by), [1, 2, 4, 5, 6, 7, 9].map((k) => `step-question-${k}`));
     const has = (k, ...lines) => lines.forEach((line) => assert.ok(by[`step-question-${k}`].includes(line), `question ${k} says “${line}”: ${by[`step-question-${k}`].join(' / ')}`));
     const options = (k) => frame.locator(`#step-question-${k} .opt:not([hidden])`).evaluateAll((rows) => rows.map((row) => `${row.children[2].textContent}: ${row.querySelector('.tag').textContent}`).sort());
-    has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Why each wrong answer is wrong');
+    has(1, 'Not quite', QUESTIONS[0].why[2], `Why: ${QUESTIONS[0].because}`, 'Notes on the wrong answers');
     assert.deepEqual(await options(1), ['ATP: Answer', 'Glucose: Yours, not quite']);
     has(2, 'Not quite', 'The answer: 18', ...QUESTIONS[1].solution);
     assert.ok(!by['step-question-2'].includes('Mine means the same'), '1 is not another way to write 18');
     has(4, 'The answer: stroma', 'Mine means the same');
-    has(5, 'Not quite', `The right order: ${QUESTIONS[4].items.join(' → ')}`, `Why: ${QUESTIONS[4].because}`);
+    has(5, 'Not quite', 'The right order:', ...QUESTIONS[4].items, `Why: ${QUESTIONS[4].because}`);
+    assert.deepEqual(await frame.locator('#step-question-5 .comment ol > li').allTextContents(), QUESTIONS[4].items, 'the right order is a list');
     has(6, 'Correct, but you weren’t sure', `Why: ${QUESTIONS[5].because}`);
     assert.deepEqual(await options(6), ['ATP and NADPH: , not sure']);
-    has(7, 'You left this one open', 'The answer: 7.27 g (± 0.05)');
+    has(7, 'You left this one open', 'The answer: 7.27 g', 'Anything from 7.22 to 7.32 counts.');
     assert.ok(!by['step-question-7'].includes('Your answer'), 'no empty box');
     has(9, 'You left this one open');
     assert.deepEqual(await options(9), ['It needs what only the light can make: Answer']);
     // Once they were looked at, on to what is weakest.
     assert.equal(await label(frame), 'Teach me “What goes into each stage, and what comes out”');
     assert.deepEqual(seen.errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('what the student’s own notes get wrong stands on the results, whatever was missed, and nowhere before', { timeout: 120000 }, async () => {
+  const changes = (frame) => frame.locator('#step-results .to-change > li').evaluateAll((rows) => rows.map((li) => [...li.children].map((p) => p.textContent)));
+  const [oxygen] = given.exam.result.structuredContent.brief.corrections;
+  const night = { text: 'Your notes say the Calvin cycle runs at night. But it stops soon after the light goes off.', sources: [3, 6] };
+  const LIST = [[oxygen.text, 'Your notes, Light reactions · Source 7'], [night.text, 'Your notes, Calvin cycle · Source 6']];
+  for (const right of [true, false]) {
+    const { tab, frame, seen } = await show('exam', { change: (data) => data.brief.corrections.push(night) });
+    try {
+      const none = async (when) => {
+        const page = await everything(frame);
+        for (const { text } of [oxygen, night]) for (const where of [page, ...seen.context, ...seen.messages]) assert.ok(!where.includes(text.slice(0, 40)), `${when}: ${text}`);
+        assert.ok(!page.includes('What to change'), when);
+      };
+      await none('on the first card');
+      await press(frame);
+      await take(frame, QUESTIONS, (i) => right || i !== 1);
+      assert.equal(await at(frame), 'step-results');
+      await none('on the way to handing it in');
+      await press(frame);
+      assert.equal(await heading(frame), right ? 'All 10 correct' : 'Results');
+      assert.deepEqual(await changes(frame), LIST);
+      assert.equal(await now(frame).locator('.results h3', { hasText: 'What to change in your notes' }).count(), 1);
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
+    }
+  }
+  // They are there again as a test handed in is opened again.
+  const { page, again, close } = await alone('exam');
+  try {
+    await press(page);
+    await take(page, QUESTIONS, () => true);
+    await press(page);
+    await again();
+    assert.equal(await at(page), 'step-results');
+    assert.deepEqual(await changes(page), LIST.slice(0, 1));
+  } finally {
+    await close();
+  }
+  // Without any, no heading for them.
+  const { tab, frame } = await show('exam', { change: (data) => delete data.brief.corrections });
+  try {
+    await press(frame);
+    await take(frame, QUESTIONS, () => true);
+    await press(frame);
+    assert.equal(await frame.locator('.to-change').count(), 0);
+    assert.ok(!(await everything(frame)).includes('What to change'));
   } finally {
     await tab.close();
   }
@@ -515,13 +568,15 @@ test('a question set out line by line shows its lines, and nothing sideways on a
   }
 });
 
-test('Mine means the same is there only for what may mean the same: of a number one close by, and never a mistake the test names', { timeout: 90000 }, async () => {
+test('Mine means the same is there only for what may mean the same: of a number the same one written another way, and never one that is only close or that the test names as a mistake', { timeout: 90000 }, async () => {
   const change = ({ lesson }) => {
     const [, sum, , word] = lesson.blocks[0].questions;
-    sum.wrong = [{ answer: 17.9, why: 'That is one too few.' }];
+    sum.answer = 1800;
+    sum.wrong = [{ answer: 1.79, why: 'That is one too few.' }];
     word.wrong = [{ answer: 'grana', why: 'Those are the sacs.' }];
+    word.accept.push('chloroplast matrix');
   };
-  for (const [typed, word, may] of [['17.2', 'chlorophyll', [true, true]], ['17', 'grana', [false, false]], ['17.9', 'the grana', [false, false]], ['-18', 'xyz', [false, true]]]) {
+  for (const [typed, word, may] of [['1.800', 'chlorophyll', [true, true]], ['1790', 'grana', [false, false]], ['1.79', 'the grana', [false, false]], ['-1800', 'xyz', [false, true]], ['-1800', 'chloroplst matrix', [false, true]]]) {
     const { tab, frame } = await show('exam', { change });
     try {
       await press(frame);
@@ -537,9 +592,55 @@ test('Mine means the same is there only for what may mean the same: of a number 
         is.push(await button(frame, 'Mine means the same').isVisible());
       }
       assert.deepEqual(is, may, `${typed}, ${word}`);
+      // A slip of spelling has a sentence of the page's own, and is no mistake the test names.
+      assert.equal((await now(frame).innerText()).includes('one or two letters away'), word === 'chloroplst matrix', word);
     } finally {
       await tab.close();
     }
+  }
+});
+
+test('a very large answer and what counts for it are shown with a power of ten, and a slip by a thousand can’t be counted', { timeout: 60000 }, async () => {
+  const change = ({ lesson }) => {
+    const { questions } = lesson.blocks[0];
+    Object.assign(questions[1], { answer: 6.02e23, tolerance: 1e21, wrong: undefined });
+    Object.assign(questions[6], { q: 'How many mL are 0.125 L?', answer: 125, tolerance: undefined, unit: 'mL', wrong: undefined });
+  };
+  const { tab, frame } = await show('exam', { change });
+  try {
+    await press(frame);
+    for (const [n, typed] of [[2, '5 × 10^23'], [7, '0.125']]) {
+      await toStep(frame, n);
+      await now(frame).locator('.answer').fill(typed);
+    }
+    await toStep(frame, -1);
+    await press(frame);
+    await frame.locator('#chips .chip').nth(2).click();
+    const text = await now(frame).locator('.comment').innerText();
+    assert.match(text, /The answer: 6\.02 × 10²³\s+Anything from 6\.01 × 10²³ to 6\.03 × 10²³ counts\./);
+    assert.doesNotMatch(await everything(frame), /\de\+\d/);
+    await frame.locator('#chips .chip').nth(7).click();
+    assert.match(await now(frame).locator('.comment').innerText(), /Not quite\s+The answer: 125 mL/);
+    assert.equal(await button(frame, 'Mine means the same').isVisible(), false);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('a more exact number than a rounded answer can be counted, where the solution comes to it', { timeout: 60000 }, async () => {
+  const change = ({ lesson }) => Object.assign(lesson.blocks[0].questions[1], { q: 'What mass of salt forms?', solution: ['5.332 × 58.44 = 311.6, so 312 g.'], answer: 312, tolerance: undefined, unit: 'g', wrong: undefined });
+  const { tab, frame } = await show('exam', { change });
+  try {
+    await press(frame);
+    await toStep(frame, 2);
+    await now(frame).locator('.answer').fill('311.6');
+    await toStep(frame, -1);
+    await press(frame);
+    await frame.locator('#chips .chip').nth(2).click();
+    await button(frame, 'Mine means the same').click();
+    assert.match(await now(frame).locator('.comment').innerText(), /^Counted as correct\s+The answer: 312 g/);
+  } finally {
+    await tab.close();
   }
 });
 
@@ -554,7 +655,7 @@ test('Teach me sends one message, also for two quick presses, with what went wro
     await tab.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await until(() => now(frame).locator('.by-topic li').first().locator('.tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the note');
     assert.deepEqual(seen.messages, [
-      `Please teach me “Counting with the equation” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “Photosynthesis” and got 0 of 1 correct, 1 left open there. Question 2: “${QUESTIONS[1].q}” I said “1”. The answer: “18”. Question 7: “${QUESTIONS[6].q}” I left it open. The answer: “7.27 g (± 0.05)”. Start from what I got wrong, and end with two new questions on it. Then offer me “How the two stages need each other” the same way.`,
+      `Please teach me “Counting with the equation” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “Photosynthesis” and got 0 of 1 correct, 1 left open there. Question 2: “${QUESTIONS[1].q}” I said “1”. The answer: “18”. Question 7: “${QUESTIONS[6].q}” I left it open. The answer: “7.27 g”. Anything from 7.22 to 7.32 counts. Start from what I got wrong, and end with two new questions on it. Then offer me “How the two stages need each other” the same way.`,
     ]);
     // The results are drawn again only where they change: the keyboard and the note stay.
     await to.focus();
@@ -942,7 +1043,7 @@ const KEPT = 'learn-tests';
 const keptIn = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEPT);
 
 test('a test is as it was when the page loads again: the answers, the doubts, the open card, and once it is handed in how it went; Start over ends that', { timeout: 90000 }, async () => {
-  const { page, again, errors, close } = await alone('exam');
+  const { page, again, errors, close } = await alone('exam', { change: (lesson) => (lesson.blocks[0].questions[1].answer = 1800) });
   try {
     assert.equal(await keptIn(page), null, 'nothing is kept of a test nobody has begun');
     await press(page);
@@ -966,7 +1067,7 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.doesNotMatch(await everything(page), /\b(?:saved|remembered|stored) (?:in|on) (?:this|your) (?:browser|device|computer)/i);
     // An answer given back is marked like any other; one changed counts as it is now.
     await toStep(page, 2);
-    await now(page).locator('.answer').fill('17.5');
+    await now(page).locator('.answer').fill('1.800');
     await toStep(page, -1);
     await press(page);
     await page.locator('#chips .chip').nth(2).click();
@@ -978,9 +1079,9 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.equal(await at(page), 'step-results');
     assert.deepEqual(await results(page), how);
     await page.locator('#chips .chip').nth(2).click();
-    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer: 18/);
-    // Their word counts only where they could give it: not for a number far off, whatever the browser holds.
-    await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace('"17.5"', '"1"')), KEPT);
+    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer: 1800/);
+    // Their word counts only where they could give it: not for another number, whatever the browser holds.
+    await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace('"1.800"', '"1"')), KEPT);
     await again();
     await toStep(page, -1);
     assert.equal((await results(page)).score, '1 of 4 correct · 6 left open · 1 not sure');

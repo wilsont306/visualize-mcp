@@ -8,7 +8,7 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
-import { keepCode, onOneLine } from './lines.js';
+import { keepCode, namesLine, onOneLine } from './lines.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -126,6 +126,29 @@ export function checkLesson(lesson, { brief, pictures = true, wrongPicture } = {
   return findProblems(lesson, { brief, pictures, wrongPicture }).map(say);
 }
 
+// Whether a whole number that is the answer to a question of a test looks rounded: 67 % where its solution has 66.7. Without a
+// tolerance the more exact answer would be marked wrong. { n, sure }: n, the number it was rounded from; sure, where the
+// solution writes it so ("66.7 ≈ 67"). Else it may be a step on the way that only happens to round to it ("3.2 − 0.2 = 3"),
+// so that is remarked on, and no question goes for it. Null for none, or where the question asks for a whole number.
+export function roundedFrom({ q, unit = '', answer, tolerance, solution }) {
+  if (tolerance || !answer || !Number.isInteger(answer) || typeof q !== 'string' || !Array.isArray(solution) || /\b(?:round(?:ed)?|nearest|whole|integer)\b/i.test(q)) return null;
+  const own = Math.abs(answer);
+  const percent = /[%％]|\bper ?cent/i.test(`${unit} ${q}`);
+  const given = numbersIn(q);
+  const roundsTo = (n) => [n, ...(percent ? [100 * n] : [])].some((x) => !isNear(x, Math.round(x)) && Math.round(x) === own);
+  const lines = solution.filter((line) => typeof line === 'string' && line.length <= LIMITS.line);
+  for (const line of /\bhow many\b/i.test(q) ? [] : lines) {
+    for (const [, before, after] of line.matchAll(ROUNDED)) {
+      const [n] = numbersIn(before);
+      if (numbersIn(after)[0] === own && roundsTo(n)) return { n: Number(n.toPrecision(4)), sure: true };
+    }
+  }
+  const n = lines.flatMap(numbersIn).find((x) => roundsTo(x) && !given.includes(x));
+  return n === undefined ? null : { n: Number(n.toPrecision(4)), sure: false };
+}
+// A number, what says that it is rounded, and what it is rounded to, with no other number between.
+const ROUNDED = /(\d+ ?\/ ?\d+|\d[\d.,]*)(?![\d.,])[^\d≈]{0,24}?(?:≈|≃|\\approx\b|(?<!\p{L})(?:rounded(?: (?:up|down|off))?(?: to)?|rounds (?:up |down )?to|about|roughly|approximately|nearly|almost))[^\d]{0,4}(\d[\d.,]*)/giu;
+
 // A test the exam tool was given, as a lesson of one block: { lesson, leftOut, problems }. A field a question has no use for
 // (a hint) is passed over, and a likely wrong answer that is none goes by itself. A question that breaks a rule is left out,
 // and with the last one on it a topic; the rest is the test, while four questions and half of them remain. Written all over
@@ -186,6 +209,15 @@ export function lessonNotes(lesson) {
     b.type === 'quiz' ? b.questions.flatMap((q, k) => ((q.kind === 'choice' || q.kind === 'predict') && q.because === undefined ? [`"${b.id}" #${k + 1}`] : [])) : [],
   );
   if (unreasoned.length) notes.push(`No "because" on ${plural(unreasoned.length, 'question')}: ${unreasoned.join(', ')}. Next time give every choice and predict question one: why the right answer is right, in a sentence. The page shows it with the answer.`);
+  // Code: the reason after a guess at what it prints, and the steps that go through a program.
+  const silent = lesson.blocks.filter((b) => b.type === 'code' && b.task === 'predict' && b.because === undefined).map((b) => `"${b.id}"`);
+  if (silent.length) notes.push(`No "because" on ${silent.join(', ')}. Next time say why the code prints this, in this order: the page shows it after the guess and in the review, before the notes on single lines.`);
+  const coded = lesson.blocks.some((b) => b.type === 'code'); // a lesson with none has no block to name
+  const byNumber = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && namesLine(t));
+  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(byNumber)).map((b) => `"${b.id}"`);
+  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
+  const early = lesson.blocks.flatMap((b, i) => (b.type === 'steps' && b.code && lesson.blocks.slice(i).some((x) => x.id === b.code && x.task === 'predict') ? [`"${b.id}"`] : []));
+  if (early.length) notes.push(`${early.join(', ')} ${early.length === 1 ? 'goes' : 'go'} through code before the student has guessed what it prints. Next time put the steps after the guess.`);
   // A drawing that is no step of its own has no heading.
   const untitled = lesson.blocks.filter((b) => b.title === undefined && b.step !== false).map((b) => `"${b.id}"`);
   if (untitled.length) notes.push(`No "title" on ${plural(untitled.length, 'block')}: ${untitled.join(', ')}. Next time give every block a few words that name its idea: the page shows them as headings and in the outline of steps.`);
@@ -396,7 +428,7 @@ export function cleanText(text) {
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 // But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
 // (lines.js).
-const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why)$/;
+const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
 function cleanAll(v, where, { lines = new Set(), inLines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
@@ -533,7 +565,7 @@ const say = (p) => `${p.where}: ${p.what}`;
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
 // ("again", an order or label question's "because" or "hint", a number or text problem's "wrong"), or of the block (its "summary", a
-// steps block's "tries", a diagram's "text", any block's "ask").
+// steps block's "tries" or "code", a diagram's "text", a code block's "because", any block's "ask").
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures = true, out = new Set() } = {}) {
@@ -615,6 +647,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
   // First pass: block ids and each diagram's shapes and labels, so a block can point at a diagram after it.
   const ids = new Set();
   const diagrams = new Map(); // id -> { shapes: Set, labelled: Set, labels }
+  const programs = new Map(); // id of a code block -> how many lines its code has
   const pointedAt = new Set(); // the ids of those that a step, stage, card or question shows
   lesson.blocks.forEach((b, i) => {
     if (!isTable(b) || out.has(`${i}`)) return;
@@ -624,6 +657,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       ids.add(b.id);
     }
     if (b.type === 'diagram' && typeof b.id === 'string') diagrams.set(b.id, { shapes: idsIn(b.shapes), labelled: idsIn(b.labels, 'on'), labels: b.labels });
+    if (b.type === 'code' && typeof b.id === 'string') programs.set(b.id, typeof b.code === 'string' && b.code.trim() ? b.code.split('\n').length : 0);
   });
   unit = {};
 
@@ -764,7 +798,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
 
   const FIELDS = {
     diagram: ['title', 'view', 'shapes', 'labels', 'text', 'step'],
-    steps: ['title', 'diagram', 'items', 'tries'],
+    steps: ['title', 'diagram', 'code', 'items', 'tries'],
     cycle: ['title', 'loop', 'stages'],
     compare: ['title', 'columns', 'rows'],
     flashcards: ['title', 'cards'],
@@ -774,7 +808,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     algorithm: ['title', 'algorithm', 'input'],
     rig: ['title', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
-    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'notes', 'also'],
+    code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'because', 'notes', 'also'],
     scene: ['title', 'picture'],
     exam: ['level', 'topics', 'questions'],
   };
@@ -892,9 +926,20 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
 
     if (b.type === 'steps') {
       if (b.diagram !== undefined) pointAt(at, b.diagram);
+      // The program they go through, which stands where a drawing or a rig would, with the lines each step lights in it.
+      const codeLines = programs.get(b.code);
+      if (b.code !== undefined) droppable('code', () => {
+        if (!codeLines) bad(`${at}.code`, codeLines === 0 ? `"${called(b.code)}" has no code to go through` : `"${called(b.code)}" is not a code block in this lesson${programs.size ? ` (code blocks: ${[...programs.keys()].map(called).join(', ')})` : ''}`);
+        if (b.diagram !== undefined || (Array.isArray(b.items) && b.items.some((s) => s?.rig !== undefined))) bad(`${at}.code`, 'is one picture too many: steps show a diagram, a rig or the code they go through');
+        if (codeLines && Array.isArray(b.items)) b.items.slice(0, 2 * LIMITS.steps).forEach((s, i) => {
+          if (s?.lines !== undefined) list(`${at}.items[${i}].lines`, s.lines, 1, LIMITS.highlight).forEach((n, j) => {
+            if (!(Number.isInteger(n) && n >= 1 && n <= codeLines)) bad(`${at}.items[${i}].lines[${j}]`, `must be a line of the code, 1 to ${codeLines}`);
+          });
+        });
+      });
       list(`${at}.items`, b.items, 2, LIMITS.steps).forEach((s, k) => {
         const where = `${at}.items[${k}]`;
-        if (!table(where, s, ['text', 'image', 'highlight', 'tip', 'mistake', 'why', 'rig', 't'])) return;
+        if (!table(where, s, ['text', 'image', 'highlight', 'lines', 'tip', 'mistake', 'why', 'rig', 't'])) return;
         if (s.rig !== undefined || s.t !== undefined) {
           if (s.rig === undefined) bad(`${where}.rig`, 'must name the rig block that t is a time in');
           else if (!rigs.has(s.rig)) bad(`${where}.rig`, `"${s.rig}" is not a rig block in this lesson`);
@@ -907,6 +952,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
           if (b.diagram === undefined) bad(`${where}.highlight`, 'needs the block to name a diagram');
           else pointAt(where, b.diagram, s.highlight);
         }
+        // Without the code (the page may have dropped it) they light nothing.
+        if (s.lines !== undefined && b.code === undefined && !lenient) bad(`${where}.lines`, 'needs the block to name the code block they are lines of, in "code"');
       });
       // Try it: do the move count times, and say how many worked; target is how many should.
       if (b.tries !== undefined) droppable('tries', () => {
@@ -1037,6 +1084,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       function sureNumber(where, q) {
         if (!isNum(q.answer)) return;
         if (!Number.isInteger(q.answer) && q.tolerance === undefined) bad(`${where}.tolerance`, 'must say how far off an answer may be: this one is not a whole number');
+        const from = roundedFrom(q);
+        if (from?.sure) bad(`${where}.tolerance`, `must say how far off an answer may be: ${q.answer} is rounded from ${from.n}, and who types that is right`);
         const worked = (Array.isArray(q.solution) ? q.solution : []).flatMap((line) => (typeof line === 'string' && line.length <= LIMITS.line ? numbersIn(line) : []));
         const off = isNum(q.tolerance) ? q.tolerance : 0;
         // A percentage may stand there as the part it is: 3/8 = 0.375 for 37.5 %.
@@ -1178,6 +1227,10 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       const task = oneOf(`${at}.task`, b.task, CODE_TASKS) ? b.task : null;
       if (text(`${at}.prompt`, b.prompt, LIMITS.line) && (task === 'modify' || task === 'make')) novel(`${at}.prompt`, b.prompt);
       text(`${at}.hint`, b.hint, LIMITS.line, { optional: true });
+      if (b.because !== undefined) droppable('because', () => {
+        if (task && task !== 'predict') bad(`${at}.because`, 'is only for predict: why the code prints what it does, shown after the guess');
+        else text(`${at}.because`, b.because, LIMITS.line);
+      });
       const program = (where, v, { empty = false } = {}) => {
         if (typeof v !== 'string') return bad(where, 'must be Python code, as text');
         if (!empty && !v.trim()) return bad(where, 'must not be empty');

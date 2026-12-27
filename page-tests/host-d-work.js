@@ -383,10 +383,16 @@ function measure({ width, touch, stands }) {
   // drawn figures, the marks and what is chosen have their colours.)
   for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
 
-  // What there is to press is as big as the system says. (Beside code, with a mouse, the numbers are as tall as its lines;
-  // on touch they are not buttons.)
+  // What there is to press is as big as the system says. (Beside code the numbers are as tall as its lines. On touch those that
+  // are underlined are buttons, and each button has a larger one under the code.)
   const least = touch ? 44 : 36;
-  if (touch) for (const e of all('.code-gutter button')) say(e, 'is a button on touch');
+  if (touch) {
+    for (const e of all('.code-gutter .ln')) if (getComputedStyle(e).textDecorationLine === 'underline' && !e.matches('button')) say(e, 'is underlined and no button');
+    for (const e of all('.code-gutter button')) {
+      if (e.offsetHeight < 24 || e.offsetWidth < 24) say(e, `is ${e.offsetWidth} by ${e.offsetHeight}px`);
+      if (!all('.line-notes .btn').some((larger) => larger.textContent === e.textContent)) say(e, 'has no larger button');
+    }
+  }
   for (const e of all('button:not(.ln), summary, select, textarea, input:not([type="radio"], [type="checkbox"], [type="file"]), .seg, .tick, a.btn-row, canvas')) {
     const { width: w, height: h } = e.getBoundingClientRect();
     if (w < least - 0.5 || h < least - 0.5) say(e, `is ${px(w)} by ${px(h)}px, under ${least}`);
@@ -1251,19 +1257,20 @@ test("in the drawings of real lessons every label is whole, clear of the shapes'
   }
 });
 
+// Five boxes in a row that takes two ways, with names too long for a phone: it scrolls sideways there.
+const BOXES = { asked: [4, 34, 'Requirements'], planned: [56, 34, 'Specification'], built: [108, 10, 'Implementation'], tested: [108, 58, 'Documentation'], delivered: [156, 34, 'Maintenance'] };
+const JOINS = [[[44, 45], [56, 45]], [[96, 42], [108, 24]], [[96, 48], [108, 66]], [[148, 24], [156, 40]], [[148, 66], [156, 50]]];
+const WAY = {
+  type: 'diagram',
+  id: 'way',
+  title: 'The way of the work',
+  view: [200, 90],
+  shapes: [...Object.entries(BOXES).map(([id, [x, y]]) => ({ id, kind: 'rect', at: [x, y], size: [40, 22] })), ...JOINS.map((points, i) => ({ id: `to${i}`, kind: 'arrow', points }))],
+  labels: [...Object.entries(BOXES).map(([on, [, , text]]) => ({ on, text })), { on: 'to1', text: 'code', side: 'above' }, { on: 'to2', text: 'text', side: 'below' }],
+};
 test('boxes and arrows with names too long for a phone scroll sideways: the edge fades while there is more, and the step’s part comes into sight', { timeout: 60000 }, async () => {
-  const parts = { asked: [4, 34, 'Requirements'], planned: [56, 34, 'Specification'], built: [108, 10, 'Implementation'], tested: [108, 58, 'Documentation'], delivered: [156, 34, 'Maintenance'] };
-  const joins = [[[44, 45], [56, 45]], [[96, 42], [108, 24]], [[96, 48], [108, 66]], [[148, 24], [156, 40]], [[148, 66], [156, 50]]];
-  const way = {
-    type: 'diagram',
-    id: 'way',
-    title: 'The way of the work',
-    view: [200, 90],
-    shapes: [...Object.entries(parts).map(([id, [x, y]]) => ({ id, kind: 'rect', at: [x, y], size: [40, 22] })), ...joins.map((points, i) => ({ id: `to${i}`, kind: 'arrow', points }))],
-    labels: [...Object.entries(parts).map(([on, [, , text]]) => ({ on, text })), { on: 'to1', text: 'code', side: 'above' }, { on: 'to2', text: 'text', side: 'below' }],
-  };
   const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'way', items: [{ text: 'Ask.', highlight: ['asked'] }, { text: 'Hand it over.', highlight: ['delivered'] }], sources: [1] };
-  await lessonIn('quicksort', { place: 'phone', blocks: [way, steps] }, async ({ frame, card, settled }) => {
+  await lessonIn('quicksort', { place: 'phone', blocks: [WAY, steps] }, async ({ frame, card, settled }) => {
     const seen = (id) =>
       card.locator('.drawing').evaluate((box, on) => {
         const [room, part] = [box, box.querySelector(`[data-shape="${on}"]`)].map((e) => e.getBoundingClientRect());
@@ -1280,6 +1287,87 @@ test('boxes and arrows with names too long for a phone scroll sideways: the edge
     }
     await press(frame);
     await until(() => seen('delivered'), (now) => now.part && !now.more, 'the box of the second step, at the end of the drawing');
+  });
+});
+
+test('a drawing that scrolls sideways and stays over its list on a phone covers what goes by under it, where it fades out too', { timeout: 60000 }, async () => {
+  const text = 'It is a box in a row, or two of a row. '.repeat(4); // short words, so that its lines go to the edge
+  const steps = { type: 'steps', id: 'walk', title: 'From one to the next', diagram: 'way', items: Array.from({ length: 9 }, () => ({ text })), sources: [1] };
+  for (const theme of ['light', 'dark']) {
+    await lessonIn('quicksort', { place: 'phone', full: true, height: 780, theme, blocks: [WAY, steps] }, async ({ tab, frame, card, settled }) => {
+      await goTo(frame, 'walk');
+      await settled();
+      const box = card.locator('.drawing');
+      const seen = async () => ({ stuck: await box.evaluate((b) => b.classList.contains('stuck')), png: await tab.screenshot({ clip: await box.boundingBox() }) });
+      const views = [];
+      for (const y of [300, 311, 322]) {
+        await frame.evaluate((to) => scrollTo(0, to), y);
+        await settled();
+        views.push(await seen());
+      }
+      for (const { stuck, png } of views) assert.deepEqual([stuck, png.equals(views[0].png)], [true, true], `${theme}: the same picture, whatever is under it`);
+      // Its bar has the room under the lowest names, and lies on none of them.
+      const under = await box.locator('.pan').evaluate((pan) => pan.getBoundingClientRect().top + pan.clientHeight - pan.querySelector('svg').getBoundingClientRect().bottom);
+      assert.ok(under >= 7.5, `${theme}: ${under}px under the drawing`);
+      // At either end it fades only where there is more of it.
+      const fades = () => box.evaluate((b) => ['before', 'more'].map((side) => b.classList.contains(side)));
+      assert.deepEqual(await fades(), [false, true]);
+      await box.locator('.pan').evaluate((pan) => (pan.scrollLeft = 40));
+      await until(fades, (now) => now[0] && now[1], 'a fade at both edges');
+      await box.locator('.pan').evaluate((pan) => (pan.scrollLeft = pan.scrollWidth));
+      await until(fades, (now) => now[0] && !now[1], 'a fade at the left alone');
+    });
+  }
+});
+
+test('a question about the parts of a drawing wider than the phone shows the part it asks for: that of the first list still open, then that of the list the student is on, which is lit; in the review too', { timeout: 60000 }, async () => {
+  const targets = ['delivered', 'asked', 'built'];
+  const names = { type: 'quiz', id: 'names', title: 'Name the boxes', questions: [{ kind: 'label', q: 'Three boxes have lost their names. Put them back.', diagram: 'way', targets }], sources: [1] };
+  const lessonAt = (options, use) => lessonIn('quicksort', { full: true, height: 780, blocks: [WAY, names], ...options }, async (host) => {
+    // Which of the parts asked for are whole in sight, with their numbers, clear of the fade; and which are lit.
+    const drawn = () =>
+      host.card.locator('.drawing').evaluate((box, targets) => {
+        const [room, faded] = [box.querySelector('.pan').getBoundingClientRect(), (side) => (box.classList.contains(side) ? 32 : 0)];
+        const parts = (kind) => (id) => box.querySelector(`[data-${kind}="${id}"]`);
+        const inSight = (g) => g.getBoundingClientRect().left >= room.left + faded('before') && g.getBoundingClientRect().right <= room.right - faded('more');
+        return { sight: targets.filter((id) => ['shape', 'label'].every((kind) => inSight(parts(kind)(id)))), lit: targets.filter((id) => parts('shape')(id).matches('.lit') && parts('label')(id).matches('.lit')) };
+      }, targets);
+    const shows = async (when, id, { lit = false } = {}) => {
+      const now = await until(drawn, ({ sight }) => sight.includes(id), `${id} in sight ${when}`);
+      assert.deepEqual(now.lit, lit ? [id] : [], when);
+      return now.sight;
+    };
+    await goTo(host.frame, 'names');
+    await host.settled();
+    await use({ ...host, shows, lists: host.card.locator('select') });
+  });
+  await lessonAt({ place: 'phone' }, async ({ frame, card, shows, lists }) => {
+    assert.ok(!(await shows('to start with', 'delivered')).includes('asked'), 'the drawing is wider than the phone');
+    await lists.nth(1).focus();
+    await shows('on the second list', 'asked', { lit: true });
+    await lists.nth(1).selectOption({ index: 1 });
+    await shows('once a name is picked there, for the first list', 'delivered');
+    for (const k of [0, 2]) await lists.nth(k).selectOption({ index: 1 });
+    await press(frame); // Check: all of one name, so two are wrong
+    await until(() => label(frame), (t) => t === 'Try again', 'the check');
+    for (const [k, id] of targets.entries()) {
+      await card.locator('.label-picks .key').nth(k).click({ force: true }); // its list is off by now
+      await shows('at a press on its row, once checked', id);
+    }
+    await press(frame); // Try again
+    const open = await lists.evaluateAll((all) => all.findIndex((list) => !list.disabled));
+    await shows('at another try, on the first list that is open', targets[open], { lit: true });
+    await button(card, 'Show answer').click();
+    while (!/-review$/.test(await at(frame))) await press(frame);
+    await shows('in the review', 'delivered');
+    await lists.nth(1).focus();
+    await shows('on the second list there', 'asked', { lit: true });
+  });
+  // With a keyboard the names go by in the list as the arrows pick them: the part stays.
+  await lessonAt({ place: 'panel', width: 390 }, async ({ shows, lists }) => {
+    await lists.nth(1).focus();
+    await lists.nth(1).selectOption({ index: 2 });
+    await shows('while the list has the keyboard', 'asked', { lit: true });
   });
 });
 
@@ -1403,11 +1491,51 @@ test('a drawing shows wherever a lesson puts one: by itself, with steps and stag
     await shows('in the answer', { lit: [one], back: true });
     await press(frame);
     const number = (id) => [id, String([one, two].indexOf(id) + 1)];
-    await shows('in a question about its parts', { words: says.map(([id, text]) => ([one, two].includes(id) ? number(id) : [id, text])).sort() });
+    await shows('in a question about its parts, on the first list', { lit: [one], words: says.map(([id, text]) => ([one, two].includes(id) ? number(id) : [id, text])).sort() });
     await goTo(frame, 'cards');
     assert.deepEqual(await drawn(), [], 'the front of a card has no drawing');
     await press(frame);
     await shows('on the back of a card', { lit: [one] });
+  });
+});
+
+test('the number of a stage whose press lights its part of the drawing is in the ring of an answer to pick, filled while it is lit; where a press lights nothing it is plain; and a number in a drawing is in a square, as on its row', { timeout: 60000 }, async () => {
+  const text = 'It goes on from there.';
+  const cycle = (id, stages) => ({ type: 'cycle', id, title: 'One after another', loop: true, stages: stages.map((more, i) => ({ name: `Part ${i + 1}`, text, ...more })), sources: [1] });
+  const quiz = { type: 'quiz', id: 'ask', title: 'Which is it?', questions: [{ kind: 'choice', q: 'Which comes first?', options: ['Asked', 'Built'], answer: 0, why: [null, 'It is the last.'] }, { kind: 'label', q: 'Put the names back.', diagram: 'way', targets: ['asked', 'built'] }], sources: [1] };
+  const blocks = [WAY, cycle('lit', [{ diagram: 'way', highlight: ['asked'] }, {}, { diagram: 'way', highlight: ['built'] }]), cycle('told', [{}, {}, {}]), quiz];
+  await lessonIn('quicksort', { place: 'full', blocks }, async ({ tab, frame, card }) => {
+    const looks = (sel) =>
+      card.locator(sel).evaluateAll((all) =>
+        all.map((e) => {
+          const style = getComputedStyle(e);
+          const [width, height] = ['width', 'height'].map((side) => Math.round(e.getBoundingClientRect()[side]));
+          if (e.localName === 'rect') return [width === height && e.rx.baseVal.value < width / 4 ? 'square' : 'other', style.fill === getComputedStyle(e.ownerSVGElement).color];
+          const round = parseFloat(style.borderTopLeftRadius) >= width / 2 ? 'ring' : 'square';
+          return [style.borderTopWidth === '0px' ? 'plain' : width === height ? round : 'other', style.backgroundColor === style.borderTopColor];
+        }),
+      );
+    const [ring, filled, plain, square] = [['ring', false], ['ring', true], ['plain', false], ['square', false]];
+    await goTo(frame, 'lit');
+    assert.deepEqual(await looks('.stage-card .n'), [ring, plain, ring]);
+    await card.locator('.stage-card').nth(2).click();
+    assert.deepEqual(await looks('.stage-card .n'), [ring, plain, filled], 'a stage pressed');
+    // In the reader's own colours it is in their highlight, as the main button is.
+    await tab.emulateMedia({ forcedColors: 'active' });
+    const fills = () => Promise.all([card.locator('.stage-card .n').nth(2), primary(frame)].map((e) => e.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color])));
+    await until(fills, ([ring, main]) => isDeepStrictEqual(ring, main), 'the ring of a stage pressed in their highlight');
+    await tab.emulateMedia({ forcedColors: 'none' });
+    await card.locator('.stage-card').nth(1).click();
+    assert.deepEqual([await looks('.stage-card .n'), await card.locator('.shape.lit, .drawing.dim').count()], [[ring, plain, ring], 0], 'one that lights nothing puts the light out');
+    await goTo(frame, 'told');
+    await card.locator('.stage-card').first().click();
+    assert.deepEqual(await looks('.stage-card .n'), [plain, plain, plain], 'with no drawing');
+    await goTo(frame, 'ask');
+    await card.locator('.opt').first().click();
+    assert.deepEqual(await looks('.opt .key'), [filled, ring], 'the answers to pick');
+    await press(frame);
+    await press(frame);
+    assert.deepEqual([await looks('.label-picks .key'), await looks('.doodle .badge')], [[square, square], [square, square]]);
   });
 });
 

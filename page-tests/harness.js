@@ -224,6 +224,7 @@ export const opened = (frame) => until(() => frame.evaluate(() => ({ hidden: doc
 // The page as it sits in the host, down to the end of what it shows, saved when SHOTS names a folder.
 export async function shoot(tab, frame, name) {
   if (!SHOTS) return;
+  await steady(frame); // the frame has the height the page last asked for
   // Clicks scroll the host to reach a button; the shot starts at the top of the frame.
   await tab.evaluate(() => scrollTo(0, 0));
   await frame.evaluate(() => scrollTo(0, 0));

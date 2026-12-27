@@ -556,7 +556,7 @@ test('a hint, the answer and a worked solution come under what was said of the t
     await press(frame);
     await helped(['Need a hint?', 'Hint'], ['Show answer', 'The answer']);
     const line = await card.locator('.comment-more').evaluate((e) => [...e.children].map((part) => (part.querySelector('summary') ?? part)).map((part) => [part.innerText, part.getBoundingClientRect().top + part.getBoundingClientRect().height / 2]));
-    assert.deepEqual(line.map(([words]) => words), ['Why each wrong answer is wrong', 'Sources 2, 4']);
+    assert.deepEqual(line.map(([words]) => words), ['Notes on the wrong answers', 'Sources 2, 4']);
     assert.ok(Math.abs(line[0][1] - line[1][1]) <= 1, 'side by side');
     await goTo(frame, 'practice');
     await card.locator('.answer').fill('1');
@@ -595,7 +595,7 @@ test('a pick and Enter check as Think so; the three choices work by mouse, by to
         assert.equal(await card.locator('.sure').count(), 0, 'not asked before there is an answer');
         await act(host);
         const told = await until(() => seen.context.find((text) => text.includes(`"question":${k + 1}`)), Boolean, `question ${k + 1} to be told`);
-        assert.match(told, new RegExp(`"sure":"${value}"`), `${way}, ${value}`);
+        assert.match(told, new RegExp(`"sure":"${{ guess: 'not sure', think: 'think so', sure: 'sure' }[value]}"`), `${way}, ${value}`);
         assert.equal(await card.locator('.band-h').innerText(), HEADS[value]);
         if (value === 'guess') await beside(frame, 'Skip').click();
         await press(frame); // Next question
@@ -690,11 +690,15 @@ test('what a press brings up is in sight with the main button, wherever on the s
         if (!full) await fitted(tab, frame, seen);
         await steady(frame);
       };
+      // Full screen the card's foot lies over what comes before it in the card.
       const see = async (after, ...parts) => {
         await settled();
         for (const part of parts) {
-          const box = await (part.startsWith('#') ? frame : card).locator(part).last().boundingBox();
-          if (!box || box.y < -0.5 || box.y + box.height > foot + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, on a screen of ${foot}`);
+          const shown = (part.startsWith('#') ? frame : card).locator(part).last();
+          const box = await shown.boundingBox();
+          const covered = full && (await card.locator('.cell > .acts').evaluate((acts, e) => acts.compareDocumentPosition(e) === Node.DOCUMENT_POSITION_PRECEDING, await shown.elementHandle()));
+          const end = covered ? (await card.locator('.cell > .acts').boundingBox()).y : foot;
+          if (!box || box.y < -0.5 || box.y + box.height > end + 0.5) out.push(`${width}px, after ${after}: ${part} ${box ? `is at ${Math.round(box.y)} to ${Math.round(box.y + box.height)}` : 'is not there'}, of ${Math.round(end)}`);
         }
       };
       // Presses a control where it stands at the foot of the screen, or at its top, or as near it as the page scrolls.
@@ -725,6 +729,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
       for (const list of await card.locator('.label-picks select').all()) await list.selectOption({ label: 'safe handle (on the back of the blade)' });
       await pressed('Check, of names', primary(frame), ['.comment.wrong', main]);
       await pressed('Need a hint?, of names', beside(frame, 'Need a hint?'), ['.comment.hint', main]);
+      await pressed('Try again, of names', primary(frame), ['.comment.hint', main]);
       await beside(frame, 'Show answer').click();
       await press(frame);
       // Another button's question: what became of it, below its row.
@@ -753,7 +758,7 @@ test('what a press brings up is in sight with the main button, wherever on the s
 });
 
 // ---- The review card ----------------------------------------------------------------------------------------------------------
-test('a review card says in one line what the student said, in quotes, then asks as any question does', { timeout: 60000 }, async () => {
+test('a review card says in small print where they were asked and what they said, in quotes, then asks as any question does', { timeout: 60000 }, async () => {
   for (const [theme, width] of [['dark', 717], ['light', 390]]) {
     await lessonIn({ theme, width }, async ({ tab, frame, seen }) => {
       const card = now(frame);
@@ -771,14 +776,15 @@ test('a review card says in one line what the student said, in quotes, then asks
         const { off, ...is } = await frame.evaluate(drawn, { phone: width < 600, least: width < 600 ? 44 : 36 });
         assert.deepEqual([is.rows, is.comments, off], [rows, [], []]);
         const was = card.locator('.was');
-        const small = await was.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.childElementCount, Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))]);
-        assert.deepEqual(small, ['14px', true, 0, 1], 'a caption of one line, with no code in it');
+        const [lines, ...small] = await was.evaluate((e) => [Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), getComputedStyle(e).fontSize, getComputedStyle(e).color === getComputedStyle(e.closest('.cell').querySelector('.card-title .eyebrow')).color, e.querySelectorAll('code').length]);
+        assert.deepEqual(small, ['14px', true, 0], 'a caption with no code in it');
+        assert.ok(lines <= (width < 600 ? 3 : 2), `of ${lines} lines`);
         return [await card.locator('.card-title').innerText(), await was.innerText()].map((words) => words.replace(/\s+/g, ' '));
       };
-      const [quiz, practice] = ['quiz', 'practice'].map((type) => blockOf('quicksort', type).title);
-      assert.deepEqual(await look(LETTERS), [`Review 1 of 2 · Predict 3 ${quiz}`, 'You said “8”. Try it on a new case.']);
+      // Over a new case, the step's number; the name of the first case is with what they said there.
+      assert.deepEqual(await look(LETTERS), ['Review 1 of 2 3 The same idea, another case', 'In “Sorted input: how many comparisons?” you said “8”. Try it on a new case.']);
       await goTo(frame, 'practice-0-review');
-      assert.deepEqual(await look(['field']), [`Review 2 of 2 5 ${practice}`, 'You said “14”. Try it on a new case.']);
+      assert.deepEqual(await look(['field']), ['Review 2 of 2 5 The same idea, another case', 'In “Count the cost of a sorted list” (problem 1) you said “14”. Try it on a new case.']);
     });
   }
 });

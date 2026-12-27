@@ -107,6 +107,7 @@
       {
         "text": "The Calvin cycle uses no light itself, but it needs ATP and NADPH. These last millionths of a second, so it stops soon after the light goes off.",
         "sources": [
+          3,
           6
         ]
       },
@@ -134,17 +135,10 @@
     ],
     "corrections": [
       {
-        "text": "The notes say the oxygen comes from the CO₂. It comes from the water: when the water held heavy oxygen, the gas did too, and when the CO₂ held it, the gas did not.",
+        "text": "Your notes say the oxygen comes from the CO₂. But it comes from the water. When the water held heavy oxygen, the gas did too. When the CO₂ held it, the gas did not.",
         "sources": [
           2,
           7
-        ]
-      },
-      {
-        "text": "The notes ask why the Calvin cycle stops soon after the light goes off: it runs on ATP and NADPH, which only the light reactions make and which don’t keep.",
-        "sources": [
-          3,
-          6
         ]
       }
     ],

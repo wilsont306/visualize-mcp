@@ -546,7 +546,7 @@ test('content-1, chat-4: right but not sure, while the card asks why, Ask offers
     await picture(tab, frame, seen, 'fix-ask');
     assert.equal(
       await tap(frame, seen, WHY_HINT),
-      `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I guessed “${q.options[q.answer]}” and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
+      `${from(quiz + 1, blocks.length, check, topic)} The question: “${q.q}” I answered “${q.options[q.answer]}” without being sure and it was right. The lesson asks me to say why in my own words first. ${WHY_HINT}`,
     );
     // Skip shows the lesson's reason: then why, in full, and the lesson's own questions.
     await now(frame).locator('.acts .sec').getByRole('button', { name: 'Skip', exact: true }).click();
@@ -807,7 +807,7 @@ test('content-4: for a code exercise, Practise more says what the student predic
     };
     // Wrong predictions, code that prints nothing, and code that stops on a misspelt name.
     await missed([
-      ['predict-list', '3\nlime', 'I predicted “3 lime”'],
+      ['predict-list', '3\nlime', 'I predicted “3 → lime”'],
       ['predict-copy', '[70, 85]', 'I predicted “[70, 85]”'],
       ['squares', 'for n in range(1, 6):\n    n * n', 'my code printed nothing'],
       ['total', 'print(totl)', 'my code stopped with an error'],
@@ -821,7 +821,7 @@ test('content-4: for a code exercise, Practise more says what the student predic
     await missed([
       ['predict-list', 'lime', 'I predicted “lime”'],
       ['predict-copy', '“[70, 85]”', 'I predicted “"[70, 85]"”'],
-      ['squares', 'for n in range(1, 4):\n    print(n * n)', 'my code printed “1 4 9”'],
+      ['squares', 'for n in range(1, 4):\n    print(n * n)', 'my code printed “1 → 4 → 9”'],
       ['total', 'while True:\n    pass', 'my code ran too long and was stopped'],
     ]);
     assert.deepEqual(seen.errors, []);

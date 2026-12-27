@@ -32,13 +32,16 @@ function turned({ options, answer }, again) {
   return right !== '' && right !== first[answer] && first.includes(right) && then.indexOf(right) === then.lastIndexOf(right);
 }
 
-/** A line for each thing the second cases of a lesson that passed checkLesson could do better, or none. */
-export function againNotes(lesson) {
+/**
+ * A line for each thing the second cases of a lesson that passed checkLesson could do better, or none.
+ * again: the lesson is to be sent again, so the student will not miss a question of this one.
+ */
+export function againNotes(lesson, { again: resent = false } = {}) {
   const pairs = lesson.blocks.flatMap((b) => (b.questions ?? b.problems ?? []).flatMap((q, k) => (q.again ? [[`"${b.id}" #${k + 1}`, q, q.again]] : [])));
   const named = (test) => pairs.filter(([, q, again]) => test(q, again)).map(([name]) => name);
   const notes = [];
   const passes = named((q, again) => (q.options ? turned(q, again) : Boolean(q.accept && q.wrong?.some((w) => again.accept.some((a) => sameText(a, w.answer))))));
-  if (passes.length) notes.push(`A wrong answer of ${passes.join(', ')} is the right one of its "again": a student who says the same once more in the review is marked right, and may still have the wrong idea. If they missed one of these, ask them why in the chat. Next time take a second case where the old mistake is wrong again, with options of its own.`);
+  if (passes.length) notes.push(`A wrong answer of ${passes.join(', ')} is the right one of its "again": a student who says the same once more in the review is marked right, and may still have the wrong idea.${resent ? '' : ' If they missed one of these, ask them why in the chat.'} Next time take a second case where the old mistake is wrong again, with options of its own.`);
   // Two reasons fewer than the question has, or none, is more than one mistake that can't be made there.
   const bare = named((q, again) => q.wrong && (!again.wrong || (q.wrong.length - again.wrong.length > 1 && again.wrong.length * 2 <= q.wrong.length)));
   if (bare.length) notes.push(`The "again" of ${bare.join(', ')} leaves out "wrong" answers that its question has. The same mistakes are as likely there: next time give each its new number or word, and its reason.`);

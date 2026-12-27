@@ -380,6 +380,10 @@ test('teach’s result: the same rules word for word, how the page’s summary r
     const one = copy(QUICK.lesson);
     one.blocks = one.blocks.filter((b) => b.type !== 'practice');
     assert.match((await call('teach', { research: idOf(QUICK), lesson: one })).text, /The page marks 1 quiz question by itself/);
+    // Code the student guesses, changes or writes is marked too; a program they only run is not.
+    const code = (id, task, more) => ({ type: 'code', id, title: id, language: 'python', task, prompt: 'Look at it.', code: 'print(1)', sources: [1], ...more });
+    one.blocks.push(code('guess', 'predict'), code('change', 'modify', { solution: 'print(2)' }), code('watch', 'run'));
+    assert.match((await call('teach', { research: idOf(QUICK), lesson: one })).text, /The page marks 1 quiz question and 2 code exercises by itself/);
     const { tools } = await client.listTools();
     const description = tools.find((t) => t.name === 'teach').description;
     assert.doesNotMatch(description, /The context tells you/);

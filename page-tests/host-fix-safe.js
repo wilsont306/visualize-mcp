@@ -559,6 +559,12 @@ test('the practice page reads as a set of problems: its subject and how many, no
     await shoot(tab, frame, 'fix-safe-practice');
     assert.deepEqual(await ask(frame), ['Which ideas do I need for these?', 'Can you show me a worked example first?', 'What should I know before I start?']);
     assert.equal(await tap(frame, seen, 0), 'I’m starting the practice set “Quicksort”. It has 2 problems to work out. Which ideas do I need for these?');
+    // In the review too: it has no step to name, so there it is the problem's number.
+    await press(frame);
+    await now(frame).locator('.answer').fill('500');
+    await press(frame);
+    await toStep(frame, -1); // on to the recap, which the review comes before
+    assert.deepEqual([await at(frame), await now(frame).locator('.was').textContent()], ['step-practice-0-review', 'In problem 1 you said “500”. Try it on a new case.']);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
