@@ -43,8 +43,8 @@ const machine = (over = {}) => ({
 const note = (n) => ({ type: 'note', id: `n${n}`, title: `Note ${n}`, text: 'A short note.', sources: [1] });
 
 // Before the page has the lesson: keeps each scene and camera as they are made, and counts what the card is asked to draw. slow: how
-// long the card takes for a picture, as far as the page can tell.
-const spy = (frame, slow = 0) => frame.evaluate((ms) => {
+// long the card takes for a picture, as far as the page can tell; without it the page can't tell, as other tests may keep this machine busy.
+const spy = (frame, slow = null) => frame.evaluate((ms) => {
   window.scenes = [];
   window.cameras = [];
   for (const [name, list] of [['Scene', window.scenes], ['PerspectiveCamera', window.cameras]]) {
@@ -70,18 +70,26 @@ const spy = (frame, slow = 0) => frame.evaluate((ms) => {
       return own.apply(this, given);
     };
   }
-  let since = 0;
+  // The clock says that a picture took so long, however busy this machine is.
+  const clock = performance.now.bind(performance);
+  let [since, says] = [0, null];
+  performance.now = () => says ?? clock();
   const fence = proto.fenceSync;
   proto.fenceSync = function (...given) {
-    since = performance.now();
+    since = clock();
+    if (ms !== null) says = since;
     return fence.apply(this, given);
   };
   proto.clientWaitSync = function () {
-    return performance.now() - since < ms ? this.TIMEOUT_EXPIRED : this.ALREADY_SIGNALED;
+    if (ms === null) return this.WAIT_FAILED;
+    if (clock() - since < ms) return this.TIMEOUT_EXPIRED;
+    says = since + ms;
+    queueMicrotask(() => (says = null));
+    return this.ALREADY_SIGNALED;
   };
 }, slow);
 
-async function open(blocks, { slow = 0, context = FULL, ...rest } = {}) {
+async function open(blocks, { slow = null, context = FULL, ...rest } = {}) {
   const host = await openHost(CAPS, context, { width: 900, ...rest });
   await spy(host.frame, slow);
   await show(host, { example: 'quicksort', lesson: { blocks, keyPoints: undefined, image: undefined, pace: 'steps' } });
@@ -274,6 +282,54 @@ test('what flows glides on by itself, three heads to a ring, 30 pictures a secon
   assert.equal(await drawnIn(frame, 600), 0, 'nor in a hidden tab');
   assert.deepEqual(seen.errors, []);
   await tab.close();
+});
+
+// Where the arrow of the pose is, from its tail to its tip, and how far its tail is from the nearest point of a part.
+const arrowAt = (frame, id) => frame.evaluate((name) => {
+  const push = new THREE.Color('#4fae8a');
+  const scene = window.scenes.find((s) => s.getObjectByName(name));
+  let ends = null;
+  scene.traverseVisible((o) => {
+    if (!o.isMesh || !o.material.color?.equals(push)) return;
+    o.geometry.computeBoundingBox();
+    ends = [o.geometry.boundingBox.min.y, o.geometry.boundingBox.max.y].map((y) => o.localToWorld(new THREE.Vector3(0, y, 0)));
+  });
+  let least = Infinity;
+  const point = new THREE.Vector3();
+  scene.getObjectByName(name).traverse((o) => {
+    if (!o.isMesh || o.userData.line) return;
+    const { position } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++) least = Math.min(least, point.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).distanceTo(ends[0]));
+  });
+  return { from: ends[0].toArray(), to: ends[1].toArray(), off: least };
+}, id);
+
+test('an arrow on a hand starts on its skin, at the thumb where its words say so, at the fingertips, or in the palm', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, { id: 'hand', parent: 'board', shape: 'hand', kind: 'right open', size: [4.5, 1.25, 2.6], at: [0, 1.6, 0] }];
+  const { tab, frame } = await openModel({ parts, keyframes: ['Thumb up', 'Fingers up', 'Out of the palm'].map((says, t) => ({ t, caption: says, arrows: [{ on: 'hand', way: [0, 1.2, 0], says }] })) });
+  const found = [];
+  for (let k = 0; k < 3; k++) {
+    if (k) await next(frame);
+    await steady(frame);
+    found.push(await arrowAt(frame, 'hand'));
+  }
+  for (const [k, { off }] of found.entries()) assert.ok(off < 0.15, `arrow ${k + 1} starts ${off} from the hand`);
+  const [thumb, fingers, palm] = found.map(({ from }) => from);
+  assert.ok(thumb[2] > palm[2] + 0.6, `the thumb is at the side: ${JSON.stringify({ thumb, palm })}`);
+  assert.ok(fingers[0] > palm[0] + 1.5 && fingers[0] > thumb[0] + 0.8, `the fingertips are out in front: ${JSON.stringify({ thumb, fingers, palm })}`);
+  await tab.close();
+});
+
+test('an arrow on a long part starts where it is free, if what stands before the middle would hide it', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, { id: 'bar', parent: 'board', shape: 'box', size: [8, 0.4, 0.4], at: [0, 1, -1], tone: 'blue' }, { id: 'wall', parent: 'board', shape: 'box', size: [3, 4, 0.3], at: [0, 2.1, 1], tone: 'red' }];
+  const keyframes = [{ t: 0, caption: 'Pushed up.', arrows: [{ on: 'bar', way: [0, 1.5, 0] }] }, { t: 1, caption: 'Still.' }];
+  for (const [there, middle] of [[parts, false], [parts.slice(0, 2), true]]) {
+    const { tab, frame } = await openModel({ parts: there, keyframes });
+    const { from } = await arrowAt(frame, 'bar');
+    assert.ok(middle ? Math.abs(from[0]) < 0.05 : Math.abs(from[0]) > 1.6, `from ${from}`);
+    assert.ok(Math.abs(from[0]) < 4 && Math.abs(from[1] - 1.2) < 0.1, 'on the bar');
+    await tab.close();
+  }
 });
 
 test('rods that go on from one another are one way for what flows: few arrowheads, evenly apart, however many rods there are', { timeout: 60000 }, async () => {

@@ -993,7 +993,8 @@ stands higher in the picture than the level it has.
   keyboard and a screen reader, name all the parts.
 - Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "Wheel"). Where the lesson's words tell
   them apart ("turn wheel 2"), each has its own name.
-- **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the part it is about,
+- **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the skin of the part it is about, on a hand at the
+  thumb, the fingertips or the palm where its words say so, and along a long part where it is free. It goes the way the lesson says,
   and is drawn whole over whatever is before it, so that it is always plain. What it says is a tag, with a small arrow of the same colour before
   it that points the same way. One that shows a turn goes three quarters of the way round its part, just outside it, yellow,
   the way that part turns next, and only shows faintly through what is before it, so that one sees it go round.

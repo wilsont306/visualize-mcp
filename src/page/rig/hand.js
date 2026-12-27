@@ -536,7 +536,7 @@ export function handSpots(kind) {
     const all = at.reduce((sum, p) => sum.add(new THREE.Vector3(...p)), new THREE.Vector3()).divideScalar(at.length).sub(middle).divide(size);
     return [all.x, all.y, left ? -all.z : all.z];
   };
-  return { thumb: share(thumb.j[2], thumb.j[3]), fingers: share(fingers[1].j[1], fingers[1].j[2], fingers[2].j[1], fingers[2].j[2]), palm: share(fingers[1].j[0], fingers[2].j[0], thumb.j[0]) };
+  return { thumb: share(thumb.j[2], thumb.j[3]), fingers: share(fingers[1].j[1], fingers[1].j[2], fingers[2].j[1], fingers[2].j[2]), palm: share(fingers[1].j[0], fingers[2].j[0], thumb.j[0]), thumbTip: share(thumb.j.at(-1)), fingerTips: share(fingers[1].j.at(-1), fingers[2].j.at(-1)) };
 }
 
 export function hand(p, kit) {

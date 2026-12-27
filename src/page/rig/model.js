@@ -14,6 +14,7 @@ const glass = (p) => p.tone === 'glass' || GLASS.has(p.shape);
 const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
 const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
 
+const FREE = 0.7; // how much of an arrow is free of other parts where it starts, if there is such a place
 const END_ON = 0.9; // how nearly along its way one looks for an arrowhead that flows to show its tip or its tail
 const LEAST = 18; // how long an arrowhead that flows is at least, in pixels, seen from its side
 const DASHES = 7; // the most dashes of a part that is half there
@@ -207,6 +208,7 @@ export async function modelOf(b, studio) {
     for (const part of parts) if (!part.link) part.hinge.matrix.fromArray(places.get(part.p.id));
     spin.updateMatrixWorld(true);
     for (const part of parts) if (part.link) lay(part, places);
+    spin.updateMatrixWorld(true);
     for (const { index, entry } of arrows) if (index === now.index) aim(entry);
     for (const part of parts) {
       part.there = 1 - (now.hidden[part.p.id] ?? 0);
@@ -276,7 +278,12 @@ export async function modelOf(b, studio) {
     return found.map(({ at: p }) => p).filter((p, k, all) => all.findIndex((other) => other.equals(p)) === k);
   }
 
-  // ---- Arrows: from the side of a part out, the way the lesson says, in the root's own space
+  const solidsIn = (body) => {
+    const meshes = [];
+    body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && !o.userData.through && meshes.push(o));
+    return meshes;
+  };
+  // ---- Arrows: from the skin of a part out, the way the lesson says, in the root's own space
   let arrows = [];
   let flows = [];
   const box = new THREE.Box3();
@@ -337,6 +344,37 @@ export async function modelOf(b, studio) {
     }
   }));
   const reach = Math.max(1e-6, box.getSize(vector()).length() / 2); // half of the way across all of it
+  // Where an arrow can start: at the place on a hand that its words mean; else in the middle of its part, or, along a long one, nearer
+  // to its ends. Points in the part's own space, or for a part between two others how far on it is.
+  function startsOf(part, says) {
+    const { p } = part;
+    if (part.link) return [0.5, 0.3, 0.7, 0.15, 0.85];
+    if (p.shape === 'hand') {
+      const which = /\bthumb/i.test(says) ? 'thumbTip' : /\bfinger/i.test(says) ? 'fingerTips' : /\bpalm/i.test(says) ? 'palm' : null;
+      return [!which ? part.middle.clone() : vector(handSpots(p.kind)[which].map((share, k) => share * p.size[k]))];
+    }
+    if (p.shape === 'tube' && p.path) return [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92].map((u) => pathOf(p).getPointAt(u));
+    const long = [0, 1, 2].reduce((best, k) => (p.size[k] > p.size[best] ? k : best), 0);
+    if (ROUND.has(p.shape) || p.size.some((v, k) => k !== long && p.size[long] < 2 * v)) return [part.middle.clone()];
+    return [0, 0.35, -0.35, 0.7, -0.7, 0.88, -0.88].map((share) => {
+      const at = part.middle.clone();
+      at.setComponent(long, at.getComponent(long) + (share * p.size[long]) / 2);
+      return at;
+    });
+  }
+  // How much of an arrow is free as the model is first seen: of some points along it and at its sides, from 0 to 1.
+  const seenFrom = vector([Math.sin(kit.eye[0]) * Math.cos(kit.eye[1]), Math.sin(kit.eye[1]), Math.cos(kit.eye[0]) * Math.cos(kit.eye[1])]);
+  function freeOf({ ends: [first, last], thick }) {
+    const across = last.clone().sub(first).cross(seenFrom).normalize().multiplyScalar(thick);
+    let [free, all] = [0, 0];
+    for (const along of [0.15, 0.4, 0.65, 0.9]) for (const beside of [-1, 0, 1]) {
+      ray.set(first.clone().lerp(last, along).addScaledVector(across, beside * (along > 0.6 ? 0.8 : 0.4)), seenFrom);
+      all += 1;
+      free += Number(!parts.some((part) => part.there > 0.5 && !glass(part.p) && ray.intersectObjects(solidsIn(part.body), false).length));
+    }
+    return free / all;
+  }
+  const ray = new THREE.Raycaster();
   function aim(entry) {
     const { part, link, long, push, thick, sight } = entry;
     if (entry.kind === 'turn') {
@@ -348,9 +386,16 @@ export async function modelOf(b, studio) {
     }
     way.copy(push).applyQuaternion(root.hinge.getWorldQuaternion(new THREE.Quaternion()));
     const own = way.clone().applyQuaternion(part.body.getWorldQuaternion(new THREE.Quaternion()).invert());
-    if (part.link) from.copy(part.from).add(part.to).multiplyScalar(0.5).applyMatrix4(part.hinge.matrixWorld);
-    else world(part, from);
-    from.addScaledVector(way, side(part, own) + 0.012 * reach);
+    const start = entry.starts[entry.start];
+    if (part.link) from.copy(part.from).lerp(part.to, start).applyMatrix4(part.hinge.matrixWorld);
+    else part.body.localToWorld(from.copy(start));
+    // From its real skin, that way: for as long as it stands the same way, that is so far from there.
+    if (!entry.own || entry.own.distanceTo(own) > 1e-3 || entry.of !== start) {
+      ray.set(from.clone().addScaledVector(way, 3 * reach), way.clone().negate());
+      const [skin] = ray.intersectObjects(solidsIn(part.body), false);
+      Object.assign(entry, { own: own.clone(), of: start, out: skin ? 3 * reach - skin.distance : entry.told ? 0 : side(part, own) });
+    }
+    from.addScaledVector(way, entry.out + 0.012 * reach);
     to.copy(from).addScaledVector(way, long);
     entry.ends = [from.clone(), to.clone()];
     root.hinge.worldToLocal(from);
@@ -422,10 +467,24 @@ export async function modelOf(b, studio) {
     studio.whole(link.group);
     const number = parts.length + k;
     const sight = see(number, root.hinge, { shape: 'cylinder', size: [2 * thick, long, 2 * thick] });
-    const entry = { part: partOf(a.on), link, long, push: push.normalize(), kind: a.kind ?? 'push', thick, sight };
+    const entry = { part: partOf(a.on), link, long, push: push.normalize(), kind: a.kind ?? 'push', thick, sight, starts: startsOf(partOf(a.on), a.says ?? ''), start: 0, told: partOf(a.on).p.shape === 'hand' && /\b(?:thumb|finger|palm)/i.test(a.says ?? '') };
     return { index, number, says: a.says ?? '', link, entry };
   }));
   for (const { index, entry } of arrows) entry.sight.index = index;
+  // Each starts at the first place where most of it is free, or at the best there is.
+  for (const { index, entry } of arrows) {
+    if (!(entry.starts?.length > 1)) continue;
+    pose(frames[index].t);
+    let best = [-1, 0];
+    for (let k = 0; k < entry.starts.length && best[0] < FREE; k++) {
+      entry.start = k;
+      aim(entry);
+      const free = freeOf(entry);
+      if (free > best[0] + 0.01) best = [free, k];
+      await breathe();
+    }
+    [, entry.start] = best;
+  }
 
   // ---- What flows: small arrowheads on the path of a part, as far from one another as they are along all of it
   // They are twice as wide as the wire they run along, and never large.
@@ -554,11 +613,6 @@ export async function modelOf(b, studio) {
   const floor = box.min.y - (still ? 0.002 : 0.09) * reach;
   studio.stand({ middle: box.getCenter(vector()), reach: 1.05 * reach, floor });
 
-  const solidsIn = (body) => {
-    const meshes = [];
-    body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && !o.userData.through && meshes.push(o));
-    return meshes;
-  };
   // How well one sees this part, or arrow, along a ray: 0 not at all, 1 through something, 2 with nothing before it.
   function meets(ray, who) {
     const arrow = who >= parts.length ? arrows.find(({ index, number }) => index === now.index && number === who) : null;
