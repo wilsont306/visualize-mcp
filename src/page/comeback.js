@@ -108,7 +108,7 @@ const begin = (research) => `call research_plan with research ${research}, then 
 // The words with n of the questions, the subject in so many letters and each question in so much room.
 function put({ topic, research, ...lists }, n, letters, room) {
   const subject = straight(topic);
-  const about = subject.length <= letters ? subject : `${startOf(subject, letters) || subject.slice(0, letters)}...`;
+  const about = subject.length <= letters ? subject : `${startOf(subject, letters) || subject.slice(0, letters).replace(/[\uD800-\uDBFF]$/, '')}...`;
   let left = n;
   const aims = AIMS.flatMap(([list, what]) => {
     const named = (lists[list] ?? []).slice(0, left);
