@@ -1,7 +1,7 @@
 // What a 3D model that holds to the rules (rig.js) could still do better, for teach's reply: a part that hangs in the air,
 // one that turns into another, gears that don't mesh, a named part behind others, a colour no part has, a part nobody can
-// see, a pose that points at nothing. A remark can cost the student a lesson written again, so each is made only where it is sure: the shapes are
-// taken as larger than they are to say that two are apart, and as smaller to say that one is in the other.
+// see, a pose that points at nothing, an arrow that goes round against its part. A remark can cost the student a lesson written
+// again, so each is made only where it is sure: the shapes are taken as larger than they are to say that two are apart, and as smaller to say that one is in the other.
 // Server only: the page does not load it.
 import { kinds } from '../page/rignames.js';
 import { boxesAt, filled, framesAt, HOLE, isRoot, linkEnds, outOf, partBox, poseAt, VIEW } from '../engines/rig.js';
@@ -47,7 +47,7 @@ export function rigNotes(b, names = {}, budget = { left: WORK }) {
     const others = (all) => [...new Map(all.map((s) => [s.parts, s]).reverse()).values()].reverse(); // the first of those that stand the same
     const poses = others(times.map(stands));
     const between = others(times.slice(1).map((t, i) => stands((times[i] + t) / 2)));
-    const looks = [() => into(b, poses, between), () => gears(b), () => behind(b, stands), () => afloat(b, poses), () => hands(b), () => colours(b), () => unseen(b, poses), () => pointless(b, names), () => alike(b, stands), () => unturned(b), () => idle(b)];
+    const looks = [() => into(b, poses, between), () => gears(b), () => behind(b, stands), () => against(b), () => afloat(b, poses), () => hands(b), () => colours(b), () => unseen(b, poses), () => pointless(b, names), () => alike(b, stands), () => unturned(b), () => idle(b)];
     for (const look of looks) if (notes.length < MOST) notes.push(...look());
   } catch (err) {
     if (err !== SPENT) throw err;
@@ -541,6 +541,66 @@ function alike(b, stands) {
     run = same ? [...run, other] : [other];
     const like = same && words(one) === words(other) ? [one, other] : run.length > 2 ? run : null;
     if (like) return [`the poses at ${list(like.map(({ t }) => at(t)))} look alike, as nothing moves, comes, goes or gets an arrow between them. Next time show there what the captions tell, or make fewer poses of them.`];
+  }
+  return [];
+}
+
+// An arrow of kind "turn" whose way goes round against its part. Said only where it can't be meant so: from its pose on the part
+// turns just the other way, and it did not turn with the arrow on its way there. (Without a way the page takes the right one.)
+// It may also mean how the part turns on what carries it, or what carries it itself, as a pedal that stays level goes round with
+// its crank: so it has to be against each of these.
+function against(b) {
+  const k = b.keyframes;
+  if (!k.some((f) => f.arrows?.some((a) => a.kind === 'turn' && a.way))) return [];
+  const known = new Map(b.parts.map((p) => [p.id, p]));
+  const root = b.parts.find(isRoot).id;
+  const frames = new Map();
+  const framesOf = (t) => {
+    if (!frames.has(t)) {
+      takes(b.parts.length);
+      frames.set(t, framesAt(b, t));
+    }
+    return frames.get(t);
+  };
+  const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const axes = (m) => [0, 4, 8].map((c) => m.slice(c, c + 3));
+  // How a part turns from one moment to the next in the space of what it hangs from: the axis by the right hand, in the root's space, as long as the turn.
+  const spin = (id, base, one, two) => {
+    const inside = (fs) => axes(fs.get(id)).map((u) => axes(fs.get(base)).map((v) => dot(u, v)));
+    const [was, is] = [inside(one), inside(two)];
+    const own = [0, 1, 2].map((i) => was.reduce((sum, u, j) => sum + cross(u, is[j])[i], 0) / 2);
+    const [carrier, ground] = [axes(one.get(base)), axes(one.get(root))];
+    const world = [0, 1, 2].map((i) => carrier.reduce((sum, v, j) => sum + v[i] * own[j], 0));
+    return ground.map((v) => dot(world, v));
+  };
+  // Between two poses: 1 where it turns with the arrow in some way, -1 where only against it, 0 where it does not turn or not clearly.
+  const goes = (a, n) => {
+    if (n < 0 || n + 1 >= k.length) return 0;
+    const way = a.way.map((v) => v / Math.hypot(...a.way));
+    const span = k[n + 1].t - k[n].t;
+    const chain = [];
+    for (let p = known.get(a.on); p; p = known.get(p.parent)) if (isRoot(p) || p.id === a.on || p.axis !== undefined) chain.push(p.id); // what is fixed to another turns as that does
+    let found = 0;
+    for (const share of [0.3, 0.7]) {
+      const [one, two] = [0, 1e-6].map((more) => framesOf(k[n].t + span * (share + more))); // so near that no wheel gets round in between
+      for (const [i, id] of chain.entries()) {
+        for (const base of chain.slice(i + 1)) {
+          takes(1);
+          const turn = spin(id, base, one, two);
+          const fast = Math.hypot(...turn);
+          if (fast < 1e-10) continue;
+          if (dot(turn, way) > -0.9 * fast) return 1; // with it, or about another axis: that is not judged
+          found = -1;
+        }
+      }
+    }
+    return found;
+  };
+  for (const [n, f] of k.entries()) {
+    for (const a of f.arrows ?? []) {
+      if (a.kind !== 'turn' || !a.way || known.get(a.on).between || goes(a, n) !== -1 || goes(a, n - 1) === 1) continue;
+      return [`the turn arrow on "${a.on}" at ${at(f.t)} goes the other way round than the part turns then. Next time leave out its "way" if the part or one it hangs from has an "axis", or turn it round: [${a.way.map((v) => (v ? -v : 0)).join(', ')}].`];
+    }
   }
   return [];
 }
