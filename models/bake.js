@@ -194,6 +194,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     else if (o.material.type !== 'ShaderMaterial') surfaces.push({ o, shapes: [], shows: [] });
   });
   const names = [];
+  const moves = {}; // the small names whose place goes along with its part
   for (let k = 0; k < moments; k++) {
     const t = k / MOMENTS;
     it.pose(t);
@@ -209,7 +210,10 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
       s.shapes.push(placesOf(s.o, pairs('a', 'b'), pairs('a1', 'b1'), squeeze.value, s.o.userData.also, also?.value));
       s.shows.push(seen(s.o));
     }
-    if (k % 5 === 0) names.push(it.names(t));
+    if (k % 5 === 0) {
+      names.push(it.names(t));
+      for (const [one, n] of Object.entries(it.small ?? {})) if (typeof n.at === 'function') (moves[one] ??= []).push(n.at(t).clone());
+    }
   }
 
   it.pose(0); // the paints are taken as they are at rest
@@ -337,12 +341,12 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     ...(names.some((all) => all[i].state) ? { state: names.map((all) => all[i].state ?? '') } : {}),
   }));
   const view = { ...it.view, look: place(it.view.look) };
-  // Where a small name points is looked for, or told by the model: { slot: { at: V(…), room: 0.4 } }.
+  // Where a small name points is looked for, or told by the model: { slot: { at: V(…), room: 0.4 } }. A place that moves is a list of places.
   const told = it.small ?? {};
   const close = [
     ...smallNames(thinned, it.view, small.filter((one) => !own.includes(one) && !told[one])),
     ...Object.entries(told).map(([id, n]) => ({ id, room: 0.5, ...n })),
-  ].map(({ at, ...n }) => ({ ...n, at: place(at) }));
+  ].map(({ at, ...n }) => ({ ...n, at: moves[n.id] ? once(moves[n.id].map(place)) : [place(at)] }));
   const packed = stream.packed();
   return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), ...(times ? { times } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }

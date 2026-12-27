@@ -236,6 +236,7 @@ export function make() {
   // the water beside the guard cells
   const sips = [-1, 1].flatMap((side) => [0.5, -0.5].map((y) => ({ side, y, m: put('sip1', make.drop(0.23), patch) })));
   const share = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [[a, x], [b, y]] = [keys[i - 1], keys[i]]; return x + (y - x) * step(a, b, t); } return keys.at(-1)[1]; };
+  const spot = (id) => (t) => { const [, way, keys] = movers.find(([m]) => m.userData.id === id); return way.getPointAt(share(keys, t)); };
   return {
     model, steps: 6, floor: -7.2, view: { yaw: -0.3, pitch: 0.24, dist: 31, look: V(0.7, -0.1, -0.8), reach: 9 },
     lit: { pal: 0.35, vein: 0.5 }, times: [1800, 2600, 2400, 1600, 2800, 1800],
@@ -248,7 +249,16 @@ export function make() {
       stay.forEach(({ m, a, b }) => m.position.lerpVectors(a, b, step(5.2, 5.9, t)));
       for (const [m, from, till] of trails) m.visible = t >= from && t < till;
     },
-    small: { xy1: { at: V(X(3.62), Y(6.55), JUT.x - 0.2), room: 0.3 }, ca: { at: curves.a.getPointAt(1), room: 0.3, during: [[1.95, 3.3]], beside: [150, -60], wide: true }, va1: { at: curves.v.getPointAt(0.42), room: 0.3, during: [[2.95, 4.1]], beside: [60, 120], wide: true }, ox1: { at: curves.o.getPointAt(0), room: 0.3, during: [[3.9, 4.1]], beside: [110, -100], wide: true }, su1: { at: curves.s.getPointAt(0), room: 0.3, during: [[3.9, 4.1]], beside: [235, -78], wide: true } },
+    small: {
+      xy1: { at: V(X(3.62), Y(6.55), JUT.x - 0.2), room: 0.3 },
+      // the same cells as in the piece on the right: their name says so on the whole picture too
+      cutL: { at: V(X(9.62), Y(0.5), 0.02), room: 0.4, beside: [-150, 95], wide: true },
+      // what moves takes its name along
+      ca: { at: spot('ca'), room: 0.3, during: [[1.05, 3.3]], beside: [150, -60], wide: true },
+      va1: { at: spot('va1'), room: 0.3, during: [[2.3, 5.2]], beside: [60, 120], wide: true },
+      ox1: { at: spot('ox1'), room: 0.3, during: [[3.9, 5.2]], beside: [110, -100], wide: true },
+      su1: { at: spot('su1'), room: 0.3, during: [[3.9, 5.2]], beside: [235, -78], wide: true },
+    },
     names() {
       return [
         { id: 'air', at: AIR.clone().setZ(-0.3), dx: 190, dy: 100, near: 13 },

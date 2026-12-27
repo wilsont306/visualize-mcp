@@ -220,7 +220,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const all = model.names.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: n.spots ? n.spots[0].map((_, k) => point(n.spots.map((s) => s[k]))) : [], beside: [0, 1].map((k) => atTime(n.beside.map((b) => b[k]), share())), state: n.state ? n.state[Math.round(share() * (n.state.length - 1))] : '' }));
     // The names that are there only from near, and those of them that the model wants to be seen on the whole picture too.
     const close = model.small.filter((n) => (near || (n.beside && !(small && n.wide))) && (!n.during || n.during.some(([from, to]) => t >= from && t <= to)));
-    return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: new THREE.Vector3(...n.at), more: [], beside: n.beside ?? [0, 0], close: !n.beside || (small && n.wide) }))];
+    return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: [], beside: n.beside ?? [0, 0], close: !n.beside || (small && n.wide) }))];
   }
   function setNames() {
     if (front && front.share < 0.6) {
@@ -366,7 +366,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const tiny = model.small.find((it) => it.id === id);
     const around = body.around(id);
     const from = near && zoom ? near.at.clone().lerp(look, 1 - zoom) : null;
-    const next = { id, part: parts.get(id), at: n ? point(n.at) : at ?? (tiny ? new THREE.Vector3(...tiny.at) : around.center.clone()), dist: n?.near ?? clamp(around.radius * 4.2, 10, 19) };
+    const next = { id, part: parts.get(id), at: n ? point(n.at) : at ?? (tiny ? point(tiny.at) : around.center.clone()), dist: n?.near ?? clamp(around.radius * 4.2, 10, 19) };
     pointed = null;
     onNear(next.part);
     if (from) {

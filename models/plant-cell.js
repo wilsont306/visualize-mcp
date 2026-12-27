@@ -92,7 +92,6 @@ const VAC = BAG.map((g, k) => {
 function vacAt(k, th, v, off = 0) { const g = VAC[k], y = clamp(th / PI) * NU, x = (((v % 1) + 1) % 1) * NV, i = min(NU - 1, y | 0), j = x | 0, f = y - i, e = x - j, at = (a, b) => g.r[a * NV + (b % NV)], r = (at(i, j) * (1 - e) + at(i, j + 1) * e) * (1 - f) + (at(i + 1, j) * (1 - e) + at(i + 1, j + 1) * e) * f; const d = bagWay(g, clamp(th, 0, PI), v * TAU).normalize(); return d.multiplyScalar(r + off).add(g.c).toArray(); }
 const openAt = (v) => OPENING + 0.035 * sin(3 * TAU * v + 0.6) + 0.03 * sin(5 * TAU * v + 2);
 
-const FULL = [[0, 0.25], [1.88, 2]]; // when all lies where it lay at first
 
 export function make() {
   const model = new THREE.Group(), add = (id, ...things) => { for (const o of things) model.add(as(id, o)); };
@@ -151,10 +150,10 @@ export function make() {
   const out = (t) => step(0.2, 0.9, t) * (1 - step(1.2, 1.9, t));
   const place = (name, dx, dy, dz) => { const it = THINGS[name]; return it.at.clone().lerp(it.to, squeeze.value).add(V(dx, dy, dz)); };
   const onSkin = (a, b) => V(...a).lerp(V(...b), squeeze.value);
+  const along = (name, x, y, z) => (t) => THINGS[name].to.clone().sub(THINGS[name].at).multiplyScalar(out(t)).add(V(x, y, z)); // a place that goes along with its thing
   return { model, steps: 2, squeeze, floor: -6.05, times: [2000, 2000],
     lit: { membrane: 0.8, vacuole: 0.7 },
-    // a name from near can't move along with its part, so these three are there only while the cell is full
-    small: { core: { at: V(-4.71, -1.3, -1.28), room: 0.54, during: FULL }, disc1: { at: V(-4.3, 2.77, -0.81), room: 0.57, during: FULL }, fold1: { at: V(-1.67, -3.12, -0.35), room: 0.44, during: FULL },
+    small: { core: { at: along('nucleus', -4.71, -1.3, -1.28), room: 0.54 }, disc1: { at: along('green1', -4.3, 2.77, -0.81), room: 0.57 }, fold1: { at: along('mito1', -1.67, -3.12, -0.35), room: 0.44 },
       sap: { at: V(1.75, -0.4, 0.3), room: 1.2, beside: [225, 150], wide: true } },
     simplified: 'The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. A real cell holds many more chloroplasts. The wall and both skins are drawn far too thick. Salt water fills the space between wall and membrane, which isn’t shown. Other small parts are left out.',
     view: { yaw: -0.44, pitch: 0.3, dist: 29.5, look: V(0, 0, -1.4), reach: 7.6 },
