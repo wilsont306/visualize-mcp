@@ -154,7 +154,10 @@ test('a tone or letters that do nothing are told', () => {
 test('two poses that look alike are told, not where something moves, goes, gets an arrow or goes all the way round', () => {
   const pose = (frame) => model([box('bar', [0, 1, 0], [3, 1, 1], { axis: 'y' })], { move: [0, 0, 0], ...frame });
   assert.match(said(pose({})), /the poses at 0 s and 1 s look alike, as nothing moves/);
-  assert.match(said(pose({ names: { bar: '' } })), /look alike/, 'a name is no change');
+  quiet(pose({ names: { bar: '' } }), 'other names on the same picture');
+  const three = pose({ names: { bar: '' } });
+  three.keyframes.push({ t: 2, names: { bar: 'Bar' } });
+  assert.match(said(three), /the poses at 0 s, 1 s and 2 s look alike/, 'three in a row, whatever they name');
   quiet(pose({ joints: { bar: 20 } }));
   quiet(pose({ joints: { bar: 360 } }), 'once round');
   quiet(pose({ slide: { bar: [1, 0, 0] } }));
