@@ -37,10 +37,7 @@ export function shape(pos, tri, mat, { looks = null, colour = null, line = LINE,
   if (colour) { const K = []; for (let i = 0; i < n; i++) colour(P[3 * i], P[3 * i + 1], P[3 * i + 2]).toArray(K, 3 * i); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); }
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; if (line) m.add(new THREE.Mesh(g, line)); return m;
 }
-/** Faces for which every corner is `inside`, and the others. */
-export function parted({ pos, tri }, inside) { const yes = [], no = [], on = new Uint8Array(pos.length / 3); for (let i = 0; i < on.length; i++) on[i] = inside(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]) ? 1 : 0; for (let i = 0; i < tri.length; i += 3) (on[tri[i]] && on[tri[i + 1]] && on[tri[i + 2]] ? yes : no).push(tri[i], tri[i + 1], tri[i + 2]); return [yes, no]; }
-
-/** The same, but with the faces cut through exactly where a value goes through 0: [pos, those above 0, those below]. */
+/** The faces of a skin, cut through exactly where a value goes through 0: [pos, those above 0, those below]. */
 export function sliced({ pos, tri }, value) {
   const P = Array.from(pos), v = range3(pos).map((p) => value(...p)), known = new Map(), out = [[], []];
   const cross = (a, b) => { const key = a < b ? `${a} ${b}` : `${b} ${a}`; if (!known.has(key)) { const t = v[a] / (v[a] - v[b]); known.set(key, P.length / 3); for (let q = 0; q < 3; q++) P.push(pos[3 * a + q] + t * (pos[3 * b + q] - pos[3 * a + q])); } return known.get(key); };

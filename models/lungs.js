@@ -5,7 +5,7 @@
 import { THREE, V, paint } from './kit/kit.js';
 import { smax, smin, step, clamp } from './kit/field.js';
 import { squeeze, lines, stroke, chain, bent, RIM, THIN, HAIR } from './kit/parts.js';
-import { skin, outward, shape, parted, sliced, edges, creases, inked, tubes, thread, threads, bends } from './kit/solids.js';
+import { skin, outward, shape, sliced, edges, creases, inked, tubes, thread, threads, bends } from './kit/solids.js';
 const { PI, sin, cos, hypot, atan2, max, min, abs, exp, sqrt } = Math;
 const rgb = (c) => new THREE.Color(c), mixed = (a, b, t) => rgb(a).lerp(rgb(b), clamp(t)), range = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 let seed = 5; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -54,11 +54,11 @@ const whole = (side) => (x, y, z) => {
   let d = smax(cavity, middle, 0.75); d = smax(d, y - 3.95, 0.8); d = smax(d, domeAt(x, z, false) + 0.13 - y, 0.22); d = smax(d, -1.95 - 0.42 * max(0, 2.6 - z) - y, 0.3);
   return smax(d, 0.17 - heart(x, y, z), 0.22);
 };
-const groove = (v, w = 0.075) => 0.14 * exp(-((v / w) ** 2));
-const lungR = (() => { const f = whole(-1); return (x, y, z) => { const a = split.R(x, y, z), b = split.R2(x, y, z); return f(x, y, z) + groove(a / 1.45) + (a > 0 ? groove(b) : 0); }; })();
+const groove = (v, w = 0.095) => 0.12 * exp(-((v / w) ** 2));
+const lungR = (() => { const f = whole(-1); return (x, y, z) => { const a = split.R(x, y, z), b = split.R2(x, y, z); return max(f(x, y, z) + groove(a / 1.45) + (a > 0 ? groove(b) : 0), 0.015 - bigTubes(x, y, z)); }; })();
 const lungL = (() => { const f = whole(1); return (x, y, z) => max(f(x, y, z) + groove(split.L(x, y, z) / 1.45), 0.015 - bigTubes(x, y, z)); })();
 
-const opens = (side) => (side < 0 ? 1.02 : 1.36); // how far round to the front the wall goes, on each side
+const opens = (side) => (side < 0 ? 0.98 : 1.2); // how far round to the front the wall goes, on each side
 // ---- paints
 const soft = (o = {}) => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.5, ...o }), dull = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.78, envMapIntensity: 0.5, ...o });
 const FLESH = soft(), BONE = paint('#f5e8c9', { rough: 0.55, coat: 0.2 }), SKY = '#a9cdf0', SKYFACE = dull('#e3effb'), WAY = paint('#6d4fd0', { rough: 0.45, coat: 0.3 });
@@ -71,12 +71,12 @@ export function make() {
 
   // ---- the right lung, whole: three lobes, each a shade of its own, and the net one sees on its skin
   const lobes = { R: (x, y, z) => { const a = split.R(x, y, z), b = split.R2(x, y, z); return mixed(a < 0 ? '#e58f86' : b > 0 ? '#f3aea3' : '#ee9f95', '#b9605a', min(1, (groove(a / 1.45, 0.11) + (a > 0 ? groove(b, 0.11) : 0)) * 4.5)); }, L: (x, y, z) => mixed(split.L(x, y, z) < 0 ? '#e58f86' : '#f3aea3', '#b9605a', groove(split.L(x, y, z) / 1.45, 0.11) * 4.5) };
-  { const s = skin(lungR, [-4.3, -4.3, -2.95], [-0.3, 4.2, 2.95], 0.1), m = shape(s.pos, s.tri, FLESH, { looks: (...p) => outward(lungR, p, 0.05), colour: lobes.R, line: RIM });
+  { const s = skin(lungR, [-4.3, -4.3, -2.95], [-0.3, 4.2, 2.95], 0.08), m = shape(s.pos, s.tri, FLESH, { looks: (...p) => outward(lungR, p, 0.05), colour: lobes.R, line: RIM });
     add('lungR', m, inked([...creases(s.pos, s.tri, split.R, { times: 10 }), ...creases(s.pos, s.tri, split.R2, { times: 10, keep: (p) => split.R(p.x, p.y, p.z) > 0.03 })], fineInk));
-    add('lungR', net(s, lungR, (x, y, z) => min(abs(split.R(x, y, z)) / 1.45, split.R(x, y, z) > 0 ? abs(split.R2(x, y, z)) : 9) > 0.16)); }
+    add('lungR', net(s, (x, y, z) => min(abs(split.R(x, y, z)) / 1.45, split.R(x, y, z) > 0 ? abs(split.R2(x, y, z)) : 9) > 0.16)); }
 
   // ---- the left lung, cut open
-  const cutL = (x, y, z) => max(lungL(x, y, z), z), s = skin(cutL, [0.3, -4.3, -2.9], [4.3, 4.2, 0.1], 0.1), [face, back] = parted(s, (x, y, z) => z > -0.004);
+  const cutL = (x, y, z) => max(lungL(x, y, z), z), s = skin(cutL, [0.3, -4.3, -2.9], [4.3, 4.2, 0.1], 0.09), [slicedPos, face, back] = sliced(s, (x, y, z) => z + 0.02); s.pos = slicedPos;
   const inLung = (x, y) => -max(whole(1)(x, y, 0), 0.02 - bigTubes(x, y, 0));
   add('lungL', shape(s.pos, back, FLESH, { looks: (...p) => outward(lungL, p, 0.05), colour: lobes.L, line: RIM }), shape(s.pos, face, dull('#fbd9d2'), { looks: () => V(0, 0, 1), line: null }), cutInk(s, face), inked(creases(s.pos, back, split.L, { times: 10 }), fineInk));
 
@@ -105,9 +105,9 @@ export function make() {
     add('lungL', lines(spots.flatMap(([x, y, r]) => { const t = 6 * chance(); return chain(range(6, (i) => V(x + r * cos(t + i * PI / 3), y + r * 0.8 * sin(t + i * PI / 3), 0.004)), true); }), stroke(0.9, '#d98f86', 0.0008))); }
 
   // ---- the windpipe and the wide tubes: one hollow thing. Its front is gone from under the first rings down into the left lung
-  const front = (x, y) => 0.62 * step(4.42, 4.95, y) + 0.62 * step(-0.42, -0.85, x);
+  const front = (x, y) => 0.62 * step(4.42, 4.95, y) + 0.62 * step(-1.05, -1.5, x);
   const pipe = (x, y, z) => { const d = bigTubes(x, y, z); return max(d, -(d + WALL), y - MOUTH, z - front(x, y), y < 0 ? -0.86 - y : -9); };
-  { const S = skin(pipe, [-1.75, -1, -0.56], [2.75, 6, 0.56], 0.055), onCut = (x, y, z) => abs(z - front(x, y)) < 0.012 && front(x, y) < 0.6, [cut, rest] = parted(S, onCut);
+  { const S = skin(pipe, [-1.75, -1, -0.56], [2.75, 6, 0.56], 0.055), [slicedPos, cut, rest] = sliced(S, (x, y, z) => (front(x, y) < 0.5 ? z - front(x, y) + 0.015 : -1)); S.pos = slicedPos;
     const own = (x, y) => (y > FORK + 0.12 ? 'bore0' : x < 0.75 ? 'treeM' : 'bore2'), by = {}; for (const [k, tri] of [['cut', cut], ['rest', rest]]) for (let i = 0; i < tri.length; i += 3) { const c = [0, 1].map((q) => (S.pos[3 * tri[i] + q] + S.pos[3 * tri[i + 1] + q] + S.pos[3 * tri[i + 2] + q]) / 3), id = own(...c) === 'treeM' && c[0] > 0.1 ? 'bore2' : own(...c); ((by[id] ??= { cut: [], rest: [] })[k]).push(tri[i], tri[i + 1], tri[i + 2]); }
     const looks = (x, y, z) => { const d = bigTubes(x, y, z); return y > MOUTH - 0.01 && d < -0.012 && d > 0.012 - WALL ? V(0, 1, 0) : outward((a, b, c) => bigTubes(a, b, c), [x, y, z]).multiplyScalar(d < -WALL / 2 ? -1 : 1); };
     const colour = (x, y, z) => (bigTubes(x, y, z) < -WALL / 2 ? mixed('#c4ddf6', '#7fa9d6', step(-0.02, -0.4, z) * 0.9 + (y > 4.6 ? 0.5 : 0)) : rgb(SKY));
@@ -158,7 +158,7 @@ export function make() {
   const S = 1.13, SPOT = V(4.55, 2.5, 0), bunch = new THREE.Group(), addS = (id, ...things) => bunch.add(...as(id, ...things)); bunch.position.copy(SPOT); bunch.scale.setScalar(S); model.add(bunch);
   const CUT = 0.32, ball = (x, y, z, r) => [x, y, z, r], bubbles = [...range(7, (k) => { const a = PI / 2 + (k + 1) * PI / 4; return ball(1.0 * cos(a), 1.0 * sin(a), 0.05 * sin(k * 2), 0.6); }), ...range(5, (k) => { const a = PI / 2 + (k + 0.5) * 2 * PI / 5; return ball(0.72 * cos(a), 0.72 * sin(a), -0.85, 0.6); }), ball(0, 0, -1.15, 0.6), ball(-0.62, 1.42, -0.1, 0.5), ball(0.62, 1.42, -0.1, 0.5), ball(-0.5, 1.28, 0.5, 0.42), ball(0.5, 1.28, 0.5, 0.42), ball(0, 1.12, 0.62, 0.42), ball(0, 1.5, -0.7, 0.5)];
   const DUCT = tubes([[[0, 3.3, 0, 0.36], [0, 2.2, 0, 0.35], [0, 1.2, 0, 0.36], [0, 0.4, 0, 0.42]]], 0.1);
-  const sacsOut = (x, y, z) => { let d = 9; for (const [a, b, c, r] of bubbles) d = smin(d, hypot(x - a, y - b, z - c) - r, 0.12); return d; }, sacsIn = (x, y, z) => { let d = hypot(x, y, z + 0.1) - 0.74; for (const [a, b, c, r] of bubbles) d = smin(d, hypot(x - a, y - b, z - c) - r + 0.085, 0.1); return smin(d, DUCT(x, y, z, -0.07), 0.06); };
+  const sacsOut = (x, y, z) => { let d = 9; for (const [a, b, c, r] of bubbles) d = smin(d, hypot(x - a, y - b, z - c) - r, 0.12); return d; }, sacsIn = (x, y, z) => { let d = smin(hypot(x, y, z + 0.1) - 0.74, hypot(x, y - 0.95, z - 0.1) - 0.42, 0.1); for (const [a, b, c, r] of bubbles) d = smin(d, hypot(x - a, y - b, z - c) - r + 0.085, 0.1); return smin(d, DUCT(x, y, z, -0.07), 0.06); };
   const cutS = (y) => CUT + 1.0 * step(0.84, 1.06, y), LIP = 0.05, sacs = (x, y, z) => smax(smax(sacsOut(x, y, z), -sacsIn(x, y, z), 0.05), z - cutS(y), 0.09);
   { const g = skin(sacs, [-1.8, -1.8, -1.95], [1.8, 2.1, 1.1], 0.053), lip = (x, y, z) => z - cutS(y) + LIP, isIn = (x, y, z) => abs(sacsIn(x, y, z)) < abs(sacsOut(x, y, z)), [pos, top, rest] = sliced(g, lip), inner = [], outer = [];
     for (let i = 0; i < rest.length; i += 3) { const c = [0, 1, 2].map((q) => (pos[3 * rest[i] + q] + pos[3 * rest[i + 1] + q] + pos[3 * rest[i + 2] + q]) / 3); (isIn(...c) ? inner : outer).push(rest[i], rest[i + 1], rest[i + 2]); }
@@ -194,14 +194,14 @@ export function make() {
     newe: [[0.75, 1.52, 0.1], [1.4, 1.12, 0.1], [1.75, 0.72, 0.1], [2.05, -0.1, 0.1], [2.25, -0.8, Z], [2.6, -1.2, Z], [2.95, -1.45, Z]], newf: [[0.75, 1.52, 0.1], [1.4, 1.12, 0.1], [1.75, 0.72, 0.1], [2.02, 0, Z], [2.5, -0.2, Z], [2.9, -0.55, Z]],
   };
   // [part, way, where it waits outside, how far after breathing in, and after the ribs]
-  const AIR = [['newc2', 'newc', [0.0, 6.05], 1, 1], ['newe1', 'newe', [-0.42, 6.3], 1, 1], ['newa1', 'newa', [0.5, 6.42], 1, 1], ['newb2', 'newf', [0.02, 6.72], 0.97, 1], ['newc1', 'newd', [-0.95, 6.55], 0.92, 1], ['newa2', 'newe', [1.1, 6.62], 0.7, 0.86], ['newb1', 'newa', [0.55, 6.95], 0.86, 1], ['newe2', 'newc', [-0.5, 6.98], 0.56, 0.84], ['newb1', 'newf', [-1.5, 6.82], 0.46, 0.8], ['newe2', 'newe', [1.65, 6.9], 0.33, 0.66], ['newa2', 'newd', [0.05, 7.28], 0.26, 0.72], ['newe2', 'newe', [-1.05, 7.22], 0.14, 0.5], ['newa2', 'newa', [1.12, 7.2], 0.06, 0.62], ['newb1', 'newc', [1.75, 7.45], 0, 0.4], ['newb1', 'newe', [-1.75, 7.4], 0, 0.22]];
+  const AIR = [['newc2', 'newc', [0.0, 6.05], 1, 1], ['newe1', 'newe', [-0.42, 6.3], 1, 1], ['newa1', 'newa', [0.5, 6.42], 1, 1], ['newb2', 'newf', [0.02, 6.72], 0.97, 1], ['newc1', 'newd', [-0.95, 6.55], 0.92, 1], ['newa2', 'newe', [1.1, 6.62], 0.7, 0.86], ['newb1', 'newa', [0.55, 6.95], 0.86, 1], ['newe2', 'newc', [-0.5, 6.98], 0.56, 0.84], ['newb1', 'newf', [-1.5, 6.82], 0.46, 0.8], ['newe2', 'newe', [1.65, 6.9], 0.33, 0.585], ['newa2', 'newd', [0.05, 7.28], 0.26, 0.83], ['newe2', 'newe', [-1.05, 7.22], 0.14, 0.47], ['newa2', 'newa', [1.12, 7.2], 0.06, 0.74], ['newb1', 'newc', [1.75, 7.45], 0, 0.4], ['newb1', 'newe', [-1.75, 7.4], 0, 0.22]];
   const air = AIR.map(([id, w, [x, y], g2, g3], i) => ({ m: dot(id, 0.165, pearl), at: route([[x, y - 0.25, 0.1], ...down, ...WAYS[w]]), g2, g3, i }));
   const still = [[1.35, 3.0], [1.75, 1.95], [3.35, 0.35], [1.55, -0.45], [3.35, -1.95], [1.75, -1.15]].filter(([x, y]) => inLung(x, y) > 0.2).map(([x, y], i) => ({ m: dot(`air${6 + (i % 5)}`, 0.165, pearl), p: V(x, y, 0.06) }));
 
   // ---- the gases, large as balls: oxygen green, carbon dioxide grey. [part, from, to at step 4, at step 5]
   const green = paint('#2f9a6c', { rough: 0.4, coat: 0.4 }), grey = paint('#77808f', { rough: 0.4, coat: 0.4 }), Q = 0.42;
   const L = (u) => { const p = laneAt.getPointAt(u); return [p.x, p.y]; };
-  const GAS = [['ox1', green, [0.12, 0.18]], ['ox2', green, [0.98, -0.25], L(0.68)], ['ox3', green, [0.35, -0.85], L(0.57)], ['ox4', green, [-0.6, -0.6], L(0.46)], ['ox4', green, [1.0, 0.62], L(0.79)], ['ox3', green, [-0.35, 0.45]],
+  const GAS = [['ox1', green, [0.12, 0.18]], ['ox2', green, [0.98, -0.25], L(0.625)], ['ox3', green, [0.35, -0.85], L(0.735)], ['ox4', green, [-0.6, -0.6], L(0.51)], ['ox4', green, [1.0, 0.62], L(0.847)], ['ox3', green, [-0.35, 0.45]],
     ['co1', grey, L(0.24), [-0.95, 0.35], [-0.35, 0.95]], ['co3', grey, L(0.35), [-0.72, -0.2], [0, 2.35]], ['co3', grey, L(0.43), [0.1, -0.5], [0, 3.5]], ['co2', grey, L(0.13)]];
   const gas = GAS.map(([id, mat, a, b = a, c = b]) => ({ m: dot(id, 0.15, mat, bunch), a: V(...a, Q), b: V(...b, Q), c: V(...c, c[1] > 1.5 ? 0 : Q) }));
   // ---- the red cells: small discs with a dip on both faces, dark blue on the way in as in books, red once they have oxygen
@@ -216,8 +216,8 @@ export function make() {
   const also = { value: 0 }, share = (t) => ({ a: step(0.05, 0.95, t) * (1 - step(4.05, 4.85, t)), b: step(2.05, 2.95, t) * (1 - step(4.05, 4.85, t)) });
   const here = (p, t) => { const { a, b } = share(t); return goes(p, 0, 0).add(goes(p, a, 0).sub(goes(p, 0, 0))).add(goes(p, 0, b).sub(goes(p, 0, 0))).add(HOME); };
   const inBunch = (x, y, z, t) => { const { a, b } = share(t); return V(x, y, z).multiplyScalar(S * (1 + 0.035 * a + 0.035 * b)).add(SPOT); };
-  return { model, steps: 5, squeeze, also, floor: -5.3, times: [1500, 2600, 1800, 2600, 2400], lit: { sacs: 0.45, dia: 0.55 },
-    small: { cell5: { at: laneAt.getPointAt(5.5 / ROOM).multiplyScalar(S).add(SPOT), room: 0.25 } },
+  return { model, steps: 5, squeeze, also, floor: -5.3, times: [1500, 2600, 1800, 2600, 2400], lit: { sacs: 0.5, dia: 0.75, ...Object.fromEntries([...AIR.map(([id]) => [id, 0.85]), ...range(10, (i) => [`rib${i + 1}`, 0.8])]) },
+    small: { cell5: { at: laneAt.getPointAt(5.5 / ROOM).multiplyScalar(S).add(SPOT), room: 0.25 }, heart: { at: V(0.55, -0.8, 1.85).add(HOME), room: 0.6 }, ring3: { at: V(0.22, 5.16, PIPE + 0.08).add(HOME), room: 0.25 }, ox1: { at: V(0.12, 0.16, Q + 0.14).multiplyScalar(S * 1.035).add(SPOT), room: 0.2 } },
     simplified: 'A ball stands for much air. The left lung is cut open, the right one is whole. Left out are most tubes, the lungs’ own large blood vessels, the breastbone and the belly. The tubes, the capillary and the gap round the lungs are far too wide. A bunch has more air sacs than this, and their walls are far thinner.',
     view: { yaw: 0.06, pitch: 0.12, dist: 29.5, look: V(-0.05, 1.05, 0), reach: 7.6 },
     pose(t) {
@@ -225,25 +225,25 @@ export function make() {
       for (const { m, at, g2, g3, i } of air) { const d = 0.012 * i, g = g2 * step(1.02 + d, 1.98, t) + (g3 - g2) * step(2.1, 2.98, t) - g3 * step(4.12, 4.98 - d, t); m.position.copy(here(at(g), t)); }
       for (const { m, p } of still) m.position.copy(here(p, t));
       const grown = 1 + 0.035 * a + 0.035 * b, k = step(3.15, 3.9, t), l = step(4.05, 4.95, t); for (const { m, a, b, c } of gas) m.position.copy(a).lerp(b, k).lerp(c, l).multiplyScalar(grown);
-      const gone = t + step(3, 4, t); for (const { m, i, red } of cells) { const s = (i + 0.5 + gone) / ROOM; m.position.copy(laneAt.getPointAt(clamp(s))).multiplyScalar(grown); m.visible = s > 0.03 && s < 0.97 && s > 0.5 === red; }
+      const gone = t + step(3, 4, t); for (const { m, i, red } of cells) { const s = (i + 0.5 + gone) / ROOM; m.position.copy(laneAt.getPointAt(clamp(s))).multiplyScalar(grown); m.visible = s > 0.03 && s < 0.97 && s > 0.49 === red; }
       for (const m of downs) { m.visible = t > 0.25 && t < 1.05; m.position.y = -2.35 - 0.95 * step(0.1, 1, t); m.position.z = 3.1; }
       for (const m of ups) { m.visible = t > 4.25; m.position.y = -3.3 + 0.95 * step(4.1, 4.9, t); m.position.z = 3.1; }
       for (const m of lifts) { m.visible = t > 2.2 && t < 3.05; m.position.y = -0.25 + 0.45 * step(2.1, 3, t); }
     },
     names(t) {
-      return [{ id: 'rib6', at: here(wallAt(1, opens(1) + 0.16, high(5), 0.15), t), dx: 120, dy: 20, near: 11 }, { id: 'muscle', at: here(wallAt(-1, opens(-1) + 0.14, high(4) - 0.41, 0.08), t), dx: -130, dy: -10, near: 11 }, { id: 'dia', at: here(V(-1.2, domeAt(-1.2, 2.6, false), 2.6), t), dx: -210, dy: 30, near: 14 },
-        { id: 'lungR', at: here(V(-2.3, 1.9, 1.35), t), dx: -170, dy: -60, near: 14 }, { id: 'bore0', at: here(V(0.1, 4.98, PIPE + 0.02), t), dx: -120, dy: -20, near: 9 }, { id: 'bore2', at: here(V(1.02, 1.36, -0.1), t), dx: 190, dy: 150, near: 9 },
-        { id: 'sacRoom', at: inBunch(0.72, -0.62, -0.3, t), dx: 110, dy: 120, near: 9 }, { id: 'capOut', at: inBunch(laneAt.getPointAt(0.84).x + 0.02, laneAt.getPointAt(0.84).y, 0.05, t), dx: 100, dy: -50, near: 9 }];
+      return [{ id: 'rib6', at: here(wallAt(1, opens(1) + 0.1, high(5), 0.15), t), dx: 120, dy: 20, near: 11 }, { id: 'muscle', at: here(wallAt(-1, opens(-1) + 0.07, high(4) - 0.41, 0.08), t), dx: -130, dy: -10, near: 11 }, { id: 'dia', at: here(V(-2.6, domeAt(-2.6, 2.05, false), 2.05), t), dx: -210, dy: 30, near: 14 },
+        { id: 'lungR', at: here(V(-2.3, 1.9, 1.35), t), dx: -170, dy: -60, near: 14 }, { id: 'bore0', at: here(V(0.1, 4.98, PIPE + 0.02), t), dx: -120, dy: -20, near: 9 }, { id: 'bore2', at: here(V(1.02, 1.36, -0.1), t), dx: t > 2.1 && t < 3.2 ? 150 : 190, dy: t > 2.1 && t < 3.2 ? 208 : 150, near: 9 },
+        { id: 'sacRoom', at: inBunch(0.72, -0.62, -0.3, t), dx: 110, dy: 120, near: 9 }, { id: 'capOut', at: inBunch(laneAt.getPointAt(0.779).x, laneAt.getPointAt(0.779).y, 0.05, t), dx: 100, dy: -50, near: 9 }];
     } };
 }
 
 /** The fine net on the skin of a lung: the edges of its smallest pieces, as short thin lines. */
-function net({ pos, tri }, value, keep) {
+function net({ pos, tri }, keep) {
   const at = [], n = pos.length / 3, used = new Uint8Array(n); for (const i of tri) used[i] = 1;
   for (let k = 0; k < 6000 && at.length < 190; k++) { const i = (chance() * n) | 0, p = V(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); if (used[i] && p.z > -0.6 && at.every((q) => q.distanceTo(p) > 0.36)) at.push(p); }
   const near = (p) => { let [a, b, i] = [9, 9, 0]; at.forEach((q, k) => { const d = p.distanceTo(q); if (d < a) { b = a; a = d; i = k; } else if (d < b) b = d; }); return [a, b, i]; }, out = [], owner = new Map(), of = (i) => { if (!owner.has(i)) owner.set(i, near(V(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]))[2]); return owner.get(i); };
   for (let i = 0; i < tri.length; i += 3) { const v = [tri[i], tri[i + 1], tri[i + 2]], o = v.map(of), mid = (a, b) => V(...[0, 1, 2].map((q) => (pos[3 * a + q] + pos[3 * b + q]) / 2)); if (min(...v.map((k) => pos[3 * k + 2])) < -0.3 || !v.every((k) => keep(pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]))) continue; const c = [[0, 1], [1, 2], [2, 0]].filter(([a, b]) => o[a] !== o[b]).map(([a, b]) => mid(v[a], v[b])); if (c.length === 2) out.push(c); }
   const key = (p) => p.toArray().map((x) => x.toFixed(4)).join(), all = new Map(), next = new Map(); for (const [a, b] of out) for (const [p, q] of [[a, b], [b, a]]) { all.set(key(p), p); next.set(key(p), [...(next.get(key(p)) ?? []), key(q)]); }
   const seen = new Set(), list = []; for (const f of [...[...next.keys()].filter((k) => next.get(k).length === 1), ...next.keys()]) { if (seen.has(f)) continue; const run = [f]; seen.add(f); for (let k = f; ;) { const m = next.get(k).find((q) => !seen.has(q)); if (!m) break; seen.add(m); run.push(m); k = m; } if (run.length < 4) continue; let P = run.map((k) => all.get(k)); for (let r = 0; r < 5; r++) P = P.map((p, i) => (i && i < P.length - 1 ? p.clone().multiplyScalar(2).add(P[i - 1]).add(P[i + 1]).multiplyScalar(0.25) : p)); list.push(...chain(P.filter((_, i) => i % 2 === 0 || i === P.length - 1))); }
-  void value; return lines(list, stroke(0.8, '#cf7f77', 0.0008));
+  return lines(list, stroke(0.8, '#cf7f77', 0.0008));
 }
