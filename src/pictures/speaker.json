@@ -6,7 +6,7 @@
   "simplified": "The frame and the soft rings that hold the cone are left out. The gap is drawn far too wide.",
   "guess": {"q": "On this page {coil} is two small bars, one above and one below. What is it really?", "options": ["Two springs", "Two small magnets", "One ring of wire"], "answer": 2, "because": "The cut goes through the ring twice. On paper only the two places it was cut are left.", "after": 0},
   "parts": [
-    {"id": "yoke", "small": "Back plate", "about": "Iron too. The middle post is fixed to it.", "shape": "box", "round": "lying", "at": [-5.55, 0], "size": [0.7, 7.2], "tone": "grey"},
+    {"id": "yoke", "small": "Back plate", "about": "Made of iron. The middle post is fixed to it.", "shape": "box", "round": "lying", "at": [-5.55, 0], "size": [0.7, 7.2], "tone": "grey"},
     {"id": "magnet", "name": "Magnet", "about": "A ring. It stays where it is. Its field fills the gap round the coil.", "shape": "box", "round": "lying", "at": [-4.2, 0], "size": [2, 8], "tone": "red"},
     {"id": "plate", "name": "Iron plate", "about": "It leads the magnet’s field into the narrow gap.", "shape": "box", "round": "lying", "at": [-2.75, 0], "size": [0.9, 7.2], "tone": "grey"},
     {"id": "hollow", "empty": true, "in": "magnet", "shape": "box", "at": [-4.2, 0], "size": [2, 4.8]},
@@ -22,6 +22,6 @@
   ],
   "stages": [
     {"do": "Send current one way", "then": "The coil and the cone jump out", "say": "Current turns the coil into a magnet, and the big magnet pushes it away.", "change": {"coil": {"at": [-1.85, 0]}, "wire1": {"points": [[-0.8, -1.42], [-0.8, -2.4], [-1.18, -3.6], [-2.11, -4.7], [-3.6, -5.2], [-6.6, -5.2]]}, "wire2": {"points": [[-1.2, -1.42], [-1.2, -2.4], [-1.53, -3.4], [-2.31, -4.25], [-3.6, -4.55], [-6.6, -4.55]]}}, "lit": ["coil"], "show": ["flow1"]},
-    {"do": "Turn the current round", "then": "Both are pulled back in", "say": "The coil is now a magnet the other way round, so the big magnet pulls it in. In and out hundreds of times a second makes a tone.", "change": {"coil": {"at": [-2.75, 0]}, "wire1": {"points": [[-1.7, -1.42], [-1.7, -2.4], [-1.72, -3.6], [-2.29, -4.7], [-3.6, -5.2], [-6.6, -5.2]]}, "wire2": {"points": [[-2.1, -1.42], [-2.1, -2.4], [-2.07, -3.4], [-2.49, -4.25], [-3.6, -4.55], [-6.6, -4.55]]}}, "lit": ["coil"], "hide": ["flow1"], "show": ["flow2"]}
+    {"do": "Turn the current round", "then": "The coil and the cone are pulled back in", "say": "The coil is now a magnet the other way round, so the big magnet pulls it in. In and out hundreds of times a second makes a tone.", "change": {"coil": {"at": [-2.75, 0]}, "wire1": {"points": [[-1.7, -1.42], [-1.7, -2.4], [-1.72, -3.6], [-2.29, -4.7], [-3.6, -5.2], [-6.6, -5.2]]}, "wire2": {"points": [[-2.1, -1.42], [-2.1, -2.4], [-2.07, -3.4], [-2.49, -4.25], [-3.6, -4.55], [-6.6, -4.55]]}}, "lit": ["coil"], "hide": ["flow1"], "show": ["flow2"]}
   ]
 }
