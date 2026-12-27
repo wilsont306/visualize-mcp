@@ -16,6 +16,8 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, readExam, roundedFrom, LIMITS } from './lesson/check.js';
+import { modelNotes } from './lesson/rignotes.js';
+import { rigGuide } from './lesson/rigguide.js';
 import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, examFields, examTaken, sources, text, UNCITED } from './lesson/schema.js';
 import { fitsNote, isFew, OWN, SHORTEST, timeNote, USUAL } from './lesson/time.js';
@@ -157,6 +159,7 @@ const photoName = z
   .refine((s) => fileName(s).length <= LIMITS.file, { error: ({ input }) => `must be at most ${LIMITS.file} characters, not ${fileName(input).length}` })
   .meta({ maxLength: LIMITS.file });
 const INPUTS = {
+  picture_model: z.strictObject({ id: z.string().max(60) }),
   research_plan: listed(
     z.strictObject({
       topic: z.string().max(160).describe('What the student wants to learn'),
@@ -240,7 +243,7 @@ While the student works through a lesson, tutor them; don't lecture:
  * lesson may take. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  * log(message) takes what goes wrong here and is not the model's to mend.
  */
-export function createLearn(store, { page, addresses, bake, pictures = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
+export function createLearn(store, { page, addresses, bake, pictures = {}, models = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   const stock = pictureStock(pictures);
@@ -355,6 +358,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
         : stock.has
           ? ['No ready-made 3D picture fits this topic.', '']
           : []),
+      ...[rigGuide(topic, kind)].filter(Boolean).flatMap((guide) => [guide, '']),
       'Then call save_research, with source ids on every fact and mistake.',
       `Do not invent sources or URLs: cite only ${material ? 'what they gave you and ' : ''}pages you found in this conversation.`,
     ];
@@ -452,7 +456,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
         skill: [
           "- steps with tries first: the move broken down, then the student does the whole move a number of times and counts how many worked, against the goal's target",
           '- a diagram of the parts and grip',
-          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn on a hinge (a balisong, gears, a key in a lock), not for parts that slide, rope, cloth, dough, paper or a whole body',
+          '- a rig (a 3D model that plays the move slowly, each step jumping to its moment), only for stiff parts that turn or slide (a balisong, gears, a key in a lock), not for rope, cloth, dough, paper or a whole body',
           ...(brief.references?.length ? ['- footage, when the student wants to film themselves: they compare their attempt with the pro references'] : []),
           '- a quiz on the misconceptions',
         ],
@@ -527,11 +531,18 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     return at !== undefined && Date.now() - at < HOUR;
   };
 
+  // The models of a lesson's pictures, for a page that has nobody to ask for them.
+  const modelText = (id) => (typeof models[id] === 'function' ? models[id]() : models[id]);
+  const modelsFor = async (lesson) => {
+    const own = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
+    return own.length ? { models: Object.fromEntries(await Promise.all(own.map(async (id) => [id, JSON.parse(await modelText(id))]))) } : {};
+  };
+
   // The page of a lesson, written as a file where the store keeps files: its path. The page in the chat needs none.
   async function fileOf(shown) {
     if (!store.saveLesson) return null;
     try {
-      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake(shown));
+      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ ...shown, ...await modelsFor(shown.lesson) }));
     } catch (err) {
       log(`The lesson's file could not be written: ${err.stack ?? err}`);
       return null;
@@ -590,6 +601,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const sentences = practice ? null : plainNotes(lesson, brief, { again: Boolean(long) || isMarked });
     const signs = markNotes(left, { set: practice ? 'problems' : null, mended: mended.length, again: !isMarked && Boolean(sentences?.again), asks: isMarked });
     const toMend = (note) => (sentences?.again ? note.replace(/([Nn])ext time (\w)/g, (_, n, first) => (n === 'N' ? first.toUpperCase() : first)) : note);
+    // A model with something to better is no reason to send a lesson again: the student sees it by now, and can turn it round.
+    const aboutModels = (notes) => (notes.length && !sentences?.again ? ['For the next 3D model you make (this lesson can stay as it is):'] : []).concat(notes.map(toMend));
     const lines = [
       practice ? `Practice: ${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -609,6 +622,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
         : [
             long ?? fitsNote(lesson, brief, sentences.fine),
             ...(isMarked ? [...signs, ...sentences.lines] : [...sentences.lines, ...signs.map(toMend)]),
+            ...aboutModels(modelNotes(lesson)),
             ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend),
           ]),
       practice
@@ -724,7 +738,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}, with every diagram counted). W
 - note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces.
 - diagram: a labelled 2D drawing made of named shapes in a coordinate box (view, at most 200 × 200, y down), drawn by hand, each label in or by its shape.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes or lines of a program (code, lines), jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
-- rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream), blue, green. Each part is named in it by its id, or its label on the steps' diagram, so make ids words a student can read.
+- rig: a 3D model that plays a move. A machine, a molecule, a hand rule, anything of stiff parts that turn or slide. Not cloth, dough or a whole body. Tones are ink (dark blue-grey), metal (light grey), accent (orange), paper (cream), wood, skin, copper, brass, glass, red, yellow, violet, blue, green. A part is named in it by id or its label on the steps' diagram, so make ids words a student can read. research_plan says how to build a good one when its topic has "3D model" in it.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the research's pro footage, synced and slowed. The page tracks hands or body in both and tells how timing and joint angles differ.
 - code (Python): the page runs it in the browser. For predict give "because". For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up. For someone who knows another language, or asks how two languages differ, add also: the same program in up to ${LIMITS.also} other languages.
@@ -859,6 +873,35 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       { description: 'More practice problems, marked on the page, with each worked solution', _meta: { ui: ui('practice') } },
       read('practice'),
     );
+    // The 3D models of the ready-made pictures. The lesson page asks for one when its picture needs it: they are too large to go with
+    // the lesson, and no model reads them. They change only with the server, so one address for each is enough, and they aren't listed.
+    server.registerResource(
+      'Model of a 3D picture',
+      new ResourceTemplate('ui://learn/model/{id}', { list: undefined }),
+      { description: 'The 3D model of a ready-made picture, for the lesson page', mimeType: 'application/json' },
+      async (address, { id }) => {
+        if (!Object.hasOwn(models, id)) throw new ResourceNotFoundError(address.href);
+        return { contents: [{ uri: address.href, mimeType: 'application/json', text: await modelText(id) }] };
+      },
+    );
+    // A chat may let its page call tools but not read resources: the same model, by a tool that only the page is to see. Where a chat
+    // shows it to Claude all the same, what comes back in "content" is one line.
+    if (Object.keys(models).length) {
+      server.registerTool(
+        'picture_model',
+        {
+          title: 'Model of a 3D picture',
+          description: 'For the lesson page only: the 3D model of a ready-made picture. Never call it yourself.',
+          inputSchema: INPUTS.picture_model,
+          annotations: { readOnlyHint: true },
+          _meta: { ui: { visibility: ['app'] } },
+        },
+        async ({ id }) =>
+          Object.hasOwn(models, id)
+            ? { content: [{ type: 'text', text: 'The model is for the lesson page.' }], structuredContent: { model: await modelText(id) } }
+            : { isError: true, content: [{ type: 'text', text: 'There is no such model.' }] },
+      );
+    }
     // Each page's earlier addresses answer too, without being listed.
     registerAppResource(
       server,

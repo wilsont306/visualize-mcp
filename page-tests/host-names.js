@@ -2,7 +2,7 @@
 //
 // Names that come to where they are needed. The steps' names come out of the rail over the lesson: for a mouse that stays
 // on the numbers, for the keyboard, and by a press; each way they go again; and nothing under them moves. A 3D model's
-// parts have their names in the picture, and a key only where there are too many. And in the widest card what goes with a
+// parts have their names in the picture, those of which something is said, and any other at a press. And in the widest card what goes with a
 // drawing stands beside it. page-tests/host-outline.js has what the rows say, test/rignames.test.js where a name goes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -345,6 +345,7 @@ test('a 3D model’s parts have their names in the picture, as it plays and as i
         const is = await said(frame);
         apart(is, `${width}px, ${what}`);
         assert.deepEqual(is.key, [], `${width}px: the key says nothing again`);
+        assert.ok(is.names.length <= 3, `${width}px, ${what}: three names at most: ${is.names.map((n) => n.name)}`);
         for (const { name } of is.names) names.add(name);
         return is;
       };
@@ -363,9 +364,9 @@ test('a 3D model’s parts have their names in the picture, as it plays and as i
         await look(`turned ${k + 1} times`);
       }
       assert.notDeepEqual((await said(frame)).names, still.names, 'the names go with the parts');
-      assert.deepEqual([...names].sort(), ['bite handle', 'blade', 'safe handle']);
+      assert.deepEqual([...names].sort(), ['Bite handle', 'Blade', 'Safe handle']);
       assert.equal(await now(frame).locator('.rig-names').getAttribute('aria-hidden'), 'true');
-      assert.match(await now(frame).locator('.rig-canvas').getAttribute('aria-label'), /safe handle.*blade.*bite handle/, 'a screen reader has them from the picture itself');
+      assert.match(await now(frame).locator('.rig-canvas').getAttribute('aria-label'), /Safe handle.*Blade.*Bite handle/, 'a screen reader has them from the picture itself');
     });
   }
 });
@@ -383,6 +384,7 @@ test('in a model of many parts each line can be followed over other parts: the g
     { id: 'load', shape: 'box', size: [0.7, 0.5, 0.7], offset: [3, -1.95, 0], tone: 'wood', ...on('boom') },
   ];
   const lesson = rigLesson(crane);
+  lesson.blocks[1].keyframes[0].caption = 'The boom, the load and the turntable.';
   lesson.blocks[1].keyframes[1] = { t: 2, caption: 'Up and round.', joints: { boom: 30, turntable: 60 } };
   await lessonIn({ lesson }, async ({ frame }) => {
     await goTo(frame, 'model');
@@ -395,7 +397,7 @@ test('in a model of many parts each line can be followed over other parts: the g
         return { same: under.getAttribute('d') === over.getAttribute('d'), under: getComputedStyle(under).stroke, over: getComputedStyle(over).stroke, wide: parseFloat(getComputedStyle(under).strokeWidth) - parseFloat(getComputedStyle(over).strokeWidth), dot: dot.getBBox().width, off: Math.hypot(from.x - dot.cx.baseVal.value, from.y - dot.cy.baseVal.value), fill: getComputedStyle(dot).fill };
       }),
     }));
-    assert.ok(lines.length >= 5, `${lines.length} lines`);
+    assert.equal(lines.length, 3, 'one for each part the caption speaks of');
     for (const l of lines) {
       assert.deepEqual([l.same, l.under, l.fill], [true, ground, l.over], JSON.stringify(l));
       assert.ok(l.wide >= 2 && l.dot >= 5 && l.off < 0.2, JSON.stringify(l));
@@ -403,7 +405,7 @@ test('in a model of many parts each line can be followed over other parts: the g
   });
 });
 
-test('parts of one kind and colour are one line of the key, and where most parts have no room for a name the key has them all', { timeout: 60000 }, async () => {
+test('a model of many parts names none that nothing is said of; a press on one says its name, the same for parts of one kind', { timeout: 120000 }, async () => {
   // Two layers of a cube of cubes: corners, edges and faces round a core, as many parts as a model may have, near enough.
   const cube = [{ id: 'core', shape: 'box', size: [0.98, 0.98, 0.98], tone: 'ink' }];
   const count = {};
@@ -413,64 +415,65 @@ test('parts of one kind and colour are one line of the key, and where most parts
     count[kind] = (count[kind] ?? 0) + 1;
     cube.push({ id: `${kind}-${count[kind]}`, parent: 'core', axis: 'y', at: [0, 0, 0], offset: [x, y, z], shape: 'box', size: [0.94, 0.94, 0.94], tone: { face: 'metal', edge: 'blue', corner: 'accent' }[kind] });
   }
-  // Beads on a string, each with a name of its own too long for the picture.
+  // Beads on a string, each with a long name of its own.
   const beads = Array.from({ length: 18 }, (_, k) => ({ id: `the-${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'last'][k]}-bead-on-a-cord`, ...(k ? { parent: 'the-first-bead-on-a-cord', axis: 'y', at: [0, 0, 0], offset: [k * 0.2, 0, 0] } : {}), shape: 'sphere', size: [0.19, 0.19, 0.19] }));
   for (const [width, height] of [[1280, 800], [390, null]]) {
-    await lessonIn({ width, height, touch: width < 600, lesson: rigLesson(cube) }, async ({ frame }) => {
+    const touch = width < 600;
+    // Presses the picture all over, and gives every name that came: one at a time, beside its part and in the picture.
+    const pressed = async (frame, what) => {
       await goTo(frame, 'model');
       await steady(frame);
-      const is = await said(frame);
-      apart(is, 'the cube');
-      const all = [...is.names.map((n) => n.name), ...is.key].filter((name) => name !== 'core');
-      assert.equal(all.length, 3, `${cube.length} parts, three kinds and the core: ${all}`);
-      for (const kind of ['corner', 'edge', 'face']) assert.equal(all.filter((name) => name.startsWith(kind)).length, 1, `${kind}: ${all}`);
+      const nothing = await said(frame);
+      assert.deepEqual([nothing.names, nothing.key], [[], []], `${what}: nothing is said of a part, so none has its name there`);
+      const canvas = now(frame).locator('.rig-canvas');
+      const { width: w, height: h } = await canvas.boundingBox();
+      const names = new Set();
+      for (let x = 0.1; x < 0.95; x += 0.1) for (const y of [0.35, 0.5, 0.65]) {
+        await canvas[touch ? 'tap' : 'click']({ position: { x: x * w, y: y * h } });
+        const is = await said(frame);
+        assert.ok(is.names.length <= 1, `${what}: ${JSON.stringify(is.names)}`);
+        apart(is, what);
+        for (const { name } of is.names) names.add(name);
+      }
+      return names;
+    };
+    await lessonIn({ width, height, touch, lesson: rigLesson(cube) }, async ({ frame }) => {
+      assert.deepEqual([...(await pressed(frame, `the cube, ${width}px`))].sort(), ['Corner', 'Edge', 'Face'], 'nine corners have one name');
     });
-    await lessonIn({ width, height, touch: width < 600, lesson: rigLesson(beads) }, async ({ frame }) => {
-      await goTo(frame, 'model');
-      await steady(frame);
-      const is = await said(frame);
-      assert.deepEqual([is.names.length, is.key.length], [0, beads.length], `${width}px: ${JSON.stringify(is)}`);
-      // The key starts on the edge of the card's words.
-      const [key, words] = await now(frame).evaluate((step) => ['.rig-key', '.card-title'].map((part) => step.querySelector(part).getBoundingClientRect().left));
-      assert.ok(Math.abs(key - words) <= 1, `${width}px: ${key}, ${words}`);
+    await lessonIn({ width, height, touch, lesson: rigLesson(beads) }, async ({ frame }) => {
+      const names = await pressed(frame, `the beads, ${width}px`);
+      assert.ok(names.size >= 3 && [...names].every((name) => /^The \S+ bead on a cord$/.test(name)), [...names].join());
+      // The keyboard and a screen reader have all of them from the picture's own words.
+      const label = await now(frame).locator('.rig-canvas').getAttribute('aria-label');
+      for (const { id } of beads) assert.ok(label.toLowerCase().includes(id.replaceAll('-', ' ')), id);
     });
   }
 });
 
-test('a white name on a brown or a blue part reads on it, 4.5 to 1 on the brightest face under it, from every side and from above', { timeout: 60000 }, async () => {
+test('a name reads on its own ground, 4.5 to 1, in the light look and in the dark one, and so does the one to look at first', { timeout: 60000 }, async () => {
   const parts = ['wood', 'blue', 'ink'].map((tone, k) => ({ id: tone, ...(k ? { parent: 'wood', axis: 'y', at: [0, 0, 0], offset: [0, 0, k === 1 ? 2.1 : -2.1] } : {}), shape: 'box', size: [2.6, 1.6, 2], tone }));
-  const seen = { wood: Infinity, blue: Infinity, ink: Infinity };
-  await lessonIn({ width: 1280, height: 800, lesson: rigLesson(parts) }, async ({ tab, frame }) => {
+  await lessonIn({ width: 1280, height: 800, lesson: rigLesson(parts) }, async ({ frame }) => {
     await goTo(frame, 'model');
     await steady(frame);
-    await now(frame).locator('.rig-canvas').focus();
-    for (let turn = 0; turn < 24; turn++) {
-      const names = now(frame).locator('.rig-name');
-      for (const name of await names.all()) {
-        const [text, on] = await name.evaluate((e) => [e.textContent, e.style.visibility !== 'hidden' && e.style.color !== '']);
-        if (!on) continue; // beside its part, or not there
-        const clip = await name.boundingBox();
-        await name.evaluate((e) => (e.style.webkitTextFillColor = 'transparent'));
-        const shot = (await tab.screenshot({ clip })).toString('base64');
-        await name.evaluate((e) => (e.style.webkitTextFillColor = ''));
-        const brightest = await tab.evaluate(async (data) => {
-          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-          const ctx = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
-          ctx.drawImage(bitmap, 0, 0);
-          const { data: px } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-          const linear = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-          const lights = [];
-          for (let i = 0; i < px.length; i += 4) lights.push(0.2126 * linear(px[i]) + 0.7152 * linear(px[i + 1]) + 0.0722 * linear(px[i + 2]));
-          return lights.sort((a, b) => a - b)[Math.floor(lights.length * 0.9)]; // of the faces: the line of an edge may touch a corner of its box
-        }, shot);
-        seen[text] = Math.min(seen[text], 1.05 / (brightest + 0.05));
+    const grounds = new Set();
+    for (const theme of ['light', 'dark']) {
+      await frame.evaluate((name) => (document.documentElement.dataset.theme = name), theme);
+      const tags = await now(frame).locator('.rig-name').evaluateAll((all) => all.filter((n) => n.style.visibility !== 'hidden').flatMap((n) => ['', 'first'].map((as) => {
+        n.className = `rig-name ${as}`;
+        const { color, backgroundColor } = getComputedStyle(n);
+        return { as, color, backgroundColor };
+      })));
+      assert.equal(tags.length, 6);
+      const light = (css) => css.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, k) => sum + v * [0.2126, 0.7152, 0.0722][k], 0);
+      for (const { as, color, backgroundColor } of tags) {
+        assert.match(backgroundColor, /^rgb\(/, 'a ground one does not see through');
+        const [hi, lo] = [light(color), light(backgroundColor)].sort((x, y) => y - x);
+        assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${theme} ${as}: ${color} on ${backgroundColor}`);
+        grounds.add(`${as}: ${backgroundColor}`);
       }
-      await tab.keyboard.press(turn % 4 === 3 ? 'ArrowUp' : 'ArrowRight');
-      if (turn % 4 === 3) for (let k = 0; k < 2; k++) await tab.keyboard.press('ArrowRight');
     }
+    assert.equal(grounds.size, 3, `the first is the marker's yellow in both looks, the others the paper of each: ${[...grounds]}`);
   });
-  if (process.env.SAY) console.log(JSON.stringify(seen));
-  for (const [tone, least] of Object.entries(seen)) assert.ok(least >= 4.5 && least < Infinity, `${tone}: ${least.toFixed(2)}`);
 });
 
 test('in a low window a press on “+N” turns a page: the next steps after those that showed, and with a press or two more the last', { timeout: 60000 }, async () => {

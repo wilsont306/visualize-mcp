@@ -175,6 +175,26 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
     seen.files.push(p.contents[0].resource);
     return {};
   };
+  // A chat that lets a page ask the server hands on what it asks for (seen.read).
+  seen.read = [];
+  seen.refuse = null; // what a chat that offers it does with it all the same: 'fails', 'hangs', or so many milliseconds that it takes
+  if (capabilities.serverResources) {
+    bridge.onreadresource = async (p) => {
+      seen.read.push(p.uri);
+      if (seen.refuse === 'fails') throw new Error('not allowed');
+      if (seen.refuse === 'hangs') return new Promise(() => {});
+      if (seen.refuse > 0) await new Promise((go) => setTimeout(go, seen.refuse));
+      return client.readResource(p);
+    };
+  }
+  // And one that lets it call tools (seen.called).
+  seen.called = [];
+  if (capabilities.serverTools) {
+    bridge.oncalltool = (p) => {
+      seen.called.push(p.name);
+      return client.callTool(p);
+    };
+  }
   const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));
   await bridge.connect(transport);
   await tab.goto(HOST);
@@ -317,6 +337,10 @@ export async function stopped() {
 // has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
 export async function steady(frame) {
   await answered.get(frame)?.();
+  // A 3D model comes a moment after its card, and again a moment after it comes into view once more; one that is out of sight
+  // may have given its drawing back, and is not waited for (rigview.js, build and give).
+  await frame.evaluate(stopped);
+  await until(() => frame.evaluate(() => [...document.querySelectorAll('.rig-stage:not([data-drawn])')].filter((s) => s.checkVisibility()).length), (n) => n === 0, 'the 3D model to be drawn');
   await frame.evaluate(stopped);
 }
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself

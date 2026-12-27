@@ -18,7 +18,9 @@ useHost(['quicksort']);
 const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
 const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8')); // the most names, so the most work
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
-const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))])));
+// By another id than their own they have no model, so that this is the 3D of every picture that has none; the models are
+// host-solid.js's.
+const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, { ...JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8')), id: `plain-${name}` }])));
 const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 

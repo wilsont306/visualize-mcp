@@ -522,15 +522,15 @@ test('at 1200px the page keeps its full screen layout: a column as tall as the f
   const bali = await openLesson('balisong-y2k', wide, { width: 1200 });
   try {
     const { frame } = bali;
-    // The 3D move's own card: a stage across the card, 360px tall.
+    // The 3D move's own card: a stage across the card, 430px tall.
     await walkTo(frame, 'move');
     const move = await parts(frame, { stage: '.rig-stage' });
-    assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 830, 360]);
+    assert.deepEqual([move.stage[0], move.stage[2], move.stage[3]], [25, 830, 430]);
     // The how-to steps: the model, as tall as its own card's, with the list beside it, 24px from it.
     await walkTo(frame, 'how');
     const how = await parts(frame, { figure: '.steps-rig', stage: '.steps-rig .rig-stage', list: '.steps-walk' });
     assert.deepEqual([how.figure[0], how.figure[2]], [25, 431]);
-    assert.deepEqual([how.stage[2], how.stage[3]], [431, 360]);
+    assert.deepEqual([how.stage[2], how.stage[3]], [431, 430]);
     assert.deepEqual([how.list[0], how.list[2]], [480, 375]);
     assert.equal(how.list[1], how.figure[1], 'side by side');
     assert.deepEqual(errors(bali.seen), []);
@@ -680,18 +680,19 @@ test('the lesson page tells the host it shows inline and in fullscreen; the prac
   }
 });
 
-// The 3D model's picture, as shown but for the words in its corners: how many of its pixels are not its background,
-// along its edges (the corners are rounded off, so left out) and in all. A move that swings out of the picture shows on
+// The 3D model's picture, as shown but for its words: how many of its pixels are not the paper it stands on, along its edges (the
+// corners are rounded off, so left out) and in all. The paper's own squares are up to 35 off its ground, and every part and its
+// ink line 70 and more. A move that swings out of the picture shows on
 // its edges.
 async function drawnIn(tab, canvas) {
-  const png = await canvas.screenshot({ style: '.rig-stage > .caption { visibility: hidden; }' });
+  const png = await canvas.screenshot({ style: '.rig-stage > .caption, .rig-names { visibility: hidden; }' });
   const ground = await canvas.evaluate((c) => getComputedStyle(c.parentElement).backgroundColor.match(/[\d.]+/g).map(Number));
   return tab.evaluate(async ([b64, ground]) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    const drawn = (x, y) => ground.some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 24);
+    const drawn = (x, y) => ground.some((v, k) => Math.abs(d[4 * (y * img.width + x) + k] - v) > 40);
     let [edges, all] = [0, 0];
     for (let y = 14; y < img.height - 14; y++) {
       for (let x = 14; x < img.width - 14; x++) all += drawn(x, y) ? 1 : 0;
@@ -790,6 +791,7 @@ test('About this view, at the foot of the settings, lists what the host told the
       Messages: 'yes, text',
       'Model context': 'yes, text',
       'Server tools': 'yes',
+      'Server resources': 'no',
       Sampling: 'no',
       'Open links': 'yes',
       Permissions: 'camera',

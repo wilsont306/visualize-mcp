@@ -49,9 +49,9 @@
   --ds-photo: 248px; --ds-photo-tall: 240px; --ds-names: 240px; /* the opening page's photo: its column, a tall one's height, and what the steps' names keep beside it */
   --ds-bars: 160px; /* the run's bars, taller in the widest frames */
   /* The tallest a photo or a drawing may be, one over a question's words (--ds-look), and the 3D model, which leaves a low window room for its buttons. Lower in the chat. */
-  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(130px, calc(100vh - 290px), 360px);
+  --ds-picture: 360px; --ds-look: 200px; --ds-stage: clamp(180px, calc(100vh - 400px), 430px);
   /* The tallest a picture in 3D may be, and what of a window its question, three answers and the foot take: a low one has room for them with it, but its names need a height (--ds-scene-least). In the review there are two more lines with it (--ds-scene-again). */
-  --ds-scene: 340px; --ds-scene-rest: 496px; --ds-scene-again: 56px; --ds-scene-least: 204px;
+  --ds-scene: 340px; --ds-solid: 470px; --ds-solid-rest: 330px; --ds-scene-rest: 496px; --ds-scene-again: 56px; --ds-scene-least: 204px;
 
   /* Colour: each role is one of Claude's style variables, with the value Claude documents for a host that sends none. */
   --ds-text: var(--color-text-primary, #141413);
@@ -86,6 +86,8 @@
   <!--TOKENS-->
   --lit: var(--kinetic); --lit-text: var(--kinetic-text);
   --clip: #1B1F29;
+  /* The sheet of paper a 3D model stands on, and the marker over the name to look at, with the ink on it, the same in both looks. */
+  --ds-paper: #FBFCFE; --ds-marker: #FFE27A; --ds-on-marker: #1D2433;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -106,6 +108,7 @@
   --ds-go: #4ADE80; --ds-on-go: #052E16;
   --ds-lift: 0 4px 24px rgb(0 0 0 / 45%);
   --ds-shade: 0 -8px 24px rgb(0 0 0 / 70%);
+  --ds-paper: #1D1E21;
   --graphite: #8C909A; --kinetic: #F0904F; --kinetic-text: #F4A673;
   --potential: #7FA6EE; --velocity: #5FC796; --force: #EE7FB0;
 }
@@ -802,7 +805,7 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
   .steps-rig { margin-inline: calc(-1 * var(--ds-s3)); padding: 0 var(--ds-s3) var(--ds-s2); background: var(--ds-fill); }
   .rig-also.sizer { display: none; }
   .steps-body:has(> .steps-rig) { display: block; }
-  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; }
+  .steps-body > .steps-rig { position: sticky; top: calc(var(--safe-top, 0px) + var(--bar-h, 0px)); z-index: 2; background: var(--ds-surface); }
   .steps-body > .rig-acts { margin-bottom: var(--ds-s3); }
   .steps-body:has(> .steps-rig) .steps-walk * { scroll-margin-top: calc(var(--safe-top, 0px) + var(--bar-h, 0px) + var(--rig-h, 0px) + var(--ds-s2)); }
   /* Where the host leaves little of the view clear (.low: lesson.js), as with a phone's keyboard up, the room is for the
@@ -1082,31 +1085,32 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .cell:has(> .body > .algo-practice[hidden]) > .band { display: none; }
 
 /* ---- The 3D model ---------------------------------------------------------------------------------------------------- */
-/* In its own card a figure: the drawing, on the ground code has, the pose's caption, and a key to the parts that have
- * no name in the picture (a step that lights some parts dims the rest there too). Under it, the time in the move with the
- * speed, and a pose back or on. The drawing keeps a picture's shape, wider than it is tall, and in the chat it is kept
- * short, so that it is seen with the button that plays it. Beside the steps it is square; over them, on a phone, low and wide. */
-.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-fill); }
+/* In its own card a figure: the drawing, on a sheet of squared paper, and the pose's caption. Under it, the time in the move with
+ * the speed, and a pose back or on. The drawing is wider than it is tall, and leaves its caption and its buttons in view. Beside the
+ * steps it is square; over them, on a phone, low and wide. */
+.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
 @media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
-@media not all and (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
+@media not all and (min-width: 600px) { .rig-stage { aspect-ratio: 7 / 6; } .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .rig-canvas:active { cursor: grabbing; }
-.rig-stage > .caption { position: absolute; bottom: var(--ds-s1); pointer-events: none; }
-/* The parts' names, on them, or on the ground beside them with a line and a dot where it starts (rigview.js). The line has
- * the ground's colour on both sides, so that it shows where it goes over other parts. A name on a part has the colour that
- * reads there. */
+.rig-canvas:focus-visible { outline-offset: calc(-1 * var(--ds-rule)); }
+/* What stands in its corners has a ground of its own, so that it reads over the model. */
+.rig-stage > .caption { position: absolute; bottom: var(--ds-s2); padding: 0 var(--ds-s2); border-radius: var(--ds-r-sm); background: var(--ds-paper); pointer-events: none; }
+/* The parts' names: each a tag beside its part, with a line to it that ends in a dot (rigview.js). The line has the paper's colour
+ * on both sides, so that it shows where it goes over other parts. The first name of a pose is the one to look at: the marker. */
 .rig-names { position: absolute; inset: 0; pointer-events: none; }
-.rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text-2); stroke-width: var(--ds-line); }
-.rig-lines path:first-child { stroke: var(--ds-fill); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
-.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text-2); stroke: var(--ds-fill); }
-.rig-name { position: absolute; top: 0; left: 0; white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); }
-.rig-name.shaded { border-radius: var(--ds-r-sm); background: var(--shade); outline: var(--ds-s1) solid var(--shade); }
-.rig-name.dim { font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); }
+.rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text); stroke-width: var(--ds-line); }
+.rig-lines path:first-child { stroke: var(--ds-paper); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
+.rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text); stroke: var(--ds-paper); }
+.rig-name { position: absolute; top: 0; left: 0; padding: var(--ds-line) var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
+.rig-name svg { width: calc(var(--ds-cap-row) * .7); height: calc(var(--ds-cap-row) * .7); margin-right: var(--ds-s1); vertical-align: text-top; overflow: visible; stroke: var(--ds-text); stroke-width: var(--ds-line); }
+.rig-name.first { color: var(--ds-on-marker); background: var(--ds-marker); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }
+/* What a step is about that the model does not have. */
 .rig-key { margin-top: var(--ds-s2); }
-.rig-key :is(.lit, .rig-also) { color: var(--ds-text); font-weight: var(--ds-strong); }
-.rig-key .dim .sw { opacity: .45; }
+.rig-key:empty { display: none; }
+.rig-also { color: var(--ds-text); font-weight: var(--ds-strong); }
 .rig-scrub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
 .rig-scrub > input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
 .rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }
@@ -1191,6 +1195,52 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
  * shows come after how the answer went and what the step did (lesson.js): all of it doesn't fit a phone, and those are what is new. */
 .scene ~ :is(.caption, .scene-list) { margin-top: var(--ds-s2); }
 @media (min-width: 1050px) { .scene ~ .caption { max-width: none; } } /* on one line, until the answer */
+/* A picture with a model of its own (solid/picture.js): the page of the textbook, and over it from the answer on the model, which is given more height: as much as a window has beside its question, what the step says and the foot (--ds-solid-rest). */
+.solid { position: relative; box-sizing: border-box; max-height: clamp(var(--ds-scene-least), calc(100vh - var(--ds-solid-rest) * var(--k) * var(--kf)), var(--ds-solid)); }
+:root[data-display="inline"] .solid { max-height: var(--ds-solid); }
+.solid.on { overflow: hidden; border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); background: var(--scene-paper); transition: height var(--ds-dur-2) var(--ds-ease); }
+.solid.on > .scene { position: absolute; top: 50%; left: calc(-1 * var(--ds-line)); right: calc(-1 * var(--ds-line)); translate: 0 -50%; border-color: transparent; }
+.solid-side { position: absolute; top: 50%; left: 0; right: 0; translate: 0 -50%; background: var(--scene-paper); }
+.solid-stage { position: absolute; inset: 0; color: var(--scene-ink); -webkit-user-select: none; user-select: none; }
+.solid-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.solid-canvas:active { cursor: grabbing; }
+.solid-canvas:focus-visible { outline-offset: calc(-1 * var(--ds-s1)); }
+.solid[data-near] .solid-canvas { cursor: zoom-out; }
+.solid-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.solid-lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--scene-ink); stroke-width: var(--ds-line); pointer-events: none; }
+.solid-lines .under { stroke: var(--scene-under); stroke-width: var(--scene-lead-under); opacity: .85; stroke-linecap: round; }
+.solid-lines circle { fill: var(--scene-ink); stroke: var(--scene-under); }
+.solid-lines g { transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.solid :is(.solid-name, .solid-sign) { position: absolute; top: 0; left: 0; border: var(--ds-line) solid var(--scene-ink); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--scene-ink); background: var(--scene-paper); transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.solid-name { display: flex; align-items: center; gap: var(--ds-s1); padding: var(--ds-ring-gap) var(--ds-s2) var(--ds-ring-gap) var(--ds-rule); border-radius: var(--ds-r-md); pointer-events: auto; cursor: zoom-in; }
+.solid-name:not(:has(b)) { padding-left: var(--ds-s2); }
+.solid-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
+.solid-name b { display: grid; place-items: center; box-sizing: border-box; width: 1.5em; height: 1.5em; border: var(--ds-line) solid; border-radius: 50%; font: inherit; line-height: 1; }
+.solid-name em { font-style: normal; }
+.solid-name:has(em:not(:empty)) > span { font: var(--ds-regular) var(--ds-cap) var(--font-ui); } /* so the word that changes, open or shut, stands out */
+.solid-name em:empty { display: none; }
+.solid-sign { padding: var(--ds-line) var(--ds-s2); border-style: dashed; border-radius: var(--ds-r-sm); }
+.solid .solid-name:is(.now, .on, :hover) { border-color: var(--scene-edge); color: var(--scene-edge); background: var(--scene-now); }
+.solid :is(.solid-name, .solid-sign, .solid-lines g).off { opacity: 0; visibility: hidden; }
+.solid.small .solid-name { padding: var(--ds-line); border-radius: var(--ds-r-round); }
+.solid.small .solid-name > span { display: none; }
+.solid.small .solid-name:not(:has(b)) > span { display: inline; }
+.solid.small .solid-name:not(:has(b)) { padding-inline: var(--ds-s2); }
+.solid.small .solid-name b { border-color: transparent; }
+.solid.small .solid-name em:not(:empty) { margin-right: var(--ds-s1); }
+.solid-hint { position: absolute; right: var(--ds-s3); bottom: var(--ds-s2); padding: 0 var(--ds-s1); border-radius: var(--ds-r-sm); color: var(--scene-ink); background: var(--scene-paper); font: var(--ds-regular) var(--ds-cap) var(--font-ui); pointer-events: none; }
+.solid[data-near] .solid-hint { display: none; }
+.solid-front.btn { position: absolute; right: var(--ds-s2); bottom: var(--ds-s2); }
+.solid-front[hidden] { display: none; }
+.solid > .scene-sides { left: var(--ds-s3); translate: none; }
+.solid.small > .scene-slip { right: var(--ds-s2); bottom: var(--ds-s2); left: var(--ds-s2); max-width: none; }
+.solid.small > .scene-slip b { display: inline; font: var(--ds-strong) var(--ds-cap) var(--font-ui); }
+.solid :is(button, .seg):is(:focus-visible, :has(:focus-visible)) { outline-color: var(--scene-ink); }
+.solid > .scene-back.btn:hover { color: var(--scene-edge); background: var(--scene-now); }
+.solid ~ :is(.caption, .solid-list) { margin-top: var(--ds-s2); }
+@media (min-width: 1050px) { .solid ~ .caption { max-width: none; } }
+.foot > .solid-list { margin-top: var(--ds-s4); }
+.solid-list:not(:has(.part)) { display: none; }
 .foot > .scene-list { margin-top: var(--ds-s4); }
 .foot > .caption { margin-top: var(--ds-s2); }
 /* A lesson's first picture says that its parts can be pressed, once they can. The room for it is there before, so that nothing moves. */
@@ -1406,7 +1456,7 @@ progress { width: 100%; }
   .step-list .btn-row:not([aria-current="step"]), .stages .btn-row:not([aria-pressed="true"]), .ln:not(.on), .pseudo li:not(.on) { border-left-color: Canvas; }
   .top-row.stuck::before { border-image-source: linear-gradient(to top, CanvasText var(--ds-line), Canvas 0); }
   .doodle { forced-color-adjust: none; background: var(--ds-surface); }
-  :is(.bars .bar, .sw):not(.out), .ptr::before, .rig-stage, .scene { forced-color-adjust: none; }
+  :is(.bars .bar, .sw):not(.out), .ptr::before, .rig-stage, .scene, .solid { forced-color-adjust: none; }
   summary::after { forced-color-adjust: none; background: CanvasText; }
   #wait :is(.goal, .photo *, .plan-h, li):empty::before, #wait :is(.goal, .credit):empty::after, #wait-acts > .btn-go { border: var(--ds-line) solid GrayText; }
 }

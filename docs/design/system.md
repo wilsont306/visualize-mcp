@@ -132,7 +132,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
-| `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
+| `--ds-stage` | 430px; 220 in the chat | the tallest the 3D model may be. In a window under 830px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 180, or 130 on a phone in the chat |
 | `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
@@ -154,6 +154,8 @@ documented values, which are also the fallbacks when a host sends none.
 | `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative), the edge of a button that is off | — |
 | `--ds-fill` | `--color-background-secondary` | #F5F4ED | #262624 | hover, code blocks, inline code, the disabled main button | — |
 | `--ds-surface` | `--color-background-primary` | #FFFFFF | #30302E | only where something must be opaque: the ground of the steps' names, a table's sticky column, the run's tag, a sticky bar in full screen | — |
+| `--ds-paper` (ours) | — | #FBFCFE | #1D1E21 | the sheet a 3D model stands on, and the ground of the names in its picture | — |
+| `--ds-marker` (ours) | — | #FFE27A | #FFE27A | the ground of the first of those names, with `--ds-on-marker`, #1D2433, on it | — |
 | `--ds-ring` | `--color-ring-primary` | #141413 70% | #FAF9F5 70% | focus | 3:1 |
 | `--ds-right` | `--color-text-success` | #265B19 | #7AB948 | ✓: its word, mark, disc and rule | 4.5:1 |
 | `--ds-wrong` | `--color-text-danger` | #7F2C28 | #EE8884 | ✗ | 4.5:1 |
@@ -961,28 +963,57 @@ stands higher in the picture than the level it has.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
 - Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
-- The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
-  corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
+- The 3D model in its own card is a figure on `--ds-paper`, with a 1px `--ds-edge` line round it, radius 8, 4 by 3 up to
+  `--ds-stage`, and 7 by 6 on a phone: "Pose 1 of 5" in one lower corner and "Drag to turn" in the other, each on the
+  paper's colour so that it reads over the model, then the pose's caption. Under it the slider, the speed, "Previous
   pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. Under 600px the two poses are
   right under the drawing, over the caption, so that one sees what they change. A speed beside its slider has no label.
+- The card shows its frame, its words and its buttons at once, and the model comes into it a moment later. The page never
+  stops for it.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
-- A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
-  a dark look it has a rim in the same line.
-- A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
-  colour (on wood and blue the white has a faint dark shade behind it, for the faces the light falls on), else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
-  that. The line has 1px of the ground's colour on both sides, so it can be followed over other parts, and ends in a 6px
-  dot on its own part. It goes with the part as the model turns and plays, and keeps its place by it: it goes to another
-  only where it has no room left, or one that is much better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another
-  part, and a part behind others has none while it is. In a step to follow, the names of the parts it is not about are
-  `--ds-cap`/400 `--ds-text-2`.
-- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "wheel"), named once. Where the
-  lesson's words tell them apart ("turn wheel 2"), each has its own name.
-- The key is for what the picture does not say: parts whose names have no room for most of the move, lines that are many
-  things ("bond to hydrogen, methyl"), and parts a step names that the model does not have. Where more than half the names
-  have no room, the key has them all, and the picture only those the caption, or the step in play, speaks of. Which are where is settled as the move opens, for each size of
-  the picture and the text, so neither changes as it plays. With nothing to say there is no key.
-- Must not: put the pose's words or the controls over the model; count the poses twice; say a name in the picture and in
-  the key.
+- **How it looks.** Smooth solids with a thin ink line round each part, dark in the light look and pale in the dark one,
+  under a soft sun from the upper left, on squared paper that fades out away from the model. A part keeps its colour in
+  both looks. What stands on the paper touches it, and what moves up or down hangs over it. Its shadow is soft.
+- **The camera** stands as near as the whole move allows, so nothing goes out of the picture as it plays and it does not
+  zoom. It goes by the parts that something is said of. A large flat board that nothing is said of may run out of the
+  picture, and so may the ends of a long wire that goes far past all the rest, which get paler towards their ends. The
+  lesson may say from which side the model is first seen.
+- **Names.** Three at most, those the pose gives, the first of them on `--ds-marker`. Where it gives none, those of the parts
+  that its caption speaks of, and in a step to follow, those of the parts the step is about. A name begins with a capital.
+  It is a tag, `--ds-cap`/600 `--ds-text` on `--ds-paper` with a 1px `--ds-text` line round it, beside its part and never on it, with
+  a 1px line to it that ends in a 6px dot. The line has 1px of the paper's colour on both sides, so it can be followed over other parts. The
+  dot is where one sees the part. Where nothing of a part can be seen there is no tag.
+- A tag goes with its part as the model turns and plays, and keeps its place by it: it goes to another only where it has no
+  room left, or one that is much better. No two touch, and none lies on what stands in the corners.
+- A line ends where the part is plainly seen, with nothing see-through before it where there is such a place: on the rim of a
+  wheel, a gear or a ring, as other things sit at its middle, and on the thumb, the fingers or the palm where the words say so.
+- What stands before a part that the pose names stays as it is while the line has a place to end at. Only where there is next
+  to none does it go pale, and no more of it than it takes. An arrow needs none of that.
+- A press on a part, or a mouse that rests on it, says its name. Another press takes it away. The picture's own words, for the
+  keyboard and a screen reader, name all the parts. A screen reader hears after each caption what the picture says in that pose, its
+  names and the words of its arrows. Where a device can't draw it, the list of poses has them after each caption.
+- A swipe up or down on a phone scrolls the page and leaves the model as it was. The keyboard's ring lies inside the picture.
+- A model of many parts is made of fewer pieces, 150,000 triangles for all of it at most. One of few parts is as fine as can be.
+- A drawing out of sight for four seconds gives the graphics card back what it had there, and is drawn again as it comes back.
+- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "Wheel"). Where the lesson's words tell
+  them apart ("turn wheel 2"), each has its own name.
+- **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the skin of the part it is about, on a hand at the
+  thumb, the fingertips or the palm where its words say so, and along a long part where it is free. It goes the way the lesson says,
+  and is drawn whole over whatever is before it, so that it is always plain. What it says is a tag, with a small arrow of the same colour before
+  it that points the same way. One that shows a turn goes three quarters of the way round its part, just outside it, yellow,
+  the way that part turns next, and only shows faintly through what is before it, so that one sees it go round.
+- **What flows** is drawn as slim white darts with a dark foot that glide along: 18px long at least, and 15 in a low picture.
+  There are three on a ring. Rods that go on from one another, as in a chain, are one way, with a few darts evenly apart. Where
+  one looks along the way, there is a small coin instead, with a dot for the tip and a cross for the tail.
+- A spring ends where it comes to a part, not inside.
+- A part that a pose leaves out fades, with what hangs from it. One that is half there, as a bond half made, is dashed.
+- There is no key. Under the picture beside a step a line says "Also" and the parts the step names that the model does not
+  have.
+- **Motion.** With less motion asked for, what flows stands still unless the move is played. Nothing is drawn while nothing changes, and nothing moves
+  while the picture is out of sight or its tab is hidden. What flows is drawn 30 times a second at most.
+- **Slow devices.** Where a picture takes longer than 55ms to draw, the shadow gets coarser, and then what flows stands still. The
+  model and its names stay as they are.
+- Must not: put the pose's words or the controls over the model; count the poses twice; end a name's line on nothing.
 
 ### The footage step
 

@@ -289,7 +289,7 @@ const WALKS = [
 // edge. Each of them is seen on the way: the Line notes on a touch screen only.
 const LINE_NOTES = '.line-notes > span';
 const STANDS = {
-  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-key, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
+  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-stage, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
   words: [0, `.card-title > *, .algo-note, .algo-controls .count, .algo-ask p, .algo-code h3, .algo-folds > :first-child summary, figcaption, ${LINE_NOTES}, .lc-h, .field-label, .code-out, .err-card p, .py-down p, .stages .n, .compare tbody th, .try-it p, .went-wrong .n, .checkpoints li, .refs b, .try-note, .pro-compare summary`],
   margin: [-12, '.pseudo, .table-scroll, .line-card, .code-out, .err-card, .stages .btn-row, .step-list .btn-row, .try-it, .went-wrong .btn-row, .refs .btn-row'],
 };
@@ -382,7 +382,17 @@ function measure({ width, touch, stands }) {
   }
   // What holds the work has no ground of its own, or one that goes with the look: never a dark box in a light look. (The
   // drawn figures, the marks and what is chosen have their colours.)
-  for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
+  // drawn figures, the marks and what is chosen have their colours. A 3D model, its names and the words in its corners are on the
+  // paper it is drawn on, which goes with the look too.)
+  const sheet = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--ds-paper)' }));
+  const paper = getComputedStyle(sheet).backgroundColor;
+  sheet.remove();
+  const isLight = (colour) => colour.match(/[\d.]+/g).slice(0, 3).reduce((sum, v) => sum + Number(v), 0) > 380;
+  if (isLight(paper) !== !isLight(getComputedStyle(document.body).color)) off.add(`the paper of the 3D model is ${paper} in this look`);
+  for (const e of all('.body *')) {
+    const inModel = e.closest('.rig-stage');
+    if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !(inModel ? ['none', paper] : ['none', fill, surface]).includes(ground(e))) say(e, `is on ${ground(e)}`);
+  }
 
   // What there is to press is as big as the system says. (Beside code the numbers are as tall as its lines. On touch those that
   // are underlined are buttons, and each button has a larger one under the code.)
@@ -464,8 +474,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
       for (const line of off.values()) t.diagnostic(line);
       assert.deepEqual([...off.values()], []);
       const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
-      // (On a phone each part of the 3D model has its name in the picture, and there is no key to them.)
-      assert.deepEqual(parts.filter((part) => !stood.has(part)), [touch ? '.rig-key' : LINE_NOTES], 'every part was seen');
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
     });
   }
 }
@@ -962,8 +971,8 @@ test('in a how-to longer than the view the step that Next or Previous opens come
     assert.deepEqual(await outOfSight({ tab, card }, ['.steps-rig .rig-stage', '.rig-acts']), [], 'in a view 400px tall, halfway down the list: out of sight');
     await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await settled();
-    const [key, acts] = [await card.locator('.steps-rig .rig-key').boundingBox(), await card.locator('.rig-acts').boundingBox()];
-    assert.ok(key.y + key.height <= acts.y, `at the page's end the buttons are under the model's key: ${JSON.stringify([key, acts])}`);
+    const [model, acts] = [await card.locator('.steps-rig .rig-stage').boundingBox(), await card.locator('.rig-acts').boundingBox()];
+    assert.ok(model.y + model.height <= acts.y, `at the page's end the buttons are under the model: ${JSON.stringify([model, acts])}`);
   });
 });
 

@@ -51,8 +51,8 @@ async function readBody(request) {
   }
 }
 
-export function createWebApp({ store, page, addresses, pictures, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page, addresses, pictures, log }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
+export function createWebApp({ store, page, addresses, pictures, models, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
+  const mcp = createMcpHandler(createLearn(store, { page, addresses, pictures, models, log }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {

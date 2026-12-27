@@ -370,15 +370,14 @@ test('a 3D model whose drawing the browser took away and gave back is drawn agai
   await tab.close();
 });
 
-test('on a phone the names the caption speaks of stay on a model whose key has all of them', async () => {
+test('on a phone the names the caption speaks of stay on a model of many parts, which has no key', async () => {
   const { frame } = await open([crowd(), note(1)], { width: 340, touch: true, context: { ...CHAT, platform: 'mobile' } });
   await steady(frame);
   const names = () => now(frame).locator('.rig-name').evaluateAll((all) => all.filter((n) => n.style.visibility !== 'hidden').map((n) => n.textContent));
-  const inKey = await now(frame).locator('.rig-key li:not([hidden])').allTextContents();
-  assert.equal(inKey.length, PARTS.length, `the key has all: ${inKey}`);
+  assert.equal(await now(frame).locator('.rig-key').count(), 0);
   if (process.env.SHOTS_RIG) await now(frame).screenshot({ path: `${process.env.SHOTS_RIG}/names.png` });
   const shown = await names();
-  assert.ok(shown.includes('left arm') && shown.every((n) => ['left arm'].includes(n)), String(shown));
+  assert.ok(shown.includes('Left arm') && shown.every((n) => ['Left arm'].includes(n)), String(shown));
   await now(frame).getByRole('button', { name: 'Next pose' }).click();
   const then = await names();
   assert.ok(then.length && then.every((n) => / arm$/.test(n)), String(then));
