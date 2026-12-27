@@ -2,7 +2,7 @@
  "v": 1,
  "id": "car-engine",
  "checked": {
-  "on": "2026-12-26",
+  "on": "2026-12-27",
   "sources": [
    {
     "title": "OpenStax, College Physics 2e: 15.3 Heat Engines and Their Efficiency",
@@ -17,17 +17,21 @@
     "url": "https://openstax.org/books/college-physics-2e/pages/14-6-convection"
    },
    {
+    "title": "Archibald Williams, How It Works: the internal-combustion engine (four strokes, flywheel, piston rings)",
+    "url": "https://www.gutenberg.org/ebooks/28553"
+   },
+   {
     "title": "“Otto Engine Cutaway” by Jonas Blattgerste, CC BY 4.0 (shapes and movement, redrawn and simplified)",
     "url": "https://jblattgerste.github.io/OttoEngine-3D-Animation/"
    }
   ]
  },
  "caption": "One cylinder of a petrol engine, cut open. The piston is going down and sucks in air and petrol.",
- "simplified": "Cams, springs and the crankshaft’s front half and weights are left out. Drops, gas bits, spark and valve gaps are far too big. Real valves and sparks are early or late.",
+ "simplified": "Cams, springs and the crankshaft’s front half and weights are left out. Drops, gas bits and spark are far too big. Real valves and sparks are early or late.",
  "guess": {
   "q": "The cylinder has filled with air and petrol, and {intake} has shut. Where is {piston} when {plug} ignites the mixture?",
   "options": [
-   "At the bottom, with the cylinder full",
+   "At the bottom, while the cylinder is still full",
    "Halfway up again",
    "At the top, with the mixture squeezed small"
   ],
@@ -554,7 +558,7 @@
   {
    "id": "gas",
    "small": "Air and petrol",
-   "about": "They come in through the tunnel on the right, the intake port.",
+   "about": "Tiny bits of petrol, mixed into the air. Americans say gasoline.",
    "in": [
     "bore",
     "roof",
@@ -1324,6 +1328,8 @@
   },
   {
    "id": "ring1",
+   "small": "Piston ring",
+   "about": "It seals the gap round the piston, so that hot gas can’t slip past.",
    "in": "piston",
    "shape": "box",
    "at": [
@@ -1628,7 +1634,7 @@
   {
    "id": "pin",
    "small": "Crank pin",
-   "about": "Here the rod pushes the crankshaft round, as a foot pushes a pedal.",
+   "about": "Here the rod and the crankshaft are joined, like a foot and a pedal.",
    "in": "rod",
    "shape": "oval",
    "at": [
@@ -2029,8 +2035,6 @@
   },
   {
    "id": "drop1",
-   "small": "Petrol",
-   "about": "Tiny bits of it, mixed into the air. Americans say gasoline.",
    "in": [
     "gas",
     "inport",
@@ -2155,6 +2159,78 @@
    ],
    "along": "wayin",
    "go": 0.6117,
+   "tone": "straw"
+  },
+  {
+   "id": "next1",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    10.9,
+    29.9
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next2",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    9.3,
+    30.6
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next3",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    7.7,
+    29.8
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
+   "tone": "straw"
+  },
+  {
+   "id": "next4",
+   "in": [
+    "gas",
+    "inport"
+   ],
+   "shape": "oval",
+   "at": [
+    6.2,
+    30.6
+   ],
+   "size": [
+    0.5,
+    0.5
+   ],
+   "hide": true,
    "tone": "straw"
   },
   {
@@ -2624,7 +2700,11 @@
     "drop8"
    ],
    "show": [
-    "turn1"
+    "turn1",
+    "next1",
+    "next2",
+    "next3",
+    "next4"
    ],
    "lit": [
     "intake",
@@ -3076,7 +3156,7 @@
   {
    "do": "Turn it a quarter more",
    "then": "The piston comes up and pushes the rest out",
-   "say": "Books call this the exhaust stroke. At the top one valve shuts, the other opens, and all begins again. Down, up, down, up makes two turns of the crankshaft for one push.",
+   "say": "Books call this the exhaust stroke. Then all begins again. The crankshaft turns twice for one push. In between, the other cylinders push, and a heavy wheel, the flywheel, keeps it turning.",
    "lit": [
     "spent",
     "piston",
