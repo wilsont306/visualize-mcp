@@ -3,7 +3,7 @@
 // light with a thin ink line round each part (rig/studio.js, rig/model.js); what a pose is about has a name beside it, three at
 // most, and a press on any other part says its name. Where the device can't draw 3D (no WebGL), the poses' captions show as a
 // numbered list instead. THREE is the inlined three.js (a classic script before this one).
-import { poseAt, duration, filled } from '../engines/rig.js';
+import { poseAt, duration, filled, VIEW } from '../engines/rig.js';
 import { look, place, kinds, hiders } from './rignames.js';
 import { studio } from './rig/studio.js';
 import { modelOf } from './rig/model.js';
@@ -17,7 +17,6 @@ function el(tag, props = {}, ...children) {
 }
 
 const NAMES = 3; // the most names in a picture; an arrow's words come on top of them
-const START = [29, 23]; // the side it is seen from as it opens, where the lesson gives none: how far round and how far from above, in degrees
 const OPEN = 26; // how wide the camera sees, in degrees: from afar, so that what is near does not look too large
 const FILL = 0.92; // how much of the picture the move may take, across and up
 const SLOW = 55; // a picture that takes longer than this to draw, in milliseconds, is made simpler
@@ -71,7 +70,7 @@ const capital = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (first) => first.to
 // instead, and a steps card keeps its flat diagram.
 export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
   const frames = filled(b);
-  const nameOf = (p) => capital(plain(names[p.id] ?? words(p.id)));
+  const nameOf = (p) => capital(plain(Object.hasOwn(names, p.id) ? names[p.id] : words(p.id)));
   const parts = kinds(b.parts, nameOf, said).filter((l) => b.parts[l.parts[0]].shape !== 'none'); // that one only holds others
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
@@ -84,7 +83,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const captions = el('figcaption', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, rich(f.caption))));
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
-  const seenFrom = (b.view ?? START).map((degrees) => (degrees * Math.PI) / 180);
+  const seenFrom = (b.view ?? VIEW).map((degrees) => (degrees * Math.PI) / 180);
   const place3d = studio(renderer, seenFrom);
   const T = duration(b);
   let model = null; // it comes once the card has shown its frame (build)

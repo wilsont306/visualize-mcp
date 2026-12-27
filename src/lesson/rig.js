@@ -35,7 +35,13 @@ const HOLDER = 'none';
 const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
+// How large a number of a model may be, and how small a size: past these the sums of a pose come out as no number.
+const [LARGE, SMALL] = [1e6, 1e-6];
+const isSpot = (v) => isTriple(v) && v.every((x) => Math.abs(x) <= LARGE);
+const isLength = (v) => isNum(v) && v >= SMALL && v <= LARGE;
 const XYZ = 'must be [x, y, z]';
+const NO_SIZE = `must be from ${SMALL} to ${LARGE}: give the model in another unit`;
+const wrongSpot = (v, what = XYZ) => (isTriple(v) ? `must have no number past ${LARGE} either way: give the model in a larger unit` : what);
 const or = (words) => `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`;
 
 // Checks a rig block. tools are check.js's own: bad(where, what) puts a problem down; text, list, table and oneOf look at one
@@ -89,24 +95,24 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       if (known && p.shape !== 'tube') bad(`${where}.path`, 'is only for a tube. A straight rod is a cylinder with a size');
       none(own, 'is not for a part with a "path": its points say where it is, in its parent\'s frame');
       const points = list(`${where}.path`, p.path, ...limits.path);
-      points.forEach((q, i) => isTriple(q) || bad(`${where}.path[${i}]`, 'must be a point [x, y, z], in the parent\'s frame'));
-      if (points.every(isTriple) && points.some((q, i) => i > 0 && q.every((v, j) => v === points[i - 1][j]))) bad(`${where}.path`, 'has the same point twice in a row: leave one out');
+      points.forEach((q, i) => isSpot(q) || bad(`${where}.path[${i}]`, wrongSpot(q, 'must be a point [x, y, z], in the parent\'s frame')));
+      if (points.every(isSpot) && points.some((q, i) => i > 0 && q.every((v, j) => v === points[i - 1][j]))) bad(`${where}.path`, 'has the same point twice in a row: leave one out');
     } else if (known && p.shape === 'tube') {
       bad(`${where}.path`, 'is needed for a tube: the 2 to 12 points it goes through (or "between", for one from part to part). A straight rod is a cylinder with a size');
-    } else if (!(isTriple(p.size) && p.size.every((v) => v > 0))) {
-      bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
+    } else if (!(isTriple(p.size) && p.size.every(isLength))) {
+      bad(`${where}.size`, isTriple(p.size) && p.size.every((v) => v > 0) ? NO_SIZE : 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
     }
     if (p.between !== undefined || p.path !== undefined) {
-      if (!(isNum(p.thick) && p.thick > 0)) bad(`${where}.thick`, `must be a number above 0: how thick a part with ${p.path === undefined ? '"between"' : 'a "path"'} is`);
+      if (!isLength(p.thick)) bad(`${where}.thick`, isNum(p.thick) && p.thick > 0 ? NO_SIZE : `must be a number above 0: how thick a part with ${p.path === undefined ? '"between"' : 'a "path"'} is`);
     } else {
-      for (const name of ['at', 'offset', 'tilt']) field(name, (w, v) => isTriple(v) || bad(w, name === 'tilt' ? `${XYZ}, in degrees` : XYZ));
+      for (const name of ['at', 'offset', 'tilt']) field(name, (w, v) => isSpot(v) || bad(w, wrongSpot(v, name === 'tilt' ? `${XYZ}, in degrees` : XYZ)));
       field('thick', (w) => bad(w, 'is only for a part with a "path" or "between": how big others are is their size'));
     }
     if (p.between === undefined) field('axis', (w, v) => (isRoot(p) ? bad(w, 'is for a part with a parent: the hinge it turns on') : oneOf(w, v, AXES)));
 
     // What it looks like.
     field('tone', (w, v) => oneOf(w, v, TONES));
-    const kind = KINDS[p.shape];
+    const kind = known && Object.hasOwn(KINDS, p.shape) ? KINDS[p.shape] : undefined;
     if (kind?.needed) kind.fits(p.kind) || bad(`${where}.kind`, kind.say);
     else field('kind', (w, v) => (kind ? kind.fits(v) || bad(w, kind.say) : takes('kind', Object.keys(KINDS), 'which one of its shape it is')));
     field('n', (w, v) => {
@@ -135,8 +141,8 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
   if (lenient && given.length && all.every((p) => p.shape === HOLDER)) bad(`${at}.parts`, 'has nothing left to show');
 
   // What is gone in a pose, with all that hangs from it. Of parts that don't hold together it is only what is named.
-  const whole = !loops && all.length === parts.size && all.every((p) => (p.parent === undefined || parts.has(p.parent)) && (p.between === undefined || (Array.isArray(p.between) && p.between.every((id) => parts.has(id) && parts.get(id).between === undefined))));
-  const gone = (hide) => (whole ? goneWith(b, hide) : new Set(hide));
+  const whole = !loops && all.length === parts.size && all.every((p) => (p.parent === undefined || (parts.has(p.parent) && parts.get(p.parent).between === undefined)) && (p.between === undefined || (Array.isArray(p.between) && p.between.every((id) => parts.has(id) && parts.get(id).between === undefined))));
+  const gone = (hide) => (whole ? goneWith({ parts: all }, hide) : new Set(hide));
 
   let last = -1;
   list(`${at}.keyframes`, b.keyframes, 2, limits.keyframes).forEach((f, k) => {
@@ -157,7 +163,7 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       }
     });
     field('caption', (w, v) => text(w, v, limits.line));
-    for (const name of ['turn', 'move']) field(name, (w, v) => isTriple(v) || bad(w, XYZ));
+    for (const name of ['turn', 'move']) field(name, (w, v) => isSpot(v) || bad(w, wrongSpot(v)));
     each('joints', 'must map part ids to hinge angles in degrees', limits.parts, (p, v) => {
       if (!p || isRoot(p)) return 'is not a part with a hinge (a part with a parent)';
       if (p.between !== undefined) return 'is between two others and follows them: turn one of these';
@@ -167,7 +173,7 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
     each('slide', 'must map part ids to how far each is pushed from its place, [x, y, z]', limits.parts, (p, v) => {
       if (isRoot(p)) return 'is the root: push it, and all with it, with "move"';
       if (p.between !== undefined) return 'is between two others and follows them: push one of these';
-      return isTriple(v) ? '' : `${XYZ}: how far it is pushed from its place, in its parent's frame`;
+      return isSpot(v) ? '' : wrongSpot(v, `${XYZ}: how far it is pushed from its place, in its parent's frame`);
     });
     const hidden = new Set();
     field('hide', (w, v) => list(w, v, 1, limits.parts - 1).forEach((id, n) => leaving(['keyframes', k, 'hide', n], () => {
@@ -195,7 +201,7 @@ export function checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName
       if (!table(spot, a, ['on', 'way', 'kind', 'says'])) return;
       const hiddenOn = parts.has(a.on) ? unseen(a.on) : 'must be the id of a part';
       if (hiddenOn) bad(`${spot}.on`, hiddenOn);
-      const way = isTriple(a.way) && a.way.some(Boolean);
+      const way = isSpot(a.way) && Math.hypot(...a.way) >= SMALL;
       if (a.kind !== 'turn') way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the way it points, as long as the arrow is');
       else if (a.way !== undefined) way || bad(`${spot}.way`, 'must be [x, y, z], not all 0: the axis it turns about');
       else if (!hiddenOn && !turnsWith([...parts.values()], a.on)) bad(`${spot}.way`, `is needed, as "${a.on}" has no "axis", nor has a part it hangs from: [x, y, z], the axis it turns about`);

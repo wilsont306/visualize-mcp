@@ -25,10 +25,10 @@ const guide = rigGuide('How an electric motor works', 'concept');
 
 test('a topic a model can help gets the guide, and others don’t', () => {
   assert.match(guide, /^How to build a 3D model/);
-  const yes = ['The SN2 reaction', 'Right-hand rule for a current', 'Gears and gear ratios', 'Shapes of molecules (VSEPR)', 'Why we have seasons', 'Angular momentum of a gyroscope', 'How a pin tumbler lock works', 'Torque', 'Lenses and images', 'Chirality', 'The four-stroke engine', 'Phases of the moon'];
+  const yes = ['The SN2 reaction', 'Right-hand rule for a current', 'Gears and gear ratios', 'Shapes of molecules (VSEPR)', 'Why we have seasons', 'Angular momentum of a gyroscope', 'How a pin tumbler lock works', 'Torque', 'Lenses and images', 'Chirality', 'The four-stroke engine', 'Phases of the moon', 'The law of the lever', 'Faraday’s law of induction', 'Lenz’s law', 'Hooke’s law', 'History of the steam engine', 'How a sewing machine works', 'Lens equation', 'Kinematic equations for projectile motion', 'How a padlock works', 'Cardan shaft', 'Universal joint', 'NaCl structure', 'Crystal structure of salt', 'Cyclohexane chair', 'Newman projections', 'How a differential works', 'Bonds in a water molecule', 'Induction in a coil'];
   for (const topic of yes) assert.equal(rigGuide(topic, 'concept'), guide, topic);
   assert.equal(rigGuide('Balisong Y2K rollover', 'skill'), guide);
-  const no = ['x', 'Past tense in Spanish', 'The French Revolution', 'History of the First World War', 'Supply and demand', 'Tie a bowline', 'Fractions', 'Photosynthesis', 'Recursion in Python', 'Kneading dough', 'Key signatures in music', 'Locke and Hume'];
+  const no = ['x', 'Past tense in Spanish', 'The French Revolution', 'History of the First World War', 'Supply and demand', 'Tie a bowline', 'Fractions', 'Photosynthesis', 'Recursion in Python', 'Kneading dough', 'Key signatures in music', 'Locke and Hume', 'How a bill becomes a law', 'Law school', 'Criminal law and wheel clamps', 'Machine learning', 'Turing machine', 'Proof by induction', 'Public key cryptography', 'Foreign keys', 'Bond prices and yields', 'Government bonds', 'Search engines', 'Spring Boot', 'Cognitive bias', 'Transformers in deep learning', 'Matrix inversion', 'Cube roots', 'Hash collisions', 'Differential equations', 'Leverage in finance'];
   for (const topic of no) assert.equal(rigGuide(topic, 'concept'), '', topic);
   assert.equal(rigGuide('Sorting gears by size', 'algorithm'), '');
   assert.equal(rigGuide('How tides work, 3D model', 'concept'), guide, 'whoever asks for it gets it');
@@ -63,18 +63,6 @@ test('its example breaks no rule, gets no remark, and is true: the rod stays as 
   }
   const words = EXAMPLE.keyframes.flatMap((k) => [k.caption, ...Object.values(k.names ?? {}), ...(k.arrows ?? []).map((a) => a.says)]).join(' ');
   assert.doesNotMatch(words, /[–—;:]/);
-});
-
-test('teach shows a model from the side it was turned to, and says so', async () => {
-  const { research, lesson } = JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
-  const { data } = await call('save_research', research);
-  const parts = [{ id: 'board', shape: 'box', size: [12, 0.4, 8] }, { id: 'wall', parent: 'board', shape: 'box', size: [1.6, 3, 0.4], at: [0, 1.7, 2] }, { id: 'lamp', parent: 'board', shape: 'box', size: [1, 2, 1], at: [0, 1.2, 0] }];
-  const rig = { type: 'rig', id: 'lit', title: 'A lamp', view: [0, 10], parts, keyframes: [{ t: 0, caption: 'Here is a wall.', names: { wall: '' } }, { t: 1, caption: 'The lamp stands behind.', names: { lamp: '' } }] };
-  const { text, data: shown, refused } = await call('teach', { research: data.research, lesson: { ...lesson, blocks: [...lesson.blocks, rig] } });
-  assert.equal(refused, false, text);
-  const { view } = shown.lesson.blocks.find((b) => b.id === 'lit');
-  assert.notDeepEqual(view, [0, 10]);
-  assert.ok(text.includes(`The view of the 3D model "lit" was turned from [0, 10] to [${view.join(', ')}] so that "lamp" can be seen.`), text);
 });
 
 test('teach’s reply has the remarks on a lesson’s models', async () => {

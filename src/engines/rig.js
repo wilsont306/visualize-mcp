@@ -8,11 +8,16 @@
 const ease = (x) => x * x * (3 - 2 * x); // smoothstep: each move starts and ends gently
 const lerp = (a, b, k) => a + (b - a) * k;
 const lerp3 = (a = [0, 0, 0], b = [0, 0, 0], k) => [0, 1, 2].map((i) => lerp(a[i], b[i], k));
+// A table of parts by their ids. It has nothing but these, as a part may be called "constructor", which every other table has.
+const byId = (entries) => Object.assign(Object.create(null), Object.fromEntries(entries));
 // The entries of a table that two keyframes have, each between the two.
-const blend = (a, b, mix, f) => Object.fromEntries(Object.keys(a).map((id) => [id, mix(a[id], b[id], f)]));
+const blend = (a, b, mix, f) => byId(Object.keys(a).map((id) => [id, mix(a[id], b[id], f)]));
 
 // The one part all others hang from. A part between two others may leave out its parent, which is then the root.
 export const isRoot = (p) => p.parent === undefined && p.between === undefined;
+
+// Where a model that does not say is first seen from, in degrees: round to the right from the front, and up.
+export const VIEW = [29, 23];
 
 // The pose at time t:
 //   joints: each hinge's angle, by part id; slide: how far each part that is ever pushed is from its place; turn and move:
@@ -31,7 +36,7 @@ export function poseAt(rig, t) {
   while (frames[k + 1].t <= t) k++;
   const [a, b] = [frames[k], frames[k + 1]];
   const f = ease((t - a.t) / (b.t - a.t));
-  const faded = (one, other) => Object.fromEntries(Object.keys({ ...one, ...other }).map((id) => [id, lerp(one[id] ?? 0, other[id] ?? 0, f)]).filter(([, far]) => far > 0));
+  const faded = (one, other) => byId(Object.keys({ ...one, ...other }).map((id) => [id, lerp(one[id] ?? 0, other[id] ?? 0, f)]).filter(([, far]) => far > 0));
   return {
     t,
     joints: blend(a.joints, b.joints, lerp, f),
@@ -56,15 +61,16 @@ export function filled(rig) {
   const hinged = rig.parts.filter((p) => p.parent !== undefined && p.axis !== undefined).map((p) => p.id);
   const pushed = new Set(rig.keyframes.flatMap((k) => Object.keys(k.slide ?? {})));
   let prev = {
-    joints: Object.fromEntries(hinged.map((id) => [id, 0])),
-    slide: Object.fromEntries([...pushed].map((id) => [id, [0, 0, 0]])),
+    joints: byId(hinged.map((id) => [id, 0])),
+    slide: byId([...pushed].map((id) => [id, [0, 0, 0]])),
     turn: [0, 0, 0],
     move: [0, 0, 0],
   };
+  const over = (one, other) => Object.assign(byId([]), one, other);
+  const whole = (ids) => byId([...ids].map((id) => [id, 1]));
   const out = rig.keyframes.map((k) => {
-    prev = { joints: { ...prev.joints, ...k.joints }, slide: { ...prev.slide, ...k.slide }, turn: k.turn ?? prev.turn, move: k.move ?? prev.move };
-    const whole = (ids) => Object.fromEntries([...ids].map((id) => [id, 1]));
-    return { t: k.t, caption: k.caption ?? '', ...prev, names: k.names ?? {}, arrows: k.arrows ?? [], flow: k.flow ?? {}, hidden: whole(goneWith(rig, k.hide)), half: whole(k.half ?? []) };
+    prev = { joints: over(prev.joints, k.joints), slide: over(prev.slide, k.slide), turn: k.turn ?? prev.turn, move: k.move ?? prev.move };
+    return { t: k.t, caption: k.caption ?? '', ...prev, names: over(k.names), arrows: k.arrows ?? [], flow: over(k.flow), hidden: whole(goneWith(rig, k.hide)), half: whole(k.half ?? []) };
   });
   cache.set(rig, out);
   return out;
@@ -169,9 +175,9 @@ function lying(a, b) {
 // The part whose axis an arrow of kind "turn" goes round when it does not say: the part it is on, or the nearest it hangs from
 // that has an axis, as a flywheel fixed to a crank turns with that. undefined: there is none. A part between two others has none.
 export function turnsWith(parts, id) {
-  const byId = new Map(parts.map((p) => [p.id, p]));
+  const known = new Map(parts.map((p) => [p.id, p]));
   const passed = new Set(); // parents may go round in a loop, in a model not yet checked
-  for (let p = byId.get(id); p && p.between === undefined && p.parent !== undefined && !passed.has(p); p = byId.get(p.parent)) {
+  for (let p = known.get(id); p && p.between === undefined && p.parent !== undefined && !passed.has(p); p = known.get(p.parent)) {
     if (p.axis !== undefined) return p;
     passed.add(p);
   }

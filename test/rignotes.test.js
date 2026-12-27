@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkLesson, LIMITS } from '../src/lesson/check.js';
-import { modelNotes, rigNotes, turnModels } from '../src/lesson/rignotes.js';
+import { EXAMPLE } from '../src/lesson/rigguide.js';
+import { modelNotes, rigNotes, WORK } from '../src/lesson/rignotes.js';
 
 const box = (id, at, size = [1, 1, 1], more = {}) => ({ id, parent: 'board', shape: 'box', size, at, ...more });
 const model = (parts, frame = {}, more = {}) => ({ type: 'rig', id: 'm', parts: [{ id: 'board', shape: 'box', size: [12, 0.4, 8], tone: 'wood' }, ...parts], keyframes: [{ t: 0, names: { board: '' } }, { t: 1, names: { board: '' }, move: [0, 0, 1], ...frame }], ...more });
@@ -48,6 +49,59 @@ test('gears that are to mesh and don’t are told, with the size, the place or t
   }
 });
 
+test('the side it advises shows both what is named and the letters', () => {
+  // A part, and a screen that hides it from one side only.
+  const toward = ([round, up], [x, y, z], far) => {
+    const [a, b] = [round, up].map((v) => (v * Math.PI) / 180);
+    return [x + far * Math.sin(a) * Math.cos(b), y + far * Math.sin(b), z + far * Math.cos(a) * Math.cos(b)];
+  };
+  const screen = (id, view, from, size, far) => box(id, toward(view, from, far), size, { tilt: [0, view[0], 0] });
+  const advised = (note) => note.match(/"view": \[(-?\d+), (\d+)\]/).slice(1).map(Number);
+  const check = (parts, names, before) => {
+    const frame = { names: Object.fromEntries(names.map((id) => [id, ''])) };
+    const first = advised(said(model(parts, frame, { view: [0, 10] })));
+    const all = [...parts, ...before(first)];
+    const second = advised(said(model(all, frame, { view: [0, 10] })));
+    assert.notDeepEqual(second, first);
+    assert.doesNotMatch(said(model(all, frame, { view: second })), /mostly behind|can't be read/);
+  };
+  const lamp = [-4, 1.7, 0];
+  const crate = [3, 2.2, 0];
+  const named = [box('lamp', lamp), box('crate', crate, [3, 3, 1], { print: 'N' })];
+  check([...named, box('wall', [-4, 1.7, 1.5], [1.4, 2.6, 0.2])], ['lamp', 'crate'], (view) => [screen('post', view, [3, 2.2, 0.5], [1.4, 1.4, 0.1], 1.5)]);
+  check([...named, box('post', [3, 2.2, 1.5], [1.3, 2.4, 0.2])], ['lamp', 'crate'], (view) => [screen('wall', view, lamp, [1.6, 1.6, 0.2], 1.6)]);
+});
+
+test('what is slid in, goes in as a whole or goes into glass is meant to be there', () => {
+  const arm = (more) => box('arm', [0, 1, 0], [4, 0.4, 0.4], { offset: [2, 0, 0], axis: 'y', ...more });
+  const post = (more) => box('post', [0, 1.2, 3], [1, 2, 1], more);
+  const turn = { joints: { arm: -90 } };
+  assert.match(said(model([arm(), post()], turn)), /go through each other/);
+  quiet(model([arm(), post()], { ...turn, slide: { arm: [0, 0, 0.1] } }), 'pushed along as it turns');
+  quiet(model([arm(), post({ tone: 'glass' })], turn), 'into a glass box');
+  quiet(model([arm(), post({ shape: 'beaker' })], turn), 'into a beaker');
+  const pin = box('arm', [0, 1, 0], [0.4, 0.4, 0.4], { offset: [3, 0, 0], axis: 'y' });
+  quiet(model([box('hub', [0, 0.7, 0]), pin, post()], turn), 'all of it goes in, as a pin into its hole');
+});
+
+test('gears that lie in other planes, behind each other, or are pushed apart are not told to mesh', () => {
+  const wide = pair({ size: [3.4, 3.4, 0.4] }, undefined, 2.6);
+  assert.match(said(wide), /not of one size/);
+  const moved = (more) => ({ ...wide, parts: wide.parts.map((p) => (p.id === 'b' ? { ...p, ...more } : p)) });
+  assert.doesNotMatch(said(moved({ tilt: [0, 90, 0] })), /not of one size/, 'in another plane');
+  assert.doesNotMatch(said(moved({ at: [2.6, 3, 1] })), /not of one size/, 'behind the other');
+  const [a, b] = [gear('a', 0, 10, 2.4), gear('b', 3, 20, 4.4, { tilt: [0, 0, 9] })];
+  const three = (frames) => ({ ...model([...posts, a, b]), keyframes: [{ t: 0, names: { a: '' } }, ...frames] });
+  const alone = { t: 2, joints: { a: 90 }, arrows: [{ on: 'a', kind: 'turn' }] };
+  assert.match(said(three([alone])), /don't turn together/);
+  quiet(three([{ t: 1, slide: { b: [2, 0, 0] }, names: { b: '' } }, alone]), 'pushed out of mesh first');
+  // A gear on an arm that goes round goes by what the arm does too.
+  const arm = { id: 'arm', parent: 'board', shape: 'box', size: [0.4, 0.4, 0.4], at: [0, 3, -0.6], axis: 'z' };
+  const round = (parent) => ({ ...model([...posts, arm, a, { ...b, parent, ...(parent === 'arm' ? { at: [3, 0, 0.6] } : {}) }]), keyframes: [{ t: 0, names: { a: '' } }, { t: 1, joints: { a: 90 }, arrows: [{ on: 'a', kind: 'turn' }] }] });
+  assert.match(said(round('board')), /don't turn together/);
+  quiet(round('arm'), 'on an arm of its own');
+});
+
 test('a named part that others hide where the model is first seen from is told, with a side from which all named can be seen', () => {
   const wall = box('wall', [0, 1.7, 2], [6, 3, 0.4]);
   const lamp = box('lamp', [0, 1.2, 0], [1, 2, 1]);
@@ -64,32 +118,6 @@ test('a named part that others hide where the model is first seen from is told, 
   // Shut in on all sides there is no better view to name.
   const shut = said(model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } }));
   assert.match(shut, /"gem" is mostly behind "chest" at 1 s .*Next time move them apart, or give what is before them the tone "glass", as no other view/);
-});
-
-test('a model is turned a little where that shows what a pose names, and stays where it is seen', () => {
-  const wall = (more) => box('wall', [0, 1.7, 2], [1.6, 3, 0.4], more);
-  const lamp = box('lamp', [0, 1.2, 0], [1, 2, 1]);
-  const b = (wide = wall(), view = [0, 10], frame = {}) => model([wide, lamp], { names: { lamp: '' }, ...frame }, { view });
-  const turned = (rig) => turnModels({ topic: 'T', goal: 'G', blocks: [rig] });
-  const given = b();
-  const before = structuredClone(given);
-  const { lesson, said: lines } = turned(given);
-  assert.deepEqual(given, before, 'the lesson given is not changed');
-  const [{ view }] = lesson.blocks;
-  assert.ok(Math.abs(view[0]) <= 40 && Math.abs(view[1] - 10) <= 25, `${view}`);
-  assert.deepEqual(lines, [`The view of the 3D model "m" was turned from [0, 10] to [${view.join(', ')}] so that "lamp" can be seen.`]);
-  quiet(lesson.blocks[0], 'nothing is left to say');
-  assert.equal(turnModels(lesson).lesson, lesson, 'and it is not turned again');
-  for (const good of [b(wall({ tone: 'glass' })), b(wall(), [60, 10]), b(wall(), [0, 10], { names: {} })]) {
-    const lesson = { topic: 'T', goal: 'G', blocks: [good] };
-    assert.equal(turnModels(lesson).lesson, lesson, 'a good view stays');
-  }
-  const shut = model([box('chest', [0, 1.7, 0], [4, 3, 4]), box('gem', [0, 1.7, 0])], { names: { gem: '' } });
-  assert.deepEqual(turned(shut).said, [], 'no side is better');
-  // A thin disc that faces the student would be seen on its edge from the side.
-  const disc = box('lamp', [0, 1.7, 0], [2, 2, 0.1], { shape: 'gear' });
-  const near = model([wall({ size: [3.4, 6, 0.4] }), disc], { names: { lamp: '' } }, { view: [30, 10] });
-  assert.ok(turned(near).said.length === 0 || turned(near).lesson.blocks[0].view[0] < 55, 'not that far');
 });
 
 test('letters that others are before are told, on a named part and on the middle atom of a molecule', () => {
@@ -115,6 +143,9 @@ test('letters that others are before are told, on a named part and on the middle
   assert.match(said(molecule([0, 0.1, 2])), /the letters on "c" can't be read at 0 s/);
   quiet(molecule([0, 2, 0.5]), 'over it');
   quiet(molecule([0, 0.1, 2], ['left']), 'it holds two others only');
+  const two = molecule([0, 0.1, 2]);
+  two.parts.push(...[[2, 2, 0], [2, -2, 0]].map((at, i) => ball(`far${i}`, 'H', at, 1)), ...[0, 1].map((i) => ({ id: `on${i}`, shape: 'cylinder', between: ['right', `far${i}`], thick: 0.2 })));
+  quiet(two, 'two atoms hold three each, so the picture is about neither');
 });
 
 test('a part that hangs in the air is told, not atoms, hands, a field, planets or what moves', () => {
@@ -153,7 +184,7 @@ test('a part nobody can see is told, not one behind glass or one that shows in a
 });
 
 test('a pose that names nothing, in the picture or in its caption, is told', () => {
-  const at = (frame) => model(legs, { names: undefined, ...frame });
+  const at = (frame) => model([...legs, box('crate', [3, 0.7, 0]), box('drum', [0, 0.7, 0], [1, 1, 1], { shape: 'cylinder' })], { names: undefined, ...frame });
   const clean = (b) => JSON.parse(JSON.stringify(b));
   assert.match(said(clean(at({ caption: 'Now it goes on.' }))), /the pose at 1 s names no part, in the picture or in the caption\. Next time say with "names" what to look at/);
   quiet(clean(at({ caption: 'Now the legs carry it.' })), 'the caption speaks of a leg');
@@ -167,6 +198,12 @@ test('a pose that names nothing, in the picture or in its caption, is told', () 
   ];
   assert.deepEqual(modelNotes({ blocks }), []);
   assert.equal(modelNotes({ blocks: blocks.slice(0, 2) }).length, 1);
+  // Where the parts are of three kinds or fewer, the page names them all.
+  const few = model([legs[0]], { caption: 'Now it goes on.' });
+  delete few.keyframes[1].names;
+  quiet(few, 'the page names the board and the leg');
+  const drawn = (id) => rigNotes(model([...legs, box(id, [3, 0.7, 0])], { caption: 'Now it goes on.', names: undefined }), { leg: 'Strut' });
+  assert.doesNotThrow(() => drawn('constructor'));
 });
 
 test('a tone or letters that do nothing are told', () => {
@@ -205,9 +242,9 @@ test('a round part whose turning nobody sees is told, not one with a turn arrow,
   quiet(turned({}, [], { ...drum, size: [2, 2, 2], tilt: [90, 0, 0] }), 'it goes over like a rolling log seen end on');
 });
 
-test('of an old model only the pose that names nothing is told, and three lines at most of one with everything wrong', () => {
+test('of an old model nothing is told, and three lines at most of one with everything wrong', () => {
   const { blocks } = JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8')).lesson;
-  assert.deepEqual(modelNotes({ blocks }), ['In the 3D model "move" the pose at 2.4 s names no part, in the picture or in the caption. Next time say with "names" what to look at.']);
+  assert.deepEqual(modelNotes({ blocks }), [], 'of its three parts the page names all where a caption speaks of none');
   const hand = box('hand', [4, 5, 3], [2, 2, 2], { shape: 'hand', kind: 'right open' });
   const bad = model([...legs, box('lid', [3, 4, 0]), box('chest', [0, 1.7, 0], [3, 3, 3]), box('gem', [0, 1.7, 0]), hand, box('bar', [-5, 0.7, 3], [1, 1, 1], { shape: 'magnet', tone: 'ink' })], { caption: 'A violet one.', names: { gem: '' } });
   const notes = rigNotes(bad);
@@ -215,15 +252,51 @@ test('of an old model only the pose that names nothing is told, and three lines 
   assert.match(notes[0], /"gem" is mostly behind "chest"/, 'the worst first');
 });
 
-test('the largest model there can be is looked at in good time', () => {
+// ---- How much it looks at ---------------------------------------------------------------------------------------------
+
+// The work done for a lesson's models, and what is said.
+const looked = (blocks, left = WORK) => {
+  const budget = { left };
+  const notes = modelNotes({ blocks }, budget);
+  return { spent: left - budget.left, notes };
+};
+// As many parts and poses as there can be, each part before others, and all of them turning.
+const largest = (id = 'm') => {
   const ids = Array.from({ length: LIMITS.parts - 1 }, (_, i) => `p${i}`);
   const path = (i) => Array.from({ length: LIMITS.path[1] }, (_, k) => [Math.sin(i + k), Math.cos(2 * i + k), Math.sin(i * k)]);
-  const parts = [{ id: 'board', shape: 'box', size: [1, 1, 1] }, ...ids.map((id, i) => ({ id, parent: 'board', axis: 'y', ...(i % 2 ? { shape: 'tube', path: path(i), thick: 0.2 } : { shape: 'ring', size: [2, 2, 2], at: [Math.sin(i), 0, Math.cos(i)] }) }))];
-  const keyframes = Array.from({ length: LIMITS.keyframes }, (_, t) => ({ t, joints: Object.fromEntries(ids.map((id, i) => [id, (7 * i * t) % 360])), names: Object.fromEntries([0, 1, 2].map((k) => [ids[(3 * t + k) % ids.length], ''])) }));
-  const b = { type: 'rig', id: 'm', parts, keyframes };
+  const parts = [{ id: 'board', shape: 'box', size: [1, 1, 1] }, ...ids.map((name, i) => ({ id: name, parent: 'board', axis: 'y', ...(i % 2 ? { shape: 'tube', path: path(i), thick: 0.2 } : { shape: 'ring', size: [2, 2, 2], at: [Math.sin(i), 0, Math.cos(i)] }) }))];
+  const keyframes = Array.from({ length: LIMITS.keyframes }, (_, t) => ({ t, joints: Object.fromEntries(ids.map((name, i) => [name, (7 * i * t) % 360])), names: Object.fromEntries([0, 1, 2].map((k) => [ids[(3 * t + k) % ids.length], ''])) }));
+  return { type: 'rig', id, parts, keyframes };
+};
+
+test('the work of looking at the models of a lesson has an end, however many and large they are', () => {
+  const b = largest();
   assert.deepEqual(checkLesson({ topic: 'T', goal: 'G', blocks: [b] }), []);
-  const start = performance.now();
-  rigNotes(b);
-  const took = performance.now() - start;
-  assert.ok(took < 3000, `${Math.round(took)} ms`);
+  assert.ok(looked([b], 1e9).spent > 2 * WORK, 'one alone would take more');
+  const { spent } = looked(Array.from({ length: LIMITS.blocks }, (_, i) => largest(`m${i}`)));
+  assert.ok(spent >= WORK && spent < 1.02 * WORK, `${spent} for all of them together`);
+});
+
+test('once the work is spent nothing more is said, and what was found before is', () => {
+  const hanging = model([...legs, box('lid', [3, 4, 0])]);
+  assert.equal(looked([hanging]).notes.length, 1);
+  assert.deepEqual(looked([hanging], 0).notes, []);
+  assert.equal(looked([hanging, largest()]).notes.length, 1);
+  assert.deepEqual(looked([largest(), hanging]).notes.filter((note) => note.includes('lid')), []);
+});
+
+test('a scene that stands the same in many poses is looked at once', () => {
+  const wall = box('wall', [0, 1.7, 2], [6, 3, 0.4]);
+  const lamp = box('lamp', [0, 1.2, 0], [1, 2, 1]);
+  const still = (poses) => ({ ...model([wall, lamp]), keyframes: Array.from({ length: poses }, (_, t) => ({ t, names: { lamp: `Lamp ${t}` } })) });
+  const [few, many] = [2, 40].map((poses) => looked([still(poses)], 1e9).spent);
+  assert.ok(many < 1.6 * few + 1000, `${few} for 2 poses, ${many} for 40`);
+});
+
+test('the lessons there are take a small part of it', () => {
+  for (const name of ['balisong-y2k']) {
+    const { blocks } = JSON.parse(readFileSync(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8')).lesson;
+    assert.ok(looked(blocks).spent < WORK / 4);
+  }
+  assert.ok(looked([EXAMPLE]).spent < WORK / 20);
 });
