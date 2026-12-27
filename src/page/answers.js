@@ -783,7 +783,7 @@ function read(text, unit, question) {
 }
 // "18 O2", "18 molecules of O2": a formula after a number is the name of what is counted, and its digits no second number.
 const ELEMENT = 'A[cglrstu]|B[aeir]?|C[adelorsu]?|F[er]?|G[ade]|H[efg]?|I[nr]?|Kr?|L[ai]|M[gno]|N[aei]?|Os?|P[bdt]?|R[abn]|S[bceinr]?|T[hi]|U|V|W|Xe|Y|Z[nr]';
-const FORMULA = new RegExp(`^((?: ?\\p{L}+)*?)(?:^| )(?:of )?(?=\\p{L}*\\d)(?:(?:${ELEMENT})\\d{0,2}){1,8}[+-]?$`, 'u');
+const FORMULA = new RegExp(`^((?:(?:^| )\\p{L}+)*?)(?:^| )(?:of )?(?=\\p{L}*\\d)(?:(?:${ELEMENT})\\d{0,2}){1,8}[+-]?$`, 'u');
 const withoutFormula = (t) => lowered(t).trim().replace(FORMULA, '$1');
 // CO₂ and CO2 are one name.
 const lowered = (t) => t.replace(/[₀-₋]/g, (c) => SMALL[c]);
