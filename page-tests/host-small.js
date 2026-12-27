@@ -13,10 +13,10 @@ useHost(['quicksort', 'balisong-y2k', 'photosynthesis-notes']);
 
 test('a photo’s credit names its author and licence, or says that they are on Wikimedia Commons, which it links to', { timeout: 25000 }, async () => {
   const cases = [
-    [{}, 'Photo by Mat Fascione, CC BY-SA 2.0, Wikimedia Commons'],
-    [{ author: null, license: null, unchecked: true }, 'Photo, author and licence on Wikimedia Commons'],
-    [{ author: null }, 'Photo, CC BY-SA 2.0, author on Wikimedia Commons'],
-    [{ license: null }, 'Photo by Mat Fascione, licence on Wikimedia Commons'],
+    [{}, 'Picture by Mat Fascione, CC BY-SA 2.0, Wikimedia Commons'],
+    [{ author: null, license: null, unchecked: true }, 'Picture, author and licence on Wikimedia Commons'],
+    [{ author: null }, 'Picture, CC BY-SA 2.0, author on Wikimedia Commons'],
+    [{ license: null }, 'Picture by Mat Fascione, licence on Wikimedia Commons'],
   ];
   for (const [changes, says] of cases) {
     const host = await openHost({ openLinks: {} });
@@ -614,12 +614,12 @@ test('a worked solution whose answer ends in a full stop has one', { timeout: 60
   const problem = (options) => ({ kind: 'choice', q: `What is left of ${options.length}?`, options, answer: 0, why: options.map((_, k) => (k ? 'Count again.' : null)), solution: ['Take one away.'] });
   const { tab, frame } = await showing([{ type: 'practice', id: 'p', title: 'Left', problems: [problem(['One is left.', 'None is left.']), problem(['One', 'None', 'Two'])] }]);
   try {
-    for (const [wrong, words] of [['None is left.', 'The answer is One is left.'], ['None', 'The answer is One.']]) {
+    for (const [wrong, words] of [['None is left.', 'The answer is “One is left.”'], ['None', 'The answer is “One”.']]) {
       await now(frame).locator('.opt', { hasText: wrong }).click();
       await primary(frame).click();
       await now(frame).getByRole('button', { name: 'Show solution' }).click();
       const said = await until(() => now(frame).locator('.band').allTextContents().then((all) => all.join(' ')), (t) => t.includes('The answer is'), 'the solution');
-      assert.ok(said.includes(words) && !/\.[.:]/.test(said), said);
+      assert.ok(said.includes(words) && !/\.”?[.:]/.test(said), said);
       await primary(frame).click();
     }
   } finally {

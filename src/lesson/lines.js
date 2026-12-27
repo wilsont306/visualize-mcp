@@ -188,3 +188,6 @@ export const wordsOnly = (text) => (text.includes('```\n') ? pieces(text).flatMa
 // look at. In the other languages a lesson is often in, too.
 const BY_NUMBER = /(?<!\p{L})(?:lines?|zeilen?|lignes?|l[ií]neas?|linhas?|righ?[ae]|regels?) \d|第\s*\d+\s*行/iu;
 export const namesLine = (text) => BY_NUMBER.test(text);
+// Or by its place, "the last line", which is told in English only. Not the last line of a letter, or of people.
+const BY_PLACE = /\b(?:the|this|that|its) (?:very )?(?:first|second|third|fourth|fifth|next|last|top|bottom) lines?\b(?! of (?!the (?:code|program|function|loop)|its|`))/i;
+export const pointsAtLine = (text) => namesLine(text) || BY_PLACE.test(text);

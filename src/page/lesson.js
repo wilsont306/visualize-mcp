@@ -347,6 +347,8 @@ export function start() {
 
   // Lines as sentences, to say aloud: no two run together. One that ends in code with lines of its own needs no full stop.
   const ended = (line) => (/(?:[.,:;!?…][)\]"”’»]*|\n```)$/.test(line) ? line : `${line}.`);
+  // The right answer at the end of "The answer is": an option stands in quotes, as it is often a whole sentence.
+  const asAnswer = ({ options, picked }, words) => (options || picked ? closed(quoted(words)) : ended(words));
   // A sentence that goes on from words before it: its first word is small then, but a name keeps its capital.
   const within = (line) => line.replace(/^(?:The|An?|Your?|Both|Each|Every|All|No|It|Its|They|One|Two|On|In|At)\b/, (word) => word.toLowerCase());
   const spoken = (lines) => sentences(...lines.map(ended));
@@ -595,7 +597,7 @@ export function start() {
     if (m.width > 0 && m.height > 0) sized(m.width, m.height);
     else img.addEventListener('load', () => sized(img.naturalWidth, img.naturalHeight));
     img.addEventListener('error', () => (fig.hidden = true));
-    const credit = el('span', { className: 'credit' }, m.author ? 'Photo by ' : 'Photo, ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
+    const credit = el('span', { className: 'credit' }, m.author ? 'Picture by ' : 'Picture, ', ...whoseIs(m), linkOut(m.page, 'Wikimedia Commons'));
     fig.append(el('figcaption', {}, m.caption ? el('span', {}, rich(m.caption)) : null, credit));
     return fig;
   }
@@ -1937,7 +1939,7 @@ export function start() {
       v.reveal();
       const end = solution.at(-1);
       const said = v.says?.(end) ?? saysAnswer(end, last.truth);
-      c.tell('solution', 'Worked solution', workedSteps(), sentences(!said && ended(`The answer is ${last.truth}`), last.counts), ...settled());
+      c.tell('solution', 'Worked solution', workedSteps(), sentences(!said && `The answer is ${asAnswer(v, last.truth)}`, last.counts), ...settled());
       finish('shown');
     });
     skipBtn.addEventListener('click', () => (v.prove ? prove(giveAnswer) : finish('skipped')));
@@ -2043,7 +2045,7 @@ export function start() {
       const look = pictureOf({ ...q, hide: [...(told ? [] : q.hide ?? []), ...(q.diagram === diagram ? hide : [])] }, keys[k]);
       look?.whole.classList.add('look-back');
       if (told) look?.tell?.();
-      return el('li', {}, ...(hasBlock(q.q) && saidOfLines(q) ? inParts(q, (words) => words) : [rich(q.q)]), ...(told ? [' ', el('b', {}, 'The answer is '), rich(ended(answerOf(q)))] : []), look?.whole);
+      return el('li', {}, ...(hasBlock(q.q) && saidOfLines(q) ? inParts(q, (words) => words) : [rich(q.q)]), ...(told ? [' ', el('b', {}, 'The answer is '), rich(asAnswer(q, answerOf(q)))] : []), look?.whole);
     });
     const which = j === 1 ? 'problem 1' : j === 2 ? 'problems 1 and 2' : `problems 1 to ${j}`;
     return [el('details', { className: 'earlier' }, el('summary', {}, `Look back at ${which}`), el('ol', {}, ...lines))];

@@ -220,7 +220,7 @@ const keyframe = z.strictObject({
   slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed. Stays too'),
   turn: triple.optional().describe("The root's turn, in degrees"),
   move: triple.optional().describe("The root's position"),
-  names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. From here on, for this pose alone`),
+  names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. Till the next pose, as all below`),
   arrows: some(z.strictObject({ on: name, way: triple.optional().describe('And how long. For turn, the axis'), kind: z.enum(POSE_ARROWS).optional(), says: says.optional() }), 1, LIMITS.arrows).optional(),
   flow: byPart(z.number(), LIMITS.parts).optional().describe('1 or -1, for what runs in a tube, coil, ring or rod'),
   half: some(name, 1, LIMITS.half).optional().describe('Bonds half made'),
@@ -254,7 +254,7 @@ const block = z.discriminatedUnion('type', [
     type: z.literal('steps'),
     ...more,
     diagram: diagramRef,
-    code: name.optional().describe('For steps through a program, its code block, shown in place of a diagram. For a predict block, put the steps after the guess'),
+    code: name.optional().describe('For steps that speak of its lines, its code block, shown in place of a diagram. For a predict block, put them after a guess'),
     items: some(
       z.strictObject({
         text: text(LIMITS.step).describe('One action, starting with a verb'),

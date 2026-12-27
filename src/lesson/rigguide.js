@@ -58,7 +58,7 @@ Colours. Two parts to tell apart have strong tones, and the captions call them b
 Poses. 3 to 6. Each teaches one new thing. The student stops at every one, with a caption or not. Let thumb, fingers and palm of a hand come one after another.
 - The change is seen, not told, so no two poses look alike. What has moved leaves something at its old place, or has an arrow.
 - An arrow starts on its part's surface. "way" is its direction and length, in the root's frame, whatever the part's own turn. A push is green, a move yellow, a current white, so not on a part of that tone.
-- What turns gets an arrow of "kind" turn, and a bolt or pedal in another tone on its rim. "way" is then the axis, by the right hand. Without it that is the axis of the part, or of the nearest it hangs from, the way it turns next.
+- What turns gets a bolt or pedal in another tone on its rim, and an arrow of "kind" turn (always ¾ of a circle, however far it turns). "way" is its axis, by the right hand. Left out, it goes as the part or its holder turns next.
 - "flow" 1 runs from the first point of a path to the last, from the first part of "between" to the second, up a rod, and anticlockwise round a ring or coil seen from +z. -1 runs back.
 - "names" has 1 to 3 parts, "" for the part's own name. An arrow that speaks names its part too. "half" is for a bond half made, "hide" for what is not there. Both fade from pose to pose.
 - Work out where parts are, so that a rod stays as long as it was. With the pin r from the wheel's middle and a rod of L, the piston stands r cos a + √(L² - r² sin² a) over it, and slides by the change of that. Set a pose every 90 degrees then.

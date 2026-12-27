@@ -246,7 +246,7 @@ While the student works through a lesson, tutor them; don't lecture:
 export function createLearn(store, { page, addresses, bake, pictures = {}, models = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
-  const stock = pictureStock(pictures);
+  const stock = pictureStock(pictures, models);
   let built;
   // The lesson page and the practice page, each with its address: { lesson: { html(), uri }, practice: { html(), uri } }.
   const pages = () =>
@@ -504,7 +504,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   function budget({ topic, kind, references }, minutes) {
     const run = kind === 'algorithm';
     const longer = minutes > USUAL;
-    const [plain, beside] = longer ? ['six', 'four'] : minutes < 9 ? ['three', 'two'] : ['four', run ? 'two' : 'three'];
+    const [plain, beside] = longer ? ['six', 'four'] : minutes < 9 ? ['three', 'two'] : ['four', run ? 'two' : minutes < USUAL ? 'three' : 'three or four'];
     const less = [
       ...(stock.fitting(topic).length ? [`${longer ? 'two questions and two problems' : 'one question and one problem'} beside a ready-made 3D picture`] : []),
       ...(references?.length ? ['one beside footage and how-to steps'] : []),
@@ -514,7 +514,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   // What a lesson without a photo is told: some topics need none.
   const NO_PHOTOS = {
     skill: 'No photos. Next time give the goal an "image", and the steps a photo shows best: a move is much faster to follow so.',
-    concept: `No photos. ${PHOTO_RULE}`,
+    concept: 'No photos. Fine for an abstract topic, or if Commons was too busy.',
     algorithm: null,
   };
   const MISSING = (id) => `There is no saved research "${id}". Research comes first: call research_plan, search the web, then save_research, and use the id it returns.`;
@@ -532,7 +532,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   };
 
   // The models of a lesson's pictures, for a page that has nobody to ask for them.
-  const modelText = (id) => (typeof models[id] === 'function' ? models[id]() : models[id]);
+  const { modelText } = stock;
   const modelsFor = async (lesson) => {
     const own = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
     return own.length ? { models: Object.fromEntries(await Promise.all(own.map(async (id) => [id, JSON.parse(await modelText(id))]))) } : {};
@@ -584,6 +584,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: sources.filter((s) => all || used.has(s.id)), references, safety });
     const file = await fileOf({ brief: shown, lesson, media });
     const scenes = named.blocks.filter((b) => b.type === 'scene');
+    const about3D = await Promise.all(scenes.map(async (b) => `- ${await stock.explained(b.picture)}`));
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
     const marked = [[count('quiz', 'questions'), 'quiz question'], [count('practice', 'problems'), 'practice problem'], [lesson.blocks.filter((b) => b.type === 'code' && b.task !== 'run').length, 'code exercise'], [scenes.length, 'question beside a 3D picture', 'questions beside 3D pictures']].filter(([n]) => n > 0).map((some) => plural(...some));
     const does = [marked.length ? `marks ${[marked.slice(0, -1).join(', '), marked.at(-1)].filter(Boolean).join(' and ')} by itself` : '', lesson.blocks.some((b) => b.type === 'algorithm') ? 'sets endless algorithm practice on fresh arrays' : ''].filter(Boolean);
@@ -599,10 +600,13 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const left = marksLeft(named);
     const isMarked = !practice && !long && isMany(left);
     const sentences = practice ? null : plainNotes(lesson, brief, { again: Boolean(long) || isMarked });
-    const signs = markNotes(left, { set: practice ? 'problems' : null, mended: mended.length, again: !isMarked && Boolean(sentences?.again), asks: isMarked });
+    // That a lesson is fine as it is, and not to be sent again, is said once: with the sentences, else with the marks, else with the models.
+    const told = Boolean(sentences?.lines.length);
+    const signs = markNotes(left, { set: practice ? 'problems' : null, mended: mended.length, again: !isMarked && Boolean(sentences?.again), asks: isMarked, told });
     const toMend = (note) => (sentences?.again ? note.replace(/([Nn])ext time (\w)/g, (_, n, first) => (n === 'N' ? first.toUpperCase() : first)) : note);
     // A model with something to better is no reason to send a lesson again: the student sees it by now, and can turn it round.
-    const aboutModels = (notes) => (notes.length && !sentences?.again ? ['For the next 3D model you make (this lesson can stay as it is):'] : []).concat(notes.map(toMend));
+    // These come last, as nothing ends the list.
+    const aboutModels = (notes) => (notes.length && !sentences?.again ? [`For the next 3D model you make${told || left.length ? '' : ' (this lesson can stay as it is)'}:`] : []).concat(notes.map(toMend));
     const lines = [
       practice ? `Practice: ${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
       ...(file ? [`File: ${file}`] : []),
@@ -613,7 +617,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
             `Blocks: ${lesson.blocks.map((b) => `${b.type} "${b.id}"`).join(', ')}`,
             ...[Object.keys(media).length ? `Photos from Wikimedia Commons: ${Object.values(media).map((m) => `"${m.file}"${m.searched ? ` (found for "${m.searched}")` : ''}`).join(', ')}.` : NO_PHOTOS[brief.kind]].filter(Boolean).map(toMend),
             ...photos.notes.map(toMend),
-            ...(scenes.length ? ['What the 3D pictures ask and show, for when the student asks:', ...scenes.map((b) => `- ${stock.explained(b.picture)}`)] : []),
+            ...(scenes.length ? ['What the 3D pictures ask and show, for when the student asks:', ...about3D] : []),
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
@@ -622,8 +626,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
         : [
             long ?? fitsNote(lesson, brief, sentences.fine),
             ...(isMarked ? [...signs, ...sentences.lines] : [...sentences.lines, ...signs.map(toMend)]),
-            ...aboutModels(modelNotes(lesson)),
             ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend),
+            ...aboutModels(modelNotes(lesson)),
           ]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`

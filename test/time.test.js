@@ -101,7 +101,7 @@ test('teach says when a lesson takes longer than one may, or than the student ha
   assert.deepEqual(await taught(QUICK), [], 'one of twelve minutes passes without a word');
   const [long, ...more] = await taught(PY);
   assert.deepEqual(more, []);
-  assert.match(long, /^It takes about 20 min, more than the 12 a lesson may take\. Unless they have begun, cut it and send it again: .* Most of the time goes to "practice" \(about 6 min\), "check" \(about 3 min\), "\w+" \(about 2 min\)\.$/);
+  assert.match(long, /^It takes about 22 min, more than the 12 a lesson may take\. Unless they have begun, cut about 9 min and send it again: .* Most of the time goes to "practice" \(about 5½ min\), "check" \(about 3½ min\), "\w+" \(about 2 min\)\.$/);
   // Both longer examples are for a student who has the time, and one on the student's own notes may take fifteen.
   for (const ex of [PY, await load('balisong-y2k'), await load('photosynthesis-notes')]) assert.deepEqual(await taught(ex, ex.research.minutes), [], ex.lesson.topic);
   const quarter = { ...PY.lesson, blocks: [...PY.lesson.blocks.slice(0, 9), PY.lesson.blocks.at(-1)] };
@@ -116,7 +116,7 @@ test('teach says when a lesson takes longer than one may, or than the student ha
   const least = { goal: QUICK.lesson.goal, blocks: [QUICK.lesson.blocks.find((b) => b.type === 'note'), { ...quiz, questions: questions.slice(0, 1) }] };
   for (const minutes of [1, 2, 3]) {
     assert.equal(timeNote(least, { minutes }), null);
-    assert.match(timeNote(QUICK.lesson, { minutes }), new RegExp(`more than the ${minutes} they have\\. Unless they have begun, cut it`));
+    assert.match(timeNote(QUICK.lesson, { minutes }), new RegExp(`more than the ${minutes} they have\\. Unless they have begun, cut about \\d`));
   }
 });
 
@@ -158,18 +158,24 @@ test('how long a lesson may take is one number: what is asked for passes, and th
     assert.equal(timeNote(of(minutes), brief), null);
     return fitsNote(of(minutes), brief, null);
   };
-  const refused = (minutes, brief) => timeNote(of(minutes), brief)?.match(/^It takes about (.*?)\. Unless they have begun, cut it and send it again: /)?.[1];
-  // As the page says it, which is what the model is told: 12 and a bit is still "12 min" there.
+  const refused = (minutes, brief) => timeNote(of(minutes), brief)?.match(/^It takes about (.*?)\. Unless they have begun, (cut about .*?) and send it again: /)?.slice(1).join(', ');
+  // As the page says it: 12 and a bit is still "12 min" there. One that is too long is told in halves, with what has to go: the
+  // page's own next number is 15, and for that a writer cuts a whole question where a line would do.
   assert.equal(said(USUAL + 1), 'Checked: the page says it takes about 12 min.');
-  assert.equal(refused(USUAL + 1.5), '15 min, more than the 12 a lesson may take');
+  assert.equal(refused(USUAL + 1.5), '13½ min, more than the 12 a lesson may take, cut about ½ min');
   assert.equal(said(OWN + 1, NOTES), 'Checked: the page says it takes about 15 min.');
-  assert.equal(refused(OWN + 2, NOTES), '20 min, more than the 15 a lesson on their own material may take');
+  assert.equal(refused(OWN + 2, NOTES), '17 min, more than the 15 a lesson on their own material may take, cut about ½ min');
+  // And with so much cut it passes.
+  assert.equal(timeNote(of(13.86)).match(/cut about (\S+) min/)[1], '1');
+  assert.equal(timeNote(of(13.86 - 1)), null);
+  assert.equal(timeNote(of(13.36)).match(/cut about (\S+) min/)[1], '½');
+  assert.equal(timeNote(of(13.36 - 0.5)), null);
   // What the student has goes before what is usual.
   assert.equal(said(16, { minutes: 14 }), 'Checked: the page says it takes about 15 min. That is more than the 14 they have: tell them in the chat.');
-  assert.equal(refused(18, { ...NOTES, minutes: 15 }), '20 min, more than the 15 they have');
-  assert.equal(refused(14, { minutes: 12 }), '15 min, more than the 12 they have');
+  assert.equal(refused(18, { ...NOTES, minutes: 15 }), '18 min, more than the 15 they have, cut about 1½ min');
+  assert.equal(refused(14, { minutes: 12 }), '14 min, more than the 12 they have, cut about 1 min');
   assert.equal(said(18, { ...NOTES, minutes: 20 }), 'Checked: the page says it takes about 20 min.');
-  assert.equal(refused(29, { minutes: 40 }), '30 min, more than the 25 a lesson can hold');
+  assert.equal(refused(29, { minutes: 40 }), '29 min, more than the 25 a lesson can hold, cut about 1½ min');
   // The same number in every text that names one.
   const { tools } = await client.listTools();
   const teach = JSON.stringify(tools.find((t) => t.name === 'teach'));
@@ -214,6 +220,8 @@ test('save_research says how long the lesson may take, by what the student has a
   // The shortest that is not few minutes has room for one less: with four it comes out too long, and goes back to be cut.
   assert.match(await saved(QUICK.research, 8), /^Keep it to 8 minutes: .*\. So about three questions and problems in all beside notes and drawings, two with a run/);
   assert.match(await saved({ ...QUICK.research, kind: 'concept' }, 8), /\. So about three questions and problems in all beside notes and drawings, two with how-to steps/);
+  assert.match(await saved({ ...QUICK.research, kind: 'concept' }, 10), /, three with how-to steps, a 3D model or code too/);
+  assert.match(await saved({ ...QUICK.research, kind: 'concept' }), /, three or four with how-to steps, a 3D model or code too/);
   assert.match(await saved(QUICK.research), /^Keep it to 12 minutes at most: teach's text says how long each thing takes\. So about four questions/);
   assert.match(await saved(NOTES), /^Keep it to 15 minutes at most, since it covers what they gave you: .*\. So about six questions and problems in all/);
   assert.match(await saved(NOTES, 10), /^Keep it to 10 minutes: .*\. So about four questions and problems in all/);

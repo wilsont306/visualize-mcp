@@ -8,7 +8,7 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { ABOUT, pictureStock } from '../src/lesson/pictures.js';
 import { cleanLesson, readLesson } from '../src/lesson/check.js';
-import { readPictures } from '../src/pictures.js';
+import { readModels, readPictures } from '../src/pictures.js';
 import { checkScene } from '../src/scene/check.js';
 import { asSentence } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
@@ -139,7 +139,26 @@ test('research_plan names the pictures that fit the topic, with what each asks a
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
 });
 
-test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', () => {
+test('the tutor is told what the student reads: what is simplified in the model, where a picture has one, and the course’s words of the steps', async () => {
+  const models = await readModels();
+  const { explained, told } = pictureStock(PICTURES, models);
+  for (const name of NAMES) {
+    // As the page takes it (solid/picture.js).
+    const own = Object.hasOwn(models, name) ? JSON.parse(await models[name]()).simplified : null;
+    const line = own || PICTURES[name].simplified;
+    const said = await explained(name);
+    assert.equal(said.split(' Simplified in it: ')[1], line, name);
+    for (const { say = '' } of PICTURES[name].stages ?? []) for (const [, word] of say.matchAll(/ called (?:an? |the )?([\p{L} ]+?)(?=[.,])/gu)) assert.match(told(name), new RegExp(`It names: [^.]*${word}`), `${name}: ${word}`);
+  }
+  assert.match(told('salt-dissolving'), / It names: hydration shell, dissociation\. Use the same words\.$/);
+  assert.match(told('earth-layers'), / It names: convection\. Use the same word\.$/);
+  assert.doesNotMatch(told('heart'), /It names/);
+  // Where the model can't be had the page shows the drawing, and so does this.
+  const { explained: alone } = pictureStock(PICTURES, { heart: async () => { throw new Error('offline'); }, eye: '{"v":1}' });
+  for (const name of ['heart', 'eye']) assert.equal((await alone(name)).split(' Simplified in it: ')[1], PICTURES[name].simplified);
+});
+
+test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', async () => {
   const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA']]);
   for (const [text, said] of [
     ['The blood pushes {a} and {b} shut.', 'The blood pushes the tricuspid valve and the mitral valve shut.'],
@@ -152,7 +171,7 @@ test('a picture’s words name its parts as a sentence does, wherever they stand
   // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
   const { explained } = pictureStock(PICTURES);
   for (const [name, { parts, guess }] of Object.entries(PICTURES)) {
-    const said = explained(name);
+    const said = await explained(name);
     assert.doesNotMatch(said, /[{}]|undefined|\b(the|a|an|its) the\b/i, name);
     const used = [guess.q, ...guess.options, guess.because].join(' ');
     for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.doesNotMatch(said, new RegExp(`[^.!?] ${part}`), `${name}: "${part}" inside a sentence`);

@@ -50,8 +50,16 @@ function reader({ parts }) {
   return (text) => asSentence(text, names);
 }
 
-/** What the tools do with pictures, { heart: the picture, … }. */
-export function pictureStock(pictures) {
+// The course's own words, which a step tells last: "The coat is called a hydration shell."
+const CALLED = /\b(?:is|are) called (?:an? |the )?([\p{L}\p{N} -]+?)(?=[.,;:]| and )/gu;
+// What a 3D model says is simplified in it, out of its file, which is too large to be read whole for that.
+const SIMPLIFIED = /"simplified":\s*("(?:[^"\\]|\\.)*")/;
+
+/**
+ * What the tools do with pictures, { heart: the picture, … }. models: the 3D models some of them have, each as text, or as a
+ * function that gives it, or a promise of it.
+ */
+export function pictureStock(pictures, models = {}) {
   const all = Object.keys(pictures);
   const known = (name) => Object.hasOwn(pictures, name);
   /** The names of those that may fit a topic. */
@@ -83,12 +91,25 @@ export function pictureStock(pictures) {
     const { caption, guess, stages = [] } = pictures[name];
     const read = reader(pictures[name]);
     const right = read(guess.options[guess.answer]);
-    return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}`;
+    const names = [...new Set(stages.flatMap(({ say = '' }) => [...say.matchAll(CALLED)].map(([, it]) => it)))];
+    return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}${names.length ? ` It names: ${names.join(', ')}. Use the same ${names.length === 1 ? 'word' : 'words'}.` : ''}`;
+  }
+
+  /** The 3D model of a picture that has one, as text. */
+  const modelText = async (name) => (typeof models[name] === 'function' ? models[name]() : models[name]);
+
+  /** What is drawn otherwise than it is, in the words the page has for it: the model's own, where there is one, as it leaves out other things than the drawing. */
+  async function simplifiedIn(name) {
+    if (Object.hasOwn(models, name)) {
+      const own = (await modelText(name).catch(() => ''))?.match(SIMPLIFIED);
+      if (own) return JSON.parse(own[1]);
+    }
+    return pictures[name].simplified;
   }
 
   /** The same for the tutor, with what is drawn otherwise than it is. */
-  function explained(name) {
-    const { simplified } = pictures[name];
+  async function explained(name) {
+    const simplified = await simplifiedIn(name);
     return `${told(name)}${simplified ? ` Simplified in it: ${simplified}` : ''}`;
   }
 
@@ -109,5 +130,5 @@ export function pictureStock(pictures) {
     return { lesson: { ...lesson, blocks }, sources };
   }
 
-  return { has: all.length > 0, fitting, wrong, told, explained, filled };
+  return { has: all.length > 0, fitting, wrong, told, explained, filled, modelText };
 }

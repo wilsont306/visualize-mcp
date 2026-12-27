@@ -383,6 +383,24 @@ test('a word of what the research says they need to know first is theirs already
   assert.match(known, /"enzyme" comes before what it is/);
 });
 
+test('a word that a pose of a 3D model has named is known from then on, as one on a drawing is', () => {
+  const model = (more) => ({ type: 'rig', id: 'm', title: 'The motor', parts: [{ id: 'coil', shape: 'box', size: [1, 1, 1] }], keyframes: [{ t: 0, caption: 'Look at the ring.', ...more }, { t: 1, turn: [0, 0, 90], names: { coil: '' } }] });
+  const lesson = (more) => ({ ...notes(), blocks: [model(more), ...notes('The commutator turns. So the commutator swaps the ends.').blocks] });
+  const research = brief('The commutator swaps the ends of the coil.');
+  assert.equal(whys(lesson({ names: { coil: '' } }), research).length, 1);
+  assert.deepEqual(whys(lesson({ names: { coil: 'Commutator' } }), research), []);
+  assert.deepEqual(whys(lesson({ arrows: [{ on: 'coil', way: [1, 0, 0], says: 'The commutator' }] }), research), []);
+});
+
+test('in a table a cell’s idea may stand to its left, in the same row', () => {
+  const table = (...cells) => ({ ...notes(), blocks: [{ type: 'compare', id: 'e', columns: ['What happens', 'Its name'], rows: [{ aspect: 'In water', cells }], sources: [1] }, ...notes('Then the hydration holds it in place.').blocks] });
+  const research = brief('In hydration water goes round an ion.');
+  assert.deepEqual(whys(table('Water sits round it as a coat.', 'Hydration'), research), []);
+  const early = (...cells) => whys(table(...cells), research).filter((why) => why.startsWith('"Hydration" comes before')).length;
+  assert.equal(early('No', 'Hydration'), 1, 'a word or two is no idea');
+  assert.equal(early('Hydration', 'Water sits round it as a coat.'), 1, 'to its right is too late');
+});
+
 test('a word that names a part of the student’s own notes is theirs already', () => {
   const lesson = notes('Osmosis starts here. Then osmosis pushes water in, and that is the end of it.');
   const source = { id: 1, title: 'Osmosis in short', part: 'page 1', type: 'notes', note: 'x' };

@@ -163,7 +163,7 @@ test('the balisong lesson renders its 3D rig and footage block in the frame unde
     const img = now(frame).locator('figure.photo img');
     await until(() => img.evaluate((i) => i.complete && i.naturalWidth), Boolean, 'the goal photo to load');
     assert.equal(await img.getAttribute('alt'), 'A closed balisong trainer');
-    assert.match(await now(frame).locator('figure.photo figcaption').textContent(), /Start with a trainer\s*Photo by Jane Doe, CC BY-SA 4\.0, Wikimedia Commons/);
+    assert.match(await now(frame).locator('figure.photo figcaption').textContent(), /Start with a trainer\s*Picture by Jane Doe, CC BY-SA 4\.0, Wikimedia Commons/);
     await now(frame).locator('figure.photo a').click();
     await until(() => seen.links, (l) => l.includes(media.lesson.page), 'the credit link to go through the host');
     // The rig's cell is made when its step opens; shown, its canvas takes the cell's width.

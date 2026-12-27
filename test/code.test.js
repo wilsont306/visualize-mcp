@@ -68,8 +68,10 @@ test('a program the lesson does not have, a line it does not have, and a second 
 test('teach says so when steps speak of a line by its number with no code to see, or give away a guess', () => {
   const unseen = (lesson) => lessonNotes(lesson).filter((n) => /walk/.test(n));
   const bare = (s) => (delete s.code, s.items.forEach((i) => delete i.lines));
-  assert.deepEqual(unseen(walked(bare)), ['"walk" speaks of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.']);
-  assert.deepEqual(unseen(walked((s) => (bare(s), (s.items[1].text = 'Draw 3 lines.')))), [], 'a number of lines is no line');
+  assert.deepEqual(unseen(walked(bare)), ['"walk" speaks of a line of the code, which is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.']);
+  const saying = (...texts) => unseen(walked((s) => (bare(s), s.items.forEach((i) => (i.text = 'Look.')), texts.forEach((text, k) => (s.items[k].text = text)))));
+  for (const text of ['Python skips `return 0` and goes to the last line.', 'The next line calls it.', 'It is the first line of the function.']) assert.equal(saying(text).length, 1, text);
+  for (const text of ['Draw 3 lines.', 'He stands in the first line of people.', 'It prints a line.', 'Read the last line of the letter.']) assert.deepEqual(saying(text), [], text);
   const alone = walked(bare);
   alone.blocks = alone.blocks.filter((b) => b.type !== 'code');
   alone.blocks.find((b) => b.id === 'walk').items[0].text = 'Open `app.js` and go to line 3.';

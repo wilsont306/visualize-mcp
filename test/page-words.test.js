@@ -7,7 +7,9 @@ import { ALGORITHMS } from '../src/engines/algorithms.js';
 
 const ROOT = new URL('../', import.meta.url);
 const FILES = [];
-for (const folder of ['src/page/', 'src/engines/']) for (const name of (await readdir(new URL(folder, ROOT))).sort()) if (name.endsWith('.js')) FILES.push(folder + name);
+// Read by nobody on the page: what a picture's file is held against, and what whoever writes one is told.
+const FOR_MAKERS = ['src/scene/author.js', 'src/scene/check.js', 'src/scene/words.js'];
+for (const folder of ['src/page/', 'src/page/rig/', 'src/page/solid/', 'src/page/sketch/', 'src/engines/', 'src/scene/']) for (const name of (await readdir(new URL(folder, ROOT))).sort()) if (name.endsWith('.js') && !FOR_MAKERS.includes(folder + name)) FILES.push(folder + name);
 
 // The places where a sign stays, each with its reason. Say it in other words before you add one.
 const STAYS = [
@@ -19,6 +21,9 @@ const STAYS = [
   ['src/page/lesson.js', '{…}: couldn’t be shown on this page: {…}', 'for Claude alone: a part the page had to leave out, and the fault'],
   ['src/page/lesson.js', 'The student sees "{…}". What the page found:\\n{…}', 'for Claude alone: why there is no lesson on the page'],
   ['src/page/examview.js', '{…}: {…}', 'for Claude alone: how each topic of a test went'],
+  ['src/page/rig/parts.js', 'No such shape: {…}', 'a fault in the program, for the browser’s console'],
+  ['src/page/rig/electric.js', '–', 'the minus on a battery'],
+  ['src/page/rig/studio.js', 'atom:', 'the name a colour is kept under'],
   ['src/page/python.js', 'Traceback (most recent call last):', 'Python’s own words, which the page looks for'],
   ['src/page/python.js', '[python] no worker here, so no Python: {…}', 'for the browser’s console'],
 ];
@@ -28,6 +33,8 @@ const CODE = [
   ['src/page/python.js', 'os.fsync', 'Python that empties what is still to print'],
   ['src/page/python.js', 'self.onmessage', 'the program of the worker that runs Python'],
 ];
+// And the programs that the graphics card runs.
+const SHADER = /\b(?:uniform|varying|attribute) (?:float|vec\d)\b|\bgl_[A-Z]\w+|\bdiffuseColor\b|#include <\w+>/;
 
 // Every text of a program, with its line: what stands in quotes, and templates with {…} for each part that is filled in.
 // Comments and regular expressions are passed over.
@@ -135,7 +142,7 @@ test('no text of the page has a dash, a colon or a semicolon in it, but where on
   const stays = ({ file, text }) => {
     const why = STAYS.find((x) => x[0] === file && x[1] === text) ?? CODE.find((x) => x[0] === file && text.includes(x[1]));
     if (why) used.add(why);
-    return Boolean(why) || pseudocode.has(text);
+    return Boolean(why) || pseudocode.has(text) || SHADER.test(text);
   };
   const found = texts.map((x) => ({ ...x, sign: signIn(x.text) })).filter((x) => x.sign && !stays(x));
   assert.deepEqual(found.map((x) => `${x.file}:${x.line} has ${x.sign}. ${x.text}`), []);

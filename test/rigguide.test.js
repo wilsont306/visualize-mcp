@@ -74,4 +74,12 @@ test('teach’s reply has the remarks on a lesson’s models', async () => {
   assert.equal(refused, false, text);
   assert.match(text, /^For the next 3D model you make \(this lesson can stay as it is\):\nIn the 3D model/m, 'it asks for no second lesson');
   assert.match(text, /^In the 3D model "move" "hand" is pulled out of the form of a hand\./m);
+  // That the lesson may stay is said once, by the first who has something to say, and these come last: nothing ends their list.
+  const marked = { ...lesson, blocks: [{ type: 'note', id: 'last', text: `The rule: a pivot. ${'The bar turns and '.repeat(8)}it stops.`, sources: [1] }, blocks.find((b) => b.type === 'rig')], keyPoints: undefined };
+  const more = await call('teach', { research: data.research, lesson: JSON.parse(JSON.stringify(marked)) });
+  assert.equal(more.refused, false, more.text);
+  assert.equal(more.text.match(/fine as it is|can stay as it is/g).length, 1, more.text);
+  assert.match(more.text, /marks of a machine's writing\. Next time write/);
+  const at = (words) => more.text.split('\n').findIndex((line) => line.startsWith(words));
+  assert.ok(at('No "title" on') > 0 && at('No "title" on') < at('For the next 3D model you make:'), more.text);
 });
