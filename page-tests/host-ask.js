@@ -296,7 +296,7 @@ test('the list follows what the student has done: the how-to step in play and th
     assert.equal(await tap(py.frame, py.seen, HINT), `${where(cards)} The card says “${card.front}” I haven’t turned it over yet. ${HINT}`);
     await press(py.frame); // Show the back
     assert.deepEqual(await ask(py.frame), ['Can you explain this answer?', 'How can I remember this one?', 'Can you quiz me another way?']);
-    assert.equal(await tap(py.frame, py.seen, 'How can I remember this one?'), `${where(cards)} The card says “${card.front}” Its back says “${card.back}”. How can I remember this one?`);
+    assert.equal(await tap(py.frame, py.seen, 'How can I remember this one?'), `${where(cards)} The card says “${card.front}” Its back says “${card.back}” How can I remember this one?`);
     assert.deepEqual(py.seen.errors.filter((e) => !/^Failed to load resource/.test(e)), []);
   } finally {
     await py.tab.close();
