@@ -11,21 +11,23 @@ const TAU = 2 * PI;
 // one. The wire is as thick as the room lets it be, and no thicker than looks like wire.
 function winding([x, y, z], n) {
   const wide = min(x, y);
+  const enough = (z < 0.6 * wide ? 0.07 : 0.03) * wide; // a flat coil is wound thicker, to be seen as wire
   let best = null;
   for (let layers = 1; layers <= 4; layers++) {
     const per = ceil(n / layers);
     const slots = per + 1.5 + (layers > 1 ? 1 : 0); // half a turn more, and a place for the end that comes from inside
     const thick = min(z / slots, 0.085 * wide, (0.26 * wide) / layers);
-    if (!best || (best.thick < 0.03 * wide && thick > best.thick * 1.25)) best = { layers, per, thick, extra: layers > 1 ? 1 : 0 };
+    if (!best || (best.thick < enough && thick > best.thick * 1.25)) best = { layers, per, thick, extra: layers > 1 ? 1 : 0 };
   }
   return best;
 }
 
 // One turn as points round the middle, from the right side anticlockwise, each with its share of the turn: [x, y, share].
+// fine: how many points a round turn has, or each corner of a square one.
 function turnOf(square, hx, hy, corner, fine) {
   if (!square) return Array.from({ length: fine }, (_, i) => [hx * cos((i / fine) * TAU), hy * sin((i / fine) * TAU), i / fine]);
-  const round = roundRect(2 * hx, 2 * hy, corner, 5);
-  const all = [[hx, 0], ...round.slice(0, 12), [-hx, 0], ...round.slice(12)];
+  const round = roundRect(2 * hx, 2 * hy, corner, fine);
+  const all = [[hx, 0], ...round.slice(0, 2 * fine + 2), [-hx, 0], ...round.slice(2 * fine + 2)];
   const far = [0];
   all.forEach((p, i) => far.push(far[i] + hypot(all[(i + 1) % all.length][0] - p[0], all[(i + 1) % all.length][1] - p[1])));
   return all.map((p, i) => [...p, far[i] / far.at(-1)]);
@@ -41,7 +43,7 @@ export function coilLine(p) {
   const down = square ? min(0.07 * y, 2.2 * thick) : 0; // so far the ends stand out under a square coil
   const [hx, hy] = [(x - thick) / 2, (y - down - thick) / 2];
   const up = down / 2;
-  const fine = max(16, min(44, floor((n > 25 ? 960 : 760) / n)));
+  const fine = square ? (n > 45 ? 2 : n > 30 ? 3 : 5) : max(16, min(44, floor((n > 25 ? 960 : 760) / n)));
   const slots = z - thick;
   const back0 = layers % 2 ? extra : 0; // the free place is on the side where the last layer ends
   const front0 = layers % 2 ? 0 : extra;

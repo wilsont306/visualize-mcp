@@ -2,7 +2,7 @@
 // rows of points (a turned body, a bent bar, a wire along a path, a screw's thread), and what fits them to a box.
 // Points are plain [x, y, z]. THREE is the page's global.
 
-const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math;
+const { PI, abs, cos, hypot, max, min, sin } = Math;
 const TAU = 2 * PI;
 
 // ---------- one skin over rows of points ----------
@@ -281,5 +281,3 @@ export function ball([x, y, z], segs = 48) {
     return [i % rows ? 0.5 * cos(a) : 0, 0.5 * sin(a)];
   }), { segs }).scale(x, y, z);
 }
-
-export const ellipse = (rx, ry, a) => 1 / sqrt((cos(a) / rx) ** 2 + (sin(a) / ry) ** 2); // its radius at an angle

@@ -1,8 +1,8 @@
 // The plain parts of a 3D model: box, cylinder, sphere, cone, ring, tube and arrow. And what every family of parts uses:
 // letters printed on a part, and glass.
-import { ball, band, bar, fit, loft, merged, rounded, turned, wire } from './shapes.js';
+import { ball, band, bar, fit, rounded, turned, wire } from './shapes.js';
 
-const { PI, abs, cos, hypot, max, min, sin } = Math;
+const { PI, cos, max, min, sin } = Math;
 const rad = (d) => (d * PI) / 180;
 
 // ---------- print ----------

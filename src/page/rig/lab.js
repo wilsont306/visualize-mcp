@@ -2,7 +2,7 @@
 import { ball, fit, loft, merged, rounded, turned } from './shapes.js';
 import { clearSolid, shine } from './plain.js';
 
-const { PI, abs, asin, atan2, cos, hypot, max, min, sin, sqrt } = Math;
+const { PI, abs, cos, max, min, sin, sqrt } = Math;
 const TAU = 2 * PI;
 
 // ---------- the atom ----------
@@ -83,7 +83,7 @@ export function beaker(p, kit) {
   const marks = merged(Array.from({ length: 6 }, (_, i) => {
     const h = low + (0.2 + 0.11 * i) * y;
     const long = (i % 2 ? 0.42 : 0.24) / 2;
-    const thick = 0.0065 * min(y, 1.6 * d);
+    const thick = 0.003 * min(y, 1.6 * d);
     const n = 8;
     const rows = Array.from({ length: n + 1 }, (_, k) => {
       const a = PI / 2 - 0.5 + long * 2 * (k / n);

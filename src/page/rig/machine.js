@@ -1,8 +1,8 @@
 // The parts of machines: gear, wheel, pulley, bolt and spring.
-import { band, facing, fit, loft, merged, plate, rounded, thread, turned, wire } from './shapes.js';
+import { facing, fit, loft, merged, plate, rounded, thread, turned, wire } from './shapes.js';
 import { HAIR, back, front, printed } from './plain.js';
 
-const { PI, acos, ceil, cos, floor, hypot, max, min, round, sin, sqrt, tan } = Math;
+const { PI, acos, ceil, cos, floor, hypot, max, min, round, sin, tan } = Math;
 const TAU = 2 * PI;
 
 // ---------- the gear ----------
@@ -81,7 +81,7 @@ export function gear(p, kit) {
   const edge = (side) => (n > 40 ? [within(inside, side * h)] : [within(inside + e, side * h), within(inside, side * (h - e))]);
   const pieces = [
     loft([flat(outer, h - bevel), flat(inner, h), ...edge(1), ...edge(-1).reverse(), flat(inner, -h), flat(outer, bevel - h)], { ring: true }),
-    facing(turned(rounded([[bore, -deep / 2], [hub, -deep / 2, 0.12 * hub], [hub, deep / 2, 0.12 * hub], [bore, deep / 2]], { closed: true, steps: 3 }), { segs: 40, ring: true })),
+    facing(turned(rounded([[bore, -deep / 2], [hub, -deep / 2, 0.12 * hub], [hub, deep / 2, 0.12 * hub], [bore, deep / 2]], { closed: true, steps: 2 }), { segs: 40, ring: true })),
   ];
   if (web) {
     // the web between hub and rim, with round holes in it where there is room and no letters
@@ -131,14 +131,14 @@ export function wheel(p, kit) {
   const hub = 0.085;
   const spoke = max(0.012, min(0.03, (1.1 * hub) / n + 0.012));
   const pieces = [
-    facing(turned(rounded([[inner - lip, -0.62 * w], [inner - 0.3 * lip, -0.86 * w, 0.01], [inner + 0.2 * tyre, -0.86 * w], [inner + 0.2 * tyre, 0.86 * w], [inner - 0.3 * lip, 0.86 * w, 0.01], [inner - lip, 0.62 * w]], { closed: true, steps: 2 }), { segs: 72, ring: true })),
+    facing(turned(rounded([[inner - lip, -0.62 * w], [inner - 0.3 * lip, -0.86 * w, 0.01], [inner + 0.2 * tyre, -0.86 * w], [inner + 0.2 * tyre, 0.86 * w], [inner - 0.3 * lip, 0.86 * w, 0.01], [inner - lip, 0.62 * w]], { closed: true, steps: 2 }), { segs: 60, ring: true })),
   ];
   if (!p.print) pieces.push(facing(turned(rounded([[0.36 * hub, -w], [hub, -w, 0.12 * hub], [hub, w, 0.12 * hub], [0.36 * hub, w]], { closed: true }), { segs: 40, ring: true })));
   const thickness = min(spoke, 0.5 * w);
   for (let i = 0; i < n; i++) {
     const a = PI / 2 + (i * TAU) / n;
     const at = (r) => [r * cos(a), r * sin(a), 0];
-    pieces.push(wire([at(0.9 * hub), at(inner - 0.6 * lip)], thickness, { sides: n > 16 ? 8 : 10 }));
+    pieces.push(wire([at(0.9 * hub), at(inner - 0.6 * lip)], thickness, { sides: n > 24 ? 5 : n > 16 ? 8 : 10 }));
   }
   const g = new THREE.Group();
   const tone = p.tone ?? 'accent';
