@@ -33,8 +33,8 @@ export function make() {
   const model = new THREE.Group(), stay = (id, ...m) => { for (const o of m) { o.userData.id = id; model.add(o); } };
   const group = (...more) => { const g = new THREE.Group(); model.add(g); return Object.assign(g, { own: (id, ...m) => { for (const o of m) { o.userData.id = id; g.add(o); } return g; } }); };
   const face = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, envMapIntensity: 0.55 });
-  const iron = paint('#a3aec0', { metal: 0.2, rough: 0.5, coat: 0.1 }), ironCut = face('#d5dce7'), ironIn = face('#94a0b4'), alloy = paint('#e6d3a8', { metal: 0.05, rough: 0.5, coat: 0.15 }), alloyCut = face('#f8eed6'), sleeve = face('#eef2f8'), sleeveCut = face('#ffffff');
-  const cream = paint('#ecdcb8', { metal: 0.05, rough: 0.4, coat: 0.3 }), creamCut = face('#fbf3df'), creamIn = face('#d3c096'), tan = paint('#d9954e', { metal: 0.12, rough: 0.4, coat: 0.25 }), violet = paint('#9284de', { metal: 0.12, rough: 0.4, coat: 0.25 }), violetCut = face('#cfc7f6');
+  const iron = paint('#a3aec0', { metal: 0.2, rough: 0.5, coat: 0.1 }), ironCut = face('#d5dce7'), ironIn = face('#b9c2d0'), alloy = paint('#e6d3a8', { metal: 0.05, rough: 0.5, coat: 0.15 }), alloyCut = face('#f8eed6'), sleeve = face('#eef2f8'), sleeveCut = face('#ffffff');
+  const cream = paint('#ecdcb8', { metal: 0.05, rough: 0.4, coat: 0.3 }), creamCut = face('#fbf3df'), creamIn = face('#d3c096'), steelBlue = paint('#7690aa', { metal: 0.15, rough: 0.4, coat: 0.25 }), violet = paint('#9284de', { metal: 0.12, rough: 0.4, coat: 0.25 }), violetCut = face('#cfc7f6');
   const green = paint('#43a680', { metal: 0.1, rough: 0.35, coat: 0.35 }), steel = paint('#c3ccd9', { metal: 0.35, rough: 0.35, coat: 0.2 }), dark = paint('#66718a', { metal: 0.3, rough: 0.4, coat: 0.2 }), china = paint('#fbfbf9', { rough: 0.25, coat: 0.6 }), soot = face('#a99a86');
   const flat = (s, line, look = [0, 0, 1], z = 0) => { s.flat(line, (x, y) => [x, y, z], look); return inkAt(line.map(([x, y]) => [x, y, z + 0.004])); };
   const both = (line) => [line, line.map(([x, y]) => [-x, y]).reverse()];
@@ -60,7 +60,7 @@ export function make() {
   tubeIn.rows(44, 1, (u, v) => { const w = u * PI; return { p: [BORE * cos(w), 2.5 + (DECK - 2.5) * v, -BORE * sin(w)], n: [-cos(w), 0, sin(w)] }; });
   tubeIn.rows(44, 1, (u, v) => { const w = u * PI, r = LINER; return { p: [r * cos(w), 2.5 + 0.6 * v, -r * sin(w)], n: [cos(w), 0, -sin(w)] }; });
   const rear = new Sheet(); rear.flat(soft([[-2.95, SPLIT - 2.2], [2.95, SPLIT - 2.2], ...room.slice(1), ...room.slice(1).reverse().map(([x, y, r]) => [-x, y, r])]), (x, y) => [x, y, deep], [0, 0, 1]);
-  stay('block', outside.mesh(iron, LINE), cut.mesh(ironCut), inside.mesh(ironIn)); stay('wall', rear.mesh(ironIn)); stay('water', wet.mesh(face('#6ea3ea'))); stay('liner', tubeIn.mesh(sleeve), tubeCut.mesh(sleeveCut));
+  stay('block', outside.mesh(iron, LINE), cut.mesh(ironCut), inside.mesh(ironIn)); stay('wall', rear.mesh(ironIn)); stay('water', wet.mesh(face('#5a95ea'))); stay('liner', tubeIn.mesh(sleeve), tubeCut.mesh(sleeveCut));
   // on its back: plugs that close the water's room, ribs, and the bearing the crankshaft comes out of
   const plug = (x, y, r, mat, z = back) => { const o = turnY([[0, 0.04], [r - 0.12, 0.04], [r - 0.08, 0.1], [r, 0.1], [r, 0], [0, 0]], mat, { line: FINE }); o.rotation.x = -PI / 2; o.position.set(x, y, z); return o; };
   stay('block', plug(-1.3, 5.6, 0.62, steel), plug(1.3, 5.6, 0.62, steel));
@@ -121,18 +121,18 @@ export function make() {
   { const fan = [[2.0, -Q - 1.12], [2.16, -Q - 1.11], [2.26, -Q - 1.07]].map(([q, w]) => [q * cos(w), q * sin(w)]).concat(ring(0, 0, 2.3, -Q - 1.02, -Q + 1.02, 28), [[2.26, -Q + 1.07], [2.16, -Q + 1.11], [2.0, -Q + 1.12]].map(([q, w]) => [q * cos(w), q * sin(w)])), pinEnd = ring(0, THROW, 0.76, 0.05, PI - 0.05, 20), web = soft([...fan, [0.95, -0.72, 0.3], [0.86, 0.3, 0.6], ...pinEnd, [-0.86, 0.3, 0.6], [-0.95, -0.72, 0.3]]);
     crank.own('web', solid(plate(web, [], -0.98, -0.42, 0.08), violet, { crease: 0.4 }));
     const shaft = turnY([[0, -4.0], [0.5, -4.0], [0.58, -3.92], [0.58, -1.08], [0.72, -1.04], [0.72, -0.9], [0, -0.9]], violet), pin = turnY([[0, -0.5], [0.66, -0.5], [0.66, -0.38], [0.5, -0.37], [0.5, 0.42], [0, 0.42]], violet); for (const o of [shaft, pin]) o.rotation.x = Q; pin.position.y = THROW;
-    const mark = turnY([[0, 0.012], [0.12, 0.012], [0.42, 0.012], [0.46, -0.02], [0.46, -0.1], [0, -0.1]], paint('#b3a8ee', { rough: 0.4 }), { line: FINE }); mark.rotation.x = Q; mark.position.z = -0.38; const dot = turnY([[0.13, 0], [0.13, 0.02], [0, 0.02]], dark, { line: null }); dot.rotation.x = Q; dot.position.z = -0.37;
-    crank.own('web', shaft, mark, dot); crank.own('pin', pin);
+    const mark = turnY([[0, 0.05], [0.6, 0.05], [0.66, 0], [0.66, -0.1], [0, -0.1]], paint('#2a3044', { rough: 0.4 }), { line: FINE }), dot = turnY([[0, 0.02], [0.15, 0.02], [0.15, 0], [0, 0]], paint('#f4f6fa'), { line: null }); mark.rotation.x = dot.rotation.x = Q; mark.position.z = -0.4; dot.position.z = -0.345; stay('axle', mark, dot); // the middle it turns round: this stays where it is
+    crank.own('web', shaft); crank.own('pin', pin);
     const s = new Sheet(); s.flat(ring(0, THROW, 0.49), (x, y) => [x, y, 0.424], [0, 0, 1], [ring(0, THROW, 0.13)]); const hole = new Sheet(); hole.flat(ring(0, THROW, 0.13), (x, y) => [x, y, 0.423], [0, 0, 1]); crank.own('pin', s.mesh(violetCut), hole.mesh(dark), inkAt(ring(0, THROW, 0.49).map((p) => [...p, 0.43]), true, 1), inkAt(ring(0, THROW, 0.13).map((p) => [...p, 0.43]), true, 0.8)); }
 
   // ---- the rod: an eye at both ends, a shank with a hollow in its face, and a cap held by two bolts
   const rod = group();
   { const big = 0.84, small = 0.5; // it lies from the crank pin at 0 up to the wrist pin at ROD
-    const shank = soft([[0.62, 0.3], [0.42, 1.0, 0.8], [0.27, ROD - 0.35], [-0.27, ROD - 0.35], [-0.42, 1.0, 0.8], [-0.62, 0.3]]), inner = soft([[0.24, 1.12, 0.12], [0.14, ROD - 0.78, 0.1], [-0.14, ROD - 0.78, 0.1], [-0.24, 1.12, 0.12]]);
+    const shank = soft([[0.62, 0.3], [0.35, 1.0, 0.8], [0.27, ROD - 0.35], [-0.27, ROD - 0.35], [-0.35, 1.0, 0.8], [-0.62, 0.3]]), inner = soft([[0.18, 1.12, 0.1], [0.14, ROD - 0.78, 0.1], [-0.14, ROD - 0.78, 0.1], [-0.18, 1.12, 0.1]]);
     const a = asin(0.13 / big), head = soft([...ring(0, 0, big, 0.5, PI - 0.5, 24), [-0.98, 0.34, 0.08], [-0.98, 0.02], [0.98, 0.02], [0.98, 0.34, 0.08]]), cap = soft([...ring(0, 0, big, PI + 0.5, 2 * PI - 0.5, 24), [0.98, -0.34, 0.08], [0.98, -0.02], [-0.98, -0.02], [-0.98, -0.34, 0.08]]);
     const open1 = (line, s) => { const h = ring(0, 0, 0.56, s > 0 ? 0.03 : PI + 0.03, s > 0 ? PI - 0.03 : 2 * PI - 0.03, 24), i = line.findIndex(([x, y]) => x * s < -0.97 && abs(y) < 0.03); return [...line.slice(0, i + 1), ...[...h].reverse(), ...line.slice(i + 1)]; };
-    rod.own('rod', solid(plate(shank, [inner], -0.24, 0.24, 0.04), tan, { crease: 0.4 }), solid(plate(shank, [], -0.1, 0.1, 0.02), tan, { crease: 0.4, line: null }));
-    rod.own('rod', solid(plate(open1(head, 1), [], -0.33, 0.33, 0.05), tan, { crease: 0.4 }), solid(plate(open1(cap, -1), [], -0.33, 0.33, 0.05), tan, { crease: 0.4 }), solid(plate(ring(0, ROD, small), [ring(0, ROD, 0.3)], -0.33, 0.33, 0.05), tan, { crease: 0.4 }));
+    rod.own('rod', solid(plate(shank, [inner], -0.24, 0.24, 0.04), steelBlue, { crease: 0.4 }), solid(plate(shank, [], -0.1, 0.1, 0.02), steelBlue, { crease: 0.4, line: null }));
+    rod.own('rod', solid(plate(open1(head, 1), [], -0.33, 0.33, 0.05), steelBlue, { crease: 0.4 }), solid(plate(open1(cap, -1), [], -0.33, 0.33, 0.05), steelBlue, { crease: 0.4 }), solid(plate(ring(0, ROD, small), [ring(0, ROD, 0.3)], -0.33, 0.33, 0.05), steelBlue, { crease: 0.4 }));
     rod.own('rod', solid(plate(ring(0, 0, 0.575), [ring(0, 0, 0.51)], -0.31, 0.31, 0.01), steel, { crease: 0.4, line: null }));
     for (const s of [1, -1]) { const b = solid(new THREE.CylinderGeometry(0.1, 0.1, 1.0, 12), steel, { line: FINE }), h = solid(new THREE.CylinderGeometry(0.15, 0.15, 0.14, 6), steel, { line: FINE }); b.position.set(s * 0.86, 0, 0); h.position.set(s * 0.86, -0.48, 0); rod.own('rod', b, h); } }
 
@@ -152,20 +152,20 @@ export function make() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(tri); g.computeVertexNormals(); const o = new THREE.Mesh(g, vapour); o.receiveShadow = true; o.castShadow = false; return o; };
   const cell = (id, colours, from, to, seed = 0) => { const put = (y0) => (u, v) => { const x = wide * (2 * u - 1), n = noise(1.5 * x + seed, 4.5 * v + seed); return { p: [x, y0 + (top(x) - y0) * v, -0.09 + 0.075 * n], k: 0.5 + 0.55 * n }; }; const o = sheet(...N, put(6), colours); stay(id, o);
     const pos = o.geometry.attributes.position; cells.push({ o, go: (t) => { o.visible = t >= from && t < to; const y0 = crownAt(t); for (let i = 0, q = 0; i <= N[0]; i++) for (let j = 0; j <= N[1]; j++, q++) pos.array[3 * q + 1] = y0 + (top(wide * (2 * i / N[0] - 1)) - y0) * j / N[1]; pos.needsUpdate = true; } }); };
-  const AIR = [['#dcedfb', '#b9d9f6', '#9cc6f0'], ['#c6dff8', '#a0c9f2', '#84b4ea'], ['#b0d0f4', '#88b6ec', '#6b9fe2'], ['#98bdee', '#739fe2', '#5a87d6']], T = [-1, 1.45, 1.8, 2.2, 9], LIGHT = 2.72, BURNT = 4.24;
-  AIR.forEach((c, i) => cell('gas', c, T[i], min(T[i + 1], i === 3 ? 3 : 9), 0)); cell('spent', ['#e2a59b', '#d98f86', '#c97f86'], 4.05, BURNT, 3); cell('spent', ['#e3c9d6', '#cfacc4', '#b793b8'], BURNT, 99, 3);
+  const AIR = [['#eef3f6', '#d6e0e6', '#bfcdd6'], ['#e0e8ec', '#c4d1d9', '#adbec9'], ['#d0dbe1', '#b1c1cb', '#9aadb9'], ['#bdcad2', '#9dafbb', '#869ba9']], T = [-1, 1.45, 1.8, 2.2, 9], LIGHT = 2.72, BURNT = 4.24;
+  AIR.forEach((c, i) => cell('gas', c, T[i], min(T[i + 1], i === 3 ? 3.25 : 9), 0)); cell('spent', ['#e2a59b', '#d98f86', '#c97f86'], 4.05, BURNT, 3); cell('spent', ['#e3c9d6', '#cfacc4', '#b793b8'], BURNT, 99, 3);
   // the gas in a port, in pieces along its way
   const inPort = (id, P, m, colours, from, to) => { const n = to - from; const o = sheet(n * 2, 10, (u, v) => { const k = from + u * n, i = min(P.length - 2, k | 0), f = k - i, q = P[i].map((a, j) => a + (P[i + 1][j] - a) * f), w = (v - 0.5) * 2 * (q[4] - 0.012), x = q[0] + q[3] * w, y = q[1] - q[2] * w, e = noise(2 * x + 1, 2 * y); return { p: [m * x, y, -0.09 + 0.06 * e], k: 0.5 + 0.55 * e }; }, colours); if (m > 0) { const i = o.geometry.index.array; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; o.geometry.computeVertexNormals(); } stay(id, o); return o; };
   inPort('gas', PATH.intake, 1, AIR[0], 0, PATH.intake.length - 1); const n1 = PATH.exhaust.length - 1, blown = [0, 1, 2, 3].map((i) => inPort('spent', PATH.exhaust, -1, ['#e3c9d6', '#cfacc4', '#b793b8'], round(i * n1 / 4), round((i + 1) * n1 / 4)));
-  { const c = new Sheet(), r = PATH.intake.at(-1)[4]; c.flat(ring(0, PORT, r, -Q, Q, 24), (q, y) => [MOUTH + 0.02, y, -q], [1, 0, 0]); stay('gas', c.mesh(face('#b9d9f6'))); }
+  { const c = new Sheet(), r = PATH.intake.at(-1)[4]; c.flat(ring(0, PORT, r, -Q, Q, 24), (q, y) => [MOUTH + 0.02, y, -q], [1, 0, 0]); stay('gas', c.mesh(face('#d6e0e6'))); }
 
   // the fire: it grows from the spark until it fills the room, and then goes down with the piston
-  const rim = []; { const y = crownAt(3), P = [[wide, y], [wide, DECK], [0.31, PEAK], [-0.31, PEAK], [-wide, DECK], [-wide, y]], out = (w) => { let best = 9; const d = [cos(w), sin(w)]; P.forEach((a, i) => { const b = P[(i + 1) % 6], e = [b[0] - a[0], b[1] - a[1]], q = d[0] * e[1] - d[1] * e[0]; if (abs(q) < 1e-9) return; const f = [a[0] - GAP.x, a[1] - GAP.y], s = (f[0] * e[1] - f[1] * e[0]) / q, k = (f[0] * d[1] - f[1] * d[0]) / q; if (s > 0 && k > -1e-6 && k < 1 + 1e-6) best = min(best, s); }); return best; };
+  const rim = []; let edge = null; { const y = crownAt(3), P = [[wide, y], [wide, DECK], [0.31, PEAK], [-0.31, PEAK], [-wide, DECK], [-wide, y]], out = (w) => { let best = 9; const d = [cos(w), sin(w)]; P.forEach((a, i) => { const b = P[(i + 1) % 6], e = [b[0] - a[0], b[1] - a[1]], q = d[0] * e[1] - d[1] * e[0]; if (abs(q) < 1e-9) return; const f = [a[0] - GAP.x, a[1] - GAP.y], s = (f[0] * e[1] - f[1] * e[0]) / q, k = (f[0] * d[1] - f[1] * d[0]) / q; if (s > 0 && k > -1e-6 && k < 1 + 1e-6) best = min(best, s); }); return best; }; edge = out;
     const angles = [...Array.from({ length: 120 }, (_, i) => i / 120 * 2 * PI), ...P.map(([x, y1]) => (atan2(y1 - GAP.y, x - GAP.x) + 2 * PI) % (2 * PI))].sort((a, b) => a - b); for (const w of angles) rim.push([cos(w) * out(w), sin(w) * out(w), w]); }
   const M = rim.length, L = 14, hot = tinted(['#fff1dc', '#ffd0a0', '#ffae68', '#fb8b48', '#ea5f34']), flame = (() => {
     const o = sheet(M, L, (u, v) => ({ p: [0, 0, 0], k: 0 }), ['#fff', '#fff']), p = o.geometry.attributes.position.array, c = o.geometry.attributes.color.array, rest = [];
     for (let i = 0, q = 0; i <= M; i++) for (let j = 0; j <= L; j++, q++) { const [x, y, w] = rim[(M - i) % M], v = j / L, lick = sin(9 * w + 2 * sin(3 * w)) + 0.5 * sin(17 * w + 1), n = noise(3 * x * v, 4 * y * v); rest.push([x * v, y * v, -0.02 - 0.05 * v + 0.05 * n * v]); hot(0.95 * v ** 0.8 + 0.09 * lick * v + 0.08 * n * v).toArray(c, 3 * q); p.set([x * v, y * v, 0], 3 * q); }
-    o.geometry.computeVertexNormals(); stay('fire', o); const y0 = crownAt(3), a = o.geometry.attributes.position; return (t) => { const s = along([[LIGHT, 0.12], [3, 1]], t), y1 = crownAt(t); o.visible = t >= LIGHT && t < 4.05; rest.forEach(([x, y, z], q) => { let Y = GAP.y + y * s; if (t > 3 && Y < DECK) Y = DECK - (DECK - Y) * (DECK - y1) / (DECK - y0); a.array[3 * q] = x * s; a.array[3 * q + 1] = Y; a.array[3 * q + 2] = z + 0.03; }); a.needsUpdate = true; };
+    o.geometry.computeVertexNormals(); stay('fire', o); const y0 = crownAt(3), a = o.geometry.attributes.position; return (t) => { const s = along([[LIGHT, 0.12], [3, 0.74], [3.25, 1]], t), y1 = crownAt(t); o.visible = t >= LIGHT && t < 4.05; rest.forEach(([x, y, z], q) => { let Y = GAP.y + y * s; if (t > 3 && Y < DECK) Y = DECK - (DECK - Y) * (DECK - y1) / (DECK - y0); a.array[3 * q] = x * s; a.array[3 * q + 1] = Y; a.array[3 * q + 2] = z + 0.03; }); a.needsUpdate = true; };
   })();
   // the spark: a small star of light
   const star = (() => { const P = Array.from({ length: 16 }, (_, i) => { const w = i / 16 * 2 * PI + 0.2, r = i % 2 ? 0.15 : [0.5, 0.36, 0.44, 0.34][(i >> 1) % 4]; return [r * cos(w), r * sin(w)]; }), glow = new THREE.MeshPhysicalMaterial({ color: '#f4f8ff', roughness: 0.6, emissive: '#f4f8ff', emissiveIntensity: 0.5 }), o = solid(plate(P, [], 0.1, 0.24, 0.04), glow, { crease: 0.3, cast: false }); o.receiveShadow = false; o.position.copy(GAP); o.position.z = 0.02; stay('spark', o); return o; })();
@@ -189,29 +189,32 @@ export function make() {
     const y0 = crownAt(go), from = V(d.x, y0 + 0.12 + d.u * (top(d.x) - y0 - 0.2), 0.1); d.p ??= line3([from.toArray(), [-1.68, 7.85, 0.14], [-1.6, 8.4, 0.12], ...out.map(([a, b, dx, dy]) => [-(a - dy * d.row), b + dx * d.row, 0.1]), [-MOUTH - 0.6, PORT + d.row, 0.1], [-MOUTH - 2.6, PORT + 0.35 + 2 * d.row, 0.1]]); const q = d.p.getPointAt(min(1, s)); if (s < 0.3) q.y = max(q.y, y + 0.14); return q; };
 
   // ---- arrows: the way in, the way out, the push, and the turning
-  const sign = (id, o) => { o.traverse((m) => (m.castShadow = m.receiveShadow = false)); stay(id, o); return o; }, blue = paint('#2f6fd0', { rough: 0.45, coat: 0.3 }), mauve = paint('#7d4a94', { rough: 0.45, coat: 0.3 }), navy = paint('#2b3a66', { rough: 0.45, coat: 0.3 }), crimson = paint('#9c1326', { rough: 0.45, coat: 0.3 });
+  const sign = (id, o) => { o.traverse((m) => (m.castShadow = m.receiveShadow = false)); stay(id, o); return o; }, blue = paint('#5b9dc6', { rough: 0.45, coat: 0.3 }), mauve = paint('#7d4a94', { rough: 0.45, coat: 0.3 }), navy = paint('#2b3a66', { rough: 0.45, coat: 0.3 }), crimson = paint('#9c1326', { rough: 0.45, coat: 0.3 });
   const enter = sign('gas', arrow(V(MOUTH + 2.7, PORT, 0.2), V(MOUTH + 0.75, PORT, 0.2), blue, { r: 0.17, head: 0.42, long: 0.7 })), leave = sign('spent', arrow(V(-MOUTH - 0.5, PORT + 1.0, 0.2), V(-MOUTH - 2.5, PORT + 1.0, 0.2), mauve, { r: 0.17, head: 0.42, long: 0.7 }));
   const push = [-1.15, 0, 1.15].map((x, i) => ({ x, o: sign(`push${i + 1}`, arrow(V(0, 0, 0), V(0, -1.35, 0), crimson, { r: 0.15, head: 0.38, long: 0.6 })) }));
-  const turn = (id, a, b) => sign(id, bent(Array.from({ length: 17 }, (_, i) => { const w = (a + (b - a) * i / 16) * PI / 180; return V(0.12 + 2.15 * sin(w), 2.15 * cos(w), 0.75); }), navy, { r: 0.16, head: 0.42, long: 0.8 })), onLeft = turn('turn1', 222, 325), onRight = turn('turn2', 35, 140);
+  const wheel = new THREE.Group(); wheel.position.set(0.18, 0, 0.75); model.add(wheel); // it goes round the crank pin's outer side, along with it
+  { const o = bent(Array.from({ length: 17 }, (_, i) => { const w = (-62 + 88 * i / 16) * PI / 180; return V(2.62 * sin(w), 2.62 * cos(w), 0); }), navy, { r: 0.15, head: 0.4, long: 0.8 }); o.userData.id = 'turn1'; wheel.add(o); o.traverse((m) => (m.castShadow = m.receiveShadow = false)); }
+  const stroke1 = (id, up) => sign(id, arrow(V(0, 0, 0), V(0, up ? 1.4 : -1.4, 0), navy, { r: 0.13, head: 0.35, long: 0.55 })), down = stroke1('turn2', false), rise = stroke1('turn3', true); // which way the piston goes
 
   const SPOT = [[0, -1.75], [-1.15, -1.5], [0.1, -1.2], [0, -1.75], [0, -1.6], [-1.15, -1.5], [0.1, -1.2]], spot = (t) => { const i = min(5, t | 0), f = t - i; return [0, 1].map((k) => SPOT[i][k] * (1 - f) + SPOT[i + 1][k] * f); };
   const wrist = (t) => V(0, wristAt(t), 0.5), pinAt = (t) => V(THROW * sin(angle(t)), THROW * cos(angle(t)), 0.44);
   return {
-    model, steps: 6, floor: -3.36, view: { yaw: 0.3, pitch: 0.16, dist: 37, look: V(0, 4.65, 0), reach: 8.6 }, times: [2600, 2200, 3200, 2200, 2800, 2600],
+    model, steps: 6, floor: -3.36, view: { yaw: 0.3, pitch: 0.16, dist: 38.5, look: V(-0.75, 4.25, 0), reach: 8.6 }, times: [2600, 2200, 3200, 2200, 2800, 2600],
     lit: { gas: 0.06, spent: 0.05, fire: 0.04, spark: 0.05, piston: 0.2, intake: 0.12, exhaust: 0.12, capin: 0.12, capout: 0.12, ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`smoke${i + 1}`, 0.05])) },
-    simplified: 'The front half of the engine is cut away. So are the front of the piston and the front half of the crankshaft. The cams that push the valves open are left out, and so is the oil. The drops, the clouds of burnt gas and the spark are drawn far too big. Real air and burnt gas are nearly clear. The room left at the top is higher than in a real engine, and the valves open wider. Real valves and sparks are a little early or late.',
+    simplified: 'The front half of the engine, of its crankshaft and of the lower part of the piston is cut away. The cams that push the valves open are left out, and so is the oil. The drops, the clouds of burnt gas and the spark are drawn far too big. Real air and burnt gas are nearly clear. The room left at the top is higher than in a real engine, and the valves open wider. Real valves and sparks are a little early or late. In many newer cars the petrol is sprayed straight into the cylinder.',
     small: {
-      water: { at: V(2.62, 5.0, 0), room: 0.3, beside: [150, 0], wide: true }, outport: { at: V(-3.3, PORT, 0.02), room: 0.5 }, gas: { at: (t) => V(-1.35, (crownAt(t) + 2 * DECK) / 3 - 0.15, 0), room: 0.4, beside: [-200, 14], wide: [[0.4, 2.3]], during: [[0, 2.5]] },
-      pin: { at: pinAt, room: 0.4 }, wrist: { at: wrist, room: 0.25 }, drop1: { at: (t) => dropAt(drops[8], t), room: 0.2 }, smoke1: { at: (t) => (t > 4.4 ? V(-0.95, (crownAt(t) + DECK) / 2 + 0.2, 0) : puffAt(puffs[16], 16, t)), room: 0.3, beside: [-200, 10], wide: [[4.5, 6]], during: [[4.5, 6]] }, spark: { at: V(0.6, GAP.y + 0.12, 0.3), room: 0.3, beside: [180, -20], wide: [[2.5, 3.1]], during: [[2.5, 3.1]] },
+      water: { at: (t) => V(t < 0.3 ? -2.64 : 2.62, t < 0.3 ? 7.45 : 5.0, 0), room: 0.3, beside: (t) => [t < 0.3 ? -170 : 150, 0], wide: [[0, 0]] }, outport: { at: V(-3.3, PORT, 0.02), room: 0.5 }, gas: { at: (t) => V(-1.35, (crownAt(t) + 2 * DECK) / 3 - 0.15, 0), room: 0.4, beside: [-200, 14], wide: [[0.4, 2.3]], during: [[0, 2.5]] },
+      pin: { at: pinAt, room: 0.4 }, wrist: { at: wrist, room: 0.25 }, drop1: { at: (t) => dropAt(drops[0], t), room: 0.2 }, smoke1: { at: (t) => (t > 4.4 ? V(-0.95, (crownAt(t) + DECK) / 2 + 0.2, 0) : puffAt(puffs[16], 16, t)), room: 0.3, beside: [-200, 10], wide: [[4.5, 6]], during: [[4.5, 6]] }, spark: { at: V(0, GAP.y, 0.3), room: 0.3, beside: [300, -6], wide: [[2.5, 3.1]], during: [[2.5, 3.1]] },
     },
     pose(t) {
       const a = angle(t), y = crownAt(t); crank.rotation.z = -a; rod.position.set(THROW * sin(a), THROW * cos(a), 0); rod.rotation.z = asin(THROW * sin(a) / ROD); piston.position.y = wristAt(t);
       open.intake(lifts.intake(t)); open.exhaust(lifts.exhaust(t)); for (const c of cells) c.go(t); flame(t); star.visible = t > 2.52 && t < 3.12; star.scale.setScalar(t < 2.6 ? 0.8 : t < 2.7 ? 1.5 : 1.3);
       blown.forEach((o, i) => (o.visible = t > 4.4 + 0.08 * i));
-      const s = along([[LIGHT, 0.12], [3, 1]], t); for (const d of drops) { d.o.position.copy(dropAt(d, t)); const p = d.o.position; d.o.visible = t < LIGHT || (t < 3 && hypot(p.x / 2, p.y - GAP.y) > s); }
+      const s = along([[LIGHT, 0.12], [3, 0.74], [3.25, 1]], t); for (const d of drops) { d.o.position.copy(dropAt(d, t)); const p = d.o.position; d.o.visible = t < LIGHT || (t < 3.2 && hypot(p.x, p.y - GAP.y) > s * edge((atan2(p.y - GAP.y, p.x) + 2 * PI) % (2 * PI)) + 0.04); }
       puffs.forEach((d, k) => { d.g.position.copy(puffAt(d, k, t)); d.g.visible = t > BURNT && t < 4.45 + k * 0.074 + 0.6; });
-      enter.visible = t < 0.85; leave.visible = t > 4.6; for (const { x, o } of push) { o.visible = t > 3.12 && t < 4.05; o.position.set(x, y + 1.5, 0.45); }
-      onLeft.visible = (t > 0.06 && t < 1.02) || (t > 3.06 && t < 5.02); onRight.visible = (t > 1.06 && t < 2.55) || t > 5.06;
+      enter.visible = t < 0.85; leave.visible = t > 4.6; for (const { x, o } of push) { o.visible = t > 3.12 && t < 4.05; const k = max(0.3, min(1, (DECK - y) / 1.5)); o.scale.setScalar(k); o.position.set(x, y + 0.15 + 1.35 * k, 0.45); }
+      wheel.rotation.z = -a; wheel.visible = (t > 0.04 && t < 2.5) || t > 3.04;
+      down.position.set(-1.02, wristAt(t) - 0.75, 0.4); down.visible = t < 0.8; rise.position.set(1.02, wristAt(t) - 2.15, 0.4); rise.visible = (t > 1.04 && t < 2.45) || t > 5.04;
     },
     names(t) {
       const m = (s, id, h, z) => { const l = h - lifts[id](t); return V(s * (SEAT[0] + S * l), SEAT[1] + C * l, z); }, a = angle(t), on = (x, y, z) => V(x * cos(a) + y * sin(a), y * cos(a) - x * sin(a), z), rodAt = (k) => V(THROW * sin(a) * (1 - k), THROW * cos(a) + (wristAt(t) - THROW * cos(a)) * k, 0.12);
@@ -219,9 +222,9 @@ export function make() {
       return [
         { id: 'liner', at: V(-2.11, 3.15, 0.01), dx: -170, dy: 0, near: 16 },
         { id: 'intake', at: m(1, 'intake', 0.02, 0.72), spots: [m(1, 'intake', 3.78, 0.1)], dx: 200, dy: 40, near: 11 },
-        { id: 'exhaust', at: m(-1, 'exhaust', 0.02, 0.66), spots: [m(-1, 'exhaust', 3.78, 0.1)], dx: -200, dy: abs(t - 3) < 0.4 ? -34 : 34, near: 11 },
-        { id: 'plug', at: V(0, 11.05, 0.33), dx: 150, dy: -60, near: 11 },
-        { id: 'piston', at: V(-1.0, crownAt(t) - 0.12, 1.66), dx: -190, dy: 0, near: 14 },
+        { id: 'exhaust', at: m(-1, 'exhaust', 0.02, 0.66), spots: [m(-1, 'exhaust', 3.78, 0.1)], dx: -200, dy: abs(t - 3) < 0.4 || t < 0.3 ? -34 : 34, near: 11 },
+        { id: 'plug', at: V(0, 12.27, 0.1), spots: [V(0, 11.05, 0.33)], dx: 250, dy: -4, near: 11 },
+        { id: 'piston', at: V(-1.0, crownAt(t) - 0.12, 1.66), dx: -190, dy: 0, near: 17 },
         { id: 'web', at: on(...spot(t), -0.41), spots: [on(-1.1, -1.5, -0.41), on(1.1, -1.5, -0.41)], dx: right ? 170 : -190, dy: low ? -14 : right ? 50 : 30, near: 14 },
         { id: 'rod', at: rodAt(low ? 0.34 : 0.5), dx: 190, dy: low ? 24 : -14, near: 14 },
       ];
