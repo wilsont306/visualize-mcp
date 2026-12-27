@@ -408,13 +408,13 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await back.locator('textarea.reason').fill('The last copy ends first.');
   await press(frame);
   await steady(frame);
-  assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.textContent)), [
+  assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.innerText)), [
     'Each copy says asked before it calls the next. The last to start is the first to end.',
-    'Line 3 if n > 0:Does anybody stand in front?',
-    'Line 4 person(n - 1)It calls itself.',
+    'Line 3 if n > 0:\nDoes anybody stand in front?',
+    'Line 4 person(n - 1)\nIt calls itself.',
     'Did you have it?',
   ]);
-  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');
+  assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0:', 'person(n - 1)'], 'the line stands whole, with its note on the next, so a note that starts with code is apart from it');
   await shoot(tab, frame, 'review-why-printed');
   await back.getByRole('button', { name: 'Not yet' }).click();
   await press(frame);
