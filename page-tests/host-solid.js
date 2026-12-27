@@ -81,6 +81,21 @@ for (const [width, theme] of [[1200, 'light'], [390, 'dark']]) test(`the heart a
   });
 });
 
+test('what the model shows other than it really is waits in a fold under it, and is not on the card before the answer', async () => {
+  const { simplified } = JSON.parse(await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8'));
+  await heartIn({}, async ({ frame }) => {
+    const fold = now(frame).locator('.scene-life'), line = fold.locator('summary');
+    assert.equal(await fold.isVisible(), false);
+    await answer(frame);
+    await settled(frame);
+    assert.equal(await line.textContent(), 'What is different in real life');
+    assert.equal(await now(frame).getByText(simplified).isVisible(), false);
+    assert.equal(await now(frame).locator('.caption').first().textContent(), `${HEART.caption} Press a part to go nearer.`);
+    await line.click();
+    assert.equal(await now(frame).getByText(simplified).isVisible(), true);
+  });
+});
+
 test('a press on a part goes near it and says what it is; another goes on to that, and Escape, the button or a press beside it goes back', async () => {
   await heartIn({}, async ({ frame, tab }) => {
     await answer(frame);

@@ -2148,10 +2148,16 @@ export function start() {
     };
     const about = el('p', { className: 'caption', id: `${name}-caption` }, rich(caption));
     // What the 3D side makes simpler. A picture with a model has another one than without, and which it is can come out late.
+    // A drawing's is a line of the caption. A model's is longer, so it waits in a fold under it.
     const simpler = el('span');
+    const inLife = el('p');
+    const life = el('details', { className: 'scene-life', hidden: true }, el('summary', {}, 'What is different in real life'), inLife);
     function simplify() {
-      const text = picture.simplified ?? q.picture.simplified;
-      simpler.replaceChildren(...(text ? [' ', rich(text)] : []));
+      const text = picture.simplified ?? q.picture.simplified ?? '';
+      const folded = text !== (q.picture.simplified ?? '');
+      simpler.replaceChildren(...(text && !folded ? [' ', rich(text)] : []));
+      inLife.replaceChildren(...(folded ? [rich(text)] : []));
+      life.hidden = !answered || !folded;
     }
     const hint = el('span', { className: 'scene-hint' }, ' Press a part to go nearer.');
     const told = el('div', { className: 'scene-told', hidden: true });
@@ -2173,8 +2179,8 @@ export function start() {
     function seat(isSmall = small) {
       small = isSmall;
       const held = picture.list.contains(document.activeElement) && document.activeElement;
-      if (!small || !answered) picture.node.after(about, picture.list);
-      else c.foot.prepend(picture.list, about);
+      if (!small || !answered) picture.node.after(about, life, picture.list);
+      else c.foot.prepend(picture.list, about, life);
       if (held) held.focus({ preventScroll: true });
     }
 
