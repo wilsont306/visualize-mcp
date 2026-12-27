@@ -4,7 +4,7 @@
 // lengths and counts too, so the model can keep to them the first time (text, some and whole, below).
 // Server only: the page does not load zod.
 import { z } from 'zod';
-import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
+import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, EXAM_KINDS, PART_SHAPES, TONES, AXES, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
 import { KINDS, KINDS_SAID, SOURCE_TYPES, OWN_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
@@ -55,7 +55,7 @@ export const briefSchema = z.strictObject({
   sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation. When the student's own material says what to teach: its parts, and at least ${BRIEF_LIMITS.checks} web pages`),
   facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources, with the course\'s own word for each part, state and step. Also where sources disagree, or a simple rule stops being true'),
   misconceptions: some(cited, ...BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
-  corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, leaves unclear, or leaves out though one needs it, and what is right. Each cites its part and the web page that shows it"),
+  corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, or leaves out though one needs it, and what is right. Not what it only leaves open: the facts answer that. The student reads each word for word on a test's results: written to them, in short plain sentences without LaTeX (\"Your notes say …. But …\"). Each cites its part and the web page that shows it"),
   steps: some(cited, ...BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
   examples: some(briefExample, ...BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
   references: some(briefReference, ...BRIEF_LIMITS.references)
@@ -64,6 +64,7 @@ export const briefSchema = z.strictObject({
   safety: some(cited, 0, BRIEF_LIMITS.safety[1]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
   prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
   minutes: whole(1).optional().describe('How long the student has, when they said so'),
+  exam: z.boolean().optional().describe('true for a test (exam), not a lesson'),
 });
 
 // ---- The lesson -------------------------------------------------------------------------------------------------
@@ -151,6 +152,37 @@ const problems = (shown = {}) => {
   return some(problem, 1, LIMITS.problems).describe("New problems, not the sources' own exercises");
 };
 export const problemsSchema = problems();
+
+// ---- A test ------------------------------------------------------------------------------------------------------
+// Its questions: the kinds the page marks by itself, each on one of the test's topics. No hint and no second try: what the
+// student reads of an answer comes once the test is handed in. The reason or the working stands before the answer, so
+// that the model has worked the question out by the time it says what is right.
+const onTopic = { topic: text(LIMITS.short).describe('One of "topics", word for word') };
+const reasoned = line.describe('First, before the options: what is right here and why, in everyday words');
+const worked = some(line, 1, LIMITS.solution).describe('First: work it out, a line per step, down to the answer in digits');
+// What a field is said of once, with the first kind that has it.
+const onTopicToo = { topic: bare(onTopic.topic) };
+const examQuestion = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('choice'), ...onTopic, q: line, because: reasoned, options: options.describe('Alike in length and form'), answer, why: some(z.string().nullable().meta({ maxLength: LIMITS.line }), 2, LIMITS.options).describe('What is wrong with each option; null for the right one') }),
+  z.strictObject({ kind: z.literal('order'), ...onTopicToo, q: line, because: line.describe('Why this is the order'), items: some(text(LIMITS.short), 3, LIMITS.order).describe('In the right order; the page shuffles them') }),
+  z.strictObject({ kind: z.literal('number'), ...onTopicToo, q: line, solution: worked, answer: z.number(), tolerance: z.number().optional().describe('How far off an answer may be: at most a tenth of it, or half a step of its last digit; of a year 10. Needed unless the answer is exactly whole, not rounded'), unit: text(LIMITS.short).optional().describe('Shown beside the box; no number or power of ten in it'), wrong: wrong(z.number()) }),
+  z.strictObject({ kind: z.literal('text'), ...onTopicToo, q: line, solution: some(line, 1, LIMITS.solution).describe('First: how one gets to it, a line per step'), accept: some(text(LIMITS.short), 1, LIMITS.accept).describe('Right answers, in every form you would take: the full name beside the short, perhaps the plural, "in the stroma". If one can be read in this or another question or its options, make this a choice'), wrong: bare(wrong(text(LIMITS.short))) }),
+]);
+if (examQuestion.options.length !== EXAM_KINDS.length) throw new Error('schema.js and check.js disagree on the kinds of question in a test');
+export const examFields = {
+  title: text(LIMITS.title).describe('What the test is on, e.g. "SN2 reactions". The student sees it before the test, so it gives no answer away'),
+  level: text(LIMITS.short).describe('The course and level it is set for, e.g. "first course in organic chemistry"'),
+  topics: some(z.strictObject({ name: text(LIMITS.short).describe('The idea itself: it shows with the results, not before'), sources }), ...LIMITS.examTopics),
+  questions: some(examQuestion, ...LIMITS.exam),
+};
+// What the tool takes: any test with lists of topics and questions. check.js goes through them one by one (readExam), so that a
+// field amiss in one costs that question, and not the whole test, which zod would send back.
+export const examTaken = {
+  title: z.string(),
+  level: z.string(),
+  topics: some(z.unknown(), ...LIMITS.examTopics),
+  questions: some(z.unknown(), ...LIMITS.exam),
+};
 
 const part = z.strictObject({
   id,

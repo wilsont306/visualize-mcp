@@ -362,16 +362,20 @@ function readThrough(lesson, brief = {}) {
 // what they have done, so it is asked for only when MANY sentences are hard; a word that comes too early is no reason for
 // one either: the model can say what it is in the chat. again: the lesson is to be sent again (in: for another reason, so
 // these are mended in the same go; out: whether it is now).
+// test: it is a test, whose reasons and solutions are read once it is over, in no order. It is never asked for again.
 const MANY = 4;
-export function plainNotes(lesson, brief, { again = false } = {}) {
-  const { found: hard, sought } = readThrough(lesson, brief);
+export function plainNotes(lesson, brief, { again = false, test = false } = {}) {
+  const { found, sought } = readThrough(lesson, brief);
+  const hard = test ? found.map((h) => ({ ...h, why: h.why.filter((w) => !w.endsWith(FIRST_IDEA)) })).filter(({ why }) => why.length) : found;
   if (!hard.length) return { lines: [], again, fine: sought && `no sentence was found ${sought}` };
   const heavy = hard.filter(({ why }) => why.some((w) => !w.endsWith(FIRST_IDEA))).length;
   const one = hard.length === 1;
   const lines = [
-    again
-      ? "In the same go, say these as to a bright five-year-old, just as true and shorter, where you keep them. What can't be said more simply may stay:"
-      : heavy >= MANY
+    test
+      ? `The test is fine as it is: don't send it again for this. Of what they read once it is handed in, ${one ? 'a sentence is' : 'some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask, and next time write so from the start:`
+      : again
+        ? "In the same go, say these as to a bright five-year-old, just as true and shorter, where you keep them. What can't be said more simply may stay:"
+        : heavy >= MANY
       ? "Hard to follow, in what teaches (the page shows the lesson all the same). Unless they have begun, say these again as to a bright five-year-old, just as true and shorter, and call teach once more with the whole lesson. What can't be said more simply may stay."
       : heavy
       ? `The lesson is fine as it is: don't send it again. ${one ? 'A sentence is' : 'Some sentences are'} hard to follow, so say ${one ? 'it' : 'them'} more simply when they ask about that step, and next time write so from the start:`

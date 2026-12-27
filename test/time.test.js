@@ -50,6 +50,14 @@ test('words count, wherever the student reads them, and a new case for the revie
   assert.ok(secondsOf(lesson([q], '氷は水より軽いので浮きます。'.repeat(20))).all > base + 40);
 });
 
+test('a lesson on show does not ask for the goal in their own words, and does not count the time for it', async () => {
+  for (const { lesson } of [QUICK, PY]) {
+    const [asked, onShow] = [secondsOf(lesson), secondsOf(lesson, [], { explained: false })];
+    assert.deepEqual(onShow.steps, asked.steps);
+    assert.ok(asked.all - onShow.all > 60 && asked.all - onShow.all < 150, `${asked.all - onShow.all} s`);
+  }
+});
+
 test('the same said in a language that puts no spaces between its words takes about as long', () => {
   const q = { kind: 'choice', q: 'Why?', options: ['a', 'b'], answer: 0, why: [null, 'c'], because: 'So.' };
   const lesson = (text) => ({ goal: 'g', blocks: [{ type: 'note', id: 'n', text: Array(20).fill(text).join(' ') }, { type: 'quiz', id: 'q', questions: [q] }] });

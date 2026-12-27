@@ -547,7 +547,7 @@ export function isAccepted(typed, asked) {
   const { accept, wrong = [], q = '' } = asked;
   const inWords = asksWords(asked);
   const isWrong = (t) => wrong.some((w) => sameText(t, w.answer));
-  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || (inWords && sameButPlural(t, a, q)) || sameRow(t, a, asked)));
+  const isRight = (t) => accept.some((a) => sameText(t, a)) || (!isWrong(t) && accept.some((a) => sameTyped(t, a) || sameJoined(t, a) || (inWords && sameButPlural(t, a, q)) || sameRow(t, a, asked)));
   return isRight(typed) || isInWords(String(typed), q, isRight, isWrong) || (!isWrong(typed) && areEach(String(typed), (t) => isRight(t) && !isWrong(t)));
 }
 // "water, H2O", "H2O/water" and "water = H2O", where each is right by itself. At least one has to be a word, and none may be there
@@ -559,14 +559,30 @@ function areEach(typed, isRight) {
     return parts.length > 1 && parts.every((part, k) => isRight(part) && !parts.slice(0, k).some((other) => sameText(other, part))) && parts.some((part) => /\p{L}{3}/u.test(part));
   });
 }
+// The wrong answer of the lesson's that was typed, however it was typed.
+export const mistakeOf = (typed, asked) => [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : []), (t, a) => sameRow(t, a, asked)].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
 // What the page says of a typed answer that isn't right: the reason the lesson gives for it, however it was typed, or that it has
 // a slip, or a row with the wrong signs in it. '' where there is nothing to say.
 export function reasonFor(typed, asked) {
-  const found = [sameText, sameTyped, ...(asksWords(asked) ? [sameButPlural] : []), (t, a) => sameRow(t, a, asked)].map((same) => asked.wrong?.find((w) => same(typed, w.answer, asked.q))).find(Boolean);
-  if (found?.why) return found.why;
+  const { why } = mistakeOf(typed, asked) ?? {};
+  if (why) return why;
   if (hasSlip(typed, asked)) return 'This is one or two letters away from an answer that counts. Is it the spelling, or another word?';
   return asked.accept.some((accepted) => haveSameItems(typed, accepted)) ? 'These are the right ones, in the right order. Look at what stands between them.' : '';
 }
+// In a name of some words it is all one whether two of them have a hyphen, a slash or a space between: "ribulose bisphosphate
+// carboxylase/oxygenase". Not in one word alone, which may be a path, nor after "non", nor in code.
+const JOINS = /(?<=\p{L}{4}) ?[-/] ?(?=\p{L}{4})/gu;
+// Nor does it matter whether a word of four letters or more has a hyphen or a space beside a digit: "ribulose 1,5-bisphosphate",
+// "glyceraldehyde 3 phosphate", "carbon 14". But one digit at the end may be a sum, "count-1", and a "/" with no space a path.
+const BESIDE_DIGIT = /(?<=\p{L}{4})[ -](?=\d[\d,]*(?:[ -]?\p{L}|(?<=\d\d)(?![\p{N},-])))|(?<=\d)[ -](?=\p{L}{4})/gu;
+const isWords = (s) => /^[\p{L}\p{N} ,'’()/-]+$/u.test(s);
+const isPath = (s) => s.includes('/') && !s.trim().includes(' ');
+const sameJoined = (t, a) => {
+  if (SHELL.test(a) || ![t, a].every(isWords)) return false;
+  const joins = [/\p{L}{4} \p{L}/u.test(a) && JOINS, ![t, a].some(isPath) && BESIDE_DIGIT].filter(Boolean);
+  const [typed, want] = [t, a].map((s) => joins.reduce((x, join) => x.replace(join, ' '), s));
+  return (typed !== t || want !== a) && sameText(typed, want);
+};
 // Whether an accepted answer is all that is left of the typed one once words go that say nothing more. Whatever else is there
 // makes it another answer, so nothing has to be known of it: "not", "or", a second name, "a float".
 // The start of a sentence, "it is S", "It prints 6.0". Not where the question has all that was typed:
@@ -600,6 +616,25 @@ function isInWords(typed, q, isRight, isWrong) {
   }
   return false;
 }
+
+// Whether a typed answer that is not right as it stands holds a right one: 'maybe' where an accepted answer is in it whole, with
+// words the page can't judge, "stroma fluid"; 'denied' where one of them turns it down or sets another beside it, "not the
+// stroma", "stroma and thylakoid"; '' where there is none in it. A test leaves a maybe to the student.
+// A right one alone in brackets or after the last "=" is what the rest comes to, so that may speak of a wrong one, but not be
+// one: "the fluid around the thylakoids (stroma)", "l + t = lt".
+const DENIES = /(?<!\p{L})(?:not?|non|never|neither|nor|none|or|and|but|without|except|rather|instead|versus|vs|cannot|isnt|nicht|kein\p{L}*|oder|und|ohne|ou|et|pas|sans|sin|ni)(?!\p{L})|n['’]t(?!\p{L})|[&+](?!.*=)|≠/iu;
+export function holdsRight(typed, { accept, wrong = [] }) {
+  const spread = (s) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const said = String(typed).slice(0, LONGEST);
+  const end = [...said.matchAll(/\(([^()]+)\)|=([^=]+)$/g)].find(([, inside, after]) => accept.some((a) => sameText(inside ?? after, a)));
+  const whole = accept.filter((a) => (a.match(/\p{L}/gu) ?? []).length > 1 && spread(said).includes(spread(a))).sort((a, b) => b.length - a.length)[0];
+  if (!end && whole === undefined) return '';
+  // What stands round it, with the signs there are; and where its words are parted otherwise there, all of it.
+  const around = end ? said.replace(end[0], () => (end[1] ? ' ' : ' =')) : said.replace(new RegExp(escaped(whole), 'iu'), ' ');
+  const has = (w) => (end ? sameText(around.replace(/=$/, '').trim(), w) : spread(around).includes(spread(w)));
+  return DENIES.test(around) || wrong.some((w) => letterful(w.answer) && has(w.answer)) ? 'denied' : 'maybe';
+}
+const letterful = (s) => /[\p{L}\p{N}]/u.test(s);
 
 // ---- The look of a question's options ----
 // Set in code type, all of them, where one is code. A number is not, alone or of things ("3 rows"), as one the student
@@ -640,16 +675,29 @@ function divided(t, question) {
 // and so does "1 hour and a half".
 const COUNT = 'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand';
 const MORE = new RegExp(`^[ -]*(?:(?:and|or|to|point|dot|comma|times|by|over|plus|minus) )?(?:${COUNT})s?(?!\\p{L})|\\b(?:below|under|minus) zero\\b|^below$|\\band a (?:half|quarter|third)\\b`, 'iu');
-// "zero" is 0 alone, with a unit, or with the question's own words: "zero eggs". In "zero point five" and "zero or one" it isn't.
-function zeroed(t, unit, question) {
-  const rest = t.match(/^zero(?!\p{L})[\s.,;:!?]*(.*?)[\s.,;:!?]*$/iu)?.[1];
-  if (rest === undefined) return t;
+// A number in words, up to 999: "four", "forty-two", "a hundred", "two hundred and ten". It is one alone, with a unit, with the
+// question's own words ("five eggs"), or before what inFull reads ("two million", "four and a half"). With any other word it stays as
+// it is, which has the box ask again: "zero point five", "zero or one", "two in three".
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const IN_WORDS = new RegExp(`^(?:(an?|${ONES.slice(1, 10).join('|')}) hundred(?!\\p{L})(?: and(?= ))?)?(?: ?(?:(${TENS.join('|')})(?:[ -](${ONES.slice(1, 10).join('|')}))?|(${ONES.join('|')}))(?!\\p{L}))?`, 'iu');
+function inDigits(t, unit, question) {
+  const [all, hundreds, tens, ones, one] = t.match(IN_WORDS).map((w, k) => (k ? w?.toLowerCase() : w));
+  if (!all || / and$/i.test(all)) return t;
+  const n = 100 * (/^an?$/.test(hundreds ?? '') ? 1 : ONES.indexOf(hundreds ?? 'zero')) + (tens ? 10 * TENS.indexOf(tens) + 20 : 0) + ONES.indexOf(ones ?? one ?? 'zero');
+  const rest = t.slice(all.length).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, '');
   const words = rest.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const known = `${unit} ${question}`.toLowerCase();
-  const isKnown = (w) => !/\p{N}|^(?:or|to|and|point|dot|comma)$/u.test(w) && new RegExp(`(?<!\\p{L})${w.replace(/(?<=\p{L}{2})s$/u, '')}`, 'u').test(known);
-  const fits = !rest || unitOf(rest) !== null || rest === unit || rest === 'of them' || (words.length > 0 && !MORE.test(rest) && words.every(isKnown));
-  return fits ? `0 ${rest}`.trim() : t;
+  const isKnown = (w) => !/\p{N}|^(?:or|to|and|in|of|out|point|dot|comma|less|more|times|half|third|quarter)$/u.test(w) && !IN_WORDS.exec(w)[0] && new RegExp(`(?<!\\p{L})${w.replace(/(?<=\p{L}{2})s$/u, '')}`, 'u').test(known);
+  const fits = !rest || unitOf(rest) !== null || rest === unit || rest === 'of them' || (n > 0 && GOES_ON.test(rest)) || (words.length > 0 && !MORE.test(rest) && words.every(isKnown));
+  return fits ? `${n} ${rest}`.trim() : t;
 }
+// "f(3) = 9" is 9, where the question asks for f(3).
+function asked(t, question) {
+  const [all, name] = t.match(/^(\p{L}\(-?[\d.]+\)) ?= ?(?=-?\d)/u) ?? [];
+  return all && question.includes(name) ? t.slice(all.length) : t;
+}
+const GOES_ON = /^(?:and a half|(?:dozen|thousand|million|billion|trillion)s?)(?!\p{L})/iu;
 // "(-3)" is -3, and "10^(-5)" and "10^{-5}" are 10^-5.
 const asPlain = (t) => t.replace(/^\(([^()]*)\)$/, '$1').replace(/\^(?:\(([-+]?\d+)\)|\{([-+]?\d+)\})/g, '^$1$2');
 // "3 and a half" is 3.5, and "3 million" 3000000. But where the unit has that word, or the question asks "in millions", it is
@@ -666,7 +714,7 @@ function inFull(t, unit, question) {
   const n = words.reduce((x, w) => x * SCALE[w], readNumber(digits) + (half ? 0.5 : 0));
   return `${before}${Number(n.toPrecision(15))}${rest}`;
 }
-// A sign in words or behind its number, put before it. "Minus 2" and "negative 2" are -2; "minus zero" is no answer. And a charge
+// A sign in words or behind its number, put before it. "Minus 2", "minus two" and "negative 2" are -2; "minus zero" is no answer. And a charge
 // is written "2-" and "3+": but only where the question's own words ask for a charge or an oxidation number, or its unit says
 // so. Elsewhere a dash after a number is no minus.
 // What a question asks for first, by its own words.
@@ -676,7 +724,7 @@ const ASKS_CHARGE = asksFirstFor(/charges?(?![- ]?(?:to|density|for)\b)|oxidatio
 const isCharge = (unit, question) => ASKS_CHARGE.test(question) || /^e$|\bcharges?\b/.test(unit.trim());
 function signFirst(t, unit, question) {
   const below = t.match(/^(?:minus|negative) (?![-+]|zero(?!\p{L}))(.*[^\s+-])$/iu)?.[1];
-  if (below) return `-${divided(below, question)}`;
+  if (below) return `-${divided(inDigits(below, unit, question), question)}`;
   const [, n, sign] = t.match(/^\^?(\d+)\^? ?([-+])[\s.,;:!?]*$/) ?? [];
   return n && isCharge(unit, question) ? `${sign}${n}` : t;
 }
@@ -716,14 +764,14 @@ export const hasOtherUnit = (text, { unit = '', question = '' } = {}) => read(te
 function read(text, unit, question) {
   const none = { number: NaN };
   const plainly = unhedged(raised(spelled(counted(String(text)).replace(/٫/g, '.').replace(/٬/g, ',')).trim().replace(/[−–]/g, '-')), question);
-  const typed = inFull(divided(zeroed(asPlain(plainly), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
+  const typed = inFull(divided(inDigits(asked(asPlain(plainly), question), unit, question), question), unit, question).replace(/[\s.,;:!?]+$/, '');
   const [, before = '', sign = '', money = '', digits, e = '', ten, after] = typed.match(ONE) ?? [];
   if (!digits) return none;
-  const grouped = /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits);
-  const value = digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, grouped ? '' : '.');
-  const things = [before + money, after].map((t) => t.trim()).filter(Boolean);
+  const things = [before + money, withoutFormula(after)].map((t) => t.trim()).filter(Boolean);
   const due = unit ? unitOrRate(unit) : askedIn(question, unitOrRate);
   for (const thing of things) {
+    // "8 units²", and what the question itself calls by a name with a number in it: "4 G3P".
+    if (/^(?:square |cubic )?units?(?:\^[23])?$/i.test(thing) || (/^\p{L}+\d[\p{L}\d]*$/u.test(thing) && lowered(thing).length > 2 && ` ${lowered(question)} `.match(/[\p{L}\d]+/gu)?.includes(lowered(thing)))) continue;
     if (MORE.test(thing) || isPart(thing, unit, question) || (MULTIPLE.test(thing) && !isOwn(thing, unit, question))) return none;
     const own = unitOrRate(thing);
     // Beside a unit the page does not know, "s⁻¹" may be another one.
@@ -731,16 +779,47 @@ function read(text, unit, question) {
     if (!known && /[\d+*^=<>√]|^\p{L}$/u.test(thing) && raised(thing) !== raised(unit).trim()) return none;
     if (own !== null && due !== null && !willDo(own, due, thing, unit, question)) return { ...none, otherUnit: true };
   }
-  return { number: Number(`${sign.trim()}${value}${ten === undefined ? e : `e${ten}`}`) };
+  return { number: Number(`${sign.trim()}${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`) };
+}
+// "18 O2", "18 molecules of O2": a formula after a number is the name of what is counted, and its digits no second number.
+const ELEMENT = 'A[cglrstu]|B[aeir]?|C[adelorsu]?|F[er]?|G[ade]|H[efg]?|I[nr]?|Kr?|L[ai]|M[gno]|N[aei]?|Os?|P[bdt]?|R[abn]|S[bceinr]?|T[hi]|U|V|W|Xe|Y|Z[nr]';
+const FORMULA = new RegExp(`^((?:(?:^| )\\p{L}+)*?)(?:^| )(?:of )?(?=\\p{L}*\\d)(?:(?:${ELEMENT})\\d{0,2}){1,8}[+-]?$`, 'u');
+const withoutFormula = (t) => lowered(t).trim().replace(FORMULA, '$1');
+// CO₂ and CO2 are one name.
+const lowered = (t) => t.replace(/[₀-₋]/g, (c) => SMALL[c]);
+// The digits of a number as a computer writes them: no spaces or commas between thousands, and a point for a decimal comma.
+const ungrouped = (digits) => digits.replace(/[ \u00a0\u202f’']/g, '').replace(/,/g, /,\d{3}(?!\d)/.test(digits) && !/^0/.test(digits) ? '' : '.');
+// Every number a text names, whatever its sign: with its power of ten, a fraction as what it comes to, and a percentage also as
+// that part of one. Whether a worked solution comes to its answer goes by them.
+const EACH = new RegExp(`(?<![\\d.,])(?:(\\d+) )?(\\d+) ?/ ?([1-9]\\d*)(?![\\d.,]*\\d)|(${NUMBER})(?:(e[-+]?\\d+)| ?[×x*·] ?10\\^([-+]?\\d+))?( ?%)?`, 'gi');
+export function numbersIn(text) {
+  const t = raised(spelled(counted(String(text)))).replace(/[−–]/g, '-').replace(/\^[{(]([-+]?\d+)[)}]/g, '^$1');
+  const found = [];
+  for (const [all, whole = 0, top, bottom, digits, e = '', ten] of t.matchAll(EACH)) {
+    if (top) found.push(+whole + top / bottom, +top, +bottom);
+    else if (digits) {
+      const n = Number(`${ungrouped(digits)}${ten === undefined ? e : `e${ten}`}`);
+      found.push(n, ...(all.endsWith('%') ? [n / 100] : []));
+    }
+  }
+  for (const [, n] of t.matchAll(/(?<![\d.,]|[×x*·] ?)10\^([-+]?\d{1,3})/gi)) found.push(Number(`1e${n}`));
+  return found;
 }
 // Whether two numbers are the same answer: the server tells right and wrong ones apart by this too.
-export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * Math.max(1, Math.abs(answer));
+// The slack is for the computer's own rounding, and goes by the size of the answer: 0 is not 4.5e-10.
+export const isNear = (x, answer, tolerance = 0) => Math.abs(x - answer) <= tolerance + 1e-9 * (Math.abs(answer) + tolerance);
+// Whether the question's own words say that it asks how much is lost, given off or fallen by: then 5 and -5 are the same answer.
+// Not where the sign says something: a change, a charge, or what is left. "To what temperature does it fall?" asks for no loss.
+const LOSS = /(?:los(?:e|es|t|ing)|giv(?:e|es|en|ing) (?:off|out)|releas(?:e|es|ed|ing)|fall(?:s|en)?|fell|drop(?:ped)?|decreas(?:e|es|ed)|shrinks?)/.source;
+const HOW_MUCH = new RegExp(`(?<!\\bto )\\bhow (?:much|many)\\b(?:(?!\\b(?:left|remain\\w*|after|when|while|if|once|before|until|that|which|gain\\w*|have|has)\\b)[^.?!,;:])*?\\b${LOSS}\\b(?! to\\b)|\\b(?:loses?|falls?|drops?|decreases?|shrinks?) by how (?:much|many)\\b`, 'i');
+const saysLoss = (q) => HOW_MUCH.test(q) && !/[Δ∆]|\b(?:chang\w*|charges?|sign|minus|negative|net)\b/i.test(q);
 const PERCENT = /[%％٪]|\bper ?cent\b/i;
 // Whether a number that was typed is the right one, given what readNumber made of it: also as a percentage where none was
-// asked for, "50 %" for 0.5, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
+// asked for, "50 %" for 0.5, as a loss with a minus or without, and as a fraction for a rounded answer, "1/3" for 0.33, which is the more exact of the two. An answer
 // of one digit is not taken for a rounded one: 1/9 is not 0.1.
-export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '' }) {
+export function isRightNumber(typed, given, { answer, tolerance, unit = '', q = '', wrong = [] }) {
   if (isNear(given, answer, tolerance)) return true;
+  if (saysLoss(q) && isNear(-given, answer, tolerance) && !wrong.some((w) => isNear(given, w.answer))) return true;
   if (PERCENT.test(typed)) return !PERCENT.test(unit) && askedIn(q) !== '%' && isNear(given / 100, answer, tolerance);
   const decimals = String(answer).match(/\.(\d+)$/)?.[1].length;
   return decimals > 0 && String(answer).replace(/^-?[0.]+|\./g, '').length > 1 && /\d ?\/ ?\d|[¼-¾⅐-⅞]/.test(typed) && given.toFixed(decimals) === String(answer);
@@ -773,6 +852,34 @@ export function otherForm(typed, given, { answer, tolerance = 0, unit = '', q = 
   const as = Number((given * times).toFixed(Math.max(places(answer), said.includes('/') ? 0 : places(given) + (percent ? -2 : 2))));
   return percent ? `${said} is ${as} %.` : `${said} % is ${as}.`;
 }
+// Whether a number marked wrong is the right one in another way to write it, which the page can't tell from another number: so
+// the student says what they meant. A point where others put a comma ("1.250" for 1250), or a share in its other form where
+// the two could be mixed up ("0.005" for 0.5 %). A number that is only close is another number, and so is one the question
+// gives, or one with nothing but zeros before the point: 0.125 for 125 is a slip by a thousand. Also a more exact one that
+// the solution itself comes to, where the test rounded it and named no tolerance: 311.6 for 312.
+export function readsAnother(typed, given, { answer, tolerance = 0, unit = '', q = '', wrong = [], solution = [] }) {
+  const size = Math.abs(given);
+  const ways = (q.match(/\d[\d.,]*/g) ?? []).flatMap((n) => [Number(n.replace(/[.,]$/, '').replace(',', '.')), ...numbersIn(n)]);
+  if ([...ways, ...numbersIn(q)].includes(size)) return false;
+  if (/^\D*[1-9]\d{0,2}[.,]\d{3}\D*$/.test(typed) && isNear(given * (/,/.test(typed) ? 0.001 : 1000), answer, tolerance)) return true;
+  const due = unit ? unitOf(unit) : askedIn(q);
+  const percent = due === '%' || (due === null && !unit && /\b(?:what|which) per ?cent/i.test(q));
+  if (!tolerance && isRounded(given, answer) && !/\b(?:round(?:ed)?|nearest|whole|integer)\b/i.test(q) && (unit || !/\bhow many\b/i.test(q)) && !wrong.some((w) => isNear(given, w.answer))) {
+    const reached = solution.flatMap(numbersIn).flatMap((n) => (percent ? [n, 100 * n] : [n]));
+    if (reached.some((n) => isRounded(n, Math.abs(answer)) && isSameRounded(n, size))) return true;
+  }
+  if (PERCENT.test(typed) || !(percent || (!unit && due === null && asksShare(q)))) return false;
+  const times = percent ? 100 : 0.01;
+  return answer !== 0 && isNear(given * times, answer, tolerance) && !wrong.some((w) => isNear(given, w.answer, tolerance / times));
+}
+const isRounded = (n, whole) => Number.isInteger(whole) && !isNear(n, Math.round(n)) && Math.sign(whole) * Math.round(Math.abs(n)) === whole && Math.sign(n) === Math.sign(whole);
+// Whether two numbers are one, as far as the shorter of them goes: 66.7 and 66.67.
+function isSameRounded(a, b) {
+  const places = Math.min(...[a, b].map((n) => Math.min(9, String(n).match(/\.(\d+)$/)?.[1].length ?? 0)));
+  return places > 0 && a.toFixed(places) === b.toFixed(places);
+}
+// A number as people write it: 6.02 × 10²³ where a computer has 6.02e+23.
+export const shownNumber = (n) => String(n).replace(/e\+?(-?)(\d+)$/, (_, sign, power) => ` × 10${sign && '⁻'}${[...power].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')}`);
 // Whether the last line of a worked solution says the answer, all of it, so that the page need not: "So it prints 3 6 12." does for
 // "3 6 12", and "120" does not for 12. A number has to be the last one there, which is what a sum comes to; and a word of three
 // letters or fewer the last word, since it may be in any sentence. Not where the line says it is not that, or "divide by 4".
@@ -794,12 +901,14 @@ export function saysAnswer(line, answer, unit = '') {
 }
 // What still counts as a rounded answer, from the least to the most: "43.5 to 44.9" for 44.2 ± 0.7.
 export function countsFrom(answer, tolerance) {
-  const places = Math.max(...[answer, tolerance].map((n) => String(n).match(/\.(\d+)$/)?.[1].length ?? 0));
-  return [answer - tolerance, answer + tolerance].map((n) => Number(n.toFixed(places))).join(' to ');
+  const places = Math.max(...[answer, tolerance].map((n) => {
+    const [digits, power = 0] = String(n).split('e');
+    return Math.max(0, (digits.split('.')[1] ?? '').length - power);
+  }));
+  return [answer - tolerance, answer + tolerance].map((n) => shownNumber(Number(Number(n.toPrecision(15)).toFixed(Math.min(100, places))))).join(' to ');
 }
 // The number box is short of one number because there is more than one in it, or none; else it is what stands with it.
 export const holdsOne = (text) => (String(text).match(/\d[\d.,]*/g) ?? []).length === 1;
-
 // The units the page knows, by name and by sign, each by the one sign it is compared by: "cubic metres", "m^3" and "m³" are
 // one, and so are "km per hour", "kph" and "km/h". ("Pounds" are money or a weight, so they are no unit here.)
 const [NAMED, SIGNED] = [new Map(), new Map()];

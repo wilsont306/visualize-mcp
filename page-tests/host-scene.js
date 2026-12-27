@@ -682,6 +682,29 @@ test('a picture keeps its step, its side and its names when the theme, the width
     assert.deepEqual([again.dots, again.side], [page.dots, 'page']);
   });
 });
+test('a picture has the chat’s mode when that changed while the short test had the page', { timeout: 60000 }, async () => {
+  const sum = (n) => ({ kind: 'choice', q: `What is ${n} + 1?`, options: [String(n + 1), String(n)], answer: 0, why: [null, 'That is the number itself.'], because: 'One more.' });
+  const sums = { id: 'sums', type: 'quiz', title: 'One more', questions: [1, 2, 3, 4].map((n) => ({ ...sum(n), again: sum(n + 10) })), sources: [1] };
+  await lessonIn({ blocks: [block('lock'), sums] }, async ({ frame, setContext }) => {
+    await now(frame).locator('.opt').nth(PICTURES.lock.guess.answer).click();
+    await checkAs(frame, 'Sure');
+    await until(() => label(frame), (words) => words !== 'Check in 3D', 'the picture in 3D');
+    await until(() => drawing(frame), (d) => d.paper === LOOKS.light.paper, 'the picture, light');
+    await goTo(frame, 'sums');
+    for (const {} of sums.questions) {
+      await now(frame).locator('.opt').first().click();
+      await press(frame);
+      await press(frame);
+    }
+    await until(() => label(frame), (words) => words === 'Test me', 'the last card');
+    await press(frame);
+    await setContext(claude('dark'));
+    await until(() => frame.evaluate(() => document.documentElement.dataset.theme), (theme) => theme === 'dark', 'the page in the dark');
+    await now(frame).getByRole('button', { name: 'Back to the lesson', exact: true }).click();
+    await frame.locator('#chips [data-step="lock"]').click();
+    await until(() => drawing(frame), (d) => d.paper === LOOKS.dark.paper, 'the picture, dark');
+  });
+});
 // Picks something in the settings, by its words there.
 async function choose(frame, words) {
   const open = frame.locator('#settings-btn:visible');

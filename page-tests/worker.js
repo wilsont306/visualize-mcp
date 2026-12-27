@@ -71,11 +71,11 @@ const call = async (client, name, args) => {
   return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
 };
 
-test('in the Workers runtime the server offers the five tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
+test('in the Workers runtime the server offers the six tools and the lesson page built ahead of time', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
     // The page's address carries a hash of the page built ahead of time.
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
@@ -117,6 +117,43 @@ test('research saved to KV in one connection is taught from in another; unknown 
     assert.match(missing.text, /Research comes first/);
   } finally {
     await b.close();
+  }
+});
+
+test('the next day, in another connection, research_plan gives the research in KV back by its id, and practice is set from it', { timeout: 60000 }, async () => {
+  const a = await connect();
+  const { research } = (await call(a, 'save_research', PY.research)).data;
+  await a.close();
+  const b = await connect();
+  try {
+    const asked = { topic: PY.research.topic, kind: PY.research.kind };
+    const back = await call(b, 'research_plan', { ...asked, research });
+    assert.match(back.text, /^The research "r-[0-9a-f]{24}" is still here/);
+    assert.ok(back.text.includes(`- ${PY.research.facts[0].text} [`));
+    const set = await call(b, 'practice', { research, problems: [{ kind: 'number', q: 'How many are 2 loops and 3 more?', answer: 5, solution: ['2 + 3 = 5'] }], sources: [1] });
+    assert.equal(set.refused, false, set.text);
+    assert.deepEqual([set.data.research, 'local' in set.data], [research, false]);
+    const none = await call(b, 'research_plan', { ...asked, research: 'r-0123456789abcdef01234567' });
+    assert.match(none.text, /^Nothing is kept under that research id/);
+    assert.match(none.text, /^Research plan for /m);
+  } finally {
+    await b.close();
+  }
+});
+
+test('a test is set from research in KV, and leaves nothing there', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    const saved = await call(client, 'save_research', (await load('photosynthesis-notes')).research);
+    const set = await call(client, 'exam', { research: saved.data.research, ...(await load('photosynthesis-test')) });
+    assert.equal(set.refused, false, set.text);
+    assert.equal(set.data.research, saved.data.research);
+    assert.equal(set.data.lesson.blocks[0].questions.length, 10);
+    assert.doesNotMatch(set.text, /^File:|Left out/m);
+    // A tool that writes nothing may say so, and a chat need not ask before it.
+    assert.equal((await client.listTools()).tools.find((t) => t.name === 'exam').annotations.readOnlyHint, true);
+  } finally {
+    await client.close();
   }
 });
 

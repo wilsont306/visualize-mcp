@@ -494,6 +494,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .nb.whole .acts.is-next .btn-go { display: none; }
 .nb.whole .acts.is-next:has(.sec:empty) { display: none; }
 
+/* A name with hyphens in it stays whole where a line has room for it, and breaks only where none has (lesson.js, rich). */
+.whole-name { display: inline-block; max-width: 100%; }
 /* A long link or name breaks to fit the card. break-word, not anywhere: a table keeps its words whole and scrolls. */
 .cell { position: relative; display: flow-root; min-width: 0; padding: var(--ds-pad); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-lg); background: var(--ds-card); overflow-wrap: break-word; }
 /* It breaks inside a card's stacks of rows too (lists, cards, notes): a stack is as wide as its card, not as its
@@ -523,6 +525,8 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * below it (.stuck, from lesson.js) it has the plain ground behind it, over the card's width and down past the window's end,
  * and the rule over it, from edge to edge of the card, is the edge of what scrolls. */
 :root:not([data-display="inline"]) :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: sticky; bottom: calc(var(--safe-bottom, 0px) + var(--ds-s4)); z-index: 3; }
+/* In a frame as tall as the lesson (the website's home page) nothing sticks: there lesson.js moves the foot up (holdFoot). */
+:root[data-frame="tall"] :is(.nb:not(.whole) .cell, .panel) > .acts { --foot-h: 0px; position: relative; z-index: 3; }
 .acts.stuck::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--ds-line)) calc(var(--ds-s3) - var(--ds-pad)) calc(-1 * (var(--safe-bottom, 0px) + var(--ds-s4))); border-top: var(--ds-line) solid var(--ds-hair); background: var(--ds-surface); }
 .cell:has(> .acts.stuck) { overflow: clip; }
 /* Where the text ends just over the rule it looks like all of it: a shade falls on it while more is under the foot (.more, from lesson.js). */
@@ -534,6 +538,7 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 @media not all and (min-width: 600px) {
   .acts .btn-go { flex: auto; }
   .why-off { flex: 1 0 100%; order: -1; text-align: start; }
+  .why-off.if-room { display: none; }
 }
 /* How sure: a choice in the foot's left slot, once there is an answer to check. On a phone it takes a row of its own over
  * the main button, its segments as wide as the row lets them be. */
@@ -603,6 +608,19 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
 .cell:has(> .ask-list:not([hidden])) > .acts .kbd { display: none; }
 /* In a box of several lines Enter makes one more, and doesn't press the main button. */
 .cell:has(textarea:focus:not([readonly])) > .acts .kbd { display: none; }
+/* The ways to come back tomorrow (backview.js), over the foot of the last card: a row each, and what comes next. */
+.ways { padding-top: var(--ds-s4); }
+.ways .btn-row { border-radius: 0; border-bottom: var(--ds-line) solid var(--ds-hair); }
+.ways .btn-row:last-of-type { border-bottom: 0; } /* the foot's own line is under it */
+.ways .eyebrow + .btn-row { border-top: var(--ds-line) solid var(--ds-hair); }
+.ways .btn-row > .ic { flex: none; color: var(--ds-text-2); }
+.ways .words { flex: 1; }
+.ways .words > .caption { display: block; }
+.ways .small-note { margin-top: var(--ds-s2); }
+.ways .small-note:empty { display: none; }
+.ways .eyebrow + .said { margin-top: 0; color: var(--ds-text); }
+.ways > .btn { margin-top: var(--ds-s2); }
+@media (forced-colors: active) { .ways .btn-row > .ic { color: inherit; } }
 
 /* What happened to a message for the tutor: a line by the button that sent it (where Ask's list was for one of its
  * questions, just below the foot or line card for a button there), and the text to copy when the page can't be sure it
@@ -701,7 +719,7 @@ figure > .drawing + .caption { margin-top: var(--ds-s2); }
 .typed + .small-note { margin-top: var(--ds-s2); }
 .answer-box { position: relative; flex: 1 1 calc(4 * var(--ds-num) + var(--ds-mark) + 4 * var(--ds-s2)); }
 .answer-box .verdict { position: absolute; inset-block: 0; right: var(--ds-s2); display: grid; place-content: center; }
-.typed:is(.right, .wrong) .answer { padding-right: calc(var(--ds-mark) + 2 * var(--ds-s2)); }
+.typed:is(.right, .wrong, .unsure) .answer { padding-right: calc(var(--ds-mark) + 2 * var(--ds-s2)); }
 .status { display: flex; align-items: center; gap: var(--ds-s2); }
 .status:empty { display: none; }
 
@@ -936,6 +954,8 @@ td.short, td.short .formula { white-space: nowrap; }
 .code-follow .code-show { overflow-y: auto; }
 .code-follow .lines:has(.on) .line:not(.on) { color: var(--ds-text-2); }
 .code-follow .line.on { font-weight: var(--ds-strong); }
+/* A test's question set out line by line. */
+.in-lines { white-space: pre-line; }
 /* Code with lines of its own in an option, or in what is said of an answer: its long lines fold, as nothing in a row that is
  * pressed can be scrolled. In a question it is a block to read, under the words: such a question is a div, whose parts stand
  * one under the other. One of words alone is a p, and what is in it stands in its lines. */
@@ -1090,6 +1110,7 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .rig-scrub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s2) var(--ds-s4); }
 .rig-scrub > input { flex: 1 1 calc(5 * var(--ds-s6)); min-width: 0; min-height: var(--ds-tap); margin: 0; }
 .rig-poses-acts { display: flex; flex-wrap: wrap; gap: var(--ds-s2); }
+.figure > .rig-poses-acts { margin-top: var(--ds-s3); }
 .rig-poses { display: grid; gap: var(--ds-s1); }
 
 /* ---- Pictures in 3D -------------------------------------------------------------------------------------------------- */
@@ -1325,6 +1346,44 @@ progress { width: 100%; }
 .srcs ol { display: grid; gap: var(--ds-s2); margin-top: var(--ds-s2); }
 .srcs li:target { background: var(--ds-fill); }
 
+/* ---- A test ------------------------------------------------------------------------------------------------------------------ */
+/* Answered, and not marked yet: a bubble filled in, in grey, as on an answer sheet. No sign, which would look like a mark. */
+.disc.given { --of: var(--ds-text-2); }
+/* Left open: the small ring of one not tried, wherever its mark stands. */
+.disc.open { border-color: var(--ds-control); background: none; }
+:is(.chip, .marks, .band-h) .disc:is(.given, .open) { --size: var(--ds-s2); justify-self: center; }
+.band-h > .disc.open { margin: calc((var(--ds-body-row) - var(--ds-s2)) / 2) calc((var(--ds-mark) - var(--ds-s2)) / 2); }
+.map-row .disc:is(.given, .open) { --size: var(--ds-s2); margin: calc((var(--row) - var(--ds-s2)) / 2); }
+.marks .disc:is(.given, .open) { margin-inline: var(--ds-s1); }
+.rules { color: var(--ds-text-2); }
+.way > .rules, .plan-h + .rules { margin-top: var(--ds-s4); }
+.card-title .of { font: var(--ds-regular) var(--ds-head) var(--font-ui); color: var(--ds-text-2); }
+/* Under the reason, over the sources: Mine means the same. */
+.comment > .btn:not(:last-child) { margin-bottom: var(--ds-s2); }
+.body > .doubt { margin-top: var(--ds-s2); }
+/* On one page a question has no buttons of its own, but its box still says what it can't take. */
+.nb.whole .cell:has(> .body > .doubt) > .acts:has(> .why-off:not(:empty)) { display: flex; }
+/* What is still open before it is handed in: the numbers of the questions, each a button to it. */
+.still { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--ds-s2) var(--ds-s4); margin: 0; }
+.still dd { display: flex; flex-wrap: wrap; gap: var(--ds-s2); margin: 0; }
+.still .btn { font-variant-numeric: tabular-nums; }
+.still + .rules { margin-top: var(--ds-s4); }
+/* How each topic went, a row a topic. The list's last line is the foot's rule. */
+.results h3 { margin-top: var(--ds-s4); }
+.results > h3:first-child { margin-top: 0; }
+.score { margin-top: calc(-1 * var(--ds-s2)); }
+.by-topic { margin-top: var(--ds-s1); padding: 0; list-style: none; }
+.by-topic > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-s1) var(--ds-s3); padding-block: var(--ds-s3); border-top: var(--ds-line) solid var(--ds-hair); }
+.by-topic .words { flex: 1 1 calc(var(--ds-measure) / 4); min-width: 0; }
+.by-topic .words > .t { display: block; }
+.by-topic .words > .caption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-s2); }
+.by-topic > li > .btn { margin-left: auto; }
+.by-topic .tutor { flex: 1 0 100%; margin: 0; }
+.cell:has(.by-topic) > .acts { margin-top: 0; }
+.cell:has(.by-topic) > .ways:not([hidden]) + .acts { margin-top: var(--ds-s4); }
+.to-change { margin-top: var(--ds-s1); padding: 0; list-style: none; }
+.to-change > li { padding-block: var(--ds-s3); border-top: var(--ds-line) solid var(--ds-hair); }
+
 /* ---- Motion, and the reader's own colours ------------------------------------------------------------------------------------ */
 /* Only colour and opacity change, and with reduced motion nothing does (the tokens). */
 .nb:not(.whole) .step[data-state="now"] .cell { animation: fade-in var(--ds-dur-2) var(--ds-ease); }
@@ -1339,10 +1398,10 @@ progress { width: 100%; }
   .btn-go { border: var(--ds-line) solid Highlight; }
   .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
   .btn-go:not([aria-disabled="true"]), .seg:is([aria-selected="true"], [aria-checked="true"], :has(input:checked)), .opt:has(input:checked) .key:not(:has(.disc)), .stage-card[aria-pressed="true"] .key, .disc.now, .ln.on { forced-color-adjust: none; outline-color: Highlight; background: Highlight; color: HighlightText; }
-  .disc:not(.done, .now) { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .disc:not(.done, .now, .open) { forced-color-adjust: none; background: CanvasText; color: Canvas; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] { forced-color-adjust: none; outline-color: HighlightText; background: Highlight; color: HighlightText; }
   .nb[data-outline] .ol-box .chip[aria-current="step"] :is(span, code) { border-color: HighlightText; background: none; color: inherit; }
-  .nb[data-outline] .ol-box .chip[aria-current="step"] .disc:not(.done) { background: HighlightText; color: Highlight; }
+  .nb[data-outline] .ol-box .chip[aria-current="step"] .disc:not(.done, .open) { background: HighlightText; color: Highlight; }
   .chip[aria-current="step"]::before { content: none; }
   .step-list .btn-row:not([aria-current="step"]), .stages .btn-row:not([aria-pressed="true"]), .ln:not(.on), .pseudo li:not(.on) { border-left-color: Canvas; }
   .top-row.stuck::before { border-image-source: linear-gradient(to top, CanvasText var(--ds-line), Canvas 0); }
@@ -1356,7 +1415,7 @@ progress { width: 100%; }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask-list, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
+  .ask-list, .ways, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
   .cols, .cards, .step[data-state] { display: block; }
 }
 }
@@ -1400,7 +1459,7 @@ progress { width: 100%; }
         </div></div>
         <div class="body" id="wait-body" aria-hidden="true">
           <figure class="photo" id="wait-photo" aria-hidden="true"><div class="shot"></div><figcaption><span id="wait-caption"></span><span class="credit"></span></figcaption></figure>
-          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol></div>
+          <div class="way"><p class="eyebrow plan-h" id="wait-size"></p><ol class="plan" id="wait-plan" aria-label="The steps"><li></li><li></li><li></li><li></li><li></li></ol><p class="rules" id="wait-tip" hidden>While you wait, write down what you remember about it, without looking.</p></div>
         </div>
         <details class="msg-more" id="msg-more" hidden><summary>Details</summary><p class="msg-detail" id="msg-detail"></p></details>
         <div class="acts" id="wait-acts" aria-hidden="true"><span class="btn btn-go"><span>Start</span><span class="kbd"><i class="ic"></i></span></span></div>

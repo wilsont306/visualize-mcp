@@ -44,8 +44,9 @@ export const TRIES_ASKS = {
   short: ['How can I make more tries work?', 'What is the most common mistake here?', 'How do I know I did it right?'],
   met: ['What should I practise next?', 'How do I know I did it right?'],
 };
-// The recap; owed: something is still to put right; set: it ends a set of practice problems, not a lesson.
-export const recapAsks = (owed, set) => [set ? 'Can you give me a harder one?' : 'Can you quiz me on this lesson?', ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
+// The recap; owed: something is still to put right; set: it ends a set of practice problems, not a lesson; test: how to ask
+// for a test there (testAsk), none for a skill, where Claude quizzes in the chat.
+export const recapAsks = (owed, set, test = 'Can you quiz me on this lesson?') => [...(set ? ['Can you give me a harder one?'] : []), test, ...(owed ? ['Can you go over what I got wrong?'] : []), 'What should I learn next?', 'Where is this used in real life?'];
 // A flashcard: before it is turned, turned, and once all are learnt.
 export const CARD_ASKS = {
   front: [HINT, 'How can I remember these?'],
@@ -91,7 +92,7 @@ export function checkAsks(what, r, shown, noun = null) {
   if (r.right && !shown) return { about: `${what} ${said} and it was right. The lesson asks me to say why in my own words first.`, list: ['Can you give me a hint about why it’s right?', needed], sealed: true };
   if (r.right) return { about: `${what} ${said} and it was right.`, list: ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA] };
   if (!shown) return { about: `${what} ${said}${r.sure === 'sure' ? ' and was sure' : ''}, but it wasn’t right.`, list: [['Why is my answer wrong?', HINT_FIRST], noun ? `Can you show me an example like ${noun}?` : SIMILAR, needed], sealed: true };
-  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
+  return { about: `${what} ${said}, but it wasn’t right.${r.truth == null ? '' : ` The answer was ${closed(quoted(clip(r.truth, 200)))}${r.counts ? ` ${r.counts}` : ''}`}`, list: ['Why is my answer wrong?', IDEA, ANOTHER] };
 }
 
 // What Ask offers for the part of the lesson the page left out before a step (the blocks it could not read, each
@@ -116,11 +117,58 @@ export function askList(list, own = []) {
     .slice(0, 4);
 }
 
-// Text cut to max characters, with … where it was cut.
+// What to come back to is three lists, each in the student's words, or '' for none: missed, what they missed the first time;
+// unsure, what they got right but were not sure of; unchecked, what they did that the page could not check. The last two were
+// not missed, so each is asked for in a sentence of its own.
+const unsureAsk = (unsure) => `Ask again, on new cases, what I got right but wasn’t sure of: ${unsure}.`;
+const alsoAsk = (unchecked) => `Ask me about this too: ${unchecked}.`;
+// More practice. on: the subject; it aims at the first of the lists that has something, and asks for the others after it.
+export const practiceAsk = ({ on, missed = '', unsure = '', unchecked = '', results = '', alone = false }) => {
+  const aim = missed ? `what I missed the first time: ${missed}` : unsure ? `what I got right but wasn’t sure of: ${unsure}` : unchecked;
+  return sentences(
+    `Please give me more practice on ${on}${alone ? '' : ' (use the practice tool)'}${aim && `, aimed at ${aim}`}.`,
+    missed && unsure && unsureAsk(unsure),
+    (missed || unsure) && unchecked && alsoAsk(unchecked),
+    results && `My results: ${results}.`,
+  );
+};
+// A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it, on the
+// same three lists. results: how the lesson went, or ''. alone: the page has no chat round it, so no tools to name. It says
+// all there is to know, so nothing goes before it (its third entry).
+export const testAsk = ({ missed = '', unsure = '', unchecked = '', results = '', alone = false } = {}) => [
+  'Can you test me on this?',
+  sentences(
+    `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research; if you don’t have it, the practice tool)'}.`,
+    results && `My results so far: ${results}.`,
+    missed && `Ask again, on new cases, what I missed the first time: ${missed}.`,
+    unsure && unsureAsk(unsure),
+    unchecked && alsoAsk(unchecked),
+  ),
+  true,
+];
+// A short lesson on one topic of a test. got: how that topic went, or '' where all of it was left open. each: its questions to
+// go over, { n, q, state, said, truth, counts }. next: the topic to offer after it, if any.
+export function teachAsk({ topic, subject, got, each, next = null, alone = false }) {
+  const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'decide' ? `I said ${quoted(clip(own, 120))}, which may mean the same.` : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
+  const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
+  return [
+    `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
+    `I took a test on ${quoted(subject)} and ${got ? `got ${got} there` : 'left its questions on this open'}.`,
+    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}${x.counts ? ` ${x.counts}` : ''}`}`),
+    `${from} with two new questions on it.`,
+    next && `Then offer me ${quoted(next)} the same way.`,
+  ].filter(Boolean).join(' ');
+}
+
+// Text cut to at most max characters, with … where it was cut: after a whole word, but in a text without spaces or one long
+// name where it has to be.
 export function clip(text, max) {
   const all = String(text).trim();
   const t = all.length <= max ? all : onOneLine(all); // cut, code would lose its end
-  return t.length <= max ? t : `${t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
+  const rest = t.slice(cut.length).match(/^\S*/)[0]; // of a word it was cut in
+  return `${cut.replace(/\s+(\S*)$/, (end, half) => (rest && half.length + rest.length <= 24 ? '' : end)).trimEnd()}…`;
 }
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
 // so nothing in it can close them and speak in the student's voice. Code with lines of its own keeps them, in a fence.

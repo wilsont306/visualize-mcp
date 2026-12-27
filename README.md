@@ -88,7 +88,7 @@ The server keeps the research behind a lesson for 30 days, so you can ask for mo
 
 `LEARN_DATA_DIR` sets another folder. Where no folder can be written, the research lasts as long as the server runs. On your own computer each lesson is also written as a page into a private temporary folder, and deleted after 30 days.
 
-Your answers go from the page to the chat, not to the server. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font).
+Your answers go from the page to the chat, not to the server. Those of your last five tests also stay in the browser, so that a test is still there when the page loads again. **Come back tomorrow** puts the lesson's subject, up to three of its questions and the id of its research into your own calendar, or into a message to Claude, and only when you press it. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font).
 
 ## Host it
 
@@ -136,8 +136,9 @@ Anyone with the address can use it. It keeps the research and nothing about who 
 4. **`find_photos`** shows the model photos from Wikimedia Commons, so it has seen the ones it uses.
 5. **`teach`** checks the lesson and shows it. The result also says which sentences are hard to follow and whether the lesson takes too long, so the model can write it again.
 6. **`practice`** sets more problems from the same research.
+7. **`exam`** sets a short test from the same research. The page asks one question at a time, with no help and no marks until the student hands it in. Then it shows topic by topic what they know and what to go over, and why each answer is right. A question that breaks a rule is left out, and the rest is the test.
 
-The prompt `learn` runs all of it for a topic. [`docs/lesson-format.md`](docs/lesson-format.md) describes the research and the lesson, and [`docs/examples/`](docs/examples) has four worked examples: a balisong rollover, quicksort, first steps in Python, and photosynthesis from a student's own notes.
+The prompt `learn` runs all of it for a topic. [`docs/lesson-format.md`](docs/lesson-format.md) describes the research and the lesson, and [`docs/examples/`](docs/examples) has four worked examples: a balisong rollover, quicksort, first steps in Python, and photosynthesis from a student's own notes, and a test on the same notes.
 
 ## Work on it
 
@@ -156,7 +157,7 @@ node src/server.js       # the server over stdio
 The page tests need Playwright with its Chromium, in the project or installed globally: `npm install -g playwright`, then `npx playwright install chromium`.
 
 ```text
-src/learn.js               the five tools with their texts, and the learn prompt
+src/learn.js               the six tools with their texts, and the learn prompt
 src/server.js              the server on your own computer, over stdio
 src/http.js, web.js        the hosted server; worker/index.js runs web.js on Cloudflare
 src/store.js, kv-store.js  where research is kept

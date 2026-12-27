@@ -6,7 +6,7 @@
 // it, without characters no one sees (cleanLesson). See docs/lesson-format.md for the format.
 import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
-import { sameText, isNear } from '../page/answers.js';
+import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, namesLine, onOneLine } from './lines.js';
 
@@ -15,6 +15,8 @@ import { keepCode, namesLine, onOneLine } from './lines.js';
 // limits of its day (readLesson). Two have gone up since: a page from before leaves out a problem with more than 8 accepted
 // answers, and a note or steps block with a photo whose file name is over 120 characters, and says so where it was.
 export const LIMITS = {
+  exam: [4, 20], // questions in a test
+  examTopics: [2, 5], // what they are on
   id: 32, // a name: a block's, a shape's, a part's
   blocks: 12,
   title: 120, // a topic, a block's title, a column's name
@@ -87,6 +89,14 @@ export const SHAPE_STYLES = ['thin', 'dashed', 'filled', 'shaded'];
 export const SIDES = ['left', 'right', 'above', 'below'];
 export const LEVELS = ['beginner', 'intermediate', 'advanced'];
 export const QUESTION_KINDS = ['choice', 'predict', 'order', 'label'];
+// The kinds a test asks: those the page marks by itself, with nothing beside them; and what each has.
+const EXAM_FIELDS = {
+  choice: ['q', 'because', 'options', 'answer', 'why'],
+  order: ['q', 'because', 'items'],
+  number: ['q', 'solution', 'answer', 'tolerance', 'unit', 'wrong'],
+  text: ['q', 'solution', 'accept', 'wrong'],
+};
+export const EXAM_KINDS = Object.keys(EXAM_FIELDS);
 export const ID = new RegExp(`^[A-Za-z][A-Za-z0-9_-]{0,${LIMITS.id - 1}}$`);
 const NAME = `must be a name of letters, digits, - and _, starting with a letter, at most ${LIMITS.id} long`;
 const isName = (v) => typeof v === 'string' && ID.test(v);
@@ -114,6 +124,77 @@ const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 // with the name of a ready-made picture in 3D, for a lesson that names one (see findProblems).
 export function checkLesson(lesson, { brief, pictures = true, wrongPicture } = {}) {
   return findProblems(lesson, { brief, pictures, wrongPicture }).map(say);
+}
+
+// Whether a whole number that is the answer to a question of a test looks rounded: 67 % where its solution has 66.7. Without a
+// tolerance the more exact answer would be marked wrong. { n, sure }: n, the number it was rounded from; sure, where the
+// solution writes it so ("66.7 ≈ 67"). Else it may be a step on the way that only happens to round to it ("3.2 − 0.2 = 3"),
+// so that is remarked on, and no question goes for it. Null for none, or where the question asks for a whole number.
+export function roundedFrom({ q, unit = '', answer, tolerance, solution }) {
+  if (tolerance || !answer || !Number.isInteger(answer) || typeof q !== 'string' || !Array.isArray(solution) || /\b(?:round(?:ed)?|nearest|whole|integer)\b/i.test(q)) return null;
+  const own = Math.abs(answer);
+  const percent = /[%％]|\bper ?cent/i.test(`${unit} ${q}`);
+  const given = numbersIn(q);
+  const roundsTo = (n) => [n, ...(percent ? [100 * n] : [])].some((x) => !isNear(x, Math.round(x)) && Math.round(x) === own);
+  const lines = solution.filter((line) => typeof line === 'string' && line.length <= LIMITS.line);
+  for (const line of /\bhow many\b/i.test(q) ? [] : lines) {
+    for (const [, before, after] of line.matchAll(ROUNDED)) {
+      const [n] = numbersIn(before);
+      if (numbersIn(after)[0] === own && roundsTo(n)) return { n: Number(n.toPrecision(4)), sure: true };
+    }
+  }
+  const n = lines.flatMap(numbersIn).find((x) => roundsTo(x) && !given.includes(x));
+  return n === undefined ? null : { n: Number(n.toPrecision(4)), sure: false };
+}
+// A number, what says that it is rounded, and what it is rounded to, with no other number between.
+const ROUNDED = /(\d+ ?\/ ?\d+|\d[\d.,]*)(?![\d.,])[^\d≈]{0,24}?(?:≈|≃|\\approx\b|(?<!\p{L})(?:rounded(?: (?:up|down|off))?(?: to)?|rounds (?:up |down )?to|about|roughly|approximately|nearly|almost))[^\d]{0,4}(\d[\d.,]*)/giu;
+
+// A test the exam tool was given, as a lesson of one block: { lesson, leftOut, problems }. A field a question has no use for
+// (a hint) is passed over, and a likely wrong answer that is none goes by itself. A question that breaks a rule is left out,
+// and with the last one on it a topic; the rest is the test, while four questions and half of them remain. Written all over
+// again, it would keep the student waiting as long once more. leftOut: what was wrong, for the model. problems: why there is
+// no test.
+export function readExam(given, { brief } = {}) {
+  const [b] = given.blocks;
+  const known = (q) => (EXAM_KINDS.includes(q?.kind) ? Object.fromEntries(['topic', 'kind', ...EXAM_FIELDS[q.kind]].filter((f) => q[f] !== undefined).map((f) => [f, q[f]])) : q);
+  const asked = b.questions.map(known);
+  const found = findProblems({ ...given, blocks: [{ ...b, questions: asked }] }, { brief });
+  const amiss = (inWrong) => new Set(found.filter((p) => (p.drop === 'wrong') === inWrong).map((p) => p.item));
+  const [out, noWrong] = [amiss(false), amiss(true)];
+  const questions = asked.flatMap((q, k) => (out.has(k) ? [] : noWrong.has(k) ? [{ ...q, wrong: undefined }] : [q]));
+  if (out.has(undefined) || questions.length < Math.max(LIMITS.exam[0], asked.length / 2)) return { lesson: null, leftOut: [], problems: found.map(say) };
+  const topics = b.topics.filter((t) => questions.some((q) => q.topic === t.name));
+  return { lesson: { ...given, blocks: [{ ...b, topics, questions }] }, leftOut: found.map(say), problems: [] };
+}
+
+// How long an option is for the student: the page shows code without its backticks.
+const seenLength = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
+
+// A text as the student sees it: no backticks, and one space for several.
+const looks = (t) => onOneLine(t).replace(/`([^`\n]+)`/g, '$1').replace(/\s+/g, ' ').trim();
+// Whether a question offers a word as one to choose: "Is it oxidation or reduction?", "copper, iron or zinc?"
+const offers = (text, word) => {
+  const w = word.trim().replace(/^(?:the|an?) /i, '').replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/\s+/g, '\\s+');
+  const lead = '(?:(?:the|an?|in|by|to|from|with) )*';
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${w}(?: or |(?:, [^,.?!]+)+,? or |(?<=, ${lead}${w}), or )|(?:[^\\s,.?!]+,? )or ${lead}${w}(?![\\p{L}\\p{N}]))`, 'iu').test(text);
+};
+// The options of a test's question that name others by their place, which the page mixes: "None of the above", "Both A and B",
+// "A only". Not where the letters are names of the question's own: two blocks A and B, or most options, as with blood groups.
+const OF_ALL = /\b(?:all|none|both|neither|any|either|each) (?:of )?(?:the )?above\b|^(?:all|none|both|neither) of (?:these|the (?:other )?(?:options|answers|choices))(?: (?:is|are) (?:correct|right|true))?\.?$/i;
+const LETTERS = /^(?:(?:[Bb]oth|[Ee]ither|[Nn]either|[Oo]ptions?|[Aa]nswers?) )*\(?[A-H]\)?(?:(?:, | ?& ?| (?:and|or|nor) |, and )\(?[A-H]\)?)+(?: only)?(?: (?:are|is)(?: both| all)? (?:correct|right|true))?\.?$|^(?:[Oo]nly|[Jj]ust) \(?[A-H]\)?\.?$|^\(?[A-H]\)? only\.?$/;
+// "The first two", where no other option and not the question speak of first and last things.
+const RANKED = /^(?:(?:only|both|just) )?(?:the )?(?:first|last|other) (?:one|two|three|four)(?: (?:options|answers|choices))?(?: (?:is|are)(?: both| all)? (?:correct|right|true))?\.?$/i;
+function byPlace(q) {
+  const options = q.options.map(looks);
+  const ranked = options.filter((o) => RANKED.test(o));
+  const lettered = options.filter((o) => LETTERS.test(o));
+  const names = [q.q, ...options.filter((o) => !lettered.includes(o))].join(' \n ');
+  const isName = (letter) => new RegExp(`(?<!\\p{L})${letter}(?!\\p{L})`, 'u').test(names);
+  const placed = 2 * lettered.length > options.length ? [] : lettered.filter((o) => {
+    const named = o.match(/(?<!\p{L})[A-H](?!\p{L})/gu);
+    return named.every((l) => l.charCodeAt(0) - 65 < options.length) && !named.every(isName);
+  });
+  return options.find((o) => OF_ALL.test(o) || placed.includes(o) || (ranked.length === 1 && ranked[0] === o && !/\b(?:first|last)\b/i.test([q.q, ...options.filter((x) => x !== o)].join(' '))));
 }
 
 // What a lesson checkLesson passed could still do better, for teach's result, in a line for each: the choice and predict
@@ -155,9 +236,7 @@ export function lessonNotes(lesson) {
   if (numbered) notes.push(`The drawing beside ${numbered} numbers the steps to put in order. Next time put those labels in "hide", or show the drawing after the answer.`);
   const told = where((q) => q.image && says(q.image.alt, q));
   if (told) notes.push(`The photo's "alt" on ${told} says the right answer, and it is read out and stands in for a photo that does not load. Next time say what can be seen without naming it.`);
-  // How long an option is for the student: the page shows code without its backticks.
-  const seen = (o) => o.replace(/`([^`\n]+)`/g, '$1').length;
-  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seen(o) * 1.2 <= seen(q.options[q.answer]))).map(([name]) => name);
+  const longest = picks.filter(([, q]) => q.options.every((o, k) => k === q.answer || seenLength(o) * 1.2 <= seenLength(q.options[q.answer]))).map(([name]) => name);
   if (picks.length >= 3 && longest.length > picks.length / 2) notes.push(`The right option is the longest on ${longest.length} of ${picks.length} questions with options: ${longest.join(', ')}. Next time make the options of a question alike in length and form: the longest can be picked without knowing why.`);
   // Options are the same answer only when they read the same on the page, which runs spaces together: one question may
   // offer both '3' and 3, or 'A' and 'a'. Typed answers are the same when the page marks them alike.
@@ -344,22 +423,23 @@ export function cleanText(text) {
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
-// of a run with no line break in it.) lines holds the paths of the texts that keep their lines; skip, the names of fields
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of the questions that do,
+// without their empty ones; skip, the names of fields
 // left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
 // But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
 // (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
-function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
+function cleanAll(v, where, { lines = new Set(), inLines = new Set(), skip = [], found = [] }) {
   if (typeof v === 'string') {
     if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
     const kept = cleanText(v);
     if (kept !== v.replace(BREAKS, '\n')) found.push(where);
     if (lines.has(where)) return kept;
-    return MAY_HOLD_CODE.test(where) ? keepCode(kept) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    return MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
   }
   const at = (k) => (where ? `${where}.${k}` : k);
-  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, skip, found }));
-  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, skip, found })]));
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, inLines, skip, found }));
+  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, inLines, skip, found })]));
   return v;
 }
 
@@ -368,14 +448,16 @@ function cleanAll(v, where, { lines = new Set(), skip = [], found = [] }) {
 // where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
 export function cleanLesson(lesson, found = []) {
   if (!isTable(lesson)) return lesson;
-  const lines = new Set();
+  const [lines, inLines] = [new Set(), new Set()];
   (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
     if (b?.type === 'note') lines.add(`blocks[${i}].text`);
+    // A test's question may set out its facts line by line: the runs of an experiment, a small table.
+    if (b?.type === 'exam' && Array.isArray(b.questions)) b.questions.forEach((_, k) => inLines.add(`blocks[${i}].questions[${k}].q`));
     if (b?.type !== 'code') return;
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, found });
+  return cleanAll(lesson, '', { lines, inLines, found });
 }
 
 // The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
@@ -448,7 +530,7 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
     gap = [];
     const items = itemsOf(b);
     if (items?.some((_, k) => out.has(`${i}:${k}`))) {
-      const [key, part] = b.type === 'quiz' ? ['questions', 'question'] : ['problems', 'problem'];
+      const [key, part] = b.type === 'practice' ? ['problems', 'problem'] : ['questions', 'question'];
       items.forEach((_, k) => out.has(`${i}:${k}`) && leftOut.push({ where: `blocks[${i}].${key}[${k}]`, part, title: null, at }));
       b = { ...b, [key]: items.filter((_, k) => !out.has(`${i}:${k}`)) };
     }
@@ -460,9 +542,9 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
 
 const isDrawing = (b) => b?.type === 'diagram' && b.step === false;
 const DROPPABLE = ['goal', 'image', 'level', 'pace', 'keyPoints'];
-// A block's quiz questions or practice problems: what the page may leave out one at a time.
+// A block's questions, of a quiz or a test, or practice problems: what the page may leave out one at a time.
 function itemsOf(b) {
-  const items = b?.type === 'quiz' ? b.questions : b?.type === 'practice' ? b.problems : null;
+  const items = b?.type === 'quiz' || b?.type === 'exam' ? b.questions : b?.type === 'practice' ? b.problems : null;
   return Array.isArray(items) ? items : null;
 }
 // Drops a field from block i, or from its quiz question or practice problem k. The lesson is readLesson's own copy; the
@@ -473,7 +555,7 @@ function dropFrom(lesson, i, k, field) {
     const { [field]: _dropped, ...kept } = x;
     return kept;
   };
-  const key = b.type === 'quiz' ? 'questions' : 'problems';
+  const key = b.type === 'practice' ? 'problems' : 'questions';
   const next = k === undefined ? without(b) : { ...b, [key]: b[key].map((y, n) => (n === k ? without(y) : y)) };
   lesson.blocks = lesson.blocks.map((x, j) => (j === i ? next : x));
 }
@@ -728,6 +810,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     footage: ['title', 'track', 'references', 'checkpoints'],
     code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'because', 'notes', 'also'],
     scene: ['title', 'picture'],
+    exam: ['level', 'topics', 'questions'],
   };
   const sourceIds = new Set((brief?.sources ?? []).map((s) => s.id));
   const refIds = new Set((brief?.references ?? []).map((r) => r.id));
@@ -782,8 +865,10 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       const right = answer(`${where}.answer`, q.answer) ? [q.answer] : [];
       if (q.tolerance !== undefined && !(isNum(q.tolerance) && q.tolerance >= 0)) bad(`${where}.tolerance`, 'must be a number, 0 or more: how far off an answer may be');
       text(`${where}.unit`, q.unit, LIMITS.short, { optional: true });
-      // As the page marks a number (typedView, in page/lesson.js).
-      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) }));
+      // As the page marks a number (typedView, in page/lesson.js). In a test a loss with a minus is right (answers.js), so there it
+      // is no wrong answer either; a lesson that names it as one keeps its word.
+      const lost = (a, b) => lesson.blocks[unit.block]?.type === 'exam' && typeof q.q === 'string' && right.includes(b) && isRightNumber(String(a), a, { answer: b, tolerance: q.tolerance, q: q.q });
+      if (q.wrong !== undefined) droppable('wrong', () => wrongs(`${where}.wrong`, q.wrong, { answer, right, same: (a, b) => isNear(a, b, q.tolerance) || lost(a, b) }));
     }
     if (kind === 'text') {
       const answer = (at, v) => text(at, v, LIMITS.short);
@@ -799,7 +884,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     unit = { block: i };
     const at = `blocks[${i}]`;
     if (!isTable(b)) return bad(at, 'must be an object');
-    if (!oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
+    // A test (exam) is a tool of its own: BLOCK_TYPES, which the model reads, does not name it.
+    if (b.type !== 'exam' && !oneOf(`${at}.type`, b.type, BLOCK_TYPES)) return;
     table(at, b, ['type', 'id', 'ask', ...FIELDS[b.type], 'summary', ...([...CITED, ...MAY_CITE].includes(b.type) ? ['sources'] : [])]);
     if (CITED.includes(b.type) || (MAY_CITE.includes(b.type) && b.sources !== undefined)) {
       if (!Array.isArray(b.sources) || b.sources.length === 0) bad(`${at}.sources`, 'must list the ids of the research sources this block comes from');
@@ -938,6 +1024,116 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
         problem(where, q, q.kind);
         again(`${where}.again`, q.again, PROBLEM_FIELDS[q.kind], (w, v) => problem(w, v, q.kind));
       }));
+    }
+
+    // A test: what it is on, by topic, and its questions, each on one of the topics. No hint and no second try, so what is
+    // read of an answer once it is handed in (why, because, solution) has to be there.
+    if (b.type === 'exam') {
+      if (blocks.length > 1) bad(at, 'is a test, which stands by itself');
+      text(`${at}.level`, b.level, LIMITS.short);
+      const names = [];
+      // One topic is left where the questions on the others were.
+      list(`${at}.topics`, b.topics, lenient ? 1 : LIMITS.examTopics[0], LIMITS.examTopics[1]).forEach((t, k) => {
+        const where = `${at}.topics[${k}]`;
+        if (!table(where, t, ['name', 'sources'])) return;
+        if (text(`${where}.name`, t.name, LIMITS.short)) {
+          if (names.includes(t.name)) bad(`${where}.name`, 'is there twice');
+          names.push(t.name);
+        }
+        if (!Array.isArray(t.sources) || !t.sources.length) bad(`${where}.sources`, 'must list the ids of the research sources it comes from');
+        else list(`${where}.sources`, t.sources, 1, 40).forEach((id, n) => {
+          if (brief && !sourceIds.has(id)) mismatch(`${where}.sources[${n}]`, `${JSON.stringify(id)} is not a source in the research brief`);
+        });
+      });
+      const asked = list(`${at}.questions`, b.questions, ...LIMITS.exam);
+      asked.forEach((given, k) => item(i, k, () => {
+        const where = `${at}.questions[${k}]`;
+        if (!isTable(given)) return bad(where, 'must be an object');
+        const { topic, kind, ...q } = given;
+        if (!names.includes(topic)) bad(`${where}.topic`, `must be one of the test's topics, word for word: ${names.join('; ')}`);
+        if (!oneOf(`${where}.kind`, kind, EXAM_KINDS)) return;
+        table(where, q, EXAM_FIELDS[kind]);
+        if (kind === 'choice' || kind === 'order') {
+          question(where, q, kind);
+          if (q.because === undefined) bad(`${where}.because`, 'must say why the right answer is right: it is read after the test');
+          const [field, all] = kind === 'choice' ? ['options', q.options] : ['items', q.items];
+          if (lenient || !Array.isArray(all) || !all.every((o) => typeof o === 'string')) return;
+          if (new Set(all).size === all.length && new Set(all.map(looks)).size < all.length) bad(`${where}.${field}`, 'must all look different on the page');
+          const placed = kind === 'choice' && all.length <= LIMITS.options && typeof q.q === 'string' && byPlace(q);
+          if (placed) bad(`${where}.options`, `"${placed}" goes by the place of the others, and the page mixes them: say what it stands for`);
+        } else problem(where, q, kind);
+        if (!lenient && kind === 'number') sureNumber(where, q);
+      }));
+      // What is checked across questions leaves out those that go already.
+      const goes = (k) => problems.some((p) => p.block === i && p.item === k && p.drop !== 'wrong');
+      // Right options that stand out by their length, by more than a tenth and ten letters: whoever picks the longest passes
+      // without knowing. At most half of the questions with options may be so, and the plainest of the others go.
+      const picks = lenient ? [] : asked.flatMap((q, k) => {
+        if (goes(k) || q?.kind !== 'choice' || !Array.isArray(q.options) || q.options.length < 2 || !q.options.every((o) => typeof o === 'string') || !q.options[q.answer]) return [];
+        const [right, next] = [looks(q.options[q.answer]).length, Math.max(1, ...q.options.filter((_, n) => n !== q.answer).map((o) => looks(o).length))];
+        return [{ k, lead: right / next, more: right - next }];
+      });
+      const long = picks.filter((p) => p.lead > 1.1 && p.more >= 10).sort((x, y) => y.lead - x.lead);
+      if (picks.length > 2) {
+        for (const { k } of long.slice(0, Math.max(0, 2 * long.length - picks.length))) {
+          item(i, k, () => bad(`${at}.questions[${k}].options`, `the right one is by far the longest, as on ${long.length} of ${picks.length} questions with options: make them alike in length and form`));
+        }
+      }
+      // A number the page can mark: how far off it may be, where it is not a whole one; the same number somewhere in its own
+      // solution, or one of the two is wrong; and no part of it in the unit, which stands beside the box ("× 10⁻⁵ M/s").
+      function sureNumber(where, q) {
+        if (!isNum(q.answer)) return;
+        if (!Number.isInteger(q.answer) && q.tolerance === undefined) bad(`${where}.tolerance`, 'must say how far off an answer may be: this one is not a whole number');
+        const from = roundedFrom(q);
+        if (from?.sure) bad(`${where}.tolerance`, `must say how far off an answer may be: ${q.answer} is rounded from ${from.n}, and who types that is right`);
+        const worked = (Array.isArray(q.solution) ? q.solution : []).flatMap((line) => (typeof line === 'string' && line.length <= LIMITS.line ? numbersIn(line) : []));
+        const off = isNum(q.tolerance) ? q.tolerance : 0;
+        // A percentage may stand there as the part it is: 3/8 = 0.375 for 37.5 %.
+        const percent = /[%％]|\bper ?cent/i.test(`${q.unit ?? ''} ${q.q ?? ''}`);
+        if (!worked.some((n) => isNear(n, Math.abs(q.answer), off) || (percent && isNear(100 * n, Math.abs(q.answer), off)))) bad(`${where}.solution`, `never comes to the answer, ${q.answer}: work it out again, and write it there in digits`);
+        // What a tolerance takes must be right: none of the wrong answers it lists, and nothing more than a tenth off, or half a
+        // step of the answer's last digit, which rounding takes ("0.4" is 0.35 to 0.45). Of 0 a tenth says nothing: there it is a
+        // tenth of the largest number in the working, or 0.1. And of a year it is centuries: there it is 10.
+        const within = Math.abs(q.answer) || Math.max(0, ...worked.map(Math.abs)) || 1;
+        const isYear = Number.isInteger(q.answer) && q.answer >= 1000 && q.answer <= 2100 && !q.unit && /\b(?:what|which) year\b|\bwhen\b|\byear (?:did|was|is|does|do|were)\b/i.test(q.q);
+        const most = isYear ? 10 : Math.max(within / 10, Number.isInteger(q.answer) ? 0.5 : 10 ** -(String(q.answer).match(/\.(\d+)$/)?.[1].length ?? 0) / 2);
+        const taken = (Array.isArray(q.wrong) ? q.wrong : []).find((w) => isNum(w?.answer) && isNear(w.answer, q.answer, off) && !isNear(w.answer, q.answer));
+        if (taken) bad(`${where}.tolerance`, `takes ${taken.answer} for right, which is given as a wrong answer`);
+        else if (off > most + 1e-9 * within) bad(`${where}.tolerance`, `is more than ${isYear ? '10 years' : `a tenth of ${q.answer ? 'the answer' : 'the numbers it is worked out from'}`}: it takes wrong answers for right`);
+        if (typeof q.unit === 'string' && /^[\s×x*·]*\d/.test(q.unit)) bad(`${where}.unit`, 'must be the unit alone: a number or a power of ten in it is part of the answer');
+      }
+      // A word to type that can be read in the test. Where the title or the question itself has it, that question goes. Where
+      // another question has it, one of the two goes: not the last one on its topic, then the one that is in more such pairs,
+      // then the one that asks for the word.
+      if (!lenient) unseen();
+      function unseen() {
+        const pairs = []; // { k, n, a }: the answer a to question k can be read in question n
+        asked.forEach((q, k) => {
+          if (q?.kind !== 'text' || goes(k)) return;
+          const answers = (Array.isArray(q.accept) ? q.accept : []).filter((a) => typeof a === 'string' && a.length <= LIMITS.short && letters(a).length >= 4);
+          const readIn = (texts) => answers.find((a) => texts.flat().some((t) => typeof t === 'string' && t.length <= LIMITS.line && holds(t, a)));
+          for (const [text, name] of [[lesson.topic, 'the title'], [q.q, 'the question itself']]) {
+            const a = readIn([text]);
+            // "Oxidation or reduction?" offers both, and tells nothing.
+            if (a && text === q.q && offers(text, a)) continue;
+            if (a) return item(i, k, () => bad(`${at}.questions[${k}].accept`, `"${a}" can be read in ${name}: ask for something the test does not give away`));
+          }
+          asked.forEach((o, n) => {
+            const a = n !== k && !goes(n) && isTable(o) && readIn([o.q, o.options, o.items]);
+            if (a) pairs.push({ k, n, a });
+          });
+        });
+        for (let left; (left = pairs.filter(({ k, n }) => !goes(k) && !goes(n))).length; ) {
+          const last = (x) => !asked.some((o, n) => n !== x && !goes(n) && o?.topic === asked[x].topic);
+          const cost = (x) => [Number(last(x)), -left.filter(({ k, n }) => k === x || n === x).length, Number(!left.some(({ k }) => k === x))];
+          const [x] = [...new Set(left.flatMap(({ k, n }) => [k, n]))].sort((x, y) => cost(x).map((c, j) => c - cost(y)[j]).find(Boolean) ?? x - y);
+          const asks = left.find(({ k }) => k === x);
+          const gives = left.find(({ n }) => n === x);
+          item(i, x, () => (asks
+            ? bad(`${at}.questions[${x}].accept`, `"${asks.a}" can be read in questions[${asks.n}]: ask for something the test does not give away`)
+            : bad(`${at}.questions[${x}]`, `gives away "${gives.a}", the answer to questions[${gives.k}]`)));
+        }
+      }
     }
 
     if (b.type === 'algorithm') {

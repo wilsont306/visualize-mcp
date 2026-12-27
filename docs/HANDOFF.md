@@ -10,10 +10,10 @@ For whoever takes this work over. As of 27 December 2026.
 |---|---|---|
 | npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
-| Hosted server | 0.6.0, since 27 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
-| Website | the home page with five subjects, as it is since 26 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
+| Hosted server | 0.7.0, since 27 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Website | the home page with five subjects and their five example lessons, as it is since 27 December 2026: commit `2da04ad9`, whose files are in `main` too | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-`main` holds 0.6.0 and the website as it is live. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md). The npm package and the bundle are still to come: steps 2 and 3 under Release.
+`main` holds 0.7.0, and the website as it is live. What is new for a student is in [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). The npm package and the bundle are still to come, straight from 0.5.0 to 0.7.0. They are steps 2 and 3 under Release.
 
 ## How the parts hang together
 
@@ -25,7 +25,11 @@ A lesson comes about like this:
 4. `find_photos` shows the model photos from Wikimedia Commons (`src/media/commons.js`).
 5. `teach` checks the lesson against the brief (`src/lesson/check.js`) and looks up its photos. It refuses a lesson that breaks a rule and lists every problem. Otherwise it answers with the lesson as data, and tells the model what to write better: hard sentences (`plain.js`), a lesson that takes too long (`time.js`), questions with no reason (`lessonNotes`), a second case that lets the old mistake pass (`again.js`).
 6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/lesson.html`, `src/page/lesson.js` with every module it imports, three.js and the MCP Apps bundle. Those modules are in `src/page/`, `src/engines/`, `src/lesson/` and `src/scene/`, and one is `src/research/brief.js`: a change to the code of any of them changes the page and its address. The page runs the sorting, the 3D, the Python and the comparison of two clips by itself.
-7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own.
+7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own. `exam` sets a short mock exam from it: no help until it is handed in, then topic by topic what to go over.
+
+A test's cards and results are in `src/page/examview.js`, for one from Claude and for the short one at a lesson's end. `kept.js` is what the browser keeps of a test, in `localStorage` under `learn-tests`: raise its `FORM` when an entry's shape changes. `foot.js` says which buttons the last card has.
+
+**Come back tomorrow**, on that card, is in `comeback.js` (the hour, the words, the link and the file) and `backview.js` (the list, and what became of each way). The words name the research by its id. In a new chat `research_plan` takes it as `research` and gives back what was found, for `practice`.
 
 The same tools run in three places:
 
@@ -72,7 +76,7 @@ node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 37 files and takes three quarters of an hour, two at a time. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took two minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 39 files and took an hour and a half, two at a time; the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -88,7 +92,7 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
 
    ```bash
    npm run bundle
-   gh release create v0.6.0 visualize-mcp.mcpb --target main --title "0.6.0" --notes-file docs/releases/0.6.0.md
+   gh release create v0.7.0 visualize-mcp.mcpb --target main --title "0.7.0" --notes-file docs/releases/0.7.0.md
    ```
 
 4. **The hosted server.** `npx wrangler login` once, then `npm run deploy:worker`. `/health` answers `ok`. Ask for a lesson in Claude, and look at the processor time with `npx wrangler tail --format json` (`cpuTime`): the free plan gives a request 10 ms, and a lesson can take more.
@@ -96,21 +100,30 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
 
 Then change the table at the top of this file.
 
-If 0.6.0 goes wrong on the hosted server, mend it rather than go back. 0.5.0 takes the research 0.6.0 kept, but its page fails at the recap of a lesson on somebody's own notes, and it doesn't know the address of a practice page.
+If 0.7.0 goes wrong on the hosted server, mend it rather than go back. 0.6.0 cannot show the tests that are in chats by then, and it refuses the words of a reminder, which give `research_plan` the id of a research. Lessons and practice would still work.
 
 ### The website's files
 
 `site/` has no build step, but some of its files are made from others. After a change to a picture (`site/hero/scenes/`, `site/hero/plans/`) or its textbook page (`site/hero/book/<name>.js`), run `node site/tools/book.mjs <name>`: it prints that page again, as two drawings and the letters in `index.html`. Then `share.mjs` if it was the cell (the picture that goes with a shared link), and `vendor.mjs` (three.js with only the names in use). `margins.mjs` draws what stands at the sides of the first screen (`site/hero/margins/`), three files for each subject; run it after a change to it, or to `hero/letters.js`. Run again without a change, they change nothing.
 
-Under the first screen, `site/sides/` holds three bands: a page of a book or a test, and beside it the same thing to move. `sides.js` starts the others: `way.js` (the protein one pulls out of a cell), `wire.js` (the test about a wire between two poles, and the wire that comes back further down with the answer one gave) and `slices.js` (the area under a curve, and the pieces of its formula). After a change to what one of them draws, run `node site/tools/sides.mjs`: it puts each drawing into `index.html` as it stands before anyone touches it, so that it is there at once and without scripts. The words come from the lessons (`site/lessons/*-words.js`), but for two passages quoted letter by letter from OpenStax, Biology 2e (4.4) and Calculus Volume 1 (5.2). These stay under CC BY-NC-SA 4.0, not the MIT licence of the rest: no commercial use, so they have to go if learn is ever sold.
+Under the first screen, `site/sides/` holds three bands: a page of a book or a test, and beside it the same thing to move. `sides.js` starts the others: `way.js` (the protein one pulls out of a cell), `wire.js` (the test about a wire between two poles, and the wire that comes back further down with the answer one gave) and `slices.js` (the area under a curve, and the pieces of its formula). After a change to what one of them draws, run `node site/tools/sides.mjs`: it puts each drawing into `index.html` as it stands before anyone touches it, so that it is there at once and without scripts. The words came from the lessons of 0.5.0 and stay as they are when a lesson is written anew, but for two passages quoted letter by letter from OpenStax, Biology 2e (4.4) and Calculus Volume 1 (5.2). These stay under CC BY-NC-SA 4.0, not the MIT licence of the rest: no commercial use, so they have to go if learn is ever sold.
 
-`node site/tools/lessons.mjs <folder>` takes in new lessons and runs `vendor.mjs` itself. The folder holds `cell/lesson.html`, `sort/lesson.html`, `sn2/lesson.html`, `area/lesson.html` and `motor/lesson.html`: the files that `teach` writes on one's own computer, all five made with one version. The tool looks for words and parts of the lesson page, so a change to the page can stop it; it then says what it did not find. The five on the website are from an older page. Made again with this one, each says about 20 minutes where it says 6 to 8 now, because the page counts more; the headline there says "in a few minutes".
+`node site/tools/lessons.mjs <folder>` takes in new lessons and runs `vendor.mjs` itself. The folder holds `cell/lesson.html`, `sort/lesson.html`, `sn2/lesson.html`, `area/lesson.html` and `motor/lesson.html`: the files that `teach` writes on one's own computer, all five made with one version. It writes `site/lessons/`: what the lessons share once, the words of each beside it, their photos with `photos.txt`, a picture of each opening, and the facts the home page says about them. It counts the sources of each lesson from 1, since the ones a lesson does not use leave gaps. A second folder can hold photos from Wikimedia Commons that are here already, by their names there; one that is on the site is not fetched again. A lesson made while Commons did not answer comes without a photo's author, licence and size: for a photo the site has already they stay as they were, for another the tool stops and names the page to read them on. A photo that no lesson uses any more is removed, but for Newton's, which the home page shows too. The tool looks for a few words and parts of the lesson page, so a change to the page can stop it; it then says what it did not find.
 
-The website isn't ready for lessons with this page. With all five made again, 11 of the 76 checks that `check.mjs` had then failed. Some look for parts the page no longer has, such as Ask on the step or "The whole lesson" in sight. Others may be real faults: in a low window **How sure?** stays below the edge. So first bring `site/lessons/show.js` and `check.mjs` to this page. Until then leave the lessons there as they are. `lessons.mjs` also takes out what only a chat can answer, such as Ask (`FOR_CHAT`): the list fits the older page, so go through it again with this one.
+There is nobody to ask on the website, so its lessons are "on show": `lessons.mjs` sets `data-ask="off"` on their `<html>`, and the page leaves out Ask, every button that opens Claude and every word of it (`MAY_ASK` in `src/page/lesson.js`; the code, 3D and clip steps get it as `mayAsk`). A new part of the page that needs a chat has to go by it too. `page-tests/host-small.js` walks three lessons on show and reads every card, and `check.mjs` reads the five on the site.
+
+On the home page a lesson runs in a frame that is always as tall as the lesson, so there is one scroll bar. `around.js` tells the page so (`data-frame="tall"`), and it is laid out as inline in a chat: nothing sticks by itself, nothing goes by the frame's height. `show.js` gives the frame its height and brings what comes up clear of the site's bar: a step down to its button, a question, what is said to an answer, "How sure?", the next part of a picture. A card that ends below the window has its foot moved up to the window's end (`holdFoot` in `src/page/lesson.js`), so the button is always there; `show.js` passes each scroll of the page on to the lesson for that. As a run starts to play its bars go to the top of the window, so that the question that opens under it has room. What a lesson does by itself (a run that ends, Python that comes or does not) moves nothing, and nothing at all does once the reader has gone on down the page.
+
+The box is as high as a lesson's opening, 673 px, and never lower; `around.css` stretches a shorter card to fill it. That height stands in `style.css` (`.lesson`), `show.js` (`TALL`), `around.css` (`min-height`) and `lessons.mjs` (`STILLS`), so change them together and take the pictures again. On the picture, "Test me first" is a link of its own, `.tests` in `style.css`: `lessons.mjs` stops if the button in the picture is not where the link lies. The addresses of a lesson's page end in `#go` for its first step and `#test` for its first question (`around.js`). On a phone, and on a page of its own, the lesson has the whole window and its foot sticks; `around.css` puts the site's bar over it, dark over a dark lesson, and in a window under 700 px high the steps after the first open with that bar scrolled away. The lessons start light, in Claude's look: it is a plain white sheet, where Paper would lay a second squared ground of another width and colour on the squares of the home page. Settings has the others.
+
+The five on the website were written anew for 0.6.0: four or five steps each, and by the page's own count about 8 minutes for the cell and the area, about 10 for the others. On show the recap does not ask for an explanation, so that time is not counted (`explained` in `src/lesson/time.js`); in a chat all five say 10, and there the motor and the sorting lesson are a few seconds short of 12. The cell and the area are 10 to 16 seconds short of 10 on the site.
+
+`check.mjs` holds no words of a certain lesson: it reads from the lesson which step asks, runs a program or tells a picture part by part. What the home page itself says of the wire stands in the check (`WIRE`). It was taken from the motor lesson of 0.5.0. The motor lesson asks the second of its two questions too, with one option more, and the check compares the answers wherever a lesson offers all the options of the home page; where it asks neither, the check says that nothing was compared.
 
 ## Never tried
 
 - **Claude itself, with this version**: on the web, in Claude Desktop, on a phone. So nobody has seen yet whether a lesson opens beside the chat, whether Claude sees the photos that `find_photos` hands it, how Python and the camera do there, or how long Claude keeps an older list of tools or an older page.
+- **Come back tomorrow in the real apps**: that Google Calendar opens filled in, that Claude hands over the calendar file, and what Claude makes of the message that asks for a reminder.
 - **Safari and Firefox.** Every test runs in Chromium.
 - **A real phone.** Phones were a narrow window with touch.
 - **A real graphics card.** The 3D was drawn by software.
@@ -123,7 +136,7 @@ The website isn't ready for lessons with this page. With all five made again, 11
 
 **The branches**
 
-- 0.6.0 came into `main` as one commit, because the history of `claude/release-next` holds about 170 MB of test pictures. The branches that hold them can be deleted once nothing on them is needed.
+- 0.6.0 and 0.7.0 each came into `main` as one commit, because the history of the branches they were built on holds about 170 MB of test pictures. The branches that hold them can be deleted once nothing on them is needed.
 
 **The page**
 
@@ -131,12 +144,12 @@ The website isn't ready for lessons with this page. With all five made again, 11
 - The heart and the lungs take long to draw, so on a slow device their steps can jump. On a phone 320 to 353px wide a line in the lungs touches another part's dot.
 - In a chat that caps the lesson at 600px, a run's **Next move** is below the edge when the step opens. **Expand** stands at the top.
 - In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
-- Nothing about a student's progress is kept from one lesson to the next.
+- Nothing about a student's progress is kept from one lesson to the next. Only a test keeps its answers when the page loads again. What a student missed goes along only in the words of a reminder they set themselves.
 
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
-- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. They hold working notes, unfinished tries and what comes after 0.6.0. The merged ones can be deleted once 0.6.0 is out.
+- GitHub holds about a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. They hold working notes, unfinished tries and what comes after 0.7.0. The merged ones can be deleted once 0.7.0 is out.
 - The icon in `assets/`, which the desktop bundle and the README show, is still the E of the first version. The website's is an open book.
 - For the owner to decide: a name that can be found ("learn" can't), and how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 

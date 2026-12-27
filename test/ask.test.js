@@ -267,6 +267,9 @@ test('a message’s parts: cut to length, code as a block of its own, sentences 
   assert.equal(clip('  short  ', 10), 'short');
   assert.equal(clip('x'.repeat(50), 10), `${'x'.repeat(9)}…`);
   assert.equal(clip('word '.repeat(10), 11), 'word word…', 'no space before the mark');
+  assert.equal(clip('It blocks one step so that the molecules pile up', 30), 'It blocks one step so that…', 'no half of a word');
+  assert.equal(clip('It blocks one step so that the molecules pile up', 27), 'It blocks one step so that…', 'a word that just fits stays');
+  assert.equal(clip(`a ${'x'.repeat(50)}`, 20), `a ${'x'.repeat(17)}…`, 'but of a name as long as that, what fits');
   assert.equal(clip(`${'x'.repeat(8)}😀tail`, 10), `${'x'.repeat(8)}…`, 'not half a character');
   assert.equal(fenced('print(1)\n', 100, 'python'), '\n```python\nprint(1)\n```\n');
   assert.equal(fenced('', 100), '\n```\n(nothing)\n```\n');

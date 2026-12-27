@@ -3,7 +3,7 @@
 // words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readNumber, hasOtherUnit, isRightNumber, holdsOne, countOnly, isAccepted, isOnWords, reasonFor, sameText, straighten, samePrediction, otherForm, countsFrom, saysAnswer } from '../src/page/answers.js';
+import { readNumber, hasOtherUnit, isRightNumber, holdsOne, countOnly, isAccepted, isOnWords, reasonFor, holdsRight, readsAnother, isNear, shownNumber, sameText, straighten, samePrediction, otherForm, countsFrom, saysAnswer } from '../src/page/answers.js';
 import { plainError } from '../src/page/codeview.js';
 
 test('a number reads a comma as the decimal point only where it cannot group thousands', () => {
@@ -214,6 +214,12 @@ test('minus and negative before a number are its sign, with a unit or none', () 
   assert.ok(Number.isNaN(readNumber('minus 5 kg', { unit: 'kJ' })));
 });
 
+test('minus and negative go before a number in words, too', () => {
+  for (const [typed, n] of [['minus two', -2], ['Negative forty-two.', -42], ['minus a hundred', -100]]) assert.equal(readNumber(typed), n, typed);
+  assert.equal(readNumber('minus five degrees', { unit: '°C' }), -5);
+  for (const typed of ['five minus two', 'two minus', 'minus two or three', 'two below zero', 'minus five dogs']) assert.ok(Number.isNaN(readNumber(typed)), typed);
+});
+
 test('small digits and signs of a name are its plain ones, but a power is none', () => {
   for (const [typed, a] of [['NADPH₂', 'NADPH2'], ['NADPH + H⁺', 'NADPH + H+'], ['Ca²⁺', 'Ca2+'], ['SO₄²⁻', 'SO42-'], ['NH₄⁺', 'NH4+'], ['Ca₃(PO₄)₂', 'Ca3(PO4)2'], ['x₁', 'x1'], ['5 cm²', '5 cm2'], ['x²', 'x^2']]) assert.ok(isAccepted(typed, { accept: [a] }), typed);
   for (const [typed, a] of [['x²', 'x2'], ['x²', '2'], ['x²', 'x'], ['10²', '102'], ['10₂', '102'], ['x⁻¹', 'x-1'], ['NADPH₂', 'NADPH'], ['NADP⁺', 'NADP'], ['H⁻', 'H+'], ['log₂8', 'log28'], ['O²', 'O2']]) assert.ok(!isAccepted(typed, { accept: [a] }), `${typed} ${a}`);
@@ -229,6 +235,65 @@ test('a number that goes on in words is asked again, and zero is 0 only by itsel
   for (const typed of ['3 comparisons in one pass', '3 eggs', '3 under the lamp', '3 total']) assert.equal(readNumber(typed, eggs), 3, typed);
 });
 
+test('a number in words is read where that is all there is, or with what is asked for', () => {
+  const q = { question: 'How many comparisons does it take?' };
+  const reads = { four: 4, 'Forty-two.': 42, 'forty two': 42, nineteen: 19, 'a hundred': 100, 'two hundred and ten': 210, 'one hundred twenty': 120, 'five comparisons': 5, 'ten kg': 10, 'two million': 2e6, 'four and a half': 4.5 };
+  for (const [typed, n] of Object.entries(reads)) assert.equal(readNumber(typed, q), n, typed);
+  for (const typed of ['four or five', 'one half', 'two thirds', 'one in four', 'one out of three', 'four point five', 'five dogs', 'two less than four', 'two thousand five hundred', 'forty-', 'two hundred and', 'someone', 'one two', 'hundred'])
+    assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+});
+
+test('what the question itself has beside a number changes nothing: units², a name with a number in it, f(3) =', () => {
+  const leaf = { question: 'How many G3P leave for 3 CO₂? And f(3)?' };
+  for (const [typed, n] of [['4 G3P', 4], ['4 CO2', 4], ['8 units²', 8], ['f(3) = 9', 9]]) assert.equal(readNumber(typed, leaf), n, typed);
+  for (const typed of ['4 G4P', '4 x2', 'f(2) = 9']) assert.ok(Number.isNaN(readNumber(typed, leaf)), typed);
+});
+
+test('a formula after a number is the name of what is counted, and no second number', () => {
+  const q = { question: 'How many leave?' };
+  for (const [typed, n] of [['18 O2', 18], ['18 molecules of O2', 18], ['15 molecules of CO₂', 15], ['4 C6H12O6', 4], ['6 Ca2+', 6]]) assert.equal(readNumber(typed, q), n, typed);
+  for (const typed of ['2 or 3', '2^3', '3 x 6', '5 x2', '2 E5', '18 O2 3', '5 H2 or O2', '3 of 4']) assert.ok(Number.isNaN(readNumber(typed, q)), typed);
+  assert.ok(Number.isNaN(readNumber('18 kg of O2', { unit: 'g' })), 'another unit is still another unit');
+});
+
+test('words after a number never hold the page up, however many there are', () => {
+  const q = { q: 'How many molecules are made?' };
+  for (const typed of ['12 molecules of glyceraldehyde phosphate', '12 moleculesofglyceraldehydephosphatepercycle!', `3 ${'a'.repeat(200)}`, `3 ${'ab '.repeat(80)}`, `5 ${'of the '.repeat(40)}O2 x`]) {
+    const from = performance.now();
+    readNumber(typed, q);
+    const took = performance.now() - from;
+    assert.ok(took < 50, `${typed.slice(0, 60)} took ${took.toFixed(0)} ms`);
+  }
+  assert.equal(readNumber('12 molecules of glyceraldehyde phosphate', q), 12);
+});
+
+test('where the question asks how much is lost, a minus says no more; elsewhere the sign counts', () => {
+  const right = (q, given, answer, more = {}) => isRightNumber(String(given), given, { answer, q, ...more });
+  for (const q of ['How many kJ does the water lose?', 'How much heat is given off?', 'By how many degrees does it fall?', 'How many kJ are released?', 'The water falls by how much?']) {
+    assert.ok(right(q, -5, 5) && right(q, 5, -5) && !right(q, -4, 5), q);
+    assert.ok(!right(q, -5, 5, { wrong: [{ answer: -5 }] }), 'but not where the lesson names it as wrong');
+  }
+  for (const q of ['To what temperature does it fall?', 'To how many degrees does it fall?', 'How much is left after it loses 5?', 'What is the change in heat?', 'How many electrons does it lose, and what is its charge?', 'How warm is it?', 'How much heat is given off, as ΔH?', 'How much does it gain?']) assert.ok(!right(q, -5, 5), q);
+});
+
+test('in a name of some words a hyphen, a slash and a space are one; in a path or after non they are not', () => {
+  const name = { accept: ['ribulose bisphosphate carboxylase/oxygenase'], wrong: [{ answer: 'ribulose bisphosphate kinase/oxygenase' }] };
+  for (const t of ['ribulose bisphosphate carboxylase-oxygenase', 'Ribulose bisphosphate carboxylase oxygenase', 'ribulose bisphosphate carboxylase / oxygenase']) assert.ok(isAccepted(t, name), t);
+  for (const [t, accept] of [['ribulose bisphosphate kinase-oxygenase', name.accept], ['docs-plan', ['docs/plan']], ['pages lesson', ['pages/lesson']], ['cd docs-plan', ['cd docs/plan']], ['weak non-ionic bond', ['weak nonionic bond']], ['carbon 14-15 dating', ['carbon 14/15 dating']]]) assert.ok(!isAccepted(t, { accept }), t);
+});
+
+test('a typed answer that holds a right one: maybe the same, unless it turns it down or has another beside it', () => {
+  const stroma = { accept: ['stroma', 'the stroma'], wrong: [{ answer: 'thylakoid' }] };
+  for (const [t, says] of [['stroma fluid', 'maybe'], ['it’s called stroma', 'maybe'], ['the fluid round the grana (stroma)', 'maybe'], ['chlorophyll', ''], ['stromal', ''], ...['not the stroma', 'isn’t it the stroma', 'non-stroma', 'stroma and grana', 'stroma or grana', 'the stroma, no, the grana', 'stroma thylakoid', 'thylakoid (stroma)'].map((x) => [x, 'denied'])]) assert.equal(holdsRight(t, stroma), says, t);
+  assert.equal(holdsRight('the fluid around the thylakoid (stroma)', stroma), 'maybe', 'the words before speak of the wrong one, and are not it');
+  assert.equal(holdsRight('l + t = lt', { accept: ['lt'], wrong: [{ answer: 'l t' }] }), 'maybe', 'a sum is no second answer');
+  assert.equal(holdsRight('thylakoid = stroma', stroma), 'denied');
+  assert.equal(holdsRight('that one (S)', { accept: ['S'] }), 'maybe');
+  assert.equal(holdsRight('that S one', { accept: ['S'] }), '', 'a letter alone may be of another word');
+  assert.equal(holdsRight('the big rough ER', { accept: ['rough ER'], wrong: [{ answer: 'ER' }] }), 'maybe', 'the wrong one is only a part of the right one');
+  assert.equal(holdsRight('plain salt and water mix', { accept: ['salt and water'] }), 'maybe');
+});
+
 test('K is kelvin where a temperature is asked for, and B a byte where bytes are', () => {
   for (const q of [{ unit: 'K' }, { unit: 'kelvin' }, { question: 'How warm is it, in kelvin?' }, { question: 'What is the temperature of the gas?' }, { question: 'How hot is it?' }]) assert.equal(readNumber('300 K', q), 300, JSON.stringify(q));
   for (const q of [{ unit: 'bytes' }, { question: 'How many bytes is it?' }]) assert.equal(readNumber('16 B', q), 16, JSON.stringify(q));
@@ -242,6 +307,10 @@ test('where the answer is a number of millions, one in thousands or billions is 
     assert.deepEqual(['3', '3 million', '1,200', '1 and a half', '2 hundred million'].map((t) => readNumber(t, q)), [3, 3, 1200, 1.5, 200], JSON.stringify(q));
   }
   for (const unit of ['$M', 'M$', '€ bn', '€k']) assert.ok(Number.isNaN(readNumber('3 million', { unit })), unit);
+});
+
+test('a number is asked for without its unit only where the unit is all that is wrong with it', () => {
+  assert.deepEqual(['20 metres', '20 m²', '-3 km/h', '20k', '20 halves', '3 or 4 m', 'twenty', '20'].map((t) => hasOtherUnit(t, { unit: 'cubic metres' })), [true, true, true, false, false, false, false, false]);
 });
 
 test('a number in brackets, zero in letters, and a power of ten in brackets', () => {
@@ -287,7 +356,42 @@ test('a share typed in its other form counts, and the page says how it read it; 
 });
 
 test('what still counts as a rounded answer is said from the least to the most, in as many decimals as the lesson has', () => {
-  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4']]) assert.equal(countsFrom(answer, tolerance), says);
+  for (const [answer, tolerance, says] of [[44.2, 0.7, '43.5 to 44.9'], [5400, 50, '5350 to 5450'], [0.33, 0.005, '0.325 to 0.335'], [0.3, 0.1, '0.2 to 0.4'], [0.047, 0.0006, '0.0464 to 0.0476'], [4.5e-7, 1e-8, '4.4 × 10⁻⁷ to 4.6 × 10⁻⁷'], [6.02e23, 1e21, '6.01 × 10²³ to 6.03 × 10²³']]) assert.equal(countsFrom(answer, tolerance), says);
+});
+
+test('a number too long to write out is shown with its power of ten, and can be typed so', () => {
+  for (const [n, says] of [[6.02e23, '6.02 × 10²³'], [-4.5e-10, '-4.5 × 10⁻¹⁰'], [1e21, '1 × 10²¹'], [1250000, '1250000'], [0.047, '0.047'], [-5, '-5']]) {
+    assert.equal(shownNumber(n), says);
+    assert.equal(readNumber(says), n);
+  }
+});
+
+test('how near a number has to be goes by its size: 0 is not a very small one', () => {
+  for (const [x, answer, tolerance] of [[0, 4.5e-10], [0, 1e-12], [1e-10, 0], [4.6e-10, 4.5e-10], [4.7e-10, 4.5e-10, 1e-11], [0.051, 0, 0.05], [2.51, 2.5]]) assert.equal(isNear(x, answer, tolerance), false, `${x} for ${answer}`);
+  for (const [x, answer, tolerance] of [[0, 0], [-0, 0], [0.05, 0, 0.05], [4.5e-10, 4.5e-10], [4.6e-10, 4.5e-10, 1e-11], [0.1 + 0.2, 0.3], [0.35, 0.4, 0.05], [0.3, 0.2, 0.1], [1.1, 1, 0.1], [6.02e23, 6.02e23], [1e9 + 0.5, 1e9]]) assert.equal(isNear(x, answer, tolerance), true, `${x} for ${answer}`);
+});
+
+test('a number marked wrong may be the right one only in another way to write it, never for being near', () => {
+  const may = (typed, q) => readsAnother(typed, readNumber(typed, { unit: q.unit, question: q.q }), { q: 'How many?', ...q });
+  const share = { q: 'What percentage is faulty?', answer: 0.5, unit: '%' };
+  for (const [typed, q] of [['1.250', { answer: 1250 }], ['7,270', { answer: 7.27, tolerance: 0.05, unit: 'g' }], ['0.005', share], ['1.5', { ...share, answer: 150 }], ['0.5', { q: 'What is the chance?', answer: 0.005 }]]) assert.equal(may(typed, q), true, `${typed} for ${q.answer}`);
+  for (const [typed, q] of [
+    ['324', { answer: 312 }], ['313', { answer: 312 }], ['55.2', { answer: 55.8, tolerance: 0.1 }], ['1.260', { answer: 1250 }], ['1250', { answer: 1.25 }],
+    ['0.125', { answer: 125 }], ['0.125', { q: 'How many mL are 0.125 L?', answer: 125, unit: 'mL' }], ['2,500', { q: 'A bag has 2,500 g. How many kg is that?', answer: 2.5, unit: 'kg' }], ['2.500', { q: 'A bag has 2.5 kg. How many g is that?', answer: 2500, unit: 'g' }], ['-5', { answer: 5 }], ['50', { answer: 0.5 }],
+    ['0.005', { ...share, wrong: [{ answer: 0.005, why: 'That is the share.' }] }], ['0.005', { ...share, q: 'Write 0.005 as a percentage. What percentage is it?' }], ['0.005 %', share], ['0', { ...share, answer: 0 }],
+  ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
+});
+
+test('a more exact number than a rounded answer may be right where the solution itself comes to it', () => {
+  const may = (typed, q) => readsAnother(typed, readNumber(typed, { unit: q.unit, question: q.q }), q);
+  const share = { q: '2 of 3 bulbs work. What percentage is that?', answer: 67, unit: '%', solution: ['2 ÷ 3 = 0.6667, which is 66.67 %.'] };
+  const mass = { q: 'What mass of salt forms?', answer: 312, unit: 'g', solution: ['5.332 × 58.44 = 311.6, so 312 g.'] };
+  for (const [typed, q] of [['66.7', share], ['66.67', share], ['66.667', share], ['311.6', mass], ['311.60', mass], ['-311.6', { ...mass, answer: -312, solution: ['It is -311.6 g.'] }]]) assert.equal(may(typed, q), true, `${typed} for ${q.answer}`);
+  for (const [typed, q] of [
+    ['312.4', mass], ['311.7', mass], ['311', mass], ['313', mass], ['-311.6', mass], ['66.4', share],
+    ['311.6', { ...mass, wrong: [{ answer: 311.6, why: 'It is to be rounded.' }] }], ['311.6', { ...mass, q: 'What mass forms, to the nearest gram?' }], ['311.6', { ...mass, q: 'It weighs 311.6 g. What does it weigh?' }],
+    ['3.2', { q: 'How many buses are needed?', answer: 3, solution: ['128 ÷ 40 = 3.2'] }], ['311.4', { ...mass, tolerance: 0.5 }],
+  ]) assert.equal(may(typed, q), false, `${typed} for ${q.answer}`);
 });
 
 test('the last line of a worked solution says the answer where it has all of it: a number as the last one there, a row in its order, a short word at the end', () => {
@@ -637,4 +741,11 @@ test('code that stops on a curly quote, or another character Python cannot read,
   const space = plainError(tb(3, 'SyntaxError: invalid non-printable character U+00A0'));
   assert.equal(space.line, 3);
   assert.match(space.text, /hidden character/);
+});
+
+test('in a name a hyphen and a space beside a digit are one, with the same digits in the same place; not in a sum or a path', () => {
+  const [bis, tri] = ['ribulose-1,5-bisphosphate carboxylase', 'glyceraldehyde 3-phosphate'];
+  for (const [t, a] of [['ribulose 1,5-bisphosphate carboxylase', bis], ['ribulose 1,5 bisphosphate carboxylase', bis], ['ribulose 1,5-bisphosphate carboxylase/oxygenase', `${bis}/oxygenase`], ['glyceraldehyde 3 phosphate', tri], ['glyceraldehyde-3-phosphate', tri], ['Glyceraldehyde-3 phosphate', tri], ['carbon-14', 'carbon 14'], ['hexan 2-ol', 'hexan-2-ol']]) assert.ok(isAccepted(t, { accept: [a] }), t);
+  for (const [t, a] of [['ribulose 1,6-bisphosphate carboxylase', bis], ['ribulose 15-bisphosphate carboxylase', bis], ['ribulose bisphosphate 1,5-carboxylase', bis], ['glyceraldehyde 2-phosphate', tri], ['3 glyceraldehyde phosphate', tri], ['count 1', 'count-1'], ['docs/plan 2 final', 'docs/plan-2-final.md'], ['docs/plan-2-final', 'docs/plan/2-final'], ['1914 18', '1914-18'], ['len 5', 'len-5']]) assert.ok(!isAccepted(t, { accept: [a] }), `${t} | ${a}`);
+  assert.ok(!isAccepted('glyceraldehyde 3 phosphate', { accept: [tri], wrong: [{ answer: 'glyceraldehyde 3 phosphate' }] }), 'not where the lesson names it as wrong');
 });

@@ -102,17 +102,27 @@ const SECONDS = {
     return first + 20 + sum(written, (l) => 10 + l.trim().length * LETTER) + MISSED * (read(b.hint) + 40);
   },
 };
+// How long a test takes, until it is handed in: each question read, thought about or worked out, and answered, with one
+// press. No reason is read, nothing is checked, and nothing is explained at the end.
+export const examSeconds = (questions) => sum(questions, (q) => answered({ ...q, because: undefined }) - PRESS - 14 / PACE) + 2 * PRESS;
+
 const isStep = (b) => b.step !== false;
 const step = (b, clips) => read(b.title) + SECONDS[b.type](b, clips) + PRESS;
 
+// A set of practice problems, as the practice tool sends it: one block of the server's own, called Practice. It has no goal.
+export const isSet = ({ blocks }) => blocks.length === 1 && blocks[0].type === 'practice' && blocks[0].id === 'practice' && blocks[0].title === 'Practice';
+
 // How long a lesson takes, in seconds: { all, steps }, with a time for each block that is a step of its own (a drawing only
 // a question shows has none, and the page has taken those out before). It is one the checks have passed.
-// clips: the research's references, for the length of the moments a footage block shows.
-export function secondsOf(lesson, clips = []) {
+// clips: the research's references, for the length of the moments a footage block shows. explained: whether the recap asks for
+// the goal in their own words, which it does where Claude can check them (a lesson on show has no such part).
+export function secondsOf(lesson, clips = [], { explained = true } = {}) {
+  if (lesson.blocks[0]?.type === 'exam') return { all: examSeconds(lesson.blocks[0].questions), steps: [] };
   const blocks = lesson.blocks.filter(isStep);
   const steps = blocks.map((b) => step(b, clips));
   const opening = read(lesson.goal, blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
-  const recap = read(lesson.goal, lesson.keyPoints) + EXPLAIN;
+  // At the end of a set nobody has to explain anything: the box for it is there, and most go past it.
+  const recap = read(lesson.goal, lesson.keyPoints) + (isSet(lesson) || !explained ? 0 : EXPLAIN);
   return { all: opening + sum(steps, (s) => s) + recap, steps };
 }
 

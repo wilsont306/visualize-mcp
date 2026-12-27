@@ -186,7 +186,9 @@ documented values, which are also the fallbacks when a host sends none.
 One thing lies over the card: the names of the steps, while they are out. They have one surface (`--ds-surface`), the
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
 dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
-Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
+Inline nothing sticks: the chat scrolls, not the page. So it is on the website's home page, whose frame is always as tall
+as the lesson (`data-frame="tall"`); only the style is the student's there. The foot is held at the window's end there all
+the same, moved up by the page, with the ground, hairline and shade it has below; it stops 320px under its card's top. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
 window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
@@ -376,6 +378,8 @@ Five kinds. One state set for all of them.
   tool pressed (`aria-expanded`).
 - The current step's mark shows if it is a result, or if the student was there before: a step just opened is not read yet.
 - In the reader's own colours a result's disc is filled in their text's colour, and the ring of a step done is not.
+- In a test, until it is handed in: an 8px dot beside a question with an answer, and the ? disc where Not sure is ticked;
+  no mark says right or wrong. Then each has its result, and one left open an 8px ring in `--ds-control`.
 - Review is one row however many cards it has. Once they are gone over, it has the mark of the one that went least well.
 - The numbers' column, and the rail with it, grows with the text size.
 - One Tab stop; arrows, Home and End move inside it.
@@ -402,7 +406,7 @@ Five kinds. One state set for all of them.
 
 - Anatomy: one button (the running head over the track) that opens Contents; then Ask, Full screen, Settings.
 - Sizes: all 44 tall. Track: one slot per step, 4px apart: a 16px disc with a 10px ✓, ✗ or ?, filled as in the rail; an
-  8px ring in `--ds-control` for not tried; the current step a 16px disc in `--ds-text` with its number. When the slots
+  8px ring in `--ds-control` for not tried or, in a test, left open; an 8px dot for a question of a test with an answer; the current step a 16px disc in `--ds-text` with its number. When the slots
   don't fit, those around the current step show, with "+N" at each cut end.
 - In the side panel and full screen it stays at the top of the view.
 - Must not: rely on colour alone (each slot has a shape); be sticky inline (the chat scrolls, not the page).
@@ -456,9 +460,10 @@ Five kinds. One state set for all of them.
   and looks chosen only while it is the one picked again, until it is checked.
 - Check waits for an answer of the student's own, and says what is missing: "Pick an answer first" ("Make a prediction
   first" where it asks for one), "Type an answer first", "Change the order first", "Choose a name for every number first";
-  on a missed practice problem, "Change your answer first". A number box takes no first number out of a text: with more
-  than one in it, or none, it says "Type just one number"; with another unit than the one asked for "Type just the
-  number, in cubic metres", or "in the unit asked for" where only the question names it; and with something else beside it
+  on a missed practice problem, "Change your answer first". A number box takes no first number out of a text. "3 million"
+  and "3 and a half" it reads whole, and "four" or "two hundred and ten". Where it can't read all of it as one number ("20 or
+  21", "5k", "four point five") it says "Type one number, like 2.5"; with another unit than the one asked for "Type just the
+  number, in cubic metres", or "in the unit asked for" where only the question names it; and with something else before it
   ("at least 20") "Type just the number". That is no try. The same unit written another way, and the question's own rate
   ("$120 an hour" for what it takes in an hour), are no other unit. A long word typed with a letter or two wrong is a miss,
   and the comment asks whether it is the spelling or another word.
@@ -468,6 +473,7 @@ Five kinds. One state set for all of them.
   items marked.
 - Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
   ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
+  The question that opens under a run is said there too while it waits for an answer: "The question is below".
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
@@ -555,13 +561,18 @@ Five kinds. One state set for all of them.
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
-- **On a page of its own** (the website's lessons, the file on the student's disk) there is no chat. There a question
+- **On a page of its own** (the file on the student's disk) there is no chat. There a question
   opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
   says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
   its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
+- **On show** (the website's lessons, `data-ask="off"` on the page's `<html>`) nobody is there to ask. No Ask, no button
+  that opens Claude, no line that speaks of it, and no "About this view" in Settings. What is left stands by itself: the
+  recap asks for no explanation and has its key points open, and with nothing left to do it has no foot; a line of code
+  without a note is no button; a program that Python did not come for is read, Continue goes on, and it stays out of the
+  review while Python is missing; the time at the opening leaves the explanation out.
 - That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
   with "Copy", for as long as it is the last message sent.
 - The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave
@@ -624,7 +635,7 @@ Five kinds. One state set for all of them.
 - The time is reckoned from what a careful student does (`src/lesson/time.js`) and never said closer than it is known:
   2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30 minutes. Too long is better than too short.
 - A practice set (the practice tool's page) has no goal and no steps: eyebrow "Practice", its subject, "2 problems · about
-  5 min", and "Start" alone.
+  4 min", and "Start" alone. Its time leaves out the explanation at the end, which nobody has to write there.
 - Must not: fold the steps behind "See the steps", show the goal twice, or crop the photo.
 
 ### Settings
@@ -952,8 +963,8 @@ stands higher in the picture than the level it has.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
 - The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
   corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
-  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. A speed beside its slider has
-  no label.
+  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. Under 600px the two poses are
+  right under the drawing, over the caption, so that one sees what they change. A speed beside its slider has no label.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
   a dark look it has a rim in the same line.
@@ -1009,7 +1020,7 @@ stands higher in the picture than the level it has.
   three-line field and "Send to Claude" (secondary); the tally (`--ds-cap`: ✓ 1 correct · ✗ 1 not quite · ? 1 not sure,
   marks in their colours, numbers `--ds-text`/600); "Go over these" and "Not done yet": ruled rows (number, name, what you
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
-  "Answer the 1 you left", or "Practise more").
+  "Answer the 1 you left"), then as in "The foot of the last card" below.
 - 16px between the parts. From 600px the two folds share a line.
 - The goal is said as the lesson has it, with a question that fits any: "Your goal: Explain why ice floats. How would you
   teach it to a friend?". A practice set asks "How would you solve a problem like these?".
@@ -1022,9 +1033,111 @@ stands higher in the picture than the level it has.
   “28”.; an arrow between the lines a program prints, in the direction they are read in: You predicted “open 2 → open
   1”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
+- The short test has a row there with the flag, "Short test": how it went, once it was handed in ("6 of 8 correct"). Before
+  that its size ("6 questions · about 4 min"), where nothing is left to do and neither button of the foot is "Test me".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.
 - Must not: lead with the score, set a number larger than the heading, or fold the explain prompt.
+
+### The foot of the last card
+
+One function has the rule (`src/page/foot.js`). The first row that fits counts:
+
+| Where the lesson stands | Main button | Beside it |
+|---|---|---|
+| Something is left to do | The way there | none |
+| Nothing was missed, it is no skill of the hands or the body, and it has a short test not taken yet | Test me | Practise more |
+| Something was missed, or it is a practice set; the chat has a way back, and none was taken yet (a skill too) | Come back tomorrow | Practise more |
+| It is a skill of the hands or the body | Practise more | none |
+| Anything else | Practise more | Test me |
+
+- Beside a main "Test me" its size ("8 questions · about 5 min"). Beside a main "Practise more", after a miss, "On what you
+  missed", else "On what you weren’t sure of" or "On what wasn’t checked", only where it stands on the buttons' own line
+  (600px and up).
+- After a practice set that was all right the button reads "Come back in 3 days".
+- Must not: show a third button.
+
+### Come back tomorrow
+
+The rules are in `src/page/comeback.js` (the hour, the words, the link, the file) and `src/page/backview.js` (the list).
+
+- The button opens a list at the end of the card, over the foot, built as Ask's list is: eyebrow "Remind me Saturday at
+  4:15 PM"; then a row for each way the chat has, with an icon, its name and in a caption what it needs: "Google Calendar",
+  "Another calendar", "Ask Claude to remind me" (it needs a paid plan or a connected calendar, but on a phone neither: there
+  "A reminder or a calendar event."). The first takes the focus. While it is open the main button is off, with
+  "Pick one" beside it. Esc, Ask and another step close it.
+- The hour is the one it is now, to the quarter, but not before 9 or after 20 o'clock. A list still open when that hour has passed works it out again at the press.
+- A chat with one way takes it at the first press. So does Claude's app on a phone, which asks Claude.
+- Once a way was taken, one or two sentences in `--ds-text` stand in the list's place and say what is still to do ("Press
+  Save in the new tab. On the day, press the link in the event."), with "Another way" (compact) under them. Then the foot
+  is as if there were no way back.
+- A link or a file waits for Claude's own question: "Allow it if Claude asks." Where it failed: "It didn’t open. Try it
+  again, or pick another way." A message says under the list what becomes of it, for as long as the list is open.
+- A message that may not have gone stands under its line, to copy. Once another message takes that box the line reads "It may
+  not have reached the chat."
+- What counts is what went through. If nothing did, the button is back. While another message is on its way nothing is sent:
+  the list stays, and says to try again in a moment.
+- Missed is what was wrong, skipped or left open. What was right but not sure was not missed, unless the review then went
+  wrong; nor was an answer Python could not check, nor one in a test that is the student's to decide. The words name each kind
+  apart, in this order, three questions in all: "Aim at what I missed: … And at what I got right but wasn't sure of: … And at
+  what the lesson page could not check: …" (the first of them that is there begins with "Aim at"). So do "Practise more" and a
+  test. The review can still settle what Python could not check: right, and nothing is left to come back for; wrong, and it
+  was missed.
+- A question stands in the words whole, up to about 300 letters. A longer one keeps the sentence that asks and as many of
+  those right before it as fit, with "..." for the rest. A code step has its name, whole, and then its task.
+- Google's form takes few letters. Where the words fit in it once and not twice, they stand in the link to Claude alone, and
+  under it "If it opens empty, write: Give me 3 new questions: call research_plan with research r-…, then practice."
+- "Another way" goes once nothing is left to come back for.
+- After a test it is a second button beside "Teach me", once the answers were looked at.
+- It is not there on a page of its own, nor where the result named no research.
+- What goes in a calendar is private, and its title names no subject.
+- Must not: say that a reminder is set, which the page can't know; offer a way the chat does not have; send anything
+  without a press.
+
+### A test
+
+- Opening card, of a test from Claude: eyebrow "Test"; the subject at `--ds-head`; "10 questions · about 8 min · level"; one
+  short paragraph on the rules; foot: "Start". The topics are not named. A short test opens on its first question, with
+  the rules in one line over it.
+- Question: "Question 3 of 10", the last part in `--ds-text-2` at 400; the question and its answers as on any step; under
+  them one tick, "Not sure". Foot: "Back" and "Next" ("Finish" on the last). A question can be skipped; Next waits only
+  while a number box holds what the page can't read as one number.
+- What is chosen is marked in `--ds-text`, not in a result's colour.
+- Hand in: "9 of 10 answered"; under it the ones not answered and not sure, each a small button that goes there; foot:
+  "Back" and "Hand in".
+- Ask is not there until the test is handed in.
+- Results: heading "Results" ("All 10 correct"); the count in one caption line; then the topics, weakest first, in ruled
+  rows: name; its questions' marks, in their order, 16px, a ring for one left open; how many are right and at most one
+  thing more ("2 of 2 correct, 1 left open": left open before not sure). A screen reader hears all of it. At the end
+  of the row "Teach me", or in a short test the step to go back to ("Step 4"). Topics known come last, without a button.
+- "Step 4" opens that step on the question whose new case was missed, the first where there are several, as it stands
+  answered with its why. Over it: "Question 1 of 2 · You missed one like this in the short test" (or "You weren’t sure of",
+  or "You left one like this open"). "Next question" goes on to the ones after it, as they stand; the line "Skip to 5 …" goes
+  past them.
+- Before those, where the student's own notes get something wrong: "What to change in your notes", a ruled row for each,
+  with its part of the notes and its source under it, whatever was missed. Nothing tells of them before.
+- Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does
+  not fit on one line), with "Come back tomorrow" beside it. In a short test "Ten new ones from Claude", with "Back to the lesson" beside it.
+- A rounded answer has the line "Anything from 7.22 to 7.32 counts." under it. A right order is a numbered list.
+- Answer: eyebrow "2 of 6 to go over · topic"; the student's answer marked, with the right one; the comment with its reason
+  or working. "You left this one open" has the ring in the place of a disc. A typed word that was missed has "Mine means
+  the same", which counts it as correct, with "Undo" in its place to take it back; so has a number only where it is the
+  right one in another way to write it ("1.250" for 1250), or the more exact one its solution comes to (311.6 for 312). A mistake the question names has it not. A word that turns the right one down or sets another beside it
+  ("not the stroma", "reduced NADP+") is "Not quite", with that button as any other. Where else a right answer stands
+  whole in what was typed ("stroma fluid"), the page doesn't call it wrong: the "?" disc, "Does yours mean the same?",
+  "The answer: stroma", and right under it "Mine means the same", before the reason. Until it is pressed it isn't counted
+  as correct, and the results say "1 to decide". The page's count and the student's stay apart: "6 of 9 correct · 1
+  counted by you". Foot: "Results" and "Next"; on the last "Back to the results", also once that one was counted.
+- A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak
+  of it. Start over ends it. Open in two tabs, each keeps only what it changed, and once it is handed in, one that still
+  runs no longer changes what is kept.
+- In a short test Settings say "Whole test", and Start over clears that test alone: "Clear this short test? The
+  lesson’s answers stay."
+- A test that was refused or can't be read says so in the page's own two sentences, with no Details: what was found names
+  its topics and answers, and goes to Claude alone.
+- While Claude writes one: "Writing your test", its subject, level and how many questions there are so far.
+- Must not: say right or wrong, or name a topic, before it is handed in; call a question left open wrong; lead with a
+  percentage or a grade.
 
 ### States that are not steps
 

@@ -16,6 +16,8 @@ What the lesson page does for a student. Each part names the tests that hold it,
 - [Ask](#ask)
 - [In the chat, beside it or full screen](#in-the-chat-beside-it-or-full-screen)
 - [More practice](#more-practice)
+- [Test me](#test-me)
+- [Come back tomorrow](#come-back-tomorrow)
 - [Looks and settings](#looks-and-settings)
 - [On a phone, by keyboard, in large text](#on-a-phone-by-keyboard-in-large-text)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -108,7 +110,7 @@ Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "F
 
 ## Python you can change
 
-You say what a program prints and then run it, change one until it does what is asked, or write one. There is a hint before the guess. After it, the page says why the program prints that, in that order, and a wrong guess stands beside what Python printed. Steps can go through the same program, with the lines of each step marked. A line with a note has its number underlined: tap it. The marks go along with their lines when you change the code. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
+You say what a program prints and then run it, change one until it does what is asked, or write one. Checked before anything was changed, it says so and counts as no try. There is a hint before the guess. After it, the page says why the program prints that, in that order, and a wrong guess stands beside what Python printed. Steps can go through the same program, with the lines of each step marked. A line with a note has its number underlined: tap it. The marks go along with their lines when you change the code. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
 
 Tests: `page-tests/python.js`, "a prediction is marked against what the code really prints", "a line number opens its note", "a run block can teach SQL", "a change-it exercise is marked against its solution" and "a loop that never ends is stopped after 5 seconds"; `page-tests/host-feedback.js`, "code: a wrong prediction says why from the line notes"; `page-tests/host-code.js`, "a guess at what a program prints" and "steps through a program have it by them"; `page-tests/host-robust.js`, "a code step says so in one plain line"
 
@@ -118,9 +120,9 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first.
+A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody: there is no Ask, and nothing in it speaks of Claude.
 
-Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab" and "the message of the recap names the web pages the lesson cites first"
+Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab", "the message of the recap names the web pages the lesson cites first" and "a lesson on show has no Ask"
 
 <img src="docs/screenshots/ask-light.webp" width="520" alt="Ask, open under the text of a step: Explain it like I'm 5, and three more questions to pick from">
 
@@ -139,6 +141,22 @@ Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then s
 Tests: `page-tests/host-fix-safe.js`, "the practice page reads as a set of problems" and "the practice page works with only what it asks for"; `page-tests/host-side.js`, "the practice page inline only"
 
 <img src="docs/screenshots/fix-safe-practice.webp" width="520" alt="More practice in a dark chat: what it is on, 2 problems, about 5 minutes, and Start">
+
+## Test me
+
+A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. Made from your own notes, it also lists what to change in them. **Teach me** asks Claude for a short lesson on one topic.
+
+A word that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once. From its results a press opens the step on the question you missed one like, with why its answer is right.
+
+Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word", "what the student’s own notes get wrong stands on the results" and "from the results a press goes to the step on the question whose new case was missed"
+
+## Come back tomorrow
+
+A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for 3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude. The page opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat can do. It never says that a reminder is set, as you save it yourself. What you got right but weren't sure of comes along too, and so does code that couldn't be checked, as Python didn't load. Neither is called missed.
+
+What stands in the calendar brings Claude back to the same research, for the 30 days it is kept. After that Claude looks it up again. The event is private and its title names no subject. The server keeps nothing new.
+
+Tests: `page-tests/host-come-back.js`, "its list says the hour and what each way needs", "right, but not sure: nowhere is it said that they missed it", "after a miss the main button is Come back tomorrow" and "on a phone one press asks Claude"; `page-tests/host-d-work.js`, "what Python could not check is not called missed"; `test/come-back.test.js`
 
 ## Looks and settings
 
@@ -171,10 +189,12 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - research from enough websites, each fact with its source, and no exercise copied from one: `test/rules.test.js`
 - a lesson on the student's own notes: `test/notes.test.js`
 - questions with a reason to each answer, and none that gives its answer away: `test/questions.test.js`
+- a test: what it must hold to, and what is left out of one: `test/exam.test.js`
 - pictures with questions, and hints: `test/pictures.test.js`
 - the ready-made 3D pictures, how each is drawn and which one fits a topic: `test/scene-stock.test.js`, `test/scene.test.js`
 - plain words where the lesson teaches: `test/plain.test.js`
 - how long a lesson takes, and what to do when the student has little time: `test/time.test.js`
+- coming back to it: the hour, the words, the link and the file, and what `research_plan` gives back: `test/come-back.test.js`
 - a look at photos before one is picked, their credits, and a file that isn't there: `test/find-photos.test.js`, `test/photos.test.js`
 - a word to the student before the search, when to stop searching, and where the research is kept: `test/sooner.test.js`
 - limits the tools state themselves: `test/limits.test.js`

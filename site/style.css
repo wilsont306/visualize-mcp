@@ -127,8 +127,8 @@ main { background: var(--squares), var(--paper); }
 .other { display: block; width: fit-content; margin-top: 6px; padding: 10px 0; text-decoration-color: #b9c0cf; text-underline-offset: 4px; }
 .other:hover { text-decoration-color: currentColor; }
 
-/* From line to line of the sheet, and high enough for the lesson to have its buttons in sight, but not higher than its picture; it grows with a longer step (lessons/show.js). The picture stands where the lesson will, in the middle and never wider than it was taken, and the lesson loads behind it. On the picture a plate says what a press does, or how the lesson comes along. */
-.lesson { position: relative; height: 785px; height: min(785px, round(down, 96cqi, 28px) + 1px); margin-top: -10px; border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: var(--lies); overflow: hidden; }
+/* From line to line of the sheet, and high enough for each lesson's opening, but not higher than its picture; it grows with a longer step (lessons/show.js). The picture stands where the lesson will, in the middle and never wider than it was taken, and the lesson loads behind it. On the picture a plate says what a press does, or how the lesson comes along. */
+.lesson { position: relative; container-type: inline-size; height: 673px; height: min(673px, round(down, 82cqi, 28px) + 1px); margin-top: -10px; border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; box-shadow: var(--lies); overflow: hidden; }
 .lesson iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .first { position: relative; z-index: 1; display: block; height: 100%; background: #fff; color: var(--ink); text-decoration: none; }
 .first img { display: block; width: min(820px, 100%); height: auto; margin-inline: auto; }
@@ -136,6 +136,9 @@ main { background: var(--squares), var(--paper); }
 .first:hover .cue, [data-now=loads] .cue { background: #ffe98a; }
 .cue svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
 :is([data-now=loads], [data-now=lost]) > .cue svg { display: none; }
+/* On the picture's own button "Test me first", at the same place on each (lessons.mjs sees to that): a press there starts the lesson at its first question. The picture is 820 by 678. */
+.tests { --px: calc(min(820px, 100cqi) / 820); position: absolute; z-index: 2; left: calc(max(50cqi - 410px, 0px) + 105 * var(--px)); top: calc(584 * var(--px)); width: calc(130 * var(--px)); height: calc(44 * var(--px)); border-radius: 8px; }
+.tests:hover { background: #ffe98a; mix-blend-mode: multiply; }
 .which { grid-column: 2; margin-top: 19px; }
 
 /* ---------- Your own topic: a line to write on, whose type gets smaller as it gets longer (--letters, from main.js) ---------- */
@@ -298,6 +301,7 @@ summary::-webkit-details-marker { display: none; }
   .story { flex-flow: column; align-items: stretch; gap: 20px; }
   .taken { padding: calc(65px + var(--to-line, 0px)) 0 72px; }
   .lesson { height: auto; }
+  .tests { display: none; }
   .first { mask-image: linear-gradient(#000 80%, #0000); }
   .cue { display: none; }
   .go .btn { width: 100%; }
