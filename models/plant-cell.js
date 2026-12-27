@@ -167,7 +167,7 @@ export function make() {
   const onSkin = (a, b) => V(...a).lerp(V(...b), squeeze.value);
   const along = (name, x, y, z) => (t) => THINGS[name].to.clone().sub(THINGS[name].at).multiplyScalar(out(t)).add(V(x, y, z)); // a place that goes along with its thing
   return { model, steps: 2, squeeze, floor: -6.05, times: [2000, 2000],
-    lit: { membrane: 0.3, vacuole: 0.25 },
+    lit: { membrane: 0.1, vacuole: 0.1 },
     small: { core: { at: along('nucleus', -4.71, -1.3, -0.93), room: 0.54 }, disc1: { at: along('green1', -4.3, 2.77, -0.46), room: 0.57 }, fold1: { at: along('mito1', -1.67, -3.12, -0.45), room: 0.44 },
       sap: { at: V(1.75, -0.4, 0.3), room: 1.2, beside: [225, 150], wide: true } },
     simplified: 'A real cell is about 0.05 mm long and holds many more chloroplasts. The jelly of the cytoplasm is really clear. The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. The wall and both skins are drawn far too thick. When the membrane comes off the wall, salt water fills the gap. That water isn’t drawn. Other small parts are left out.',
