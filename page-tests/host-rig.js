@@ -534,6 +534,65 @@ test('a drawing that nobody has seen for some seconds gives the graphics card ba
   await tab.close();
 });
 
+test('a drawing that the browser itself took away out of sight still follows the look when it is back', { timeout: 90000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => {
+    window.gl = document.querySelector('#step-machine canvas').getContext('webgl2');
+    window.taken = window.gl.getExtension('WEBGL_lose_context');
+    document.activeElement?.blur();
+  });
+  await frame.locator('body').press('Alt+ArrowRight');
+  await until(() => at(frame), (id) => id === 'step-n1', 'the next step');
+  await frame.evaluate(() => window.taken.loseContext());
+  await until(() => frame.evaluate(() => document.querySelector('#step-machine .rig-stage').dataset.drawn), (d) => !d, 'it to be given up');
+  await frame.locator('body').press('Alt+ArrowLeft');
+  await until(() => at(frame), (id) => id === 'step-machine', 'the model');
+  await frame.evaluate(() => window.taken.restoreContext());
+  await steady(frame);
+  await wait(300);
+  const before = await frame.evaluate(() => window.pictures);
+  await frame.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+  await until(() => frame.evaluate(() => window.pictures), (n) => n > before, 'it to be drawn in the new look');
+  assert.deepEqual(seen.errors.filter((e) => !/context/i.test(e)), []);
+  await tab.close();
+});
+
+test('a model that can’t be made gives the graphics card back, and its poses stand there in words', { timeout: 60000 }, async () => {
+  const host = await openHost(CAPS, FULL, { width: 900 });
+  await spy(host.frame, null);
+  await host.frame.evaluate(() => {
+    const [add, get] = [THREE.Object3D.prototype.add, HTMLCanvasElement.prototype.getContext];
+    THREE.Object3D.prototype.add = function (...given) {
+      if ([this, ...given].some((o) => o?.name === 'cart')) throw new Error('no cart');
+      return add.apply(this, given);
+    };
+    window.contexts = [];
+    HTMLCanvasElement.prototype.getContext = function (...given) {
+      const found = get.apply(this, given);
+      if (given[0] === 'webgl2' && found) window.contexts.push(found);
+      return found;
+    };
+  });
+  await show(host, { example: 'quicksort', lesson: { blocks: [machine(), note(1)], keyPoints: undefined, image: undefined, pace: 'steps' } });
+  await press(host.frame);
+  await until(() => host.frame.locator('#step-machine .rig-stage').count(), (n) => n === 0, 'the words in its place');
+  assert.ok(await host.frame.evaluate(() => window.contexts.length > 0));
+  await until(() => host.frame.evaluate(() => window.contexts.every((gl) => gl.isContextLost())), Boolean, 'the card to be given back');
+  await host.tab.close();
+});
+
+test('names that get another size while the model plays are placed anew, and it plays on', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await now(frame).getByRole('button', { name: 'Play', exact: true }).click();
+  for (let k = 0; k < 12; k++) {
+    await frame.evaluate((size) => document.querySelectorAll('.rig-name').forEach((n) => (n.style.fontSize = `${size}px`)), 13 + (k % 4));
+    await wait(80);
+  }
+  assert.deepEqual(seen.errors, []);
+  await until(() => now(frame).locator('.rig-stage').getAttribute('data-playing'), (p) => p !== 'true', 'it to come to its end');
+  await tab.close();
+});
+
 test('while the model moves its names go along with it, and look for their places in one picture of three', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await openModel();
   await frame.evaluate(() => {

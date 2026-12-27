@@ -510,6 +510,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       if (w === tag.w && h === tag.h) continue;
       [tag.w, tag.h] = [w, h];
       spots.clear();
+      since = 0; // in the next picture, not the one after next: until then no name has a place to go on from
     }
     draw();
     run();
@@ -543,9 +544,10 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // back what it had there, and asks for it again when it comes back.
   let given = null;
   let leaving = 0;
+  let failed = false; // the model could not be made
   function give() {
     if (inSight || given) return;
-    if (!model) return (leaving = setTimeout(give, AWAY)); // it is still being made
+    if (!model && !failed) return (leaving = setTimeout(give, AWAY)); // it is still being made
     stop();
     hear(false);
     place3d.free();
@@ -556,15 +558,19 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   new IntersectionObserver((seen) => {
     inSight = seen.at(-1).isIntersecting;
     clearTimeout(leaving);
-    if (inSight && given) {
-      hear(true);
-      putPoses();
-      place3d.look(dark());
-      given.restoreContext();
-      given = null;
-    } else if (inSight) {
-      if (late) draw();
-      run();
+    if (inSight) {
+      if (!heard) {
+        hear(true);
+        putPoses();
+        place3d.look(dark());
+      }
+      if (given) {
+        given.restoreContext();
+        given = null;
+      } else {
+        if (late) draw();
+        run();
+      }
     } else leaving = setTimeout(give, canvas.isConnected ? AWAY : 1000);
   }).observe(canvas);
 
@@ -598,6 +604,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   }
   build().catch((err) => {
     console.error(err);
+    failed = true;
     stop();
     stage.replaceWith(...posesList(frames, says, rich, mayAsk));
   });
