@@ -19,6 +19,7 @@ After baking a new one, add its id to `MODELS` in `src/page/solid/unpack.js`. `t
 | `pose(t)` | sets the model for `t` from 0 (right after the answer) to `steps`. At a whole number it stands as that stage ends |
 | `names(t)` | one for each part with a `name` in the picture, always the same and in the same order: `{ id, at, spots, dx, dy, near, state }` |
 | `signs` | words that stand by an arrow, `{ id, at, from, to, arrow }`: the part's `print` in the picture is the word, `from` and `to` are when it shows, and `arrow` is the arrow's two ends, which no name or sign may then cover |
+| `free` | places that no name may cover, such as the point that light comes from: `{ at, room, from, to }`. `room` is how much space it needs round it, `from` and `to` are when |
 | `view` | `{ yaw, pitch, dist, look, reach }`: from where one sees all of it. `reach` is how far it goes from its middle |
 | `floor` | the height of the floor under it |
 | `squeeze`, `also` | for skins that go from one shape to another, as in `kit/parts.js`: what `pose` sets their share to |

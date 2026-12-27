@@ -220,6 +220,14 @@ export function bodyOf(model) {
       for (const { piece } of solids) if (piece.id === id) box.union(new THREE.Box3().setFromArray(piece.base));
       return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
     },
+    /** Every place on a part as it stands now: each(numbers, i), where its three begin. */
+    places(id, each) {
+      for (const { piece, mesh } of solids) {
+        if (piece.id !== id || !mesh.visible) continue;
+        const { array } = mesh.geometry.attributes.position;
+        for (let i = 0; i < array.length; i += 3) each(array, i);
+      }
+    },
     free: () => gone.forEach((it) => it.dispose()),
   };
 }

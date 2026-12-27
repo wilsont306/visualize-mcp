@@ -239,15 +239,17 @@ export function make() {
 
   // the pupil is a hole: a line across it, with a stop at each end
   const gauge = new THREE.Group(), px = irisX[0](PUPIL) - 0.1, gate = PUPIL - 0.05; gauge.add(as('pupil', lines([V(px, -gate, 0.06), V(px, gate, 0.06), ...[-1, 1].flatMap((s) => [V(px - 0.17, s * gate, 0.06), V(px + 0.17, s * gate, 0.06)])].flatMap((p) => p.toArray()), stroke(2.2)))); model.add(gauge);
+  const arrived = (t) => step(0.3, 0.95, t) * (1 - step(4.05, 4.9, t)); // the light from the pencil
   const near = (t) => step(1.05, 1.95, t) * (1 - step(4.05, 4.95, t)), place = (u, k) => round3(...((p, q) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k])(crest(0, u), crest(1, u)), 0);
   const mid = (a, b, k) => V(...a, 0.01).lerp(V(...b, 0.01), k);
   return { model, steps: 5, squeeze, floor: -6.75,
     lit: { ray1: 0.08, ray2: 0.08, ray3: 0.08, lens: 0.3, frontLens: 0.3, muscle: 0.4, frontRing: 0.4 },
     small: { frontRing: { at: RINGAT.clone().add(V(1.5, -0.55, 0.75)), room: 1.2, beside: [125, 42], wide: true } },
+    free: [{ at: V(-8, 0.02, 0.5), room: 0.5, from: 0.3, to: 4.12 }], // the tip of the pencil: the light comes from there
     simplified: 'Lens and cornea are really clear as glass, and clear jelly fills the ball. The front part, the layers and the threads are drawn too large, and so is the change of the lens. For near things the pupil also gets smaller, which isn’t shown. The small ring is the same muscle and lens again, seen from the front. The pencil stands too near. The nerve really leaves nearer the nose.',
     view: { yaw: YAW, pitch: PITCH, dist: 33, look: V(-0.6, -1.4, -0.6), reach: 7.6 },
     pose(t) {
-      const come = step(0.3, 0.95, t) * (1 - step(4.05, 4.9, t)), k = near(t); squeeze.value = k;
+      const come = arrived(t), k = near(t); squeeze.value = k;
       for (const { s, at } of rays) { const [A, B, C] = [s.far.pos, s.blur.pos, s.sharp.pos], a = at.array; for (let i = 0; i < a.length; i++) a[i] = t < 1 ? A[i] + come * (B[i] - A[i]) : t < 4 ? B[i] + k * (C[i] - B[i]) : A[i] + come * (C[i] - A[i]); }
       { const a = spot.geometry.attributes.position.array, w = come * (t < 4 ? 1 - k : 0); for (let i = 0; i < a.length; i++) a[i] = SPOT[0][i] + w * (SPOT[1][i] - SPOT[0][i]); }
       gauge.position.x = (irisX[1](PUPIL) - irisX[0](PUPIL)) * k;
@@ -257,8 +259,9 @@ export function make() {
       first.visible = t > 3.12 && t < 4.12; going.visible = t > 3.4 && t < 4.12; going.position.copy(sig).multiplyScalar(-1.6 * (1 - step(3.35, 3.95, t)));
     },
     names(t) {
+      // While the pencil is there, the pupil's name stands higher, so that its line keeps off the tip too.
       const k = near(t), at = (p) => ({ at: p }), lens = mid(lensAt(0, 1.35, 0.78), lensAt(1, 1.35, 0.78), k), thread = mid(CREST[0][10], CREST[1][10], k).lerp(mid(lensAt(0, 1), lensAt(1, 1), k), 0.45);
       const iris = irisAt(0)(0.5, 0.36).lerp(irisAt(1)(0.5, 0.36), k), hole = V(px + (irisX[1](PUPIL) - irisX[0](PUPIL)) * k, -0.12, 0.06);
-      return [{ id: 'cornea', ...at(V(...clearAt(3.95, 0.63), 0).add(V(0, 0, 0.01))), dx: -175, dy: -34, near: 11 }, { id: 'retina', ...at(bowl(1.3, 0.5)), spots: [bowl(0.75, 0.9)], dx: 150, dy: -60, near: 14 }, { id: 'nerve', ...at(nerveAt(7.15).add(V(0, -0.35, 0.62))), dx: 60, dy: 90, near: 11 }, { id: 'muscle', at: mid(CREST[0][11], CREST[1][11], k).add(V(-0.05, 0.42, 0)), dx: -75, dy: -72, near: 10 }, { id: 'iris', at: iris, dx: -190, dy: -24, near: 10 }, { id: 'pupil', at: hole, dx: -215, dy: 28, near: 10 }, { id: 'lens', at: V(lens.x, -lens.y, 0.02), dx: 60, dy: 150, near: 11 }, { id: 'fibres', at: thread, dx: -215, dy: -64, near: 9 }];
+      return [{ id: 'cornea', ...at(V(...clearAt(3.95, 0.63), 0).add(V(0, 0, 0.01))), dx: -175, dy: -34, near: 11 }, { id: 'retina', ...at(bowl(1.3, 0.5)), spots: [bowl(0.75, 0.9)], dx: 150, dy: -60, near: 14 }, { id: 'nerve', ...at(nerveAt(7.15).add(V(0, -0.35, 0.62))), dx: 60, dy: 90, near: 11 }, { id: 'muscle', at: mid(CREST[0][11], CREST[1][11], k).add(V(-0.05, 0.42, 0)), dx: -75, dy: -72, near: 10 }, { id: 'iris', at: iris, dx: -190, dy: -24, near: 10 }, { id: 'pupil', at: hole, dx: -215, dy: 28 - 48 * arrived(t), near: 10 }, { id: 'lens', at: V(lens.x, -lens.y, 0.02), dx: 60, dy: 150, near: 11 }, { id: 'fibres', at: thread, dx: -215, dy: -64, near: 9 }];
     } };
 }
