@@ -113,7 +113,8 @@ async function toAnswer(frame, b) {
 
 // Walks the lesson to its last card; missed: the questions got wrong, by their place in the lesson. Their review is right,
 // but for those in again.
-// sure: how sure they were of some of them, by the same places ('Sure').
+// sure: how sure they were of some of them, by the same places ('Sure', 'Not sure'). Of one that was right without it, they
+// don't say why.
 export async function walk(frame, lesson, missed = [], sure = {}, again = []) {
   await press(frame);
   let n = 0;
@@ -126,9 +127,8 @@ export async function walk(frame, lesson, missed = [], sure = {}, again = []) {
       if (sure[n]) await checkAs(frame, sure[n]);
       else await press(frame);
       n++;
-      if (!right) {
-        await toAnswer(frame, b);
-      }
+      if (!right) await toAnswer(frame, b);
+      else if (sure[n - 1] === 'Not sure') await now(frame).getByRole('button', { name: 'Skip', exact: true }).click();
       await press(frame);
     }
   }

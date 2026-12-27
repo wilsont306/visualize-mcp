@@ -33,6 +33,7 @@ export function examSteps({ questions, topics }, kit) {
   // 'unsure' (right, but they said not sure) or 'open' (not answered).
   const stateOf = (i) => (!given(i) ? 'open' : !right(i) ? (results[i].may ? 'decide' : 'miss') : t.unsure[i] ? 'unsure' : 'ok');
   const toSee = () => all.filter((i) => stateOf(i) !== 'ok');
+  const LISTS = { miss: 'missed', open: 'missed', unsure: 'unsure', decide: 'unchecked' };
   const count = (list) => {
     const of = (state) => list.filter((i) => stateOf(i) === state).length;
     return { right: list.filter((i) => results[i].right).length, counted: list.filter((i) => t.counted[i]).length, decide: of('decide'), tried: list.length - of('open'), open: of('open'), unsure: of('unsure') };
@@ -351,11 +352,12 @@ export function examSteps({ questions, topics }, kit) {
     steps: [...head, ...cards, last],
     running: () => !t.done,
     answered: () => all.filter(given).length,
-    // What was missed, left open or not sure, for a message that asks for more on it.
-    missed: () => (t.done ? toSee().map((i) => ({ i, state: stateOf(i), said: results[i].said })) : []),
-    // The same as { q, rank }, to come back to: 0 for a mistake they were sure of, 1 for another, or a right answer they have
-    // not said is meant so, 2 for one they were not sure of, 3 for one left open.
-    toComeBack: () => (t.done ? toSee().map((i) => ({ q: questions[i].q, rank: { miss: t.unsure[i] ? 1 : 0, decide: 1, unsure: 2, open: 3 }[stateOf(i)] })) : []),
+    // What was missed, left open, not sure of or not decided, for a message that asks for more on it. list: which of the three
+    // lists to come back to it is in: 'missed', 'unsure', or 'unchecked' where a right answer may be meant, which is no miss.
+    missed: () => (t.done ? toSee().map((i) => ({ i, state: stateOf(i), list: LISTS[stateOf(i)], said: results[i].said })) : []),
+    // The same as { list, q, rank }, to come back to another day: 0 for a mistake they were sure of, 1 for another, 3 for one
+    // left open.
+    toComeBack: () => (t.done ? toSee().map((i) => ({ list: LISTS[stateOf(i)], q: questions[i].q, rank: { miss: t.unsure[i] ? 1 : 0, open: 3 }[stateOf(i)] ?? 2 })) : []),
     score: (you) => told(count(all), you).join(', '),
     // What Claude can read of it. Until it is handed in, only how many are answered: no question, no topic and no answer.
     snapshot() {

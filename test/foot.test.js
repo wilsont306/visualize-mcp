@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { footOf } from '../src/page/foot.js';
-import { recapAsks, teachAsk, testAsk } from '../src/page/asks.js';
+import { practiceAsk, recapAsks, teachAsk, testAsk } from '../src/page/asks.js';
 
 test('the last card has one main button: what was left, then a test once nothing was missed and new cases wait, then coming back to what was, else more practice', () => {
   for (const [how, main, beside] of [
@@ -35,7 +35,21 @@ test('a test is asked for with the results so far and what was missed; a page wi
   assert.equal(more, 'Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 1 of 2. Ask again, on new cases, what I missed the first time: step 2, “A”.');
   assert.match(testAsk({ missed: 'step 2, “A”', unchecked: 'step 3, “B”' })[1], /what I missed the first time: step 2, “A”\. Ask me about this too: step 3, “B”\.$/);
   assert.doesNotMatch(testAsk({ unchecked: 'step 3, “B”' })[1], /missed/);
+  assert.match(testAsk({ missed: 'step 2, “A”', unsure: 'step 4, “C”' })[1], /missed the first time: step 2, “A”\. Ask again, on new cases, what I got right but wasn’t sure of: step 4, “C”\.$/);
+  assert.doesNotMatch(testAsk({ unsure: 'step 4, “C”', unchecked: 'step 3, “B”' })[1], /missed/);
   assert.doesNotMatch(testAsk({ alone: true })[1], /tool|results|missed/);
+});
+
+test('more practice aims at what was missed, else at what was right but not sure, else at what was not checked, and asks for the rest beside it', () => {
+  const [missed, unsure, unchecked] = ['step 2, “A”', 'step 4, “C”', 'step 3, “B”'];
+  const ask = (given) => practiceAsk({ on: 'Salt', ...given });
+  const start = 'Please give me more practice on Salt (use the practice tool)';
+  assert.equal(ask({}), `${start}.`);
+  assert.equal(ask({ missed, results: 'questions: 1 of 2' }), `${start}, aimed at what I missed the first time: ${missed}. My results: questions: 1 of 2.`);
+  assert.equal(ask({ unsure }), `${start}, aimed at what I got right but wasn’t sure of: ${unsure}.`);
+  assert.equal(ask({ unchecked }), `${start}, aimed at ${unchecked}.`);
+  assert.equal(ask({ missed, unsure, unchecked }), `${start}, aimed at what I missed the first time: ${missed}. Ask again, on new cases, what I got right but wasn’t sure of: ${unsure}. Ask me about this too: ${unchecked}.`);
+  assert.equal(ask({ unsure, unchecked, alone: true }), `Please give me more practice on Salt, aimed at what I got right but wasn’t sure of: ${unsure}. Ask me about this too: ${unchecked}.`);
 });
 
 test('Teach me says what went wrong: a wrong answer, one left open and one not sure, each its own way', () => {

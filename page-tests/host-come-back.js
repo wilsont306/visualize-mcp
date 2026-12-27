@@ -249,6 +249,34 @@ test('the surest mistake comes first in the words', { timeout: 60000 }, async ()
   });
 });
 
+test('right, but not sure: nowhere is it said that they missed it, and what they did miss comes before it', { timeout: 180000 }, async () => {
+  const sent = async (seen, n) => (await until(() => seen.messages, (all) => all.length === n, `message ${n}`)).at(-1);
+  // The chat has the messages alone, so that the first press sends the reminder.
+  for (const missed of [[], [7]]) {
+    await on(show('lesson', { caps: WORDS }), async ({ frame, seen }) => {
+      await walk(frame, given.lesson.args.lesson, missed, { 1: 'Not sure' });
+      const first = missed.length > 0;
+      assert.deepEqual(await foot(frame), ['Come back tomorrow', 'Practise more']);
+      await press(frame);
+      const words = await sent(seen, 1);
+      assert.ok(words.includes(first ? `Aim at what I missed: "${QUESTIONS[7]}". And at what I got right but wasn't sure of: "${QUESTIONS[1]}"` : `then practice. Aim at what I got right but wasn't sure of: "${QUESTIONS[1]}"`), words);
+      await until(() => foot(frame), ([main]) => main === 'Practise more', 'the way back to be taken');
+      await until(() => now(frame).locator('.acts').innerText(), (text) => text.includes(first ? 'On what you missed' : 'On what you weren’t sure of'), 'what more practice is on');
+      const unsure = 'what I got right but wasn’t sure of: step 4, “What happens at night”, question 1, where I answered “The charged ATP”';
+      await press(frame);
+      const more = await sent(seen, 2);
+      assert.ok(more.includes(first ? ` Ask again, on new cases, ${unsure}. ` : `, aimed at ${unsure}. `), more);
+      assert.equal(/missed/.test(more), first, more);
+      await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the message to be through');
+      await frame.locator('#ask-btn').click();
+      await now(frame).locator('.ask-list .btn-row').first().click();
+      const exam = await sent(seen, 3);
+      assert.ok(exam.includes(` Ask again, on new cases, ${unsure}.`), exam);
+      assert.equal(/missed/.test(exam), first, exam);
+    });
+  }
+});
+
 test('of five missed, Practise more names first the one still not put right, and the way back the one they were surest of', { timeout: 90000 }, async () => {
   await on(show('lesson'), async ({ frame, seen }) => {
     await walk(frame, given.lesson.args.lesson, [0, 1, 4, 5, 6], { 0: 'Sure', 1: 'Sure', 4: 'Sure', 5: 'Sure' }, [6]);
@@ -579,7 +607,7 @@ test('after a test: once the answers were looked at, Come back tomorrow stands b
     await row(frame, 'google').click();
     await until(() => seen.links.length, Boolean, 'the link');
     const topic = given.exam.result.structuredContent.lesson.topic;
-    assert.deepEqual(seen.links, [googleLink(back([questions[6].q, questions[3].q], { topic }), SATURDAY)], 'the mistake first, then the one to decide');
+    assert.deepEqual(seen.links, [googleLink(back([questions[6].q], { topic, unchecked: [questions[3].q] }), SATURDAY)], 'the mistake first, then the one to decide, which is no mistake');
     await until(() => ways(frame).locator('.said').count(), Boolean, 'what comes next');
     assert.equal(await says(frame), GOOGLE);
     assert.match(await label(frame), /^Teach me/);

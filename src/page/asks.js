@@ -117,17 +117,31 @@ export function askList(list, own = []) {
     .slice(0, 4);
 }
 
-// An answer the page could not check was not missed: it is asked for in a sentence of its own.
-export const alsoAsk = (unchecked) => `Ask me about this too: ${unchecked}.`;
-// A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it. missed:
-// what the student missed the first time, in their words, or ''. unchecked: what they did that the page could not check, or ''. results: how the lesson went, or ''. alone: the page has no
-// chat round it, so no tools to name. It says all there is to know, so nothing goes before it (its third entry).
-export const testAsk = ({ missed = '', unchecked = '', results = '', alone = false } = {}) => [
+// What to come back to is three lists, each in the student's words, or '' for none: missed, what they missed the first time;
+// unsure, what they got right but were not sure of; unchecked, what they did that the page could not check. The last two were
+// not missed, so each is asked for in a sentence of its own.
+const unsureAsk = (unsure) => `Ask again, on new cases, what I got right but wasn’t sure of: ${unsure}.`;
+const alsoAsk = (unchecked) => `Ask me about this too: ${unchecked}.`;
+// More practice. on: the subject; it aims at the first of the lists that has something, and asks for the others after it.
+export const practiceAsk = ({ on, missed = '', unsure = '', unchecked = '', results = '', alone = false }) => {
+  const aim = missed ? `what I missed the first time: ${missed}` : unsure ? `what I got right but wasn’t sure of: ${unsure}` : unchecked;
+  return sentences(
+    `Please give me more practice on ${on}${alone ? '' : ' (use the practice tool)'}${aim && `, aimed at ${aim}`}.`,
+    missed && unsure && unsureAsk(unsure),
+    (missed || unsure) && unchecked && alsoAsk(unchecked),
+    results && `My results: ${results}.`,
+  );
+};
+// A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it, on the
+// same three lists. results: how the lesson went, or ''. alone: the page has no chat round it, so no tools to name. It says
+// all there is to know, so nothing goes before it (its third entry).
+export const testAsk = ({ missed = '', unsure = '', unchecked = '', results = '', alone = false } = {}) => [
   'Can you test me on this?',
   sentences(
     `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research; if you don’t have it, the practice tool)'}.`,
     results && `My results so far: ${results}.`,
     missed && `Ask again, on new cases, what I missed the first time: ${missed}.`,
+    unsure && unsureAsk(unsure),
     unchecked && alsoAsk(unchecked),
   ),
   true,
@@ -146,11 +160,15 @@ export function teachAsk({ topic, subject, got, each, next = null, alone = false
   ].filter(Boolean).join(' ');
 }
 
-// Text cut to max characters, with … where it was cut.
+// Text cut to at most max characters, with … where it was cut: after a whole word, but in a text without spaces or one long
+// name where it has to be.
 export function clip(text, max) {
   const all = String(text).trim();
   const t = all.length <= max ? all : onOneLine(all); // cut, code would lose its end
-  return t.length <= max ? t : `${t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '');
+  const rest = t.slice(cut.length).match(/^\S*/)[0]; // of a word it was cut in
+  return `${cut.replace(/\s+(\S*)$/, (end, half) => (rest && half.length + rest.length <= 24 ? '' : end)).trimEnd()}…`;
 }
 // Lesson text inside a message's own quotes, “like this”: on one line, with its own curly double quotes made straight,
 // so nothing in it can close them and speak in the student's voice. Code with lines of its own keeps them, in a fence.
