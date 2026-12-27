@@ -109,7 +109,7 @@ test('the quicksort lesson arrives through the bridge, grows one step at a time,
     assert.deepEqual(seen.messages, [], 'the list first: nothing is sent yet');
     await now(frame).locator('.ask-list button').first().click();
     await until(() => seen.messages, (m) => m.length === 1, 'the tutor message');
-    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length}: “${practice.problems[1].q}”`), seen.messages[0]);
+    assert.ok(seen.messages[0].startsWith(`I’m on step ${blocks.indexOf(practice) + 1} of ${n}, “${practice.title}”, in the lesson “${result.structuredContent.lesson.topic}”. Problem 2 of ${practice.problems.length} is “${practice.problems[1].q}”`), seen.messages[0]);
     const note = now(frame).locator('#tutor-note');
     await until(async () => (await note.isVisible()) && (await note.textContent()), (t) => /^Check the chat/.test(t), 'the note by Ask, in sight');
 

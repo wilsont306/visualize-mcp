@@ -69,8 +69,8 @@ test('the steps card walks the steps with its one button, and each step shows it
     for (let i = 0; i < n; i++) {
       const shown = await until(() => items(frame), (list) => list[i].current && list[i].photo.length === (i === 0 || i === 2 ? 1 : 0), `step ${i + 1} in play, with its photo`);
       const item = how.items[i];
-      for (const [field, word] of [['tip', 'Tip'], ['mistake', 'Common mistake'], ['why', 'Why']]) {
-        if (item[field]) assert.ok(shown[i].extras.includes(`${word}: ${item[field]}`), `step ${i + 1}'s ${field} shows: ${shown[i].extras}`);
+      for (const [field, word] of [['tip', 'Tip.'], ['mistake', 'Common mistake.'], ['why', 'Why?']]) {
+        if (item[field]) assert.ok(shown[i].extras.includes(`${word} ${item[field]}`), `step ${i + 1}'s ${field} shows: ${shown[i].extras}`);
       }
       assert.ok(shown.every((s, k) => k === i || (!s.extras && !s.photo.length)), 'only the step in play opens');
       assert.match(await now(frame).locator('.acts').textContent(), new RegExp(`${i + 1} of ${n}`));
@@ -248,7 +248,7 @@ test('Try it can be skipped, which moves on, and the line says how many steps we
     const chip = frame.locator(`.chip[data-step="${how.id}"]`);
     for (const row of [await rowOf(frame, `step-${how.id}`), chip]) assert.equal(await row.locator('.disc').getAttribute('class'), 'disc unsure');
     const said = await chip.getAttribute('aria-label');
-    assert.ok(said.endsWith(`: ${how.title}, Try it skipped`), said);
+    assert.ok(said.endsWith(`, ${how.title}, Try it skipped`), said);
     // With the whole lesson at once there is no moving on: Skip leaves the keyboard on the last step.
     await frame.locator('#settings-btn').click();
     await frame.locator('label.seg', { hasText: 'Whole lesson' }).click();
@@ -278,7 +278,7 @@ test('footage starts with what to look for and the pro moments; your try comes f
     const card = now(frame);
     // What to look for first, then the pro moments, then your try.
     assert.deepEqual((await card.locator('h3').allInnerTexts()).map((t) => t.trim()).slice(0, 3), ['What to look for', 'Watch a pro', 'Your try']);
-    assert.deepEqual(await card.locator('.checkpoints li').allInnerTexts(), footage.checkpoints.map((c) => `${c.name}: ${c.what}`));
+    assert.deepEqual(await card.locator('.checkpoints li').allInnerTexts(), footage.checkpoints.map((c) => `${c.name}. ${c.what}`));
     assert.equal(await card.locator('.refs a').count(), refs.length);
     await card.locator('.refs a').first().click();
     await until(() => seen.links, (l) => l.some((u) => u.includes(`t=${refs[0].start}s`)), 'the pro moment to open at its second, through the host');
