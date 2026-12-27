@@ -317,7 +317,9 @@ export async function stopped() {
 // has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
 export async function steady(frame) {
   await answered.get(frame)?.();
-  // A 3D model comes a moment after its card (rigview.js, build).
+  // A 3D model comes a moment after its card, and again a moment after it comes into view once more; one that is out of sight
+  // may have given its drawing back, and is not waited for (rigview.js, build and give).
+  await frame.evaluate(stopped);
   await until(() => frame.evaluate(() => [...document.querySelectorAll('.rig-stage:not([data-drawn])')].filter((s) => s.checkVisibility()).length), (n) => n === 0, 'the 3D model to be drawn');
   await frame.evaluate(stopped);
 }

@@ -551,7 +551,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     stop();
     hear(false);
     place3d.free();
-    delete stage.dataset.drawn;
+    stage.dataset.drawn = 'away';
     given = gl.getExtension('WEBGL_lose_context');
     given?.loseContext();
   }
@@ -565,6 +565,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
         place3d.look(dark());
       }
       if (given) {
+        delete stage.dataset.drawn;
         given.restoreContext();
         given = null;
       } else {

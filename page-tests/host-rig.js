@@ -511,6 +511,7 @@ test('a drawing that nobody has seen for some seconds gives the graphics card ba
   assert.equal(await lost(), false, 'not at once: one may come back');
   await until(lost, Boolean, 'it to give the card back');
   assert.ok(await frame.evaluate(() => window.heardBy.has('resize')), 'and to hear the page no more');
+  assert.equal(await frame.evaluate(() => window.stage.dataset.drawn), 'away', 'it says that it is away, not that it is still being made');
   await frame.locator('body').press('Alt+ArrowLeft');
   await until(() => at(frame), (id) => id === 'step-machine', 'the model');
   await steady(frame);
@@ -544,7 +545,7 @@ test('a drawing that the browser itself took away out of sight still follows the
   await frame.locator('body').press('Alt+ArrowRight');
   await until(() => at(frame), (id) => id === 'step-n1', 'the next step');
   await frame.evaluate(() => window.taken.loseContext());
-  await until(() => frame.evaluate(() => document.querySelector('#step-machine .rig-stage').dataset.drawn), (d) => !d, 'it to be given up');
+  await until(() => frame.evaluate(() => document.querySelector('#step-machine .rig-stage').dataset.drawn), (d) => d === 'away', 'it to be given up');
   await frame.locator('body').press('Alt+ArrowLeft');
   await until(() => at(frame), (id) => id === 'step-machine', 'the model');
   await frame.evaluate(() => window.taken.restoreContext());
