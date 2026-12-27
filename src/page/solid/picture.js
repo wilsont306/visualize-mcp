@@ -9,7 +9,7 @@ import { MODELS, unpack } from './unpack.js';
 const WAIT = 1500; // so many milliseconds after the answer a model that is still on its way is waited for
 const RISE = 1300; // from the page to 3D, with the answer
 const TURN = 350; // and by the switch
-const AWAKE = 3; // so many of a page's pictures hold a drawing of the graphics card at a time: a browser has room for few
+const AWAKE = 1; // so many of a page's pictures hold a drawing of the graphics card at a time, beside those in view: a phone has room for few
 const AHEAD = '600px'; // how far from the view one is got ready
 
 const kept = new Map(); // of each picture's name the promise of its model
@@ -98,6 +98,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     if (!stage || !page.page?.W) return;
     const { W } = page.page;
     const H = high();
+    if (!(H > 0)) return; // it is not in the page yet
     const was = [sides.hidden, back.hidden];
     sides.hidden = false;
     const taken = box.dataset.near ? [corner(back, H), corner(slip, H, true)] : [corner(sides, H, true)];

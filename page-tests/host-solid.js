@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { useHost, openHost, until, now, primary, press, said, claude, paintChat, show, SHOTS } from './harness.js';
+import { useHost, openHost, until, now, primary, press, said, claude, paintChat, show, results, client, browser, SHOTS } from './harness.js';
 
 useHost(['quicksort']);
 
@@ -181,5 +181,48 @@ for (const [why, change] of [
     await press(frame);
     await free(frame);
     await until(() => frame.locator('.scene-name[data-lit="true"]:visible').count(), (n) => n === 4, 'the four valves in yellow');
+  });
+});
+
+test('a lesson kept as a file carries the model of its picture, and asks nobody for it; one without a picture carries none', async () => {
+  const { args } = results.quicksort;
+  const kept = async (blocks) => {
+    const taught = await client.callTool({ name: 'teach', arguments: { ...args, lesson: { ...args.lesson, blocks } } });
+    assert.notEqual(taught.isError, true, taught.content?.[0]?.text);
+    return /\S+lesson-[0-9a-f-]+\.html/.exec(taught.content[0].text)[0];
+  };
+  const [plain, file] = [await kept(args.lesson.blocks), await kept([{ type: 'scene', id: 'look', title: 'Inside', picture: 'heart' }, ...args.lesson.blocks])];
+  assert.doesNotMatch(await readFile(plain, 'utf8'), /"models":/);
+  const tab = await browser.newPage({ viewport: { width: 1000, height: 860 }, reducedMotion: 'reduce' });
+  const errors = [];
+  tab.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await tab.goto(`file://${file}`);
+    const frame = tab.mainFrame();
+    await frame.waitForFunction(() => document.documentElement.dataset.ready);
+    for (let k = 0; k < 4 && !(await now(frame).locator('.solid').count()); k++) await press(frame);
+    await answer(frame, 1);
+    assert.equal((await settled(frame)).solid, true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('on a page with several pictures only those in view hold a drawing', async () => {
+  await heartIn({}, async (host) => {
+    const { frame, tab } = host;
+    await show(host, { lesson: { blocks: ['one', 'two', 'three'].map((id) => ({ id, type: 'scene', title: id, picture: HEART, sources: [1] })) } });
+    const held = () => frame.evaluate(() => document.querySelectorAll('.solid-canvas').length);
+    await press(frame);
+    for (let k = 0; k < 3; k++) {
+      await answer(frame);
+      await tab.waitForTimeout(300);
+      assert.equal((await settled(frame)).solid, true, `picture ${k + 1}`);
+      assert.ok((await held()) <= 2, `${await held()} drawings after picture ${k + 1}`);
+      if (k === 2) break;
+      for (let s = 0; s < 6; s++) await press(frame);
+      await until(() => now(frame).locator('.opt').count(), (n) => n > 0, 'the next question');
+    }
   });
 });

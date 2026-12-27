@@ -210,4 +210,11 @@ test('the plain routes work in the Worker too', { timeout: 30000 }, async () => 
   assert.equal(await (await fetch(`${BASE}/health`)).text(), 'ok\n');
   assert.match(await (await fetch(`${BASE}/`)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));
   assert.equal((await fetch(`${BASE}/nope`)).status, 404);
+  // The files beside the code (worker/assets) take none of these addresses, also when a browser goes there by itself.
+  const goes = { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } };
+  assert.match(await (await fetch(`${BASE}/`, goes)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));
+  assert.equal(await (await fetch(`${BASE}/health`, goes)).text(), 'ok\n');
+  const [there, plain] = await Promise.all([fetch(`${BASE}/mcp`, goes), fetch(`${BASE}/mcp`)]);
+  assert.deepEqual([there.status, await there.text()], [plain.status, await plain.text()]);
+  assert.equal((await fetch(`${BASE}/nope`, goes)).status, 404);
 });
