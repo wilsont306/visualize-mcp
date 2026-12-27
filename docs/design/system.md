@@ -186,7 +186,9 @@ documented values, which are also the fallbacks when a host sends none.
 One thing lies over the card: the names of the steps, while they are out. They have one surface (`--ds-surface`), the
 card's own edge and radius, and one soft shadow, `--ds-lift` (24px wide, 4px down; 14% in the light look, 45% in the
 dark). No veil and no blur. Everything else is layered by the 1px edge of the card alone, but for the foot below.
-Inline nothing sticks: the chat scrolls, not the page. Where the host gives the page its height (the side panel and full
+Inline nothing sticks: the chat scrolls, not the page. So it is on the website's home page, whose frame is always as tall
+as the lesson (`data-frame="tall"`); only the style is the student's there. The foot is held at the window's end there all
+the same, moved up by the page, with the ground, hairline and shade it has below; it stops 320px under its card's top. Where the host gives the page its height (the side panel and full
 screen), two parts lie over what scrolls, each with `--ds-surface` behind it and a hairline at its inner edge while the
 page is under it: a step's foot, at the window's bottom inside `safeAreaInsets.bottom`, when the step is taller than the
 window (its hairline runs over the card's whole width); and the head, at the top, on a phone and over the whole lesson.
@@ -471,6 +473,7 @@ Five kinds. One state set for all of them.
   items marked.
 - Answers that are still under the foot where that sticks are counted on its rule, in the middle, in a round of its own
   ground: "2 more answers below" (`--ds-cap`). One that is more than half in sight is not counted.
+  The question that opens under a run is said there too while it waits for an answer: "The question is below".
 - Must not: fill a row with a result tint; use a border on the row's sides; be shorter than 44px.
 
 ### A picture with a question
@@ -558,13 +561,18 @@ Five kinds. One state set for all of them.
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
 - What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
-- **On a page of its own** (the website's lessons, the file on the student's disk) there is no chat. There a question
+- **On a page of its own** (the file on the student's disk) there is no chat. There a question
   opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
   says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
   its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
+- **On show** (the website's lessons, `data-ask="off"` on the page's `<html>`) nobody is there to ask. No Ask, no button
+  that opens Claude, no line that speaks of it, and no "About this view" in Settings. What is left stands by itself: the
+  recap asks for no explanation and has its key points open, and with nothing left to do it has no foot; a line of code
+  without a note is no button; a program that Python did not come for is read, Continue goes on, and it stays out of the
+  review while Python is missing; the time at the opening leaves the explanation out.
 - That line goes with what it is about: as the card turns to the next question or part, it is gone. In the recap it stays,
   with "Copy", for as long as it is the last message sent.
 - The recap's message has the lesson's sources after it, a line each: the web pages the lesson cites, what the student gave
@@ -955,8 +963,8 @@ stands higher in the picture than the level it has.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
 - The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
   corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
-  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. A speed beside its slider has
-  no label.
+  pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. Under 600px the two poses are
+  right under the drawing, over the caption, so that one sees what they change. A speed beside its slider has no label.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
 - A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
   a dark look it has a rim in the same line.

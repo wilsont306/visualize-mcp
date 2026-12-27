@@ -29,10 +29,10 @@ function rendererFor(canvas) {
 }
 
 // Without WebGL: the poses in words, in order.
-function posesList(frames, rich) {
+function posesList(frames, rich, mayAsk) {
   const captions = frames.map((f) => f.caption).filter(Boolean);
   return [
-    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : 'This device can’t draw the 3D model. Ask Claude to describe the move.'),
+    el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : `This device can’t draw the 3D model.${mayAsk ? ' Ask Claude to describe the move.' : ''}`),
     captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, rich(text)))) : null,
   ].filter(Boolean);
 }
@@ -41,20 +41,20 @@ function posesList(frames, rich) {
 const words = (id) => id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
 // The rig in its own card (c), as a figure: the drawing, with the pose's number in its corner, the pose's caption, and
-// the key to the parts it does not name; then the time in the move, the speed, and a pose back or on. The card's main button plays it,
+// the key to the parts it does not name; then the time in the move, the speed, and a pose back or on (on a phone right under the drawing). The card's main button plays it,
 // and once the move has been seen to its end that is Continue, with Play again beside it. With compact set, inside a
 // steps card: the drawing and its key (view), and Play this step with the speed (controls), while the steps move it with
 // go(from, to), which plays the move from one moment to the next (or shows the second at once, without animate), and
 // light the parts each is about with highlight(ids), and stop() ends what plays. names: what each part is called, by id; said: the lesson's words, which
 // may tell parts of one kind apart. drawn is false where the device can't draw it: the card lists the poses instead, and a
 // steps card keeps its flat diagram.
-export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { compact = false, names = {}, said = '' } = {}) {
+export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
   const T = duration(b);
   const frames = filled(b);
   const parts = kinds(b.parts, (p) => plain(names[p.id] ?? words(p.id)), said);
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
-  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich), drawn: false };
+  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich, mayAsk), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
   // The pose's caption, said aloud as it changes (a live region), from the buttons and the slider as while it plays. It
   // keeps the height of the longest one (each is under the shown one, out of sight), so what is under it stays put as
@@ -469,9 +469,18 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice }, { com
   show(0);
   stop();
   stage.append(count, hint);
-  const nodes = [
-    el('figure', { className: 'figure' }, stage, captions, key),
-    el('div', { className: 'rig-scrub' }, scrub, speed, el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next)),
-  ];
-  return { nodes, drawn: true };
+  const figure = el('figure', { className: 'figure' }, stage, captions, key);
+  const row = el('div', { className: 'rig-scrub' }, scrub, speed);
+  // On a phone the drawing would be out of sight by the time one gets down to the row, so there the two are right under it.
+  const poses = el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next);
+  const roomy = matchMedia('(min-width: 600px)');
+  const putPoses = () => {
+    const on = document.activeElement;
+    if (roomy.matches) row.append(poses);
+    else stage.after(poses);
+    if (poses.contains(on)) on.focus({ preventScroll: true });
+  };
+  roomy.addEventListener('change', putPoses);
+  putPoses();
+  return { nodes: [figure, row], drawn: true };
 }

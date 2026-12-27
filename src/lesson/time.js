@@ -114,14 +114,15 @@ export const isSet = ({ blocks }) => blocks.length === 1 && blocks[0].type === '
 
 // How long a lesson takes, in seconds: { all, steps }, with a time for each block that is a step of its own (a drawing only
 // a question shows has none, and the page has taken those out before). It is one the checks have passed.
-// clips: the research's references, for the length of the moments a footage block shows.
-export function secondsOf(lesson, clips = []) {
+// clips: the research's references, for the length of the moments a footage block shows. explained: whether the recap asks for
+// the goal in their own words, which it does where Claude can check them (a lesson on show has no such part).
+export function secondsOf(lesson, clips = [], { explained = true } = {}) {
   if (lesson.blocks[0]?.type === 'exam') return { all: examSeconds(lesson.blocks[0].questions), steps: [] };
   const blocks = lesson.blocks.filter(isStep);
   const steps = blocks.map((b) => step(b, clips));
   const opening = read(lesson.goal, blocks.map((b) => [b.title, b.summary])) + look(lesson.image) + PRESS;
   // At the end of a set nobody has to explain anything: the box for it is there, and most go past it.
-  const recap = read(lesson.goal, lesson.keyPoints) + (isSet(lesson) ? 0 : EXPLAIN);
+  const recap = read(lesson.goal, lesson.keyPoints) + (isSet(lesson) || !explained ? 0 : EXPLAIN);
   return { all: opening + sum(steps, (s) => s) + recap, steps };
 }
 

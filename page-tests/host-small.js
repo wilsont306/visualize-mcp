@@ -3,10 +3,11 @@
 // A photo's credit, and Ask and the other messages in a lesson opened as a page of its own, where there is no chat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openHost, useHost, now, primary, press, until, mediaFor, results, opened, picture, browser, loadClip, trackHands, claude, SHOTS } from './harness.js';
+import { openHost, useHost, now, primary, label, checkAs, press, until, mediaFor, results, opened, picture, browser, loadClip, trackHands, claude, SHOTS } from './harness.js';
 import { buildLesson } from '../src/page.js';
 import { background, offered } from '../src/page/alone.js';
 import { readLesson } from '../src/lesson/check.js';
+import { minutesSaid, secondsOf } from '../src/lesson/time.js';
 
 useHost(['quicksort', 'balisong-y2k', 'photosynthesis-notes']);
 
@@ -39,8 +40,8 @@ test('a photo’s credit names its author and licence, or says that they are on 
 
 // The quicksort lesson as the website and the file on the student's disk have it: baked into the page, with no host.
 // Claude's address is answered here, and what was opened is kept. change: fields of the lesson to put in place of its own;
-// sources: those of its research. media: its photos, by their place.
-async function alone(context = {}, ex = 'quicksort', change = {}, sources = null, media = {}) {
+// sources: those of its research. media: its photos, by their place; marks: what stands on its <html> beside that.
+async function alone(context = {}, ex = 'quicksort', change = {}, sources = null, media = {}, marks = '') {
   const { lesson: whole, brief: research } = results[ex].result.structuredContent;
   const lesson = { ...whole, ...change };
   const brief = { ...research, ...(sources && { sources }) };
@@ -49,7 +50,7 @@ async function alone(context = {}, ex = 'quicksort', change = {}, sources = null
   const opens = [];
   await ctx.route(/^https?:/, (r) => r.abort());
   await ctx.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: picture(600, 800) }));
-  await ctx.route('https://lesson.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+  await ctx.route('https://lesson.test/', (r) => r.fulfill({ contentType: 'text/html', body: html.replace('<html', `<html ${marks}`) }));
   await ctx.route('https://claude.ai/**', (r) => (opens.push(new URL(r.request().url())), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
   const page = await ctx.newPage();
   await page.goto('https://lesson.test/');
@@ -384,6 +385,190 @@ test('with no chat, what goes with a question names its options and never its an
   assert.equal(offered({ kind: 'text', highlight: ['b'], hide: ['b'] }, eye), 'It shows a drawing, “An eye”, with these parts: “lens”, one marked “?”. Lit up: one marked “?”.');
   assert.equal(offered({ kind: 'scene', options: ['It turns', 'It stays'], picture: { caption: 'A lock, cut open' } }), 'It shows a picture in 3D: “A lock, cut open”. I can choose from: “It turns”, “It stays”.');
   assert.equal(offered({ kind: 'choice', options: ['Ice', 'Salt'], image: { alt: 'White cubes' } }), 'It shows a photo: “White cubes”. I can choose from: “Ice”, “Salt”.');
+});
+
+// ---- A lesson on show, as on the website ---------------------------------------------------------------------------
+
+const onShow = (ex, change, context, marks = '') => alone({ viewport: { width: 1280, height: 900 }, ...context }, ex, change, null, {}, `data-ask="off" ${marks}`);
+// What a lesson says where somebody can be asked: all that stands in the page, folded or not, but not what is hidden.
+const NEEDS_CLAUDE = /Claude|\bchat\b|\btutor\b|\bAsk (about|if|what|to)\b|in your own words|Practise more|More problems|in a new tab/i;
+const said = (page) => page.evaluate(() => {
+  const words = [];
+  for (const walk = document.createTreeWalker(document.querySelector('#nb'), NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+    const { data, parentElement } = walk.currentNode;
+    if (data.trim() && !parentElement.closest('[hidden], script, style, .sr')) words.push(data.trim());
+  }
+  return words.join(' | ');
+});
+
+test('a lesson on show has no Ask and says nothing of Claude, on any step, wrong or right, and in the settings', { timeout: 120000 }, async () => {
+  for (const ex of ['quicksort', 'balisong-y2k', 'photosynthesis-notes']) {
+    const { ctx, page, opens, lesson } = await onShow(ex);
+    const clean = async (where) => assert.doesNotMatch(await said(page), NEEDS_CLAUDE, `${ex}, ${where}`);
+    try {
+      assert.equal(await page.locator('#ask-btn').isVisible(), false);
+      await clean('the goal');
+      for (const { id, type } of lesson.blocks) {
+        await page.locator(`#chips [data-step="${id}"]`).click();
+        await clean(id);
+        if (type !== 'quiz' && type !== 'practice') continue;
+        // Through its questions to the next step: the first option picked where there are some, what the foot offers otherwise.
+        for (let n = 0; (await now(page).getAttribute('id')) === `step-${id}`; n++) {
+          assert.ok(n < 60, `${ex}, ${id}: it does not get on`);
+          const option = now(page).locator('.opt input:enabled');
+          if (await option.count()) await option.first().check();
+          const main = now(page).locator('.acts [data-primary]:not([aria-disabled="true"]):visible');
+          await ((await main.count()) ? main : now(page).locator('.acts button:not([data-primary]):visible')).first().click();
+          await clean(`${id}, after press ${n + 1}`);
+        }
+      }
+      await page.locator('#settings-btn').click();
+      assert.equal(await page.locator('#about').isVisible(), false);
+      assert.doesNotMatch(await page.locator('#settings').innerText(), /chat|About this view/i);
+      assert.equal(opens.length, 0);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
+test('on show, a reason for an answer one was not sure of stands beside the lesson’s, and leads on', { timeout: 25000 }, async () => {
+  const { ctx, page, lesson } = await onShow('photosynthesis-notes');
+  try {
+    const { id, questions } = lesson.blocks.find((b) => b.id === 'exam');
+    const k = questions.findIndex((q) => q.kind === 'choice');
+    await page.locator(`#chips [data-step="${id}"]`).click();
+    for (let n = 0; n < k; n++) await now(page).getByRole('button', { name: 'Skip', exact: true }).click();
+    await now(page).locator(`.opt input[value="${questions[k].answer}"]`).check();
+    await checkAs(page, 'Not sure');
+    await now(page).locator('textarea.explain').fill('It is in my notes.');
+    await primary(page).click();
+    await now(page).getByText('Why it is right:').waitFor();
+    assert.equal(await now(page).locator('.acts button:visible').count(), 1, 'the way on is all there is');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a program Python did not come for is read and gone on from, without a guess, and does not come back while Python is missing; its lines without a note are no buttons', { timeout: 60000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const code = { id: 'guess', type: 'code', title: 'What does it print?', prompt: 'Read it first.', language: 'python', task: 'predict', code: 'a = [3, 1, 2]\na.sort()\nprint(a)', because: 'sort puts them in order.', notes: [{ line: 2, text: 'sort changes the list itself.' }], sources: blocks[0].sources };
+  const { ctx, page } = await onShow('quicksort', { blocks: [blocks[0], code] });
+  try {
+    await page.locator('#chips [data-step="guess"]').click();
+    await now(page).getByText('Read the code, then go on.').waitFor({ timeout: 30000 });
+    assert.doesNotMatch(await said(page), NEEDS_CLAUDE);
+    const pressed = await now(page).locator('.code-gutter .ln').evaluateAll((all) => all.map((one) => one.localName));
+    assert.deepEqual(pressed, ['span', 'button', 'span']);
+    assert.equal(await label(page), 'Continue');
+    await primary(page).click();
+    await now(page).getByRole('heading', { name: 'Recap' }).waitFor();
+    assert.match(await now(page).innerText(), /It couldn’t be checked without Python\./);
+    assert.equal(await page.locator('.step[id*=review]').count(), 0, 'the review could not check it either');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a line’s note leads the keyboard back, also when no line has a note any more', { timeout: 60000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  const code = { id: 'change', type: 'code', title: 'Turn it round', prompt: 'Print the largest first.', language: 'python', task: 'modify', code: 'a = [3, 1, 2]\na.sort()\nprint(a)', solution: 'a = [3, 1, 2]\na.sort(reverse=True)\nprint(a)', because: 'reverse turns the order round.', notes: [{ line: 2, text: 'sort changes the list itself.' }], sources: blocks[0].sources };
+  const { ctx, page } = await onShow('quicksort', { blocks: [blocks[0], code] });
+  try {
+    await page.locator('#chips [data-step="change"]').click();
+    const gutter = now(page).locator('.code-gutter').first(), line = gutter.getByRole('button'), close = now(page).getByRole('button', { name: 'Close', exact: true });
+    const on = () => page.evaluate(() => document.activeElement.closest('.code-gutter, .step')?.className ?? 'nowhere');
+    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [1, 'group', 'Lines: pick one to read about it']);
+    await line.click();
+    await now(page).getByText('sort changes the list itself.').waitFor();
+    await close.click();
+    assert.match(await on(), /code-gutter/);
+    await line.click();
+    await now(page).locator('.code-edit').fill('a = [3, 1, 2]\na.sort(reverse=True)\nprint(a)'); // the line it is about is another one now
+    await close.press('Enter');
+    assert.deepEqual([await line.count(), await gutter.getAttribute('role'), await gutter.getAttribute('aria-label')], [0, null, null], 'there is nothing to pick');
+    assert.notEqual(await on(), 'nowhere');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a clip lesson where the page may not film says so in words of its own, and is walked to its end', { timeout: 60000 }, async () => {
+  const { ctx, page, lesson } = await onShow('balisong-y2k');
+  try {
+    await page.addInitScript(() => { for (const policy of ['permissionsPolicy', 'featurePolicy']) Object.defineProperty(document, policy, { configurable: true, value: { allowsFeature: () => false } }); });
+    await page.reload();
+    await page.waitForSelector('html[data-ready]');
+    let clips = 0;
+    for (const { id, type } of lesson.blocks) {
+      await page.locator(`#chips [data-step="${id}"]`).click();
+      assert.doesNotMatch(await said(page), NEEDS_CLAUDE, id);
+      if (type !== 'footage') continue;
+      clips++;
+      assert.match(await now(page).locator('.try-note').first().innerText(), /^The camera can’t be used here\. Film your try on your phone, then press Load my clip\.$/);
+    }
+    assert.ok(clips, 'the lesson has a clip');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, a lesson says how long it takes without the part it does not ask for', { timeout: 25000 }, async () => {
+  const { lesson } = results.quicksort.result.structuredContent, sources = results.quicksort.result.structuredContent.brief?.references;
+  const { ctx, page } = await onShow('quicksort');
+  try {
+    const opens = await page.locator('#cell-goal .plan-h').innerText();
+    assert.ok(opens.includes(`about ${minutesSaid(secondsOf(lesson, sources, { explained: false }).all)} min`), opens);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('on show, the recap has its key points open and no empty foot; what is left to do is still its button', { timeout: 25000 }, async () => {
+  const { blocks } = results.quicksort.result.structuredContent.lesson;
+  for (const [what, some, foot] of [['with a question left', blocks.filter((b) => b.type !== 'practice' && b.type !== 'code'), true], ['with nothing left', blocks.filter((b) => b.type === 'note').slice(0, 1), false]]) {
+    const { ctx, page } = await onShow('quicksort', { blocks: some });
+    try {
+      await page.locator('#chips [data-step="recap"]').click();
+      if (!foot) await page.locator(`#chips [data-step="${some[0].id}"]`).click().then(() => primary(page).click());
+      const recap = now(page);
+      await recap.getByRole('heading', { name: 'Recap' }).waitFor();
+      assert.ok(await recap.locator('.key-points li').first().isVisible(), what);
+      assert.equal(await recap.locator('.explain-back').count(), 0);
+      assert.equal(await recap.locator('.acts').isVisible(), foot, what);
+      assert.doesNotMatch(await said(page), NEEDS_CLAUDE, what);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
+
+test('on show, a lesson that can’t be shown says so and offers nothing', { timeout: 25000 }, async () => {
+  const { ctx, page } = await onShow('quicksort', { blocks: [] });
+  try {
+    await page.getByRole('heading', { name: 'This lesson can’t be shown' }).waitFor();
+    assert.doesNotMatch(await said(page), NEEDS_CLAUDE);
+    assert.equal(await page.locator('#retry').isVisible(), false);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('in a frame as tall as the lesson nothing sticks by itself, and the style is still the student’s', { timeout: 25000 }, async () => {
+  const { ctx, page } = await onShow('quicksort', {}, { viewport: { width: 820, height: 500 } }, 'data-frame="tall"');
+  try {
+    await page.evaluate(() => localStorage.setItem('learn-settings', JSON.stringify({ style: 'paper' })));
+    await page.reload();
+    await page.waitForSelector('html[data-ready]');
+    assert.deepEqual(await page.evaluate(() => { const { display, style } = document.documentElement.dataset; return [display, style]; }), ['inline', 'paper']);
+    assert.equal(await now(page).locator('.acts').evaluate((acts) => getComputedStyle(acts).position), 'relative');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((one) => getComputedStyle(one).position === 'sticky').map((one) => one.className)), []);
+    await page.locator('#settings-btn').click();
+    await page.getByRole('radio', { name: 'Bold' }).check();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.style), 'bold');
+  } finally {
+    await ctx.close();
+  }
 });
 
 test('a chat that takes no messages offers the text to copy, as before, and opens nothing', { timeout: 25000 }, async () => {

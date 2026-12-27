@@ -4,10 +4,6 @@ photo-hela-i.webp
   National Institutes of Health (NIH), Public domain
   https://commons.wikimedia.org/wiki/File:HeLa-I.jpg
 
-photo-pancreatic-acinar-cells-tem.webp
-  Louisa Howard, Public domain
-  https://commons.wikimedia.org/wiki/File:Pancreatic_acinar_cells_-_TEM.jpg
-
 photo-ibm-077-collator-chm-agr.webp
   ArnoldReinhold, CC BY-SA 4.0
   https://creativecommons.org/licenses/by-sa/4.0/

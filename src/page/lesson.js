@@ -210,8 +210,14 @@ export function start() {
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
-  // Beside a button that does so, on a page of its own.
-  const leaves = () => (ALONE ? el('span', { className: 'small-note' }, LEAVES) : null);
+  // A lesson on show, as on the website (data-ask="off" on its <html>): nobody is there to ask. So there is no Ask, nothing
+  // else that writes to Claude, and no word of it; what is left stands by itself.
+  const MAY_ASK = document.documentElement.dataset.ask !== 'off';
+  const askAbout = (what) => (MAY_ASK ? ` Ask Claude about ${what}.` : '');
+  if (!MAY_ASK) $('ask-btn').hidden = $('about').hidden = true; // About this view is to check a chat by
+  // Beside a button that opens Claude, on a page of its own.
+  const LEAVING = ALONE && MAY_ASK ? LEAVES : '';
+  const leaves = () => (LEAVING ? el('span', { className: 'small-note' }, LEAVING) : null);
   // The page's own text is written for a chat (lesson.html).
   if (ALONE) {
     document.querySelector('[name="look"][value="auto"]').nextSibling.data = 'Match the device';
@@ -260,12 +266,13 @@ export function start() {
   const leftToClaude = (key) => askedKeys.has(key) && !outcomes.has(key);
   const unchecked = (key) => leftToClaude(key) && !reviewed.has(key);
   const askedWord = (key) => (askedKeys.get(key) ? 'sent' : 'not checked');
-  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known).
+  // What the review is for: answered wrong, skipped on purpose, or guessed (a lucky guess is right, but not yet known). Not
+  // code that could not be checked, while Python is still not there and nobody can be asked: the review could not either.
   const needsReview = (key) => {
     const o = outcomes.get(key);
     return o ? !o.right || o.sure === 'guess' : skippedKeys.has(key);
   };
-  const toReview = (key) => needsReview(key) && !reviewed.has(key);
+  const toReview = (key) => needsReview(key) && !reviewed.has(key) && !(noPython && askedKeys.has(key) && !MAY_ASK);
   // How many review cards each has had ("block:index"): a try again from the recap is another, on a new problem where
   // the page makes one.
   const cardsMade = new Map();
@@ -295,6 +302,7 @@ export function start() {
   const isLeft = (key) => !outcomes.has(key) && !skippedKeys.has(key);
   let runPython = null;
   let pythonReady = null; // a promise, once a lesson with code opens: Python loads while the student reads
+  let noPython = false; // it did not load, and has not since
 
   let paced = true; // step by step (the default); false shows every cell at once
   let steps = []; // { kind: 'block' | 'review' | 'recap', id, title, row, line, cell, c, outcome }
@@ -400,13 +408,22 @@ export function start() {
   // can be 320px wide. So the mode picks the look, and the layout follows the frame's width (the stylesheet's width
   // rules), whatever the mode.
   let display = globalThis.__DISPLAY__ ?? 'inline';
-  const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__) && display === 'inline';
+  // The website's home page has a lesson in a frame of its own that is always as tall as the lesson (data-frame="tall" on
+  // its <html>). A chat fits its frame the same way, so the lesson is laid out and brought into view as there: nothing
+  // sticks by itself, and nothing goes by the frame's height. The style is still the student's. That page is of the same site,
+  // so the lesson can see where in its window the frame is (AROUND): it holds the foot of the open card there (holdFoot), and
+  // moves nothing while the reader is elsewhere (toScreen). Each time that page scrolls, it says so by a scroll event here.
+  const TALL_FRAME = document.documentElement.dataset.frame === 'tall';
+  const AROUND = TALL_FRAME && frameElement ? { box: frameElement, page: parent } : null;
+  if (TALL_FRAME) document.documentElement.dataset.display = display;
+  const inlineInChat = () => Boolean(host || globalThis.__DISPLAY__ || TALL_FRAME) && display === 'inline';
+  const wearsChat = () => inlineInChat() && !TALL_FRAME;
   const syncTheme = () => {
     const chat = hostTheme ?? (darkQuery.matches ? 'dark' : 'light');
     const look = settings.look === 'auto' ? chat : settings.look === 'dark' ? 'dark' : 'light';
     const root = document.documentElement;
     root.dataset.theme = look;
-    root.dataset.style = inlineInChat() ? 'claude' : settings.style;
+    root.dataset.style = wearsChat() ? 'claude' : settings.style;
     for (const k of ['text', 'font']) root.dataset[k] = settings[k];
     // The chat's colours only while the page is in the chat's mode. In the other one it takes the values Claude gives for
     // that mode (CSS: the tokens' own) and paints a ground of its own, as the chat's would show through.
@@ -419,7 +436,7 @@ export function start() {
     for (const k of ['look', 'style', 'text', 'font', 'sure']) {
       for (const r of document.querySelectorAll(`input[name="${k}"]`)) r.checked = r.value === settings[k];
     }
-    $('style-pick').hidden = inlineInChat();
+    $('style-pick').hidden = wearsChat();
     for (const s of steps) s.c.repaint?.();
   };
   darkQuery.addEventListener('change', syncTheme);
@@ -1938,8 +1955,8 @@ export function start() {
       c.primary('Explain', () => {
         const words = box.value.trim();
         tell({ ...focus, explained: words });
-        const ask = btn('Ask Claude to check it');
-        ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
+        const ask = MAY_ASK && btn('Ask Claude to check it');
+        if (ask) ask.addEventListener('click', () => askTutor(`Is my reason right? The question: ${quoted(v.q)} The answer: ${closed(quoted(r.truth))} My reason: ${words}`, c.step, ask));
         c.tell('unsure', head, r.note, el('p', {}, el('b', {}, 'Your reason: '), '“', el('bdi', {}, words), '”'), because({ lead: 'Why it is right:', back: true }), ...settled());
         finish('right');
         c.secondary(ask, leaves());
@@ -2259,7 +2276,7 @@ export function start() {
       if (untried && !answered) parts.push(skipped ? `${untried} not tried` : 'not tried');
       return { text: parts.join(' · '), state: blockState(keys) };
     };
-    const more = kind === 'practice' ? btn('More problems like these') : null;
+    const more = kind === 'practice' && MAY_ASK ? btn('More problems like these') : null;
     more?.addEventListener('click', () => post([{ type: 'text', text: ALONE ? `Please give me more practice on ${quoted(subject())}: new problems, different from these: ${list.map((q) => quoted(clip(q.q, 160))).join(', ')}. One at a time, and wait for my answer. My score so far: ${tally()}.` : `Please give me more practice on ${quoted(subject())}: new problems, different from these (use the practice tool). My score so far: ${tally()}.` }], tutorNote(c.acts)));
     function show(j) {
       k = j;
@@ -2312,7 +2329,7 @@ export function start() {
     show(0);
   }
 
-  const ctx = () => ({ leaves: ALONE ? LEAVES : '', say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
+  const ctx = () => ({ mayAsk: MAY_ASK, leaves: LEAVING, say, tell, rich, plain, own, btn, tool, icon, player, choice, touch: () => document.documentElement.dataset.touch === 'on', brief, post, inView, showInTurn, tall: TALL_FRAME, openLink: host?.openLink ? (url) => host.openLink({ url }).catch(() => window.open(url, '_blank', 'noopener')) : null });
   // The run, then practice in the cell: its first result is the step's, like a code exercise's.
   const algorithmView = (b, c) =>
     c.body.append(
@@ -2377,10 +2394,15 @@ export function start() {
     });
   };
   const python = () => (runPython ??= createRunner(globalThis.__PYTHON_BASE__ ? { base: globalThis.__PYTHON_BASE__ } : {}));
+  function loadPython() {
+    const load = python()('').then(() => true);
+    pythonReady = load;
+    load.then(() => (noPython = false), () => (noPython = load === pythonReady || noPython));
+    return load;
+  }
   function reloadPython() {
     runPython = null;
-    pythonReady = python()('').then(() => true);
-    pythonReady.then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
+    loadPython().then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
     return pythonReady;
   }
 
@@ -2495,8 +2517,8 @@ export function start() {
     const blocks = here.filter((x) => x.part === 'block');
     const items = here.filter((x) => x.part !== 'block');
     const lines = [];
-    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', own(blocks[0].title), '” couldn’t be shown on this page. Ask Claude about it.'] : ['A part of the lesson couldn’t be shown on this page. Ask Claude about it.']);
-    if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page. Ask Claude about them.`]);
+    if (blocks.length === 1) lines.push(blocks[0].title ? ['“', own(blocks[0].title), `” couldn’t be shown on this page.${askAbout('it')}`] : [`A part of the lesson couldn’t be shown on this page.${askAbout('it')}`]);
+    if (blocks.length > 1) lines.push([`${blocks.length} parts of the lesson couldn’t be shown on this page.${askAbout('them')}`]);
     if (items.length) lines.push([`${items.length} ${items[0].part}${items.length > 1 ? 's' : ''} here couldn’t be shown on this page.`]);
     return lines.length ? el('div', { className: 'left-out' }, ...lines.map((parts) => el('p', {}, ...parts))) : null;
   }
@@ -2517,7 +2539,7 @@ export function start() {
   // about how long it takes, and its level.
   const onlyProblems = ({ blocks }) => (blocks.every((b) => b.type === 'practice') ? blocks.reduce((n, b) => n + b.problems.length, 0) : 0);
   const sizeOf = (l) =>
-    [isExam(l) ? plural(l.blocks[0].questions.length, 'question') : onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references).all)} min`, isExam(l) ? l.blocks[0].level : l.level].filter(Boolean).join(' · ');
+    [isExam(l) ? plural(l.blocks[0].questions.length, 'question') : onlyProblems(l) ? plural(onlyProblems(l), 'problem') : plural(l.blocks.length, 'step'), `about ${minutesSaid(secondsOf(l, brief?.references, { explained: MAY_ASK }).all)} min`, isExam(l) ? l.blocks[0].level : l.level].filter(Boolean).join(' · ');
   function introStep() {
     const goal = isSet() ? subject() : lesson.goal ?? lesson.topic; // a goal the page could not read was left out
     const step = makeStep({ kind: 'intro', id: 'goal', title: isSet() ? 'Start' : 'Goal', heading: goal });
@@ -2713,7 +2735,7 @@ export function start() {
 
   // A wrong prediction, back in the review. Python's output was shown, so guessing it again would test memory: the
   // student says why it printed that, sees the lesson's own reason and its notes on the lines (or its hint) beside theirs, and
-  // says whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat.
+  // says whether they had it. With nothing on the page to compare, the tutor can check the reason in the chat, if there is one.
   function whyItPrinted(c, step, { key, b, o }) {
     const lines = String(b.code).split('\n');
     const notes = (b.notes ?? []).map((n) => {
@@ -2740,7 +2762,7 @@ export function start() {
     c.asks = () => ({ about: `${exercise}I predicted:${fenced(o.said, 400)}It printed:${fenced(o.truth, 600)}`, list: box.readOnly ? WHY_ASKS.told : WHY_ASKS.open });
     const skip = btn('Skip');
     const notYet = btn('Not yet');
-    const check = btn('Ask Claude to check it');
+    const check = MAY_ASK && btn('Ask Claude to check it');
     const off = () => (box.value.trim() ? '' : 'Write why first');
     box.addEventListener('input', () => c.gate(off()));
     // How the review went: false for Not yet, else null, explained, since the page has no check of a reason (I had it
@@ -2757,9 +2779,9 @@ export function start() {
         const words = box.value.trim();
         box.readOnly = true;
         tell({ type: 'review', block: b.id, kind: 'code', explained: words });
-        check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
+        if (check) check.addEventListener('click', () => askTutor(`Is my reason right? ${exercise}It printed:${fenced(o.truth, 600)}My reason: ${words}`, step, check));
         if (!reasons.length) {
-          c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
+          if (MAY_ASK) c.tell('hint', 'Check it with Claude', 'The lesson has no notes on this code to compare your reason with.');
           rate(null, 'explained', 'unsure');
           return c.secondary(check, leaves());
         }
@@ -2814,7 +2836,8 @@ export function start() {
   // The recap: say it back first, in your own words; then how each question went; what to go over, a row a step; and the
   // key points and the sources, folded. Its one button is what is most worth doing next: the review, the questions left,
   // a part not opened yet, or more practice. The key points open once the student has explained it, so they recall
-  // before they read.
+  // before they read. Where nobody is there to read an explanation it asks for none: the key points are open, and with
+  // nothing left to do there is no button.
   function recapStep() {
     const step = makeStep({ kind: 'recap', id: 'recap', title: 'Recap', acts: true });
     step.build = () => {
@@ -2831,7 +2854,7 @@ export function start() {
       const send = el('button', { type: 'button', className: 'btn' }, icon('ask'), ALONE ? 'Open in Claude' : 'Send to Claude');
       const sent = el('p', { className: 'small-note', ariaLive: 'polite' }, ALONE ? 'It opens in a new tab, where Claude checks it against the sources.' : 'Claude checks it against the sources and answers in the chat.');
       const points = keyPoints();
-      const keys = points.length ? el('details', { className: 'key-points' }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
+      const keys = points.length ? el('details', { className: 'key-points', open: !MAY_ASK }, el('summary', {}, 'Key points'), el('ul', {}, ...points.map((p) => el('li', {}, rich(p))))) : null;
       const sendIt = async () => {
         const text = words.value.trim();
         if (!text) {
@@ -2881,7 +2904,7 @@ export function start() {
         'details',
         { className: 'srcs' },
         el('summary', {}, `Sources (${brief.sources.length})`),
-        el('p', { className: 'small-note' }, `Written by the AI from these sources. ${partlyRead()}Ask if something looks wrong.`),
+        el('p', { className: 'small-note' }, `Written by the AI from these sources. ${partlyRead()}${MAY_ASK ? 'Ask if something looks wrong.' : ''}`.trim()),
         el(
           'ol',
           { id: 'sources' },
@@ -2894,7 +2917,7 @@ export function start() {
           }),
         ),
       );
-      c.body.append(...[gap, explain, tally, look, el('div', { className: 'folds' }, keys, sources)].filter(Boolean));
+      c.body.append(...[gap, MAY_ASK && explain, tally, look, el('div', { className: 'folds' }, keys, sources)].filter(Boolean));
 
       // How the lesson went, in a line: each kind of check, the review, and Try it's counts against their targets.
       const results = () => {
@@ -3092,9 +3115,10 @@ export function start() {
         c.primary(...(todo ?? (main === 'back' ? [ways.label(), ways.press] : FOOT[main])));
         if (main === 'back' && ways.isOpen()) c.gate('Pick one', ways.first());
         c.secondary(second[beside]);
+        c.acts.hidden = !todo && !MAY_ASK;
         // A test that is here is short, and starts at once. The rest goes to Claude.
         if (main === 'test') c.aside(shortTest?.exam.answered() ? `${shortTest.exam.answered()} of ${shortTest.list.length} answered` : (shortTest ?? shortOne()).size);
-        else if (ALONE && !todo) c.aside(LEAVES);
+        else if (ALONE && !todo) c.aside(LEAVING);
         else if (main === 'practise' && (missed || open.length)) c.aside(missed ? 'On what you missed' : 'On what wasn’t checked', { ifRoom: true }); // beside Test me, which sounds much like it
         if (held) c.refocus();
       };
@@ -3207,7 +3231,7 @@ export function start() {
     subject: lesson.topic,
     paced: () => paced,
     isOpen: (step) => steps[at] === step,
-    leaves: ALONE ? LEAVES : '',
+    leaves: LEAVING,
     ...own,
   });
 
@@ -3308,7 +3332,7 @@ export function start() {
   function cannotShow(step, err, part = null) {
     console.error(err);
     const c = step.c;
-    const note = el('div', { className: 'left-out' }, el('p', {}, 'This part couldn’t be shown on this page. Ask Claude about it.'));
+    const note = el('div', { className: 'left-out' }, el('p', {}, `This part couldn’t be shown on this page.${askAbout('it')}`));
     if (part) part.replaceWith(note);
     else {
       const kept = c.body.querySelector(':scope > .left-out'); // the blocks left out before it
@@ -3615,7 +3639,7 @@ export function start() {
   const summaryOf = (s) => {
     if (s.what) return s.what(); // a test's card
     if (s.kind === 'intro') return lesson.goal ?? 'What you will be able to do';
-    if (s.kind === 'recap') return 'Say it back in your own words.';
+    if (s.kind === 'recap') return MAY_ASK ? 'Say it back in your own words.' : 'How it went, and what to remember.';
     if (s.block.summary) return s.block.summary;
     const line = MADE_UP[s.block.type](s.block);
     return restates(line, s.title) ? '' : line;
@@ -4474,7 +4498,29 @@ export function start() {
   const headSticks = () => sticks($('head'));
   const footNow = () => (panel ? PANELS[panel] : !lesson ? $('wait') : paced ? steps[at]?.cell : null)?.querySelector(':scope > .acts:not([hidden])') ?? null;
   const footSticks = () => sticks(footNow());
-  const footCover = () => (footSticks() ? footNow().offsetHeight + parseFloat(getComputedStyle(footNow()).bottom) : insets.bottom);
+  const footCover = () => (AROUND && footNow() ? footNow().offsetHeight + UNDER : footSticks() ? footNow().offsetHeight + parseFloat(getComputedStyle(footNow()).bottom) : insets.bottom);
+  // Nothing sticks in a frame as tall as the lesson. There the foot of what is open is moved up instead, by as much as it is past the end
+  // of the window around the frame, UNDER px over that end, but no nearer to the top of its card than CARD px. As the card
+  // scrolls by, the foot does what one that sticks does.
+  const UNDER = 16;
+  const CARD = 320;
+  let lifted = { foot: null, by: 0 }; // the foot that is moved up, and by how much
+  function holdFoot() {
+    const foot = AROUND && footNow();
+    if (lifted.foot !== foot) letDown();
+    if (!foot) return null;
+    const [{ top, bottom }, card] = [foot.getBoundingClientRect(), foot.parentElement.getBoundingClientRect()];
+    const by = lifted.by + Math.min(AROUND.box.getBoundingClientRect().top + bottom + UNDER - AROUND.page.innerHeight, top - card.top - CARD);
+    if (by <= 0) return letDown();
+    foot.style.translate = `0 ${-by}px`;
+    lifted = { foot, by };
+    return foot;
+  }
+  function letDown() {
+    if (lifted.foot) lifted.foot.style.translate = '';
+    lifted = { foot: null, by: 0 };
+    return null;
+  }
   // What covers the top of the view: the host's top inset, or the head where it sticks, with as much room under it as over
   // it.
   function topClear() {
@@ -4487,7 +4533,7 @@ export function start() {
   // the count) or next to nothing, as at 400% zoom (.lowest, for it to give its room to the words). A media query sees the frame's height and not what the host lays over it. In the chat that height is the
   // card's, too: each time a rule came or went by it, the browser would lay the code out again, with a bar at its side.
   function markStuck() {
-    const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : null];
+    const [nb, head, foot] = [$('nb'), $('head'), footSticks() ? footNow() : holdFoot()];
     const { style } = document.documentElement;
     style.setProperty('--bar-h', `${topClear() - insets.top}px`);
     style.setProperty('--foot-h', `${footCover()}px`);
@@ -4508,12 +4554,15 @@ export function start() {
     // Answers to pick from that are out of sight under it: one is in sight as long as its middle is.
     const edge = foot.getBoundingClientRect().top;
     const below = [...foot.parentElement.querySelectorAll('.opt:has(input:enabled)')].filter((row) => isShown(row) && row.getBoundingClientRect().top + row.offsetHeight / 2 > edge).length;
+    // The question of a run's practice, too, while it waits for an answer: it opens as the run ends, and the foot is its from then on.
+    const asked = foot.parentElement.querySelector('.algo-practice:has(input:not([readonly])) .q');
     if (below) foot.dataset.below = `${below} more ${below === 1 ? 'answer' : 'answers'} below`;
+    else if (asked && isShown(asked) && asked.getBoundingClientRect().top + 12 > edge) foot.dataset.below = 'The question is below';
     else delete foot.dataset.below;
     // The words that are still under it, by at least half a line: all but the sources and a photo's credit.
     const more = [...foot.parentElement.querySelectorAll(SAYS)].some((part) => isShown(part) && part.getBoundingClientRect().bottom > edge + 12);
     foot.classList.toggle('more', more);
-    if (!panel) markMore(more);
+    if (!panel) markMore(more && !AROUND); // "More below" reads on in the page's own view
   }
   // What the open card says, or the panel in its place, in the parts that end it. A photo beside the words can end after them.
   const SAYS = ':scope > .body, .body > .photo > img, .body > .photo > figcaption > :not(.credit), :scope > .band > .comment > :not(.cites, .comment-more), .comment-more > details, :scope > .foot > :not(.cites), :scope.panel > :has(~ .acts)';
@@ -4552,8 +4601,22 @@ export function start() {
   // Brings parts into view on the screen, inline, where the chat scrolls the frame: only scrollIntoView reaches the chat
   // from inside the frame. Each comes into view scrolling as little as it can, in turn, so where they don't all fit the
   // last wins: name the one that matters most last. Each scroll is there before the next is worked out, in a chat that
-  // scrolls smoothly too.
-  const toScreen = (...parts) => parts.filter(isShown).forEach((part) => part.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
+  // scrolls smoothly too. A foot that is held at the window's end is there already, as one that sticks is.
+  function toScreen(...parts) {
+    if (readerElsewhere()) return;
+    const foot = AROUND && footNow();
+    for (const part of parts) if (isShown(part) && !foot?.contains(part)) part.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (AROUND) markStuck();
+  }
+  // Whether the reader of the page around a tall frame has gone on, down that page or to something else on it, while the
+  // lesson was still at work (Python on its way, a run that plays): then the page stays where they are. What covers the
+  // window's top there is in that page's scroll padding.
+  function readerElsewhere() {
+    if (!AROUND) return false;
+    const { top, bottom } = AROUND.box.getBoundingClientRect();
+    const covered = parseFloat(AROUND.page.getComputedStyle(AROUND.page.document.documentElement).scrollPaddingTop) || 0;
+    return !document.hasFocus() || bottom <= covered || top >= AROUND.page.innerHeight;
+  }
   // Part of a card in view with the card's actions, where the student sees them: on the screen inline, else in the
   // frame. Where they don't both fit, the part does, from its first line. One that has gone since (a comment, once the
   // student tries again) moves nothing.
@@ -4585,6 +4648,7 @@ export function start() {
   function land(step, y = 0) {
     scrollTo(0, y);
     if (!inlineInChat()) return;
+    if (TALL_FRAME && !document.hasFocus()) return; // started from outside, while the reader is somewhere else on that page
     const mine = (landing = {});
     onScreen().then(({ top, bottom }) => {
       if (landing !== mine || steps[at] !== step) return;
@@ -4906,7 +4970,7 @@ export function start() {
     const [heading, text, happened] = SCREENS(thing())[screen];
     showWait(true);
     $('msg-title').textContent = heading;
-    $('msg').textContent = text;
+    $('msg').textContent = MAY_ASK ? text : ''; // what Claude can do about it
     $('msg-detail').textContent = details;
     $('msg-more').open = false;
     $('msg-more').hidden = !details;
@@ -4914,7 +4978,7 @@ export function start() {
     // page of its own names it.
     const topic = window.__PARAMS__?.lesson?.topic;
     retryText = [`Can you make the ${thing()}${typeof topic === 'string' ? ` ${quoted(clip(topic, 160))}` : ''} again? ${happened}`, details.split('\n')[0]].filter(Boolean).join('\n\n');
-    $('retry-row').hidden = !happened;
+    $('retry-row').hidden = !happened || !MAY_ASK;
     document.title = 'Lesson';
     document.documentElement.dataset.ready = 'true';
     if (tellModel && found) unshown = `The student sees "${heading}". What the page found:\n${found}`;
@@ -4957,8 +5021,8 @@ export function start() {
     document.title = plain(lesson.topic);
     media = isTable(given.media) ? given.media : {};
     // Python loads while the student reads, so it is ready by the first code step.
-    pythonReady = lesson.blocks.some((b) => b.type === 'code') ? python()('').then(() => true) : null;
-    pythonReady?.catch(() => {});
+    pythonReady = null;
+    if (lesson.blocks.some((b) => b.type === 'code')) loadPython();
     if (testing) {
       const [b] = lesson.blocks;
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));

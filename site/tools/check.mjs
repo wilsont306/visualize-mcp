@@ -11,6 +11,7 @@ import { chromium, serve, SITE } from './serve.mjs';
 const read = async (file) => (await readFile(join(SITE, file), 'utf8')).replaceAll('\r\n', '\n'); // as git may end the lines on Windows
 const RUNS = (await Promise.all(Object.values(LESSONS).map(async ({ page }) => ((await read(page.replace('.html', '-words.js'))).includes('"type":"code"') ? page : null)))).filter(Boolean); // the lessons that run some Python
 const [html, ours] = await Promise.all([read('index.html'), readFile(join(SITE, '../package.json'), 'utf8').then(JSON.parse)]);
+const LEAST = Number((await read('style.css')).match(/\.lesson \{[^}]*?height: (\d+)px;/)[1]); // how high the box of a lesson is before it starts, and never less while it runs
 
 const ADDRESS = 'https://learn-mcp.pages.dev/';
 const FILE = 'https://github.com/wilsont306/visualize-mcp/releases/latest/download/visualize-mcp.mcpb';
@@ -506,20 +507,25 @@ const afresh = async (page, path = '') => { await page.goto('about:blank'); awai
 const running = (page) => page.locator('.lesson iframe:visible').contentFrame();
 const START = 'Start the lesson', LOADS = 'Loading the lesson…', LOST = 'It did not load. Try again';
 const goTo = (page, step) => running(page).locator(`nav button[aria-label^="${step}"]`).first().click(); // by its number
-const LISTS = ['Key points', 'Sources'], list = (page, name) => running(page).locator('summary', { hasText: name }); // the long ones, on the last card
+// The lesson takes two presses as close as a double click for one. So a hand here waits as long as one does.
+const HAND = 450, hands = new WeakMap(), hand = async (page) => { const left = HAND - (performance.now() - (hands.get(page) ?? 0)); if (left > 0) await new Promise((done) => setTimeout(done, left)); hands.set(page, performance.now()); };
+const LISTS = ['Key points', 'Sources'], list = (page, name) => running(page).locator('summary', { hasText: name }), isOpen = (one) => one.evaluate((line) => line.parentElement.open); // the long ones, on the last card
 
-// Presses the first of these in the open step that can be used, where the mouse finds it, with the page scrolled so that it stands at a height of the window. What is there before is marked, so that one can tell what comes up.
+// Presses the first of these in the open step that can be used, where the mouse finds it, with the page scrolled so that it stands at a height of the window, or as near to that as it comes: the foot of a card is held at the window's end while the card goes on below. What is there before is marked, so that one can tell what comes up.
 async function pressFirst(page, these, high) {
-  const at = await page.evaluate(([these, high]) => {
+  const at = await page.evaluate(async ([these, high]) => {
     const lesson = document.querySelector('.lesson iframe:not([hidden])'), step = lesson.contentDocument.querySelector('.step[data-state=now]');
     const one = [...step.querySelectorAll(these)].find((each) => each.checkVisibility() && !each.matches(':disabled, [aria-disabled=true]'));
     if (!one) return null;
     for (const part of step.querySelectorAll('h2, .q')) part.dataset.old = '';
     const middle = () => { const { left, top } = lesson.getBoundingClientRect(), its = one.getBoundingClientRect(); return [left + its.left + its.width / 2, top + its.top + its.height / 2]; };
-    scrollBy({ top: middle()[1] - high, behavior: 'instant' });
+    for (let tries = 0; tries < 5 && Math.abs(middle()[1] - high) > 2; tries++) {
+      scrollBy({ top: middle()[1] - high, behavior: 'instant' });
+      await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    }
     return middle();
   }, [these, high]);
-  if (at) await page.mouse.click(...at);
+  if (at) { await hand(page); await page.mouse.click(...at); hands.set(page, performance.now()); }
   return Boolean(at);
 }
 
@@ -536,17 +542,21 @@ const stands = (frames) => new Promise((done) => {
 // What has come up since; whether all of it is in sight, or its top right under the bar where the window is too low for it; and how much more than the lesson needs its frame has under it: up to 31 px, for 3 always stay free, and it ends on a line of the sheet, which stand 28 px apart (`fit` in show.js).
 async function cameUp(page, what) {
   await page.evaluate(stands, 3);
-  return page.evaluate((what) => {
+  return page.evaluate(([what, least]) => {
     const lesson = document.querySelector('.lesson iframe:not([hidden])'), main = lesson.contentDocument.querySelector('main'), step = main.querySelector('.step[data-state=now]');
     const part = [...step.querySelectorAll(what)].find((each) => !('old' in each.dataset));
     if (!part) return null;
     const { top } = lesson.getBoundingClientRect(), its = part.getBoundingClientRect(), from = Math.round(top + its.top), to = Math.round(top + its.bottom), under = document.querySelector('.top').offsetHeight;
-    return { step: step.id, words: part.innerText.replace(/\s+/g, ' ').slice(0, 50), from, to, whole: from >= under && (to <= innerHeight || from <= under + 14), spare: lesson.clientHeight > 785 ? lesson.clientHeight - main.offsetHeight : 0 };
-  }, what);
+    return { step: step.id, words: part.innerText.replace(/\s+/g, ' ').slice(0, 50), from, to, whole: from >= under && (to <= innerHeight || from <= under + 14), spare: lesson.clientHeight > least ? lesson.clientHeight - main.offsetHeight : 0 };
+  }, [what, LEAST]);
 }
 
 // What a lesson says, by the name of its file
 const wordsOf = async (name) => { const said = await read(`lessons/${name}-words.js`); return JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)); };
+const stepsIn = ({ lesson }) => lesson.blocks.filter(({ step }) => step !== false); // a drawing that stands inside a step is a block, and no step of its own
+const stepsOf = async (subject) => stepsIn(await wordsOf(LESSONS[subject].page.match(/(\w+)\.html$/)[1]));
+const questionsOf = (one) => (one && typeof one === 'object' ? [...('q' in one ? [one] : []), ...Object.values(one).flatMap(questionsOf)] : []); // all of them, wherever they stand, in their order
+const picks = (block) => ['choice', 'predict'].includes(block.questions?.[0].kind); // it opens with a question that has answers to pick from
 
 const lessons = () => {
   for (const [subject, one] of Object.entries(LESSONS)) {
@@ -554,13 +564,15 @@ const lessons = () => {
 
     it(`what the page says about the ${name} lesson is so`, async () => {
       const { lesson, media } = await wordsOf(name);
-      assert.deepEqual([one.title, one.goal, one.steps], [lesson.topic, lesson.goal, lesson.blocks.length]);
+      assert.deepEqual([one.title, one.goal, one.steps], [lesson.topic, lesson.goal, stepsIn({ lesson }).length]);
+      const [, small, picture] = html.match(/<a class="first".*?<source [^>]*?(width="\d+" height="\d+")>.*?<img [^>]*?(width="\d+" height="\d+")/s);
+      for (const [file, size] of [[one.picture, picture], [one.small, small]]) { const { width, height } = await sharp(join(SITE, file)).metadata(); assert.equal(`width="${width}" height="${height}"`, size, `the place index.html keeps for ${file}`); }
       const credits = await read('lessons/photos.txt'), photos = Object.values(media).filter((photo) => photo?.src);
       for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/(licenses\/by|publicdomain\/zero)/, `no credit for ${src}`);
     });
 
     check(`the ${name} lesson opens on a page of its own, light, and says the same`, { path: one.page, colorScheme: 'dark' }, async (page) => {
-      const [, steps, minutes] = (await page.locator('.plan-h').innerText()).match(/(\d+) steps · about (\d+) min/);
+      const [, steps, minutes] = (await page.locator('#cell-goal .plan-h').innerText()).match(/(\d+) steps · about (\d+) min/);
       assert.deepEqual([Number(steps), Number(minutes)], [one.steps, one.minutes]);
       const [red] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number));
       assert.ok(red > 200 || red < 1.01 && red > .9, `its paper is dark: ${red}`);
@@ -569,6 +581,15 @@ const lessons = () => {
       if (await photo.count()) assert.ok(await photo.evaluate(async (img) => { await img.decode(); return img.naturalWidth > 300; }));
     });
   }
+
+  it('the sources of each lesson count from 1 without a gap, and what refers to one finds it', async () => {
+    for (const { page: path, title } of Object.values(LESSONS)) {
+      const { brief, lesson } = await wordsOf(path.match(/(\w+)\.html$/)[1]), ids = brief.sources.map(({ id }) => id);
+      assert.deepEqual(ids, ids.map((_, i) => i + 1), title);
+      const used = (part) => (part && typeof part === 'object' ? [...(Array.isArray(part.sources) ? part.sources : []), ...Object.values(part).flatMap(used)] : []);
+      assert.deepEqual(used(lesson).filter((id) => !ids.includes(id)), [], title);
+    }
+  });
 
   check('nothing of a lesson is asked for before someone starts it', {}, async (page) => {
     const asked = new Set();
@@ -607,8 +628,9 @@ const lessons = () => {
     await page.route('**/hero/scenes/**', (route) => route.abort()); // the drawings, which this does without
     for (const { subject } of SUBJECTS.toReversed()) {
       await page.locator(`.subjects [data-subject=${subject}]`).dispatchEvent('click'); // the row itself shows once a drawing is there
-      assert.deepEqual([await page.locator('[data-fact=ask]').textContent(), await page.locator('.which [aria-pressed=true]').getAttribute('data-lesson'), await page.locator('.go .btn').getAttribute('href'), await page.locator('.lesson img').getAttribute('src')], [LESSONS[subject].ask, subject, `${LESSONS[subject].page}#go`, LESSONS[subject].picture]);
+      assert.deepEqual([await page.locator('[data-fact=ask]').textContent(), await page.locator('.which [aria-pressed=true]').getAttribute('data-lesson'), await page.locator('.go .btn').getAttribute('href'), await page.locator('.tests').getAttribute('href'), await page.locator('.lesson img').getAttribute('src')], [LESSONS[subject].ask, subject, `${LESSONS[subject].page}#go`, `${LESSONS[subject].page}#test`, LESSONS[subject].picture]);
     }
+    assert.equal(await page.locator('.lesson img').getAttribute('alt'), html.match(/<a class="first".*?<img [^>]*?alt="([^"]+)"/s)[1], 'back at the first, its picture is called what index.html calls it');
   });
 
   check('while a lesson loads its picture stays, the page says so, and who has gone on is left alone', {}, async (page) => {
@@ -677,8 +699,32 @@ const lessons = () => {
     assert.equal(await page.getByText(LOADS).isVisible(), false);
     await page.unroute('**/lessons/lesson.js');
     await page.getByRole('link', { name: 'Try again' }).click();
-    await page.locator('.plan-h').waitFor();
+    await page.locator('#cell-goal .plan-h').waitFor();
     assert.equal(await page.getByText('did not load').isVisible(), false);
+  });
+
+  check('on a page of its own the bar is on top and as dark as the lesson, there is one scroll bar, and the way on is in sight, wide, narrow and low', { path: LESSONS.biology.page, reducedMotion: 'reduce' }, async (page) => {
+    for (const look of ['paper', 'dark']) for (const [width, height] of [[1866, 860], [1280, 800], [1024, 768], [390, 844], [1280, 480]]) {
+      const where = `${look}, ${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await page.evaluate((look) => localStorage.setItem('learn-settings', JSON.stringify({ look })), look);
+      await afresh(page, `${LESSONS.biology.page}#go`);
+      for (let n = 1; n <= LESSONS.biology.steps; n++) {
+        await page.locator('.step[data-state=now] h2').waitFor();
+        await page.evaluate(frame);
+        const { bar, lesson, wide, scrolls, foot, dark } = await page.evaluate(() => {
+          const box = (one) => one.getBoundingClientRect(), root = document.documentElement, around = document.querySelector('.around'), main = document.querySelector('.step[data-state=now] .acts :is([data-primary], button:not([hidden]))'), { x, y, width, height, bottom } = box(main);
+          return {
+            bar: [box(around).left, box(around).top + scrollY, box(around).right], lesson: box(document.querySelector('main')).top >= box(around).bottom, wide: [root.clientWidth, root.scrollWidth],
+            scrolls: [...document.body.querySelectorAll('*')].filter((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.checkVisibility() && one.scrollHeight > one.clientHeight + 1).map((one) => one.className),
+            foot: bottom <= innerHeight && main.contains(document.elementFromPoint(x + width / 2, y + height / 2)), dark: [around, root].map((one) => getComputedStyle(one).color.match(/\d+/g).slice(0, 3).every((part) => part > 128)),
+          };
+        });
+        assert.deepEqual({ bar, lesson, scrolls, foot, dark: dark[0] }, { bar: [0, 0, wide[0]], lesson: true, scrolls: [], foot: true, dark: look === 'dark' }, `step ${n}, ${where}`);
+        assert.equal(wide[1], wide[0], `step ${n}, ${where}: it is wider than the window`);
+        await page.keyboard.press('Alt+ArrowRight');
+      }
+    }
   });
 
   check('without scripts a lesson’s own page says what it needs', { path: LESSONS.biology.page, javaScriptEnabled: false }, async (page) => {
@@ -692,7 +738,7 @@ const lessons = () => {
       await running(page).locator('.step[data-state=now] h2').waitFor();
       const highs = [120, 610, 300, 680, 480], end = subject === SUBJECTS[0].subject ? /recap$/ : /(review|recap)$/, main = '.acts [data-primary]', wrong = new Set(), look = async (came) => {
         if (!came.whole || came.spare > 31) wrong.add(came);
-        for (const words of await running(page).locator('body').evaluate((body) => body.innerText.match(/.*(?:\bAsk\b|\btutor\b|\bchat\b|More practice|own words).*/g) ?? [])) wrong.add(`needs a chat: ${words}`); // there is none here
+        for (const words of await running(page).locator('body').evaluate((body) => body.innerText.match(/.*(?:\bAsk\b|\bClaude\b|\btutor\b|\bchat\b|new tab|More practice|More problems|Practise more|own words).*/g) ?? [])) wrong.add(`needs a chat: ${words}`); // there is none here
       };
       let came = await cameUp(page, 'h2');
       for (let n = 0; !end.test(came.step); n++) { // the first one to its last card, the others until what was missed comes back
@@ -708,25 +754,32 @@ const lessons = () => {
     });
   }
 
-  check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page) => {
+  check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page, t) => {
     await page.locator('.go .btn').click();
     await running(page).locator('.step[data-state=now] h2').waitFor();
-    if (!await pressFirst(page, '.opt:has(:enabled)', 480)) { // the first card only says where it goes
-      await pressFirst(page, '.acts [data-primary]', 480);
-      await cameUp(page, 'h2');
-      assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480), 'no question comes');
-    }
-    const sure = await cameUp(page, '.sure:not([hidden])');
+    const asks = (await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
+    assert.ok(asks, 'no question of it has answers to pick from');
+    await goTo(page, `Step ${asks}:`);
+    assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480));
+    const sure = await cameUp(page, '.sure');
     assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
-    await goTo(page, 'Step 4'); // its photo folds away before the last part, and what follows moves up
-    const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
-    await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
-    for (let was = ''; /^Next/.test(await leads());) {
-      assert.ok(await pressFirst(page, '.acts [data-primary]', 300));
-      const part = await cameUp(page, '[aria-current=step]');
-      assert.ok(part.whole && part.words !== was, `“${part.words}” stands at ${part.from} to ${part.to}`);
-      was = part.words;
+    let walked = 0;
+    for (const { subject } of SUBJECTS) for (const [i, { type }] of (await stepsOf(subject)).entries()) { // each picture that is told part by part, in any of them
+      if (type !== 'steps') continue;
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      if (await page.locator('.go').isVisible()) await page.locator('.go .btn').click();
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+      await goTo(page, `Step ${i + 1}:`);
+      const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
+      await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
+      for (let was = ''; /^Next/.test(await leads()); walked++) {
+        assert.ok(await pressFirst(page, '.acts [data-primary]', 300));
+        const part = await cameUp(page, '[aria-current=step]');
+        assert.ok(part.whole && part.words !== was, `“${part.words}” stands at ${part.from} to ${part.to}`);
+        was = part.words;
+      }
     }
+    if (!walked) t.diagnostic('none of the lessons tells a picture part by part');
   });
 
   check('each one starts in its frame at its first step, goes on to the next, and is still there after another', { reducedMotion: 'reduce' }, async (page) => {
@@ -741,14 +794,242 @@ const lessons = () => {
       const first = await title.innerText();
       await page.waitForFunction(() => { const inside = document.activeElement.contentDocument?.activeElement.getBoundingClientRect(), { top } = document.activeElement.getBoundingClientRect(); return inside && inside.top + top > 61 && inside.bottom + top < innerHeight; });
       assert.ok(await page.locator('.own').isVisible() && !await page.locator('.go').isVisible());
-      await frame.locator('.step[data-state=now]').getByRole('button', { name: /^(Skip|Continue)/ }).click();
-      await frame.locator('.step[data-state=now]').getByRole('button', { name: /^(Skip|Continue|Sure|Next)/ }).first().waitFor();
-      const [scrolls, tall] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight]; });
-      assert.ok(!scrolls && tall < 1300, `${one.title} (“${first}”) scrolls inside its frame, or the frame is ${tall} high`);
+      for (const [i] of (await stepsOf(subject)).entries()) {
+        await goTo(page, `Step ${i + 1}:`);
+        await frame.locator(`.step[data-state=now] .acts [data-primary]`).waitFor();
+        await page.evaluate(stands, 3);
+        const [scrolls, tall, lesson] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight, e.contentDocument.querySelector('main').offsetHeight]; });
+        assert.ok(!scrolls && tall <= Math.max(LEAST, lesson + 31), `step ${i + 1} of ${one.title} (“${first}” first) scrolls inside its frame, or the frame is ${tall} high for ${lesson}`);
+      }
     }
     await which.getByRole('button').first().click();
     assert.equal(await box.locator('iframe:visible').count(), 1);
     assert.equal(await box.locator('iframe').count(), Object.keys(LESSONS).length, 'the others are kept');
+  });
+
+  // The frame, the card that is open in it and its main button, as they stand in the window. `end` is what stands lowest in the lesson: the card, or the way on under it.
+  const inWindow = () => {
+    const lesson = document.querySelector('.lesson iframe:not([hidden])'), { top, bottom } = lesson.getBoundingClientRect(), step = lesson.contentDocument.querySelector('.step[data-state=now]'), card = step.querySelector(':scope > .cell'), foot = card.querySelector(':scope > .acts');
+    const at = (one) => { const its = one.getBoundingClientRect(); return { from: top + its.top, to: top + its.bottom }; }, main = [...foot.querySelectorAll('button')].findLast((one) => one.checkVisibility()), { left, width } = main.getBoundingClientRect(), its = at(main);
+    const under = document.elementFromPoint(lesson.getBoundingClientRect().left + left + width / 2, (its.from + its.to) / 2);
+    return { frame: { from: top, to: bottom }, card: at(card), end: Math.max(...[...step.children, ...lesson.contentDocument.querySelectorAll('#next')].filter((one) => one.checkVisibility()).map((one) => at(one).to)), foot: at(foot), main: { ...its, seen: under === lesson }, held: foot.matches('.stuck'), focus: document.activeElement === lesson };
+  };
+
+  check('the card of each lesson fills its frame from the opening on, and each step opens with its button in sight', { reducedMotion: 'reduce' }, async (page) => {
+    let held = 0;
+    for (const [width, height] of [[1866, 860], [1280, 800], [1024, 768]]) for (const [subject, { title }] of Object.entries(LESSONS)) {
+      await page.setViewportSize({ width, height });
+      await afresh(page);
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      await page.locator('.go .btn').click();
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+      const cards = ['Goal', ...(await stepsOf(subject)).map((_, i) => `Step ${i + 1}:`), 'Recap'];
+      for (const card of cards) {
+        await goTo(page, card);
+        await page.evaluate(stands, 3);
+        const { frame: box, card: its, end, main, foot, held: up } = await page.evaluate(inWindow), where = `${card} of “${title}”, ${width}x${height}`;
+        assert.ok(box.to - end <= 20 + 31, `${Math.round(box.to - end)} px of nothing under ${where}`); // the lesson's own margin, and up to the next line of the sheet
+        assert.ok(main.seen && main.from > 61 && main.to <= height, `the button of ${where} stands at ${Math.round(main.from)} to ${Math.round(main.to)}`);
+        assert.ok(up ? foot.to < its.to - 21 && Math.abs(height - foot.to - 16) < 2 : its.to - foot.to < 30, `the foot of ${where} stands at ${Math.round(foot.to)}, its card ends at ${Math.round(its.to)}`);
+        held += up;
+      }
+    }
+    assert.ok(held, 'no card was higher than the window, so nothing was seen of a foot that is held');
+  });
+
+  check('the foot of a high card is held at the window’s end, as one that sticks, and lies in its place where the card ends', { reducedMotion: 'reduce', viewport: { width: 1280, height: 600 } }, async (page) => {
+    await page.locator('.go .btn').click();
+    await running(page).locator('.step[data-state=now] h2').waitFor();
+    const blocks = await stepsOf(SUBJECTS[0].subject);
+    let n = 0; // the first of its steps that is much higher than this window
+    for (let high = 0; high < 700; high = await running(page).locator('.step[data-state=now] > .cell').evaluate((card) => card.offsetHeight)) { assert.ok(n < blocks.length, 'none of its steps is higher than the window'); await goTo(page, `Step ${++n}:`); await page.evaluate(stands, 3); }
+    const begins = await page.evaluate(() => scrollY + document.querySelector('.lesson').getBoundingClientRect().top), seen = [];
+    await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), begins + 900);
+    await page.evaluate(frame);
+    const last = await page.evaluate(inWindow), rest = last.card.to - last.foot.to; // where it lies by itself, over the end of its card
+    assert.ok(!last.held && rest > 0 && rest < 30, `it lies ${rest} over the end of its card`);
+    for (let by = -500; by <= 900; by += 50) {
+      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), begins + by);
+      await page.evaluate(frame);
+      const { card, foot, held } = await page.evaluate(inWindow), own = card.to - rest;
+      const place = Math.min(own, Math.max(600 - 16, card.from + 320 + foot.to - foot.from));
+      assert.ok(Math.abs(foot.to - place) < 3 && held === place < own, `with the card at ${Math.round(card.from)} to ${Math.round(card.to)} its foot ends at ${Math.round(foot.to)}, and not at ${Math.round(place)}`);
+      seen.push(held);
+    }
+    assert.deepEqual([...new Set(seen)], [true, false], 'held first, and then in its place');
+  });
+
+  check('“Test me first” on the picture of a lesson is a way of its own, to its questions', { reducedMotion: 'reduce' }, async (page, t, context) => {
+    const tests = page.locator('.tests'), own = await context.newPage();
+    let other = 0;
+    for (const [subject, one] of Object.entries(LESSONS)) {
+      await afresh(page);
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      const box = page.locator('.lesson');
+      await box.scrollIntoViewIfNeeded();
+      await page.evaluate(stands, 3);
+      const spot = await tests.boundingBox(), sheet = await box.boundingBox();
+      await hand(page);
+      await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+      await running(page).locator('.step[data-state=now] h2').waitFor();
+      const leads = async (at) => { await at.locator('.step[data-state=now] h2').waitFor(); const from = await at.locator('.step[data-state=now]').getAttribute('id'), way = at.locator('#next button, .step[data-state=now] .acts button').filter({ hasText: /^\s*Skip/ }).first(); await way.click(); return [from, await at.locator('.step[data-state=now] h2').innerText()]; };
+      await hand(page);
+      const came = await leads(running(page));
+      await own.goto('about:blank');
+      await own.goto(site.address + one.page);
+      const real = own.getByRole('button', { name: 'Test me first' });
+      await real.click();
+      await own.waitForTimeout(HAND);
+      assert.deepEqual(came, await leads(own.locator('body')), one.title);
+      if (came[0] !== await own.locator('.step').nth(1).getAttribute('id') || came[1] !== await own.locator('.step h2').nth(2).innerText()) other++;
+      await goTo(page, 'Goal');
+      await page.evaluate(stands, 3);
+      const button = await running(page).locator('#cell-goal .sec button').boundingBox(), now = await box.boundingBox();
+      for (const side of ['x', 'y']) assert.ok(Math.abs(spot[side] - sheet[side] - (button[side] - now[side])) < 3, `the link over the picture of “${one.title}” is ${JSON.stringify([spot, sheet])}, and the button ${JSON.stringify([button, now])}`);
+    }
+    assert.ok(other, 'in none of them does it lead anywhere else than Start does');
+    await own.close();
+  });
+
+  // Whoever has gone on down the page stays there, with the keyboard, whatever a lesson is still at.
+  const goesOn = async (page) => {
+    const line = page.locator('#faq summary').last();
+    await line.evaluate((one) => { scrollBy({ top: one.getBoundingClientRect().top - 300, behavior: 'instant' }); one.focus({ preventScroll: true }); });
+    await page.evaluate(stands, 6);
+    const at = () => line.evaluate((one) => [Math.round(one.getBoundingClientRect().top), document.activeElement === one]);
+    const was = await at();
+    assert.ok(was[1] && await page.locator('.lesson').evaluate((one) => one.getBoundingClientRect().bottom < 0), 'the lesson is out of sight, and the keyboard elsewhere');
+    return async (what) => { await page.evaluate(stands, 20); assert.deepEqual(await at(), was, what); };
+  };
+  const startsAt = async (page, type) => { // at the first step of its kind, in each lesson that has one
+    const found = [];
+    for (const subject of Object.keys(LESSONS)) { const at = (await stepsOf(subject)).findIndex((block) => block.type === type); if (at >= 0) found.push(async () => { await afresh(page); await page.locator(`.which [data-lesson=${subject}]`).click(); await page.locator('.go .btn').click(); await running(page).locator('.step[data-state=now] h2').waitFor(); await goTo(page, `Step ${at + 1}:`); await page.evaluate(stands, 3); return running(page).locator('.step[data-state=now]'); }); }
+    return found;
+  };
+
+  check('Python that comes late, or not at all, does not pull back who has gone on down the page', { reducedMotion: 'reduce', loses: true }, async (page, t) => {
+    let held, come;
+    const lessons = await startsAt(page, 'code');
+    if (!lessons.length) t.diagnostic('none of the lessons runs a program');
+    for (const comes of [true, false]) for (const begin of lessons) {
+      held = new Promise((done) => { come = done; });
+      await page.unrouteAll();
+      await page.route(PYTHON, async (route) => { await held; await (comes ? route.fulfill(PRINTS_20) : route.abort()); });
+      const step = await begin(), guess = step.locator('.code-guess');
+      if (await guess.count()) await guess.fill('20');
+      await hand(page);
+      await step.getByRole('button', { name: /^(Run|Check)/ }).first().click();
+      const same = await goesOn(page);
+      come();
+      await (comes ? step.getByText('20', { exact: true }).last() : step.getByRole('button', { name: 'Try again' })).waitFor();
+      await same(comes ? 'Python came' : 'Python did not come');
+    }
+  });
+
+  check('a run that plays to its end by itself moves nothing, whether one looks on or has gone on', { reducedMotion: 'reduce' }, async (page, t) => {
+    await page.clock.install(); // it takes about a minute, which this goes through at once
+    const lessons = await startsAt(page, 'algorithm');
+    if (!lessons.length) t.diagnostic('none of the lessons shows a run');
+    for (const looksOn of [true, false]) for (const begin of lessons) {
+      const step = await begin(), quiz = step.locator('.algo-practice');
+      await hand(page);
+      await step.getByRole('button', { name: 'Play' }).first().click();
+      await page.evaluate(stands, 6);
+      const top = () => page.locator('.lesson').evaluate((one) => Math.round(one.getBoundingClientRect().top)), was = await top(), same = looksOn ? async (what) => { await page.evaluate(stands, 20); assert.equal(await top(), was, what); } : await goesOn(page);
+      assert.equal(await quiz.isVisible(), false);
+      await page.clock.runFor(200000);
+      await quiz.waitFor();
+      await same(looksOn ? 'who looks on' : 'who has gone on');
+    }
+  });
+
+  // Nothing moves at the end, so the page is there from Play on: the bars at the top of the window, and room for what opens under them.
+  check('who looks on at a run to its end has the sorted bars and the question after it in sight, or is told where that is', { reducedMotion: 'reduce' }, async (page, t) => {
+    await page.clock.install();
+    const lessons = await startsAt(page, 'algorithm');
+    if (!lessons.length) t.diagnostic('none of the lessons shows a run');
+    for (const [width, height, fits] of [[1866, 860, true], [1440, 900, true], [1280, 800, true], [1536, 730, false], [1366, 600, false]]) for (const begin of lessons) {
+      await page.setViewportSize({ width, height });
+      const step = await begin(), quiz = step.locator('.algo-practice');
+      await step.getByRole('button', { name: 'Play' }).first().click();
+      await page.clock.runFor(200000);
+      await quiz.waitFor();
+      await page.evaluate(stands, 6);
+      const { bar, bars, name, question, line, foot, says } = await page.evaluate(() => {
+        const frame = document.querySelector('.lesson iframe:not([hidden])'), down = frame.getBoundingClientRect().top, step = frame.contentDocument.querySelector('.step[data-state=now]'), top = (one) => down + step.querySelector(one).getBoundingClientRect().top;
+        const sign = frame.contentWindow.getComputedStyle(step.querySelector('.cell > .acts'), '::after').content;
+        return { bar: document.querySelector('.top').getBoundingClientRect().bottom, bars: top('.bars'), name: top('h2'), question: top('.algo-practice .q'), line: parseFloat(getComputedStyle(step.querySelector('.algo-practice .q')).lineHeight), foot: top('.cell > .acts'), says: sign === 'none' ? '' : sign };
+      });
+      const at = `at ${width}x${height}: ${JSON.stringify({ bar, bars, name, question, foot, says })}`;
+      assert.ok(name >= bar && bars < foot, `the name and the bars ${at}`);
+      assert.equal(question + line <= foot, fits, `the question ${at}`);
+      assert.equal(says, fits ? '' : '"The question is below"', at);
+    }
+  });
+
+  check('in the low window of a phone a step told line by line opens with its first line in sight', { path: LESSONS.biology.page, viewport: SMALL, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, async (page, t) => {
+    let seen = 0;
+    for (const { page: path, title } of Object.values(LESSONS)) {
+      const blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
+      if (!blocks.some(({ type }) => type === 'steps')) continue;
+      await afresh(page, `${path}#go`);
+      for (const [i, { type }] of blocks.entries()) {
+        await page.locator('.step[data-state=now] h2', { hasText: blocks[i].title }).waitFor();
+        await page.evaluate(stands, 3);
+        const { bar, line, foot, end } = await page.evaluate(() => { const step = document.querySelector('.step[data-state=now]'), line = step.querySelector('[aria-current=step]')?.getBoundingClientRect(); return { end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1, bar: document.querySelector('.around').getBoundingClientRect().bottom, line: line && { from: line.top, one: parseFloat(getComputedStyle(step.querySelector('[aria-current=step]')).lineHeight) }, foot: step.querySelector('.cell > .acts').getBoundingClientRect().top }; });
+        if (i) assert.ok(bar <= 0 || end, `the bar is over step ${i + 1} of “${title}”`);
+        if (type === 'steps') { assert.ok(line.from > 0 && line.from + line.one <= foot, `line 1 of step ${i + 1} of “${title}” stands at ${line.from}, and the foot at ${foot}`); seen++; }
+        await page.keyboard.press('Alt+ArrowRight');
+      }
+    }
+    if (!seen) t.diagnostic('none of the lessons has such a step');
+  });
+
+  check('in the low window of a phone a 3D model is in sight with the buttons that show its next pose', { path: LESSONS.biology.page, three: true, viewport: SMALL, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }, async (page, t) => {
+    let seen = 0;
+    for (const { page: path, title } of Object.values(LESSONS)) {
+      const blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
+      if (!blocks.some(({ type }) => type === 'rig')) continue;
+      await afresh(page, `${path}#go`);
+      for (const [i, block] of blocks.entries()) {
+        const step = page.locator('.step[data-state=now]');
+        await step.locator('h2', { hasText: block.title }).waitFor();
+        if (block.type === 'rig') {
+          await page.evaluate(stands, 3);
+          await step.getByRole('button', { name: 'Next pose' }).tap();
+          await step.getByText(`Pose 2 of ${block.keyframes.length}`).waitFor();
+          const [head, model, buttons, foot] = await page.evaluate(() => ['#head', '.step[data-state=now] .rig-stage', '.step[data-state=now] .rig-poses-acts', '.step[data-state=now] .cell > .acts'].map((one) => { const { top, bottom } = document.querySelector(one).getBoundingClientRect(); return { top, bottom }; }));
+          assert.ok(head.bottom <= model.top && model.bottom <= buttons.top && buttons.bottom <= foot.top, `step ${i + 1} of “${title}”: ${JSON.stringify({ head, model, buttons, foot })}`);
+          seen++;
+        }
+        await step.locator('h2').focus(); // a key pressed on a button is that button's
+        await page.keyboard.press('Alt+ArrowRight');
+      }
+    }
+    if (!seen) t.diagnostic('none of the lessons has a 3D model');
+  });
+
+  check('in its frame nothing of a lesson sticks to an edge, and the names of its steps and its settings come out whole, in sight', { reducedMotion: 'reduce' }, async (page) => {
+    for (const [width, height] of [[1866, 860], [1280, 800], [1024, 768], [820, 1180], [1366, 560]]) for (const [subject, { title, steps }] of Object.entries(LESSONS)) {
+      const where = `“${title}”, ${width}x${height}`, lesson = running(page), under = 61;
+      await page.setViewportSize({ width, height });
+      await afresh(page);
+      await page.locator(`.which [data-lesson=${subject}]`).click();
+      await page.locator('.go .btn').click();
+      await lesson.locator('.step[data-state=now] h2').waitFor();
+      assert.deepEqual(await lesson.locator('main').evaluate((main) => [...main.querySelectorAll('*')].filter((one) => getComputedStyle(one).position === 'sticky').map((one) => one.className)), [], where);
+      const names = lesson.locator('.map-btn'), at = async (one) => { await page.evaluate(stands, 3); const { x, y, width, height } = await one.boundingBox(), box = await page.locator('.lesson').boundingBox(); return { top: y, inside: x >= box.x && x + width <= box.x + box.width && y >= box.y && y + height <= box.y + box.height }; };
+      await hand(page);
+      await names.click();
+      assert.equal(await lesson.locator('#chips .t:visible').count(), steps + 2, where); // the goal, the steps and the recap
+      assert.ok((await at(lesson.locator('.ol-box'))).inside, `the names are cut off in ${where}`);
+      await names.press('Escape');
+      assert.equal(await lesson.locator('#chips .t:visible').count(), 0, where);
+      await hand(page);
+      await lesson.getByRole('button', { name: 'Settings' }).click();
+      const panel = await at(lesson.locator('#settings')), { top } = await at(lesson.locator('#settings-h'));
+      assert.ok(panel.inside && top > under && top < height - 60, `the settings in ${where}: ${JSON.stringify([panel, top])}`);
+    }
   });
 
   check('who picks another lesson finds the row where it was, however high the one before', { reducedMotion: 'reduce' }, async (page) => {
@@ -759,7 +1040,7 @@ const lessons = () => {
       if (plays) {
         await page.locator('.go .btn').click();
         await goTo(page, 'Recap');
-        for (const name of LISTS) await list(page, name).click();
+        for (const name of LISTS) if (!await isOpen(list(page, name))) await list(page, name).click();
       }
       const highs = [];
       for (const subject of ['chemistry', 'biology', 'maths', 'cs', 'biology', 'chemistry']) {
@@ -772,7 +1053,7 @@ const lessons = () => {
         assert.equal((await one.boundingBox()).y, y, `${subject} at ${width}x${height}`);
         highs.push((await page.locator('.lesson').boundingBox()).height);
       }
-      assert.equal(Math.max(...highs) - Math.min(...highs) > 2000, plays, `the lessons were ${highs} high`);
+      assert.equal(Math.max(...highs) - Math.min(...highs) > height, plays, `the lessons were ${highs} high`); // more than a window
     }
   });
 
@@ -781,32 +1062,49 @@ const lessons = () => {
       await page.evaluate(frame);
       return page.evaluate(() => { const lesson = document.querySelector('.lesson iframe:not([hidden])'); return [lesson.clientHeight, lesson.contentDocument.querySelector('main').offsetHeight]; });
     };
+    const fits = ([tall, lesson], what) => assert.ok(tall >= lesson && tall <= Math.max(LEAST, lesson + 31), `${what}: the frame is ${tall} high, the lesson ${lesson}`);
     const opensAndCloses = async (one, what) => {
-      const was = await high();
+      const its = () => one.evaluate((line) => line.parentElement.offsetHeight), was = await high(), shut = await its();
       await one.click();
-      const [tall, lesson] = await high();
-      assert.ok(tall > was[0] + 100 && tall >= lesson, `${what} did not open: ${was} → ${tall}, ${lesson}`);
+      const now = await high();
+      assert.ok(await its() > shut + 100, `${what} did not open: ${shut} → ${await its()}`); // the lesson itself may take less than that, from the blank in its card
+      fits(now, `${what}, open`);
       await one.click();
       assert.deepEqual(await high(), was, what);
+      fits(was, `${what}, closed`);
     };
     for (const [subject, { title }] of Object.entries(LESSONS)) {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await goTo(page, 'Recap');
-      for (const name of LISTS) await opensAndCloses(list(page, name), `${name} of “${title}”`);
-      // from far down in it, with the keyboard
+      for (const name of LISTS) {
+        if (await isOpen(list(page, name))) await list(page, name).click();
+        await opensAndCloses(list(page, name), `${name} of “${title}”`);
+      }
+      // from the end of it, with the keyboard
       const sources = list(page, 'Sources');
       await sources.press('Enter');
       await page.evaluate(frame);
-      await sources.evaluate((one) => { const { top } = frameElement.getBoundingClientRect(); parent.scrollBy({ top: top + one.getBoundingClientRect().top + 600, behavior: 'instant' }); });
+      await sources.evaluate((one) => { const { top } = frameElement.getBoundingClientRect(); parent.scrollBy({ top: top + one.parentElement.getBoundingClientRect().bottom - 300, behavior: 'instant' }); });
       await page.keyboard.press('Enter');
       await page.evaluate(stands, 3);
+      assert.equal(await isOpen(sources), false);
       const { y } = await sources.boundingBox();
       assert.ok(y > 61 && y < 800 - 30, `the sources of “${title}” are closed, at ${y}`);
+      // the settings take the place of a step, whichever of the two is higher
+      const settings = running(page).getByRole('button', { name: 'Settings' });
+      for (const [i] of (await stepsOf(subject)).entries()) {
+        await goTo(page, `Step ${i + 1}:`);
+        await page.evaluate(stands, 3);
+        const was = await high();
+        fits(was, `step ${i + 1} of “${title}”`);
+        await settings.click();
+        assert.ok(await running(page).locator('#settings').isVisible());
+        fits(await high(), `the settings over step ${i + 1} of “${title}”`);
+        await settings.click();
+        assert.deepEqual(await high(), was, `step ${i + 1} of “${title}”, after the settings`);
+      }
     }
-    await page.locator('.which [data-lesson=biology]').click();
-    await goTo(page, 'Step 4'); // one that is higher than the picture of the lesson
-    await opensAndCloses(running(page).getByRole('button', { name: 'Settings' }), 'Settings');
   });
 
   check('the space bar turns the page from inside a lesson too, and still presses what it is on', { reducedMotion: 'reduce' }, async (page) => {
@@ -819,6 +1117,7 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
+    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
     const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
     for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
@@ -831,11 +1130,9 @@ const lessons = () => {
 
   for (const { page: path, title } of Object.values(LESSONS)) {
     if (RUNS.includes(path)) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
-      const step = page.locator('.step[data-state=now]'), program = step.locator('.code-edit'), guess = step.locator('.code-guess');
-      while (!await program.count()) {
-        await step.getByRole('button', { name: /^(Skip|Continue)/ }).first().click();
-        await page.evaluate(frame);
-      }
+      const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
+      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1}:"]`).first().click();
+      await step.locator('.code-edit').waitFor();
       if (await guess.count()) await guess.fill('20');
       await step.getByRole('button', { name: /^Run/ }).click();
       await step.getByText('20', { exact: true }).last().waitFor();
@@ -845,10 +1142,11 @@ const lessons = () => {
   check('the whole lesson at once has no scroll bar of its own, its numbers go to their steps, and its own page opens beside it', {}, async (page, t, context) => {
     await page.locator('.go .btn').click();
     await running(page).getByRole('button', { name: 'Settings' }).click();
-    await running(page).getByText('The whole lesson').click();
-    await page.waitForFunction(() => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'); return clientHeight > 3000 && contentDocument.documentElement.scrollHeight <= clientHeight; });
-    for (const number of [5, 2]) {
-      await goTo(page, `Step ${number}`);
+    await running(page).locator('label', { has: page.locator('input[name=view][value=whole]') }).click();
+    await running(page).locator('#settings-done').click();
+    await page.waitForFunction((least) => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'), steps = [...contentDocument.querySelectorAll('.step')]; return steps.length > 3 && steps.every((step) => step.checkVisibility()) && clientHeight > least && contentDocument.documentElement.scrollHeight <= clientHeight; }, LEAST);
+    for (const number of [LESSONS[SUBJECTS[0].subject].steps, 2]) {
+      await goTo(page, `Step ${number}:`);
       const title = running(page).locator('h2:focus');
       await page.evaluate(stands, 20); // it goes there smoothly
       const { y } = await title.boundingBox();
@@ -1096,9 +1394,18 @@ async function pull(page, hand, wide) {
   await page.locator('.out').waitFor();
 }
 
-// What the answers of the lesson say. A sentence of it may be left out or cut in two here, but no other word put in.
+// The home page asks about a wire of its own accord. Question, answers and reasons came from the lesson on the motor, and were checked there against its sources. That lesson is written anew now and then, so what the page may say stands here: a sentence of it may be left out or cut in two there, but no other word put in.
 const bare = (words) => words.toLowerCase().replace(/[^a-z ]/g, '').replace(/ +/g, ' ').trim();
-const asked = async (first) => { let found; JSON.stringify(await wordsOf('motor'), (_, one) => { if (one?.options?.[0] === first) found = one; return one; }); return found; }; // the question, wherever in the lesson it stands
+const WIRE = {
+  options: ['It is pulled over to the nearer pole', 'It is pushed out sideways, toward neither pole', 'Nothing, because copper is not magnetic'], answer: 1,
+  why: ['A magnet does that to iron, but it does not pull at copper. So what is new in this wire? And would a motor keep turning if its wires stuck to a pole?', null, 'A magnet does leave plain copper alone. But now a current runs through it: tiny bits of charge, all on the move. Does the magnet leave those alone, too?'],
+  because: 'A magnet pushes a wire that carries current, and it pushes across, not toward a pole. A kite is like that: the wind blows along the ground, and the kite goes up. A current is tiny bits of charge on the move. The magnet pushes them, and they take the wire along.',
+  again: {
+    options: ['It hangs straight down again', 'It stays out at the side', 'It jumps to one of the poles'], answer: 0,
+    why: [null, 'The magnet is still there, but what was it pushing on?', 'Nothing keeps it from going there. But what would pull it? A magnet does not pull at copper.'],
+    because: 'No current, no push. The magnet alone does nothing to the copper wire.',
+  },
+};
 const TICK = 1, CROSS = 2; // of so many strokes
 // Whether the switch in the wire is open or closed, as one sees it: how far the end of its blade is from the contact it should lie on.
 const circuit = (page, within) => page.locator(`${within} .lever`).evaluate((lever) => { const { cx, cy } = lever.querySelector('circle'), [x, y] = lever.querySelector('.blade').getAttribute('d').split('L')[1].split(' ').map(Number), far = Math.hypot(cx.baseVal.value - x, cy.baseVal.value - y); return far > 20 ? 'open' : far < 6 ? 'closed' : `${far} apart`; });
@@ -1212,8 +1519,8 @@ const theSides = () => {
       }
     });
 
-    check(`on ${on} each answer gets its mark, the sheet says what the lesson says to it, and one can change one’s mind`, calm, async (page) => {
-      const answers = page.locator('.answers button'), opens = page.locator('.opens'), inside = page.locator('.inside'), again = page.locator('.again'), wire = page.locator('.switch'), said = await asked('It is pulled over to the nearer pole');
+    check(`on ${on} each answer gets its mark, the sheet says what was checked for it, and one can change one’s mind`, calm, async (page) => {
+      const answers = page.locator('.answers button'), opens = page.locator('.opens'), inside = page.locator('.inside'), again = page.locator('.again'), wire = page.locator('.switch'), said = WIRE;
       assert.deepEqual([await answers.allInnerTexts(), await page.locator('.mark').innerText(), await opens.isVisible(), await inside.isVisible(), await again.isVisible()], [said.options, '', false, false, false]);
       const high = await page.locator('.leaflet').evaluate((el) => el.offsetHeight);
       for (const width of phone ? [390, 360, 320, 430, 700, 820] : [1866, 1440, 1280, 1160, 1100, 1024, 1001]) for (const one of await answers.all()) {
@@ -1252,7 +1559,7 @@ const theSides = () => {
         }
         assert.equal(await page.locator('.your').innerText(), words);
         const why = bare(await page.locator('.why').innerText());
-        assert.ok(why.length > 60 && bare(right ? said.because : said.why[i]).startsWith(why), `the lesson does not say: ${why}`);
+        assert.ok(why.length > 60 && bare(right ? said.because : said.why[i]).startsWith(why), `this was not checked: ${why}`);
         // the current: off until one switches it on
         const live = async () => [await wire.innerText(), await page.locator('.inside .push path').count(), await page.locator('.inside .runs').count(), await page.locator('.tells').isVisible(), await circuit(page, '.inside')];
         assert.deepEqual(await live(), ['Switch it on', 0, 0, false, 'open']);
@@ -1261,13 +1568,13 @@ const theSides = () => {
         assert.deepEqual(await live(), ['Switch it off', 1, 3, true, 'closed']);
         assert.equal(await page.locator('#heard').textContent(), await page.locator('.tells').textContent());
         const tells = bare(await page.locator('.tells').innerText());
-        assert.ok(tells.length > 60 && bare(said.because).includes(tells), `the lesson does not say: ${tells}`);
+        assert.ok(tells.length > 60 && bare(said.because).includes(tells), `this was not checked: ${tells}`);
         if (n % 2) { await wire.click(); assert.deepEqual(await live(), ['Switch it on', 0, 0, false, 'open']); }
       }
     });
 
     check(`on ${on} the wire comes back pushed out, and hangs down again whatever one says of it`, calm, async (page) => {
-      const choices = page.locator('.again .choices button'), pushed = () => page.locator('.again .push path').count(), said = await asked('It hangs straight down again');
+      const choices = page.locator('.again .choices button'), pushed = () => page.locator('.again .push path').count(), said = WIRE.again;
       assert.equal(await page.locator('.again').isVisible(), false, 'not before the test was taken');
       await page.locator('.answers button').first().click();
       assert.deepEqual([await choices.allInnerTexts(), await pushed(), await circuit(page, '.again'), await page.locator('.says-why').innerText()], [said.options, 1, 'closed', '']);
@@ -1276,7 +1583,7 @@ const theSides = () => {
         assert.deepEqual(await choices.evaluateAll((all) => all.map((one) => [one.getAttribute('aria-pressed'), one.dataset.is])), said.options.map((_, k) => [`${k === i}`, k !== i ? '' : i === said.answer ? 'right' : 'wrong']));
         assert.deepEqual([await pushed(), await circuit(page, '.again')], [0, 'open'], 'without a current nothing pushes it');
         const why = await page.locator('.says-why').innerText(), lesson = bare(`${said.why[i] ?? ''} ${said.because}`);
-        assert.ok(why.length > 40 && why.split(/(?<=[.?]) /).every((one) => lesson.includes(bare(one))), `the lesson does not say: ${why}`);
+        assert.ok(why.length > 40 && why.split(/(?<=[.?]) /).every((one) => lesson.includes(bare(one))), `this was not checked: ${why}`);
       }
     });
 
@@ -1386,9 +1693,18 @@ const theSides = () => {
   });
 
   it('the page does not give away what the lesson beside it asks first', async () => {
-    const { lesson } = await wordsOf('cell'), first = (function find(one) { if (one?.options) return one; for (const inner of Object.values(one && typeof one === 'object' ? one : {})) { const found = find(inner); if (found) return found; } })(lesson);
-    assert.equal(first.options[first.answer], 'About an hour');
-    assert.doesNotMatch(html.slice(html.indexOf('class="spread"'), html.indexOf('class="test"')).replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' '), /hour|minute/i);
+    const first = questionsOf(await wordsOf('cell')).find(({ options }) => options), right = first.options[first.answer];
+    const beside = html.slice(html.indexOf('class="spread"'), html.indexOf('class="test"')).replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ');
+    if (/second|minute|hour/i.test(right)) assert.doesNotMatch(beside, /hour|minute/i); // how long something takes is given away by any time
+    const wordsIn = (text) => text.toLowerCase().match(/[a-z]{4,}|\d+/g) ?? [], others = first.options.filter((one) => one !== right).flatMap(wordsIn), own = wordsIn(right).filter((word) => !others.includes(word)); // what sets it apart from the others
+    if (own.length) for (const sentence of beside.split(/[.?!]\s/)) assert.ok(!own.every((word) => wordsIn(sentence).includes(word)), `“${right}” is given away: ${sentence.trim()}`);
+  });
+
+  it('the wire of the home page and the lesson on the motor do not contradict each other', async (t) => {
+    const asks = (one, wire) => wire.options.every((option) => one.options.includes(option)); // the lesson may offer more
+    let compared = 0;
+    for (const one of questionsOf(await wordsOf('motor'))) for (const wire of [WIRE, WIRE.again]) if (one.options && asks(one, wire)) { assert.equal(one.options[one.answer], wire.options[wire.answer], one.q); compared++; }
+    if (!compared) t.diagnostic('the lesson asks neither of the two questions about the wire: nothing was compared');
   });
 
   check('a finger that goes up or down over the drawing scrolls the page, also from the protein, and one that pulls aslant pulls', { ...PHONE, reducedMotion: 'reduce' }, async (page) => {

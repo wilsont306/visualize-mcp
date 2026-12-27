@@ -1105,6 +1105,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     await frame.evaluate(() => (globalThis.__python = 'up'));
     await pressed(py, 'Try again', /: button "Check/);
     // A miss, then its hint; a second, then the solution.
+    await now(frame).locator('.code-edit').fill('print(1)');
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Not quite', 'a miss');
     await pressed(py, 'Need a hint?', /: button "Check/, { band: 'Not quite, Hint' });

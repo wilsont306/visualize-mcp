@@ -110,7 +110,7 @@ Tests: `page-tests/host-skill.js`, "footage starts with what to look for" and "F
 
 ## Python you can change
 
-You say what a program prints and then run it, change one until it does what is asked, or write one. There is a hint before the guess. After it, the page says why the program prints that, in that order, and a wrong guess stands beside what Python printed. Steps can go through the same program, with the lines of each step marked. A line with a note has its number underlined: tap it. The marks go along with their lines when you change the code. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
+You say what a program prints and then run it, change one until it does what is asked, or write one. Checked before anything was changed, it says so and counts as no try. There is a hint before the guess. After it, the page says why the program prints that, in that order, and a wrong guess stands beside what Python printed. Steps can go through the same program, with the lines of each step marked. A line with a note has its number underlined: tap it. The marks go along with their lines when you change the code. SQL runs too, inside Python. Tabs show the same program in other languages, which don't run. A loop that never ends is stopped after 5 seconds. Python is loaded from the web as the lesson opens. If that fails, the step says so and can try again, and Claude checks the guess in the chat.
 
 Tests: `page-tests/python.js`, "a prediction is marked against what the code really prints", "a line number opens its note", "a run block can teach SQL", "a change-it exercise is marked against its solution" and "a loop that never ends is stopped after 5 seconds"; `page-tests/host-feedback.js`, "code: a wrong prediction says why from the line notes"; `page-tests/host-code.js`, "a guess at what a program prints" and "steps through a program have it by them"; `page-tests/host-robust.js`, "a code step says so in one plain line"
 
@@ -120,9 +120,9 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first.
+A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody: there is no Ask, and nothing in it speaks of Claude.
 
-Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab" and "the message of the recap names the web pages the lesson cites first"
+Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab", "the message of the recap names the web pages the lesson cites first" and "a lesson on show has no Ask"
 
 <img src="docs/screenshots/ask-light.webp" width="520" alt="Ask, open under the text of a step: Explain it like I'm 5, and three more questions to pick from">
 

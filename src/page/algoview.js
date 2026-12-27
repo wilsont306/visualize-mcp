@@ -113,10 +113,10 @@ export function practiceView(problem, disc) {
 // that moves on), record(right, { said, truth, problem }) (the step's result: the first check of the first problem),
 // skip() (the first problem skipped: it comes back in the review), inView(show) (scrolls, and again once the frame has
 // grown), showInTurn(...parts) (what show calls to bring parts into view: where they don't all fit, the last wins), say,
-// tell, and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls
+// tell, tall (the lesson is in a frame as tall as it is, on another page), and btn, player, choice and icon, the buttons and signs every card has. It sets c.onTest, which the page calls
 // when the test path opens the step.
 export function algorithmBlock(b, ctx) {
-  const { c, level, say, tell, btn, player, choice, icon, inView, showInTurn } = ctx;
+  const { c, level, say, tell, btn, player, choice, icon, inView, showInTurn, tall } = ctx;
   const info = ALGORITHMS[b.algorithm];
   const rand = rng((Math.random() * 2 ** 32) >>> 0);
   let run = trace(b.algorithm, b.input ?? freshArray(8, rand));
@@ -295,6 +295,9 @@ export function algorithmBlock(b, ctx) {
     // Claude's iPhone app focus no button that is pressed. While it plays they may have gone on to write to Claude.
     const on = document.activeElement;
     const held = (!timer || document.hasFocus()) && (c.acts.contains(on) || on.contains(c.acts));
+    // In a frame as tall as the lesson (tall) the whole page around it would move, and the bars go off it just as they are sorted:
+    // there a run that got to its end by itself opens the practice under it and moves nothing.
+    const stays = Boolean(timer) && tall;
     k++;
     moved = true;
     ask.hidden = true;
@@ -317,11 +320,11 @@ export function algorithmBlock(b, ctx) {
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, watched: orderOf(run.input), comparisons: Object.fromEntries(counted()) });
         if (held) {
           runs.focus({ preventScroll: true });
-          inView(() => showInTurn(c.acts, runs));
+          if (!stays) inView(() => showInTurn(c.acts, runs));
         }
       } else if (held) {
         heading.focus({ preventScroll: true });
-        inView(() => showInTurn(c.acts, practice, note, practice.querySelector('.q')));
+        if (!stays) inView(() => showInTurn(c.acts, practice, note, practice.querySelector('.q')));
       }
     } else if (timer) timer = setTimeout(forward, Number(speed.value));
     outcome();
@@ -399,11 +402,13 @@ export function algorithmBlock(b, ctx) {
     if (ask.hidden) say(note.textContent);
   }
   // As it starts to play the run comes into view: where it does not all fit, the bars before the button that stops them.
+  // In a tall frame the bars go to the top of the window: nothing moves there as the run ends (forward), and so the
+  // practice that opens under it has room above the foot.
   play.addEventListener('click', () => {
     if (timer) return stop();
     play.playing(true);
     timer = setTimeout(forward, 0);
-    inView(() => showInTurn(c.acts, bars));
+    inView(() => (tall ? bars.scrollIntoView({ block: 'start', behavior: 'instant' }) : showInTurn(c.acts, bars)));
   });
   turn.addEventListener('click', () => {
     if (practising) return backToRun();
