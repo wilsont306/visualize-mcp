@@ -16,8 +16,8 @@ export const turnedBy = (t) => (t < LAST ? reached(film(t)) : TURNS * TAU); cons
 /* ---- Its steps ---- */
 // When each begins, what is said, and the moment that shows it best, where it waits. From the fourth on it is one movement: there each begins where the one before it waits.
 const STEPS = [
-  [0, 'Current comes in through a brush', 2.4], [2.4, 'Cross: it goes away. Dot: it comes back', 5.2], [5.2, 'The field pushes one side up, one down', 6.8],
-  [6.8, 'So it turns, and the push gets weaker', at(42)], [at(42), 'Upright: no push, but it swings on', at(90)], [at(90), 'Past the gap, the current is swapped', at(132)], [at(132), ['So the push goes on the same way round', 'Most motors have several coils, not one'], LAST],
+  [0, 'Current comes in through a brush', 2.4], [2.4, 'It goes away at the cross, back at the dot', 5.2], [5.2, 'The field pushes one side up, one down', 6.8],
+  [6.8, 'So it turns, and the push gets weaker', at(42)], [at(42), 'Upright it gets no push, but swings on', at(90)], [at(90), 'Past the gap, the current is swapped', at(132)], [at(132), ['So the push goes on the same way round', 'Most motors have several coils, not one'], LAST],
 ], END = LAST + 1, step = (t) => Math.max(0, STEPS.findLastIndex(([from]) => t > from));   // `step`: the one that is told then; where one waits it is still the one before
 // Where one looks from in each: which place of the plan is in the middle, how much one sees around it, and how steeply and from which side one looks. The last one is the whole picture.
 const SIGHTS = {

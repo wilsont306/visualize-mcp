@@ -14,7 +14,7 @@ function tell(subject) {
   const lesson = LESSONS[subject]; shown = subject; cue('start');
   for (const name of ['ask', 'steps', 'minutes']) fact(name).textContent = lesson[name];
   fact('ask').replaceWith(fact('ask').cloneNode(true)); // a new one, so it comes in as the first did
-  const [source, image] = first.querySelector('picture').children; source.srcset = lesson.small; image.src = lesson.picture; image.alt = `The opening of the lesson “${lesson.title}”: its goal and its steps`;
+  const [source, image] = first.querySelector('picture').children; source.srcset = lesson.small; image.src = lesson.picture; image.alt = `The opening of the lesson “${lesson.title}”, with its goal and its steps`;
   for (const link of starts) link.href = lesson.page + (link === tests ? '#test' : '#go');
   alone.href = lesson.page;
   for (const tab of which.children) tab.setAttribute('aria-pressed', tab.dataset.lesson === subject);
@@ -42,7 +42,7 @@ function stays(one, change) {
 function start(e) {
   if (phone.matches || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
   if (frames[shown]) return; // it is on its way
-  const subject = shown, lesson = LESSONS[subject], frame = Object.assign(element('iframe', { src: lesson.page + e.currentTarget.hash, title: `Lesson: ${lesson.title}` }), { tall: TALL, runs: false });
+  const subject = shown, lesson = LESSONS[subject], frame = Object.assign(element('iframe', { src: lesson.page + e.currentTarget.hash, title: `The lesson “${lesson.title}”` }), { tall: TALL, runs: false });
   frames[subject] = frame; box.append(frame); cue('loads');
   const { top } = box.getBoundingClientRect(), pressed = document.activeElement; if (top < bar.offsetHeight || top > innerHeight / 2) box.scrollIntoView({ behavior: 'instant' });
   const lost = () => { if (frames[subject] === frame) { drop(subject); cue('lost'); } };

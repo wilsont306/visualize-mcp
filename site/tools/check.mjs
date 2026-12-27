@@ -1,7 +1,7 @@
 // Checks the website in a real browser, the way its visitors use it: node site/tools/check.mjs      (with --packed: the script that goes live, once pack.mjs has made it)
 // What there is to check it reads from the page itself: the subjects of the first screen, and the lessons. What the pictures have in common is checked by hero.mjs. Each check gets a fresh page, and also fails on a page error, a missing file or a request to anywhere else.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import sharp from 'sharp';
@@ -19,7 +19,7 @@ const NODE = 'Needs Node 20.6 or newer.';
 
 // Every way to install: its tab, the exact text its copy button gives (on Windows, where that differs), the address its button opens, what it has to say, and where a link in that leads. The commands were tried; change one here only with the page, and try it again.
 const WAYS = {
-  agent: { tab: 'Your agent', copies: 'Add the "learn" MCP server for me. It runs with: npx -y visualize-mcp', says: NODE },
+  agent: { tab: 'Your agent', copies: 'Add the "learn" MCP server for me. It runs with the command npx -y visualize-mcp', says: NODE },
   desktop: { tab: 'Claude Desktop', opens: FILE, says: 'Download the file, double-click it and confirm.' },
   web: { tab: 'Claude web', copies: 'https://learn-mcp.wilstang306.workers.dev/mcp', says: 'In Claude, open Plugins → Add → Add custom connector, then paste this.', leads: 'https://claude.ai/customize/connectors' }, // the page that Claude's own help sends one to: https://claude.com/docs/connectors/custom/add-unlisted
   code: {
@@ -557,6 +557,31 @@ const stepsIn = ({ lesson }) => lesson.blocks.filter(({ step }) => step !== fals
 const stepsOf = async (subject) => stepsIn(await wordsOf(LESSONS[subject].page.match(/(\w+)\.html$/)[1]));
 const questionsOf = (one) => (one && typeof one === 'object' ? [...('q' in one ? [one] : []), ...Object.values(one).flatMap(questionsOf)] : []); // all of them, wherever they stand, in their order
 const picks = (block) => ['choice', 'predict'].includes(block.questions?.[0].kind); // it opens with a question that has answers to pick from
+
+// Marks that people hardly use when they talk to a friend: a long dash, a short one between words, a semicolon, a colon. Two sentences are easier to follow. What stays: a hyphen in a word, a minus sign, years as 1914–1918, and a colon with no space after it, as in 10:30.
+const MARK = /—|–(?!\d)|(?<!\d)–|(?<!\S)--?(?!\S)|;|:(?![^\s”’"'])/;
+const plain = (text) => text.replace(/&amp;/g, '&').replace(/&(lt|gt|quot|nbsp|#\d+);/g, ' ');
+// The texts in quotes of a script, without its notes. What a script puts into a text, a number or a name, is an 8 here, and what stands in quotes in there is a text too.
+const TOKEN = /\/\/.*|\/\*[^]*?\*\/|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|(?<=[(,=:[!&|?{};>]\s*)\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/|[`{}]/g;
+function quoted(script) {
+  const texts = [];
+  const code = (from) => { // up to the bracket that closes it
+    for (let open = 0, at = from; ;) {
+      TOKEN.lastIndex = at; const token = TOKEN.exec(script); if (!token) return script.length;
+      const [one] = token; at = TOKEN.lastIndex;
+      if (one === '`') at = template(at); else if (one === '{') open++; else if (one === '}') { if (!open--) return at; } else if (/^['"]/.test(one)) texts.push(one.slice(1, -1));
+    }
+  };
+  const template = (at) => {
+    let text = '';
+    for (; script[at] !== '`' && at < script.length;) if (script[at] === '\\') { text += script.slice(at, at + 2); at += 2; } else if (script.startsWith('${', at)) { text += '8'; at = code(at + 2); } else text += script[at++];
+    texts.push(text); return at + 1;
+  };
+  code(0); return texts;
+}
+// In a lesson and in a picture: addresses and names of files, the title a source has, who took a photo, and a program with its answer.
+const NOT_OURS = (key, part) => ['url', 'page', 'src', 'file', 'author', 'license', 'licenseUrl', 'd'].includes(key) || (key === 'title' && 'url' in part) || (part.type === 'code' && ['code', 'solution'].includes(key));
+const scripts = async (folder = '') => (await Promise.all((await readdir(join(SITE, folder), { withFileTypes: true })).filter(({ name }) => !['tools', 'vendor'].includes(name) && !name.startsWith('.')).map((one) => (one.isDirectory() ? scripts(`${folder}${one.name}/`) : one.name.endsWith('.js') ? [folder + one.name] : [])))).flat();
 
 const lessons = () => {
   for (const [subject, one] of Object.entries(LESSONS)) {
@@ -1398,8 +1423,8 @@ async function pull(page, hand, wide) {
 const bare = (words) => words.toLowerCase().replace(/[^a-z ]/g, '').replace(/ +/g, ' ').trim();
 const WIRE = {
   options: ['It is pulled over to the nearer pole', 'It is pushed out sideways, toward neither pole', 'Nothing, because copper is not magnetic'], answer: 1,
-  why: ['A magnet does that to iron, but it does not pull at copper. So what is new in this wire? And would a motor keep turning if its wires stuck to a pole?', null, 'A magnet does leave plain copper alone. But now a current runs through it: tiny bits of charge, all on the move. Does the magnet leave those alone, too?'],
-  because: 'A magnet pushes a wire that carries current, and it pushes across, not toward a pole. A kite is like that: the wind blows along the ground, and the kite goes up. A current is tiny bits of charge on the move. The magnet pushes them, and they take the wire along.',
+  why: ['A magnet does that to iron, but it does not pull at copper. So what is new in this wire? And would a motor keep turning if its wires stuck to a pole?', null, 'A magnet does leave plain copper alone. But now a current runs through it, tiny bits of charge, all on the move. Does the magnet leave those alone, too?'],
+  because: 'A magnet pushes a wire that carries current, and it pushes across, not toward a pole. A kite is like that. The wind blows along the ground, and the kite goes up. A current is tiny bits of charge on the move. The magnet pushes them, and they take the wire along.',
   again: {
     options: ['It hangs straight down again', 'It stays out at the side', 'It jumps to one of the poles'], answer: 0,
     why: [null, 'The magnet is still there, but what was it pushing on?', 'Nothing keeps it from going there. But what would pull it? A magnet does not pull at copper.'],
@@ -1606,7 +1631,7 @@ const theSides = () => {
           }
         }
         await page.locator('.cut').click();
-        assert.equal(await page.locator('#heard').textContent(), n < 3072 ? `${(n * 2).toLocaleString('en-US')} slices: ${put(under(n * 2))} and ${put(over(n * 2))}.` : '6 slices: 55 and 91.');
+        assert.equal(await page.locator('#heard').textContent(), n < 3072 ? `${(n * 2).toLocaleString('en-US')} slices make ${put(under(n * 2))} and ${put(over(n * 2))}.` : '6 slices make 55 and 91.');
       }
       assert.deepEqual([await page.locator('.many').innerText(), await sums(page), await page.locator('.newton > p').isVisible()], ['6 slices', ['55', '91'], false]);
     });
@@ -2038,6 +2063,31 @@ const wholePage = () => {
     const [, name] = (await read('vendor/three.js')).match(/licence, see (\S+\.txt)/), answer = await fetch(`${site.address}vendor/${name}`);
     assert.equal(answer.status, 200, name);
     assert.match(await answer.text(), /Copyright © .* three\.js authors[^]*Permission is hereby granted/);
+  });
+
+  it('nothing one reads on the website or in a ready-made picture holds a dash, a semicolon or a colon', async () => {
+    let said = 0; const found = [], look = (text, where) => { if (MARK.test(text.replace(/`[^`]*`/g, 'x'))) found.push(`${where}: ${text.trim().slice(0, 160)}`); };
+
+    // The pages: their words, and what is read out or shown when they are shared. No code to copy and no drawing's outlines.
+    for (const file of ['index.html', ...Object.values(LESSONS).map(({ page }) => page)]) {
+      const page = (await read(file)).replace(/<!--.*?-->|<(style|script|code)\b.*?<\/\1>|<meta http-equiv[^>]*>/gs, ' ');
+      for (const [, name, text] of page.matchAll(/\s(alt|title|aria-label|placeholder|content|data-asks|data-words)="([^"]*)"/g)) look(plain(text), `${file}, ${name}`);
+      for (const text of page.split(/<\/?(?:p|h\d|li|ul|ol|div|section|header|footer|nav|main|a|button|label|figure|figcaption|blockquote|option|select|summary|details|title|svg|text|g)\b[^>]*>/)) look(plain(text.replace(/<[^>]*>/g, '')), file);
+    }
+    // What the scripts of the home page say, in quotes: the names in the pictures, their stories, answers, buttons. The text of a program on a drawn card is not ours, what begins with a bracket is a question to the browser, and the programs for the graphics card stay.
+    for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, and the lesson page's own are held where it is made (src/page/)
+      for (const text of quoted((await read(file)).replace(/^export const CODE = .*$/m, ''))) if (/[a-z]{3}/i.test(text) && !/^\s*[(<]|calc\(|\bvoid main\b|\bvec3\b|^uniform /.test(text)) { look(text, file); said++; }
+    }
+    // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with learn.
+    const pictures = new URL('../../src/pictures/', import.meta.url), data = [['lessons.js', LESSONS]];
+    for (const { page } of Object.values(LESSONS)) data.push([page, await wordsOf(page.match(/(\w+)\.html$/)[1])]);
+    for (const file of (await readdir(pictures)).filter((one) => one.endsWith('.json'))) data.push([file, JSON.parse(await readFile(new URL(file, pictures), 'utf8'))]);
+    const through = (part, where) => {
+      if (typeof part === 'string') return look(part, where);
+      for (const [key, inside] of Object.entries(part ?? {})) if (typeof inside === 'object' || typeof inside === 'string') if (!NOT_OURS(key, part)) through(inside, `${where}.${key}`);
+    };
+    for (const [file, all] of data) through(all, file);
+    assert.ok(said > 1000, `it reads the scripts, ${said} texts`); assert.deepEqual(found, []);
   });
 
   it('the numbers in the words are true', () => {
