@@ -1,0 +1,5 @@
+.k3{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}.k3-names{position:absolute;inset:0;pointer-events:none;overflow:hidden}.k3-names svg{position:absolute;inset:0;width:100%;height:100%}
+.k3-names path{fill:none;stroke-linecap:round}.k3-names .u{stroke:#fbfcfe;stroke-width:4}.k3-names .o{stroke:#1d2433;stroke-width:1.4}.k3-names circle{fill:#1d2433;stroke:#fff;stroke-width:1.5}
+.k3-name{position:absolute;left:0;top:0;white-space:nowrap;font-weight:600;font-size:15px;line-height:20px;padding:3px 10px;border-radius:8px;background:#fff;color:#1d2433;border:1.25px solid #1d2433}.k3-name.now{background:#ffe27a}
+.rig-stage{position:relative;background:#fbfcfe!important;border:1px solid #c5cad4!important;overflow:hidden}
+.rig-key{display:none!important}
