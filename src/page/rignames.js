@@ -12,7 +12,8 @@ const LIES = 90; // and once, for not being on the paper
 const SPOKEN = 20; // where that part has a name in the picture too, or a current runs along it
 const READ = 300; // and once for each letter it hides that one could read
 const ACROSS = 40; // and for each over its own, where there is no other way
-const PAST = STEP; // and for each point where its line goes over another part
+const PAST = STEP; // and for each point where its line goes over another part...
+const MIXED = 4 * STEP; // ...and over one that has a name too: it would seem to be that one's
 const STRIKE = 90; // and for each letter of another part that its line goes through
 const CROSS = 400; // and for each line it goes across
 const WHOLE = 0.85; // how much of a part shows for it to count as all of it
@@ -298,9 +299,9 @@ export function place(names, seen, taken = [], was = [], touches = () => CLEAR, 
       for (let k = 1; k * STEP < long; k++) {
         const [x, y] = [heart.x + ((to.x - heart.x) * k * STEP) / long, heart.y + ((to.y - heart.y) * k * STEP) / long];
         const part = front[Math.min(rows - 1, Math.floor(y / dy)) * cols + Math.min(cols - 1, Math.floor(x / dx))];
-        if (part >= 0 && part !== on) across += 1;
+        if (part >= 0 && part !== on) across += spoken.has(part) ? MIXED : PAST;
       }
-      return { end: !mine && !others, box, line, way, far, over, cost: long + ACROSS * mine + others + (others ? LIES : 0) + PAST * across + STRIKE * read.filter((letter) => letter.part !== on && crosses(heart, to, letter)).length + CROSS * lines.filter((other) => meet(line, other) || Math.hypot(other[1].x - to.x, other[1].y - to.y) < TOUCH).length };
+      return { end: !mine && !others, box, line, way, far, over, cost: long + ACROSS * mine + others + (others ? LIES : 0) + across + STRIKE * read.filter((letter) => letter.part !== on && crosses(heart, to, letter)).length + CROSS * lines.filter((other) => meet(line, other) || Math.hypot(other[1].x - to.x, other[1].y - to.y) < TOUCH).length };
     };
     return { stand, kept: was[i]?.line && was[i].on === on ? was[i] : null, held: null };
   });

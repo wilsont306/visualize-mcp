@@ -435,3 +435,23 @@ test('as a move plays, a name keeps its place by its part, and does not come and
     }
   }
 });
+
+test('a name and its line keep off a part along which something runs, and off one that has a name of its own', () => {
+  // A bead before two boards that fill the picture: its name lies on one of them.
+  const boards = [
+    { id: 'left', shape: 'box', size: [15, 8, 0.1] },
+    { id: 'right', parent: 'left', axis: 'x', offset: [15, 0, 0], shape: 'box', size: [15, 8, 0.1] },
+    { ...PAIR[3], parent: 'left', offset: [7.5, 0, 0.3] },
+  ];
+  const { seen } = sight(boards, { yaw: 0, pitch: 0, centre: [7.5, 0, 0] });
+  const [bead] = sized(kinds(boards, (p) => words(p.id))).slice(2);
+  const under = ({ box, line: [from, to] }) => {
+    const points = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => [{ x: box.x + k * box.w, y: box.y + box.h / 2 }, { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k }]);
+    return [...new Set(points.map((p) => front(seen, p)))].filter((part) => part !== 2);
+  };
+  const at = (busy, more = []) => place([{ ...bead, must: true }, ...more], seen, [], [], undefined, [], busy)[0];
+  assert.deepEqual(under(at([0])), [1]);
+  assert.deepEqual(under(at([1])), [0]);
+  assert.deepEqual(under(at([], [{ parts: [0], w: 40, h: 18 }])), [1]);
+  assert.deepEqual(under(at([], [{ parts: [1], w: 40, h: 18 }])), [0]);
+});
