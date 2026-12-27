@@ -1794,7 +1794,7 @@ test("results in these steps are told without their colour: what differs is unde
     const [first, second] = run().asks;
     const plain = await card.locator('.algo-note').evaluate((e) => getComputedStyle(e).color);
     const seen = new Set([plain]);
-    for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right: /], [second, (o) => o.value !== second.answer, /^Not quite: /]]) {
+    for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right\. /], [second, (o) => o.value !== second.answer, /^Not quite\. /]]) {
       while (await card.locator('.algo-ask .actions').isHidden()) await press(frame);
       const rule = () => card.locator('.algo-ask').evaluate((e) => getComputedStyle(e).borderLeftColor);
       assert.equal(seen.has(await rule()), false, 'a question has no result');
