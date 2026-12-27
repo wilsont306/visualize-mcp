@@ -376,7 +376,7 @@ test('on a phone in the chat the frame is as tall as Contents needs, and fits th
   try {
     // The comparison with short cells, so that its card is well under Contents in height.
     const { lesson } = structuredClone(results.quicksort.result.structuredContent);
-    for (const row of lesson.blocks.find((b) => b.type === 'compare').rows) row.cells = row.cells.map((cell) => cell.split(':')[0]);
+    for (const row of lesson.blocks.find((b) => b.type === 'compare').rows) row.cells = row.cells.map((cell) => cell.split(/[,.] /)[0]);
     await bridge.sendToolResult(withLesson('quicksort', lesson));
     await opened(frame);
     // The rows with the most to say: the question missed, one of the two problems right, and back on the comparison.

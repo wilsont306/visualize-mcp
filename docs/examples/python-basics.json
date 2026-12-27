@@ -112,39 +112,39 @@
     ],
     "misconceptions": [
       {
-        "text": "b = a makes a copy of the list. It does not. Both names refer to one list.",
+        "text": "People think b = a makes a copy of the list. But both names refer to one list.",
         "sources": [
           1,
           3
         ]
       },
       {
-        "text": "range(1, 10) includes 10. The end point is never part of the sequence.",
+        "text": "People think range(1, 10) includes 10. But the end point is never part of the sequence.",
         "sources": [
           2
         ]
       },
       {
-        "text": "t = t.sort() or t = t.remove(x) gives back the changed list. These methods return None, so t becomes None.",
+        "text": "People think t = t.sort() or t = t.remove(x) gives back the changed list. But these methods return None, so t becomes None.",
         "sources": [
           3
         ]
       },
       {
-        "text": "The first item is at index 1. Indexing starts at 0.",
+        "text": "People think the first item is at index 1. But indexing starts at 0.",
         "sources": [
           1,
           3
         ]
       },
       {
-        "text": "Dividing two whole numbers with / gives a whole number. / always gives a float. Use // for floor division.",
+        "text": "People think dividing two whole numbers with / gives a whole number. But / always gives a float. Use // for floor division.",
         "sources": [
           1
         ]
       },
       {
-        "text": "It is fine to add or delete items in a collection while looping over it. It is tricky to get right. Loop over a copy or build a new collection.",
+        "text": "People think it is fine to add or delete items in a collection while looping over it. But it is tricky to get right. Loop over a copy or build a new collection.",
         "sources": [
           2
         ]

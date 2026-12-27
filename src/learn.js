@@ -469,11 +469,11 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             'Keep to its order and its terms, with examples and questions at its level, and to what it says the exam asks. If they asked to be quizzed or tested on it, call exam. If the lesson takes only a part of it, say which in the goal or the first block, and offer the next in the chat.',
           ]
         : []),
-      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} …. But …"), with both the part and the web page in that block's sources. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
+      ...(corrections.length ? [`Say each of these once, kindly, in the block that teaches it or in the "because" of a question on it ("Your ${wrong} ${/s$/.test(wrong) ? 'say' : 'says'} the Calvin cycle runs at night. But it runs in the day."), with both the part and the web page in that block's sources. When the minutes are short, these go before the mistakes below: take the ones nearest the goal, and say the others in the chat. Let one of the "keyPoints" say what to change in their ${wrong}:`, ...corrections.map((c) => `- ${c.text}`)] : []),
       ...(exercise ? [`Close "keyPoints" with an exercise of their own to try next, unsolved ("Now try the question in your ${ownName(exercise.type, [exercise.part])}").`] : []),
       "Deal with each of these mistakes once in the lesson, in a wrong option, a step's mistake line or a note. The minutes go first: take the ones nearest the goal, and offer in the chat what you leave out:",
       ...misconceptions.map((m) => `- ${m.text}`),
-      ...(prerequisites.length ? [`Say in the first block what they need first: ${prerequisites.join('; ')}`] : []),
+      ...(prerequisites.length ? [`Say in the first block what they need first, but not what everybody knows: ${prerequisites.join('; ')}`] : []),
       ...(safety.length ? ['The safety lines show on the first card as written, so the lesson need not close by repeating them.'] : []),
       ...keptNote(own, theirs),
     ];
@@ -488,7 +488,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
       'Write all the student reads in full stops and commas, with no dash and no colon.',
       'Make each of these mistakes a wrong option, or a "wrong" answer, where it fits:',
       ...misconceptions.map((m) => `- ${m.text}`),
-      ...(corrections.length ? ['Ask about each of these that the test covers, and say it kindly in "because" or "solution" ("Your notes say …. But …"). Say in the chat only that some lines in what they gave you need changing, and that the results will say which:', ...corrections.map((c) => `- ${c.text}`)] : []),
+      ...(corrections.length ? ['Ask about each of these that the test covers, and say it kindly in "because" or "solution" ("Your notes say the Calvin cycle runs at night. But it runs in the day."). Say in the chat only that some lines in what they gave you need changing, and that the results will say which:', ...corrections.map((c) => `- ${c.text}`)] : []),
       ...keptNote(own, theirs),
     ];
   }
@@ -500,7 +500,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
   function budget({ topic, kind, references }, minutes) {
     const run = kind === 'algorithm';
     const longer = minutes > USUAL;
-    const [plain, beside] = longer ? ['six', 'four'] : ['four', run ? 'two' : 'three'];
+    const [plain, beside] = longer ? ['six', 'four'] : minutes < 9 ? ['three', 'two'] : ['four', run ? 'two' : 'three'];
     const less = [
       ...(stock.fitting(topic).length ? [`${longer ? 'two questions and two problems' : 'one question and one problem'} beside a ready-made 3D picture`] : []),
       ...(references?.length ? ['one beside footage and how-to steps'] : []),
@@ -687,34 +687,34 @@ The page opens on the goal, its photo and every step's title, with "Start" and "
 
 Write what teaches as for a bright five-year-old: notes, steps, captions, hints, every why and because, solutions, summaries and key points. A child who hears a sentence once, and knows no word of the course, can say it back. What asks (questions, options, problems, code) stays at the level of the course, in its words.
 
-Write all of it, questions and titles too, as you would say it to a friend, in full stops and commas. No dash, no semicolon, no colon in a sentence or a title, no exclamation mark, and no phrase a machine is known by ("here's the thing", "think of it as", "not just X but Y", "crucial", "let's"). A colon stays in a time, a ratio, code, a formula, a quote and a source's title. Not "The result is torque — two opposite forces act on the coil: it rotates", but "The magnet pushes one side of the coil up and the other side down. So the coil turns. Books call this turning push torque."
+Write all of it, questions and titles too, as you would say it to a friend, in full stops and commas. No dash (hyphens may stay), semicolon or exclamation mark, no colon in a sentence or a title, and no phrase a machine is known by ("here's the thing", "think of it as", "not just X but Y", "crucial", "let's"). A colon stays in a time, a ratio, code, a formula, a quote and a source's title. Not "The result is torque — two forces act on the coil: it rotates", but "The magnet pushes one side of the coil up and the other side down. So the coil turns. That turning push is torque."
 
 In what teaches:
-- Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. The note that makes it says in a sentence where it stops. Then say what happens, then why.
+- Start from something they have seen or done (an umbrella in the wind, a queue, a tug of war): one comparison per idea, the same one all through. Say where it stops if it would mislead them. Then say what happens, then why.
 - One idea a sentence, about twelve words. Say who does what: "the magnet pushes the wire", not "a force acts on the conductor".
-- Everyday words first, the course's word last, once the idea stands: "Books call this halfway moment the transition state." From then on, use it. Every part, state and step you teach that the course has a word for gets that word, also where everyday words would do ("There is more H⁺ inside than out. Books call this the proton gradient."), and every part of an equation (ADP and phosphate). Where a word means something else than it seems, say so ("the dark reactions run by day").
-- True: an expert agrees with every sentence, and the comparison holds in the point you use it for. Leave out no fact, unit or condition. A formula comes after the idea it writes down. A share is not a number of people: "a sick person is likelier to test positive", not "more sick people test positive".
+- Everyday words first, the course's word last, once the idea stands: "This halfway moment is the transition state." From then on, use it, and for nothing else. Every part, state and step you teach that the course has a word for gets that word, also where everyday words would do ("There is more H⁺ inside than out, a proton gradient."), and every part of an equation (ADP and phosphate). Where a word means something else than it seems, say so ("the dark reactions run by day").
+- True: an expert agrees with each sentence, course words name what the sources say, and a comparison holds where you use it. Leave out no fact, unit or condition. A formula comes after its idea. A share is not a number of people: "a sick person is likelier to test positive", not "more sick people do".
 - Shorter, not longer, and never talking down: no baby talk, no "imagine you are", no praise, no jokes, no filler ("in this lesson", a recap of what was just said).
 
 Make a lesson someone can learn from now:
 - One goal, small enough for ${USUAL} minutes at most, or ${OWN} on the student's own notes, in 4 to 8 blocks (a diagram with "step": false is not counted). For a bigger topic, teach the first part and offer the next in the chat.
 - ${TAKES}
-- Ask what you teach. What a test would ask of a block gets a question or a problem; a cycle or a table always gets one. The minutes go first: when they are short, teach fewer things and ask each.
+- Ask what you teach, in the course's words. What a test would ask gets a question or problem, and so does each cycle, table and graph. When the minutes are short, teach fewer things and ask each.
 - Write "goal" as one sentence that starts with a verb: what they will be able to do ("Explain why ice floats."). The recap asks it back as a question.
 - Set "level" to where the lesson really starts; if it builds on a skill, say so in the first block.
 - Give every block a short "title" that names its idea, not its kind: "Partition around a pivot", not "Quiz".
 - Give every block a "summary": a line of about 40 characters that says what the step is for and does not repeat its title ("Guess what a sorted list does"). The list of steps shows it under the title.
-- One idea per note, in at most ${LIMITS.note} characters, and one action per step, in at most ${LIMITS.step}, starting with a verb.
+- One idea and one new word per note (at most ${LIMITS.note} characters), one action per step (at most ${LIMITS.step}), verb first.
 - When a rule doesn't hold everywhere, say where it stops, in the block that gives it ("on most coasts").
 - Order the blocks as a path: a short idea, then something to do with it, then the next idea.
 - Ask a predict question before the block that shows its answer, not after. But what the course draws on paper, such as a curve that shifts, is drawn in a block before you ask for one.
 - Quiz and practice ask only about what an earlier block taught; a question on something new is a predict whose "because" teaches it.
-- Code of several lines in a question, an option or a reason stands between two rows of three backticks: "What does this print?\\n\`\`\`\\nfor n in [1, 2]:\\n    print(n)\\n\`\`\`". Single backticks (\`len(x)\`) are for a word or one line, in any text but a drawing's labels: titles, summaries and "ask" show it as code too. Elsewhere, several lines go in a code block.
+- Code of several lines in a question, an option or a reason stands between two rows of three backticks: "What does this print?\\n\`\`\`\\nfor n in [1, 2]:\\n    print(n)\\n\`\`\`". Single backticks are for a word of the code (\`next\`) or one line, in any text but a drawing's labels: titles, summaries and "ask" too. Elsewhere, several lines go in a code block.
 - Make the last question or problem the goal itself, on a new case (new numbers or a new situation), so they do what the goal says. When that can't be typed in a word (a query, a plan), let them choose between whole ones.
 - Give every choice and predict question of a quiz a "because": the rule that makes the right answer right, in a sentence. Someone who guessed right reads only that. Where it helps, add a "hint".
 - Show a question or problem a picture when the student has to look to answer, or its words would have to describe one: a "diagram", its parts lit by "highlight", or a photo in "image". Names in the drawing that give the answer away go in "hide", the wrong options' too. No picture that only decorates, or that shows the answer.
-- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round: after a price above the equilibrium, one below it makes the old mistake ("a shortage") right. Take a price above it again, for hats, with options of its own ("a surplus, as hats are left over"), the old mistake among them. Where only a few answers are possible, ask what else the idea decides: after "Where does the oxygen gas come from?" (water, not CO₂), "Where does the oxygen in the CO₂ go?" (into sugar and water, not the gas). The same mistakes are likely, so each has its reason here too.
-- Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows. The rule, where it stops, any limit that keeps them safe.
+- Add "again" to questions and problems where you can: the same idea on a new case, with a different right answer. The review asks it in place of the one they missed, much later and on a card of its own, so it makes sense by itself. Whoever still has the wrong idea must get it wrong once more, so don't turn the case round: after a price above the equilibrium, one below it makes the old mistake ("a shortage") right. Take one above it again, for hats, with options of its own ("a surplus, because hats are left over"), the old mistake too. Where only a few answers are possible, ask what else the idea decides: after "Where does the oxygen gas come from?" (water, not CO₂), "Where does the oxygen in the CO₂ go?" (into sugar and water, not the gas). The same mistakes are likely, so each has its reason here too.
+- Give the lesson "keyPoints": 2 to ${LIMITS.keyPoints} things to remember, which the recap shows.
 - Add "ask" to the blocks where a curious student would wonder something: up to 2 questions they might ask there, each about 60 characters, two lines on a button, such as "Why does the duckling follow the first thing it sees?". The page offers them under Ask and sends the one they tap to you in the chat; not every block needs one.
 - The goal and every step's title and summary show from the start, and a step's "ask" when it opens (on a quiz, practice or code block, once it is answered), so none of them may give away the answer to a question the lesson asks.
 
@@ -727,7 +727,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}, with every diagram counted). W
 - rig: a 3D object of simple parts on hinges (box, cylinder, sphere), posed by keyframes over time. The page plays it at 1×, ½× or ¼×, scrubs it and turns it in 3D. It can be anything made of stiff parts that turn (gears, a lock, planets, a balisong), and the whole of it can slide; not rope, cloth, dough, paper or a whole body. Tones: ink (dark blue-grey), metal (light grey), wood (brown), skin (tan), accent (orange), paper (cream), blue, green. Each part is named in it by its id, or its label on the steps' diagram, so make ids words a student can read.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the research's pro footage, synced and slowed. The page tracks hands or body in both and tells how timing and joint angles differ.
-- code (Python): the page runs it in the browser. For predict give "because". For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up. For someone who knows another language, or a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages.
+- code (Python): the page runs it in the browser. For predict give "because". For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up. For someone who knows another language, or asks how two languages differ, add also: the same program in up to ${LIMITS.also} other languages.
 - cycle: stages in order, each with what happens in it.
 - compare: things side by side, with a row for each aspect. It also holds a small table of data, or of a query's result.
 - flashcards: cards to turn over, for what to know by heart: terms, signs, numbers.
@@ -737,15 +737,15 @@ Blocks, shown in order (at most ${LIMITS.blocks}, with every diagram counted). W
 
 The lengths and counts in the schema are checked. A lesson that breaks a rule is refused with every problem listed: fix them all and send the whole lesson again.`;
 
-  const EXAM_DESCRIPTION = `Set a short mock exam from saved research, when someone wants to be tested or quizzed, or to see what to go over before an exam. The page asks one question at a time without help or pictures. They can skip, go back and change answers until they hand it in; then it marks them all and shows topic by topic what to go over, each with a button that asks you for a short lesson on just that.
+  const EXAM_DESCRIPTION = `Set a short mock exam from saved research, when someone wants to be tested or quizzed, or to see what to go over before an exam. The page asks one question at a time without help or pictures. They can skip, go back and change answers until they hand it in; then it marks them and shows by topic what to go over, each with a button that asks you for a short lesson on it.
 
-- 10 questions, or as many as they ask for up to ${LIMITS.exam[1]}, or one for each minute they have (${LIMITS.exam[0]} at least), at the level of their course: what its real exam would ask, in the kinds of question it has. Written answers can't be marked here: ask for the word or number they turn on, and offer one in the chat after it is handed in.
+- 10 questions, or as many as they ask for up to ${LIMITS.exam[1]}, or one for each minute they have (${LIMITS.exam[0]} at least), at the level of their course: what its real exam would ask, in its kinds of question. Written answers can't be marked here: ask for the word or number they turn on, and offer one in the chat after it is handed in.
 - ${LIMITS.examTopics[0]} to ${LIMITS.examTopics[1]} topics, the parts they would go back to one by one, each with 2 questions or more. Mix the topics and the kinds, an easier one first.
 - Ask for what has to be worked out or told apart, on new cases, not for sentences from the lesson. After a lesson, ask what they missed there again.
 - Everyday words first, then the course's word, the one its real exam uses, for every part, state and step, unless it is the answer.
 - Each question gives every fact it needs, says nothing untrue, also where a school book simplifies, and gives away no other's answer. Code, runs and small tables go on lines of their own.
-- What their own notes get wrong (the research's "corrections"): ask about each that is on the test's topics, and name it in "because" or "solution" ("Your notes say …. But …").
-- Work every question out before you say what is right. Exactly one option may be right: each wrong one is a mistake learners make, and false for this very case, not only badly argued. The page mixes the options: never name one by its place or a letter, and no "none of the above".
+- What their own notes get wrong (the research's "corrections"): ask about each that is on the test's topics, and name it in "because" or "solution" ("Your notes say it runs at night. But it runs by day.").
+- Work every question out before you say what is right. Exactly one option may be right: each wrong one is a mistake learners make, and false for this case, not only badly argued. The page mixes the options: never name one by its place or a letter, and no "none of the above".
 - A number is typed as one plain number. A "tolerance" takes every way to round it; a power of ten goes in the question ("in µM/s"). Pick the numbers so that no wrong way comes to the right one (what is left must not equal what is lost), and put in "wrong" just what the wrong way gives. Where a sign matters, the question says which is meant.
 - Write formulas in plain characters (x², 4 × 10⁻⁵, CH₃Br), not LaTeX.
 - Don't copy the exercises in the research's examples: change the situation, the numbers and the wording.

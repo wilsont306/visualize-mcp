@@ -289,9 +289,9 @@ test('on a phone in full screen a double tap goes one step on, at any pace of on
 
 test('on a phone the second tap of two goes no further where the Next line comes up under it', async () => {
   let there = 0;
-  for (const [example, height] of [['python-basics', 660], ['python-basics', 844], ['quicksort', 660]]) {
-    const { tab, frame, setContext } = await open(null, { example, width: 390, touch: true, context: { ...FULL, platform: 'mobile' }, before: ({ tab: t }) => t.context().route(/cdn\.jsdelivr\.net/, (route) => route.abort()) });
-    await tab.setViewportSize({ width: 390, height });
+  for (const [example, height, wide] of [['python-basics', 660, 390], ['python-basics', 844, 412], ['quicksort', 660, 390]]) {
+    const { tab, frame, setContext } = await open(null, { example, width: wide, touch: true, context: { ...FULL, platform: 'mobile' }, before: ({ tab: t }) => t.context().route(/cdn\.jsdelivr\.net/, (route) => route.abort()) });
+    await tab.setViewportSize({ width: wide, height });
     setContext({});
     await steady(frame);
     const first = await at(frame);

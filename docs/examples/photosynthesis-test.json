@@ -45,7 +45,7 @@
       "kind": "order",
       "topic": "What goes into each stage, and what comes out",
       "q": "Put these in order, from the light to the sugar.",
-      "because": "Light has to come first, as it charges ATP and NADPH. Only with those two charged can the plant build sugar from CO₂.",
+      "because": "Light has to come first, because it charges ATP and NADPH. Only with those two charged can the plant build sugar from CO₂.",
       "items": ["Light hits the green in the leaf", "Water is split", "ATP and NADPH are charged", "CO₂ is built into a small sugar"]
     },
     {

@@ -11,7 +11,6 @@ for (const folder of ['src/page/', 'src/engines/']) for (const name of (await re
 
 // The places where a sign stays, each with its reason. Say it in other words before you add one.
 const STAYS = [
-  ['src/page/lesson.js', '{…}: {…}', 'a row of About this view, a report to copy: a name and what the chat gave for it'],
   ['src/page/lesson.js', '"{…}": {…} of {…} worked (target {…})', 'for Claude alone, in the data on where the student is'],
   ['src/page/lesson.js', '"{…}" #{…}: answered {…}, right is {…}', 'for Claude alone, in the same data'],
   ['src/page/lesson.js', "{…} (Python didn't load: {…})", 'for Claude alone, in the same data'],

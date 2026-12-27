@@ -9,7 +9,7 @@ import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, namesLine, onOneLine } from './lines.js';
-import { HAS_SIGN, languageOf, mendSigns } from './signs.js';
+import { HAS_SIGN, isPrinted, languageOf, mendSigns } from './signs.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -444,8 +444,11 @@ function cleanAll(v, where, how) {
     return mend && HAS_SIGN.test(text) && !AS_WRITTEN.test(where) ? mend(text, where) : text;
   }
   if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, how));
-  // A ready-made picture has its own words, which are ours.
-  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, where ? `${where}.${k}` : k, k === 'picture' ? { ...how, mend: null } : how)]));
+  // A ready-made picture has its own words, which are ours. What a program prints is no sentence.
+  if (isTable(v)) {
+    const asWritten = (k) => k === 'picture' || ((k === 'options' || k === 'items') && isPrinted(v));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, where ? `${where}.${k}` : k, mend && asWritten(k) ? { ...how, mend: null } : how)]));
+  }
   return v;
 }
 // Takes the dashes out of the texts of a whole, whose language is read when the first of them comes. mended gets where it

@@ -349,7 +349,7 @@ test('About this view shows a sensible length of what the host sends, so a huge 
     // The text to copy is cut the same way.
     await frame.locator('#about-copy').click();
     const text = await frame.locator('#about-text').inputValue();
-    assert.match(text, /\nHost: host test 0\.0\.0 \(Mozilla\/5\.0 B+… \(200,018 characters\)\n/);
+    assert.match(text, /\nHost {13}host test 0\.0\.0 \(Mozilla\/5\.0 B+… \(200,018 characters\)\n/);
     assert.ok(text.length < 4000, `${text.length} characters to copy`);
     await frame.evaluate(() => document.getElementById('about').scrollIntoView());
     await shoot(tab, frame, 'fix-safe-about');

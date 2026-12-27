@@ -55,14 +55,14 @@ export const briefSchema = z.strictObject({
   sources: some(briefSource, ...BRIEF_LIMITS.sources).describe(`At least ${BRIEF_LIMITS.sources[0]} sources from at least ${BRIEF_LIMITS.domains} websites, found with web search in this conversation. When the student's own material says what to teach: its parts, and at least ${BRIEF_LIMITS.checks} web pages`),
   facts: some(cited, ...BRIEF_LIMITS.facts).describe('What is true about the topic, each citing its sources, with the course\'s own word for each part, state and step. Also where sources disagree, or a simple rule stops being true'),
   misconceptions: some(cited, ...BRIEF_LIMITS.misconceptions).describe('Mistakes and wrong ideas learners have'),
-  corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, or leaves out though one needs it, and what is right. Not what it only leaves open: the facts answer that. The student reads each word for word on a test's results: written to them, in short plain sentences without LaTeX (\"Your notes say …. But …\"). Each cites its part and the web page that shows it"),
+  corrections: some(cited, ...BRIEF_LIMITS.corrections).optional().describe("What the student's own material gets wrong, or leaves out though one needs it, and what is right. Not what it only leaves open: the facts answer that. The student reads each word for word on a test's results: written to them, in short plain sentences without LaTeX (\"Your notes say the Calvin cycle runs at night. But it runs in the day.\"). Each cites its part and the web page that shows it"),
   steps: some(cited, ...BRIEF_LIMITS.steps).optional().describe('The steps of the skill or procedure, in order, as experts teach them'),
   examples: some(briefExample, ...BRIEF_LIMITS.examples).optional().describe('The exercises and worked examples the sources use. Practice is checked against these and must not copy them'),
   references: some(briefReference, ...BRIEF_LIMITS.references)
     .optional()
     .describe('Skills, optional: moments in a professional or expert video to compare the student with. Leave it out when no video turned up, or its times are not given'),
   safety: some(cited, 0, BRIEF_LIMITS.safety[1]).optional().describe('How to practise safely (gear, a trainer version, where). A skill needs at least one'),
-  prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first'),
+  prerequisites: some(text(BRIEF_LIMITS.short), ...BRIEF_LIMITS.prerequisites).optional().describe('What to know or have first, if not everyone does'),
   minutes: whole(1).optional().describe('How long the student has, when they said so'),
   exam: z.boolean().optional().describe('true for a test (exam), not a lesson'),
 });

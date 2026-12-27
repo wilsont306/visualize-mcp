@@ -9,8 +9,9 @@ import { stem } from './plain.js';
 const LITTLE = new Set(['the', 'a', 'an', 'it', 'its', 'they', 'their', 'is', 'are', 'was', 'were', 'then', 'there']);
 // An answer of these alone says nothing without its question: who turns "up" and "down" about does so in the new case too.
 const SIDES = new Set(['to', 'up', 'down', 'left', 'right', 'clockwise', 'counterclockwise', 'anticlockwise', 'yes', 'no', 'true', 'false'].map(stem));
-// Where an option goes on to its reason: "It shifted right, as people want more trips".
-const REASON = /,\s+(?:as|since|so|for|which)\s|\s+because\s|\s\(|\s[–—]\s|[.;:]\s/i;
+// Where an option goes on to its reason: "It shifted right, as people want more trips". Not at the full stop of a word cut
+// short, which is part of a name: "S. pyogenes", "St. Paul", "the U.S. Senate".
+const REASON = /,\s+(?:as|since|so|for|which|because)\s|\s+because\s|\s\(|\s[–—]\s|[;:]\s|(?<!(?:^|[\s(.])(?:\p{L}|St|Mt|Dr|Mrs?|Ms|Prof|vs|sp|e\.g|i\.e))\.\s/iu;
 // What an option says, to hold against another: its words but the little ones, in any form, clause by clause in any order,
 // without the reason. '' for one that goes by a number, too: the same wrong idea comes to another one in the new case.
 function gist(option) {

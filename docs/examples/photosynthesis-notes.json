@@ -120,13 +120,13 @@
     ],
     "misconceptions": [
       {
-        "text": "The oxygen comes from the CO₂, since that has oxygen in it.",
+        "text": "People think the oxygen comes from the CO₂, because that has oxygen in it. But it comes from the water.",
         "sources": [
           7
         ]
       },
       {
-        "text": "“Dark reactions” happen at night. They stop soon after the light goes off.",
+        "text": "People think the “dark reactions” happen at night. But they stop soon after the light goes off.",
         "sources": [
           3,
           6
@@ -184,15 +184,15 @@
             "kind": "predict",
             "q": "Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked the oxygen in the water only, by using a heavier kind. Where did the mark turn up?",
             "options": [
-              "In the sugar, as the oxygen gas comes from the CO₂",
-              "In the oxygen gas, as that comes from the water",
-              "In both, as each of them gives half of the gas"
+              "In the sugar, because the oxygen gas comes from the CO₂",
+              "In the oxygen gas, because that comes from the water",
+              "In both, because each of them gives half of the gas"
             ],
             "answer": 1,
             "why": [
               "Your notes say this too, and CO₂ does hold oxygen. But look two lines up in your notes. Which of the two is split when the light comes in?",
               null,
-              "It sounds fair, as both hold oxygen. But the light breaks only one of the two apart. Which one do your notes say is split?"
+              "It sounds fair, because both hold oxygen. But the light breaks only one of the two apart. Which one do your notes say is split?"
             ],
             "because": "The mark came out in the gas. With the mark in the CO₂ instead, the gas had none. So the oxygen you breathe was once part of water. Your notes say it comes from the CO₂. That one line needs changing.",
             "hint": "Your notes name one thing that is split in the light reactions.",
@@ -695,10 +695,10 @@
             "kind": "choice",
             "q": "A plant stands in bright light. Now all the CO₂ around it is taken away. What happens to the light reactions, and why?",
             "options": [
-              "They go on as before, as they never use CO₂ themselves",
-              "They slow down, as no ADP and NADP⁺ come back to them",
-              "They speed up, as more ATP and NADPH are left for them",
-              "They run, but give off no oxygen, as that is made of CO₂"
+              "They go on as before, because they never use CO₂ themselves",
+              "They slow down, because no ADP and NADP⁺ come back to them",
+              "They speed up, because more ATP and NADPH are left for them",
+              "They run, but give off no oxygen, because that is made of CO₂"
             ],
             "answer": 1,
             "why": [
@@ -712,9 +712,9 @@
             "again": {
               "q": "A plant gets light and CO₂, but its water runs out. Which stage is stuck first, and why?",
               "options": [
-                "The light reactions, as they have no water to split",
-                "The Calvin cycle, as it has no water to split",
-                "Both at once, as each of them splits its own water"
+                "The light reactions, because they have no water to split",
+                "The Calvin cycle, because it has no water to split",
+                "Both at once, because each of them splits its own water"
               ],
               "answer": 0,
               "why": [

@@ -63,14 +63,14 @@
     ],
     "misconceptions": [
       {
-        "text": "Quicksort is always O(n log n). With a poor pivot rule it degrades to O(n²).",
+        "text": "People think quicksort is always O(n log n). But with a poor pivot rule it degrades to O(n²).",
         "sources": [
           2,
           3
         ]
       },
       {
-        "text": "A sorted input is the easiest case for every sort. For Lomuto quicksort it is the worst.",
+        "text": "People think a sorted input is the easiest case for every sort. But for Lomuto quicksort it is the worst.",
         "sources": [
           2,
           4
@@ -196,8 +196,8 @@
           {
             "aspect": "Already sorted input",
             "cells": [
-              "O(n²), as the splits are lopsided and twice the items take four times the work",
-              "O(n log n) expected, as a bad pivot every time is very unlikely"
+              "O(n²), because the splits are lopsided. Twice the items take four times the work",
+              "O(n log n) expected, because a bad pivot every time is very unlikely"
             ]
           }
         ],

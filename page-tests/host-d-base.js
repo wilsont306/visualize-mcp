@@ -657,6 +657,8 @@ test('a main button that waits for the student says for what beside it, and a pr
     await waits(host, 'Change the order first', move);
     await move.click();
     await checkAs(frame, 'Think so');
+    const hint = card.getByRole('button', { name: 'Need a hint?' }); // before the answer, when more is out of place
+    if (await hint.count()) await hint.click();
     await card.getByRole('button', { name: 'Show answer' }).click();
     await press(frame); // Next question: the labels
     await card.locator('.label-picks select').first().selectOption({ index: 1 });

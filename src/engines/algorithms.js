@@ -29,7 +29,7 @@ const PSEUDO = {
     'mergeSort(lo, hi):',
     '  if hi − lo < 1: return',
     '  mid = (lo + hi) / 2; mergeSort(lo, mid); mergeSort(mid+1, hi)',
-    '  merge the two halves, the smaller front item first',
+    '  merge the two halves, taking the smaller front item each time',
     '  copy the merged run back into a[lo..hi]',
   ],
   quick: [

@@ -212,7 +212,9 @@ test('a balisong order question missed, then shown, says why; so does a label qu
     await checkAs(frame, 'Think so');
     assert.match(await band().textContent(), /^Not quite/);
     assert.ok(!(await band().textContent()).includes(order.because), 'no reason before the answer');
-    // Show answer: the order, then why.
+    // Show answer, after a hint where more than two are out of place: the order, then why.
+    const hint = now(frame).getByRole('button', { name: 'Need a hint?' });
+    if (await hint.count()) await hint.click();
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
     assert.deepEqual(await band().locator('.comment').last().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why? ${order.because}`]);
     await shoot(tab, frame, 'walk-content-why');

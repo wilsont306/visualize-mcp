@@ -505,6 +505,9 @@ async function throughSkill({ frame }) {
   await press(frame); // Next question
   await card.getByRole('button', { name: /^Move ".*" down$/ }).first().click(); // still not the right order
   await checkAs(frame, 'Think so');
+  // The first order comes from the lesson's words. With more out of place a hint comes before the answer.
+  const hint = card.getByRole('button', { name: 'Need a hint?' });
+  if (await hint.count()) await hint.click();
   await card.getByRole('button', { name: 'Show answer' }).click();
   await press(frame); // Next question
   await card.getByRole('button', { name: 'Skip', exact: true }).click();

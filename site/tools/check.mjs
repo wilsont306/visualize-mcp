@@ -784,7 +784,7 @@ const lessons = () => {
     await running(page).locator('.step[data-state=now] h2').waitFor();
     const asks = (await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
     assert.ok(asks, 'no question of it has answers to pick from');
-    await goTo(page, `Step ${asks}:`);
+    await goTo(page, `Step ${asks},`);
     assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480));
     const sure = await cameUp(page, '.sure');
     assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
@@ -794,7 +794,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       if (await page.locator('.go').isVisible()) await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      await goTo(page, `Step ${i + 1}:`);
+      await goTo(page, `Step ${i + 1},`);
       const next = '.step[data-state=now] .acts [data-primary]', leads = () => running(page).locator(next).innerText();
       await running(page).locator('.step[data-state=now] [aria-current=step]').waitFor();
       for (let was = ''; /^Next/.test(await leads()); walked++) {
@@ -820,7 +820,7 @@ const lessons = () => {
       await page.waitForFunction(() => { const inside = document.activeElement.contentDocument?.activeElement.getBoundingClientRect(), { top } = document.activeElement.getBoundingClientRect(); return inside && inside.top + top > 61 && inside.bottom + top < innerHeight; });
       assert.ok(await page.locator('.own').isVisible() && !await page.locator('.go').isVisible());
       for (const [i] of (await stepsOf(subject)).entries()) {
-        await goTo(page, `Step ${i + 1}:`);
+        await goTo(page, `Step ${i + 1},`);
         await frame.locator(`.step[data-state=now] .acts [data-primary]`).waitFor();
         await page.evaluate(stands, 3);
         const [scrolls, tall, lesson] = await box.locator('iframe:visible').evaluate((e) => { const { scrollHeight, scrollWidth } = e.contentDocument.documentElement; return [scrollHeight > e.clientHeight || scrollWidth > e.clientWidth, e.clientHeight, e.contentDocument.querySelector('main').offsetHeight]; });
@@ -848,7 +848,7 @@ const lessons = () => {
       await page.locator(`.which [data-lesson=${subject}]`).click();
       await page.locator('.go .btn').click();
       await running(page).locator('.step[data-state=now] h2').waitFor();
-      const cards = ['Goal', ...(await stepsOf(subject)).map((_, i) => `Step ${i + 1}:`), 'Recap'];
+      const cards = ['Goal', ...(await stepsOf(subject)).map((_, i) => `Step ${i + 1},`), 'Recap'];
       for (const card of cards) {
         await goTo(page, card);
         await page.evaluate(stands, 3);
@@ -867,7 +867,7 @@ const lessons = () => {
     await running(page).locator('.step[data-state=now] h2').waitFor();
     const blocks = await stepsOf(SUBJECTS[0].subject);
     let n = 0; // the first of its steps that is much higher than this window
-    for (let high = 0; high < 700; high = await running(page).locator('.step[data-state=now] > .cell').evaluate((card) => card.offsetHeight)) { assert.ok(n < blocks.length, 'none of its steps is higher than the window'); await goTo(page, `Step ${++n}:`); await page.evaluate(stands, 3); }
+    for (let high = 0; high < 700; high = await running(page).locator('.step[data-state=now] > .cell').evaluate((card) => card.offsetHeight)) { assert.ok(n < blocks.length, 'none of its steps is higher than the window'); await goTo(page, `Step ${++n},`); await page.evaluate(stands, 3); }
     const begins = await page.evaluate(() => scrollY + document.querySelector('.lesson').getBoundingClientRect().top), seen = [];
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), begins + 900);
     await page.evaluate(frame);
@@ -928,7 +928,7 @@ const lessons = () => {
   };
   const startsAt = async (page, type) => { // at the first step of its kind, in each lesson that has one
     const found = [];
-    for (const subject of Object.keys(LESSONS)) { const at = (await stepsOf(subject)).findIndex((block) => block.type === type); if (at >= 0) found.push(async () => { await afresh(page); await page.locator(`.which [data-lesson=${subject}]`).click(); await page.locator('.go .btn').click(); await running(page).locator('.step[data-state=now] h2').waitFor(); await goTo(page, `Step ${at + 1}:`); await page.evaluate(stands, 3); return running(page).locator('.step[data-state=now]'); }); }
+    for (const subject of Object.keys(LESSONS)) { const at = (await stepsOf(subject)).findIndex((block) => block.type === type); if (at >= 0) found.push(async () => { await afresh(page); await page.locator(`.which [data-lesson=${subject}]`).click(); await page.locator('.go .btn').click(); await running(page).locator('.step[data-state=now] h2').waitFor(); await goTo(page, `Step ${at + 1},`); await page.evaluate(stands, 3); return running(page).locator('.step[data-state=now]'); }); }
     return found;
   };
 
@@ -1119,7 +1119,7 @@ const lessons = () => {
       // the settings take the place of a step, whichever of the two is higher
       const settings = running(page).getByRole('button', { name: 'Settings' });
       for (const [i] of (await stepsOf(subject)).entries()) {
-        await goTo(page, `Step ${i + 1}:`);
+        await goTo(page, `Step ${i + 1},`);
         await page.evaluate(stands, 3);
         const was = await high();
         fits(was, `step ${i + 1} of “${title}”`);
@@ -1142,7 +1142,7 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
-    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
+    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1},`);
     const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
     for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
@@ -1156,7 +1156,7 @@ const lessons = () => {
   for (const { page: path, title } of Object.values(LESSONS)) {
     if (RUNS.includes(path)) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
       const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
-      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1}:"]`).first().click();
+      await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1},"]`).first().click();
       await step.locator('.code-edit').waitFor();
       if (await guess.count()) await guess.fill('20');
       await step.getByRole('button', { name: /^Run/ }).click();
@@ -1171,7 +1171,7 @@ const lessons = () => {
     await running(page).locator('#settings-done').click();
     await page.waitForFunction((least) => { const { clientHeight, contentDocument } = document.querySelector('.lesson iframe'), steps = [...contentDocument.querySelectorAll('.step')]; return steps.length > 3 && steps.every((step) => step.checkVisibility()) && clientHeight > least && contentDocument.documentElement.scrollHeight <= clientHeight; }, LEAST);
     for (const number of [LESSONS[SUBJECTS[0].subject].steps, 2]) {
-      await goTo(page, `Step ${number}:`);
+      await goTo(page, `Step ${number},`);
       const title = running(page).locator('h2:focus');
       await page.evaluate(stands, 20); // it goes there smoothly
       const { y } = await title.boundingBox();
@@ -2075,9 +2075,11 @@ const wholePage = () => {
       for (const text of page.split(/<\/?(?:p|h\d|li|ul|ol|div|section|header|footer|nav|main|a|button|label|figure|figcaption|blockquote|option|select|summary|details|title|svg|text|g)\b[^>]*>/)) look(plain(text.replace(/<[^>]*>/g, '')), file);
     }
     // What the scripts of the home page say, in quotes: the names in the pictures, their stories, answers, buttons. The text of a program on a drawn card is not ours, what begins with a bracket is a question to the browser, and the programs for the graphics card stay.
-    for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, and the lesson page's own are held where it is made (src/page/)
+    for (const file of (await scripts()).filter((one) => !/-words\.js$|^lessons\/lesson\.js$/.test(one))) { // a lesson's words are read below, as are the labels of the lesson page. Its other words are held where it is made (src/page/)
       for (const text of quoted((await read(file)).replace(/^export const CODE = .*$/m, ''))) if (/[a-z]{3}/i.test(text) && !/^\s*[(<]|calc\(|\bvoid main\b|\bvec3\b|^uniform /.test(text)) { look(text, file); said++; }
     }
+    // The labels in the lessons, which an older page wrote with a colon. One that is back means the lessons are to be made again by lessons.mjs.
+    assert.deepEqual((await read('lessons/lesson.js')).match(/["'`](?:Photo|Tip|Why|Answer|Your goal|Your reason): /g), null, 'the lesson page here is an old one');
     // The words of the lessons, with what is said of their sources and photos, and those of the pictures that come ready-made with learn.
     const pictures = new URL('../../src/pictures/', import.meta.url), data = [['lessons.js', LESSONS]];
     for (const { page } of Object.values(LESSONS)) data.push([page, await wordsOf(page.match(/(\w+)\.html$/)[1])]);

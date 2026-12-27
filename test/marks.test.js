@@ -72,6 +72,39 @@ const MENDED = {
     ['Pick a pivot—any item will do—and move the smaller items to its left.', 'Pick a pivot (any item will do) and move the smaller items to its left.'],
     ['If the price rises — people see it, of course — they buy less.', 'If the price rises (people see it, of course), they buy less.'],
     ['Turn left (the short way — trust me) and stop.', 'Turn left (the short way, trust me) and stop.'],
+    ['The nucleus - a small bag in the middle - keeps the recipes.', 'The nucleus, a small bag in the middle, keeps the recipes.'],
+  ],
+  'both dashes of such a pair go, or none, also after a formula, a letter or a sum': [
+    ['H⁺ — a bare proton — goes through.', 'H⁺, a bare proton, goes through.'],
+    ['Na⁺ — a bare ion — goes through.', 'Na⁺, a bare ion, goes through.'],
+    ['OH⁻ — the base — takes it.', 'OH⁻, the base, takes it.'],
+    ['Ca²⁺ – the signal – rushes in.', 'Ca²⁺, the signal, rushes in.'],
+    ['CO₂ – a gas – leaves the leaf.', 'CO₂, a gas, leaves the leaf.'],
+    ['x – the unknown – is 5.', 'x, the unknown, is 5.'],
+    ['f′ — the slope — is zero there.', 'f′, the slope, is zero there.'],
+    ["Ohm's law — V = IR — holds here.", "Ohm's law, V = IR, holds here."],
+    ['big — bigger — biggest', 'big, bigger, biggest'],
+  ],
+  'two whole sentences never end up with a comma between them': [
+    ['The war ended in 1945 — two bombs fell first.', 'The war ended in 1945. Two bombs fell first.'],
+    ['The dose is 5 mg — ten is too much.', 'The dose is 5 mg. Ten is too much.'],
+    ['Look! — it turns.', 'Look! It turns.'],
+  ],
+  'a name and the letter of an answer keep their capital': [
+    ['Which one is right — A or B?', 'Which one is right, A or B?'],
+    ['Which vitamin is it — A or D?', 'Which vitamin is it, A or D?'],
+    ['The right answer is — A.', 'The right answer is A.'],
+    ['Pick one — A is best.', 'Pick one, A is best.'],
+    ['Your grade — A means very good — is on the back.', 'Your grade, A means very good, is on the back.'],
+    ['The city — The Hague — is old.', 'The city, The Hague, is old.'],
+    ['He wrote two plays — As You Like It and Hamlet.', 'He wrote two plays, As You Like It and Hamlet.'],
+  ],
+  'the number of a step or a part ends in a full stop': [
+    ['Step 2 — Add salt', 'Step 2. Add salt'],
+    ['Step 2 – Add salt', 'Step 2. Add salt'],
+    ['Step 2: Add salt', 'Step 2. Add salt'],
+    ['Part A — A closer look', 'Part A. A closer look'],
+    ['Part A: A closer look', 'Part A. A closer look'],
   ],
   'a colon between two whole sentences, or before a question, becomes a full stop': [
     ['Two things happen: the coil turns.', 'Two things happen. The coil turns.'],
@@ -111,7 +144,14 @@ const KEPT = {
   'what stands in quotes, as the student’s own notes do, and who said it': ['Your notes say “oxygen comes from CO₂ — always”, but it comes from water.', 'Your notes say "the pivot moves: it never stops". It does.', '“E pur si muove” — Galileo Galilei'],
   'a time, a ratio, a value after its name and a formula': ['It starts at 10:30 every day.', 'The ratio is 3:1 here.', 'Mass: 2 kg', 'Slope: Δy/Δx'],
   'a colon that leads up to something, which the writer has to say in another way': ['You will need: a rope, a post.', 'The question is: does it move?', 'The rule: the bigger the angle, the bigger the push.', 'Fruits: apples, pears; roots: carrots.', 'Na⁺ goes in; K⁺ goes out.'],
-  'and a dash it is not sure of': ['Who wins — the magnet pulls harder?', 'One — two — three — four, and the coil turns.'],
+  'and a dash it is not sure of': ['Who wins — the magnet pulls harder?', 'One — two — three — four, and the coil turns.', 'tea - very hot', 'go – went – gone', 'big - bigger - biggest'],
+  'a minus between words': [
+    'Revenue - cost is the profit.', 'The mean - median is positive when the tail is on the right.', 'When demand - supply is above zero, the price goes up.', 'final speed - start speed is the change',
+    'Net force is push - friction, and push - friction is 3 N.', 'We plot demand - supply.', 'Take the revenue - the cost.', 'revenue - cost - tax is the profit', 'Revenue – cost – tax',
+  ],
+  'a dash that joins two words': ['The supply — demand curve', 'Hardy—Weinberg', 'Hardy — Weinberg equilibrium', 'Paris—London', 'Acid—base reactions', 'He has red - green color blindness.', 'She is a five - year - old girl.'],
+  'who speaks, where a line of talk begins with a dash': ['—Hola —dijo Juan— ¿qué tal?'],
+  'a sentence with a mistake to find': ['Find the mistake: he go to school.'],
 };
 for (const [name, texts] of Object.entries(KEPT)) {
   test(`left as it is, ${name}`, () => {
@@ -173,6 +213,21 @@ test('a lesson is mended in all the student reads, questions and titles too, and
   assert.deepEqual(cleanLesson(now), now);
 });
 
+test('what a program prints stays as it is in the answers of a question about it, and the question itself is mended', () => {
+  const options = ['tea - very hot', 'cup — it is hot', 'x: it; y'];
+  const asks = (q, more) => ({ kind: 'choice', q, options, answer: 0, why: [null, 'No — it stops.', 'No.'], because: 'The loop ends — so it stops.', ...more });
+  const lesson = { ...notes('The loop goes on, and it prints a line each time.'), topic: 'Loops' };
+  lesson.blocks.push({ type: 'quiz', id: 'q', title: 'Q', sources: [1], questions: [
+    asks('What does this print — and why?', { again: { q: 'What is the output of `f(2)`?', options, answer: 0, why: [null, 'No.', 'No.'], because: 'It is.' } }),
+    asks('What is in the cup?'),
+  ] });
+  const [printed, other] = cleanLesson(lesson).blocks.at(-1).questions;
+  assert.deepEqual([printed.q, printed.options, printed.again.options], ['What does this print, and why?', options, options]);
+  assert.deepEqual([printed.why[1], printed.because], ['No. It stops.', 'The loop ends. So it stops.']);
+  assert.equal(other.options[1], 'cup. It is hot');
+  assert.deepEqual(marksLeft(lesson).filter((m) => /questions\[0\].*options/.test(m.where)), [], 'nor is it named');
+});
+
 test('of the research, what we say to the student is mended, and the name of a source never is', () => {
   const said = 'Keep the blade shut — it cuts you.';
   const brief = {
@@ -229,9 +284,29 @@ test('what is fine is not named', () => {
     'World War I (1914–1918) was long.', 'A C–C bond is strong.', 'Profit is revenue – costs.', 'Run git log -- file to see it.', 'for n in range(2, 5): print(n)',
     // Words that are a phrase only in another place.
     'The nucleus is not a pump.', 'It is not the blade but the handle that turns.', 'Not a list, just a line.', 'He lets the rope go.', 'Remember the tail.', 'Great circles cut the globe in half.',
+    // The name of a film or a play, a step in code, and a sentence that only looks like a phrase.
+    'He saw Star Wars: A New Hope in 1977.', 'He plays in Act 1, Scene 2: Verona.', 'for (i = 0; i < 3; i++)', 'print("a"); print("b")', 'lambda x: x + 1', 'A whale is not really a fish. It is a mammal.', '—Hola —dijo Juan— ¿qué tal?',
+    // An exclamation mark that belongs to what is quoted or named.
+    '¡Hola! ¿Qué tal?', 'The first program prints Hello, world!', 'Yahoo! was a big site.',
     'Here the thing turns.', 'We can think of nothing else.', 'In summary tables the rows are counted.', 'At the end of the day the shop shuts.', 'Here is the part that turns.', 'There are 5! ways, and n! for n things.',
   ];
   assert.deepEqual(left(...fine).map(([i, ...what]) => [fine[i], ...what]), []);
+});
+
+test('a dash that may be right, and an exclamation mark, are named, but no lesson is asked for again because of them', () => {
+  const doubt = ['Revenue - cost is the profit.', 'Net force is push - friction, and push - friction is 3 N.', 'The supply — demand curve is new.', 'tea - very hot', 'go – went – gone', 'He has red - green color blindness.'];
+  const lesson = notes(...doubt, ...Array(9).fill(0).map((_, i) => `Now coil ${i} turns!`));
+  const found = marksLeft(lesson);
+  assert.deepEqual(left(...doubt), doubt.map((_, i) => [i, 'a dash']));
+  assert.equal(found.length, doubt.length + 9);
+  assert.equal(isMany(found), false);
+  assert.equal(isMany(marksLeft(notes(...Array(10).fill(0).map((_, i) => `The rule: a coil ${i}.`)))), true);
+  // Greetings on cards and in answers are what is learned, and have the mark they have.
+  const hello = ['¡Hola!', '¡Buenos días!', 'Guten Tag!', '¡Adiós!', '¡Hasta luego!', 'Good morning!'];
+  const words = { ...notes('These are the words you say when you come in, and the ones for when you go.'), topic: 'Saying hello' };
+  words.blocks.push({ type: 'cards', id: 'c', title: 'Hello', cards: hello.map((front) => ({ front, back: 'Hello there!' })), sources: [1] });
+  words.blocks.push({ type: 'quiz', id: 'q', title: 'Q', sources: [1], questions: [{ kind: 'choice', q: 'What do you say in the morning?', options: hello, answer: 1, why: hello.map((_, i) => (i === 1 ? null : 'That is for later.')), because: 'It is morning.' }] });
+  assert.deepEqual(marksLeft(words), []);
 });
 
 test('it is named wherever the student reads it, titles, questions, summaries and the goal, and not in code, names or answers', () => {
@@ -357,7 +432,7 @@ test('the rule stands near the top of what teach reads, for questions too, and i
   const at = teach.indexOf('Write all of it, questions and titles too, as you would say it to a friend, in full stops and commas.');
   assert.ok(at > 0 && at < 2500, `at ${at}`);
   assert.ok(teach.indexOf('Write what teaches as for a bright five-year-old') < at);
-  assert.match(teach.slice(at), /^.*No dash, no semicolon, no colon in a sentence or a title, no exclamation mark/);
+  assert.match(teach.slice(at), /^.*No dash \(hyphens may stay\), semicolon or exclamation mark, no colon in a sentence or a title, and no phrase a machine is known by/);
   assert.match(teach.slice(at), /^.*A colon stays in a time, a ratio, code, a formula, a quote and a source's title\./);
   for (const name of ['practice', 'exam']) assert.match(described(name), /full stops and commas/, name);
   assert.match(INSTRUCTIONS, /with full stops and commas: no dashes, colons or semicolons\./);
@@ -372,7 +447,7 @@ test('no wording the model is shown for the student has a dash, a colon or a sem
   for (const kind of ['skill', 'algorithm', 'concept']) for (const exam of [false, true]) plans.push((await call('research_plan', { topic: 'SN2', kind, exam })).text);
   const shown = [INSTRUCTIONS, ...texts(tools), ...plans, (await call('save_research', EXAMPLES['photosynthesis-notes'].research)).text].flatMap((t) => [...t.matchAll(/"([^"\n]{3,300})"/g)].map((m) => m[1]));
   const marked = [...new Set(shown.filter((s) => /[—–;!]|: |\s-\s/.test(s)))];
-  assert.deepEqual(marked, ['The result is torque — two opposite forces act on the coil: it rotates']);
+  assert.deepEqual(marked, ['The result is torque — two forces act on the coil: it rotates']);
   assert.ok(shown.length > 40);
 });
 

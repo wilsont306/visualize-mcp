@@ -43,6 +43,9 @@ export function readable(text) {
   return /["“„«‘]/.test(seen) ? seen.replace(QUOTED, hide) : seen;
 }
 
+/** Whether a question's options are what a program prints ("What does this print?"), which stays as the program has it. */
+export const isPrinted = ({ q }) => typeof q === 'string' && /\bprint(?:s|ed)?\b|`[^]*\boutputs?\b|\boutputs?\b[^]*`/i.test(q);
+
 // ---- Whether some words are a sentence of their own, in English --------------------------------------------------
 
 const list = (words) => new Set(words.split(/\s+/));
@@ -50,13 +53,15 @@ const HELPS = list("is are was were isn't aren't wasn't weren't has have had has
 // Verbs that are nothing else, as "it" has them and as "they" have them...
 const SURE_IT = list('goes went gets got takes took gives gave makes keeps becomes became comes came brings says knows knew thinks sees grows grew fell loses chooses chose carries builds eats ate seems lets puts happens opens closes joins follows contains begins began belongs depends produces absorbs attracts repels needs feels meets holds sits sat stood tells finds sends pays buys sells writes wrote reads learns adds asks works wants stays drew flew froze broke woke');
 const SURE_THEY = list('go went get got take took give gave make keep become became come came bring say know knew think see grow grew lose choose chose carry build eat ate seem let put happen join follow contain begin began belong depend produce absorb attract repel need feel meet hold sit sat stood tell find send pay buy sell write wrote read learn add ask want stay rush push pull move turn stop start leave store lift fall rise flow break bend sink spin swim open close melt burn hit touch work run split drop slide swing fold float share help use show mean cause change cover fill pass reach live die');
+// Said of one and of many alike. None of them also stands before a thing, as "built" does in "a house built in 1900".
+const SURE_PAST = list('went took gave became came knew grew fell chose ate wrote drew flew froze broke woke ran sank swam began drove spoke shook threw blew');
 // ...and those that are the name of a thing too. What comes next tells, or that nothing does: "the magnet pushes the wire" and
 // "the coil turns", not "the last turns".
 const MAYBE_IT = list('pushes pulls turns moves stops starts leaves runs falls rises breaks splits uses shows calls means causes flows changes helps rolls swings slides lands covers fills burns shines stands lies hits counts touches spins drops cuts points cools heats melts bends stretches passes reaches ends');
 const COUNTED = /^(?:last|first|next|other|same|main|left|right|top|few|many|more|most|two|three|four|five|six|seven|eight|nine|ten|\d+|of|and|or)$/;
 const AFTER_VERB = list("the a an its their your his her our my it them this that these those you us me each every one no nothing more less up down out away back off over apart together again faster slower into onto through round around");
 const PERSON = list('i you we they he she it');
-const THING = list('here this that these those there one each both all some none nobody nothing everybody everyone everything somebody someone something');
+const THING = list('here this that these those there one two three four five six seven eight nine ten many few each both all some none nobody nothing everybody everyone everything somebody someone something');
 const SHORTENED = /^(?:(?:i|you|we|they|he|she|it|that|there|here|everything|nothing|everyone)'(?:s|re|ll|ve|m|d)|let's)$/;
 const ARTICLES = list('the a an its their his her your our my every each no another some any two three four five six seven eight nine ten many most few both all');
 const LITTLE = /^(?:also|just|only|always|never|still|then|now|really|often|usually|both|all|simply|even|already|soon|first|not|together|\p{L}+ly)$/u;
@@ -82,7 +87,7 @@ export function isWhole(words) {
   const isVerb = (k, they) => {
     const [thing, w, next = ''] = [said[k - 1], said[k], said[k + 1]];
     if (!w) return false;
-    if (HELPS.has(w) || (they !== true && SURE_IT.has(w)) || (they !== false && SURE_THEY.has(w))) return true;
+    if (HELPS.has(w) || SURE_PAST.has(w) || (they !== true && SURE_IT.has(w)) || (they !== false && SURE_THEY.has(w))) return true;
     if (they === true || COUNTED.test(thing)) return false;
     return MAYBE_IT.has(w) ? !next || AFTER_VERB.has(next) || /..er$|^\d/.test(next) : /[^sui]s$/.test(w) && ARTICLES.has(next);
   };
@@ -110,50 +115,105 @@ const UNLESS_JOINED = /^\s*(?:if|when|while|because|since|as|after|before|once|a
 
 // ---- What counts as a dash --------------------------------------------------------------------------------------
 
-// A long dash; or a shorter one, a hyphen or two of them, with a space on each side.
+// A long dash, or two hyphens for one; or a shorter one or a hyphen. All but the long one have a space on each side.
 const DASH = /[^\S\n]*[—―]+[^\S\n]*|[^\S\n]+(?:--?|–)[^\S\n]+/g;
-const NEXT = /^[("'‘“\[]*([\p{L}\p{N}\uE000$€£√−-][\p{L}\p{M}\p{N}\uE000'’.]*)/u;
-const LAST = /([\p{L}\p{N}\uE000%°][\p{L}\p{M}\p{N}\uE000'’]*)[)\]"'’”.,;:!?…%]*$/u;
+const NEXT = /^[("'‘“\[¿¡*]*([\p{L}\p{N}\uE000$€£√−-][\p{L}\p{M}\p{N}\uE000'’.⁺⁻′″]*)/u;
+const LAST = /([\p{L}\p{N}\uE000%°][\p{L}\p{M}\p{N}\uE000'’⁺⁻′″]*)[)\]"'’”.,;:!?…%*]*$/u;
 const isWord = (w) => /^\p{L}?\p{Ll}[\p{Ll}\p{M}'’]*$/u.test(w) && (w.length > 1 || w === 'a');
-const isName = (w) => /^\p{Lu}[\p{Ll}\p{M}'’]+$/u.test(w);
-const isUnit = (w) => /^(?:\p{Lu}\p{Ll}?|\p{Ll})[\p{N}\p{M}₀-₉⁰-⁹⁺⁻'’]*$|^[\p{Lu}\p{Ll}]{0,2}\p{N}[\p{L}\p{N}.,]*$|^\p{Lu}+[₀-₉⁰-⁹⁺⁻][\p{L}\p{N}₀-₉⁰-⁹⁺⁻]*$/u.test(w) && !/^(?:a|I|A)$/.test(w); // C, CH₃, n, 1914, 5
+const isName = (w) => /^\p{Lu}[\p{Ll}\p{M}'’]+$/u.test(w) && !SMALL.has(w);
+const isUnit = (w) => /^(?:\p{Lu}\p{Ll}?|\p{Ll})[\p{N}\p{M}₀-₉⁰-⁹⁺⁻'’′″]*$|^[\p{Lu}\p{Ll}]{0,2}\p{N}[\p{L}\p{N}.,]*$|^\p{Lu}+[₀-₉⁰-⁹⁺⁻][\p{L}\p{N}₀-₉⁰-⁹⁺⁻]*$/u.test(w) && !/^(?:a|I|A)$/.test(w); // C, CH₃, n, 1914, 5
 const DAY = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i;
-const SUM = /[=≈×÷+*^√≤≥<>→]/;
+const SUM = /[=≈×÷+^√≤≥<>→]|\s\*\s|[\w)]\*[\w(]/;
 const COMMAND = /\b(?:git|npm|npx|node|docker|cargo|grep|curl|SELECT|INSERT)\b/;
 // Words between which a short dash may take away: "Profit is revenue – costs".
 const TAKES_AWAY = /\b(?:is|are|equals?|gives?|means|be|of|by|find|get|subtract|compute|calculate|work\s+out)\s+(?:\S+\s+){0,4}\S+\s*$/i;
+// The name of a part of something that goes in order: "Step 2 — Add salt".
+const STEP = /^\s*(?:step|part|chapter|unit|lesson|section|stage|phase|level|act|scene|rule|case|example|figure|table|day|week|paso|parte|étape|partie|schritt|teil)\s+(?:\d+|[a-z]|[ivx]+)\s*$/i;
+
+const count = (s) => s.split(/\s+/).filter(Boolean).length;
+const firstOf = (s) => (s.match(/[\p{L}\p{N}\uE000][\p{L}\p{M}\p{N}'’\uE000]*/u)?.[0] ?? '').replace(/’/g, "'").toLowerCase();
+// Whether some words have a verb in them, as far as that is sure.
+function hasVerb(s) {
+  if (s.split(/[,;:]/).some((some) => isWhole(some.replace(UNLESS_JOINED, '')) || DOES.test(some))) return true;
+  const said = s.replace(/’/g, "'").toLowerCase().match(WORDS) ?? [];
+  return said.some((w, k) => HELPS.has(w) || SURE_IT.has(w) || SURE_PAST.has(w) || (k > 0 && ((/[^sui]s$|..ed$/.test(w) && ARTICLES.has(said[k + 1])) || (PERSON.has(said[k - 1]) && !JOINS.has(w)))));
+}
+// Whether some words go on after what stood between two dashes: "is 5", "keeps the recipes", "protects the brain", "and then".
+// sign: they start with a formula, which no word with an s can be the many of ("Ca²⁺ – the signal – rushes in").
+const goesOnWith = (s, sign) => {
+  const said = (s.replace(/’/g, "'").toLowerCase().match(WORDS) ?? []).slice(0, 4);
+  while (said.length > 1 && LITTLE.test(said[0])) said.shift();
+  const [w = '', next = ''] = said;
+  return HELPS.has(w) || SURE_IT.has(w) || SURE_PAST.has(w) || JOINS.has(w) || /..ed$/.test(w) || (MAYBE_IT.has(w) && next !== '') || ((SURE_THEY.has(w) || /[^sui]s$/.test(w)) && (sign || AFTER_VERB.has(next) || ARTICLES.has(next)));
+};
+// What stands between two dashes and is no amount to take away: "a bare proton", "from 1914 to 1918", "not the nucleus", "red,
+// green and blue".
+const isAside = (s) => /,\s*(?!(?:and|so|but|or)\b)\S|^\s*(?:an?|\p{L}+ly)\s/iu.test(s) || THING.has(firstOf(s)) || (JOINS.has(firstOf(s)) && !/^\s*(?:plus|minus)\s/i.test(s));
+// Only the name of a thing, or an order to do something with one: "costs", "the cost of the flour".
+const isBare = (s) => count(s) < 6 && !/,/.test(s) && (/^\s*what\s/i.test(s) || !JOINS.has(firstOf(s))) && !/^\s*an?\s/i.test(s) && !isWhole(s) && !s.match(WORDS)?.some((v) => HELPS.has(v.toLowerCase()));
 
 /**
- * Where a dash stands between parts of a sentence, in a readable text: [{ from, to, long }]. Not a minus, a range, a bond, a name
- * or the start of a line.
+ * Where a dash stands in a readable text: [{ from, to, long, is }]. Not a minus, a range, a bond, a name or an option of a
+ * command. is: 'pause' between the parts of a sentence, 'doubt' where it may join two words or take one amount from another,
+ * and 'odd' where nobody can tell. Only a pause is mended, and only where all the dashes of its sentence are one.
  */
 export function dashesIn(seen) {
-  const found = [];
-  const cut = (text) => text.split(/[.!?)\n]/, 1)[0];
-  for (const { 0: sign, index } of seen.matchAll(DASH)) {
-    const long = /[—―]/.test(sign);
-    const [before, after] = [seen.slice(Math.max(0, index - 80), index), seen.slice(index + sign.length, index + sign.length + 80)];
-    const [last, next] = [before.match(LAST)?.[1], after.match(NEXT)?.[1]];
-    if (last === undefined || next === undefined) continue;
-    if (isUnit(last) && isUnit(next)) continue; // 1914—1918, C—C, n – 1
-    if ((/^[-−–$€£]?\p{N}/u.test(next) && /\p{N}[^\S\n]?[\p{L}°%/.]{1,6}$/u.test(before)) || (DAY.test(last) && DAY.test(next.replace(/\.$/, '')))) continue; // 9 am – 5 pm, May – June
-    if (!/^\s.*\s$/.test(sign) && !isWord(last) && !isWord(next) && !last.includes(KEPT) && !next.includes(KEPT)) continue; // Paris—London
-    const line = seen.slice(seen.lastIndexOf('\n', index) + 1, (seen.indexOf('\n', index) + 1 || seen.length + 1) - 1);
-    if (long && SUM.test(line) && cut(after).trim().split(/\s+/).length < 3) continue; // profit = revenue — costs
-    if (!long) {
-      const [w, x] = [last, next].map((s) => isWord(s) || isName(s) || /^\p{Lu}{2,}$/u.test(s));
-      if (!w || !x || /^[^\p{L}]*$/u.test(before) || (isName(last) && isName(next))) continue;
-      if (SUM.test(line) || /^\s*-\s/.test(line) || (/--/.test(sign) && COMMAND.test(line))) continue;
-      const rest = cut(after).trim();
-      if (!/\s/.test(rest) && !/\s/.test(line.slice(0, line.indexOf(sign.trim())).trim())) continue; // low – high
-      // The last of its sentence, with only the name of a thing after it. So is each before it.
-      const next2 = rest.search(/\s(?:--?|–)\s/);
-      const bare = (s) => s.trim().split(/\s+/).length < 6 && !/,/.test(s) && (/^\s*what\s/i.test(s) || !JOINS.has(s.trim().split(/\s+/)[0].toLowerCase())) && !/^\s*an?\s/i.test(s) && !isWhole(s) && !s.match(WORDS)?.some((v) => HELPS.has(v.toLowerCase()));
-      if (TAKES_AWAY.test(before.replace(/\s(?:--?|–)\s/g, ' ')) && rest.split(/\s(?:--?|–)\s/).every(bare) && next2 !== 0) continue;
-    }
-    found.push({ from: index, to: index + sign.length, long });
+  if (!A_DASH.test(seen)) return [];
+  return spans(seen).flatMap(([from, to]) => {
+    const all = [...seen.slice(from, to).matchAll(DASH)].map(({ 0: sign, index }) => ({ from: from + index, to: from + index + sign.length, sign: sign.trim(), long: /[—―]|--/.test(sign), spaced: /^\s.*\s$/.test(sign) }));
+    if (!all.length) return [];
+    const line = seen.slice(seen.lastIndexOf('\n', from) + 1, (seen.indexOf('\n', from) + 1 || seen.length + 1) - 1);
+    // Who speaks, line by line, as many languages write it: "—Hola —dijo Juan—".
+    if (/^\s*[—―][\p{L}¿¡]/u.test(line)) return all.map(({ from, to, long }) => ({ from, to, long, is: 'odd' }));
+    // Two of a kind round some words, after which the sentence goes on: "x – the unknown – is 5".
+    const [one, two] = all;
+    const pair = all.length === 2 && one.sign === two.sign && one.spaced === two.spaced && (isAside(seen.slice(one.to, two.from)) || goesOnWith(seen.slice(two.to, two.to + 80), isUnit(seen.slice(Math.max(from, one.from - 80), one.from).match(LAST)?.[1] ?? '')));
+    return all.flatMap(({ from: at, to: end, long, ...sign }, k) => {
+      const is = kindOf(seen, { at, end, long, ...sign }, { line, all, pair, k, from, to });
+      return is ? [{ from: at, to: end, long, is }] : [];
+    });
+  });
+}
+const cut = (text) => text.split(/[.!?)\n]/, 1)[0];
+function kindOf(seen, { at, end, sign, long, spaced }, { line, all, pair, k, from, to }) {
+  const [before, after] = [seen.slice(Math.max(0, at - 80), at).replace(/[^\S\n]+$/, ''), seen.slice(end, end + 80)];
+  const [last, next] = [before.slice(-40).match(LAST)?.[1], after.match(NEXT)?.[1]?.replace(/\.$/, '')];
+  if (last === undefined || next === undefined) return 'odd';
+  if (isUnit(last) && isUnit(next)) return null; // 1914—1918, C—C, n – 1
+  if ((/^[-−–$€£]?\p{N}/u.test(next) && /\p{N}[^\S\n]?[\p{L}°%/.]{1,6}$/u.test(before)) || (DAY.test(last) && DAY.test(next))) return null; // 9 am – 5 pm, May – June
+  const kept = last.includes(KEPT) || next.includes(KEPT);
+  if (!spaced && !isWord(last) && !isWord(next) && !kept) return null; // NaCl—HCl
+  // What stands on each side of it in its sentence, up to the next dash.
+  const left = seen.slice(Math.max(k ? all[k - 1].to : from, at - 200), at);
+  const right = cut(seen.slice(end, Math.min(all[k + 1]?.from ?? to, end + 200)));
+  if (STEP.test(left) && k === 0) return 'pause';
+  if (sign === '--' && COMMAND.test(line)) return null;
+  if (long) {
+    if (pair) return 'pause';
+    if (SUM.test(left) && count(right) < 3) return null; // profit = revenue — costs
+    // Two names, or two words that make one: "Hardy—Weinberg", "the supply — demand curve".
+    if (all.length > 1 || kept || count(right) > 3 || count(left.replace(/^\s*(?:the|an?)\s/i, '')) !== 1) return 'pause';
+    const joined = ![JOINS, PERSON, THING, ARTICLES].some((some) => some.has(firstOf(right))) && !/,/.test(right) && !hasVerb(right);
+    return joined && !UNLESS_JOINED.test(left) && !/[.,;:!?…]$/.test(left) && (/^\s*(?:the|an?)\s/i.test(left) || !spaced || (isName(last) && isName(next))) ? 'doubt' : 'pause';
   }
-  return found;
+  if (/^[^\p{L}\uE000]*$/u.test(before) || (isName(last) && isName(next))) return null;
+  if (SUM.test(line) || /^\s*-\s/.test(line)) return null;
+  if (pair && count(left) > 0) return 'pause';
+  const [w, x] = [last, next].map((s) => isWord(s) || isName(s) || SMALL.has(s) || /^\p{Lu}{2,}$/u.test(s));
+  if (!w || !x) return 'odd';
+  if (!/\s/.test(right.trim()) && !/\s/.test(left.trim())) return all.length > 1 ? 'doubt' : null; // low – high
+  // The last of its sentence, with only the name of a thing after it. So is each before it.
+  const rest = cut(after).trim();
+  if (TAKES_AWAY.test(before.replace(/\s(?:--?|–)\s/g, ' ')) && rest.split(/\s(?:--?|–)\s/).every(isBare)) return null;
+  // One amount less another: "Revenue - cost is the profit", "Net force is push - friction, and so on", "comes from revenue - cost".
+  const first = firstOf(right);
+  if (JOINS.has(first) || PERSON.has(first) || THING.has(first) || SHORTENED.test(first)) return 'pause';
+  if (!hasVerb(left)) return count(left) > 5 ? 'pause' : 'doubt'; // a long one has a verb we don't know
+  const [thing, then] = right.split(/[,;:]/);
+  if (!isBare(thing) || isWhole(right)) return 'pause';
+  if (then !== undefined) return TAKES_AWAY.test(left) && /^\s*(?:and|so|but|which|where)\s/i.test(then) ? 'doubt' : 'pause';
+  const told = /^\s*(?:the|its|their|this|that|these|those)\s/i.test(thing) || (left.match(WORDS) ?? []).slice(-3).some((v) => /^one$/i.test(v) || ARTICLES.has(v.toLowerCase()));
+  return told && !DOES.test(left) ? 'pause' : 'doubt';
 }
 
 // ---- Mending ----------------------------------------------------------------------------------------------------
@@ -182,7 +242,11 @@ const BRACKETS = /\([^()\n]*\)|\[[^[\]\n]*\]/g;
 
 /** Whether there may be something to mend in a text. */
 export const HAS_SIGN = /[—―]|\s(?:--?|–)\s|[:;]\s/;
-/** The texts of a lesson are mended one by one, with the language of the whole. Done again it changes nothing. */
+const A_DASH = /[—―]|\s(?:--?|–)\s/;
+/**
+ * The texts of a lesson are mended one by one, with the language of the whole. Done again it changes nothing. Of a sentence all
+ * the dashes go, or none does: with one of two taken out it would read worse than before.
+ */
 export function mendSigns(text, language = 'english') {
   if (!language || !HAS_SIGN.test(text)) return text;
   const seen = readable(text);
@@ -191,7 +255,7 @@ export function mendSigns(text, language = 'english') {
   if (dashes.length) {
     for (const [from, to] of spans(seen)) {
       const here = dashes.filter((d) => d.from >= from && d.to <= to);
-      if (!here.length) continue;
+      if (!here.length || here.some((d) => d.is !== 'pause')) continue;
       const inner = [...seen.slice(from, to).matchAll(BRACKETS)].map((m) => [from + m.index + 1, from + m.index + m[0].length - 1]);
       const within = (d) => inner.find(([a, b]) => d.from >= a && d.to <= b);
       const outside = seen.slice(0, to).replace(BRACKETS, hide);
@@ -247,23 +311,31 @@ function part(seen, from, to, dashes, language, inBrackets) {
 }
 
 const comma = (seen, dash, close) => {
-  const next = seen.slice(dash.to, close).match(/^\p{L}+/u)?.[0];
   const already = /[,;:]$/.test(seen.slice(0, dash.from).trimEnd());
-  return { from: dash.from, to: dash.to, put: already ? ' ' : ', ', down: SMALL.has(next) };
+  return { from: dash.from, to: dash.to, put: already ? ' ' : ', ', down: getsSmall(seen.slice(dash.to, close)) };
 };
+// Whether a sentence's first word loses its capital when it no longer opens one: "The amplitude", but not a name ("The Hague",
+// "As You Like It") nor the letter of an answer ("A or B", "A is best").
+function getsSmall(words) {
+  const [, first, next] = words.match(/^(\p{L}+)(?:\s+(\p{Ll}[\p{L}'’]*|I\b))?/u) ?? [];
+  if (/^(?:And|But|Or|So)$/.test(first)) return true;
+  return next !== undefined && SMALL.has(first) && !(first === 'A' && (JOINS.has(next) || HELPS.has(next) || SURE_IT.has(next) || MAYBE_IT.has(next)));
+}
 
 function single(seen, from, dash, close, language, inBrackets, asks) {
   const [before, after] = [seen.slice(from, dash.from), seen.slice(dash.to, close)];
   const stop = { from: dash.from, to: dash.to, put: '. ', up: true };
+  if (!before.trim()) return [{ ...stop, put: '' }]; // "Look first. — Then go."
   if (/[.!?…]$/.test(before)) return [{ ...stop, put: ' ' }];
   if (/[,;:]$/.test(before)) return [{ ...stop, put: ' ', up: false }];
   if (/\uE000$/.test(before) && /^\s*(?:\p{Lu}[\p{L}.'’-]+\s*){1,4}$/u.test(after)) return []; // who said it
+  if (!inBrackets && STEP.test(before)) return [stop];
   if (inBrackets || language !== 'english') return [comma(seen, dash, close)];
   const first = after.trim().split(/[^\p{L}'’]/u)[0].toLowerCase();
   const question = asks && ASKS.test(`${after} `);
   if (question && !ASKS.test(before)) return [stop];
   if (asks) return isWhole(after) ? [] : [comma(seen, dash, close)]; // the whole of it asks
-  if (/\b(?:is|are|was|were|of|like|by|with|as|to|the|a|an)$/i.test(before) && !isWhole(after)) return [{ ...stop, put: ' ', up: false, down: SMALL.has(after.match(/^\p{L}+/u)?.[0]) }];
+  if (/\b(?:is|are|was|were|of|like|by|with|as|to|the|a|an)$/i.test(before) && !isWhole(after)) return [{ ...stop, put: ' ', up: false, down: getsSmall(after) }];
   if (UNLESS_JOINED.test(before) && !before.includes(',')) return [comma(seen, dash, close)];
   if (isWhole(after) || DOES.test(after)) return [stop];
   // "The coil turns. When the current stops, it stops too."
@@ -280,6 +352,8 @@ const AND = /^\s*(?:and|but|so|now|then)\s/i;
 const LEADS = /\b(?:is|are|was|were|be|been|say|says|said|ask|asks|asked|means?|think|thinks|thought|know|read|reads|write|writes|print|prints|calls?|called|of|to|for|by|with|in|at|on|the|an?|and|or|but|that|if|when|because|as|than|from|into|example|note|remember|namely)$/i;
 // The first words of an answer, before its reason: "Nothing: no current can flow".
 const ANSWERS = /^(?:yes|no|nothing|nowhere|nobody|none|neither|never|always|both|not\s+(?:at\s+all|yet)|(?:all|just|still)\s+the\s+same)$/i;
+// What comes next is to be put right, as it stands: "Find the mistake: he go to school."
+const WRONG = /^\s*(?:(?:now|please|then)\s+)?(?:(?:find|spot|mark|circle|underline|name|fix|mend)\s.*\b(?:mistakes?|errors?|sentences?|words?)\b|(?:correct|rewrite|translate|punctuate)\s|(?:what|which|where)\s.*\b(?:wrong|mistakes?|errors?)\b)/i;
 const SAYS = /\b(?:ask|say|answer|think|wonder|tell|reply|replie|shout|call|write|read|print)s?\b/i;
 function joints(seen) {
   const edits = [];
@@ -288,7 +362,7 @@ function joints(seen) {
     // A sentence too full of dashes to mend is for the writer, whole.
     if (!/[:;]\s/.test(seen.slice(from, to)) || left.some((d) => d.from >= from && d.to <= to)) continue;
     const sentence = seen.slice(from, to).replace(BRACKETS, hide);
-    const signs = [...sentence.matchAll(/(?<=[\p{L})\]’”"'%\uE000])[:;](?=[^\S\n]+\S)/gu)];
+    const signs = [...sentence.matchAll(/(?<=[\p{L})\]’”"'%\uE000])[:;](?=[^\S\n]+\S)|(?<=^(?:step|part|chapter|unit|lesson|section|stage|phase)\s\d{1,2}):(?=\s+\S)/giu)];
     let start = 0;
     for (const [k, { 0: sign, index }] of signs.entries()) {
       const [before, after] = [sentence.slice(start, index), sentence.slice(index + 1, signs[k + 1]?.index)];
@@ -298,6 +372,11 @@ function joints(seen) {
       const put = { from: from + index, to: from + index + 1 + gap, put: '. ', up: true };
       const all = before.replace(AND, '');
       const tells = isWhole(all) || isWhole(all.slice(all.lastIndexOf(',') + 1).replace(AND, '')) || DOES.test(all) || ANSWERS.test(all.trim());
+      if (WRONG.test(before)) continue;
+      if (STEP.test(sentence.slice(0, index)) && /^\p{L}/u.test(said)) {
+        edits.push(put); // "Step 2: Add salt"
+        continue;
+      }
       if ((LEADS.test(before) && !ANSWERS.test(all.trim())) || (ASKS.test(before) && sentence.includes('?') && !DOES.test(all))) continue;
       const waits = UNLESS_JOINED.test(before) && !before.includes(','); // "Before you add: which part is which?"
       const asks = k === signs.length - 1 && /\?[”"’')\]]*$/.test(said) && ASKS.test(said);

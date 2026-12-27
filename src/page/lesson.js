@@ -8,6 +8,7 @@
 // Ask, in plain words. ExtApps is the inlined MCP Apps bundle and THREE the inlined three.js (classic scripts before this).
 import { readLesson, cleanBrief, cleanText, textTells, LIMITS } from '../lesson/check.js';
 import { pieces, onOneLine, namesLine } from '../lesson/lines.js';
+import { languageOf, mendSigns } from '../lesson/signs.js';
 import { ownName } from '../research/brief.js';
 import { secondsOf, examSeconds, minutesSaid, isSet as isProblemSet } from '../lesson/time.js';
 import { drawDiagram, fitDrawings, shapeOf } from './doodle.js';
@@ -4297,7 +4298,8 @@ export function start() {
     ];
     return rows.map(([name, value]) => [name, shortened(String(value))]);
   }
-  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name}: ${value}`)].join('\n');
+  // As text to copy, in two columns, as the rows stand on the page.
+  const aboutText = () => ['About this view', ...aboutRows().map(([name, value]) => `${name.padEnd(17)}${value}`)].join('\n');
   function drawAbout() {
     if (!$('about').open) return;
     $('about-list').replaceChildren(...aboutRows().map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))));
@@ -4936,6 +4938,11 @@ export function start() {
     }
     return sure;
   }
+  // A text of what is being written as the lesson will have it, without the dashes and colons that are taken out of that.
+  const readsAs = (given) => {
+    const language = languageOf(given);
+    return (v) => (isText(v) ? mendSigns(cleanText(v), language) : '');
+  };
   // What is happening (now), and the topic, the goal, the photo's caption and the steps' names, each as soon as Claude has
   // written it. What is empty shows as a bar (CSS). Once the arguments are whole, they are read as the lesson will be, and
   // the page is laid out as the opening page will be. A practice set has a title at most, and no photo or steps to wait
@@ -4948,7 +4955,7 @@ export function start() {
     if (testing) return waitingTest(given ?? {}, whole);
     const laidOut = whole && readLesson(given?.lesson, { wrongPicture: () => '' }).lesson; // a picture is only named yet: the server puts it in
     const { topic, goal, image, blocks } = laidOut || given?.lesson || {};
-    const text = (v) => (isText(v) ? cleanText(v) : '');
+    const text = readsAs(PRACTISING ? given : given?.lesson);
     const about = text(PRACTISING ? given?.title : topic);
     const caption = text(image?.caption);
     const begun = Array.isArray(blocks); // the photo comes before them, if there is one
@@ -4972,7 +4979,7 @@ export function start() {
   // A test on its way: its subject, its level, and how many questions are written so far. Not its topics or its questions,
   // which are for the test itself; and something to do meanwhile, which is practice too.
   function waitingTest(given, whole) {
-    const text = (v) => (isText(v) ? cleanText(v) : '');
+    const text = readsAs(given);
     const [title, count] = [text(given.title), Array.isArray(given.questions) ? given.questions.length : 0];
     const now = whole ? 'Checking your test' : 'Writing your test';
     showWait(false);
