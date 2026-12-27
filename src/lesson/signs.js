@@ -70,7 +70,7 @@ const WORDS = /[\p{L}\p{N}\uE000][\p{L}\p{M}\p{N}'\uE000-]*/gu;
  */
 export function isWhole(words) {
   const said = (words.replace(/’/g, "'").toLowerCase().split(/[,;:.!?()\n]/, 1)[0].slice(0, 120).match(WORDS) ?? []).slice(0, 10);
-  let i = said.length > 2 && /^(?:then|now|so|sometimes|usually|often|soon|later|today)$/.test(said[0]) ? 1 : 0;
+  let i = said.length > 2 && (/^(?:then|now|so|sometimes|usually|often|soon|later|today)$/.test(said[0]) || (said[0] === 'here' && PERSON.has(said[1]))) ? 1 : 0;
   const first = said[i];
   if (!first || said.length < 2) return false;
   if (SHORTENED.test(first)) return true;
@@ -96,14 +96,16 @@ export function isWhole(words) {
   // Then the verb comes after the thing that does it, which may take a few words.
   for (let k = i + (named ? 2 : 1); k < Math.min(said.length, i + (named ? 6 : 3)); k++) {
     if (STOPS_IT.has(said[k]) || STOPS_IT.has(said[k - 1]) || PERSON.has(said[k])) return false; // "the part it needs"
-    const many = /(?:[^s]s|people|children|men|women|\bdata)$/.test(said[k - 1]);
+    let thing = k - 1;
+    while (thing > i && LITTLE.test(said[thing])) thing--; // "proteins still get in"
+    const many = /(?:[^s]s|people|children|men|women|\bdata)$/.test(said[thing]);
     if (!LITTLE.test(said[k]) && isVerb(k, many)) return true;
   }
   return false;
 }
 const ASKS = /^\s*(?:what|which|who|whose|where|when|why|how|is|are|was|were|does|do|did|can|could|will|would|should|has|have)(?:n['’]t)?\s/i;
 // What a sentence tells somebody to do: "Look at the tail", "Try it".
-const DOES = /^\s*(?:(?:don['’]t|do\s+not)\s+\p{L}|(?:look|say|think|try|press|count|check|read|ask|guess|watch|notice|use|take|put|write|find|keep|do|go|see|hold|set|start|follow|make|give|draw|compare|pick|turn|push|pull)\s+(?:the|a|an|at|it|its|them|this|that|these|those|again|about|how|what|which|for|your|twice|first|slowly|still|care|by|to|with|on)\b)/iu;
+const DOES = /^\s*(?:(?:don['’]t|do\s+not|never)\s+\p{L}|(?:look|say|think|try|press|count|check|read|ask|guess|watch|notice|use|take|put|write|find|keep|do|go|see|hold|set|start|follow|make|give|draw|compare|pick|turn|push|pull|treat)\s+(?:the|a|an|at|it|its|them|this|that|these|those|again|about|how|what|which|for|your|twice|first|slowly|still|care|by|to|with|on)\b)/iu;
 const UNLESS_JOINED = /^\s*(?:if|when|while|because|since|as|after|before|once|although|though|unless|until|whenever|where|by|in|on|at|for|with|without|to|from|during)\s/i;
 
 // ---- What counts as a dash --------------------------------------------------------------------------------------
@@ -115,6 +117,7 @@ const LAST = /([\p{L}\p{N}\uE000%°][\p{L}\p{M}\p{N}\uE000'’]*)[)\]"'’”.,;
 const isWord = (w) => /^\p{L}?\p{Ll}[\p{Ll}\p{M}'’]*$/u.test(w) && (w.length > 1 || w === 'a');
 const isName = (w) => /^\p{Lu}[\p{Ll}\p{M}'’]+$/u.test(w);
 const isUnit = (w) => /^(?:\p{Lu}\p{Ll}?|\p{Ll})[\p{N}\p{M}₀-₉⁰-⁹⁺⁻'’]*$|^[\p{Lu}\p{Ll}]{0,2}\p{N}[\p{L}\p{N}.,]*$|^\p{Lu}+[₀-₉⁰-⁹⁺⁻][\p{L}\p{N}₀-₉⁰-⁹⁺⁻]*$/u.test(w) && !/^(?:a|I|A)$/.test(w); // C, CH₃, n, 1914, 5
+const DAY = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i;
 const SUM = /[=≈×÷+*^√≤≥<>→]/;
 const COMMAND = /\b(?:git|npm|npx|node|docker|cargo|grep|curl|SELECT|INSERT)\b/;
 // Words between which a short dash may take away: "Profit is revenue – costs".
@@ -133,11 +136,13 @@ export function dashesIn(seen) {
     const [last, next] = [before.match(LAST)?.[1], after.match(NEXT)?.[1]];
     if (last === undefined || next === undefined) continue;
     if (isUnit(last) && isUnit(next)) continue; // 1914—1918, C—C, n – 1
+    if ((/^[-−–$€£]?\p{N}/u.test(next) && /\p{N}[^\S\n]?[\p{L}°%/.]{1,6}$/u.test(before)) || (DAY.test(last) && DAY.test(next.replace(/\.$/, '')))) continue; // 9 am – 5 pm, May – June
     if (!/^\s.*\s$/.test(sign) && !isWord(last) && !isWord(next) && !last.includes(KEPT) && !next.includes(KEPT)) continue; // Paris—London
+    const line = seen.slice(seen.lastIndexOf('\n', index) + 1, (seen.indexOf('\n', index) + 1 || seen.length + 1) - 1);
+    if (long && SUM.test(line) && cut(after).trim().split(/\s+/).length < 3) continue; // profit = revenue — costs
     if (!long) {
       const [w, x] = [last, next].map((s) => isWord(s) || isName(s) || /^\p{Lu}{2,}$/u.test(s));
       if (!w || !x || /^[^\p{L}]*$/u.test(before) || (isName(last) && isName(next))) continue;
-      const line = seen.slice(seen.lastIndexOf('\n', index) + 1, (seen.indexOf('\n', index) + 1 || seen.length + 1) - 1);
       if (SUM.test(line) || /^\s*-\s/.test(line) || (/--/.test(sign) && COMMAND.test(line))) continue;
       const rest = cut(after).trim();
       if (!/\s/.test(rest) && !/\s/.test(line.slice(0, line.indexOf(sign.trim())).trim())) continue; // low – high
@@ -234,7 +239,7 @@ function part(seen, from, to, dashes, language, inBrackets) {
         return [comma(seen, one, close), { from: two.from, to: two.to, put: /[,;:]$/.test(between) || /^[,;:.)]/.test(after) ? ' ' : ', ' }];
       }
       if (inBrackets || /\(|\uE000\uE000.*\)/.test(between)) return [];
-      return [{ from: one.from, to: one.to, put: ' (' }, { from: two.from, to: two.to, put: /^[,;:.!?)]/.test(after) ? ')' : ') ' }];
+      return [{ from: one.from, to: one.to, put: ' (' }, { from: two.from, to: two.to, put: /^[,;:.!?)]/.test(after) ? ')' : UNLESS_JOINED.test(before) && !before.includes(',') && isWhole(after) ? '), ' : ') ' }];
     }
     return [...single(seen, from, one, two.from, language, inBrackets, false), ...single(seen, one.to, two, close, language, inBrackets, asks)];
   }
@@ -261,6 +266,9 @@ function single(seen, from, dash, close, language, inBrackets, asks) {
   if (/\b(?:is|are|was|were|of|like|by|with|as|to|the|a|an)$/i.test(before) && !isWhole(after)) return [{ ...stop, put: ' ', up: false, down: SMALL.has(after.match(/^\p{L}+/u)?.[0]) }];
   if (UNLESS_JOINED.test(before) && !before.includes(',')) return [comma(seen, dash, close)];
   if (isWhole(after) || DOES.test(after)) return [stop];
+  // "The coil turns. When the current stops, it stops too."
+  const [, then] = after.match(/^\s*(?:if|when|once|while|because|since|as|after|before|until|unless|although|though)\s[^,]*,(.*)$/is) ?? [];
+  if (then && (isWhole(then) || DOES.test(then)) && (isWhole(before) || DOES.test(before))) return [stop];
   // "Plants need three things. Light, water and air."
   if (!JOINS.has(first) && !/(?:ing|ed)$/.test(first) && /,.*\s(?:and|or)\s|,.*,/.test(after) && !/,/.test(before)) return [stop];
   return [comma(seen, dash, close)];
@@ -268,12 +276,17 @@ function single(seen, from, dash, close, language, inBrackets, asks) {
 
 // The colons and semicolons between two whole sentences, or before a question: a full stop. One after a word that leads up
 // to it ("The question is: ...") or before anything else is for the writer.
+const AND = /^\s*(?:and|but|so|now|then)\s/i;
 const LEADS = /\b(?:is|are|was|were|be|been|say|says|said|ask|asks|asked|means?|think|thinks|thought|know|read|reads|write|writes|print|prints|calls?|called|of|to|for|by|with|in|at|on|the|an?|and|or|but|that|if|when|because|as|than|from|into|example|note|remember|namely)$/i;
+// The first words of an answer, before its reason: "Nothing: no current can flow".
+const ANSWERS = /^(?:yes|no|nothing|nowhere|nobody|none|neither|never|always|both|not\s+(?:at\s+all|yet)|(?:all|just|still)\s+the\s+same)$/i;
 const SAYS = /\b(?:ask|say|answer|think|wonder|tell|reply|replie|shout|call|write|read|print)s?\b/i;
 function joints(seen) {
   const edits = [];
+  const left = dashesIn(seen);
   for (const [from, to] of spans(seen)) {
-    if (!/[:;]\s/.test(seen.slice(from, to))) continue;
+    // A sentence too full of dashes to mend is for the writer, whole.
+    if (!/[:;]\s/.test(seen.slice(from, to)) || left.some((d) => d.from >= from && d.to <= to)) continue;
     const sentence = seen.slice(from, to).replace(BRACKETS, hide);
     const signs = [...sentence.matchAll(/(?<=[\p{L})\]’”"'%\uE000])[:;](?=[^\S\n]+\S)/gu)];
     let start = 0;
@@ -283,17 +296,23 @@ function joints(seen) {
       const gap = after.length - after.trimStart().length;
       const said = after.trim();
       const put = { from: from + index, to: from + index + 1 + gap, put: '. ', up: true };
-      const lastClause = before.slice(before.lastIndexOf(',') + 1).replace(/^\s*(?:and|but|so)\s/i, '');
-      const tells = isWhole(before) || isWhole(lastClause) || (DOES.test(before) && !ASKS.test(before));
-      if (LEADS.test(before) || (ASKS.test(before) && sentence.includes('?') && !DOES.test(before))) continue;
+      const all = before.replace(AND, '');
+      const tells = isWhole(all) || isWhole(all.slice(all.lastIndexOf(',') + 1).replace(AND, '')) || DOES.test(all) || ANSWERS.test(all.trim());
+      if ((LEADS.test(before) && !ANSWERS.test(all.trim())) || (ASKS.test(before) && sentence.includes('?') && !DOES.test(all))) continue;
       const waits = UNLESS_JOINED.test(before) && !before.includes(','); // "Before you add: which part is which?"
       const asks = k === signs.length - 1 && /\?[”"’')\]]*$/.test(said) && ASKS.test(said);
       if (asks && SAYS.test(before.replace(DOES, ''))) continue; // "The last one asks: how many are in front of you?"
       if (waits) {
         if (asks) edits.push({ ...put, put: ', ', up: false });
-      } else if (asks && (tells || (sign === ':' && before.trim().includes(' ') && !ARTICLES.has(before.trim().split(/\s/)[0].toLowerCase())))) edits.push(put);
+      } else if (/\w[([]|[{}]|\w = /.test(before)) continue; // code with no backticks round it
+      else if (asks && (tells || (sign === ':' && before.trim().includes(' ') && !ARTICLES.has(before.trim().split(/\s/)[0].toLowerCase())))) edits.push(put);
       else if (tells && isWhole(said) && !said.includes('?')) edits.push(put);
-      else if (sign === ';' && tells && /^(?:and|but|so|or|yet)\s/i.test(said) && signs.length === 1) edits.push({ ...put, put: ', ', up: false });
+      else if (sign === ';' && signs.length === 1 && [before.trim(), said].every((part) => part.includes(' ') && /\p{Ll}{2}/u.test(part))) {
+        // One semicolon stands between two things said, and each can be said by itself: "The edge cuts; the spine never".
+        const first = said.split(/[^\p{L}'’]/u)[0].toLowerCase();
+        if (/^(?:and|but|so|or|yet)$/.test(first)) edits.push({ ...put, put: ', ', up: false });
+        else if (!JOINS.has(first)) edits.push(put);
+      }
     }
   }
   return edits;

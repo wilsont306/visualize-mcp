@@ -58,7 +58,7 @@ export const PLAN = {
     `Keep the facts the lesson needs (${L.facts[0]} or more), each citing its sources. Where sources disagree, or a simple rule stops being true (real coasts, a different machine), keep that as a fact too.`,
     'Collect the mistakes and wrong ideas learners have.',
     'For each idea, note an everyday thing it is like, and where the likeness stops.',
-    `Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal (the result, done right) and of a step a photo shows better than words. It shows you the photos, each with its exact name. ${PHOTO_RULE}`,
+    `Once you know the goal and the steps, call find_photos, in place of web searches for pictures, for a photo of the goal and of a step a photo shows better than words. It shows them, each with its exact name. ${PHOTO_RULE}`,
   ],
   skill: [
     'Get the steps as experts teach them, in order: the grip or stance, the motion, the timing, the names of the parts.',

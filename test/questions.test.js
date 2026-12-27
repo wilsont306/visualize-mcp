@@ -505,7 +505,7 @@ test('teach’s description says each rule for questions and reasons once', () =
     'a new case stands alone': /makes sense by itself/g,
     'a new case has another answer': /different right answer/g,
     'a new case fails who still has the wrong idea': /must get it wrong once more, so don't turn the case round/g,
-    'a new case still offers the old mistake': /with options of its own \("hats are left over: a surplus"\), the old mistake among them/g,
+    'a new case still offers the old mistake': /with options of its own \("a surplus, as hats are left over"\), the old mistake among them/g,
     'a new case where few answers are possible': /Where only a few answers are possible, ask what else the idea decides/g,
     'what that example says is true: half of that oxygen ends in the sugar, half in new water': /"Where does the oxygen in the CO₂ go\?" \(into sugar and water, not the gas\)/g,
     'a new case has its reasons too': /The same mistakes are likely, so each has its reason here too/g,

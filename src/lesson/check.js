@@ -430,7 +430,7 @@ export function cleanText(text) {
 // question or problem asks, offers and says of the answer: it keeps them (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
 // Texts that are no sentences, or that something is held against: names, code, what a typed answer has to be.
-const AS_WRITTEN = /(?:^|\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
+export const AS_WRITTEN = /(?:^|\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
 // mend(text, where) gives a text without its dashes; null where none is to be mended.
 function cleanAll(v, where, how) {
   const { lines, inLines, skip = [], found = [], mend } = how;
