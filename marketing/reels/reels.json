@@ -56,6 +56,10 @@
       [
        "slam",
        1.42
+      ],
+      [
+       "pop",
+       1.05
       ]
      ],
      "fx": [
@@ -340,7 +344,7 @@
      ]
     },
     {
-     "who": "bot",
+     "who": "sam",
      "say": "Comment *learn* and I'll send you the link. It's *free.*",
      "shot": "cta",
      "panel": "cta",
@@ -609,7 +613,7 @@
     },
     {
      "who": "bot",
-     "say": "Claude did. From *one sentence.*",
+     "say": "I did. From *one sentence.*",
      "shot": "wide",
      "panel": "prompt",
      "tag": "@ THAT'S *ALL* YOU TYPE",
@@ -679,7 +683,7 @@
      ]
     },
     {
-     "who": "bot",
+     "who": "sam",
      "say": "Comment *learn* and I'll send you the link.",
      "shot": "cta",
      "panel": "cta",
@@ -980,8 +984,8 @@
      ]
     },
     {
-     "who": "bot",
-     "say": "Comment *learn* and Claude can teach you the next one.",
+     "who": "sam",
+     "say": "Comment *learn* and I'll send you the link.",
      "shot": "cta",
      "panel": "cta",
      "sam": "happy/cam/wave",

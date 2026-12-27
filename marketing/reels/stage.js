@@ -39,7 +39,7 @@ scene.add(hemi, sun, rim);
 
 const mesh = (geo, m, x, y, z, parent = scene) => solidMesh(geo, m, x, y, z, parent);
 
-// ---------- the book and its face
+// ---------- Claude and its face
 function face(parent, { gap, y, z, size, mouthY, brow }) {
   const ink = mat(0x14201f, { roughness: 0.4 });
   const eyes = [-1, 1].map((s) => {
@@ -69,26 +69,20 @@ function face(parent, { gap, y, z, size, mouthY, brow }) {
   };
 }
 
-function book() {
-  const g = group(scene, 1.0), lean = group(g), S = { g, lean };
-  const teal = mat(0x0d9488), dark = mat(0x0a6f67), paper = mat(0xfff3d9);
-  S.legs = [-1, 1].map((s) => { const l = group(lean, s * 0.3, 0.42); mesh(pill(0.09, 0.2), dark, 0, -0.16, 0, l); mesh(box(0.27, 0.15, 0.36, 0.07), dark, 0, -0.34, 0.06, l); return l; });
+// Claude: its logo, walking and talking. The rays sway around a face that stays upright.
+function claudeBot() {
+  const g = group(scene, 1.0), lean = group(g), S = { g, lean }, clay = mat(0xe07a55, { roughness: 0.5, emissive: 0xd9603a, emissiveIntensity: 0.3 }), dark = mat(0xb9512f);
+  S.legs = [-1, 1].map((s) => { const l = group(lean, s * 0.25, 0.5); mesh(pill(0.095, 0.3), dark, 0, -0.2, 0, l); mesh(box(0.3, 0.17, 0.4, 0.08), dark, 0, -0.42, 0.07, l); return l; });
   S.body = group(lean, 0, 0.42);
-  mesh(box(1.34, 1.56, 0.1, 0.05), teal, 0, 0.8, -0.24, S.body);
-  for (let i = 0; i < 5; i++) mesh(box(1.18, 1.4, 0.075, 0.02), i % 2 ? mat(0xf2e2c0) : paper, 0.04, 0.8, -0.16 + i * 0.08, S.body);
-  mesh(box(0.13, 1.56, 0.58, 0.06), dark, -0.64, 0.8, 0, S.body);
-  S.cover = group(S.body, -0.64, 0.8, 0.25);
-  mesh(box(1.34, 1.56, 0.1, 0.05), teal, 0.64, 0, 0, S.cover);
-  mesh(box(1.08, 1.3, 0.03, 0.015), mat(0x12a698), 0.66, 0, 0.05, S.cover);
-  const f = group(S.cover, 0.66, 0, 0);
-  S.face = face(f, { gap: 0.26, y: 0.17, z: 0.08, size: 0.165, mouthY: -0.24, brow: mat(0x07443f) });
-  for (const s of [-1, 1]) { const c = mesh(ball(0.1), mat(0xff9d86), s * 0.43, -0.12, 0.06, f); c.scale.z = 0.2; c.castShadow = false; }
-  S.ribbon = group(S.body, 0.3, 1.52, 0);
-  mesh(box(0.17, 0.42, 0.04, 0.02), mat(0xff6b4a), 0, 0.15, 0, S.ribbon);
-  S.arms = [-1, 1].map((s) => { const a = group(S.body, s * 0.7, 0.72); mesh(pill(0.075, 0.36), dark, 0, -0.2, 0, a); mesh(ball(0.12), dark, 0, -0.46, 0, a); return a; });
+  S.cover = group(S.body, 0, 0.93, 0);
+  S.ribbon = logo(S.cover, 2.15, 0.42);
+  const belly = mesh(ball(1, 40), clay, 0, 0, 0.06, S.cover); belly.scale.set(0.47, 0.44, 0.27);
+  S.face = face(S.cover, { gap: 0.195, y: 0.1, z: 0.31, size: 0.15, mouthY: -0.2, brow: mat(0x6b2614) });
+  for (const s of [-1, 1]) { const c = mesh(ball(0.085), mat(0xffb199), s * 0.36, -0.1, 0.25, S.cover); c.scale.z = 0.25; c.rotation.y = s * 0.6; c.castShadow = false; }
+  S.arms = [-1, 1].map((s) => { const a = group(S.body, s * 0.6, 0.82, 0.24); mesh(pill(0.08, 0.42), dark, 0, -0.24, 0, a); mesh(ball(0.13), dark, 0, -0.54, 0, a); return a; });
   return S;
 }
-const sam = student(scene, reel.student), bot = book(); // `sam` is the student, whoever plays the part
+const sam = student(scene, reel.student), bot = claudeBot(); // `sam` is the student, whoever plays the part
 
 // ---------- moods, looks and arms, as numbers that can be mixed
 const MOOD = {
@@ -186,8 +180,9 @@ function grave() {
     // Frame 0: the logo fills the screen, spinning away from the camera and into the word.
     const c = clamp((t + 0.05) / (crash + 0.05)), h = t - crash; drift(flies, t); moon.visible = pop < 0.5; flies.forEach((m) => { m.visible = pop < 0.5; });
     if (h < 0) { claude.position.set(mix(0.25, 0, c), mix(4.45, 5.4, c), mix(4.6, -1.2, c ** 1.7)); claude.rotation.set(0, (1 - c) * 0.35, (1 - c) * 4); claude.scale.setScalar(1); }
-    else { const q = ease(h / 0.5); claude.position.set(mix(0, 1.25, q), mix(5.4, 6.1, q) + Math.sin(t * 3) * 0.06, mix(-1.2, -0.7, q)); claude.rotation.set(0, Math.sin(t * 2) * 0.3, h * 0.5); claude.scale.setScalar(mix(1.1, 0.36, q)); }
-    claude.visible = !line.panel; rows.forEach((w, n) => { w.visible = h < 1.1 && !line.panel; w.letters.forEach((m, i) => { if (h < 0) { m.position.copy(m.home); m.position.y += 0.09 * Math.sin(t * 14 + i); m.rotation.set(0, 0, 0.05 * Math.sin(t * 17 + i * 2) * c); } else fling(m, i + n * 9, h, { up: 5, wide: 6, near: 7 }); }); });
+    else { const q = ease(h / 0.42); claude.position.set(mix(0, 1.0, q), mix(5.4, 1.35, q ** 1.5), mix(-1.2, 0, q)); claude.rotation.set(0, 0, (1 - q) * 6); claude.scale.setScalar(mix(1.1, 0.66, q)); } // then it lands and turns into the character
+    claude.visible = h < 0.42; bot.g.visible = !claude.visible; { const b = h - 0.42; if (b > 0 && b < 0.6) { const u = 0.3 * Math.exp(-b * 9) * Math.cos(b * 24); bot.lean.scale.set(1 + u * 0.7, 1 - u, 1); } }
+    rows.forEach((w, n) => { w.visible = h < 1.1 && !line.panel; w.letters.forEach((m, i) => { if (h < 0) { m.position.copy(m.home); m.position.y += 0.09 * Math.sin(t * 14 + i); m.rotation.set(0, 0, 0.05 * Math.sin(t * 17 + i * 2) * c); } else fling(m, i + n * 9, h, { up: 5, wide: 6, near: 7 }); }); });
     const s = t - stamp; const q = s > 0 ? 1 + 0.09 * Math.exp(-s * 10) * Math.cos(s * 30) : 1; stone.scale.set(q * (1 - pop), q * (1 - pop) || 0.001, 1); stone.visible = soil.visible = pop < 1 && !line.panel && t > crash + 0.12;
     world.day = pop; $('#sky2').style.opacity = pop; grass.color.copy(night).lerp(day, pop);
     hemi.intensity = mix(1.65, 2.1, pop); sun.intensity = mix(2.4, 2.9, pop); sun.color.set(pop > 0.5 ? 0xfff1da : 0xffd9c4);
@@ -206,13 +201,13 @@ function skateboard() {
   return g;
 }
 function park() {
-  $('#sky').style.background = css('#ff9d73', '#ffd3a1', '#ffeccb');
+  $('#sky').style.background = css('#37a6ee', '#9fdcf7', '#fff0cf');
   mesh(new THREE.CircleGeometry(60, 48), 0xd9cdbb).rotation.x = -Math.PI / 2;
   for (let i = -5; i < 6; i++) { const l = mesh(new THREE.PlaneGeometry(0.05, 60), 0xc6b8a4, i * 2.4, 0.004, 0); l.rotation.x = -Math.PI / 2; l.castShadow = false; const m = mesh(new THREE.PlaneGeometry(60, 0.05), 0xc6b8a4, 0, 0.004, i * 2.4); m.rotation.x = -Math.PI / 2; }
   const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 3, 3, -Math.PI / 2, 0, false); s.lineTo(3.9, 3); s.lineTo(3.9, 0);
   const ramp = new THREE.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false, curveSegments: 24 });
   mesh(ramp, 0x3aa7a0, 1.6, 0, -9.5); const r2 = mesh(ramp, 0xf5b63f, -1.6, 0, -5.5); r2.rotation.y = Math.PI;
-  [[-6, 5, 0xf0876a], [-3.6, 8, 0xe8775f], [-0.8, 5.6, 0xf39a78], [2, 9.5, 0xe8775f], [5, 6.4, 0xf0876a], [7.6, 8.4, 0xf39a78]].forEach(([x, h, c]) => { const b = mesh(box(2.3, h, 1.5, 0.12), c, x, h / 2, -18); b.castShadow = false; });
+  [[-6, 5, 0x6fa4e6], [-3.6, 8, 0x5784d2], [-0.8, 5.6, 0x8fbdf0], [2, 9.5, 0x5784d2], [5, 6.4, 0x6fa4e6], [7.6, 8.4, 0x8fbdf0]].forEach(([x, h, c]) => { const b = mesh(box(2.3, h, 1.5, 0.12), c, x, h / 2, -18); b.castShadow = false; });
   mesh(ball(2.2, 40), new THREE.MeshBasicMaterial({ color: 0xfff4d6 }), 2.4, 12.5, -24).castShadow = false;
   const cloud = (x, y, z, s) => { const g = group(scene, x, y, z); [[0, 0, 1], [0.9, -0.15, 0.75], [-0.95, -0.2, 0.7], [0.3, 0.5, 0.7]].forEach(([a, b, r]) => { const m = mesh(ball(r, 18), new THREE.MeshBasicMaterial({ color: 0xfff3e4 }), a, b, 0, g); m.castShadow = false; m.scale.z = 0.4; }); g.scale.setScalar(s); g.home = x; return g; };
   const clouds = [cloud(-3.6, 9.6, -21, 1), cloud(3, 8.2, -20, 0.8), cloud(0.4, 12.6, -22, 1.2)];
@@ -355,7 +350,7 @@ function draw(frame) {
     c.face(p, t, o + 1, talk);
     const idle = Math.sin(t * 2.6 + o * 2); const beat = who === line.who ? talk : 0;
     if (who === 'sam') { c.body.rotation.y = p.yaw * 0.45; c.head.rotation.set(p.pitch + beat * 0.07, p.yaw * 0.55, idle * 0.025 + beat * 0.03); c.body.position.y = 0.6 + idle * 0.012 + beat * 0.03; }
-    else { c.lean.rotation.y = p.yaw * 0.85; c.lean.rotation.x = p.pitch * 0.4; c.lean.rotation.z = idle * 0.02; const hop = line.who === 'bot' ? Math.abs(Math.sin(Math.min(own, 0.45) / 0.45 * Math.PI)) * 0.22 : 0; c.lean.position.y = hop; c.lean.scale.set(1 - beat * 0.025, 1 + beat * 0.045, 1); c.cover.rotation.y = -0.05 - beat * 0.24; c.ribbon.rotation.z = Math.sin(t * 5) * 0.13; }
+    else { c.lean.rotation.y = p.yaw * 0.85; c.lean.rotation.x = p.pitch * 0.4; c.lean.rotation.z = idle * 0.02; const hop = line.who === 'bot' ? Math.abs(Math.sin(Math.min(own, 0.45) / 0.45 * Math.PI)) * 0.22 : 0; c.lean.position.y = hop; c.lean.scale.set(1 - beat * 0.025, 1 + beat * 0.045, 1); c.cover.rotation.y = beat * 0.06; c.ribbon.rotation.z = Math.sin(t * 2.6) * 0.12 + 0.25 * beat * Math.sin(t * 15); }
     const w = p.wave * Math.sin(t * 13) * 0.35;
     c.arms[0].rotation.set(who === 'sam' ? -0.15 : 0, 0, -(p.a + idle * 0.05)); c.arms[1].rotation.set(who === 'sam' ? -0.15 : 0, 0, p.b + idle * 0.05 + w);
   }

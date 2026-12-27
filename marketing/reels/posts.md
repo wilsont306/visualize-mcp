@@ -48,7 +48,7 @@ From the `virality` skill (its author's own 262 posts): the winners had a known 
 
 ## Next hooks
 
-1. "I got a 34. I studied for six hours." A feeling first, like agentpoly: he re-read, he never tested himself. The book: "You read it. You never tried it."
+1. "I got a 34. I studied for six hours." A feeling first, like agentpoly: he re-read, he never tested himself. Claude: "You read it. You never tried it."
 2. "Claude just roasted my kickflip." Your clip beside a pro's, with the real footage comparison. Needs your own footage.
 3. "Predict what this prints." Three lines of Python, a countdown, and most people get it wrong (two names, one list).
 4. "My teacher can't do this." Drag a 3D model around in the chat, no talking.
@@ -56,6 +56,6 @@ From the `virality` skill (its author's own 262 posts): the winners had a known 
 
 ## Before you post
 
-- The reels show Claude's logo, by the owner's choice. `docs/business/plan.md` advises plain text only, because Anthropic has asked projects to change names that looked official, and could ask for these to come down. Keep the "not made by Anthropic" line in the caption and on the end card, and never use the logo as the product's own icon.
+- One of the two characters is Claude: its logo with a face, by the owner's choice. `docs/business/plan.md` advises plain text only, and Anthropic could ask for these to come down. So the student, not Claude, makes the offer at the end, and the end card and captions say "not made by Anthropic". Keep both, and never use the logo as the product's own icon.
 - "Claude just killed learning" is a hook that the second line takes back. Keep that line within the first 3 seconds.
 - Instagram may ask you to label realistic AI media. These are cartoons with computer voices; check its current rule when you upload.
