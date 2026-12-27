@@ -256,6 +256,17 @@ test('a formula after a number is the name of what is counted, and no second num
   assert.ok(Number.isNaN(readNumber('18 kg of O2', { unit: 'g' })), 'another unit is still another unit');
 });
 
+test('words after a number never hold the page up, however many there are', () => {
+  const q = { q: 'How many molecules are made?' };
+  for (const typed of ['12 molecules of glyceraldehyde phosphate', '12 moleculesofglyceraldehydephosphatepercycle!', `3 ${'a'.repeat(200)}`, `3 ${'ab '.repeat(80)}`, `5 ${'of the '.repeat(40)}O2 x`]) {
+    const from = performance.now();
+    readNumber(typed, q);
+    const took = performance.now() - from;
+    assert.ok(took < 50, `${typed.slice(0, 60)} took ${took.toFixed(0)} ms`);
+  }
+  assert.equal(readNumber('12 molecules of glyceraldehyde phosphate', q), 12);
+});
+
 test('where the question asks how much is lost, a minus says no more; elsewhere the sign counts', () => {
   const right = (q, given, answer, more = {}) => isRightNumber(String(given), given, { answer, q, ...more });
   for (const q of ['How many kJ does the water lose?', 'How much heat is given off?', 'By how many degrees does it fall?', 'How many kJ are released?', 'The water falls by how much?']) {

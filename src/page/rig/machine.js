@@ -1,5 +1,5 @@
 // The parts of machines: gear, wheel, pulley, bolt and spring.
-import { facing, fit, loft, merged, plate, rounded, thread, turned, wire } from './shapes.js';
+import { fewer, facing, fit, loft, merged, plate, rounded, thread, turned, wire } from './shapes.js';
 import { HAIR, back, front, printed } from './plain.js';
 
 const { PI, acos, ceil, cos, floor, hypot, max, min, round, sin, tan } = Math;
@@ -60,7 +60,7 @@ export function gear(p, kit) {
   const m = 1 / (n + 2); // the module, in a gear whose tips lie on a circle 1 wide
   const deep = z / min(x, y); // all in shares of the width
   const foot = 0.5 - 2.25 * m;
-  const flank = max(2, min(9, round(110 / n)));
+  const flank = fewer(max(2, min(9, round(110 / n))), 1);
   const thick = 0.84 * deep; // the teeth; the hub stands out a little on both sides
   const outer = teeth(n, flank).map(([r, a]) => [r * m * cos(a), r * m * sin(a)]);
   const bevel = min(0.14 * m, 0.12 * thick);
@@ -78,7 +78,7 @@ export function gear(p, kit) {
   const inside = web ? rim : (bore + hub) / 2;
   const e = min(0.25 * bevel + 0.004, 0.2 * thick);
   // the inside of the rim, its edges taken off unless the teeth are so many that nobody would see it
-  const edge = (side) => (n > 40 ? [within(inside, side * h)] : [within(inside + e, side * h), within(inside, side * (h - e))]);
+  const edge = (side) => (n > fewer(40, 0) ? [within(inside, side * h)] : [within(inside + e, side * h), within(inside, side * (h - e))]);
   const pieces = [
     loft([flat(outer, h - bevel), flat(inner, h), ...edge(1), ...edge(-1).reverse(), flat(inner, -h), flat(outer, bevel - h)], { ring: true }),
     facing(turned(rounded([[bore, -deep / 2], [hub, -deep / 2, 0.12 * hub], [hub, deep / 2, 0.12 * hub], [bore, deep / 2]], { closed: true, steps: 2 }), { segs: 40, ring: true })),
@@ -225,7 +225,7 @@ export function bolt(p, kit) {
 export function springLine(rx, rz, long, thick, n) {
   const flat = 0.8;
   const total = n + 2 * flat;
-  const per = max(14, min(32, floor(560 / total)));
+  const per = fewer(max(14, min(32, floor(560 / total))), 8);
   const count = ceil(total * per);
   return Array.from({ length: count + 1 }, (_, i) => {
     const u = (i / count) * total;

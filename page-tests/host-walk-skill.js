@@ -344,7 +344,9 @@ async function tones(tab, frame) {
     const tone = Array.from({ length: d.length / 4 }, (_, k) => {
       const [r, gr, b] = [d[4 * k], d[4 * k + 1], d[4 * k + 2]];
       if (!(r > gr && gr >= b && r > 60 && (r - b) / r > 0.35)) return '';
-      return b / r < 0.38 ? 'accent' : 'wood';
+      // The soft light takes some of the red from a side that is turned from it: the accent has 0.25 at most, the wood 0.36 at least.
+      // In the light of before the two met at 0.38. Between them no colour is counted for either.
+      return b / r < 0.27 ? 'accent' : b / r > 0.34 ? 'wood' : '';
     });
     const share = (name, face) => tone.filter((x, k) => x === name && (!face || [1, -1, img.width, -img.width].every((by) => tone[k + by] === name))).length / tone.length;
     const percent = (x) => +(100 * x).toFixed(2);
@@ -375,6 +377,8 @@ for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each ste
     for (let i = 0; i < how.items.length; i++) {
       if (i > 0) await press(frame);
       await until(() => inPlay(frame), (k) => k === i, `step ${i + 1} in play`);
+      // The model moves on to this step's pose.
+      await until(() => now(frame).locator('.steps-rig .rig-stage').getAttribute('data-playing'), (playing) => playing === 'false', 'the model to stand');
       const lit = how.items[i].highlight.filter((id) => id in named);
       assert.deepEqual((await now(frame).locator('.steps-rig .rig-stage').getAttribute('data-lit')).split(' ').filter(Boolean), lit, `step ${i + 1} lights ${lit}`);
       assert.deepEqual((await names.allTextContents()).sort(), lit.map((id) => called[named[id]]).sort(), `the names in the picture are those of step ${i + 1}'s parts`);

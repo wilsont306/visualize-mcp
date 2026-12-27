@@ -501,6 +501,7 @@ test('a list left open past its hour works it out again: it shows the new one, a
     await row(frame, 'google').click();
     await status(frame, 'Allow it if Claude asks.');
     assert.equal(await ways(frame).locator('.eyebrow').textContent(), 'Remind me Sunday at 6:15 PM');
+    await until(() => seen.links.length, Boolean, 'the link');
     assert.deepEqual(seen.links, [googleLink(back([QUESTIONS[1], QUESTIONS[7]]), new Date('2026-12-27T17:15:00Z'))]);
     answer({});
     await until(() => ways(frame).locator('.said').count(), Boolean, 'what comes next');

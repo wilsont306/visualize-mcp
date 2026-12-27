@@ -9,7 +9,7 @@ import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
 import { keepCode, namesLine, onOneLine } from './lines.js';
-import { checkRig, mendRig } from './rig.js';
+import { checkRig, mendRig, tidyRig } from './rig.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -462,7 +462,8 @@ export function cleanLesson(lesson, found = []) {
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, inLines, found });
+  const clean = cleanAll(lesson, '', { lines, inLines, found });
+  return Array.isArray(clean.blocks) ? { ...clean, blocks: clean.blocks.map((b) => (b?.type === 'rig' ? tidyRig(b) : b)) } : clean;
 }
 
 // The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
@@ -1058,7 +1059,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
           names.push(t.name);
         }
         if (!Array.isArray(t.sources) || !t.sources.length) bad(`${where}.sources`, 'must list the ids of the research sources it comes from');
-        else t.sources.forEach((id, n) => {
+        else list(`${where}.sources`, t.sources, 1, 40).forEach((id, n) => {
           if (brief && !sourceIds.has(id)) mismatch(`${where}.sources[${n}]`, `${JSON.stringify(id)} is not a source in the research brief`);
         });
       });
@@ -1076,7 +1077,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
           const [field, all] = kind === 'choice' ? ['options', q.options] : ['items', q.items];
           if (lenient || !Array.isArray(all) || !all.every((o) => typeof o === 'string')) return;
           if (new Set(all).size === all.length && new Set(all.map(looks)).size < all.length) bad(`${where}.${field}`, 'must all look different on the page');
-          const placed = kind === 'choice' && typeof q.q === 'string' && byPlace(q);
+          const placed = kind === 'choice' && all.length <= LIMITS.options && typeof q.q === 'string' && byPlace(q);
           if (placed) bad(`${where}.options`, `"${placed}" goes by the place of the others, and the page mixes them: say what it stands for`);
         } else problem(where, q, kind);
         if (!lenient && kind === 'number') sureNumber(where, q);
@@ -1136,7 +1137,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
             if (a) return item(i, k, () => bad(`${at}.questions[${k}].accept`, `"${a}" can be read in ${name}: ask for something the test does not give away`));
           }
           asked.forEach((o, n) => {
-            const a = n !== k && isTable(o) && readIn([o.q, o.options, o.items]);
+            const a = n !== k && !goes(n) && isTable(o) && readIn([o.q, o.options, o.items]);
             if (a) pairs.push({ k, n, a });
           });
         });

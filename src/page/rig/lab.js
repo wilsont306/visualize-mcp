@@ -1,5 +1,5 @@
 // What stands in a laboratory: atom, lens and beaker.
-import { ball, fit, loft, merged, rounded, turned } from './shapes.js';
+import { ball, fewer, fit, loft, merged, rounded, turned } from './shapes.js';
 import { clearSolid, shine } from './plain.js';
 
 const { PI, abs, cos, max, min, sin, sqrt } = Math;
@@ -25,8 +25,9 @@ export function lens(p, kit) {
   const rim = 0.14; // how thick its edge is, as a share of the middle
   const deep = 0.5 * (1 - rim);
   const R = (0.25 + deep * deep) / (2 * deep); // the ball that a face 1 wide and so deep is cut from
-  const face = Array.from({ length: 13 }, (_, i) => {
-    const r = 0.5 * (1 - i / 12);
+  const rings = fewer(12, 6);
+  const face = Array.from({ length: rings + 1 }, (_, i) => {
+    const r = 0.5 * (1 - i / rings);
     return [r, rim / 2 + sqrt(R * R - r * r) - (R - deep)];
   });
   const outline = [...face.map(([r, h]) => [r, -h]).reverse(), ...face];
@@ -62,7 +63,7 @@ export function beaker(p, kit) {
   const lip = min(0.05 * d, 0.1 * y);
   // the wall from its foot up, out over the lip, and down again inside. At the spout, on the left, the lip is drawn out.
   const outline = rounded([[0, low], [R, low, round], [R, top - lip, 0.7 * lip], [0.5 * d, top - 0.5 * wall, 0.4 * wall], [0.5 * d - 0.6 * wall, top + 0.2 * wall, 0.4 * wall], [R - wall, top - 1.2 * lip, 0.7 * lip], [R - wall, low + floor, round * 0.8], [0, low + floor]], { steps: 5 });
-  const segs = 72;
+  const segs = fewer(72, 24);
   const spout = (a, h) => {
     const off = Math.atan2(sin(a - PI), cos(a - PI)) / 0.42;
     const near = max(0, min(1, (h - (top - 3.2 * lip)) / (3.2 * lip)));

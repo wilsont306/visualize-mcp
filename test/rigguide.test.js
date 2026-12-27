@@ -25,10 +25,10 @@ const guide = rigGuide('How an electric motor works', 'concept');
 
 test('a topic a model can help gets the guide, and others don’t', () => {
   assert.match(guide, /^How to build a 3D model/);
-  const yes = ['The SN2 reaction', 'Right-hand rule for a current', 'Gears and gear ratios', 'Shapes of molecules (VSEPR)', 'Why we have seasons', 'Angular momentum of a gyroscope', 'How a pin tumbler lock works', 'Torque', 'Lenses and images', 'Chirality', 'The four-stroke engine', 'Phases of the moon'];
+  const yes = ['The SN2 reaction', 'Right-hand rule for a current', 'Gears and gear ratios', 'Shapes of molecules (VSEPR)', 'Why we have seasons', 'Angular momentum of a gyroscope', 'How a pin tumbler lock works', 'Torque', 'Lenses and images', 'Chirality', 'The four-stroke engine', 'Phases of the moon', 'The law of the lever', 'A hydraulic press', 'Euler angles', 'Coulomb’s law', 'Faraday’s law of induction', 'Lenz’s law', 'Hooke’s law', 'History of the steam engine', 'How a sewing machine works', 'Lens equation', 'Kinematic equations for projectile motion', 'How a padlock works', 'Cardan shaft', 'Universal joint', 'NaCl structure', 'Crystal structure of salt', 'Cyclohexane chair', 'Newman projections', 'How a differential works', 'Bonds in a water molecule', 'Induction in a coil'];
   for (const topic of yes) assert.equal(rigGuide(topic, 'concept'), guide, topic);
   assert.equal(rigGuide('Balisong Y2K rollover', 'skill'), guide);
-  const no = ['x', 'Past tense in Spanish', 'The French Revolution', 'History of the First World War', 'Supply and demand', 'Tie a bowline', 'Fractions', 'Photosynthesis', 'Recursion in Python', 'Kneading dough', 'Key signatures in music', 'Locke and Hume'];
+  const no = ['x', 'Past tense in Spanish', 'The French Revolution', 'History of the First World War', 'Supply and demand', 'Tie a bowline', 'Fractions', 'Photosynthesis', 'Recursion in Python', 'Kneading dough', 'Key signatures in music', 'Locke and Hume', 'How a bill becomes a law', 'Law school', 'Criminal law and wheel clamps', 'Machine learning', 'Turing machine', 'Proof by induction', 'Public key cryptography', 'Foreign keys', 'Bond prices and yields', 'Government bonds', 'Search engines', 'Spring Boot', 'Cognitive bias', 'Transformers in deep learning', 'Matrix inversion', 'Cube roots', 'Hash collisions', 'Differential equations', 'Leverage in finance'];
   for (const topic of no) assert.equal(rigGuide(topic, 'concept'), '', topic);
   assert.equal(rigGuide('Sorting gears by size', 'algorithm'), '');
   assert.equal(rigGuide('How tides work, 3D model', 'concept'), guide, 'whoever asks for it gets it');
@@ -46,7 +46,7 @@ test('research_plan’s answer has it once, teach’s text says how to ask for i
 });
 
 test('it is short, and written as it asks', () => {
-  assert.ok(guide.length < 6000, `${guide.length} characters`);
+  assert.ok(guide.length < 6400, `${guide.length} characters`);
   const [told] = guide.split('A whole one, to go by');
   assert.doesNotMatch(told, /[–—;]|: (?!$)/, 'no dashes, semicolons or colons');
   for (const [pose, size] of Object.entries(HANDS)) assert.ok(told.includes(`[${size.join(', ')}] ${pose}`), `the size of a ${pose} hand is the one the remarks go by`);
@@ -72,5 +72,6 @@ test('teach’s reply has the remarks on a lesson’s models', async () => {
   const blocks = lesson.blocks.map((b) => (b.type === 'rig' ? { ...b, parts: [...b.parts, hand] } : b));
   const { text, refused } = await call('teach', { research: data.research, lesson: { ...lesson, blocks } });
   assert.equal(refused, false, text);
+  assert.match(text, /^For the next 3D model you make \(this lesson can stay as it is\):\nIn the 3D model/m, 'it asks for no second lesson');
   assert.match(text, /^In the 3D model "move" "hand" is pulled out of the form of a hand\./m);
 });

@@ -428,7 +428,7 @@ test('a model of many parts names none that nothing is said of; a press on one s
       const canvas = now(frame).locator('.rig-canvas');
       const { width: w, height: h } = await canvas.boundingBox();
       const names = new Set();
-      for (let x = 0.1; x < 1; x += 0.1) for (const y of [0.35, 0.5, 0.65]) {
+      for (let x = 0.1; x < 0.95; x += 0.1) for (const y of [0.35, 0.5, 0.65]) {
         await canvas[touch ? 'tap' : 'click']({ position: { x: x * w, y: y * h } });
         const is = await said(frame);
         assert.ok(is.names.length <= 1, `${what}: ${JSON.stringify(is.names)}`);

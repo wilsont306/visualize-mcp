@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TONES } from '../src/page/palette.js';
-import { useHost, results, openHost, until, now, label, press, at, goTo, fitted, everyStep, claude, CHATS, paintChat, show, blockOf, shoot, SHOTS } from './harness.js';
+import { useHost, results, openHost, until, now, label, press, at, goTo, fitted, everyStep, claude, paintChat, show, blockOf, shoot, SHOTS } from './harness.js';
 
 useHost(['quicksort', 'python-basics', 'balisong-y2k']);
 
@@ -184,7 +184,7 @@ for (const place of PLACES) test(`${place[2]}: a dashed line is drawn in dashes`
   });
 });
 
-for (const place of PLACES) test(`${place[2]}: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from the card`, { timeout: 60000 }, async () => {
+for (const place of PLACES) test(`${place[2]}: a 3D model’s blue and green parts show in those colours, and stand out 3 to 1 from the paper they stand on`, { timeout: 60000 }, async () => {
   const [width, theme] = place;
   const parts = [
     { id: 'sea', shape: 'box', size: [4, 0.8, 4], tone: 'blue' },
@@ -198,7 +198,8 @@ for (const place of PLACES) test(`${place[2]}: a 3D model’s blue and green par
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const light = (hex) => rgb(hex).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
     const between = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
-    for (const tone of ['blue', 'green']) for (const ground of CHATS[theme]) assert.ok(between(TONES[tone], ground) >= 3, `${tone} on ${ground}: ${between(TONES[tone], ground).toFixed(2)}`);
+    const paper = await now(frame).locator('.rig-stage').evaluate((stage) => `#${getComputedStyle(stage).backgroundColor.match(/\d+/g).slice(0, 3).map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`);
+    for (const tone of ['blue', 'green']) assert.ok(between(TONES[tone], paper) >= 3, `${tone} on ${paper}: ${between(TONES[tone], paper).toFixed(2)}`);
     // In the picture the light falls on each face in its own way, so a colour is told by which of its three lights is most.
     const share = await pixelsOf(tab, now(frame).locator('.rig-stage'), `(d) => {
       const n = { blue: 0, green: 0 };

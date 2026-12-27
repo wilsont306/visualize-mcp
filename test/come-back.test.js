@@ -417,3 +417,13 @@ test('what Claude is asked names the day, the hour and the place, no one tool, a
     );
   });
 });
+
+test('a subject that is cut short is never cut through a letter', () => {
+  for (const topic of ['\u{1F9EC}'.repeat(200), `a${'\u{1F9EC}'.repeat(200)}`]) {
+    const given = { topic, research: 'r-0123456789abcdef01234567', missed: [], unsure: [], unchecked: [], local: false };
+    for (const words of [wordsBack(given), new URL(googleLink(given, new Date(2027, 0, 5, 16, 15))).searchParams.get('details')]) {
+      assert.ok(words.isWellFormed(), 'no half of a letter');
+      assert.doesNotMatch(words, /\uFFFD/);
+    }
+  }
+});

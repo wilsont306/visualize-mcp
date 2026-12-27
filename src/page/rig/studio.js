@@ -274,7 +274,26 @@ export function studio(renderer, eye) {
     });
   }
 
-  // An arrow says something wherever it is: where a part is before it, it shows through, faintly.
+  // Draws all of a group whole over whatever is before it: it lies in a thin layer of its own, nearest to the eye. In that it still
+  // hides its own far side.
+  function whole(group) {
+    const nearest = 'gl_Position.z = 0.01 * gl_Position.z - 0.985 * gl_Position.w;';
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      const { material } = o;
+      o.material = material.clone();
+      if (material.uniforms) {
+        o.material.uniforms = material.uniforms;
+        o.material.vertexShader = material.vertexShader.replace(/\}\s*$/, `${nearest}\n}`);
+      } else {
+        o.material.onBeforeCompile = (shader) => (shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${nearest}`));
+        o.material.customProgramCacheKey = () => 'nearest';
+      }
+      o.userData.nearest = true;
+    });
+  }
+
+  // Lets a group show through what is before it, faintly.
   function through(group) {
     const seen = [];
     group.traverse((o) => o.isMesh && !o.userData.line && seen.push(o));
@@ -336,5 +355,5 @@ export function studio(renderer, eye) {
     shining?.dispose();
     renderer.renderLists.dispose();
   }
-  return { scene, kit: { paint, solid, print, inkOn, eye }, stand, look, fade, through, runOut, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
+  return { scene, kit: { paint, solid, print, inkOn, eye }, stand, look, fade, through, whole, runOut, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
 }
