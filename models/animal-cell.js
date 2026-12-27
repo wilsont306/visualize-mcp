@@ -55,6 +55,8 @@ function thread(P, r, k = 7) {
 const ICO = [0, 1].map((k) => { const g = new THREE.IcosahedronGeometry(1, k), p = g.attributes.position.array, known = new Map(), at = [], tri = []; for (let i = 0; i < p.length; i += 3) { const key = [0, 1, 2].map((q) => round(p[i + q] * 1e3)).join(); if (!known.has(key)) { known.set(key, at.length); at.push([p[i], p[i + 1], p[i + 2]]); } tri.push(known.get(key)); } return { at, tri }; });
 /** A small ball, coarse or (fine = 1) less so. */
 const pea = ([x, y, z], r, colour, fine = 0) => ({ pos: ICO[fine].at.flatMap(([a, b, c]) => [x + r * a, y + r * b, z + r * c]), nor: ICO[fine].at.flat(), tri: ICO[fine].tri, colour });
+/** Small things, those near each other in one list: what reaches less far is thinned less. */
+const nearby = (list, wide = 2.2) => [...Map.groupBy(list, ({ pos: [x, y] }) => `${Math.floor(x / wide)} ${Math.floor(y / wide)}`).values()];
 /** The head of a fat molecule, on a face that looks to us. */
 const bead = ([x, y, z], r, colour) => { const pos = [x, y, z + 0.6 * r], nor = [0, 0, 1], tri = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; pos.push(x + r * cos(a), y + r * sin(a), z); nor.push(0.75 * cos(a), 0.75 * sin(a), 0.66); tri.push(0, 1 + i, 1 + (i + 1) % 10); } return { pos, nor, tri, colour }; };
 /** A flat patch with an outline [x, y], at a height z. */
@@ -85,7 +87,7 @@ function sac(line, { deep, to, colour, room, edge, coat = COAT, low = 0.4, z = Z
 // and goes round the bag; behind the cut the same turned about its mouth. k = 0: round, with a narrow mouth. k = 1: it lies flat in the skin.
 // Its skin is as large all the while. host(y, back, out): a place on the skin: so far along it, so far behind the cut, so far out of it.
 // inward: the bag lies on its inner side. bare: the skin round the mouth isn't drawn, for there is one already.
-const KEYS = [0, 0.16, 0.36, 0.62, 1], RIM = 9, CAP = 17, ROUND = 14;
+const KEYS = [0, 0.16, 0.36, 0.62, 1], RIM = 9, CAP = 17, ROUND = 16;
 function joining({ host, dir, size = BAG, wide, square = false, thick, coat = SKIN, gap, skinId, bagId, skinColours, bagColours, beads = false, lift = 0, inward = false, bare = false }) {
   const profile = (k, edge) => { // [how far from the axis, how far off the skin, half its thickness], from the edge to the farthest place of the bag
     const open = mix(PI - 0.32, 0.03, k), big = size * sqrt(2 / (1 - cos(open))), mouth = big * sin(open), off = gap * (1 - k) ** 1.5, P = [];
@@ -151,9 +153,9 @@ export function make() {
   // ---- the skin of the cell: two layers of fat, their heads out and in, their tails between
   const blue = rgb('#86a8ea'), deepBlue = rgb('#5f86d8');
   const across = (to) => range(181, (i) => i / 180 * TAU + 0).concat([GATE_W, TAU - GATE_W]).sort((a, b) => a - b);
-  const depth = [...range(9, (i) => CUT - i / 8 * GATE), ...range(26, (i) => { const a = (i + 1) / 26; const z0 = CUT - GATE; return mix(z0, -CELL.c + 1e-3, 1 - (1 - a) ** 1.6); })], shut = (z, w) => !(z > CUT - GATE && (w < GATE_W || w > TAU - GATE_W));
+  const depth = [...range(9, (i) => CUT - i / 8 * GATE), ...range(26, (i) => { const a = (i + 1) / 26; const z0 = CUT - GATE; return mix(z0, -CELL.c + 1e-6, 1 - (1 - a) ** 1.6); })], shut = (z, w) => !(z > CUT - GATE && (w < GATE_W || w > TAU - GATE_W));
   add('skin', sheet(depth, across(), (z, w) => cellAt(w, z), { closed: true, keep: shut, line: HULL, looks: (z, w) => [cos(w), sin(w), 0], colour: (z, w, [x, y]) => blue.clone().lerp(deepBlue, 0.3 + 0.4 * wave(x * 1.1, y * 1.1, z * 1.1)) }));
-  add('room', sheet(depth.map((z) => max(z, -CELL.c + TH + 1e-3)), across(), (z, w) => cellAt(w, z, -TH), { closed: true, keep: shut, mat: DULL, looks: (z, w) => [-cos(w), -sin(w), 0], colour: (z, w, [x, y]) => mixed('#d9e4fb', '#a9bfee', 0.2 + 0.16 * (CUT - z) + 0.14 * wave(x * 0.7, y * 0.7, z)) }));
+  add('room', sheet(depth.map((z) => max(z, -CELL.c + TH + 1e-6)), across(), (z, w) => cellAt(w, z, -TH), { closed: true, keep: shut, mat: DULL, looks: (z, w) => [-cos(w), -sin(w), 0], colour: (z, w, [x, y]) => mixed('#d9e4fb', '#a9bfee', 0.2 + 0.16 * (CUT - z) + 0.14 * wave(x * 0.7, y * 0.7, z)) }));
   add('skin', sheet([0, 1], across(), (u, w) => cellAt(w, CUT, -u * TH), { closed: true, keep: (u, w) => shut(CUT, w), mat: DULL, looks: () => [0, 0, 1], colour: () => rgb('#eef3fe') }));
   const round_ = (off, a = GATE_W, b = TAU - GATE_W, n = 170) => range(n + 1, (i) => V(...cellAt(mix(a, b, i / n), CUT, off)).setZ(CUT + 0.003));
   add('skin', inkOn(stroke(1.3), round_(0), round_(-TH)));
@@ -179,7 +181,7 @@ export function make() {
     let way = 0; for (let i = 1; i < L.length - 1; i++) { const { x, y, w, a } = L[i], far = hypot(x - N.x, y - N.y), ang = atan2(y - N.y, x - N.x), out = cos(a - ang); way += hypot(L[i].x - L[i - 1].x + L[i].w * cos(L[i].a) - L[i - 1].w * cos(L[i - 1].a), L[i].y - L[i - 1].y + L[i].w * sin(L[i].a) - L[i - 1].w * sin(L[i - 1].a)); if (way < 0.235) continue; way = 0; if (far < R + 0.25) continue;
       const last = far > LAST - 0.1 && out > 0.2; if (last && (abs(ang - READ) < 0.19 || abs(ang) < 0.32)) { for (const d of abs(ang) < 0.32 ? [1.3, 1.65, 2.0] : [1.0, 1.35, 1.7, 2.05]) put(i, d + 0.12 * (i % 2)); continue; }
       if (out > -0.2) for (const d of last ? [0.22, 0.6, 1.0, 1.35, 1.7, 2.05] : [0.2, 0.5]) put(i, d + 0.12 * (i % 2)); else put(i, 0.16); }
-    add('er', together(list, FLESH)); }
+    add('er', ...nearby(list).map((some) => together(some, FLESH))); }
 
   // ---- the large ribosome: two parts, the copy runs between them
   { const d = V(cos(READ), sin(READ), 0), t = V(d.y, -d.x, 0), foot = N.x === 0 ? 0 : LAST + FAT, lump = (r, [a, b, c], k) => { const o = V(N.x, N.y, ZC + 0.02).addScaledVector(d, r); return sheet(26, 40, (u, v) => { const h = u * PI, w = v * TAU, e = [cos(h), sin(h) * cos(w), sin(h) * sin(w)], s = 1 + 0.07 * wave(e[0] * 2 + k, e[1] * 2.2, e[2] * 2), p = o.clone().addScaledVector(d, a * s * sign(e[0]) * abs(e[0]) ** 0.8).addScaledVector(t, b * s * e[1]); p.z += c * s * e[2]; return p.toArray(); }, { closed: true, line: HULL, mat: WET, looks: (u, v) => { const h = u * PI, w = v * TAU; return d.clone().multiplyScalar(cos(h)).addScaledVector(t, sin(h) * cos(w)).add(V(0, 0, sin(h) * sin(w))).toArray(); }, colour: (u, v, [x, y, z]) => mixed(k ? '#7fa4f2' : '#4f7fe6', k ? '#a3bffa' : '#7098ee', 0.5 + 0.5 * wave(x * 5, y * 5, z * 5)) }); };
@@ -255,7 +257,7 @@ export function make() {
   return { model, steps: 6, pose, floor: -5.5, times: [2600, 3000, 5000, 2600, 3800, 1700],
     lit: { ...Object.fromEntries(['p1', 'p2', 'p3', 'new1', 'new2', 'new3', 'chain', 'on1', 'on2', 'on3', 'on4', 'on5', 'on6', 'copy4'].map((id) => [id, 0.12])), big: 0.8, little: 0.8, cab: 0.8 },
     small: {
-      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45 }, cen1: { at: V(1.1, -1.55, 0.5), room: 0.4 },
+      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45 }, cen1: { at: V(1.62, -1.44, 0.34), room: 0.4 },
       copy4: { at: (t) => copyAt(copyS(clamp(t, 1, 3)), t < 2.1 ? 3 : 8).add(V(0, 0, 0.07)), room: 0.3, beside: [70, -150], during: [[1.1, 3.02]] },
       new1: { at: (t) => (t < 1.6 || t > 5.6 ? pAt(0, t < 1.6 ? min(t, 1) : t) : newAt(0, max(t, 2.3))).add(V(0, 0, 0.12)), room: 0.2, beside: [140, -170], during: [[0, 1.05], [2.3, 5.45], [5.75, 6]] },
       cab: { at: (t) => cabAt(clamp(t, 3.5, 4.25)).add(V(0.02, -BAG, 0.0)), room: 0.4, beside: [40, 260], during: [[3.55, 4.3]] },
@@ -265,9 +267,9 @@ export function make() {
     names: (t) => [
       { id: 'skin', at: V(...cellAt(2.35, CUT, -TH / 2)), dx: -120, dy: -50, near: 13 },
       { id: 'nucleus', at: V(...polar(158 * RAD, R - 0.13), ZC), dx: -190, dy: -40, near: 13 },
-      { id: 'er', at: V(...polar(-35 * RAD, LAST), ZC - 0.3), dx: -120, dy: 170, near: 14 },
+      { id: 'er', at: V(...polar(-24 * RAD, LAST), ZC - 0.3), dx: -120, dy: 170, near: 14 },
       { id: 'big', at: V(...polar(READ, LAST + FAT + 0.3), ZC + 0.45), dx: -60, dy: -150, near: 9 },
-      { id: 'sac2', at: V(face(SACS[1], 1.6, 0), 1.6, ZC - 0.3), dx: 150, dy: -150, near: 13 },
+      { id: 'sac2', at: V(face(SACS[1], 1.6, 0), 1.6, ZC - 0.3), dx: 260, dy: -165, near: 13 },
       { id: 'mito5', at: V(4.42, -2.78, 0.53), dx: 190, dy: 60, near: 9 },
       { id: 'vesicle', at: t < 4 ? V(...[mix(DOCK.x - 0.1, EDGE_X - TH / 2, step(0.12, 0.9, min(t, 1))), mix(-BAG, -0.5, step(0.12, 0.9, min(t, 1))), CUT]) : vesicleAt(max(t, 4.86)).add(V(0.05, -BAG, 0)), dx: 150, dy: 70, near: 9 },
     ] };
@@ -299,7 +301,7 @@ function nucleus(add) {
   { const c = new THREE.CatmullRomCurve3([[-4.55, 1.15, 0.0], [-4.1, 0.98, 0.18], [-3.55, 0.75, 0.2], [-3.3, 0.2, 0.18], [-2.95, -0.3, 0.14], [-3.15, -0.85, 0.05], [-3.75, -1.2, -0.05]].map((p) => V(...p)), false, 'centripetal'), n = 190, turns = 9, rad = 0.13, C = c.getSpacedPoints(n), strand = [[], []]; for (let i = 0; i <= n; i++) { const T = c.getTangentAt(i / n), X = V(0, 0, 1).addScaledVector(T, -T.z).normalize(), Y = T.clone().cross(X); for (const s of [0, 1]) { const a = i / n * turns * TAU + s * 2.5; strand[s].push(C[i].clone().addScaledVector(X, rad * cos(a)).addScaledVector(Y, rad * sin(a))); } }
     const steps = range(44, (i) => { const k = round((i + 0.5) / 44 * n); return { ...thread([strand[0][k], strand[1][k]], 0.022, 4), colour: i % 2 ? '#f6c6ba' : '#e59a8c' }; }); add('dna1', together([{ ...thread(strand[0], 0.045, 6), colour: '#a62f45' }, { ...thread(strand[1], 0.045, 6), colour: '#d0505a' }], FLESH, { line: NEAR }), together(steps, FLESH)); }
   // the rest lies farther back, wound up loosely
-  { const list = [], back = (a, th, r) => V(...ball(r, th, a)); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.35, th = 1.95 + 0.42 * (i % 2), P = range(30, (j) => { const s = j / 29, b = a + 1.0 * (s - 0.5) + 0.1 * sin(9 * s + i), h = th + 0.13 * sin(8 * s + 2 * i); return back(b, h, IN - 0.12 - 0.05 * sin(13 * s + i)); }); list.push({ ...thread(new THREE.CatmullRomCurve3(P).getPoints(60), (s) => 0.055 * min(1, 0.1 + 9 * min(s, 1 - s)), 6), colour: i % 2 ? '#b8414c' : '#9c3040' }); } add('dna2', together(list, FLESH, { line: NEAR })); }
+  { const list = [], back = (a, th, r) => V(...ball(r, th, a)); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.35, th = 1.95 + 0.42 * (i % 2), P = range(30, (j) => { const s = j / 29, b = a + 1.0 * (s - 0.5) + 0.1 * sin(9 * s + i), h = th + 0.13 * sin(8 * s + 2 * i); return back(b, h, IN - 0.12 - 0.05 * sin(13 * s + i)); }); list.push({ ...thread(new THREE.CatmullRomCurve3(P).getPoints(60), (s) => 0.055 * min(1, 0.1 + 9 * min(s, 1 - s)), 6), colour: i % 2 ? '#b8414c' : '#9c3040' }); } add('dna2', ...list.map((one) => together([one], FLESH, { line: NEAR }))); }
   const at = V(-4.75, -0.6, -0.55); add('core', sheet(20, 32, (u, v) => { const x = sin(u * PI) * cos(v * TAU), y = sin(u * PI) * sin(v * TAU), z = cos(u * PI), r = 0.58 * (1 + 0.05 * wave(x * 4, y * 4, z * 4)); return [at.x + r * x, at.y + r * y, at.z + r * z]; }, { closed: true, line: NEAR, looks: (u, v) => [sin(u * PI) * cos(v * TAU), sin(u * PI) * sin(v * TAU), cos(u * PI)], colour: (u, v, [x, y, z]) => mixed('#8f2539', '#c9505a', 0.5 + 0.7 * wave(x * 7, y * 7, z * 7)) }));
 }
 
