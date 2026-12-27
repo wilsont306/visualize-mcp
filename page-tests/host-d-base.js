@@ -18,7 +18,7 @@ const STYLES = ['claude', 'paper', 'bold'];
 
 // ---- What is drawn --------------------------------------------------------------------------------------------------
 // Filled from the figures' palette (palette.js), or a drawing's own ground.
-const FIGURES = '.bars .bar, .sw, .rig-stage, .clip-stage';
+const FIGURES = '.bars .bar, .sw, .rig-stage, .rig-stage > .caption, .rig-name, .clip-stage';
 // What there is to press or to fill in. Its shape shows by its edge, or by its fill where it has no edge. (A row has
 // neither.)
 const CONTROLS = '.btn, .seg, .opt, .key, .order-list li, .stage-card, .code-wrap.edit, .disc, .slot, select, textarea:not(.code-edit), input[type="text"], input[type="number"]';

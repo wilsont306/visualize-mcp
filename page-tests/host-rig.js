@@ -107,12 +107,12 @@ const part = (frame, id) => frame.evaluate((name) => {
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()));
   return { at: middle.toArray(), seen, up: up.toArray() };
 }, id);
-// The arrowheads that flow, and the dashes: where the ones that show are.
-const meshes = (frame, flows) => frame.evaluate((flow) => {
+// The arrowheads that flow: where the ones that show are.
+const heads = (frame) => frame.evaluate(() => {
   const found = [];
-  window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && Boolean(o.userData.flow) === flow && found.push(o.getWorldPosition(new THREE.Vector3()).toArray())));
+  window.scenes.forEach((scene) => scene.traverseVisible((o) => o.userData.dart && found.push(o.getWorldPosition(new THREE.Vector3()).toArray())));
   return found;
-}, flows);
+});
 const drawnIn = async (frame, ms) => {
   const before = await frame.evaluate(() => window.pictures);
   await wait(ms);
@@ -219,21 +219,21 @@ test('an arrow goes from the side of its part the way the lesson says, and shows
 test('what flows glides on by itself, three heads to a ring, 30 pictures a second at most; it stands still for less motion, out of sight, and where nothing flows nothing is drawn', { timeout: 90000 }, async () => {
   const { tab, frame, seen } = await openModel();
   assert.equal(await drawnIn(frame, 600), 0, 'nothing changes, nothing is drawn');
-  assert.equal((await meshes(frame, true)).length, 0);
+  assert.equal((await heads(frame)).length, 0);
   await next(frame);
   await steady(frame);
-  const before = await meshes(frame, true);
+  const before = await heads(frame);
   assert.equal(before.length, 3);
   assert.equal(await drawnIn(frame, 600), 0, 'for less motion it stands still');
-  assert.deepEqual(await meshes(frame, true), before);
+  assert.deepEqual(await heads(frame), before);
   // Played, it moves for less motion too: it is what was asked for.
   await tab.emulateMedia({ reducedMotion: 'no-preference' });
-  await until(async () => near((await meshes(frame, true))[0], before[0], 0.05), (same) => !same, 'the arrowheads to glide');
+  await until(async () => near((await heads(frame))[0], before[0], 0.05), (same) => !same, 'the arrowheads to glide');
   const often = await drawnIn(frame, 1000);
   assert.ok(often >= 2 && often <= 31, `${often} pictures in a second`);
   // All the way round they keep apart, and stay on the ring.
   const ring = (await part(frame, 'loop')).at;
-  for (const [x, y] of await meshes(frame, true)) assert.ok(Math.abs(Math.hypot(x - ring[0], y - ring[1]) - 1.08) < 0.35, `${x}, ${y} is on the ring round ${ring}`);
+  for (const [x, y] of await heads(frame)) assert.ok(Math.abs(Math.hypot(x - ring[0], y - ring[1]) - 1.08) < 0.35, `${x}, ${y} is on the ring round ${ring}`);
   // Another step is open: nobody sees it.
   await frame.evaluate(() => document.activeElement?.blur());
   await frame.locator('body').press('Alt+ArrowRight');
@@ -267,6 +267,107 @@ test('what flows glides on by itself, three heads to a ring, 30 pictures a secon
   });
   await wait(100);
   assert.equal(await drawnIn(frame, 600), 0, 'nor in a hidden tab');
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('rods that go on from one another are one way for what flows: few arrowheads, evenly apart, however many rods there are', { timeout: 60000 }, async () => {
+  // A chain of ten rods between small balls, and a long rod beside it.
+  const balls = Array.from({ length: 11 }, (_, k) => ({ id: `b${k}`, parent: 'board', shape: 'sphere', size: [0.3, 0.3, 0.3], at: [k - 5, 1, 0], tone: 'yellow' }));
+  const rods = Array.from({ length: 10 }, (_, k) => ({ id: `r${k}`, shape: 'cylinder', between: k % 2 ? [`b${k + 1}`, `b${k}`] : [`b${k}`, `b${k + 1}`], thick: 0.26, tone: 'yellow' }));
+  const flow = Object.fromEntries(rods.map((r, k) => [r.id, k % 2 ? -1 : 1]));
+  const { tab, frame, seen } = await openModel({ parts: [{ id: 'board', shape: 'box', size: [12, 0.3, 7], tone: 'wood' }, ...balls, ...rods], keyframes: [{ t: 0, caption: 'The chain runs.', flow }, { t: 1, caption: 'It stands.' }] });
+  const all = (await heads(frame)).map(([x]) => x).sort((a, b) => a - b);
+  assert.ok(all.length >= 2 && all.length <= 4, `${all.length} arrowheads on ten rods`);
+  const apart = all.slice(1).map((x, k) => x - all[k]);
+  assert.ok(Math.min(...apart) > 2 && Math.max(...apart) - Math.min(...apart) < 0.3, `evenly: ${all}`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('an arrowhead that flows is a dart from its side; seen from its tip it is a coin with a dot, and from its tail one with a cross', { timeout: 60000 }, async () => {
+  const wire = (way) => [{ id: 'board', shape: 'box', size: [6, 0.3, 6], tone: 'wood' }, { id: 'wire', parent: 'board', shape: 'cylinder', size: [0.3, 4, 0.3], tilt: way, at: [0, 2.4, 0], tone: 'copper' }];
+  for (const [tilt, flow, sees] of [[[0, 0, 90], 1, 'dart'], [[90, 0, 0], 1, 'tip'], [[90, 0, 0], -1, 'tail']]) {
+    const { tab, frame } = await openModel({ view: [0, 5], parts: wire(tilt), keyframes: [{ t: 0, caption: 'It runs.', flow: { wire: flow } }, { t: 1, caption: 'It stands.' }] });
+    const shows = await frame.evaluate(() => {
+      const found = [];
+      window.scenes.forEach((scene) => scene.traverseVisible((o) => o.userData.dart && found.push(['dart', 'tip', 'tail'].filter((k) => o.userData[k].visible).join())));
+      return found;
+    });
+    assert.ok(shows.length && shows.every((is) => is === sees), `${sees}: ${shows}`);
+    await tab.close();
+  }
+});
+
+test('a spring between two parts ends where it comes to them, not inside', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [6, 0.4, 4], tone: 'wood' }, { id: 'block', parent: 'board', shape: 'box', size: [2, 1.2, 2], at: [0, 3, 0], tone: 'red' }, { id: 'coil', shape: 'spring', between: ['board', 'block'], thick: 0.8, tone: 'copper' }];
+  const { tab, frame } = await openModel({ parts, keyframes: [{ t: 0, caption: 'Up.' }, { t: 1, caption: 'Down.', slide: { block: [0, -0.8, 0] } }] });
+  const ends = () => frame.evaluate(() => {
+    const box = new THREE.Box3();
+    const copper = new THREE.Color('#de8662');
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.material.color?.equals(copper)) return;
+      const line = o.children.splice(0); // its ink line is wider than it is
+      box.expandByObject(o, true);
+      o.children.push(...line);
+    }));
+    return [box.min.y, box.max.y];
+  });
+  for (const top of [2.4, 1.6]) {
+    const [from, to] = await ends();
+    assert.ok(Math.abs(from - 0.2) < 0.06 && Math.abs(to - top) < 0.06, `from ${from} to ${to}, between 0.2 and ${top}`);
+    if (top < 2) break;
+    await next(frame);
+    await steady(frame);
+  }
+  await tab.close();
+});
+
+test('the line of a wheel’s name ends on its rim, off what sits at its middle, and at the same place as it turns', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [6, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [4, 4, 0.4], at: [0, 2.4, 0], axis: 'z', tone: 'blue' }, { id: 'hub', parent: 'wheel', shape: 'cylinder', size: [1.6, 1, 1.6], at: [0, 0, 0.6], tilt: [90, 0, 0], tone: 'red' }];
+  const { tab, frame } = await openModel({ view: [10, 10], parts, keyframes: [{ t: 0, caption: 'The wheel.', names: { wheel: '' } }, { t: 1, caption: 'It turns.', joints: { wheel: 50 }, names: { wheel: '' } }] });
+  const from = () => frame.evaluate(() => {
+    const dot = [...document.querySelectorAll('.step[data-state="now"] .rig-lines g')].find((g) => g.style.display !== 'none').querySelector('circle');
+    const { clientWidth: w, clientHeight: h } = document.querySelector('.step[data-state="now"] .rig-canvas');
+    const wheel = window.scenes.find((s) => s.getObjectByName('wheel')).getObjectByName('wheel').getWorldPosition(new THREE.Vector3());
+    const [x, y] = [(Number(dot.getAttribute('cx')) / w) * 2 - 1, 1 - (Number(dot.getAttribute('cy')) / h) * 2];
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(x, y), window.cameras.at(-1));
+    return ray.ray.distanceToPoint(wheel);
+  });
+  const first = await from();
+  assert.ok(first > 1.5 && first < 2.05, `${first} from its middle`);
+  await next(frame);
+  await steady(frame);
+  assert.ok(Math.abs((await from()) - first) < 0.15);
+  await tab.close();
+});
+
+test('an arrow that shows a turn goes round its part, the way that turns next, or round the axis the lesson gives', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [3, 3, 0.4], at: [-2.4, 2, 0], axis: 'z', tone: 'blue' }, { id: 'block', parent: 'board', shape: 'box', size: [1.4, 1.4, 1.4], at: [2.4, 1.2, 0], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ view: [0, 10], parts, keyframes: [{ t: 0, caption: 'It turns.', arrows: [{ on: 'wheel', kind: 'turn', says: 'Turns' }] }, { t: 1, caption: 'And this.', joints: { wheel: -90 }, arrows: [{ on: 'block', kind: 'turn', way: [0, 1, 0], says: 'Round' }] }] });
+  // Its points: round where, how far off, how much of a turn from its tail to its tip, and which way.
+  const ring = () => frame.evaluate(() => {
+    const move = new THREE.Color('#f6c945');
+    const box = new THREE.Box3();
+    window.scenes.forEach((scene) => scene.traverseVisible((o) => o.isMesh && !o.userData.through && o.material.color?.equals(move) && box.expandByObject(o, true)));
+    return [box.min.toArray(), box.max.toArray()];
+  });
+  const wheel = await part(frame, 'wheel');
+  const [low, high] = await ring();
+  assert.ok(high[1] > wheel.at[1] + 1.5 && high[1] < wheel.at[1] + 2.2, 'over its rim');
+  assert.ok(Math.abs((low[0] + high[0]) / 2 - wheel.at[0]) < 0.3 && high[2] - low[2] < 1, 'round it, in its plane');
+  // It turns to the right next, so the sign in the tag does too.
+  const sign = () => now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').getAttribute('transform');
+  assert.match(await sign(), /^scale\(0/);
+  await next(frame);
+  await steady(frame);
+  const block = await part(frame, 'block');
+  const [low2, high2] = await ring();
+  assert.ok(high2[1] - low2[1] < 1 && Math.abs((low2[1] + high2[1]) / 2 - block.at[1]) < 0.3, 'round what stands up');
+  assert.ok(high2[0] - low2[0] > 2, 'outside the block');
+  assert.match(await sign(), /^scale\(-/);
+  assert.deepEqual((await names(frame)).map((n) => n.text).filter((text) => !['Board', 'Wheel'].includes(text)), ['Round'], 'the block has the words of its arrow, and no name beside them');
   assert.deepEqual(seen.errors, []);
   await tab.close();
 });

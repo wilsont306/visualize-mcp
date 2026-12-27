@@ -3,7 +3,7 @@
 // (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
 // and what stands in for each part when the names look for room (rignames.js).
 import { poseAt, filled, framesAt, linkEnds, isRoot } from '../../engines/rig.js';
-import { buildPart, buildLink, pathOf } from './parts.js';
+import { buildPart, buildLink, buildTurn, pathOf } from './parts.js';
 import { arcOf } from './plain.js';
 import { handSpots } from './hand.js';
 import { lathe } from './solids.js';
@@ -14,7 +14,8 @@ const glass = (p) => p.tone === 'glass' || GLASS.has(p.shape);
 const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
 const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
 
-const LEAST = 13; // how long an arrowhead that flows is at least, in pixels, seen from its side
+const END_ON = 0.9; // how nearly along its way one looks for an arrowhead that flows to show its tip or its tail
+const LEAST = 18; // how long an arrowhead that flows is at least, in pixels, seen from its side
 const DASHES = 7; // the most dashes of a part that is half there
 const PALE = 0.4; // how much one sees of a part that stands before what a pose is about
 const GLASS = new Set(['lens', 'beaker', 'bulb']); // one sees through them, so they hide nothing
@@ -167,6 +168,15 @@ export async function modelOf(b, studio) {
     p.between.map(partOf).forEach(({ p: end }, k) => {
       if (ROUND.has(end.shape)) (k ? to : from).addScaledVector(way, (k ? 1 : -1) * (end.size[0] / 2) * (loose ? -0.02 : 0.1));
     });
+    // A spring or an arrow ends where it comes to any other part, not in its middle: one would see it in there as soon as that is pale.
+    if (loose) {
+      const far = from.distanceTo(to);
+      const deep = p.between.map(partOf).map((end, k) => (ROUND.has(end.p.shape) || !end.p.size ? 0 : side(end, way.clone().multiplyScalar(k ? -1 : 1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(end.body.matrixWorld).invert()))));
+      if (deep[0] + deep[1] < 0.9 * far) {
+        from.addScaledVector(way, deep[0]);
+        to.addScaledVector(way, -deep[1]);
+      }
+    }
     link.set(from, to, true);
     way.copy(to).sub(from);
     if (part.dashes) {
@@ -194,11 +204,9 @@ export async function modelOf(b, studio) {
   function pose(t) {
     now = poseAt(b, t);
     const places = framesAt(b, now);
-    for (const part of parts) {
-      if (part.link) lay(part, places);
-      else part.hinge.matrix.fromArray(places.get(part.p.id));
-    }
+    for (const part of parts) if (!part.link) part.hinge.matrix.fromArray(places.get(part.p.id));
     spin.updateMatrixWorld(true);
+    for (const part of parts) if (part.link) lay(part, places);
     for (const { index, entry } of arrows) if (index === now.index) aim(entry);
     for (const part of parts) {
       part.there = 1 - (now.hidden[part.p.id] ?? 0);
@@ -216,7 +224,7 @@ export async function modelOf(b, studio) {
       studio.fade(part.body, dim * part.pale * (1 - part.half), dim * (1 - part.half) > 0.5);
     }
     for (const { index, link } of arrows) link.group.visible = index === now.index;
-    for (const { part, ways, cones } of flows) for (const cone of cones) cone.visible = ways.has(now.index) && part.there > 0.5;
+    for (const { of, turn, cones } of flows) for (const cone of cones) cone.visible = Boolean(turn()) && of.every((part) => part.there > 0.5);
   }
 
   // ---- How far the move reaches: for each way out, its furthest point in all of the move
@@ -331,6 +339,13 @@ export async function modelOf(b, studio) {
   const reach = Math.max(1e-6, box.getSize(vector()).length() / 2); // half of the way across all of it
   function aim(entry) {
     const { part, link, long, push, thick, sight } = entry;
+    if (entry.kind === 'turn') {
+      // It stays round the part as that is pushed along and as all of it turns.
+      link.group.updateWorldMatrix(true, false);
+      entry.ends = link.ends.map((end) => link.group.localToWorld(end.clone()));
+      entry.round = link.along.map((spot) => link.group.localToWorld(spot.clone()));
+      return;
+    }
     way.copy(push).applyQuaternion(root.hinge.getWorldQuaternion(new THREE.Quaternion()));
     const own = way.clone().applyQuaternion(part.body.getWorldQuaternion(new THREE.Quaternion()).invert());
     if (part.link) from.copy(part.from).add(part.to).multiplyScalar(0.5).applyMatrix4(part.hinge.matrixWorld);
@@ -345,7 +360,60 @@ export async function modelOf(b, studio) {
     sight.node.quaternion.setFromUnitVectors(AXIS.y, push);
     entry.thick = thick;
   }
+  // One that shows a turn: round the part's own axis, the way it turns next (or did last), or round the axis the lesson gives, by the
+  // right hand. It goes round a little outside the part, or round the near end of a long shaft.
+  function turning(a, index, number) {
+    const part = partOf(a.on);
+    const { p } = part;
+    pose(frames[index].t);
+    const own = !a.way && p.axis;
+    const root3 = root.hinge.matrixWorld.clone().invert();
+    const axis = own ? AXIS[p.axis].clone().transformDirection(part.up.hinge.matrixWorld).transformDirection(root3) : vector(a.way ?? [0, 0, 1]).normalize();
+    if (own) {
+      const angle = (k) => frames[k]?.joints[p.id] ?? 0;
+      const by = (index + 1 < frames.length && angle(index + 1) - angle(index)) || (index > 0 && angle(index) - angle(index - 1)) || 1;
+      axis.multiplyScalar(Math.sign(by));
+    }
+    // How far the part reaches from that axis, and along it.
+    const middle = (own ? vector().setFromMatrixPosition(part.hinge.matrixWorld) : part.link ? part.from.clone().add(part.to).multiplyScalar(0.5) : world(part, vector())).applyMatrix4(root3);
+    let [wide, least, most] = [0, Infinity, -Infinity];
+    const spots = part.link ? [part.from, part.to] : corners[parts.indexOf(part)];
+    for (const corner of spots) {
+      point.copy(corner);
+      if (!part.link) point.applyMatrix4(part.body.matrixWorld);
+      point.applyMatrix4(root3).sub(middle);
+      const on = point.dot(axis);
+      [least, most] = [Math.min(least, on), Math.max(most, on)];
+      wide = Math.max(wide, point.addScaledVector(axis, -on).length());
+    }
+    if (part.link) wide = Math.max(wide, p.thick / 2);
+    const shaft = most - least > 3 * wide;
+    const r = Math.max(0.13 * reach, wide + (shaft ? 0.07 : 0.06) * reach);
+    const thick = Math.min(0.045 * reach, 0.16 * r);
+    const near = vector([Math.sin(kit.eye[0]) * Math.cos(kit.eye[1]), Math.sin(kit.eye[1]), Math.cos(kit.eye[0]) * Math.cos(kit.eye[1])]).transformDirection(root3);
+    middle.addScaledVector(axis, shaft ? (axis.dot(near) > 0 ? most - 0.1 * (most - least) : least + 0.1 * (most - least)) : (least + most) / 2);
+    // Its opening is below.
+    const up = vector([0, 1, 0]).transformDirection(root3);
+    if (Math.abs(up.dot(axis)) > 0.95) up.copy(near).negate();
+    up.addScaledVector(axis, -up.dot(axis)).normalize();
+    const link = buildTurn({ r, thick }, kit);
+    link.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(axis), up, axis));
+    link.group.position.copy(middle);
+    root.hinge.add(link.group);
+    const [first, ...others] = link.along.slice(1).map((to, i) => {
+      const from = link.along[i];
+      const way = to.clone().sub(from);
+      return see(number, link.group, { shape: 'cylinder', size: [2 * thick, way.length(), 2 * thick], at: from.clone().add(to).multiplyScalar(0.5).toArray(), way: way.normalize() });
+    });
+    for (const sight of others) sight.index = index;
+    return { part, link, kind: 'turn', thick, axis, sight: first };
+  }
   arrows = frames.flatMap((f, index) => f.arrows.map((a, k) => {
+    if (a.kind === 'turn') {
+      const entry = turning(a, index, parts.length + k);
+      studio.through(entry.link.group);
+      return { index, number: parts.length + k, says: a.says ?? '', link: entry.link, entry };
+    }
     const push = vector(a.way);
     const long = push.length();
     const thick = Math.min(0.055 * reach, 0.24 * long);
@@ -362,52 +430,114 @@ export async function modelOf(b, studio) {
   // ---- What flows: small arrowheads on the path of a part, as far from one another as they are along all of it
   // They are twice as wide as the wire they run along, and never large.
   const GAP = 0.6 * reach;
+  const headOf = (thick) => {
+    const wide = Math.max(0.016 * reach, Math.min(0.03 * reach, thick));
+    return { wide, long: 4 * wide };
+  };
+  const conesFor = (cone, count, space) => {
+    const { wide, long } = cone;
+    const head = lathe([[0, -long / 2], [wide, -long / 2], [0, long / 2]], { around: 20, crease: 0.5 });
+    const foot = lathe([[0, -0.62 * long], [1.12 * wide, -0.62 * long], [1.12 * wide, -long / 2], [0, -long / 2]], { around: 20, crease: 0.5 });
+    // Seen from its tip or its tail it would be a ball: there it is a coin with a dot on it, or a cross.
+    const coin = lathe([[0, -0.2 * wide], [1.5 * wide, -0.2 * wide], [1.5 * wide, 0.2 * wide], [0, 0.2 * wide]], { around: 28, crease: 0.5 });
+    const dot = lathe([[0, 0], [0.55 * wide, 0], [0.55 * wide, 0.3 * wide], [0, 0.3 * wide]], { around: 16, crease: 0.5 });
+    const bar = new THREE.BoxGeometry(2 * wide, 0.12 * wide, 0.42 * wide);
+    const made = (geometry, tone, line) => {
+      const mesh = kit.solid(geometry, kit.paint(tone), { line });
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.userData.flow = true;
+      return mesh;
+    };
+    return Array.from({ length: count }, () => {
+      const node = new THREE.Group();
+      const dart = new THREE.Group().add(made(head, 'current', 'fine'), made(foot, 'ink', null));
+      const [tip, tail] = [made(coin, 'current', 'fine'), made(coin, 'current', 'fine')];
+      tip.add(made(dot, 'ink', null));
+      for (const turn of [1, -1]) {
+        const one = made(bar, 'ink', null);
+        one.position.y = 0.26 * wide;
+        one.rotation.y = (turn * Math.PI) / 4;
+        tail.add(one);
+      }
+      node.add(dart, tip, tail);
+      Object.assign(node.userData, { dart, tip, tail });
+      space.add(node);
+      return node;
+    });
+  };
   flows = parts.flatMap((part) => {
     const { p } = part;
     const ways = new Map(frames.flatMap((f, k) => (f.flow[p.id] ? [[k, f.flow[p.id]]] : [])));
-    if (!ways.size) return [];
     const path = p.between ? null : pathOf(p);
-    if (!path && !p.between) return []; // nothing runs in such a part
-    const long = path ? path.getLength() : 1.2 * reach;
-    const thick = path?.thick ?? p.thick;
-    const cone = { wide: Math.max(0.016 * reach, Math.min(0.03 * reach, thick)) };
-    cone.long = 2.6 * cone.wide;
-    const round = Boolean(path) && path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
-    const count = round ? 3 : Math.max(1, Math.min(12, Math.round(long / GAP)));
-    const head = lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
-    const cones = Array.from({ length: count }, () => {
-      const mesh = kit.solid(head, kit.paint('current'), { line: 'fine' });
-      mesh.castShadow = mesh.receiveShadow = false;
-      mesh.userData.flow = true;
-      part[p.between ? 'hinge' : 'body'].add(mesh);
-      return mesh;
-    });
+    if (!ways.size || !path) return []; // nothing runs in such a part
+    const long = path.getLength();
+    const cone = headOf(path.thick);
+    const round = path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
+    const cones = conesFor(cone, round ? 3 : Math.max(1, Math.min(12, Math.round(long / GAP))), part.body);
     // How far the part's own skin can be from the path: so far towards the eye the arrowhead is, whole and on the same spot of the
     // picture.
-    const off = (p.shape === 'ring' ? Math.max(thick, ((1 - (p.hole ?? 0.6)) / 2) * Math.max(p.size[0], p.size[1])) : thick) / 2;
-    return [{ part, ways, cones, path, cone, off, long, round }];
+    const off = (p.shape === 'ring' ? Math.max(path.thick, ((1 - (p.hole ?? 0.6)) / 2) * Math.max(p.size[0], p.size[1])) : path.thick) / 2;
+    return [{ of: [part], turn: () => ways.get(now.index), cones, cone, off, round, long: () => long, at: (u) => [path.getPointAt(u), path.getTangentAt(u)] }];
   });
+  // Rods and strings that go on from one another, as the links of a chain do, are one way: its arrowheads are as far apart as they
+  // are along one long wire, however short the rods.
+  for (const [index, f] of frames.entries()) {
+    const rods = parts.filter(({ p }) => p.between && f.flow[p.id]).map((part) => {
+      const [first, last] = f.flow[part.p.id] > 0 ? part.p.between : [...part.p.between].reverse();
+      return { part, back: f.flow[part.p.id] < 0, first, last };
+    });
+    pose(f.t);
+    while (rods.length) {
+      // From a rod that no other comes before. Where they go round, any.
+      const start = rods.findIndex((rod) => rods.filter(({ last }) => last === rod.first).length !== 1);
+      const chain = rods.splice(Math.max(0, start), 1);
+      for (let k; (k = rods.findIndex(({ first }) => first === chain.at(-1).last)) >= 0 && rods.filter(({ first }) => first === chain.at(-1).last).length === 1; ) chain.push(...rods.splice(k, 1));
+      const long = () => chain.reduce((sum, { part }) => sum + part.from.distanceTo(part.to), 0);
+      const thick = Math.max(...chain.map(({ part }) => part.p.thick));
+      const cone = headOf(thick);
+      const at = (u) => {
+        let rest = u * long();
+        for (const { part, back } of chain) {
+          const [one, other] = back ? [part.to, part.from] : [part.from, part.to];
+          const far = one.distanceTo(other);
+          if (rest <= far || part === chain.at(-1).part) return [one.clone().lerp(other, Math.min(1, rest / Math.max(far, 1e-9))), other.clone().sub(one).normalize()];
+          rest -= far;
+        }
+      };
+      flows.push({ of: chain.map(({ part }) => part), turn: () => Number(index === now.index), cones: conesFor(cone, Math.max(1, Math.min(12, Math.round(long() / GAP))), spin), cone, off: thick / 2, round: chain.length > 1 && chain.at(-1).last === chain[0].first, long, at });
+    }
+  }
   // Puts them where they are after so much time, for one who looks from there at a picture so many pixels tall. time: in seconds.
   const eye = vector();
   function glide(time, camera, tall) {
     const pixel = (2 * Math.tan(rad(camera.fov) / 2)) / tall; // how large a pixel is, at one from the eye
     const least = LEAST * (tall < 300 ? 0.82 : 1) * pixel;
-    for (const { part, ways, cones, path, cone, off, long, round } of flows) {
-      const turn = ways.get(now.index);
+    for (const { turn: way, cones, cone, off, long, round, at: whereAt } of flows) {
+      const turn = way();
       if (!turn) continue;
       const n = cones.length;
-      const gone = (time * 0.17 * reach * n) / long;
+      const gone = (time * 0.17 * reach * n) / long();
       const space = cones[0].parent;
-      const line = path ?? new THREE.LineCurve3(part.from, part.to);
       cones.forEach((mesh, k) => {
         const u = ((k + (((0.5 + turn * gone) % 1) + 1)) % n) / n;
-        mesh.position.copy(line.getPointAt(u));
-        mesh.quaternion.setFromUnitVectors(AXIS.y, line.getTangentAt(u).multiplyScalar(turn));
+        const [spot, along] = whereAt(u);
+        mesh.position.copy(spot);
+        mesh.quaternion.setFromUnitVectors(AXIS.y, along.multiplyScalar(turn));
         // It grows as it comes in at the one end and shrinks as it goes out at the other, where the path has ends.
         space.worldToLocal(eye.copy(camera.position)).sub(mesh.position);
         const size = Math.max(1, (least * eye.length()) / cone.long); // one that would be too small to tell its way is larger
         mesh.scale.setScalar(size * Math.max(0.01, round ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
-        mesh.position.addScaledVector(eye.normalize(), off + 1.2 * size * cone.wide);
+        // From how far off its side one looks: 1 on its tip, -1 on its tail.
+        const facing = along.dot(eye.normalize());
+        const { dart, tip, tail } = mesh.userData;
+        [dart.visible, tip.visible, tail.visible] = [Math.abs(facing) < END_ON, facing >= END_ON, facing <= -END_ON];
+        let near = off + 1.2 * size * cone.wide;
+        if (!dart.visible) {
+          // The wire comes on towards the eye there, or goes off behind the coin's edge: the coin is before all of that.
+          mesh.quaternion.setFromUnitVectors(AXIS.y, eye);
+          near = (off + 1.6 * size * cone.wide) / Math.max(0.2, Math.sqrt(1 - facing * facing));
+        }
+        mesh.position.addScaledVector(eye, near);
       });
     }
     if (flows.length) spin.updateMatrixWorld(true);
@@ -415,7 +545,7 @@ export async function modelOf(b, studio) {
 
   // Its arrows have to be in the picture too.
   await through((f) => f.arrows.length > 0, () => {
-    for (const { index, entry } of arrows) if (index === now.index) for (const end of entry.ends) for (const by of CUBE) furthest(point.copy(end).addScaledVector(by, entry.thick * 0.7));
+    for (const { index, entry } of arrows) if (index === now.index) for (const end of entry.round ?? entry.ends) for (const by of CUBE) furthest(point.copy(end).addScaledVector(by, entry.thick * 0.7));
   });
   const points = [...new Map(best.map(({ at: p }) => [p.toArray().join(' '), p])).values()];
 
@@ -429,12 +559,18 @@ export async function modelOf(b, studio) {
     body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && !o.userData.through && meshes.push(o));
     return meshes;
   };
-  // Whether a ray meets this part, or arrow, before any that hides it.
+  // How well one sees this part, or arrow, along a ray: 0 not at all, 1 through something, 2 with nothing before it.
   function meets(ray, who) {
     const arrow = who >= parts.length ? arrows.find(({ index, number }) => index === now.index && number === who) : null;
     const [found] = ray.intersectObjects(solidsIn(arrow ? arrow.link.group : parts[who].body), false);
-    if (!found || arrow) return Boolean(found);
-    return !parts.some((part, i) => i !== who && part.there > 0.5 && part.pale === 1 && !glass(part.p) && !(lit.size && !lit.has(part.p.id)) && ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach);
+    if (!found || arrow) return found ? 2 : 0;
+    let how = 2;
+    for (const [i, part] of parts.entries()) {
+      if (i === who || part.there <= 0.5 || !(ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach)) continue;
+      if (part.pale === 1 && !glass(part.p) && !(lit.size && !lit.has(part.p.id))) return 0;
+      how = 1;
+    }
+    return how;
   }
   // Which part is under a ray, or -1.
   function hit(ray) {
@@ -453,14 +589,32 @@ export async function modelOf(b, studio) {
     hit,
     meets,
     points,
-    flowing: () => flows.some(({ ways }) => ways.has(now.index)),
-    // The arrows of the pose that say something: { part: its number among the sights, on: the part it is on, says, kind, ends: where it is from and to }.
-    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says, entry }) => ({ part: number, on: at.get(entry.part.p.id), says, kind: entry.kind, ends: entry.ends })),
-    // The place that some words about a hand mean, in the world: its thumb or its fingers. Null for any other part or words.
-    spotOf(i, text) {
+    flowing: () => flows.some(({ turn }) => turn()),
+    // The arrows of the pose that say something: { part: its number among the sights, on: the part it is on, says, kind, ends: where it is from and to, axis: what a turn goes round }.
+    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says, entry }) => ({ part: number, on: at.get(entry.part.p.id), says, kind: entry.kind, ends: entry.ends, axis: entry.axis?.clone().transformDirection(root.hinge.matrixWorld) })),
+    // Where the line of a name should end, in the world, the best first: on the place that some words about a hand mean, or out on
+    // the rim of what is round and flat, as other things sit at its middle. from: where one looks from. Empty for any other part.
+    spotsOf(i, text, eyeAt) {
       const { p, body } = parts[i] ?? { p: {} };
-      const which = p.shape === 'hand' && (/\bthumb/i.test(text) ? 'thumb' : /\bfingers?\b/i.test(text) ? 'fingers' : null);
-      return which ? body.localToWorld(vector(handSpots(p.kind)[which].map((share, k) => share * p.size[k]))) : null;
+      if (p.shape === 'hand') {
+        const which = /\bthumb/i.test(text) ? 'thumb' : /\bfingers?\b/i.test(text) ? 'fingers' : /\bpalm/i.test(text) ? 'palm' : null;
+        if (!which) return [];
+        const spot = body.localToWorld(vector(handSpots(p.kind)[which].map((share, k) => share * p.size[k])));
+        // From behind one sees the back of the hand.
+        return which === 'palm' && AXIS.y.clone().transformDirection(body.matrixWorld).dot(eyeAt.clone().sub(spot)) <= 0 ? [] : [spot];
+      }
+      const share = p.arc ? 0 : { gear: 0.72, wheel: 0.93, pulley: 0.85, ring: (1 + (p.hole ?? 0.6)) / 2 }[p.shape];
+      if (!share) return [];
+      // At the same places of the picture as it turns: to the upper right, the upper left, and so on round.
+      const middle = body.getWorldPosition(vector());
+      const axis = AXIS.z.clone().transformDirection(body.matrixWorld);
+      const right = AXIS.y.clone().cross(axis);
+      if (right.length() < 0.1) right.copy(AXIS.x);
+      right.addScaledVector(axis, -right.dot(axis)).normalize();
+      const up = axis.clone().cross(right);
+      const [near, front] = [Math.sign(axis.dot(eyeAt.clone().sub(middle))) || 1, p.shape === 'ring' ? 0 : p.size[2] / 2];
+      return [45, 135, 15, 165, 75, 105, -20, 200, -45, 225, 270].map((degrees) => middle.clone()
+        .addScaledVector(right, near * Math.cos(rad(degrees)) * share * (p.size[0] / 2)).addScaledVector(up, Math.sin(rad(degrees)) * share * (p.size[1] / 2)).addScaledVector(axis, near * front));
     },
     // The numbers of all its arrows.
     pointing: () => arrows.filter(({ index }) => index === now.index).map(({ number }) => number),

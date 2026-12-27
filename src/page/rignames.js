@@ -15,7 +15,10 @@ const PAST = STEP; // and for each point where its line goes over another part
 const CROSS = 400; // and for each line it goes across
 const WHOLE = 0.85; // how much of a part shows for it to count as all of it
 const FAITH = 1; // how much another place loses for each pixel it is from the one a name had
-const HIDDEN = 0.4; // how much of a named part may be hidden before what hides it is seen through
+const HIDDEN = 0.85; // how much of a named part may be hidden before what hides it is seen through: till then its line has a free place to end at
+const ROOM = 10; // and how many points of the grid are free, at which a line can end there whatever its share
+const ENOUGH = 0.35; // and how much may stay hidden then
+const CLEAR = 2; // what touches says of a place with nothing before it
 const WAYS = 16; // the directions tried round a part
 const TOUCH = 1.5 * STEP; // two lines that end nearer than this look like one: whose name is whose can't be told
 const KEEP = 30 * STEP; // how much better another place must be for a name to go there
@@ -113,8 +116,15 @@ export function hiders(view, watch, never = new Set(), before = new Set()) {
       });
     }
     const was = [...by.keys()].some((other) => before.has(other));
-    if (hidden.size <= all * (was ? HIDDEN - 0.12 : HIDDEN)) continue;
-    for (const [other, at] of by) if (at.size > all * 0.08) found.add(other);
+    if (hidden.size <= all * (was ? HIDDEN - 0.12 : HIDDEN) || all - hidden.size >= (was ? 2.5 : 1) * ROOM) continue;
+    // The ones that hide most first, and those that were seen through; no more of them than it takes.
+    const open = new Set();
+    const covered = () => [...hidden].filter((k) => [...by].some(([other, at]) => !open.has(other) && at.has(k))).length;
+    for (const [other, at] of [...by].sort(([a, p], [b, q]) => before.has(b) - before.has(a) || q.size - p.size)) {
+      if (covered() <= all * ENOUGH) break;
+      if (at.size > all * 0.08) open.add(other);
+    }
+    for (const other of open) found.add(other);
   }
   return found;
 }
@@ -199,12 +209,12 @@ const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p
 
 // Where the names stand. names: { parts, w, h, must, aside }: the parts it names (it goes to the one that shows most), its size as a
 // tag, and whether it has to be there: such a name is given even to a part of which a sliver shows, and lies on its own part where
-// there is no other way; wish: so is this one, but it gives way where there is no room for all. at: the place on the part that it means,
-// where it means one. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
+// there is no other way; wish: so is this one, but it gives way where there is no room for all. at: the places on the part that it may mean, the best first. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
 // keeps its place by its part while it can. Gives for each name null where none of its parts shows, else { on, box, line }: the
 // part it is at, its box (null where there is no room for it), and the line from its part to it.
-// touches(part, point): whether one sees the part itself there, where that can be asked: a line never ends on nothing.
-export function place(names, seen, taken = [], was = [], touches = () => true) {
+// touches(part, point): how well one sees the part itself there, where that can be asked: 0 not at all, 1 through something, 2 with
+// nothing before it. A line never ends on nothing.
+export function place(names, seen, taken = [], was = [], touches = () => CLEAR) {
   const { cols, rows, dx, dy, w, h, front, all, middles } = seen;
   const shown = seen.shown.map((n, i) => (middles[i] ? Math.max(1, n) : n));
   const cells = (box, pad = 0) => [Math.floor((box.x - pad) / dx), Math.ceil((box.x + box.w + pad) / dx), Math.floor((box.y - pad) / dy), Math.ceil((box.y + box.h + pad) / dy)];
@@ -235,18 +245,25 @@ export function place(names, seen, taken = [], was = [], touches = () => true) {
     front.forEach((k, at) => k === on && own.push({ x: ((at % cols) + 0.5) * dx, y: (Math.floor(at / cols) + 0.5) * dy }));
     if (middles[on] && !own.length) own.push(middles[on]);
     // Where most of it shows, its own middle; else the middle of what does.
-    const middle = name.at ?? ((shown[on] >= all[on] * WHOLE && middles[on]) || { x: own.reduce((sum, p) => sum + p.x, 0) / own.length, y: own.reduce((sum, p) => sum + p.y, 0) / own.length });
+    const middle = name.at?.[0] ?? ((shown[on] >= all[on] * WHOLE && middles[on]) || { x: own.reduce((sum, p) => sum + p.x, 0) / own.length, y: own.reduce((sum, p) => sum + p.y, 0) / own.length });
     // The point of the part that is nearest its middle, which can be off it, or behind another part. In what shows of a wide part it
     // stands well on it, not on its edge.
     const within = own.filter((p) => [[dx, 0], [-dx, 0], [0, dy], [0, -dy]].every(([x, y]) => p.x + x > 0 && p.x + x < w && front[Math.floor((p.y + y) / dy) * cols + Math.floor((p.x + x) / dx)] === on));
     const off = (p) => Math.hypot(p.x - middle.x, p.y - middle.y);
     const held = (at, by, step) => Math.min(Math.max(at, by - step / 2.1), by + step / 2.1);
     const near = (middle !== middles[on] && within.length > own.length * 0.3 ? within : own).sort((p, q) => off(p) - off(q));
-    let heart = null;
-    for (let k = 0; k < near.length && !heart; k += k < 8 ? 1 : Math.ceil(near.length / 24)) {
+    // With nothing before it, if there is such a place: on one of those that it means, else as near the middle as can be.
+    let heart = (name.at ?? []).find((at) => at.x > 0 && at.x < w && at.y > 0 && at.y < h && front[Math.min(rows - 1, Math.floor(at.y / dy)) * cols + Math.min(cols - 1, Math.floor(at.x / dx))] === on && Number(touches(on, at)) >= CLEAR);
+    let tries = 0;
+    let half = null; // one sees it there, through something
+    for (let k = 0; k < near.length && !heart && (!half || tries < 16); k += k < 3 ? 1 : Math.ceil(near.length / 24)) {
       const at = { x: held(middle.x, near[k].x, dx), y: held(middle.y, near[k].y, dy) };
-      if (touches(on, at)) heart = at;
+      const how = Number(touches(on, at));
+      tries += 1;
+      if (how >= CLEAR) heart = at;
+      else if (how) half ??= at;
     }
+    heart ??= half;
     if (!heart) return null;
     return { on, own, heart, box: null, line: null };
   });

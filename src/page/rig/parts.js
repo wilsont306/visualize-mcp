@@ -64,6 +64,26 @@ export function buildLink(p, kit) {
   return { group, set };
 }
 
+// An arrow that shows a turn: most of a ring round z, from the lower right over the top to the lower left, as wide as r and with a
+// line as thick as thick. ends: the last piece of its way, up to its tip.
+export function buildTurn({ r, thick }, kit) {
+  const group = new THREE.Group();
+  const paint = kit.paint('move', { rough: 0.45, coat: 0.4 });
+  const [from, long] = [-Math.PI / 4, 1.5 * Math.PI];
+  const tip = Math.min(0.9, (4.4 * thick) / r); // how much of the way its head takes
+  const at = (a) => new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), 0);
+  const line = through(Array.from({ length: 49 }, (_, i) => at(from + ((long - 0.8 * tip) * i) / 48)));
+  const body = kit.solid(wire(line.getPoints(72).map((q) => q.toArray()), thick / 2, { sides: 12 }), paint, { crease: 1.4 });
+  // Its head lies along the straight way from where the line ends to the tip.
+  const [neck, end] = [at(from + long - tip), at(from + long)];
+  const far = neck.distanceTo(end);
+  const head = kit.solid(turned([[0, -far / 2], [1.35 * thick, -far / 2, 0.12 * thick], [0, far / 2]], { segs: 32 }), paint, { crease: 0.5 });
+  head.position.copy(neck).add(end).multiplyScalar(0.5);
+  head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(neck).normalize());
+  group.add(body, head);
+  return { group, ends: [neck, end], along: Array.from({ length: 13 }, (_, i) => at(from + (long * i) / 12)) };
+}
+
 // Each at rest, centred on 0 along y.
 const LINKS = {
   cylinder(p, thick, kit) {

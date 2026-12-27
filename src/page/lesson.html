@@ -1088,7 +1088,7 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 /* In its own card a figure: the drawing, on a sheet of squared paper, and the pose's caption. Under it, the time in the move with
  * the speed, and a pose back or on. The drawing is wider than it is tall, and leaves its caption and its buttons in view. Beside the
  * steps it is square; over them, on a phone, low and wide. */
-.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: 1px solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
+.rig-stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: var(--ds-stage); border: var(--ds-line) solid var(--ds-edge); border-radius: var(--ds-r-md); overflow: hidden; background: var(--ds-paper); }
 @media (min-width: 600px) { .steps-rig .rig-stage { aspect-ratio: 1; } }
 @media not all and (min-width: 600px) { .rig-stage { aspect-ratio: 7 / 6; } .steps-rig .rig-stage { aspect-ratio: 7 / 3; } }
 .rig-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
@@ -1101,8 +1101,8 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .rig-lines { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--ds-text); stroke-width: var(--ds-line); }
 .rig-lines path:first-child { stroke: var(--ds-paper); stroke-width: calc(3 * var(--ds-line)); stroke-linecap: round; }
 .rig-lines circle { r: calc(3 * var(--ds-line)); fill: var(--ds-text); stroke: var(--ds-paper); }
-.rig-name { position: absolute; top: 0; left: 0; padding: 1px var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
-.rig-name svg { width: 1em; height: 1em; margin-right: var(--ds-s1); vertical-align: -0.12em; overflow: visible; stroke: var(--ds-text); stroke-width: var(--ds-line); }
+.rig-name { position: absolute; top: 0; left: 0; padding: var(--ds-line) var(--ds-s2); border: var(--ds-line) solid var(--ds-text); border-radius: var(--ds-r-md); white-space: nowrap; font: var(--ds-strong) var(--ds-cap) var(--font-ui); color: var(--ds-text); background: var(--ds-paper); }
+.rig-name svg { width: calc(var(--ds-cap-row) * .7); height: calc(var(--ds-cap-row) * .7); margin-right: var(--ds-s1); vertical-align: text-top; overflow: visible; stroke: var(--ds-text); stroke-width: var(--ds-line); }
 .rig-name.first { color: var(--ds-on-marker); background: var(--ds-marker); }
 .rig-count { left: var(--ds-s2); }
 .rig-hint { right: var(--ds-s2); }
