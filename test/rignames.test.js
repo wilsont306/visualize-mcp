@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { poseAt, duration, partOrder } from '../src/engines/rig.js';
-import { look, place, kinds } from '../src/page/rignames.js';
+import { look, place, kinds, hiders } from '../src/page/rignames.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const [W, H] = [826, 360];
 const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
 // The model as the page builds it, seen from yaw and pitch with all of it in the picture.
-function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => false, size: [w, h] = [W, H], centre = [0, 0, 0], of } = {}) {
+function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => false, through = () => false, size: [w, h] = [W, H], centre = [0, 0, 0], of } = {}) {
   const at = new Map();
   const spin = new THREE.Group();
   for (const p of partOrder({ parts })) {
@@ -38,16 +38,17 @@ function sight(parts, { pose, yaw = 0.5, pitch = 0.35, dist = 9, clear = () => f
   const m = camera.matrixWorld.elements;
   const tall = Math.tan(rad(35 / 2));
   const axis = (k, by) => [m[k] * by, m[k + 1] * by, m[k + 2] * by];
-  const seen = look({
-    solids: parts.map((p, i) => ({ ...(of ? { part: of[i] } : {}), shape: p.shape, size: p.size, inverse: at.get(p.id).body.matrixWorld.clone().invert().elements, clear: clear(p.id) })),
+  const view = {
+    solids: parts.map((p, i) => ({ ...(of ? { part: of[i] } : {}), through: through(p.id), shape: p.shape, size: p.size, inverse: at.get(p.id).body.matrixWorld.clone().invert().elements, clear: clear(p.id) })),
     eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w, h,
-  });
+  };
+  const seen = look(view);
   // Where the middle of a part is in the picture.
   const middle = (id) => {
     const v = at.get(id).body.getWorldPosition(new THREE.Vector3()).project(camera);
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
   };
-  return { seen, middle };
+  return { seen, view, middle };
 }
 const words = (id) => id.replaceAll('-', ' ');
 const sized = (lines) => lines.map((l) => ({ parts: l.parts, w: l.name.length * 6.6, h: 18 }));
@@ -210,6 +211,41 @@ test('a faded part hides nothing that is not faded', () => {
   const lit = sight(PAIR, { yaw: 0, pitch: 0, clear: (id) => id !== 'bead' });
   const spots = place(sized(kinds(PAIR, (p) => words(p.id))), lit.seen);
   assert.ok(spots[3]?.box, 'the bead shows through the ball that is faded, and has its name');
+});
+
+test('what hides more than two fifths of a named part is to be seen through, and stays so a little longer; not what hides little, nor what must stay', () => {
+  const block = { id: 'block', shape: 'box', size: [2, 2, 1] };
+  // Seen straight from the front, a screen over so much of the block, and a post that only touches its edge.
+  const before = (share) => sight([block, { id: 'screen', parent: 'block', axis: 'y', at: [-1 + share, 0, 1], shape: 'box', size: [2 * share, 2, 0.1] }, { id: 'post', parent: 'block', axis: 'y', at: [1, 0, 0.9], shape: 'box', size: [0.1, 2, 0.1] }], { yaw: 0, pitch: 0, dist: 60, size: [6000, 6000] }).view;
+  assert.deepEqual([...hiders(before(0.6), [0])], [1], 'the screen, and not the post');
+  assert.deepEqual([...hiders(before(0.25), [0])], []);
+  assert.deepEqual([...hiders(before(0.35), [0])], [], 'not yet');
+  assert.deepEqual([...hiders(before(0.35), [0], new Set(), new Set([1]))], [1], 'still, once it was');
+  assert.deepEqual([...hiders(before(0.6), [0], new Set([1]))], [], 'one that must stay');
+  assert.deepEqual([...hiders(before(0.6), [0, 1])], [], 'nor one that is named too');
+});
+
+test('a part that shows through what is before it has its name where it is, and a name’s line ends where one sees the part, or there is none', () => {
+  const parts = [{ id: 'wall', shape: 'box', size: [3, 3, 0.2] }, { id: 'arrow', parent: 'wall', axis: 'y', at: [0.4, 0.2, -1], shape: 'box', size: [0.6, 0.6, 0.6] }];
+  const name = { parts: [1], w: 60, h: 18, must: true };
+  const where = { yaw: 0, pitch: 0 };
+  assert.equal(place([name], sight(parts, where).seen)[0], null, 'behind the wall');
+  const { seen, middle } = sight(parts, { ...where, through: (id) => id === 'arrow' });
+  const [spot] = place([name], seen);
+  const { x, y } = middle('arrow');
+  assert.ok(Math.hypot(spot.line[0].x - x, spot.line[0].y - y) < 8, JSON.stringify([spot.line[0], { x, y }]));
+  // The picture itself is asked whether the part is there: only its left half is.
+  const [half] = place([name], seen, [], [], (part, p) => part === 1 && p.x < x - 5);
+  assert.ok(half.line[0].x < x - 5 && half.line[0].x > x - 30, JSON.stringify(half.line[0]));
+  assert.equal(place([name], seen, [], [], () => false)[0], null);
+});
+
+test('a name that means one place on its part has its line end there', () => {
+  const { seen, middle } = sight([{ id: 'hand', shape: 'box', size: [4, 2, 1] }], { yaw: 0, pitch: 0 });
+  const { x, y } = middle('hand');
+  const thumb = { x: x + 70, y: y - 20 };
+  const [spot] = place([{ parts: [0], w: 60, h: 18, at: thumb }], seen);
+  assert.ok(Math.hypot(spot.line[0].x - thumb.x, spot.line[0].y - thumb.y) < 6, JSON.stringify([spot.line[0], thumb]));
 });
 
 test('names keep off what is taken, and there is none where there is no room', () => {
