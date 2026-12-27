@@ -1,4 +1,4 @@
-// The hosted learn MCP server on Cloudflare Workers. Same routes and tools as the Node server (src/web.js); research
+// The hosted Visualize server on Cloudflare Workers. Same routes and tools as the Node server (src/web.js); research
 // briefs live in Workers KV, and the lesson page and the pictures in 3D are taken in ahead of time (npm run build:worker),
 // since a Worker cannot read files.
 //

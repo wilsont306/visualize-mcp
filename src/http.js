@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The hosted learn MCP server on Node: the same tools over Streamable HTTP, so anyone can add it to Claude as a custom
+// The hosted Visualize server on Node: the same tools over Streamable HTTP, so anyone can add it to Claude as a custom
 // connector by its URL, with nothing to install. The routes are in web.js; this file only adapts Node's HTTP server
 // to them. (worker/index.js does the same for Cloudflare Workers.)
 //

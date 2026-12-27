@@ -76,9 +76,10 @@ export function createWebApp({ store, page, addresses, pictures, log = (msg) => 
 }
 
 const HOME = (base) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>learn MCP</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#222}code{background:#f2f2f2;padding:.1em .3em;border-radius:3px}</style></head>
-<body><h1>learn: an MCP server that teaches anything</h1>
-<p>It researches a topic first, then builds an interactive lesson in the chat: diagrams, a 3D model of a move, algorithms it really runs, quizzes, practice, and a comparison of your footage with a pro's.</p>
+<title>Visualize</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#222}code{background:#f2f2f2;padding:.1em .3em;border-radius:3px}</style></head>
+<body><h1>Visualize</h1>
+<p>Learn anything in a few minutes, in your chat.</p>
+<p>It looks a topic up on the web first. Then it builds a lesson you play with, right in the chat, with drawings, 3D models, code that runs and questions that say why.</p>
 <h2>Add it to Claude</h2>
 <ol><li>In Claude, open <a href="https://claude.ai/customize/connectors">Plugins</a>, then Add, then <b>Add custom connector</b>.</li>
 <li>Paste this URL: <code>${base.replace(/[<>"&]/g, '')}/mcp</code></li>
