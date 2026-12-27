@@ -16,7 +16,7 @@
 - **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
 - **Sources.** Every written step names what it was made from, with a link to each web page.
 
-A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, twenty-two ready-made 3D pictures, such as a heart, a battery and a volcano cut open, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip. The page tracks hands or body in both.
+A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. It can have a 3D model that plays a move, built of real parts such as hands, gears, coils and atoms. And there are twenty-two ready-made 3D pictures, such as a heart, a battery and a volcano cut open. For a skill you can also film your try and compare it with a professional's clip. The page tracks hands or body in both.
 
 The sorting, the Python and the comparison of two clips are computed. Everything else Claude writes from its research. The server refuses a written step that names no source, and a problem that copies an exercise from one. It can't tell whether a source says what the lesson says, so look at the sources for anything that matters.
 
@@ -77,7 +77,7 @@ Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Deskto
 
 ## What is kept, and where
 
-The server keeps the research behind a lesson for 30 days, so you can ask for more practice another day: the sources, the facts, the common mistakes, and how many minutes you have if you said so. Of your own notes it keeps what they teach, in short, and their questions. The file itself stays in the chat. Claude is told to leave out names and anything private; the server can't check that.
+The server keeps the research behind a lesson for 30 days, so you can ask for more practice another day. That is the sources, the facts, the common mistakes, and how many minutes you have if you said so. Of your own notes it keeps what they teach, in short, and their questions. The file itself stays in the chat. Claude is told to leave out names and anything private. The server can't check that.
 
 | Where the server runs | Where the research is |
 |---|---|
@@ -98,7 +98,7 @@ The same server runs over HTTP, so people can add it by its address.
 npm run start:http      # http://127.0.0.1:3000/mcp
 ```
 
-Or with Docker:
+With Docker it is this.
 
 ```bash
 docker build -t learn-mcp .
@@ -111,9 +111,9 @@ Put it behind HTTPS and give people `https://<your host>/mcp`. `/` says how to a
 |---|---|---|
 | `PORT` | 3000 | |
 | `HOST` | 127.0.0.1 (0.0.0.0 in the image) | |
-| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps research across restarts; mount a volume there |
+| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps research when the server starts again. Mount a volume there |
 | `LEARN_KEEP_DAYS` | 30 | how long research is kept |
-| `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory; the oldest go first |
+| `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory. The oldest go first |
 
 Anyone with the address can use it. It keeps the research and nothing about who asked, and writes no lesson files. If research is lost in a restart, `teach` says so and asks for it again.
 
@@ -123,7 +123,7 @@ Anyone with the address can use it. It keeps the research and nothing about who 
 
 1. `npm install`
 2. `npx wrangler login`
-3. `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml`, in place of the one there: that one is this project's own.
+3. `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml`, in place of the one there. That one is this project's own.
 4. `npm run deploy:worker`. It prints the address. Add `/mcp` to it and paste that into Claude.
 
 `npm run dev:worker` runs it on your computer first. A lesson can take more processor time than the 10 ms a request gets on the free plan. `npx wrangler tail --format json` shows each request's time as `cpuTime`, and `exceededCpu` where Cloudflare ended one. The paid plan allows more.
@@ -132,13 +132,13 @@ Anyone with the address can use it. It keeps the research and nothing about who 
 
 1. **`research_plan`** says what to look up for the topic, and when to stop.
 2. The model searches with its own web search. No API key is needed.
-3. **`save_research`** takes what it found: 3 or more sources from 2 or more websites, facts and common mistakes that each name their sources, and safety advice for a skill. It refuses research that doesn't hold together and lists every problem at once. The parts of your own notes are sources too: when at least half of the facts come from them, 2 web pages are enough.
+3. **`save_research`** takes what it found. That is 3 or more sources from 2 or more websites, facts and common mistakes that each name their sources, and safety advice for a skill. It refuses research that doesn't hold together and lists every problem at once. The parts of your own notes are sources too. When at least half of the facts come from them, 2 web pages are enough.
 4. **`find_photos`** shows the model photos from Wikimedia Commons, so it has seen the ones it uses.
 5. **`teach`** checks the lesson and shows it. The result also says which sentences are hard to follow and whether the lesson takes too long, so the model can write it again.
 6. **`practice`** sets more problems from the same research.
 7. **`exam`** sets a short test from the same research. The page asks one question at a time, with no help and no marks until the student hands it in. Then it shows topic by topic what they know and what to go over, and why each answer is right. A question that breaks a rule is left out, and the rest is the test.
 
-The prompt `learn` runs all of it for a topic. [`docs/lesson-format.md`](docs/lesson-format.md) describes the research and the lesson, and [`docs/examples/`](docs/examples) has four worked examples: a balisong rollover, quicksort, first steps in Python, and photosynthesis from a student's own notes, and a test on the same notes.
+The prompt `learn` runs all of it for a topic. [`docs/lesson-format.md`](docs/lesson-format.md) describes the research and the lesson, and [`docs/examples/`](docs/examples) has four worked examples and a test. The lessons are on a balisong rollover, quicksort, first steps in Python, and photosynthesis from a student's own notes. The test is on the same notes.
 
 ## Work on it
 
@@ -154,18 +154,20 @@ npm run bundle           # visualize-mcp.mcpb, for Claude Desktop
 node src/server.js       # the server over stdio
 ```
 
-The page tests need Playwright with its Chromium, in the project or installed globally: `npm install -g playwright`, then `npx playwright install chromium`.
+The page tests need Playwright with its Chromium, in the project or installed globally. For that run `npm install -g playwright`, then `npx playwright install chromium`.
 
 ```text
 src/learn.js               the six tools with their texts, and the learn prompt
 src/server.js              the server on your own computer, over stdio
-src/http.js, web.js        the hosted server; worker/index.js runs web.js on Cloudflare
+src/http.js, web.js        the hosted server, whose web.js worker/index.js runs on Cloudflare
 src/store.js, kv-store.js  where research is kept
 src/research/, lesson/     the rules for research and for a lesson, and what teach says back
 src/engines/               the sorting runs, the 3D poses, the comparison of two clips
 src/media/commons.js       photos from Wikimedia Commons
 src/page.js, src/page/     the lesson page, put into one file
+src/page/rig/              the parts, the light and the paper of a lesson's 3D model
 src/scene/, src/pictures/  a textbook page that turns into 3D, and the ready-made ones
+src/page/solid/, models/   the finer 3D models of the ready-made ones, how the page shows them and how they are made
 test/, page-tests/         npm test, and the tests of the page
 site/                      the website
 ```

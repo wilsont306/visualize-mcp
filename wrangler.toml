@@ -1,4 +1,4 @@
-# Cloudflare Workers deployment of the hosted learn MCP server. See README, "Host it on Cloudflare".
+# Cloudflare Workers deployment of the hosted Visualize MCP server. See README, "Host it on Cloudflare".
 name = "learn-mcp"
 main = "worker/index.js"
 compatibility_date = "2026-12-01"
