@@ -314,7 +314,7 @@ export function make() {
   const view = { yaw: -0.16, pitch: 0.265, dist: 34, look: V(0, 1.45, 0), reach: 7.6 };
   return { model, steps: 6, floor: LOW, view,
     lit: { cloud: 0.25, column: 0.25, gas14: 0.3, run: 0.3, coat1: 0.3, coat2: 0.3, plug: 0.35 }, small: { plug: { at: V(0.1, 1.5, 0.64), room: 0.5, beside: [-215, -120], during: [[0, 0.35], [4.75, 5.15]] } }, times: [1400, 1800, 1500, 1800, 1500, 2800],
-    simplified: 'Not to scale. A real vent is far thinner, most bubbles are tiny and sit inside the magma, the chamber lies kilometres down, slopes are gentler, and one eruption adds far less. Wind really drops more ash on one side. Magma and plug are shown whole, not cut.',
+    simplified: 'Not to scale. A real vent is far thinner, and most bubbles are tiny and sit inside the magma. The chamber lies kilometres down. Slopes are gentler, and one eruption adds far less. Wind really drops more ash on one side. Magma and plug are shown whole, not cut.',
     pose(t) { for (const act of acts) act(t); },
     names(t) {
       const r = raised(t);
