@@ -257,7 +257,8 @@ export function make() {
   return { model, steps: 6, pose, floor: -5.5, times: [2600, 3000, 5000, 2600, 3800, 1700],
     lit: { ...Object.fromEntries(['p1', 'p2', 'p3', 'new1', 'new2', 'new3', 'chain', 'on1', 'on2', 'on3', 'on4', 'on5', 'on6', 'copy4'].map((id) => [id, 0.12])), big: 0.8, little: 0.8, cab: 0.3 },
     small: {
-      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45, beside: [150, 5], wide: true, during: [[1.95, 6]] }, cen1: { at: V(1.62, -1.44, 0.34), room: 0.4, beside: [15, 170], wide: true, during: [[1.95, 3.4], [5.9, 6]] },
+      smooth: { at: V(1.02, -3.42, 0.3), room: 0.6, beside: [-50, 122], wide: true, during: [[1.95, 3.4], [4.4, 6]] },
+      core: { at: V(-4.72, -0.62, 0.0), room: 0.6 }, dna1: { at: V(-3.35, 0.15, 0.2), room: 0.4 }, lyso: { at: V(5.3, 2.1, 0.3), room: 0.45, beside: [150, 5], wide: true, during: [[1.95, 6]] }, cen1: { at: V(1.62, -1.44, 0.34), room: 0.4, beside: [48, 176], wide: true, during: [[1.95, 3.4], [5.9, 6]] },
       copy4: { at: (t) => copyAt(copyS(clamp(t, 1, 3)), 17).add(V(0, 0, 0.07)), room: 0.3, beside: (t) => (t < 2.3 ? [-90, -135] : [70, -150]), during: [[1.1, 3.02]] },
       new1: { at: (t) => (t < 1.6 || t > 5.6 ? pAt(0, t < 1.6 ? min(t, 1) : t) : newAt(0, max(t, 2.3))).add(V(0, 0, 0.12)), room: 0.2, beside: (t) => (t > 4.3 && t < 5.5 ? [25, -210] : [140, -170]), during: [[0, 1.05], [2.3, 5.45], [5.75, 6]] },
       cab: { at: (t) => cabAt(clamp(t, 3.5, 4.25)).add(V(0.02, -BAG, 0.0)), room: 0.4, beside: [40, 260], during: [[3.55, 4.3]] },

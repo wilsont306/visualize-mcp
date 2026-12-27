@@ -236,6 +236,7 @@ export function make() {
 
   // ---- step 4: the iron goes round, its arrows with it, and the lines of the magnet grow
   SWIRL.forEach((s, i) => { for (const half of [0, PI]) { const g = new THREE.Group(); ball.add(g); const mid = s.mid.clone().addScaledVector(FACE.b.n, 0.14); g.position.copy(mid); const o = arrow(`flowing${2 * i + (half ? 2 : 1)}`, Array.from({ length: 15 }, (_, j) => swirl(s, half + (0.72 * PI * j) / 14, 0.58).sub(s.mid)), MAT.arrow, [[3.02, 4.12]], { r: 0.075, head: 0.19, long: 0.34, group: g }); void o; acts.push((t) => g.quaternion.setFromAxisAngle(FACE.b.n, -s.way * 1.7 * PI * step(3.1, 3.9, t))); } });
+  const FIELD = V(0, 0, 0); // where the name of the magnet's lines points
   { const tilt = 10 * RAD, plane = (x, y, z = 0) => V(x * cos(tilt) + y * sin(tilt), y * cos(tilt) - x * sin(tilt), z);
     // a line of a bar magnet: r = L sin² of the angle from its axis. Out in the south, in again in the north, and faint through the rock to the iron.
     // On the right it lies on the cut. On the left the ball is before it: there it is dashed
@@ -243,7 +244,7 @@ export function make() {
     const spot = (side, L, w) => { const r = L * sin(w) ** 2, p = plane(side < 0 ? -soft(r * sin(w)) : r * sin(w), r * cos(w)); return side > 0 ? FACE.b.e.clone().multiplyScalar(p.x).add(V(0, p.y, 0)).addScaledVector(FACE.b.n, 0.2) : p.add(V(0, 0, -0.5)); };
     const run = (side, L, a, b, n = 28) => Array.from({ length: n + 1 }, (_, i) => spot(side, L, a + ((b - a) * i) / n)), at = (L, r) => asin(sqrt(r / L)), BOLD = { r: 0.06, head: 0.2, long: 0.45, tail: false }, THREAD = { r: 0.035, head: 0.035, long: 0.02, tail: false };
     const inside = (id, s, L, a, b, when) => { if (s > 0) return arrow(id, run(s, L, a, b), MAT.faint, [[when, 4.12]], THREAD); const n = 7; for (let i = 0; i < n; i++) { const m = arrow(id, run(s, L, a + ((b - a) * i) / n, a + ((b - a) * (i + 0.55)) / n, 4), MAT.faint, [[when, 4.12]], THREAD); m.userData.over = true; m.children.length = 0; } return null; };
-    const deep = CORE - 0.08, skin = 5.04;
+    const deep = CORE - 0.08, skin = 5.04; FIELD.copy(spot(-1, 6.5, 1.3)).add(HOME);
     for (const [id, s, L, when] of [['field1r', 1, 6.3, 3.45], ['field2r', 1, 8.8, 3.6], ['field1l', -1, 6.5, 3.45]]) { arrow(id, run(s, L, PI - at(L, skin), at(L, 5.2), 40), MAT.field, [[when, 4.12]], BOLD); inside(id, s, L, PI - at(L, deep), PI - at(L, skin), when - 0.15); inside(id, s, L, at(L, skin), at(L, deep), when - 0.15); }
     // the outermost ones come back only far away: of these one sees the two ends
     for (const [s, top, low] of [[1, 7.9, 7], [-1, 7.7, 6.9]]) { const L = 17; arrow('field2l', run(s, L, at(L, top), at(L, 5.2)), MAT.field, [[3.7, 4.12]], BOLD); arrow('field2l', run(s, L, PI - at(L, skin), PI - at(L, low)), MAT.field, [[3.7, 4.12]], BOLD); inside('field2l', s, L, PI - at(L, deep), PI - at(L, skin), 3.55); inside('field2l', s, L, at(L, skin), at(L, deep), 3.55); } }
@@ -304,6 +305,7 @@ export function make() {
       const free = step(4, 4.4, t); // clear of the way down
       return [{ id: 'crust', at: at('b', 9, (MOHO + SEABED) / 2), spots: [at('b', 14, (MOHO + SEABED) / 2)], dx: 90, dy: 0, near: 12 }, { id: 'mantle', at: at('b', 5, 3.6), spots: [at('a', 0, 3.8)], dx: 260, dy: 60, near: 18 },
         { id: 'outer', at: at('b', -23 - 27 * free, 2.3 - 0.25 * free, PROUD + 0.03), spots: [], dx: 260, dy: 90, near: 13 }, { id: 'inner', at: V(0, 0.25, 0.94).add(HOME), spots: [V(-0.4, 0.2, 0.86).add(HOME)], dx: -270, dy: 110, near: 9 },
-        { id: 'block', at: sideOf(-0.2, 0.5), dx: 140, dy: 60, near: 14 }, { id: 'floor', at: sideOf(1.3, 3.15), dx: 130, dy: -110, near: 11 }, { id: 'land', at: sideOf(-0.2, 2.2), dx: -75, dy: -160, near: 13 }];
+        { id: 'block', at: sideOf(-0.2, 0.5), dx: 140, dy: 60, near: 14 }, { id: 'floor', at: sideOf(1.3, 3.15), dx: 130, dy: -110, near: 11 }, { id: 'land', at: sideOf(-0.2, 2.2), dx: -75, dy: -160, near: 13 },
+        { id: 'field1l', at: FIELD, dx: -90, dy: -40, near: 18 }];
     } };
 }
