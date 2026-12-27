@@ -91,7 +91,7 @@ const later = () => {
 };
 const GOOGLE = 'Press Save in the new tab. On the day, press the link in the event.';
 const FAILED = 'It didn’t open. Try it again, or pick another way.';
-const back = (missed, more = {}) => ({ topic: 'Photosynthesis: the two stages', research: id, missed, ...more });
+const back = (missed, more = {}) => ({ topic: 'The two stages of photosynthesis', research: id, missed, ...more });
 // The same file but for what is new in each: its name and when it was made.
 const same = (ics) => ics.replace(/UID:.*/, 'UID').replace(/DTSTAMP:.*/, 'DTSTAMP');
 

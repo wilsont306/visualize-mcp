@@ -856,7 +856,7 @@ test('a lesson with nothing missed ends with Test me: its new cases, one of each
     await press(frame);
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
     const from4 = `step 4, “What happens at night”, question 1, on a new case, where I answered “The building of sugar”; step 4, “What happens at night”, question 2, on a new case, where I answered “`;
-    assert.ok(seen.messages[0].startsWith(`I took a short test at the end of the lesson “Photosynthesis: the two stages”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 6 of 6 right first time; practice problems: 3 of 3 right first time; in a short test on new cases: 6 of 8 correct. Ask again, on new cases, what I missed the first time: ${from4}`), seen.messages[0]);
+    assert.ok(seen.messages[0].startsWith(`I took a short test at the end of the lesson “The two stages of photosynthesis”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 6 of 6 right first time; practice problems: 3 of 3 right first time; in a short test on new cases: 6 of 8 correct. Ask again, on new cases, what I missed the first time: ${from4}`), seen.messages[0]);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -946,14 +946,14 @@ test('with something missed, also once the review has put it right, Come back to
     const box = await button(frame, 'Practise more').boundingBox();
     await tab.mouse.dblclick(box.x + 20, box.y + box.height / 2);
     await until(() => seen.messages.length, (n) => n === 1, 'the message');
-    assert.deepEqual(seen.messages, [`Please give me more practice on Photosynthesis: the two stages (use the practice tool), aimed at what I missed the first time: ${missed}. My results: ${went}.`]);
+    assert.deepEqual(seen.messages, [`Please give me more practice on The two stages of photosynthesis (use the practice tool), aimed at what I missed the first time: ${missed}. My results: ${went}.`]);
     // Ask's first line sends what Test me would.
     await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the first message to be through');
     await frame.locator('#ask-btn').click();
     assert.deepEqual(await now(frame).locator('.ask-list .btn-row').allTextContents(), ['Can you test me on this?', 'What should I learn next?', 'Where is this used in real life?']);
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === 2, 'the message');
-    assert.equal(seen.messages[1], `I’ve finished the lesson “Photosynthesis: the two stages”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: ${went}. Ask again, on new cases, what I missed the first time: ${missed}.`);
+    assert.equal(seen.messages[1], `I’ve finished the lesson “The two stages of photosynthesis”. Can you test me on this? Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: ${went}. Ask again, on new cases, what I missed the first time: ${missed}.`);
     // Once the way back is asked for, which here only Claude can see to, the short test stands beside more practice.
     await until(() => now(frame).locator('#tutor-note').textContent(), (text) => /^Check the chat/.test(text), 'the second message to be through');
     await press(frame);
@@ -988,7 +988,7 @@ test('with fewer than four new cases left, Test me asks Claude; where the chat t
     assert.equal(await label(frame), 'Practise more', 'nothing is here to be tested with at once');
     await button(frame, 'Test me').click();
     assert.equal(await at(frame), 'step-recap');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^I’ve finished the lesson “Photosynthesis: the two stages”\. Can you test me on this\? Please make it a mock exam/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^I’ve finished the lesson “The two stages of photosynthesis”\. Can you test me on this\? Please make it a mock exam/);
   } finally {
     await tab.close();
   }
@@ -1486,7 +1486,7 @@ test('a test that comes while another is on the page takes its place, and has no
     assert.equal(told(seen).answered, '0 of 10');
     await bridge.sendToolInput({ arguments: given.lesson.args });
     await bridge.sendToolResult(given.lesson.result);
-    await until(() => frame.locator('#title').textContent(), (text) => text.startsWith('Photosynthesis: '), 'the lesson');
+    await until(() => frame.locator('#title').textContent(), (text) => text.startsWith('The two stages'), 'the lesson');
     assert.ok(await frame.locator('#ask-btn').isVisible());
     assert.deepEqual(seen.errors, []);
   } finally {
