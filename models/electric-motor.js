@@ -21,7 +21,7 @@ const POLE = 4.3; // the hollow of the magnets: the coil sweeps 4.1
 const RING = { r0: 0.74, r: 1.4, back: 2.35, front: 3.55 };
 const GAP = 0.24, TIP = 0.15; // half the gap in the ring, and half of what a brush touches it with: so narrow that it never touches both halves
 const BRUSH = { z: 2.95, end: 1.82, stop: 2.1 };
-const CELL = { z: 6.75, half: 2.05, high: 1.5, deep: 1.2, pole: 1.3 };
+const CELL = { z: 6.65, half: 1.92, high: 1.5, deep: 1.2, pole: 1.3 };
 
 // ---- how it goes: everything that shows follows from the angle, the battery and the gaps
 const KEYS = [[0, 0], [1, 45], [2, 90], [2.28, 99], [3, 151], [4, 193], [4.3, 198], [4.6, 196], [5, 141.8], [5.42, 134], [5.8, 130]];
@@ -78,8 +78,8 @@ export function make() {
 
   // ---- the board, and the feet of the magnets
   const grain = (x, y, z) => mixed('#ead7b4', '#d3b684', 0.5 + 0.5 * sin(8 * z + 1.2 * sin(0.7 * x)));
-  const plank = box(12.6, 0.45, 12.9, skin(), 0.14); plank.position.set(0, BOARD - 0.225, 1.4); put('board', tinted(plank, grain));
-  put('board', lines(range(13, (i) => { const z = -4.4 + 0.98 * i; return chain(range(30, (k) => { const x = -6.15 + (12.3 * k) / 29; return V(x, BOARD + 0.004, z + 0.08 * sin(0.8 * x + 2 * i)); })); }).flat(), stroke(0.8, '#b7955f')));
+  const plank = box(12.6, 0.45, 13.7, skin(), 0.14); plank.position.set(0, BOARD - 0.225, 1.8); put('board', tinted(plank, grain));
+  put('board', lines(range(14, (i) => { const z = -4.4 + 0.97 * i; return chain(range(30, (k) => { const x = -6.15 + (12.3 * k) / 29; return V(x, BOARD + 0.004, z + 0.08 * sin(0.8 * x + 2 * i)); })); }).flat(), stroke(0.8, '#b7955f')));
   for (const s of [-1, 1]) { const foot = box(2.9, 0.95, 3.1, skin(), 0.1); foot.position.set(s * 4.45, BOARD + 0.47, -0.4); put(s < 0 ? 'foot1' : 'foot2', tinted(foot, (x, y) => mixed('#dcc291', '#c9a873', 0.5 + 0.5 * sin(11 * y + sin(1.3 * x))))); }
 
   // ---- the two magnets: blocks with a hollow pole, so that the gap to the coil is the same all along
@@ -97,7 +97,7 @@ export function make() {
   // ---- the shaft in its two bearings
   for (const [a, b] of [[-4.8, 3.6], [3.5, 5.4]]) { const shaft = rod(0.27, b - a, steel); shaft.rotation.x = PI / 2; shaft.position.z = (a + b) / 2; spin('shaft', shaft); }
   const slot = box(0.1, 0.05, 0.4, coal, 0.02, { line: null }); slot.position.set(0, 0.26, 5.2); spin('shaft', slot);
-  for (const [z, w] of [[-4.45, 1.1], [4.55, 0.3]]) {
+  for (const [z, w] of [[-4.45, 1.1], [4.4, 0.3]]) {
     const eye = new THREE.LatheGeometry([[0.28, -0.2], [0.45, -0.2], [0.49, -0.16], [0.49, 0.16], [0.45, 0.2], [0.28, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 40); eye.rotateX(PI / 2); const hub = solid(eye, brass, { crease: 0.5, line: THIN }); hub.position.z = z; put('stand', hub);
     const post = box(w, -BOARD - 0.4, 0.26, steel, 0.06); post.position.set(0, (BOARD - 0.4) / 2, z); const shoe = box(max(1.1, w + 0.5), 0.2, 0.9, steel, 0.06); shoe.position.set(0, BOARD + 0.1, z); put('stand', post, shoe);
   }
@@ -143,7 +143,7 @@ export function make() {
   }
   const core = rod(r0 - 0.005, zf - zb + 0.6, cream, {}, 0.05); core.rotation.x = PI / 2; core.position.z = (zf + zb) / 2; spin('sleeve', core);
   const rib = (s) => { const b = box(2 * GAP - 0.03, 0.34, zf - zb - 0.15, cream, 0.02, { line: HAIR }); b.position.set(0, s * (r0 + 0.13), (zf + zb) / 2 - 0.05); return b; }; spin('sleeve', rib(1), rib(-1));
-  const tin = paint('#dfe5ee', { metal: 0.35, rough: 0.3, coat: 0.2 }), plugs = [1, -1].map((s) => { const e = GAP + 0.012, P = [...range(9, (i) => { const x = e - (2 * e * i) / 8; return [x, sqrt((r + 0.02) ** 2 - x * x)]; }), ...range(5, (i) => { const x = -e + (2 * e * i) / 4; return [x, sqrt(r0 * r0 - x * x)]; })].map(([x, y]) => [s * x, s * y]); return spin(s > 0 ? 'solder1' : 'solder2', block(P, zb, zf + 0.16, tin, { bevel: 0.03, line: FINE })); });
+  const tin = paint('#c3ccda', { metal: 0.4, rough: 0.3, coat: 0.2 }), plugs = [1, -1].map((s) => { const e = GAP + 0.012, P = [...range(9, (i) => { const x = e - (2 * e * i) / 8; return [x, sqrt((r + 0.02) ** 2 - x * x)]; }), ...range(5, (i) => { const x = -e + (2 * e * i) / 4; return [x, sqrt(r0 * r0 - x * x)]; })].map(([x, y]) => [s * x, s * y]); return spin(s > 0 ? 'solder1' : 'solder2', block(P, zb, zf + 0.16, tin, { bevel: 0.03, line: FINE })); });
 
   // ---- from each half a lead to the cut turns of its side
   const leads = [0, 1].map((k) => {
@@ -196,8 +196,8 @@ export function make() {
   return {
     model, steps: 6, floor: BOARD - 0.45, view: { yaw: YAW, pitch: PITCH, dist: 31, look: V(0, -1.0, 0.6), reach: 8 },
     times: [2400, 2400, 3600, 3000, 6400, 4600],
-    lit: { half1: 0.1, half2: 0.1, side1: 0.08, side2: 0.08, push1: 0.06, push2: 0.06, solder1: 0.35, solder2: 0.35 },
-    simplified: 'The front of the coil is cut away, so you see where its many turns end. The coil has more and thinner turns in a real motor. The two gaps in the ring are too wide, and so is the space between the coil and the magnets. The green and violet paint is only there to tell the two halves apart.',
+    lit: { half1: 0.1, half2: 0.1, side1: 0.08, side2: 0.08, push1: 0.06, push2: 0.06, solder1: 0.12, solder2: 0.12 },
+    simplified: 'The front of the coil is cut away, so you see where its many turns end. A real coil has more and thinner turns. The two gaps in the ring are too wide, and so is the space between the coil and the magnets. The green and violet paint is only there to tell the two halves apart.',
     pose(t) {
       const { a, plus, cable, whole, dir1 } = state(t); turns.rotation.z = -a * TURN;
       for (const k of [0, 1]) { const p = spot(t, k), d = k ? -dir1 : dir1, { dot, cross, near, away } = ways[names12[k]]; discs[k].position.set(p.x, p.y, 0); dot.visible = near.visible = d > 0; cross.visible = away.visible = d < 0; }
@@ -210,7 +210,7 @@ export function make() {
     },
     small: {
       north: { at: V(-5.55, 2.0, 1.4), room: 0.6, beside: [-105, -25], wide: true },
-      side2: { at: (t) => spot(t, 1).add(V(0.62 * cos(angle(t) * TURN), -0.42, 0.02)), room: 0.4, beside: (t) => pair([[0, 200, -60], [1, 220, 30], [2, 100, 60], [3, -230, 60], [4, -240, -30], [6, -230, 60]], t), wide: true },
+      side2: { at: (t) => spot(t, 1).add(V(0.62 * cos(angle(t) * TURN), -0.42, 0.02)), room: 0.4, beside: (t) => pair([[0, 200, -60], [1, 220, 30], [2, 100, 60], [3, -230, 60], [4, -240, -30], [5, -230, 60], [6, -235, 8]], t), wide: true },
       push1: { at: (t) => spot(t, 0, 0, (angle(t) < 90 || t > 4.3 ? 1 : -1) * 1.35, 0.3), room: 0.4, beside: (t) => pair([[0, 90, -50], [1, 100, 40], [2, 100, 40], [2.3, 120, 60], [3, 140, 60], [4, 130, 50], [5, -110, 30]], t), wide: [[0.4, 1.6], [2.4, 3.4], [4.7, 5.3]] },
       shaft: { at: V(0, 0, 5.4), room: 0.3 },
     },
@@ -220,7 +220,7 @@ export function make() {
       return [
         { id: 'side1', at: spot(t, 0).add(V(-0.62 * c, 0.42, 0.02)), dx: a1[0], dy: a1[1], near: 12 },
         { id: 'half1', at: V(1.07 * cos(w), 1.07 * sin(w), zf + 0.13), dx: a2[0], dy: a2[1], near: 10 },
-        { id: 'battery', at: V(-1.85, cy + 0.3, CELL.z + CELL.deep / 2), dx: -170, dy: -25, near: 13 },
+        { id: 'battery', at: V(-1.75, cy + 0.3, CELL.z + CELL.deep / 2), dx: -170, dy: -25, near: 13 },
         { id: 'brush1', at: V(-1.55, 0.1, BRUSH.z + 0.41), dx: -200, dy: 60, near: 9 },
         { id: 'field', at: V(1.0, 4.5, -0.37), dx: 230, dy: -20, near: 15 },
         { id: 'flow2', at: V(0.64, -2.3, 4.85), dx: 200, dy: 40, near: 13 },
