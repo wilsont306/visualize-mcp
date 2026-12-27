@@ -75,7 +75,9 @@ test('in the Workers runtime the server offers the six tools and the lesson page
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    // What Claude sees: the page has one more, for itself.
+    assert.deepEqual(tools.filter((t) => t._meta?.ui?.visibility?.join() !== 'app').map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    assert.ok(tools.some((t) => t.name === 'picture_model'));
     // The page's address carries a hash of the page built ahead of time.
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
@@ -177,6 +179,7 @@ test('in the Workers runtime the page gets the 3D model of a picture, which is a
   try {
     const { contents: [it] } = await client.readResource({ uri: 'ui://learn/model/heart' });
     assert.equal(it.text, (await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8')).trim());
+    assert.equal((await client.callTool({ name: 'picture_model', arguments: { id: 'heart' } })).structuredContent.model, it.text);
     await assert.rejects(client.readResource({ uri: 'ui://learn/model/nothing' }));
   } finally {
     await client.close();

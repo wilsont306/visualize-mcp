@@ -790,6 +790,7 @@ test('About this view, at the foot of the settings, lists what the host told the
       Messages: 'yes: text',
       'Model context': 'yes: text',
       'Server tools': 'yes',
+      'Server resources': 'no',
       Sampling: 'no',
       'Open links': 'yes',
       Permissions: 'camera',

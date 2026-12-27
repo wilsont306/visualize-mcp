@@ -177,10 +177,21 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
   };
   // A chat that lets a page ask the server hands on what it asks for (seen.read).
   seen.read = [];
+  seen.refuse = null; // what a chat that offers it does with it all the same: 'fails', or 'hangs'
   if (capabilities.serverResources) {
     bridge.onreadresource = (p) => {
       seen.read.push(p.uri);
+      if (seen.refuse === 'fails') throw new Error('not allowed');
+      if (seen.refuse === 'hangs') return new Promise(() => {});
       return client.readResource(p);
+    };
+  }
+  // And one that lets it call tools (seen.called).
+  seen.called = [];
+  if (capabilities.serverTools) {
+    bridge.oncalltool = (p) => {
+      seen.called.push(p.name);
+      return client.callTool(p);
     };
   }
   const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));
