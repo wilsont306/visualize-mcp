@@ -33,22 +33,31 @@ export async function loadTracker(track) {
   }
 }
 
-const seek = (video, t) =>
-  new Promise((resolve) => {
+// A clip that is changed never gets to the time it was sent to: signal ends the wait.
+const seek = (video, t, signal) =>
+  new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     if (Math.abs(video.currentTime - t) < 1e-3) return resolve();
-    video.addEventListener('seeked', resolve, { once: true });
+    const done = () => {
+      video.removeEventListener('seeked', done);
+      signal?.removeEventListener('abort', done);
+      if (signal?.aborted) reject(signal.reason);
+      else resolve();
+    };
+    video.addEventListener('seeked', done);
+    signal?.addEventListener('abort', done);
     video.currentTime = t;
   });
 
 // Tracks a video from start to end (s), fps frames a second. Returns [{ t, landmarks }] (landmarks null where nothing
-// was found). progress(share) is told how far it has got.
+// was found). progress(share) is told how far it has got. It rejects once signal is aborted.
 let clock = 0; // landmarkers need timestamps that only go up
-export async function trackVideo(tracker, video, { start = 0, end = video.duration, fps = 15, progress = () => {} } = {}) {
+export async function trackVideo(tracker, video, { start = 0, end = video.duration, fps = 15, progress = () => {}, signal } = {}) {
   const frames = [];
   const n = Math.max(2, Math.floor((end - start) * fps));
   for (let k = 0; k <= n; k++) {
     const t = start + ((end - start) * k) / n;
-    await seek(video, t);
+    await seek(video, t, signal);
     clock += 1000 / fps;
     const result = tracker.detectForVideo(video, clock);
     frames.push({ t, landmarks: result.landmarks?.[0] ?? null });

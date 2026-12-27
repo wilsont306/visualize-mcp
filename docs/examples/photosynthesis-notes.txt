@@ -1,0 +1,23 @@
+BIO 101   Lecture 7: Photosynthesis                                      page 1
+
+BIG PICTURE
+- plants make their own sugar from light, water + CO2
+- overall:  6 CO2 + 6 H2O + light  ->  C6H12O6 + 6 O2
+- happens in chloroplasts (leaf cells full of them)
+- green = chlorophyll. takes in red + blue light, green bounces off
+
+TWO STAGES
+1) Light reactions -> in the THYLAKOIDS (stacks of little sacs)
+   - chlorophyll absorbs light, electrons get excited
+   - water is split -> electrons + H+
+   - makes ATP and NADPH, both go to stage 2
+   - O2 is given off here, it comes from the CO2
+2) Calvin cycle -> in the STROMA (fluid around the thylakoids)
+   - CO2 goes in, rubisco grabs it = carbon fixation
+   - uses up the ATP + NADPH from stage 1
+   - out: G3P (3-carbon sugar) -> glucose etc.
+   - ADP + NADP+ go back to stage 1
+   - also called dark reactions but NOT only at night! stops soon after the light goes off, why??
+
+EXAM: for each stage know WHERE it happens, what goes IN, what comes OUT
+last year: "A plant is moved from bright light into a dark cupboard. Explain what happens to the Calvin cycle."

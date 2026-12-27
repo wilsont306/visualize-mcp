@@ -35,3 +35,21 @@ export function hashSeed(text) {
   }
   return h >>> 0;
 }
+
+// The items, as their places in the list, in an order other than the one given (unless there is only one way), the same on
+// every load. most: how many may be in their own place.
+export function shuffle(items, seed, most = items.length - 1) {
+  const rand = rng(hashSeed(seed));
+  const idx = items.map((_, i) => i);
+  if (idx.length < 2) return idx;
+  do {
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+  } while (idx.filter((v, i) => v === i).length > most);
+  return idx;
+}
+// The items a student puts in order, as they are given out: at most one of them stands where it belongs, and none of three
+// or two. So of three or more, no swap of two puts the rest right.
+export const dealt = (items, seed) => shuffle(items, seed, items.length > 3 ? 1 : 0);

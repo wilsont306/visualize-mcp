@@ -1,13 +1,15 @@
 # Sixteen styles for the lesson page
 
-Each style is shown on the real lesson page (the Rubik's Cube white cross), at phone width, on two screens: a wrong answer, and the opening card. Four are built into the page's settings today (Bold, Soft, Playful, Clean). The other twelve are style sheets here, applied over Clean. Whichever are picked move into the page as settings, with a dark version where they need one.
+Tried on an earlier page. Today's has three styles, Claude, Paper and Bold, which [`../system.md`](../system.md) describes; its Bold is another one than the Bold here.
+
+Each style is shown on the lesson page of that time (the Rubik's Cube white cross), at phone width, on two screens: a wrong answer, and the opening card. Four were built into that page (Bold, Soft, Playful, Clean). The other twelve are style sheets here, applied over Clean.
 
 | Style | What it is like |
 |---|---|
-| **Bold** | Thick black outlines with a hard shadow, black buttons. Built in. |
-| **Soft** | No outlines: round cards on a gentle shadow, pill buttons. Built in. |
-| **Playful** | Chunky, pressable buttons, a green go button, outlined answers. Built in. |
-| **Clean** | Thin lines, blue buttons, the plainest. Built in. |
+| **Bold** | Thick black outlines with a hard shadow, black buttons. Was built in. |
+| **Soft** | No outlines: round cards on a gentle shadow, pill buttons. Was built in. |
+| **Playful** | Chunky, pressable buttons, a green go button, outlined answers. Was built in. |
+| **Clean** | Thin lines, blue buttons, the plainest. Was built in. |
 | **Pop** ([pop.css](pop.css)) | Loud and confident: a yellow page, thick black outlines, pink buttons, a cyan bar. |
 | **Glass** ([glass.css](glass.css)) | Frosted cards floating over a soft lilac-to-peach wash. |
 | **Terminal** ([terminal.css](terminal.css)) | A dark screen, green type, all monospace. Made for code lessons. |

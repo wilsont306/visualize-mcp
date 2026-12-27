@@ -7,7 +7,7 @@
 // steps end with Try it: the whole move, 10 times, against a target of 8.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client } from './harness.js';
+import { useHost, results, load, openHost, until, now, label, press, opened, shoot, at, client, checkAs } from './harness.js';
 import { trace } from '../src/engines/algorithms.js';
 
 useHost();
@@ -47,12 +47,12 @@ const note = async (frame) => (await card(frame).locator('.algo-note').textConte
 const runs = (frame) => card(frame).locator('.algo-runs');
 const shownBars = (frame) => card(frame).evaluate((c) => [...c.querySelectorAll('.bars .slot .v')].map((v) => Number(v.textContent)));
 const focusedText = (frame) => frame.evaluate(() => document.activeElement?.textContent.trim() ?? null);
-// Whether a part of the page is wholly in the frame's view, below the sticky step bar.
+// Whether a part of the page is wholly in the frame's view: below the bar, where it sticks to the top (a phone).
 const inSight = (loc) =>
   loc.evaluate((e) => {
     const r = e.getBoundingClientRect();
     const bar = document.getElementById('bar');
-    const top = bar && !bar.hidden ? bar.getBoundingClientRect().bottom : 0;
+    const top = bar && !bar.hidden && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
     return r.height > 0 && r.top >= top - 1 && r.bottom <= innerHeight + 1;
   });
 // Plays the run to its end, fast.
@@ -63,11 +63,11 @@ async function playToEnd(frame, steps) {
 // The quicksort lesson at its run, with More controls open and the speed at Fast.
 async function atRun(options) {
   const host = await show('quicksort', options);
-  await press(host.frame); // Show me step 1
+  await press(host.frame); // Start
   await press(host.frame); // past the idea, to the run
   assert.equal(await at(host.frame), 'step-run');
   await more(host.frame).locator('summary').click();
-  await more(host.frame).getByLabel('Speed').selectOption({ label: 'Fast' });
+  await more(host.frame).getByRole('radio', { name: 'Fast' }).click();
   return host;
 }
 
@@ -81,7 +81,7 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
   const { tab, frame, seen } = await atRun();
   try {
     // The two buttons sit in More controls, under a label that says they keep the numbers.
-    const group = more(frame).getByRole('group', { name: 'Same numbers:' });
+    const group = more(frame).getByRole('group', { name: 'Same numbers' });
     assert.deepEqual(await group.getByRole('button').allTextContents(), ['In order', 'Reversed']);
 
     // The first order, watched to the end: 17 comparisons. Nothing to compare it with yet, so no comparisons line.
@@ -131,39 +131,46 @@ test('In order and Reversed run the same numbers sorted and largest first, and t
   }
 });
 
-test('in a frame the chat caps, In order brings the run into view, and its end keeps the comparisons in view', { timeout: 90000 }, async () => {
+// With More controls open the run is about 710px tall, from the bars down to Next move: a frame of 760px holds all of it,
+// and one of 540px what is under the bars.
+test('in a frame the chat caps, In order brings the run into view down to Next move, and its end keeps the comparisons in view', { timeout: 90000 }, async () => {
   const given = quickInput();
   const inOrder = trace('quick', ascending(given));
-  const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: 600 } } });
-  try {
-    await until(() => frame.evaluate(() => innerHeight), (h) => h === 600, 'the frame to be capped at 600px');
-    // With the run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click does
-    // not scroll to the button first.)
-    await card(frame).locator('.bars').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 100));
-    const before = await frame.evaluate(() => scrollY);
-    await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
-    assert.ok((await inSight(card(frame).locator('.algo-controls'))) && (await inSight(runs(frame))), 'the run is in view');
-    assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
-    // More controls at the top of the frame's view: the run's buttons are out of sight above it.
-    await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
-    assert.equal(await inSight(card(frame).locator('.algo-controls')), false, 'the run is out of view from More controls');
-    await more(frame).getByRole('button', { name: 'In order' }).click();
-    for (const [sel, what] of [['.algo-note', 'the note'], ['.algo-controls', 'Back, Next move and Play'], ['.algo-runs', 'the comparisons line']]) {
-      await until(() => inSight(card(frame).locator(sel)), Boolean, `${what} in view`);
+  const under = [['.algo-note', 'the note'], ['.algo-controls', 'the count and Back'], ['.acts [data-primary]', 'Next move']];
+  for (const [cap, whole] of [[760, true], [540, false]]) {
+    const parts = whole ? [['.bars', 'the bars'], ...under] : under;
+    const { tab, frame, seen } = await atRun({ hostContext: { displayMode: 'inline', availableDisplayModes: ['inline'], containerDimensions: { maxHeight: cap } } });
+    try {
+      await until(() => frame.evaluate(() => innerHeight), (h) => h === cap, `the frame to be capped at ${cap}px`);
+      const allInView = async (when, more = []) => {
+        for (const [sel, what] of [...parts, ...more]) await until(() => inSight(card(frame).locator(sel)), Boolean, `${what} in view ${when}, at ${cap}px`);
+      };
+      const line = ['.algo-runs', 'the comparisons line'];
+      // With the whole run in view, In order leaves the view where it is. (Pressed from the page, so the test's own click
+      // does not scroll to the button first.)
+      await card(frame).locator('.acts [data-primary]').evaluate((e) => scrollBy(0, e.getBoundingClientRect().bottom - (innerHeight - 40)));
+      await allInView('at first');
+      const before = await frame.evaluate(() => scrollY);
+      await more(frame).getByRole('button', { name: 'In order' }).evaluate((b) => b.click());
+      await allInView('after In order', [line]);
+      if (whole) assert.equal(await frame.evaluate(() => scrollY), before, 'no scroll');
+      // More controls as near the top of the frame's view as the page goes: the bars are cut there, or out of sight.
+      await more(frame).evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      assert.equal(await inSight(card(frame).locator('.bars')), false, 'the run is out of view from More controls');
+      await more(frame).getByRole('button', { name: 'In order' }).click();
+      await allInView('after In order again', [line]);
+      // Step to the end with Next move from the keyboard, which keeps the focus until the run ends: the comparisons stay
+      // in view, and the keyboard goes on to them.
+      assert.equal(await focusedText(frame), 'Next move');
+      for (let k = 0; k < inOrder.steps.length; k++) await tab.keyboard.press('Enter');
+      assert.match(await count(frame), new RegExp(`^Move ${inOrder.steps.length} of ${inOrder.steps.length} `));
+      assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
+      assert.ok(await inSight(runs(frame)), 'the comparisons in view at the end');
+      assert.equal(await frame.evaluate(() => document.activeElement?.classList.contains('algo-runs')), true, 'focus on the line that says how it went');
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await tab.close();
     }
-    const bars = await card(frame).locator('.bars').evaluate((e) => e.getBoundingClientRect().toJSON());
-    assert.ok(bars.bottom > 120, `the bars in view: ${JSON.stringify(bars)}`);
-    // Step to the end with Next move from the keyboard, which keeps the focus until the run ends: the comparisons stay
-    // in view, and the keyboard goes on to them.
-    assert.equal(await focusedText(frame), 'Next move');
-    for (let k = 0; k < inOrder.steps.length; k++) await tab.keyboard.press('Enter');
-    assert.match(await count(frame), new RegExp(`^Move ${inOrder.steps.length} of ${inOrder.steps.length} `));
-    assert.equal((await runs(frame).textContent()).trim(), 'Comparisons: shuffled 17 · in order 28');
-    assert.ok(await inSight(runs(frame)), 'the comparisons in view at the end');
-    assert.equal(await frame.evaluate(() => document.activeElement?.classList.contains('algo-runs')), true, 'focus on the line that says how it went');
-    assert.deepEqual(seen.errors, []);
-  } finally {
-    await tab.close();
   }
 });
 
@@ -186,44 +193,47 @@ test('the buttons work for any sorting algorithm: insertion sort on the numbers 
 
 // ---- A reason with the answer to an order or label question ---------------------------------------------------------
 
-test('a balisong order question missed, then shown, says why; so does a label question after a second miss', { timeout: 60000 }, async () => {
+test('a balisong order question missed, then shown, says why; so does a label question once its answer is shown', { timeout: 60000 }, async () => {
   const { tab, frame, seen } = await show('balisong-y2k');
   try {
     const quiz = lessonOf('balisong-y2k').blocks.find((b) => b.type === 'quiz');
     const [choice, order, labels] = ['choice', 'order', 'label'].map((kind) => quiz.questions.find((q) => q.kind === kind));
     assert.ok(order.because && labels.because, 'the example gives both a reason');
     const band = () => now(frame).locator('.band');
-    await now(frame).getByRole('button', { name: 'I can already: test me' }).click();
+    await now(frame).getByRole('button', { name: 'Test me first' }).click();
     assert.equal(await at(frame), `step-${quiz.id}`);
     await now(frame).locator('.opt').nth(choice.answer).click();
-    await now(frame).getByRole('button', { name: 'Sure', exact: true }).click();
+    await checkAs(frame, 'Sure');
     await press(frame); // Next question
 
-    // The order as shuffled is never the right one: a miss, with no give-away yet.
+    // One item moved from where it was dealt is not the right order yet: a miss, with no give-away.
     assert.ok(await now(frame).locator('.order-list').isVisible());
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await now(frame).locator('.order-list .moves > :enabled').first().click();
+    await checkAs(frame, 'Think so');
     assert.match(await band().textContent(), /^Not quite/);
     assert.ok(!(await band().textContent()).includes(order.because), 'no reason before the answer');
     // Show answer: the order, then why.
     await now(frame).getByRole('button', { name: 'Show answer' }).click();
-    assert.deepEqual(await band().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why: ${order.because}`]);
+    assert.deepEqual(await band().locator('.comment').last().locator(':scope > p').allTextContents(), ['The answer', order.items.join(' → '), `Why: ${order.because}`]);
     await shoot(tab, frame, 'walk-content-why');
     await press(frame); // Next question
 
-    // The label question, missed twice: the names, then why.
+    // The label question, missed twice, which is not the end of it; then the names, and why.
     const pickFirst = async () => {
-      for (const select of await now(frame).locator('.label-picks select').all()) await select.selectOption({ index: 1 });
+      for (const select of await now(frame).locator('.label-picks select:enabled').all()) await select.selectOption({ index: 1 });
     };
     await pickFirst();
-    await now(frame).getByRole('button', { name: 'Think so', exact: true }).click();
+    await checkAs(frame, 'Think so');
     assert.match(await band().textContent(), /^Not quite/);
     assert.ok(!(await band().textContent()).includes(labels.because), 'no reason before the answer');
     await press(frame); // Try again
     await pickFirst();
     await press(frame);
-    const text = await band().textContent();
-    assert.match(text, /^Not quite/);
-    assert.ok(text.includes(`Why: ${labels.because}`), text);
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite']);
+    assert.ok(!(await band().textContent()).includes(labels.because), 'nor after a second miss');
+    for (const more of ['Need a hint?', 'Show answer']) await now(frame).getByRole('button', { name: more }).click();
+    assert.deepEqual(await band().locator('.band-h').allTextContents(), ['Not quite', 'The answer']);
+    assert.equal(await band().locator('.comment').last().locator(':scope > p').last().textContent(), `Why: ${labels.because}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -238,7 +248,7 @@ test('a Python diagram step says what to notice, under the drawing, in body text
     const blocks = lessonOf('python').blocks;
     const drawings = blocks.filter((b) => b.type === 'diagram');
     assert.equal(drawings.length, 2);
-    await press(frame); // Show me step 1: the step bar appears
+    await press(frame); // Start: the step bar appears
     for (const b of drawings) {
       await frame.locator('.chip').nth(blocks.indexOf(b) + 1).click();
       assert.equal(await at(frame), `step-${b.id}`);
@@ -250,7 +260,7 @@ test('a Python diagram step says what to notice, under the drawing, in body text
       const sizes = await caption.evaluate((e) => [parseFloat(getComputedStyle(e).fontSize), parseFloat(getComputedStyle(e.closest('.cell')).fontSize)]);
       assert.equal(sizes[0], sizes[1], `${b.id}: at the size of the lesson's text`);
       // It cites the research it comes from.
-      assert.match(await now(frame).locator('.cites').textContent(), /^Sources? \[/);
+      assert.match(await now(frame).locator('.cites').textContent(), /^Sources? \d+(, \d+)*$/);
       if (b === drawings[0]) await shoot(tab, frame, 'walk-content-diagram');
     }
     assert.deepEqual(seen.errors.filter((e) => !/jsdelivr|pyodide|Failed to load resource/i.test(e)), []);

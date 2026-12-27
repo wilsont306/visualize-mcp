@@ -1,0 +1,97 @@
+{
+  "title": "Photosynthesis",
+  "level": "first year of biology at school",
+  "topics": [
+    { "name": "What goes into each stage, and what comes out", "sources": [2, 3, 5] },
+    { "name": "Where the oxygen comes from", "sources": [2, 7] },
+    { "name": "How the two stages need each other", "sources": [3, 6] },
+    { "name": "Counting with the equation", "sources": [1, 5] }
+  ],
+  "questions": [
+    {
+      "kind": "choice",
+      "topic": "What goes into each stage, and what comes out",
+      "q": "Which of these comes out of the light reactions and is used up in the Calvin cycle?",
+      "because": "ATP is like a charged battery. The light reactions charge it, and the Calvin cycle uses it up to build sugar.",
+      "options": ["Water", "ATP", "Glucose", "Carbon dioxide"],
+      "answer": 1,
+      "why": ["Water goes into the light reactions. It is split there.", null, "Glucose is what the plant builds in the end. The Calvin cycle does not use it up.", "Carbon dioxide does go into the Calvin cycle, but it comes from the air."]
+    },
+    {
+      "kind": "number",
+      "topic": "Counting with the equation",
+      "q": "A leaf builds 3 molecules of glucose, C₆H₁₂O₆. How many molecules of CO₂ does it take in for them?",
+      "solution": ["One glucose has 6 carbon atoms.", "Each CO₂ brings 1 of them, so one glucose takes 6 CO₂.", "3 × 6 = 18"],
+      "answer": 18,
+      "wrong": [{ "answer": 6, "why": "That is enough for one glucose. The leaf builds three." }]
+    },
+    {
+      "kind": "choice",
+      "topic": "Where the oxygen comes from",
+      "q": "A pond plant grows in water whose oxygen is a heavier kind. Its CO₂ has the usual kind. Where does the heavy oxygen turn up first?",
+      "because": "Light splits the water, and the oxygen in it goes free as a gas. So the mark leaves the plant in the bubbles.",
+      "options": ["In the bubbles it gives off", "In the sugar it builds", "In its ATP and its NADPH"],
+      "answer": 0,
+      "why": [null, "The oxygen in the sugar comes with the CO₂, and that has the usual kind here.", "These two carry the push of the light. The oxygen of the water does not go into them."]
+    },
+    {
+      "kind": "text",
+      "topic": "What goes into each stage, and what comes out",
+      "q": "What is the liquid called in which the Calvin cycle runs?",
+      "solution": ["A chloroplast has little sacs, with a liquid round them.", "The light reactions happen in the sacs. The Calvin cycle happens in the liquid, the stroma."],
+      "accept": ["stroma"]
+    },
+    {
+      "kind": "order",
+      "topic": "What goes into each stage, and what comes out",
+      "q": "Put these in order, from the light to the sugar.",
+      "because": "Light has to come first, as it charges ATP and NADPH. Only with those two charged can the plant build sugar from CO₂.",
+      "items": ["Light hits the green in the leaf", "Water is split", "ATP and NADPH are charged", "CO₂ is built into a small sugar"]
+    },
+    {
+      "kind": "choice",
+      "topic": "How the two stages need each other",
+      "q": "The lamp over a plant fails, and there is still plenty of CO₂ in the air. What does the Calvin cycle run out of first?",
+      "because": "Only light charges ATP and NADPH, and they don’t keep. A moment after the lamp fails they are used up.",
+      "options": ["Carbon dioxide", "Rubisco", "Water", "ATP and NADPH"],
+      "answer": 3,
+      "why": ["The question says that there is plenty of it.", "Rubisco is a helper. It is not used up, so there is as much of it as before.", "The Calvin cycle takes in no water. The light reactions do.", null]
+    },
+    {
+      "kind": "number",
+      "topic": "Counting with the equation",
+      "q": "With every 44 g of CO₂ that a plant takes in, it gives off 32 g of oxygen. How much oxygen goes with 10 g of CO₂? Give it to one decimal place or more.",
+      "solution": ["With 1 g of CO₂ goes 32 ÷ 44 = 0.727 g of oxygen.", "With 10 g goes ten times as much: 7.27 g."],
+      "answer": 7.27,
+      "tolerance": 0.05,
+      "unit": "g",
+      "wrong": [{ "answer": 13.75, "why": "That is 10 × 44 ÷ 32. It says how much CO₂ goes with 10 g of oxygen, the other way round." }]
+    },
+    {
+      "kind": "choice",
+      "topic": "Where the oxygen comes from",
+      "q": "Which finding shows that the gas a plant gives off does not come from CO₂?",
+      "because": "If the gas came from CO₂, a mark in the CO₂ would come out in the gas. It did not.",
+      "options": ["A plant gives off more gas when the light is strong", "Each molecule of CO₂ has two atoms of oxygen in it", "A mark put in the CO₂ did not turn up in the gas", "A plant that gets no CO₂ stops growing after a time"],
+      "answer": 2,
+      "why": ["It would do so with either source, so this does not tell them apart.", "This is true, but it says only that the gas could come from there.", null, "It needs CO₂ to build sugar. That says nothing about the gas."]
+    },
+    {
+      "kind": "choice",
+      "topic": "How the two stages need each other",
+      "q": "The Calvin cycle is sometimes called “the dark reactions”. Why is that a poor name?",
+      "because": "It takes in no light itself. But it runs on ATP and NADPH, and only light charges those. So in the dark it soon stops.",
+      "options": ["It takes in light too, though less of it", "It needs what only the light can make", "It takes place only at night"],
+      "answer": 1,
+      "why": ["It takes in none. The light reactions do that.", null, "At night it soon stops. That is what the name gets wrong."]
+    },
+    {
+      "kind": "text",
+      "topic": "How the two stages need each other",
+      "q": "The Calvin cycle uses up ATP. What is it called when it goes back to be charged again?",
+      "solution": ["ATP has three phosphate groups, and gives one away with its push.", "Two are left, so it is now called ADP. The D stands for two."],
+      "accept": ["ADP", "adenosine diphosphate"],
+      "wrong": [{ "answer": "NADP⁺", "why": "NADP⁺ goes back to be charged too, but it is what is left of NADPH." }]
+    }
+  ]
+}

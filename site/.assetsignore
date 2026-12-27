@@ -1,6 +1,0 @@
-# Files in site/ that are not part of the published website.
-tools/
-wrangler.jsonc
-.assetsignore
-.gitignore
-preview-*.png

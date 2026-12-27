@@ -1,8 +1,8 @@
 # Lesson page design options
 
-> **Update:** the living notebook was chosen and built, then replaced after a first real test in claude.ai with a **clean and plain** page: no handwriting or squared margin, the goal and its photo first, photos from Wikimedia Commons, and shorter wording. See "Lesson page design" in `docs/HANDOFF.md`. The options below are kept for reference.
+> **Since then:** none of these is today's page. The living notebook was built first, and gave way to a plainer page after a first try in claude.ai. Today's page is built to [`system.md`](system.md): Claude's look, with Paper and Bold as two more styles. What follows is kept for reference.
 
-> **Light looks:** six light, easy-to-read looks for the clean page, side by side on a real lesson, are in [`light/`](light/README.md), with [research on what people like to study with](light/research.md).
+> **Also for reference:** six light looks for the plainer page are in [`light/`](light/README.md), with [research on what people like to study with](light/research.md), and the sixteen styles that three have replaced are in [`styles/`](styles/README.md).
 
 There are five options for the lesson page's redesign. Each mockup shows the same lesson ("Python first steps") in the same eight frames, so they can be compared frame by frame:
 
@@ -101,4 +101,4 @@ Run these from the repo root. They need Playwright with Chromium, and ImageMagic
 - `node docs/design/variants/compare.mjs` makes the three comparison images on this page.
 - `node docs/design/variants/font-face.mjs <fontsource-name> <weight> [style] "Family"` prints an `@font-face` rule with the font inlined, so a mockup works offline.
 
-Every option uses the same colour token names (`--bg`, `--surface`, `--ink`, `--accent`, `--notyet` and so on). Moving the chosen option into `src/page/` therefore starts with swapping the token block.
+Every option uses the same colour token names (`--bg`, `--surface`, `--ink`, `--accent`, `--notyet` and so on). Today's page has its own (`--ds-*`).
