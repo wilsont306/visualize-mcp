@@ -243,7 +243,7 @@ export function make() {
   const state = (t) => ({ a: step(0.05, 0.6, t) - 1.4 * step(4.05, 4.6, t) + 0.4 * step(5.02, 5.4, t), b: step(4.2, 4.85, t) - step(5.02, 5.4, t) });
   const here = (x, y, z, t) => { const { a, b } = state(t); return goes(V(x, y, z), a, b).add(V(0, LOW, 0)); };
   return {
-    model, steps: 6, squeeze, also, floor: LOW - 0.02, times: [3000, 2600, 2800, 2600, 2800, 3600], lit: { sweat: 0.1, sweat0: 0.1, drop1: 0.1, drop2: 0.1, drop3: 0.1, drop4: 0.1, ...Object.fromEntries(mist.map(({ i, k }) => [`mist${i + 1}${k % 2 ? 'b' : 'a'}`, 0.1])), ...Object.fromEntries([1, 2].flatMap((n) => ['new', 'mid', 'high', 'flake'].map((k) => [k + n, 0.9]))), heat1: 0.15, heat2: 0.15, heat3: 0.15, cells: 0.05, more: 0.05, low: 0.05, few: 0.05 },
+    model, steps: 6, squeeze, also, floor: LOW - 0.02, times: [3000, 2600, 2800, 2600, 2800, 3600], lit: { artery: 0.12, vein: 0.12, lumA: 0.12, lumV: 0.12, muscle: 0.12, hair: 0.5, hair2: 0.5, hair3: 0.5, hair4: 0.5, hair5: 0.5, sweat: 0.1, sweat0: 0.1, drop1: 0.1, drop2: 0.1, drop3: 0.1, drop4: 0.1, ...Object.fromEntries(mist.map(({ i, k }) => [`mist${i + 1}${k % 2 ? 'b' : 'a'}`, 0.1])), ...Object.fromEntries([1, 2].flatMap((n) => ['new', 'mid', 'high', 'flake'].map((k) => [k + n, 0.9]))), heat1: 0.15, heat2: 0.15, heat3: 0.15, cells: 0.05, more: 0.05, low: 0.05, few: 0.05 },
     view: { yaw: -0.42, pitch: 0.32, dist: 31, look: V(0, 0.85, -1.2), reach: 8.6 },
     simplified: 'Not to scale. The outer layer, tubes, blood cells and sweat are far too big. The dermis is hollowed out in front so that you can look at what lies in it. The three loops stand for a fine net. Most nerves, vessels and cells are left out. Blood is never really blue. Real vapour can’t be seen.',
     pose(t) {
@@ -258,8 +258,8 @@ export function make() {
       const s = step(5.4, 5.98, t); rising.forEach((f) => f(s));
     },
     small: {
-      drop1: { at: at(PORE[0], TOP + 0.25, 0.4), room: 0.4, during: [[2.7, 4.1]], beside: [110, -90], wide: true },
-      shunt: { at: at(1.9, 3.66, 0.05), room: 0.25, beside: [75, 205], wide: true }, caps: { at: (t) => here(LOOPS[1], 5.86, -0.02, t), room: 0.25 }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: true },
+      drop1: { at: at(PORE[0], TOP + 0.25, 0.4), room: 0.4, during: [[2.7, 4.1]], beside: [110, -90], wide: [[2.9, 4.1]] },
+      shunt: { at: at(1.9, 3.66, 0.05), room: 0.25, beside: [75, 205], wide: [[4.95, 5.05]] }, caps: { at: (t) => here(LOOPS[1], 5.86, -0.02, t), room: 0.25 }, touch: { at: at(TOUCH.x + 0.45, TOUCH.y - 0.12, 0.08), room: 0.3, beside: [-60, 190], wide: true },
       oil: { at: (t) => here(OIL.x + 0.12, OIL.y + 0.05, 0.36, t), room: 0.3 }, dead: { at: at(-1.0, TOP, -0.7), room: 0.6 }, basal2: { at: at(-1.27, under(-1.27) + 0.17, 0.05), room: 0.2 },
       cells: { at: (t) => { const s = (6.5 / N1 + flown(t)) % 1; return lane(way[0], clamp(s), 0, 0).add(V(0, LOW, 0.05)); }, room: 0.2 },
     },
