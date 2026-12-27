@@ -110,7 +110,7 @@ There is nobody to ask on the website, so its lessons are "on show": `lessons.mj
 
 On the home page a lesson runs in a frame that is always as tall as the lesson, so there is one scroll bar. `around.js` tells the page so (`data-frame="tall"`), and it is laid out as inline in a chat: nothing sticks, nothing goes by the frame's height. `show.js` gives the frame its height and brings what comes up clear of the site's bar: a step down to its button, a question, what is said to an answer, "How sure?", the next part of a picture. On a phone, and on a page of its own, the lesson has the whole window and its foot sticks; `around.css` puts the site's bar over it, dark over a dark lesson. The lessons start light, in Claude's look: it is a plain white sheet, where Paper would lay a second squared ground of another width and colour on the squares of the home page. Settings has the others.
 
-The five on the website are those of 0.5.0, put into this page. Each says about 20 minutes, because the page counts more than the older one did; the headline says "in a few minutes".
+The five on the website were written anew for 0.6.0: four or five steps and about 10 minutes each, by the page's own count. The motor and the sorting lesson are a few seconds short of the point where the page would say 12, so a word added there has to be paid for with one taken out.
 
 `check.mjs` holds no words of a certain lesson: it reads from the lesson which step asks, runs a program or tells a picture part by part. What the home page itself says of the wire stands in the check (`WIRE`). It was taken from the motor lesson of 0.5.0; a new motor lesson need not ask it, but if it does, the answer has to be the same.
 
