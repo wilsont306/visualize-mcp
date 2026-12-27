@@ -37,6 +37,13 @@ export function make() {
   const dome = Array.from({ length: 15 }, (_, i) => { const a = i / 14 * 1.12, R = 3.05; return [off[5][0] + R * (cos(a) - cos(1.12)), max(0.001, R * sin(a))]; }), under = dome.map(([x, r]) => [x - 0.1, max(0.001, r - 0.02)]).reverse();
   goes.add(...as('cone', lathe([...dome, ...under], 0, 2 * PI, cap)));
 
+  // ---- the two ends of the wire: soft, from the tube out through the cut and back to where the frame would hold them; one end goes with the coil
+  const ends = [-31, -21].map((a, k) => {
+    const p = [[-1.0, TUBE[1] + 0.02], [-0.98, 2.7], [-1.15, 3.7 + 0.1 * k], [-1.9, 4.75 + 0.15 * k], [-3.3, 5.15 + 0.2 * k], [-5.2, 4.95 + 0.25 * k], [-7.6, 4.85 + 0.3 * k]].map(([x, r]) => on(x, r, (a + 3 * k) * TURN));
+    const m = solid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'centripetal'), 60, 0.085, 10, false), copper, { crease: 3, line: FINE }), q = m.geometry.attributes.position, base = Float32Array.from(q.array), row = 11, share = (i) => { const s = Math.floor(i / row) / 60, w = max(0, 1 - s / 0.55); return w * w * (3 - 2 * w); };
+    model.add(...as('ends', m)); return (d) => { for (let i = 0; i < q.count; i++) q.array[3 * i] = base[3 * i] + d * share(i); q.needsUpdate = true; };
+  });
+
   // ---- arrows: the current round the coil, the push on it, and the sound
   const wire = paint('#2f58c4', { rough: 0.45, coat: 0.3 }), push = paint('#2f9670', { rough: 0.45, coat: 0.3 }), air = paint('#8e98a8', { rough: 0.6, coat: 0 }), x = (FROM + end) / 2;
   const circle = (a, b) => { const it = around(x, 2.78, a, b, wire, { thick: 0.15, head: 0.44, long: 0.85 }); const m = solid(it.geometry, it.mat, { crease: 0.7, line: it.line, cast: false }); goes.add(...as('flow', m)); return m; };
@@ -51,16 +58,16 @@ export function make() {
   return { model, steps: 2, floor: -7.1, view: { yaw: 0.42, pitch: 0.26, dist: 36, look: V(0.75, -0.1, 0), reach: 8.8 },
     lit: { coil: 0.4 },
     small: { slot: { at: V((X[2] + X[3]) / 2, (BORE + TUBE[1] + 4 * WIRE) / 2, 0.02), room: 0.4 } }, // between the iron and the wire, on the cut
-    simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The dark blue arrow is the current, and the green one is the push. The curved lines in front stand for the sound.',
+    simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame and the soft rings that hold the paper cone are left out. The two loose wires bring the current to the coil. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The dark blue arrow is the current, and the green one is the push. The curved lines in front stand for the sound.',
     pose(t) {
-      goes.position.x = shift(t); one.visible = outward.visible = t > 0.08 && t < 1.15; other.visible = inward.visible = t > 1.2;
+      goes.position.x = shift(t); for (const go of ends) go(shift(t)); one.visible = outward.visible = t > 0.08 && t < 1.15; other.visible = inward.visible = t > 1.2;
       for (const { m, k } of waves) { const R = far(t, k); m.visible = R > 7.95 && t > 0.6; m.scale.setScalar(max(5, R)); }
     },
     names(t) {
       const d = shift(t), move = (p) => p.add(V(d, 0, 0));
       return [{ id: 'magnet', at: on(-4.15, 3.95, TOP), spots: [on(-4.15, 3.95, LOW), on(-4.15, 4.75, 300 * TURN)], dx: -150, dy: -60, near: 15 },
         { id: 'post', at: on(-2.45, POST, 60 * TURN), spots: [on(-4.9, POST, 20 * TURN), on(-2.0, 1, 40 * TURN)], dx: -190, dy: 60, near: 12 },
-        { id: 'coil', at: move(on(-1.95, 2.42, -20 * TURN)), spots: [move(on(-1.8, 2.5, 25 * TURN)), move(on(-1.8, 2.5, 90 * TURN))], dx: -170, dy: 150, near: 11 },
+        { id: 'coil', at: move(on(-2.0, 2.36, -8 * TURN)), spots: [move(on(-1.8, 2.5, 25 * TURN)), move(on(-1.8, 2.5, 90 * TURN))], dx: -170, dy: 150, near: 11 },
         { id: 'cone', at: move(V(2.0, 4.55, -0.25)), spots: [move(on(1.6, 4.6, 200 * TURN)), move(on(1.6, 4.6, 300 * TURN))], dx: 170, dy: -40, near: 17 }];
     } };
 }
