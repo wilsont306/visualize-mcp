@@ -7,7 +7,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const lerp3 = (a = [0, 0, 0], b = [0, 0, 0], k) => [0, 1, 2].map((i) => lerp(a[i], b[i], k));
 
 // The rig's joints (every part with a parent) and their angles at time t, in degrees, with how far each part has slid, the root's
-// turn and move, and what the pose says: its caption, its names, its arrows and what flows, those of the keyframe last passed (at a
+// turn and move, and what the pose says: its caption, its names, its arrows, what flows and what is half there, those of the keyframe last passed (at a
 // keyframe's time, that keyframe). A joint or a slide a keyframe leaves out stays as it was in the keyframe before (or 0 at the
 // start). hidden: how far each part that a pose leaves out is gone, from 0 to 1, as it goes and comes back.
 export function poseAt(rig, t) {
@@ -25,12 +25,12 @@ export function poseAt(rig, t) {
   for (const id of Object.keys(b.slide)) slide[id] = lerp3(a.slide[id], b.slide[id], f);
   const hidden = {};
   for (const id of new Set([...Object.keys(a.hidden), ...Object.keys(b.hidden)])) hidden[id] = lerp(a.hidden[id] ?? 0, b.hidden[id] ?? 0, f);
-  const { caption, names, arrows, flow } = a;
-  return { t, joints, slide, turn: lerp3(a.turn, b.turn, f), move: lerp3(a.move, b.move, f), hidden, caption, names, arrows, flow, index: k };
+  const { caption, names, arrows, flow, half } = a;
+  return { t, joints, slide, turn: lerp3(a.turn, b.turn, f), move: lerp3(a.move, b.move, f), hidden, caption, names, arrows, flow, half, index: k };
 }
 
-// Keyframes with every joint, slide, turn and move written out, carried forward from the frame before. Names, arrows, what flows and
-// what is hidden are a keyframe's own.
+// Keyframes with every joint, slide, turn and move written out, carried forward from the frame before. Names, arrows, what flows,
+// what is half there and what is hidden are a keyframe's own.
 const cache = new WeakMap();
 export function filled(rig) {
   if (cache.has(rig)) return cache.get(rig);
@@ -48,6 +48,7 @@ export function filled(rig) {
       names: k.names ?? {},
       arrows: k.arrows ?? [],
       flow: k.flow ?? {},
+      half: k.half ?? [],
     };
     prev = f;
     return f;

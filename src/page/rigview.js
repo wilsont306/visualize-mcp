@@ -8,6 +8,7 @@ import { look, place, kinds, hiders } from './rignames.js';
 import { studio } from './rig/studio.js';
 import { modelOf } from './rig/model.js';
 import { handsReady } from './rig/hand.js';
+import { ROLES } from './palette.js';
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -20,6 +21,7 @@ const START = [29, 23]; // the side it is seen from as it opens, where the lesso
 const OPEN = 26; // how wide the camera sees, in degrees: from afar, so that what is near does not look too large
 const FILL = 0.92; // how much of the picture the move may take, across and up
 const SLOW = 55; // a picture that takes longer than this to draw, in milliseconds, is made simpler
+const SIGN = 'M-7 -2H0.5V-6L7 0L0.5 6V2H-7Z'; // the small arrow in a tag
 const BEAT = 34; // what flows is drawn 30 times a second at most
 // How a slow device draws it: a coarser shadow, then the least one, nothing that flows while the move stands, and as it moves one
 // dot to a pixel.
@@ -148,7 +150,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     late = !inSight;
     if (late || gl.isContextLost()) return;
     place3d.turnTo(camera);
-    model.glide(flowed, camera);
+    model.glide(flowed, camera, h);
     renderer.render(place3d.scene, camera);
     timed();
   }
@@ -236,19 +238,28 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       list = [...named, ...rest.map((l) => ({ text: l.name, parts: l.parts.filter((i) => lit.has(b.parts[i].id)) }))];
     }
     list = list.map((n) => ({ ...n, parts: n.parts.filter(model.there) })).filter((n) => n.parts.length).slice(0, NAMES);
-    list.splice(1, 0, ...model.saying().map(({ part, says }) => ({ text: capital(plain(says)), parts: [part], must: true })));
+    list.splice(1, 0, ...model.saying().map(({ part, says, kind, ends }) => ({ arrow: { kind, ends }, text: capital(plain(says)), parts: [part], must: true })));
     for (const i of new Set([pointed, pressed])) {
       if (i >= 0 && model.there(i) && !list.some((n) => n.parts.includes(i))) list.push({ text: kindOf(i).name, parts: [i], must: true, asked: true });
     }
     return list;
   }
   const tags = new Map(); // what a tag says and of what -> { node, line, w, h }
-  function tagOf(key, text) {
+  function tagOf(key, text, arrow) {
     if (tags.has(key)) return tags.get(key);
     // The line, over a wider one in the paper's colour, so that it can be followed over other parts; and a dot on its part.
     const line = document.createElementNS(layer.namespaceURI, 'g');
     line.append(...['path', 'path', 'circle'].map((tag) => document.createElementNS(layer.namespaceURI, tag)));
     const tag = { node: el('span', { className: 'rig-name' }, text), line };
+    if (arrow) {
+      // What an arrow says has a small one before it, of the same colour, that points the same way.
+      tag.sign = document.createElementNS(layer.namespaceURI, 'svg');
+      tag.sign.setAttribute('viewBox', '-8 -8 16 16');
+      tag.sign.append(document.createElementNS(layer.namespaceURI, 'path'));
+      tag.sign.firstChild.setAttribute('d', SIGN);
+      tag.sign.firstChild.setAttribute('fill', ROLES[arrow.kind]);
+      tag.node.prepend(tag.sign);
+    }
     layer.append(line);
     overlay.append(tag.node);
     [tag.w, tag.h] = [tag.node.offsetWidth, tag.node.offsetHeight];
@@ -267,6 +278,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     const axis = (k, by) => [m[k] * by, m[k + 1] * by, m[k + 2] * by];
     return { solids: model.sights(), eye: [m[12], m[13], m[14]], ahead: axis(8, -1), right: axis(0, tall * camera.aspect), up: axis(4, tall), w: canvas.clientWidth, h: canvas.clientHeight };
   }
+  // Where a point of the world is in the picture.
+  function inPicture(point) {
+    if (!point) return null;
+    const { x, y } = point.clone().project(camera);
+    return { x: ((x + 1) / 2) * canvas.clientWidth, y: ((1 - y) / 2) * canvas.clientHeight };
+  }
   const touches = (part, { x, y }) => {
     ray.setFromCamera(new THREE.Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2), camera);
     return model.meets(ray, part);
@@ -276,8 +293,8 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   let paling = 0;
   function makeWay(list) {
     const about = list.filter((n) => n.must || n.wish);
-    const watch = [...new Set([...about.map((n) => n.parts.length === 1 ? n.parts[0] : -1).filter((i) => i >= 0), ...model.pointing()])];
-    before = watch.length ? hiders(viewNow(), watch, new Set(model.pushed()), before) : new Set();
+    const watch = [...new Set([...about.map((n) => n.parts.length === 1 ? n.parts[0] : -1).filter((i) => i >= 0 && !model.goesOn(i)), ...model.pointing()])];
+    before = watch.length ? hiders(viewNow(), watch, new Set(model.solid()), before) : new Set();
     if (model.part(before, calm.matches || !drawn ? 1 : 0.12) || paling || playing) return;
     paling = requestAnimationFrame(() => {
       paling = 0;
@@ -289,11 +306,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     if (!model) return;
     const list = wanted().map((n) => {
       const key = `${n.parts.join(' ')} ${n.text}`;
-      return { ...n, key, tag: tagOf(key, n.text) };
+      return { ...n, key, tag: tagOf(key, n.text, n.arrow) };
     });
     makeWay(list);
     findTaken();
-    const found = list.length ? place(list.map(({ parts: of, must, wish, tag }) => ({ parts: of, must, wish, aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches) : [];
+    const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: inPicture(model.spotOf(of[0], text)), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches) : [];
     spots = new Map(list.map(({ key }, k) => [key, found[k]]));
     for (const [key, { node, line }] of tags) {
       const spot = spots.get(key);
@@ -307,7 +324,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       dot.setAttribute('cx', ends[0].x.toFixed(1));
       dot.setAttribute('cy', ends[0].y.toFixed(1));
     }
-    for (const { tag, now, asked } of list) {
+    for (const { tag, now, asked, arrow } of list) {
+      if (arrow) {
+        const [from, to] = arrow.ends.map(inPicture);
+        tag.sign.firstChild.setAttribute('transform', `rotate(${((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI).toFixed(0)})`);
+      }
       tag.node.classList.toggle('first', Boolean(now));
       tag.node.classList.toggle('asked', Boolean(asked));
     }

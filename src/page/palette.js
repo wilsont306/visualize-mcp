@@ -40,7 +40,7 @@ export const TONES = {
   violet: '#a596ea',
   copper: '#de8662',
   brass: '#d8b04a',
-  glass: '#cfe3f5',
+  glass: '#9ac4ee',
 };
 // What a builder of parts asks for by what it is, not by a tone of the lesson (rig/parts.js).
 export const ROLES = {

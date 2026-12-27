@@ -460,7 +460,8 @@ test("on a phone in the chat, on a card with no fill, the steps' 3D model stands
         return { stays: band.position, grounds: [band.backgroundColor, stage.backgroundColor], card: getComputedStyle(card).backgroundColor, wider: rig.getBoundingClientRect().width - inside, inList: Boolean(rig.closest('.step-list')) };
       });
       const FILL = 'rgb(38, 38, 36)'; // Claude's dark secondary background
-      assert.deepEqual(panel, { stays: 'static', grounds: [FILL, FILL], card: 'rgba(0, 0, 0, 0)', wider: 24, inList: true }, cap ? `under a ${cap}px cap` : 'with no cap');
+      const PAPER = 'rgb(29, 30, 33)'; // --ds-paper in the dark look: the sheet the model stands on
+      assert.deepEqual(panel, { stays: 'static', grounds: [FILL, PAPER], card: 'rgba(0, 0, 0, 0)', wider: 24, inList: true }, cap ? `under a ${cap}px cap` : 'with no cap');
       assert.deepEqual(seen.errors, []);
     } finally {
       await tab.close();

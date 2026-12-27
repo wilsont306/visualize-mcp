@@ -199,7 +199,8 @@ const meet = ([p, q], [r, s]) => turn(p, q, r) !== turn(p, q, s) && turn(r, s, p
 
 // Where the names stand. names: { parts, w, h, must, aside }: the parts it names (it goes to the one that shows most), its size as a
 // tag, and whether it has to be there: such a name is given even to a part of which a sliver shows, and lies on its own part where
-// there is no other way; wish: so is this one, but it gives way where there is no room for all. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
+// there is no other way; wish: so is this one, but it gives way where there is no room for all. at: the place on the part that it means,
+// where it means one. aside: there is something to read in the middle of the part, so its line starts nearer to the edge. taken: boxes that are not free ({ x, y, w, h }). was: what this gave for the picture before, so that a name
 // keeps its place by its part while it can. Gives for each name null where none of its parts shows, else { on, box, line }: the
 // part it is at, its box (null where there is no room for it), and the line from its part to it.
 // touches(part, point): whether one sees the part itself there, where that can be asked: a line never ends on nothing.
@@ -234,7 +235,7 @@ export function place(names, seen, taken = [], was = [], touches = () => true) {
     front.forEach((k, at) => k === on && own.push({ x: ((at % cols) + 0.5) * dx, y: (Math.floor(at / cols) + 0.5) * dy }));
     if (middles[on] && !own.length) own.push(middles[on]);
     // Where most of it shows, its own middle; else the middle of what does.
-    const middle = (shown[on] >= all[on] * WHOLE && middles[on]) || { x: own.reduce((sum, p) => sum + p.x, 0) / own.length, y: own.reduce((sum, p) => sum + p.y, 0) / own.length };
+    const middle = name.at ?? ((shown[on] >= all[on] * WHOLE && middles[on]) || { x: own.reduce((sum, p) => sum + p.x, 0) / own.length, y: own.reduce((sum, p) => sum + p.y, 0) / own.length });
     // The point of the part that is nearest its middle, which can be off it, or behind another part. In what shows of a wide part it
     // stands well on it, not on its edge.
     const within = own.filter((p) => [[dx, 0], [-dx, 0], [0, dy], [0, -dy]].every(([x, y]) => p.x + x > 0 && p.x + x < w && front[Math.floor((p.y + y) / dy) * cols + Math.floor((p.x + x) / dx)] === on));

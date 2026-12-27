@@ -526,6 +526,19 @@ export function handSize(kind) {
   return solidsOf(handKind(kind).pose).box.getSize(new THREE.Vector3()).toArray();
 }
 
+// Where in its box the thumb is and where the fingers are, as shares of the box from its middle.
+export function handSpots(kind) {
+  const { left, pose } = handKind(kind);
+  const { box } = solidsOf(pose);
+  const { fingers, thumb } = skeleton(POSES[pose]);
+  const [size, middle] = [box.getSize(new THREE.Vector3()), box.getCenter(new THREE.Vector3())];
+  const share = (...at) => {
+    const all = at.reduce((sum, p) => sum.add(new THREE.Vector3(...p)), new THREE.Vector3()).divideScalar(at.length).sub(middle).divide(size);
+    return [all.x, all.y, left ? -all.z : all.z];
+  };
+  return { thumb: share(thumb.j[2], thumb.j[3]), fingers: share(fingers[1].j[1], fingers[1].j[2], fingers[2].j[1], fingers[2].j[2]) };
+}
+
 export function hand(p, kit) {
   const { left, pose } = handKind(p.kind);
   const paint = kit.paint('skin', { rough: 0.62, coat: 0.12 });

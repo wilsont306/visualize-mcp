@@ -25,7 +25,7 @@ const MADE = {
   wood: { rough: 0.7, coat: 0.1 },
   skin: { rough: 0.62, coat: 0.05 },
   paper: { rough: 0.7, coat: 0.05 },
-  glass: { rough: 0.08, coat: 1, clear: 0.32 },
+  glass: { rough: 0.08, coat: 1, clear: 0.4 },
 };
 const ATOM = { rough: 0.32, coat: 0.7 };
 
@@ -38,23 +38,40 @@ function colourOf(name) {
 const LINES = { line: 1.25, fine: 0.8 }; // how wide the ink line is, in pixels: round a part, and round what is small or thin
 const LEVELS = 20; // a part that fades does it in so many steps, each a paint of its own that is kept
 
+// What goes on out of the picture gets paler towards its ends. ends: where up to two ends are, in the part's own space, and how long
+// the way is from there to where all of it is there; 0 for none.
+const ENDS = `
+uniform vec4 ends[2];
+varying vec3 own;
+float there() {
+  float much = 1.0;
+  for (int k = 0; k < 2; k++) if (ends[k].w > 0.0) much *= smoothstep(0.0, ends[k].w, distance(own, ends[k].xyz));
+  return much;
+}`;
+
 // The line round a part: its skin blown up by some pixels, whatever its distance, of which only the far side is drawn. So it shows
-// past the part all round and nowhere else.
+// past the part all round and nowhere else. Under a part it comes a little nearer to the eye (LIFT), or what the part stands on would
+// hide it there.
 const LINE_POINTS = `
+#define LIFT 2.4
 uniform float wide;
 uniform vec2 size;
+varying vec3 own;
 void main() {
-  vec4 at = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  vec4 way = projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0);
-  at.xy += normalize(way.xy + 1e-6) * wide * 2.0 / size * at.w;
-  at.z += 0.0006 * at.w; // a little behind the part itself
-  gl_Position = at;
+  own = position;
+  vec4 at = modelViewMatrix * vec4(position, 1.0);
+  vec2 way = normalize((projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy + 1e-6);
+  float pixel = 2.0 / (projectionMatrix[1][1] * size.y);
+  at.xyz *= 1.0 - LIFT * max(0.0, -way.y) * wide * pixel;
+  gl_Position = projectionMatrix * at;
+  gl_Position.xy += way * wide * 2.0 / size * gl_Position.w;
 }`;
 const LINE_COLOUR = `
+${ENDS}
 uniform vec3 color;
 uniform float opacity;
 void main() {
-  gl_FragColor = vec4(color, opacity);
+  gl_FragColor = vec4(color, opacity * there());
   #include <colorspace_fragment>
 }`;
 // The squares of the paper: lines a pixel wide at any distance, that fade out away from the model.
@@ -161,7 +178,7 @@ export function studio(renderer, eye) {
   const ink = { value: new THREE.Color() };
   const lines = Object.fromEntries(Object.entries(LINES).map(([name, wide]) => [name, new THREE.ShaderMaterial({
     side: THREE.BackSide, vertexShader: LINE_POINTS, fragmentShader: LINE_COLOUR,
-    uniforms: { wide: { value: wide }, size, color: ink, opacity: { value: 1 } },
+    uniforms: { wide: { value: wide }, size, color: ink, opacity: { value: 1 }, ends: { value: [new THREE.Vector4(), new THREE.Vector4()] } },
   })]));
   const paints = new Map();
   function paint(name, how = {}) {
@@ -209,6 +226,8 @@ export function studio(renderer, eye) {
       if (copy.uniforms) copy.uniforms = { ...material.uniforms, opacity: { value: level / LEVELS } };
       else copy.opacity = (material.opacity * level) / LEVELS;
       copy.transparent = true;
+      copy.onBeforeCompile = material.onBeforeCompile; // a clone leaves these out
+      copy.customProgramCacheKey = material.customProgramCacheKey;
       kept[level] = copy;
     }
     return kept[level];
@@ -231,6 +250,27 @@ export function studio(renderer, eye) {
       // With soft shadows whatever takes a shadow casts one too.
       o.castShadow = casts && dark;
       o.receiveShadow = takes && dark;
+    });
+  }
+
+  // A part that goes on out of the picture gets paler towards these of its ends: [{ at, long }], as ENDS has them.
+  function runOut(group, to) {
+    const ends = { value: [0, 1].map((k) => (to[k] ? new THREE.Vector4(...to[k].at.toArray(), to[k].long) : new THREE.Vector4())) };
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      const { material } = o;
+      o.material = material.clone();
+      o.material.transparent = true;
+      o.renderOrder = 1;
+      if (material.uniforms) o.material.uniforms = { ...material.uniforms, ends };
+      else {
+        o.material.onBeforeCompile = (shader) => {
+          shader.uniforms.ends = ends;
+          shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 own;').replace('#include <begin_vertex>', '#include <begin_vertex>\nown = position;');
+          shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${ENDS}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= there();');
+        };
+        o.material.customProgramCacheKey = () => 'runs out';
+      }
     });
   }
 
@@ -296,5 +336,5 @@ export function studio(renderer, eye) {
     shining?.dispose();
     renderer.renderLists.dispose();
   }
-  return { scene, kit: { paint, solid, print, inkOn, eye }, stand, look, fade, through, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
+  return { scene, kit: { paint, solid, print, inkOn, eye }, stand, look, fade, through, runOut, shadow, moved, turnTo, renew, free, lineAt: (w, h) => size.value.set(w, h) };
 }

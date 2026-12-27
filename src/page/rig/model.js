@@ -5,6 +5,7 @@
 import { poseAt, filled, partOrder } from '../../engines/rig.js';
 import { buildPart, buildLink, pathOf } from './parts.js';
 import { arcOf } from './plain.js';
+import { handSpots } from './hand.js';
 import { lathe } from './solids.js';
 
 const AXIS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -13,6 +14,8 @@ const glass = (p) => p.tone === 'glass' || GLASS.has(p.shape);
 const vector = (at = [0, 0, 0]) => new THREE.Vector3(...at);
 const turned = (degrees = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...degrees.map(rad)));
 
+const LEAST = 13; // how long an arrowhead that flows is at least, in pixels, seen from its side
+const DASHES = 7; // the most dashes of a part that is half there
 const PALE = 0.4; // how much one sees of a part that stands before what a pose is about
 const GLASS = new Set(['lens', 'beaker', 'bulb']); // one sees through them, so they hide nothing
 const DIM = 0.2; // how much one sees of a part that a step is not about
@@ -113,7 +116,7 @@ export async function modelOf(b, studio) {
   };
 
   // ---- The parts. Each has a hinge, which holds the part itself (body) at its offset, and the hinges of what hangs from it.
-  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, there: 1, pale: 1, middle: vector(), set: turned(p.tilt) }));
+  const parts = b.parts.map((p) => ({ p, hinge: new THREE.Group(), body: null, link: null, dashes: null, there: 1, half: 0, pale: 1, middle: vector(), set: turned(p.tilt) }));
   const partOf = (id) => parts[at.get(id)];
   let root = null;
   for (const p of partOrder(b)) {
@@ -131,6 +134,13 @@ export async function modelOf(b, studio) {
       if (!hinge.parent) root.hinge.add(hinge);
       part.link = buildLink(p, kit);
       part.body = part.link.group;
+      if (frames.some((f) => f.half.includes(p.id))) {
+        // Dashes, for the poses in which it is half there: they are inside it, and it fades from over them.
+        part.dashes = new THREE.Group();
+        const dash = lathe([[0, -0.5], [p.thick / 2, -0.5], [p.thick / 2, 0.5], [0, 0.5]], { around: 24, crease: 0.5 });
+        for (let k = 0; k < DASHES; k++) part.dashes.add(kit.solid(dash, kit.paint(p.tone ?? 'metal'), { line: 'fine' }));
+        hinge.add(part.dashes);
+      }
       part.sight = see(i, hinge, { shape: 'cylinder', size: [p.thick, 1, p.thick] });
     } else {
       part.body = buildPart(p, kit);
@@ -168,6 +178,17 @@ export async function modelOf(b, studio) {
     hinge.worldToLocal(to);
     link.set(from, to, true);
     way.copy(to).sub(from);
+    if (part.dashes) {
+      // As many as leave gaps that show, all of the way.
+      const long = way.length();
+      const count = Math.min(DASHES, 1 + 2 * Math.max(1, Math.round(long / (3.6 * p.thick)))); // an odd number: there is one in the middle
+      part.dashes.children.forEach((dash, k) => {
+        dash.visible = k < count;
+        dash.position.copy(from).addScaledVector(way, (k + 0.29) / (count - 0.42));
+        dash.quaternion.setFromUnitVectors(AXIS.y, way.clone().normalize());
+        dash.scale.y = Math.max(1e-6, (0.58 * long) / (count - 0.42));
+      });
+    }
     sight.size[1] = Math.max(1e-6, way.length());
     sight.node.position.copy(from).add(to).multiplyScalar(0.5);
     sight.node.quaternion.setFromUnitVectors(AXIS.y, way.normalize());
@@ -197,7 +218,10 @@ export async function modelOf(b, studio) {
     spin.updateMatrixWorld(true);
     for (const part of parts) if (part.link) lay(part);
     for (const { index, entry } of arrows) if (index === now.index) aim(entry);
+    const next = frames[now.index + 1];
+    const on = next ? THREE.MathUtils.smoothstep(t, frames[now.index].t, next.t) : 0;
     for (const part of parts) {
+      part.half = THREE.MathUtils.lerp(Number(now.half.includes(part.p.id)), Number(next?.half.includes(part.p.id) ?? false), on);
       part.there = 1 - gone(part);
       if (part.link) part.there = Math.min(part.there, ...part.p.between.map((id) => 1 - gone(partOf(id))));
     }
@@ -210,7 +234,8 @@ export async function modelOf(b, studio) {
   function shade() {
     for (const part of parts) {
       const dim = part.there * (lit.size && !lit.has(part.p.id) ? DIM : 1);
-      studio.fade(part.body, dim * part.pale, dim > 0.5);
+      if (part.dashes) studio.fade(part.dashes, part.half ? dim * part.pale : 0, dim > 0.5);
+      studio.fade(part.body, dim * part.pale * (1 - part.half), dim * (1 - part.half) > 0.5);
     }
     for (const { index, link } of arrows) link.group.visible = index === now.index;
     for (const { part, ways, cones } of flows) for (const cone of cones) cone.visible = ways.has(now.index) && part.there > 0.5;
@@ -286,6 +311,36 @@ export async function modelOf(b, studio) {
   }) : []);
   if (ground.size === parts.length) ground.clear();
   const point = vector();
+  // A long thin part that goes far past all the others is a wire that goes on: it runs out of the picture, and gets paler there.
+  pose(frames[0].t);
+  if (said.size) parts.forEach((part, n) => {
+    const { p } = part;
+    if (part.link || !['cylinder', 'tube'].includes(p.shape)) return;
+    const thick = p.thick ?? Math.max(p.size[0], p.size[2]);
+    const [first, last] = p.path ? [vector(p.path[0]), vector(p.path.at(-1))] : [vector([0, -p.size[1] / 2, 0]), vector([0, p.size[1] / 2, 0])];
+    const own = last.clone().sub(first).normalize();
+    if (first.distanceTo(last) < 6 * thick) return;
+    // How far the others reach, along it.
+    const inverse = part.body.matrixWorld.clone().invert();
+    let [low1, high1] = [Infinity, -Infinity];
+    parts.forEach((other, k) => {
+      if (k === n) return;
+      for (const corner of corners[k]) {
+        const at = point.copy(corner).applyMatrix4(other.body.matrixWorld).applyMatrix4(inverse).dot(own);
+        [low1, high1] = [Math.min(low1, at), Math.max(high1, at)];
+      }
+    });
+    const far = Math.max(2 * thick, 0.12 * (high1 - low1));
+    const past = [[first, low1 - first.dot(own)], [last, last.dot(own) - high1]].filter(([, over]) => over > far);
+    if (!past.length || low1 === Infinity) return;
+    part.goesOn = true;
+    studio.runOut(part.body, past.map(([at, over]) => ({ at, long: 0.7 * over })));
+    for (const corner of corners[n]) {
+      const at = corner.dot(own);
+      if (past.some(([end]) => end === last)) corner.addScaledVector(own, Math.min(0, high1 + thick - at));
+      if (past.some(([end]) => end === first)) corner.addScaledVector(own, Math.max(0, low1 - thick - at));
+    }
+  });
   await through(() => true, () => parts.forEach((part, n) => {
     if (part.there < 0.02) return;
     for (const corner of corners[n]) {
@@ -321,7 +376,7 @@ export async function modelOf(b, studio) {
     studio.through(link.group);
     const number = parts.length + k;
     const sight = see(number, root.hinge, { shape: 'cylinder', size: [2 * thick, long, 2 * thick] });
-    const entry = { part: partOf(a.on), link, long, push: push.normalize(), thick, sight };
+    const entry = { part: partOf(a.on), link, long, push: push.normalize(), kind: a.kind ?? 'push', thick, sight };
     return { index, number, says: a.says ?? '', link, entry };
   }));
   for (const { index, entry } of arrows) entry.sight.index = index;
@@ -338,9 +393,10 @@ export async function modelOf(b, studio) {
     const long = path ? path.getLength() : 1.2 * reach;
     const thick = path?.thick ?? p.thick;
     const cone = { wide: Math.max(0.016 * reach, Math.min(0.03 * reach, thick)) };
-    cone.long = 2.3 * cone.wide;
+    cone.long = 2.6 * cone.wide;
+    const round = Boolean(path) && path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
+    const count = round ? 3 : Math.max(1, Math.min(12, Math.round(long / GAP)));
     const head = lathe([[0, -cone.long / 2], [cone.wide, -cone.long / 2], [0, cone.long / 2]], { around: 20, crease: 0.5 });
-    const count = Math.max(1, Math.min(12, Math.round(long / GAP)));
     const cones = Array.from({ length: count }, () => {
       const mesh = kit.solid(head, kit.paint('current'), { line: 'fine' });
       mesh.castShadow = mesh.receiveShadow = false;
@@ -348,15 +404,17 @@ export async function modelOf(b, studio) {
       part[p.between ? 'hinge' : 'body'].add(mesh);
       return mesh;
     });
-    const round = Boolean(path) && path.getPointAt(0).distanceTo(path.getPointAt(1)) < 1e-3 * long;
-    // On a thin wire the arrowhead is round the wire. On a thick part it lies on the side one sees.
-    const off = thick < 1.5 * cone.wide ? 0 : thick / 2 + 0.3 * cone.wide;
-    return [{ part, ways, cones, path, off, long, round }];
+    // How far the part's own skin can be from the path: so far towards the eye the arrowhead is, whole and on the same spot of the
+    // picture.
+    const off = (p.shape === 'ring' ? Math.max(thick, ((1 - (p.hole ?? 0.6)) / 2) * Math.max(p.size[0], p.size[1])) : thick) / 2;
+    return [{ part, ways, cones, path, cone, off, long, round }];
   });
-  // Puts them where they are after so much time, for one who looks from there. time: in seconds.
+  // Puts them where they are after so much time, for one who looks from there at a picture so many pixels tall. time: in seconds.
   const eye = vector();
-  function glide(time, camera) {
-    for (const { part, ways, cones, path, off, long, round } of flows) {
+  function glide(time, camera, tall) {
+    const pixel = (2 * Math.tan(rad(camera.fov) / 2)) / tall; // how large a pixel is, at one from the eye
+    const least = LEAST * (tall < 300 ? 0.82 : 1) * pixel;
+    for (const { part, ways, cones, path, cone, off, long, round } of flows) {
       const turn = ways.get(now.index);
       if (!turn) continue;
       const n = cones.length;
@@ -368,8 +426,10 @@ export async function modelOf(b, studio) {
         mesh.position.copy(line.getPointAt(u));
         mesh.quaternion.setFromUnitVectors(AXIS.y, line.getTangentAt(u).multiplyScalar(turn));
         // It grows as it comes in at the one end and shrinks as it goes out at the other, where the path has ends.
-        mesh.scale.setScalar(Math.max(0.01, round ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
-        if (off) mesh.position.addScaledVector(space.worldToLocal(eye.copy(camera.position)).sub(mesh.position).normalize(), off);
+        space.worldToLocal(eye.copy(camera.position)).sub(mesh.position);
+        const size = Math.max(1, (least * eye.length()) / cone.long); // one that would be too small to tell its way is larger
+        mesh.scale.setScalar(size * Math.max(0.01, round ? 1 : Math.min(1, (Math.min(u, 1 - u) * n) / 0.3)));
+        mesh.position.addScaledVector(eye.normalize(), off + 1.2 * size * cone.wide);
       });
     }
     if (flows.length) spin.updateMatrixWorld(true);
@@ -416,12 +476,20 @@ export async function modelOf(b, studio) {
     meets,
     points,
     flowing: () => flows.some(({ ways }) => ways.has(now.index)),
-    // The arrows of the pose that say something: { part: its number among the sights, says }.
-    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says }) => ({ part: number, says })),
+    // The arrows of the pose that say something: { part: its number among the sights, says, kind, ends: where it is from and to }.
+    saying: () => arrows.filter(({ index, says }) => says && index === now.index).map(({ number, says, entry }) => ({ part: number, says, kind: entry.kind, ends: entry.ends })),
+    // The place that some words about a hand mean, in the world: its thumb or its fingers. Null for any other part or words.
+    spotOf(i, text) {
+      const { p, body } = parts[i] ?? { p: {} };
+      const which = p.shape === 'hand' && (/\bthumb/i.test(text) ? 'thumb' : /\bfingers?\b/i.test(text) ? 'fingers' : null);
+      return which ? body.localToWorld(vector(handSpots(p.kind)[which].map((share, k) => share * p.size[k]))) : null;
+    },
     // The numbers of all its arrows.
     pointing: () => arrows.filter(({ index }) => index === now.index).map(({ number }) => number),
-    // What an arrow of the pose is on, and what that hangs from: they stay as they are, it is them that it pushes.
-    pushed: () => arrows.filter(({ index }) => index === now.index).flatMap(({ entry: { part } }) => [part, part.up]).map((part) => parts.indexOf(part)),
+    // What is never seen through: what an arrow of the pose is on, and what that hangs from, as it is them that it pushes; and a board.
+    // And what goes on out of the picture, of which enough shows anyway.
+    solid: () => [...ground].map((part) => parts.indexOf(part)).concat(arrows.filter(({ index }) => index === now.index).flatMap(({ entry: { part } }) => [part, part.up]).map((part) => parts.indexOf(part))),
+    goesOn: (i) => Boolean(parts[i]?.goesOn),
     // What stands in for each part that is there now, for the names. clear: a pale one.
     sights: () => sights
       .filter(({ part, index }) => (part < parts.length ? parts[part].there > 0.5 : index === now.index))

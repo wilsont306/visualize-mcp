@@ -962,8 +962,8 @@ test('in a how-to longer than the view the step that Next or Previous opens come
     assert.deepEqual(await outOfSight({ tab, card }, ['.steps-rig .rig-stage', '.rig-acts']), [], 'in a view 400px tall, halfway down the list: out of sight');
     await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await settled();
-    const [key, acts] = [await card.locator('.steps-rig .rig-key').boundingBox(), await card.locator('.rig-acts').boundingBox()];
-    assert.ok(key.y + key.height <= acts.y, `at the page's end the buttons are under the model's key: ${JSON.stringify([key, acts])}`);
+    const [model, acts] = [await card.locator('.steps-rig .rig-stage').boundingBox(), await card.locator('.rig-acts').boundingBox()];
+    assert.ok(model.y + model.height <= acts.y, `at the page's end the buttons are under the model: ${JSON.stringify([model, acts])}`);
   });
 });
 
