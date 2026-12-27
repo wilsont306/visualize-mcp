@@ -70,6 +70,20 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > Send this to someone who's learning to code. Comment LEARN for the link.
 > Independent project, not made by Anthropic. #coding #algorithms #learntocode #claude
 
+**New: book** (post this one first)
+> Someone turned textbook pages into 3D. The heart, the volcano, the engine: you guess first, then the page shows you why.
+> It's called the Visualize MCP. Free and open source, inside Claude. Comment LEARN and I'll send you the link.
+> Independent project, not made by Anthropic. #studytok #biology #claude #ai #opensource
+
+There are nineteen of these pictures, and the video says so on screen. If someone asks for another topic: any topic gets a lesson, but only these nineteen turn into 3D like this.
+
+**New: notes**
+> Check your notes before your exam does. Give Claude your notes: it checks them against real sources, teaches them back in your order, then tests you.
+> It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
+> Independent project, not made by Anthropic. #studytok #examseason #studytips #claude #ai
+
+The mistake in the video is the real one from the project's example. People will argue in the comments: the oxygen in the air comes from water, shown with marked oxygen in 1941 (the sources are in `docs/examples/photosynthesis-notes.json`). Invite them: "send me your notes, I'll check them." Look at the sources before you answer.
+
 **4. apps, open, delete** (one story, three openings)
 > Study apps make you memorize the answer. This one shows you why it's true.
 > Type any topic: it reads real sources, builds an interactive lesson in the chat, and explains what you got wrong.

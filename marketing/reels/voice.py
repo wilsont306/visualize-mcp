@@ -69,6 +69,7 @@ def sfx(n):
         t = t_(1.1); hit = .9 * np.sin(2 * np.pi * (42 * t + 12 * (1 - np.exp(-t * 20)))) * np.exp(-t * 6) + .5 * bp(noise(1.1), 200, 6000) * np.exp(-t * 14)
         return hit + seq([(.08 + rng.random() ** 1.4 * .8, .14 * rng.random() * tone(1800 + rng.random() * 3500, .12, 40)) for i in range(40)], 1.1)
     if n == "whip": t = t_(.2); return .3 * bp(noise(.2), 900, 7000) * np.sin(np.pi * t / .2) ** 3
+    if n == "heart": thump = lambda f: .9 * np.sin(2 * np.pi * (f * t_(.22) + 4 * (1 - np.exp(-t_(.22) * 40)))) * np.exp(-t_(.22) * 18); return seq([(i * .85 + d, thump(f)) for i in range(3) for d, f in ((0, 52), (.2, 62))], 2.4)
     if n == "swaps": return seq([(i * .105, .2 * tone(520 * 2 ** (i / 7), .1, 26, (1, .4))) for i in range(8)], 1.2)
     if n == "lock": return .5 * seq([(0, sfx("stamp")), (0, .3 * tone(660, .7, 6, (1, .5, .3))), (.03, .3 * tone(990, .7, 6))], .9)
     raise KeyError(n)
@@ -123,5 +124,5 @@ for name, reel in cfg["reels"].items():
     mix = voice * 1.6 + fx * .45 + bed * .34 * duck
     mix[-4800:] *= np.linspace(1, 0, 4800); mix = np.tanh(mix * 1.15); mix = mix / np.abs(mix).max() * .93
     sf.write(f"{BUILD}/{name}.wav", mix, SR)
-    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
+    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], **({"sources": reel["sources"]} if "sources" in reel else {}), "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
     print(name, f"{n / FPS:.1f}s", [f"{l['start']:.1f} {l['say'][:22]}" for l in lines])

@@ -394,42 +394,102 @@ function unlock() {
     world.shake = a > 0 ? 0.26 * Math.exp(-a * 9) : 0;
   };
 }
-({ grave, park, lab, crush, wipe, unlock })[reel.world]();
+
+// ---------- the lesson page's 3D pictures, filmed by capture.mjs: <picture>-<part>-<frame>.jpg at 30 a second
+const S = '/marketing/reels/build/shots/', pics = {}, pad = (n) => String(n).padStart(3, '0');
+const load = (n, ext = 'png') => pics[n] ?? new Promise((ok, no) => { const i = new Image(); i.onload = () => ok((pics[n] = i)); i.onerror = () => no(new Error(`no shot ${n}`)); i.src = `${S}${n}.${ext}`; });
+// Parts played one after the other, without the still frames between them: '012' is the change to 3D and the first two steps.
+const strip = (id, parts) => [...parts].flatMap((p, i) => Array.from({ length: p === '0' ? 38 : 26 }, (_, f) => `${id}-${p}-${pad(f)}`).slice(i ? 1 : 0, i < parts.length - 1 ? -4 : undefined));
+const FILMS = lines.flatMap((l) => (l.film ?? []).map(([at, id, parts, speed = 1]) => ({ at: typeof at === 'string' ? l.words.find((x) => x.w.toLowerCase().startsWith(at)).s : l.start + at, id, names: strip(id, parts || '0'), speed: parts ? speed : 0 })));
+if (lines.some((l) => l.panel === 'make')) FILMS.push({ at: 1e9, id: 'heart', names: strip('heart', '01'), speed: 1.3 });
+const still = (film, a) => pics[film.names[clamp(Math.floor(a * 30 * film.speed), 0, film.names.length - 1)]];
+await Promise.all([...new Set(FILMS.flatMap((x) => (x.speed ? x.names : x.names.slice(0, 1))))].map((n) => load(n, 'jpg')));
+const filmNow = (t) => FILMS.findLast((x) => t >= x.at - 1e-6) ?? FILMS[0];
+
+// A sheet of paper in the scene that is drawn on like a canvas.
+function sheet(w, h, z, parent, px = 1000) {
+  const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0xe2e2e2, side: THREE.DoubleSide, transparent: true }), 0, 0, z, parent); m.castShadow = false; return { m, c: cv.getContext('2d'), tex, w: px, h: cv.height };
+}
+const bars = (c, from, to, w, seed = 0) => { c.fillStyle = '#b9ae98'; for (let y = from, i = seed; y < to; y += 44, i++) c.fillRect(60, y, (w - 120) * (i % 5 === 4 ? 0.55 : 0.93 + 0.07 * rand(i)), 15); };
+// "Someone just made textbooks come alive": the real picture on the page of a book, which turns into 3D on the word.
+function book() {
+  glassStage('#3d3346'); const dust = drifting(22, 0, 0xffc9a8), alive = wordAt(lines[0], 'come') - 0.05, over = lines[1].end, W = 4.7, H = 6.9, g = group(scene, 0.04, 0.2, -1.9);
+  mesh(box(W + 0.34, H + 0.26, 0.2, 0.06), mat(0x8c3b32, { roughness: 0.6 }), 0, H / 2, -0.42, g); mesh(box(W + 0.1, H + 0.06, 0.36, 0.03), mat(0xe6dcc6), 0, H / 2, -0.2, g);
+  const page = sheet(W, H, 0, g); page.m.position.y = H / 2; { const { c, w, h } = page; c.fillStyle = '#f4ecd9'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a342a'; c.font = '700 84px Georgia, "DejaVu Serif", serif'; c.fillText('The Heart', 60, 112); c.fillRect(60, 142, w - 120, 5); bars(c, 880, h - 60, w); }
+  const first = pics[FILMS[0].names[0]], fw = 4.5, fh = fw * first.height / first.width, y = H - 0.78 - fh / 2;
+  const shade = sheet(fw + 0.8, fh + 0.8, 0.03, g, 400); shade.m.position.y = y; { const { c, w, h } = shade; c.shadowColor = '#000'; c.shadowBlur = 30; c.fillStyle = '#000'; c.fillRect(38, 38, w - 76, h - 76); }
+  const fig = sheet(fw, fh, 0.05, g); fig.m.position.y = y;
+  const hinge = group(g, -W / 2, H / 2, 0.06), leaf = sheet(W, H, 0, hinge, 500); leaf.m.position.x = W / 2; leaf.m.material.depthTest = false; leaf.m.renderOrder = 9; { const { c, w, h } = leaf; c.fillStyle = '#efe6d0'; c.fillRect(0, 0, w, h); c.scale(0.5, 0.5); bars(c, 90, 2 * h - 60, 2 * w, 3); }
+  burst(alive, 80, [0xf4ecd9, 0xd97757, 0xffffff, 0x8fa8ee], { y: 4.9, z: -1.2, up: 6, wide: 7, size: 0.2, life: 1.4, seed: 71 });
+  world.tick = (t) => {
+    drift(dust, t); g.visible = t < over; if (!g.visible) return; const a = t - alive, k = clamp(a / 0.45), pop = a > 0 ? back(clamp(a / 0.3)) : 0, film = filmNow(t), img = still(film, t - film.at), { c, w, h } = fig;
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgb(${mix(244, 255, k)},${mix(236, 255, k)},${mix(217, 255, k)})`; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'multiply'; c.drawImage(img, 6, 6, img.width - 12, img.height - 12, 0, 0, w, h); fig.tex.needsUpdate = true;
+    const beat = a > 0.5 ? 0.018 * Math.max(0, Math.sin((t - film.at) * 7)) : 0; fig.m.position.z = 0.05 + 0.75 * pop; fig.m.scale.setScalar(1 + 0.02 * pop + beat); shade.m.material.opacity = 0.5 * pop; shade.m.position.set(0.1 * pop, y - 0.12 * pop, 0.03);
+    hinge.rotation.y = -mix(1.12, 3.0, clamp((t + 0.02) / 0.42)); hinge.visible = t < 0.4; g.rotation.y = 0.07 * Math.sin(t * 1.3 + 0.6); g.rotation.x = -0.02;
+    world.shake = a > 0 ? 0.24 * Math.exp(-a * 8) : 0;
+  };
+}
+// "Your notes are wrong": the lecture notes of docs/examples/photosynthesis-notes.txt, shortened, read line by line until one is ringed.
+function notes() {
+  glassStage('#33384a'); const dust = drifting(20, 0, 0xffc9a8), wrong = wordAt(lines[0], 'wrong') - 0.04, right = wordAt(lines[2], 'water'), not = wordAt(lines[2], 'not'), over = lines[2].end, W = 4.7, H = 6.9, g = group(scene, 0.04, 0.2, -1.9), page = sheet(W, H, 0, g); page.m.position.y = H / 2;
+  mesh(box(W + 0.06, H + 0.06, 0.12, 0.03), mat(0xd9d4c4), 0, H / 2, -0.08, g);
+  const TEXT = ['Photosynthesis', '1) Light reactions', '- water is split', '- makes ATP and NADPH', '- O2 is given off here,', '   it comes from the CO2'], Y = (i) => (i ? 262 + (i - 1) * 104 : 142);
+  burst(wrong, 46, [0xe03a2b, 0xffffff, 0xd97757], { y: 4.4, z: -1.2, up: 5, wide: 7, size: 0.15, life: 1.1, seed: 81 });
+  world.tick = (t) => {
+    drift(dust, t); g.visible = t < over; if (!g.visible) return; const { c, w, h } = page, a = t - wrong;
+    c.fillStyle = '#fbf8ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#b9cbe6'; for (let y = 176; y < h; y += 104) c.fillRect(0, y, w, 4); c.fillStyle = '#eba9a2'; c.fillRect(78, 0, 4, h);
+    const at = clamp((t + 0.12) / (wrong + 0.12)) * 5, n = Math.min(5, Math.floor(at)); c.fillStyle = a < 0 ? '#f9c9a0' : '#ffd0c9'; c.fillRect(92, Y(n) - 76, a < 0 ? (w - 110) * (n === 5 ? 1 : clamp((at - n) * 1.6)) : w - 110, 98);
+    c.fillStyle = '#28365e'; TEXT.forEach((s, i) => { c.font = `700 ${i ? 74 : 104}px K`; c.fillText(s, 104, Y(i)); });
+    if (a > 0) { const k = clamp(a / 0.2); c.strokeStyle = '#e03a2b'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i <= 60 * k; i++) { const b = -2.4 + i / 60 * 6.9; c[i ? 'lineTo' : 'moveTo'](535 + (418 + i * 0.35) * Math.cos(b), Y(5) - 26 + (66 + i * 0.22) * Math.sin(b)); } c.stroke(); }
+    if (t > right) { const q = clamp((t - right) / 0.22); c.strokeStyle = '#e03a2b'; c.lineWidth = 13; c.beginPath(); c.moveTo(700, Y(5) - 22); c.lineTo(700 + 190 * q, Y(5) - 32); c.stroke(); c.save(); c.translate(690, Y(6) + 14); c.rotate(-0.05); c.scale(0.7 + 0.3 * back(q), 0.7 + 0.3 * back(q)); c.fillStyle = '#d2603c'; c.font = '700 112px K'; c.fillText('water!', -150, 0); c.restore(); }
+    page.tex.needsUpdate = true; g.rotation.z = 0.05 * Math.exp(-t * 3) * Math.sin(t * 15 + 1.2) + (a > 0 ? 0.03 * Math.exp(-a * 7) * Math.sin(a * 40) : 0); g.rotation.y = 0.06 * Math.sin(t * 1.3); world.shake = a > 0 ? 0.26 * Math.exp(-a * 9) : 0;
+  };
+}
+({ grave, park, lab, crush, wipe, unlock, book, notes })[reel.world]();
 
 // ---------- panels: what the top half shows
-const S = '/marketing/reels/build/shots/';
-const pics = {};
-const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok((pics[n] = i)); i.onerror = no; i.src = `${S}${n}.png`; });
-const pad = (n) => String(n).padStart(3, '0');
 const uses = new Set(lines.map((l) => l.panel?.replace(/\d/, '')));
 await Promise.all([
   ...(uses.has('algo') ? Array.from({ length: 38 }, (_, i) => load(`algo-${pad(i)}`)) : []),
-  ...(uses.has('rig') || uses.has('make') ? Array.from({ length: 61 }, (_, i) => load(`rig-${pad(i)}`)) : []),
+  ...(uses.has('rig') ? Array.from({ length: 61 }, (_, i) => load(`rig-${pad(i)}`)) : []),
+  ...[['ask', 'heart-ask-0'], ['ask', 'heart-ask-1'], ['goal', 'notes-0'], ['test', 'exam-1'], ['test', 'exam-2'], ['test', 'exam-3'], ['results', 'exam-end-1'], ['verdict', 'notes-3']].filter(([u]) => uses.has(u)).map(([, n]) => load(n)),
   ...(uses.has('steps') ? [load('steps')] : []), ...(uses.has('quiz') || uses.has('make') ? [0, 1, 2].map((i) => load(`quiz-${i}`)) : []),
 ]);
-const film = (img, h = 680) => { const w = img.width * h / img.height; const f = Math.min(1, 850 / w); return `<div class="card" style="width:${w * f}px;height:${h * f}px"><img src="${img.src}" style="width:100%"></div>`; };
+const film = (img, h = 680, cut = 0) => { const full = img.height - cut, w = img.width * h / full; const f = Math.min(1, 856 / w); return `<div class="card" style="width:${w * f}px;height:${h * f}px"><img src="${img.src}" style="width:100%"></div>`; };
 // The same picture, larger, showing `h` pixels of it from `top` down.
 const zoom = (img, w, top, h = 690) => `<div class="card" style="width:${w}px;height:${h}px"><img src="${img.src}" style="width:${w}px;margin-top:${-top * w / img.width}px"></div>`;
 const WALL = 'Quicksort is a divide-and-conquer algorithm in which an element, termed the pivot, is selected and the remaining elements are partitioned into two sub-arrays according to whether they compare less than or greater than said pivot, whereupon the sub-arrays are sorted recursively. The partition procedure rearranges the array in place such that the pivot occupies its final position. In the worst case, wherein the pivot is consistently the extremal element, the recurrence T(n) = T(n − 1) + Θ(n) obtains, and the running time is therefore quadratic in the number of elements. It is left to the reader to verify that the expected number of comparisons under a uniformly random permutation is O(n log n), and to extend the preceding argument to arrays containing duplicate keys. ';
-const TYPED = 'Teach me how to do a kickflip', TOPICS = ['quicksort', 'a kickflip', 'black holes', 'Python'];
-const SOURCES = [['How to Kickflip', 'brailleskateboarding.com'], ['4 Step Kickflip Tutorial', 'masterclass.com'], ['How to kickflip on a skateboard', 'surfertoday.com'], ['Skateboarding Safety', 'orthoinfo.aaos.org']];
+const TYPED = 'Teach me how to do a kickflip', TOPICS = ['how the heart works', 'a kickflip', 'black holes', 'Python'];
+const reelCanvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 694 }); reelCanvas.style.cssText = 'display:block;width:100%';
+const scrim = reel.world === 'park' ? '<div style="position:absolute;inset:-90px -110px -30px;background:linear-gradient(#070a1400,#070a14e0 16%,#070a14e0 88%,#070a1400)"></div>' : '';
+const SOURCES = reel.sources ?? [['How to Kickflip', 'brailleskateboarding.com'], ['4 Step Kickflip Tutorial', 'masterclass.com'], ['How to kickflip on a skateboard', 'surfertoday.com'], ['Skateboarding Safety', 'orthoinfo.aaos.org']];
 const at = (name) => pics[name];
 const PANEL = {
+  // One of the lesson page's 3D pictures, moving. The line's `film` says which, from when and which parts.
+  pic: (a, l) => { const t = l.start + l.own, x = filmNow(t), since = t - x.at; const img = still(x, since); reelCanvas.getContext('2d').drawImage(img, 6, 6, img.width - 12, img.height - 12, 0, 0, 1000, 694); return `<div class="card slot" style="flex:none;width:1000px;height:694px;background:#fff;transform:scale(${1 + 0.07 * Math.exp(-since * 9)})"></div>`; },
+  ask: (a) => zoom(at(`heart-ask-${a > 1.0 ? 1 : 0}`), 740, mix(0, 830, ease((a - 0.6) / 0.35))),
+  attach: (a) => { const s = 'Teach me this. My exam is Friday.', n = clamp(Math.floor((a - 0.35) * 36), 0, s.length), q = back(a / 0.25); return `<div class="card" style="width:880px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid #d97757;border-radius:30px;padding:34px;background:#fff;min-height:380px"><div style="display:inline-flex;align-items:center;gap:22px;background:#f1ede2;border-radius:22px;padding:22px 30px 20px 22px;margin-bottom:34px;transform:translateY(${(1 - q) * -120}px) rotate(${(1 - q) * -10}deg)"><span style="width:62px;height:78px;border-radius:10px;background:#fff;border:4px solid #28365e;padding:15px 9px"><i style="display:block;height:5px;background:#28365e;margin-bottom:9px"></i><i style="display:block;height:5px;background:#28365e;margin-bottom:9px"></i><i style="display:block;height:5px;width:60%;background:#28365e"></i></span><span style="font:900 38px/1.2 R">photosynthesis-<br>notes.txt</span></div><div style="font:700 58px/1.2 R">${s.slice(0, n)}<span style="color:#d97757">|</span></div></div></div>`; },
+  goal: (a) => zoom(at('notes-0'), 880, mix(0, 330, ease((a - 0.5) / 0.7))),
+  test: (a) => { const n = Math.min(3, 1 + Math.floor(a / 0.5)), since = a - (n - 1) * 0.5, img = at(`exam-${n}`); return `<div style="transform:translateX(${n > 1 ? 260 * Math.exp(-since * 14) : 0}px)">${zoom(img, 880, 0, Math.min(690, img.height * 880 / img.width))}</div>`; },
+  // Two places of the same page of results: how each topic went, then what to change in the notes.
+  results: (a, l) => { const fix = l.words.find((w) => w.w.toLowerCase().startsWith('change')), k = fix ? ease((l.start + l.own - fix.s + 0.3) / 0.35) : 0; return zoom(at('exam-end-1'), 900, mix(190, 1160, k)); },
+  verdict: () => zoom(at('notes-3'), 900, 1010),
   wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
-  algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 17)))}`)),
+  algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 17)))}`), 690, 10),
   prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
-  topics: (a) => { const each = 0.52, n = Math.min(TOPICS.length - 1, Math.floor(a / each)), w = TOPICS[n], k = Math.floor((a - n * each) * 42); return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid #d97757;border-radius:30px;padding:40px 36px;background:#fff;min-height:290px;font:700 72px/1.2 R">Teach me<br><span style="color:#d2603c">${w.slice(0, k)}</span><span style="color:#d97757">|</span></div></div>`; },
-  flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 170 : 78}px/1.1 R;text-align:center">${back2 ? 'O(n²)' : "Quicksort's<br>worst case?"}</div></div></div>`; },
-  name: (a) => { const { name: nm, site } = reel.brand; return `<div style="text-align:center;width:900px"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:#f3eee4;text-shadow:0 0 70px #d9775799">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:22px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 64px/1 R;padding:20px 46px 14px">MCP</span></div><div style="margin-top:44px;font:900 46px/1.2 R;color:#ffc9a8;opacity:${clamp((a - 0.8) * 6)}">Free · open source${site ? `<br>${site}` : ''}</div></div>`; },
+  topics: (a) => { const each = 0.62, n = Math.min(TOPICS.length - 1, Math.floor(a / each)), w = TOPICS[n], k = Math.floor((a - n * each) * 42); return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid #d97757;border-radius:30px;padding:40px 36px;background:#fff;min-height:290px;font:700 72px/1.2 R">Teach me<br><span style="color:#d2603c">${w.slice(0, k)}</span><span style="color:#d97757">|</span></div></div>`; },
+  flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
+  name: (a) => { const { name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:900px"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:#f3eee4;text-shadow:0 0 70px #d9775799">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:22px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 64px/1 R;padding:20px 46px 14px">MCP</span></div><div style="margin-top:44px;font:900 46px/1.2 R;color:#ffc9a8;opacity:${clamp((a - 0.8) * 6)}">Free · open source${site ? `<br>${site}` : ''}</div></div>`; },
   mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">LICENSE</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
   // Three pictures on the three words in *stars*: sources, the 3D lesson, the quiz.
-  make: (a, l, key, own) => { const [, two, three] = l.words.filter((w) => w.hot).map((w) => w.s - l.start - 0.05); return own >= three ? PANEL.quiz(own - three, l, 'quiz', own - three) : own >= two ? PANEL.rig(own - two, l, 'rig', own - two) : PANEL.sources(own); },
+  make: (a, l, key, own) => { const [, two, three] = l.words.filter((w) => w.hot).map((w) => w.s - l.start - 0.05); return own >= three ? PANEL.quiz(own - three, l, 'quiz', own - three) : own >= two ? (FILMS.at(-1).at = l.start + two, PANEL.pic(0, l)) : PANEL.sources(own); },
   sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
-  rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 820, key === 'rig3' ? mix(164, 382, ease(own / 0.35)) : 164); },
+  rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 840, key === 'rig3' ? mix(100, 330, ease(own / 0.35)) : 100); },
   quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.45 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
   steps: (a) => { const k = ease((a - 0.1) / 0.4); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
   fifty: (a) => { const n = Math.round(mix(12, 50, out(a / 0.75))); return `<div style="font:900 ${n < 50 ? 430 : 520}px/.9 R;color:#f3eee4;-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${Math.sin(a * 40) * (n < 50 ? 2 : 0) - 4}deg) scale(${n < 50 ? 1 : 1 + 0.3 * Math.exp(-(a - 0.6) * 8)})">${n}</div>`; },
-  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm, site } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#f3eee4;display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:#fff">${nm ? `<span style="color:#f08a63;font-size:66px">${nm} MCP</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:#ffc9a8">Free · open source · works inside ${logoSvg(44, a * 60)} Claude${site ? `<br>${site}` : ''}</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
+  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:860px"><div style="font:900 74px/1 R;color:#f3eee4;display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:#fff">${nm ? `<span style="color:#f08a63;font-size:66px">${nm} MCP</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:#ffc9a8">Free · open source · works inside ${logoSvg(44, a * 60)} Claude${site ? `<br>${site}` : ''}</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
 };
 
 // ---------- the cuts
@@ -445,7 +505,7 @@ const hot = (s) => s.replace('@', logoSvg(38)).replace(/\*([^*]+)\*/g, '<b>$1</b
 const base = (l) => l?.panel?.replace(/\d/, '');
 function draw(frame) {
   const t = frame / fps; let i = lines.findIndex((l) => t < l.end - 1e-6); if (i < 0) i = lines.length - 1;
-  const line = lines[i], own = t - line.start;
+  const line = lines[i], own = t - line.start; line.own = own;
   sam.g.position.set(-0.95, 0, 0); bot.g.position.set(1, 0, 0); bot.g.scale.setScalar(1); sam.lean.rotation.set(0, 0, 0); sam.lean.scale.set(1, 1, 1); world.air = 0;
 
   for (const [who, c, o] of [['sam', sam, 0], ['bot', bot, 1]]) {
@@ -479,7 +539,7 @@ function draw(frame) {
   const panel = $('#panel'), tag = $('#tag');
   if (line.panel) {
     let f = i; while (f > 0 && base(lines[f - 1]) === base(line)) f--;
-    const a = t - lines[f].start; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own);
+    const a = t - lines[f].start; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own); panel.querySelector('.slot')?.append(reelCanvas);
     const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -7 + Math.sin(t * 1.1) * 0.5}deg) perspective(1500px) rotateY(${(1 - q) * 55 + Math.sin(t * 1.4) * 5}deg) rotateX(${Math.cos(t * 1.2) * 3}deg)`; panel.style.opacity = clamp(q * 1.6);
   } else panel.style.display = 'none';
   tag.style.display = line.tag ? '' : 'none';
@@ -495,6 +555,6 @@ function draw(frame) {
   const gone = line.panel === 'cta' ? false : t > line.voiceEnd + 0.75;
   cap.style.fontSize = `${Math.min(64, 64 * 25 / g.len)}px`; cap.style.top = `${capY - 45}px`; cap.innerHTML = gone ? '' : g.map((w) => { const q = back((t - w.s + 0.06) / 0.16); return `<span class="${w.hot ? 'hot' : ''}" style="opacity:${t >= w.s - 0.06 ? 1 : 0};transform:${w.hot ? `scale(${1.35 - 0.35 * q})` : `translateY(${(1 - q) * 16}px)`}">${w.w}</span>`; }).join('');
 }
-await document.fonts.load('900 40px R'); await document.fonts.load('700 40px R'); await document.fonts.ready;
+await document.fonts.load('700 40px K'); await document.fonts.load('900 40px R'); await document.fonts.load('700 40px R'); await document.fonts.ready;
 window.seek = (f) => { draw(f); };
 window.frames_ = reel.frames; draw(0); window.ready = true;

@@ -1231,18 +1231,30 @@
     {
      "who": "bot",
      "say": "So this one *shows* you.",
-     "shot": "bot",
+     "shot": "wide",
      "bot": "happy/up/up",
-     "sam": "happy/up",
+     "sam": "shock/up",
      "sfx": [
       [
        "pop",
        0
+      ],
+      [
+       "heart",
+       1.0
       ]
      ],
-     "after": 0.45,
-     "panel": "algo",
-     "tag": "THIS *ONE*"
+     "after": 0.95,
+     "panel": "pic",
+     "tag": "THIS *ONE*",
+     "film": [
+      [
+       0.1,
+       "heart",
+       "01",
+       1.3
+      ]
+     ]
     },
     {
      "who": "bot",
@@ -1519,6 +1531,579 @@
       ]
      ],
      "after": 0.1
+    }
+   ]
+  },
+  "book": {
+   "world": "book",
+   "music": 0,
+   "student": "jun",
+   "lines": [
+    {
+     "who": "sam",
+     "say": "Someone just made textbooks *come alive.*",
+     "shot": "stone",
+     "bot": "flat/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "whoosh",
+       0
+      ],
+      [
+       "smash",
+       "come"
+      ],
+      [
+       "sparkle",
+       "come"
+      ]
+     ],
+     "after": 0.35,
+     "lead": 0.08,
+     "speed": 1.15,
+     "fx": [
+      [
+       "hit",
+       "come"
+      ],
+      [
+       "ring",
+       "come",
+       540,
+       560
+      ],
+      [
+       "spark",
+       "come",
+       540,
+       560
+      ]
+     ],
+     "film": [
+      [
+       0,
+       "heart",
+       ""
+      ],
+      [
+       "come",
+       "heart",
+       "0"
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Same page. Now it *beats.*",
+     "shot": "stone",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "heart",
+       "beats"
+      ]
+     ],
+     "after": 0.9,
+     "film": [
+      [
+       "beats",
+       "heart",
+       "15"
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "Okay. Do a *volcano.*",
+     "shot": "sam",
+     "bot": "happy/up",
+     "sam": "smug/cam",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "boom",
+       "volcano"
+      ],
+      [
+       "smash",
+       "volcano"
+      ]
+     ],
+     "after": 1.75,
+     "film": [
+      [
+       0,
+       "volcano",
+       ""
+      ],
+      [
+       "volcano",
+       "volcano",
+       "012",
+       1.25
+      ]
+     ],
+     "panel": "pic",
+     "tag": "19 PICTURES DO *THIS*"
+    },
+    {
+     "who": "bot",
+     "say": "An *engine.*",
+     "shot": "bot",
+     "bot": "happy/up/point",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "blips",
+       0.3
+      ]
+     ],
+     "after": 0.95,
+     "film": [
+      [
+       0,
+       "car-engine",
+       "012",
+       1.9
+      ]
+     ],
+     "panel": "pic",
+     "tag": "19 PICTURES DO *THIS*"
+    },
+    {
+     "who": "bot",
+     "say": "A *geyser.*",
+     "shot": "bot",
+     "bot": "happy/up/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "whoosh",
+       0.75
+      ]
+     ],
+     "after": 1.1,
+     "film": [
+      [
+       0,
+       "geyser",
+       "012",
+       1.9
+      ]
+     ],
+     "panel": "pic",
+     "tag": "19 PICTURES DO *THIS*"
+    },
+    {
+     "who": "sam",
+     "say": "How do I *get* this?",
+     "shot": "sam0",
+     "bot": "happy/sam",
+     "sam": "shock/bot",
+     "sfx": [],
+     "after": 0.05
+    },
+    {
+     "who": "bot",
+     "say": "You ask Claude to *teach* you.",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "keys",
+       0.05
+      ]
+     ],
+     "after": 0.5,
+     "panel": "topics",
+     "tag": "*1* · TYPE A TOPIC"
+    },
+    {
+     "who": "bot",
+     "say": "It makes you *guess* first.",
+     "shot": "wide",
+     "bot": "smug/sam",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "ding",
+       1.0
+      ]
+     ],
+     "after": 0.35,
+     "panel": "ask",
+     "tag": "*2* · YOU GUESS"
+    },
+    {
+     "who": "bot",
+     "say": "Then the page shows you *why.*",
+     "shot": "wide",
+     "bot": "happy/up/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "heart",
+       1.1
+      ]
+     ],
+     "after": 0.9,
+     "film": [
+      [
+       0.1,
+       "heart",
+       "01",
+       1.15
+      ]
+     ],
+     "panel": "pic",
+     "tag": "*3* · IT SHOWS YOU"
+    },
+    {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP. Free and *open source.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.3,
+     "speed": 1.2,
+     "panel": "name"
+    },
+    {
+     "who": "sam",
+     "say": "Comment *learn* and I'll send you the link.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/wave",
+     "bot": "happy/cam/point",
+     "after": 0.55,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
+     ]
+    }
+   ]
+  },
+  "notes": {
+   "world": "notes",
+   "music": 1,
+   "student": "jun",
+   "sources": [
+    [
+     "Your notes",
+     "photosynthesis-notes.txt"
+    ],
+    [
+     "Overview of Photosynthesis",
+     "openstax.org"
+    ],
+    [
+     "Using Light Energy to Make Organic Molecules",
+     "openstax.org"
+    ],
+    [
+     "O₂ comes from H₂O",
+     "macmillanusa.com"
+    ]
+   ],
+   "lines": [
+    {
+     "who": "bot",
+     "say": "Your notes are *wrong.*",
+     "shot": "stone",
+     "bot": "smug/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "ticks",
+       0
+      ],
+      [
+       "stamp",
+       "wrong"
+      ],
+      [
+       "slam",
+       "wrong"
+      ]
+     ],
+     "after": 0.35,
+     "lead": 0.1,
+     "speed": 1.0,
+     "fx": [
+      [
+       "hit",
+       "wrong"
+      ],
+      [
+       "ring",
+       "wrong",
+       540,
+       740
+      ],
+      [
+       "spark",
+       "wrong",
+       540,
+       740
+      ]
+     ]
+    },
+    {
+     "who": "sam",
+     "say": "What? That's from *class.*",
+     "shot": "stone",
+     "bot": "flat/sam",
+     "sam": "shock/up",
+     "sfx": [],
+     "after": 0.05
+    },
+    {
+     "who": "bot",
+     "say": "Oxygen comes from the *water.* Not the CO2.",
+     "shot": "stone",
+     "bot": "happy/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "whip",
+       "water"
+      ],
+      [
+       "ding",
+       "water"
+      ]
+     ],
+     "after": 0.2,
+     "speed": 1.2
+    },
+    {
+     "who": "sam",
+     "say": "That was about to be on my *exam.*",
+     "shot": "sam0",
+     "bot": "smug/sam",
+     "sam": "sad/cam",
+     "sfx": [],
+     "after": 0.1
+    },
+    {
+     "who": "bot",
+     "say": "So give Claude your *notes.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "keys",
+       0.35
+      ]
+     ],
+     "after": 0.6,
+     "panel": "attach",
+     "tag": "*1* · DROP YOUR NOTES IN"
+    },
+    {
+     "who": "bot",
+     "say": "It checks them against *real sources.*",
+     "shot": "wide",
+     "bot": "happy/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "tick3",
+       0.08
+      ]
+     ],
+     "after": 0.15,
+     "panel": "sources",
+     "tag": "*2* · IT CHECKS THEM",
+     "speed": 1.2
+    },
+    {
+     "who": "bot",
+     "say": "Then teaches them back in the *same order.*",
+     "shot": "bot",
+     "bot": "happy/up/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ]
+     ],
+     "after": 0.2,
+     "panel": "goal",
+     "tag": "*3* · IT TEACHES YOU"
+    },
+    {
+     "who": "sam",
+     "say": "And before the *test?*",
+     "shot": "sam0",
+     "bot": "happy/sam",
+     "sam": "flat/bot",
+     "sfx": [],
+     "after": 0.05
+    },
+    {
+     "who": "bot",
+     "say": "Just say *test me.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "pop",
+       0.5
+      ],
+      [
+       "pop",
+       1.0
+      ]
+     ],
+     "after": 0.5,
+     "panel": "test",
+     "tag": "*4* · SAY \"TEST ME\""
+    },
+    {
+     "who": "bot",
+     "say": "You see what's *weak.* And what to *change.*",
+     "shot": "wide",
+     "bot": "happy/up/point",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "whoosh",
+       "and"
+      ]
+     ],
+     "after": 0.7,
+     "speed": 1.15,
+     "panel": "results",
+     "tag": "*4* · SAY \"TEST ME\""
+    },
+    {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP. Free and *open source.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.3,
+     "speed": 1.2,
+     "panel": "name"
+    },
+    {
+     "who": "sam",
+     "say": "Comment *learn* and I'll send you the link.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/wave",
+     "bot": "happy/cam/point",
+     "after": 0.55,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
+     ]
     }
    ]
   }
