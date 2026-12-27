@@ -1,21 +1,19 @@
 # Handoff
 
-For whoever takes this work over. As of 26 December 2026.
+For whoever takes this work over. As of 27 December 2026.
 
 **learn** (npm `visualize-mcp`, MIT) is an MCP server that gives lessons in an AI chat. [`README.md`](../README.md) says what it does, how to add it and what it keeps. [`FEATURES.md`](../FEATURES.md) goes through the lesson page, feature by feature. This file says what is live, how the parts hang together, how to test and release them, what was never tried and what is open.
 
-## What is live, and what is only here
+## What is live
 
 | What | Live | Where |
 |---|---|---|
 | npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
-| Hosted server | 0.5.0, since 20 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Hosted server | 0.6.0, since 27 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
 | Website | the home page with five subjects, as it is since 26 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-`main` holds 0.5.0, with an older website than the live one.
-
-`claude/release-next` holds what becomes 0.6.0: the new lesson page, lessons on the student's own notes, and the website with five subjects. Its version number says 0.6.0 already; nothing of it is out yet, except the website. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md).
+`main` holds 0.6.0 and the website as it is live. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md). The npm package and the bundle are still to come: steps 2 and 3 under Release.
 
 ## How the parts hang together
 
@@ -94,7 +92,7 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
    ```
 
 4. **The hosted server.** `npx wrangler login` once, then `npm run deploy:worker`. `/health` answers `ok`. Ask for a lesson in Claude, and look at the processor time with `npx wrangler tail --format json` (`cpuTime`): the free plan gives a request 10 ms, and a lesson can take more.
-5. **The website.** Change its words about sources first (under Open). Then `npm run deploy:site` packs `site/` into one script, checks that script and the page on it, uploads it to the Worker and to Pages, and compares both addresses with the files. It stops at the first thing that fails. `node site/tools/deploy.mjs --dry-run` does all but the uploads. `node site/tools/live.mjs` says at any time whether what is live is what lies here.
+5. **The website.** `npm run deploy:site` packs `site/` into one script, checks that script and the page on it, uploads it to the Worker and to Pages, and compares both addresses with the files. It stops at the first thing that fails. `node site/tools/deploy.mjs --dry-run` does all but the uploads. `node site/tools/live.mjs` says at any time whether what is live is what lies here.
 
 Then change the table at the top of this file.
 
@@ -129,10 +127,9 @@ The five on the website are those of 0.5.0, put into this page. Each says about 
 
 ## Open
 
-**Before or at the release**
+**The branches**
 
-- Two sentences in `site/index.html` stop being true once the hosted server gives lessons on own notes: "It needs at least 3 from 2 sites, or it makes no lesson." (own notes need 2 web pages) and "Every written part links to the pages it came from." (a page of somebody's notes has no link). `site/tools/check.mjs` holds the first.
-- The history of `claude/release-next` holds about 170 MB of test pictures that are no longer in the folder. Merged as it is, every clone gets them for good. To keep them out, merge it as one commit, then delete the branches that hold them.
+- 0.6.0 came into `main` as one commit, because the history of `claude/release-next` holds about 170 MB of test pictures. The branches that hold them can be deleted once nothing on them is needed.
 
 **The page**
 
