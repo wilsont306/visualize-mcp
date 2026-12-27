@@ -22,3 +22,15 @@ Sent already: lock, battery, animal cell. Smooth ER gets id "smooth".
 - step 3 could say when it starts to hurt.
 - "Under it is a cave": the reader believes it is at first softened dentin, not an empty space. To check.
 - the bacteria in the cave have a small name only from near.
+## earthquake fault
+- to check: how much slower the S-wave is (the model draws it at 0.58 of the P-wave's speed, the flat page at about 0.62).
+- step 5 "usually they move the ground most and do the most damage" holds mostly farther away. Better "Farther away they usually move the ground most and do much of the damage." (fairly sure)
+- step 3, add: "The small arrows show how the rock shakes."
+- flat page: D's dot is at the very top of the fault, close to the grass. Put it halfway down.
+## car engine
+- step 6, a child asks what turns it the rest of the time. Add "In between, a heavy wheel and the other cylinders keep it going." (sure)
+- the drawing's simplified says springs are left out and petrol comes through the port; the model has springs. "In many newer cars the petrol is sprayed straight into the cylinder." (fairly sure)
+- a small name for ring1 (piston ring) would help from near: "Piston ring", "It seals the gap, so that the hot gas can't slip past."
+## cone (for the text of 14b26309)
+- because: "down from half to a third" is true, but a bright child may ask why not a quarter, and "On paper" is unclear. Better "Cut flat, the cone looks like half of the can. But it gets narrower from front to back too, so halfway down a slice is only a quarter as large. Add up all the slices, and you get a third." (fairly sure)
+- a third step would help: "Pour a second time", then "Pour a third time". The model can follow. Not a must.
