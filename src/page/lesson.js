@@ -2360,7 +2360,7 @@ export function start() {
   const late = (c) => ({
     say: (text) => onShow(c.step) && say(text),
     inView: (show, ...how) => onShow(c.step) && inView(show, ...how),
-    live: () => steps.includes(c.step),
+    live: () => ofLesson().includes(c.step),
   });
   const codeView = (b, c, { review = null } = {}) => {
     const key = `${b.id}:0`;
@@ -2402,7 +2402,7 @@ export function start() {
   }
   function reloadPython() {
     runPython = null;
-    loadPython().then(() => steps.forEach((s) => s.c.pythonUp?.()), () => {});
+    loadPython().then(() => ofLesson().forEach((s) => s.c.pythonUp?.()), () => {});
     return pythonReady;
   }
 
@@ -3201,6 +3201,7 @@ export function start() {
     at = paced ? -1 : k;
     drawn = new WeakMap(); // the lists are drawn afresh: their buttons go to the steps they were drawn from
     $('steps').replaceChildren(...steps.map((s) => s.row));
+    for (const s of steps) s.c.repaint?.(); // the page's look may have changed while they were away
     if (paced) go(k);
     else {
       showAll();

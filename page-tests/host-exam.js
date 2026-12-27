@@ -8,7 +8,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { useHost, load, openHost, until, now, primary, label, press, opened, at, toStep, client, browser, said, steady, setWidth, msg, claude, paintChat, CHATS, lowContrast } from './harness.js';
+import { useHost, load, openHost, until, now, primary, label, press, opened, at, toStep, client, browser, said, steady, setWidth, msg, claude, paintChat, CHATS, lowContrast, servePython } from './harness.js';
 import { leaf, give, walk as walkLeaf } from './leaf.js';
 import { buildLesson } from '../src/page.js';
 
@@ -29,12 +29,15 @@ before(async () => {
   given.practice = await call('practice', { research: id, title: 'Photosynthesis', problems, sources });
 });
 
+const PYTHON = /cdn\.jsdelivr\.net/;
 const CHAT = { message: { text: {} }, updateModelContext: { text: {} } };
 const FULL = { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] };
 // Opens one of them. change: what to change in its lesson, given to the page past the server's checks. caps: what the chat
-// takes; context and size: how it shows the page.
-async function show(name, { change = null, caps = CHAT, context = FULL, size = { width: 1000 } } = {}) {
+// takes; context and size: how it shows the page. python: whether the page gets Python, where a lesson has a program.
+async function show(name, { change = null, caps = CHAT, context = FULL, size = { width: 1000 }, python = false } = {}) {
   const host = await openHost(caps, context, size);
+  if (python) await servePython(host.tab);
+  else await host.tab.route(PYTHON, (route) => route.abort());
   const { args, result } = structuredClone(given[name]);
   change?.(result.structuredContent);
   await host.bridge.sendToolInput({ arguments: args });
@@ -914,6 +917,82 @@ test('with fewer than four new cases left, Test me asks Claude; where the chat t
     await button(frame, 'Test me').click();
     assert.equal(await at(frame), 'step-recap');
     assert.match(await frame.locator('#copy-text').inputValue(), /^I’ve finished the lesson “Photosynthesis: the two stages”\. Can you test me on this\? Please make it a mock exam/);
+  } finally {
+    await tab.close();
+  }
+});
+
+// The lesson with the two steps that have new cases enough, and programs after them.
+const withPrograms = (...programs) => ({ lesson }) => {
+  lesson.blocks = lesson.blocks.filter((b) => ['night', 'count'].includes(b.id));
+  lesson.blocks.push(...programs.map((b) => ({ type: 'code', title: `Program ${b.id}`, prompt: 'Read it first.', language: 'python', because: 'It counts up.', sources: [1], ...b })));
+};
+// Its questions, all right, up to the first program.
+async function toPrograms(frame) {
+  await press(frame);
+  for (const b of given.lesson.args.lesson.blocks.filter(({ id }) => ['night', 'count'].includes(id))) {
+    for (const q of b.questions ?? b.problems) {
+      await give(now(frame), q);
+      await press(frame);
+      await press(frame);
+    }
+  }
+}
+const step = (frame, id) => frame.locator(`#chips [data-step="${id}"]`).click();
+
+test('a program that ends while the short test has the page has its output on its card when the student is back', { timeout: 180000 }, async () => {
+  const program = { id: 'slow', task: 'run', code: 'import time\nend = time.time() + 1.5\nwhile time.time() < end:\n    pass\nprint("counted")' };
+  const { tab, frame } = await show('lesson', { change: withPrograms(program), python: true });
+  try {
+    await toPrograms(frame);
+    assert.equal(await at(frame), 'step-slow');
+    const out = () => frame.locator('#step-slow .code-out').textContent();
+    await press(frame); // Run
+    await until(out, (text) => text.trim() === 'counted', 'the first run', 90000);
+    await button(frame, 'Run again').click();
+    await step(frame, 'recap');
+    assert.equal(await label(frame), 'Test me');
+    await press(frame);
+    assert.equal(await at(frame), 'step-question-1');
+    await tab.waitForTimeout(6000); // the program is over by now
+    await button(frame, 'Back to the lesson').click();
+    await step(frame, 'slow');
+    assert.equal((await now(frame).locator('.status').textContent()).trim(), '', 'nothing runs any more');
+    assert.equal((await out()).trim(), 'counted');
+    assert.equal(await now(frame).locator('.busy').count(), 0);
+  } finally {
+    await tab.close();
+  }
+});
+
+test('Python that comes while the short test has the page is there for every program of the lesson', { timeout: 180000 }, async () => {
+  const programs = ['one', 'two'].map((id) => ({ id, task: 'predict', code: `print(len("${id}"))` }));
+  const { tab, frame } = await show('lesson', { caps: {}, change: withPrograms(...programs) });
+  try {
+    await toPrograms(frame);
+    for (const { id } of programs) {
+      assert.equal(await at(frame), `step-${id}`);
+      await until(() => now(frame).locator('.py-down').isVisible(), Boolean, 'the page to say that Python did not load');
+      await now(frame).locator('.code-guess').fill('3');
+      await press(frame);
+      await until(() => label(frame), (words) => words === 'Continue', 'the way on');
+      await press(frame);
+    }
+    // The review could check them now, and is skipped.
+    while ((await at(frame)) !== 'step-recap') await button(frame, 'Skip').click();
+    await step(frame, 'one');
+    await tab.unroute(PYTHON);
+    await servePython(tab);
+    await button(frame, 'Try again').click();
+    await step(frame, 'recap');
+    await button(frame, 'Test me').click();
+    assert.equal(await at(frame), 'step-question-1');
+    await tab.waitForTimeout(12000); // Python is there by now
+    await button(frame, 'Back to the lesson').click();
+    for (const { id } of programs) {
+      await step(frame, id);
+      assert.equal(await now(frame).locator('.py-down').isVisible(), false, `${id}: Python is there`);
+    }
   } finally {
     await tab.close();
   }
