@@ -252,10 +252,14 @@ function park() {
   };
 }
 
-function lab() {
-  $('#sky').style.background = 'radial-gradient(circle at 50% 36%,#2b2f3d,#12141c 48%,#050609)';
+function glassStage(tint) {
+  $('#sky').style.background = `radial-gradient(circle at 50% 36%,${tint},#12141c 48%,#050609)`;
   const glass = new Reflector(new THREE.CircleGeometry(14, 64), { textureWidth: 540, textureHeight: 960, color: 0x9a9a9a }); glass.rotation.x = -Math.PI / 2; glass.position.y = -0.03; scene.add(glass);
   const veil = mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 0.6, transparent: true, opacity: 0.6 }), 0, -0.02, 0); veil.rotation.x = -Math.PI / 2;
+}
+
+function lab() {
+  glassStage('#2b2f3d');
   const dust = drifting(24, 0, 0xffc9a8);
   // The hook: the name of the algorithm, out of order, sorts itself.
   const LET = Array(9).fill(0xf3eee4), title = [word(scene, 'QUICK', 1.0, (i) => glow(LET[i], 0.12), 0.5), word(scene, 'SORT', 1.0, (i) => glow(LET[i + 5], 0.12), 0.5)];
@@ -330,7 +334,67 @@ function lab() {
     world.shake = t - D > 0.12 ? 0.18 * Math.exp(-(t - D - 0.12) * 9) : 0;
   };
 }
-({ grave, park, lab })[reel.world]();
+
+// ---------- the study-app openings: one phone or one padlock, then the same story
+const GLYPH = { // drawn on a 100 x 100 square
+  cards(c) { for (const [r, o, x] of [[-0.32, 0.5, 36], [0.14, 1, 60]]) { c.save(); c.translate(x, 51); c.rotate(r); c.beginPath(); c.roundRect(-18, -26, 36, 52, 7); c.globalCompositeOperation = 'destination-out'; c.lineWidth = 8; c.stroke(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = o; c.fill(); c.restore(); } },
+  check(c) { c.lineWidth = 13; c.beginPath(); c.moveTo(25, 53); c.lineTo(43, 70); c.lineTo(76, 32); c.stroke(); },
+  ask(c) { c.font = '900 72px R'; c.fillText('?', 50, 76); }, grade(c) { c.font = '900 52px R'; c.fillText('A+', 50, 69); }, words(c) { c.font = '900 54px R'; c.fillText('Aa', 50, 69); },
+  timer(c) { c.lineWidth = 9; c.beginPath(); c.arc(50, 54, 25, 0, 7); c.moveTo(50, 54); c.lineTo(50, 40); c.moveTo(50, 54); c.lineTo(61, 60); c.moveTo(42, 20); c.lineTo(58, 20); c.stroke(); },
+  book(c) { c.beginPath(); c.roundRect(18, 28, 30, 44, 5); c.roundRect(52, 28, 30, 44, 5); c.fill(); }, notes(c) { c.lineWidth = 9; c.beginPath(); for (const [y, x] of [[32, 76], [50, 76], [68, 56]]) { c.moveTo(25, y); c.lineTo(x, y); } c.stroke(); },
+  star(c) { c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 14 : 32, a = i * Math.PI / 5 - Math.PI / 2; c.lineTo(50 + r * Math.cos(a), 52 + r * Math.sin(a)); } c.fill(); },
+};
+const ICONS = [['cards', 0x5b6ef5], ['check', 0x3fb87c], ['ask', 0x9b6bf0], ['book', 0xe0a13a], ['grade', 0xe35d6a], ['timer', 0x2fa6b8], ['words', 0x4b8bf0], ['notes', 0x6c7690], ['star', 0xe58a3c]];
+function sticker(draw, w, parent, z, color = '#fff') {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 200; const c = cv.getContext('2d'); c.scale(2, 2); c.fillStyle = c.strokeStyle = color; c.lineCap = c.lineJoin = 'round'; c.textAlign = 'center'; draw(c);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const m = mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), 0, 0, z, parent); m.castShadow = false; return m;
+}
+function phone(badges) {
+  const g = group(scene, 0.35, 0, -1.7), body = group(g); mesh(box(3.7, 6.7, 0.34, 0.16), mat(0x2a2e3a, { roughness: 0.3 }), 0, 3.4, 0, body);
+  mesh(box(3.42, 6.42, 0.05, 0.02), mat(0x141a2e, { emissive: 0x27345e, emissiveIntensity: 0.9 }), 0, 3.4, 0.17, body).castShadow = false; mesh(box(0.95, 0.2, 0.04, 0.02), 0x050609, 0, 6.33, 0.2, body);
+  const icons = ICONS.map(([n, col], i) => { const o = group(scene, 0.35 + (i % 3 - 1) * 1.06, 5.62 - Math.floor(i / 3) * 0.98, -1.42); o.home = o.position.clone(); mesh(box(0.8, 0.8, 0.14, 0.07), mat(col, { emissive: col, emissiveIntensity: 0.35 }), 0, 0, 0, o); sticker(GLYPH[n], 0.72, o, 0.08);
+    if (badges) { mesh(ball(0.17, 20), mat(0xf3eee4, { emissive: 0xf3eee4, emissiveIntensity: 0.5 }), -0.38, 0.38, 0.1, o).scale.z = 0.4; sticker((c) => { c.lineWidth = 17; c.beginPath(); c.moveTo(30, 30); c.lineTo(70, 70); c.moveTo(70, 30); c.lineTo(30, 70); c.stroke(); }, 0.24, o, 0.18, '#12141c').position.set(-0.38, 0.38, 0.18); }
+    return o; });
+  return { g, body, icons };
+}
+// "Someone just killed study apps": Claude lands on the phone.
+function crush() {
+  glassStage('#33304a'); const { g, body, icons } = phone(false), hit = wordAt(lines[0], 'killed') + 0.06, over = lines[1].end, dust = drifting(20, 0, 0xffc9a8);
+  burst(hit, 80, [0x2a2e3a, 0x5b6ef5, 0xd97757, 0xffffff], { x: 0.35, y: 0.6, z: -0.9, up: 7, wide: 6, size: 0.2, life: 1.3, seed: 31 });
+  world.tick = (t) => {
+    drift(dust, t); const a = t - hit, k = clamp((t + 0.08) / (hit + 0.08)), feet = a < 0 ? mix(6.9, 0, k ** 5) : 0, back1 = ease((a - 0.5) / 0.35);
+    g.visible = t < over; body.scale.y = a < 0 ? Math.min(1, Math.max(0.03, feet / 6.75)) : 0.03; body.scale.x = 1 + 0.12 * (1 - body.scale.y);
+    icons.forEach((o, i) => { o.visible = a < 1.2 && g.visible; if (feet > 6.75 && a < 0) { o.position.copy(o.home); o.rotation.set(0, 0, 0.05 * Math.sin(t * 16 + i * 2)); } else if (a < 0) { o.position.y = o.home.y * body.scale.y; } else fling(o, i, a, { up: 7, wide: 6, near: 8 }); });
+    bot.g.position.set(mix(0.45, 1.0, back1), a < 0 ? feet + 0.1 : mix(0.2, 0, back1) + Math.sin(back1 * Math.PI) * 0.7, mix(-1.5, 0, back1)); bot.g.scale.setScalar(mix(1.75, 1, back1));
+    if (a > 0 && a < 0.5) { const u = 0.32 * Math.exp(-a * 8) * Math.cos(a * 24); bot.lean.scale.set(1 + u * 0.7, 1 - u, 1); }
+    world.shake = a > 0 ? 0.34 * Math.exp(-a * 8) : 0;
+  };
+}
+// "Delete your study apps": the icons wobble like on a phone, then go.
+function wipe() {
+  glassStage('#33304a'); const { g, body, icons } = phone(true), from = wordAt(lines[0], 'study') + 0.1, over = lines[1].end, dust = drifting(20, 0, 0xffc9a8), gone = (i) => from + i * 0.085;
+  icons.forEach((o, i) => burst(gone(i), 9, [ICONS[i][1], 0xffffff], { x: o.home.x, y: o.home.y, z: -1.1, up: 2.5, wide: 2.4, size: 0.13, life: 0.6, seed: 40 + i }));
+  world.tick = (t) => {
+    drift(dust, t); g.visible = t < over; const fall = clamp((t - gone(9) - 0.25) / 0.5) ** 2; body.rotation.x = -fall * 1.45;
+    icons.forEach((o, i) => { const a = t - gone(i); o.visible = a < 0.12; o.position.copy(o.home); o.rotation.set(0, 0, 0.075 * Math.sin(t * 24 + i * 2.1)); o.scale.setScalar(a < 0 ? 1 : Math.max(0.01, 1.25 - a * 10)); });
+    world.shake = fall >= 1 ? 0.2 * Math.exp(-(t - gone(9) - 0.75) * 9) : 0;
+  };
+}
+// "Learning is now open source": the padlock comes off the word.
+function unlock() {
+  glassStage('#3a2f3a'); const dust = drifting(20, 0, 0xffc9a8), open = wordAt(lines[0], 'open') + 0.05, over = lines[1].end, steel = mat(0xaab2c2, { roughness: 0.3, metalness: 0.35 });
+  const rows = [['LEARN', 6.0], ['ING', 4.7]].map(([w, y]) => { const r = word(scene, w, 0.88, () => glow(0xf3eee4, 0.1), 0.45); r.position.set(0, y, -1.6); return r; }), DIM = new THREE.Color(0x7d849a), LIT = new THREE.Color(0xf3eee4);
+  const lock = group(scene, 0, 4.85, -0.3), sh = group(lock, 0, 0.55, 0); mesh(box(2.0, 1.65, 0.6, 0.22), mat(0xd97757, { roughness: 0.4, emissive: 0xd97757, emissiveIntensity: 0.15 }), 0, -0.35, 0, lock); mesh(ball(0.2), 0x1a0f0c, 0, -0.22, 0.27, lock).scale.z = 0.3; mesh(box(0.14, 0.42, 0.06, 0.03), 0x1a0f0c, 0, -0.48, 0.3, lock);
+  mesh(new THREE.TorusGeometry(0.62, 0.15, 14, 40, Math.PI), steel, 0, 0.42, 0, sh); for (const x of [-0.62, 0.62]) mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.55, 16), steel, x, 0.16, 0, sh);
+  burst(open, 60, [0xd97757, 0xffffff, 0xffb38a], { y: 4.8, z: -0.4, up: 5, wide: 6, size: 0.16, life: 1.3, seed: 51 });
+  world.tick = (t) => {
+    drift(dust, t); const a = t - open; sh.position.set(a > -0.1 ? 0.0 : 0, 0.55 + 0.45 * ease((a + 0.1) / 0.1), 0); sh.rotation.y = a > 0 ? -a * 9 : 0;
+    lock.visible = a < 1.1; if (a < 0) { lock.position.set(0, 4.85, -0.3); lock.rotation.set(0, 0.25 * Math.sin(t * 9), 0.13 * Math.sin(t * 26)); lock.scale.setScalar(1 + 0.12 * clamp((t + 0.1) / open)); } else { lock.position.set(a * 1.6, 4.85 + 3.5 * a - 8 * a * a, -0.3 + a * 5); lock.rotation.set(a * 5, a * 3, a * 4); }
+    rows.forEach((r, n) => { r.visible = t < over; r.letters.forEach((m, i) => { const b = a - (i + n * 5) * 0.035, on = clamp(b / 0.1), q = b > 0 ? 0.35 * Math.exp(-b * 7) * Math.cos(b * 20) : 0; m.position.y = m.home.y + (b > 0 ? 0.35 * Math.exp(-b * 6) * Math.abs(Math.sin(b * 12)) : 0.03 * Math.sin(t * 20 + i)); m.scale.setScalar(1 + q); m.material.color.copy(DIM).lerp(LIT, on); m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = 0.1 + 0.35 * on + (b > 0 ? 0.8 * Math.exp(-b * 5) : 0); }); });
+    world.shake = a > 0 ? 0.26 * Math.exp(-a * 9) : 0;
+  };
+}
+({ grave, park, lab, crush, wipe, unlock })[reel.world]();
 
 // ---------- panels: what the top half shows
 const S = '/marketing/reels/build/shots/';
@@ -340,26 +404,31 @@ const pad = (n) => String(n).padStart(3, '0');
 const uses = new Set(lines.map((l) => l.panel?.replace(/\d/, '')));
 await Promise.all([
   ...(uses.has('algo') ? Array.from({ length: 38 }, (_, i) => load(`algo-${pad(i)}`)) : []),
-  ...(uses.has('rig') ? Array.from({ length: 61 }, (_, i) => load(`rig-${pad(i)}`)) : []),
-  ...(uses.has('steps') ? [load('steps')] : []), ...(uses.has('quiz') ? [0, 1, 2].map((i) => load(`quiz-${i}`)) : []),
+  ...(uses.has('rig') || uses.has('make') ? Array.from({ length: 61 }, (_, i) => load(`rig-${pad(i)}`)) : []),
+  ...(uses.has('steps') ? [load('steps')] : []), ...(uses.has('quiz') || uses.has('make') ? [0, 1, 2].map((i) => load(`quiz-${i}`)) : []),
 ]);
 const film = (img, h = 680) => { const w = img.width * h / img.height; const f = Math.min(1, 850 / w); return `<div class="card" style="width:${w * f}px;height:${h * f}px"><img src="${img.src}" style="width:100%"></div>`; };
 // The same picture, larger, showing `h` pixels of it from `top` down.
 const zoom = (img, w, top, h = 690) => `<div class="card" style="width:${w}px;height:${h}px"><img src="${img.src}" style="width:${w}px;margin-top:${-top * w / img.width}px"></div>`;
 const WALL = 'Quicksort is a divide-and-conquer algorithm in which an element, termed the pivot, is selected and the remaining elements are partitioned into two sub-arrays according to whether they compare less than or greater than said pivot, whereupon the sub-arrays are sorted recursively. The partition procedure rearranges the array in place such that the pivot occupies its final position. In the worst case, wherein the pivot is consistently the extremal element, the recurrence T(n) = T(n − 1) + Θ(n) obtains, and the running time is therefore quadratic in the number of elements. It is left to the reader to verify that the expected number of comparisons under a uniformly random permutation is O(n log n), and to extend the preceding argument to arrays containing duplicate keys. ';
-const TYPED = 'Teach me how to do a kickflip';
+const TYPED = 'Teach me how to do a kickflip', TOPICS = ['quicksort', 'a kickflip', 'black holes', 'Python'];
 const SOURCES = [['How to Kickflip', 'brailleskateboarding.com'], ['4 Step Kickflip Tutorial', 'masterclass.com'], ['How to kickflip on a skateboard', 'surfertoday.com'], ['Skateboarding Safety', 'orthoinfo.aaos.org']];
 const at = (name) => pics[name];
 const PANEL = {
   wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
   algo: (a) => film(at(`algo-${pad(Math.min(37, Math.floor(a * 17)))}`)),
   prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
+  topics: (a) => { const each = 0.52, n = Math.min(TOPICS.length - 1, Math.floor(a / each)), w = TOPICS[n], k = Math.floor((a - n * each) * 42); return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid #d97757;border-radius:30px;padding:40px 36px;background:#fff;min-height:290px;font:700 72px/1.2 R">Teach me<br><span style="color:#d2603c">${w.slice(0, k)}</span><span style="color:#d97757">|</span></div></div>`; },
+  flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 170 : 78}px/1.1 R;text-align:center">${back2 ? 'O(n²)' : "Quicksort's<br>worst case?"}</div></div></div>`; },
+  mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">LICENSE</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
+  // Three pictures on the three words in *stars*: sources, the 3D lesson, the quiz.
+  make: (a, l, key, own) => { const [, two, three] = l.words.filter((w) => w.hot).map((w) => w.s - l.start - 0.05); return own >= three ? PANEL.quiz(own - three, l, 'quiz', own - three) : own >= two ? PANEL.rig(own - two, l, 'rig', own - two) : PANEL.sources(own); },
   sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
   rig: (a, l, key, own) => { let f; if (key === 'rig3') f = own < 0.3 ? 60 : 60 - 42 * (0.5 - 0.5 * Math.cos((own - 0.3) * 5.5)); else if (key === 'rig2') f = mix(20, 60, clamp(own / 1.15)); else f = lines.some((x) => x.panel === 'rig2') ? mix(0, 22, ease(own / 1.1)) : clamp(own / 1.3) * 60; return zoom(at(`rig-${pad(Math.round(clamp(f, 0, 60)))}`), 820, key === 'rig3' ? mix(164, 382, ease(own / 0.35)) : 164); },
   quiz: (a, l, key, own) => { const n = key === 'quiz2' ? 2 : a > 0.45 ? 1 : 0; const img = at(`quiz-${n}`); const s = key === 'quiz2' ? Math.sin(own * 45) * 14 * Math.exp(-own * 9) : 0; return `<div style="transform:translateX(${s}px)">${n === 2 ? zoom(img, 856, mix(0, 196, ease(own / 0.3)), 700) : film(img, 660)}</div>`; },
   steps: (a) => { const k = ease((a - 0.1) / 0.4); return `<div class="card" style="width:856px;height:680px"><img src="${at('steps').src}" style="width:856px;transform:translateY(${mix(-120, -at('steps').height * 0.52, k)}px)"></div>`; },
   fifty: (a) => { const n = Math.round(mix(12, 50, out(a / 0.75))); return `<div style="font:900 ${n < 50 ? 430 : 520}px/.9 R;color:#f3eee4;-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${Math.sin(a * 40) * (n < 50 ? 2 : 0) - 4}deg) scale(${n < 50 ? 1 : 1 + 0.3 * Math.exp(-(a - 0.6) * 8)})">${n}</div>`; },
-  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#f3eee4;display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="display:inline-block;margin-top:20px;padding:14px 40px 10px;font:900 48px/1.2 R;color:#fff">${nm ? `<span style="color:#d97757">${nm}</span><br>` : ''}Free. Works inside ${logoSvg(56, a * 60)} Claude</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
+  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm } = reel.brand; return `<div style="text-align:center;width:860px"><div style="font:900 74px/1 R;color:#f3eee4;display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:#fff">${nm ? `<span style="color:#d97757">${nm}</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:#ffc9a8">Free · open source · works inside ${logoSvg(44, a * 60)} Claude</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
 };
 
 // ---------- the cuts
@@ -376,7 +445,7 @@ const base = (l) => l?.panel?.replace(/\d/, '');
 function draw(frame) {
   const t = frame / fps; let i = lines.findIndex((l) => t < l.end - 1e-6); if (i < 0) i = lines.length - 1;
   const line = lines[i], own = t - line.start;
-  sam.g.position.set(-0.95, 0, 0); sam.lean.rotation.set(0, 0, 0); sam.lean.scale.set(1, 1, 1); world.air = 0;
+  sam.g.position.set(-0.95, 0, 0); bot.g.position.set(1, 0, 0); bot.g.scale.setScalar(1); sam.lean.rotation.set(0, 0, 0); sam.lean.scale.set(1, 1, 1); world.air = 0;
 
   for (const [who, c, o] of [['sam', sam, 0], ['bot', bot, 1]]) {
     const p = mixPose(pose(who, lines[i - 1]?.[who] ?? line[who]), pose(who, line[who]), ease(own / 0.13)); const talk = reel.mouth[who][frame] ?? 0;

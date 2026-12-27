@@ -554,6 +554,22 @@
      ]
     },
     {
+     "who": "bot",
+     "say": "It's *free,* and it works for any topic.",
+     "shot": "wide",
+     "bot": "happy/up/point",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "keys",
+       0.05
+      ]
+     ],
+     "after": 0.2,
+     "panel": "topics",
+     "tag": "TYPE *ANYTHING*"
+    },
+    {
      "who": "sam",
      "say": "Okay. *One more try.*",
      "shot": "sam0",
@@ -982,6 +998,52 @@
      ]
     },
     {
+     "who": "bot",
+     "say": "This *free* tool does that for any topic.",
+     "shot": "bot",
+     "bot": "happy/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "keys",
+       0.05
+      ]
+     ],
+     "after": 0.2,
+     "speed": 1.2,
+     "panel": "topics",
+     "tag": "TYPE *ANYTHING*"
+    },
+    {
+     "who": "bot",
+     "say": "It *researches,* *builds* the lesson, and *quizzes* you.",
+     "shot": "wide",
+     "bot": "happy/up/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       "researches"
+      ],
+      [
+       "pop",
+       "builds"
+      ],
+      [
+       "pop",
+       "quizzes"
+      ]
+     ],
+     "after": 0.3,
+     "speed": 1.15,
+     "panel": "make",
+     "tag": "A REAL LESSON IN @ CLAUDE"
+    },
+    {
      "who": "sam",
      "say": "Comment *learn* and I'll send you the link.",
      "shot": "cta",
@@ -1016,6 +1078,368 @@
     }
    ],
    "student": "mina"
+  },
+  "apps": {
+   "world": "crush",
+   "music": 0,
+   "student": "jun",
+   "lines": [
+    {
+     "who": "sam",
+     "say": "Someone just *killed* study apps.",
+     "shot": "stone",
+     "bot": "flat/cam",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "whoosh",
+       0.2
+      ],
+      [
+       "smash",
+       "killed"
+      ]
+     ],
+     "after": 0.25,
+     "lead": 0.08,
+     "speed": 1.15,
+     "fx": [
+      [
+       "hit",
+       "killed"
+      ],
+      [
+       "ring",
+       "killed",
+       620,
+       1250
+      ],
+      [
+       "spark",
+       "killed",
+       620,
+       1150
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "And gave it away for *free.*",
+     "shot": "stone",
+     "bot": "happy/cam/up",
+     "sam": "flat/bot",
+     "sfx": [
+      [
+       "pop",
+       0.1
+      ]
+     ],
+     "after": 0.1
+    },
+    {
+     "who": "bot",
+     "say": "Study apps make you *memorize* this.",
+     "shot": "wide",
+     "bot": "flat/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "whip",
+       0.95
+      ]
+     ],
+     "after": 0.3,
+     "panel": "flash",
+     "tag": "STUDY *APPS*"
+    },
+    {
+     "who": "sam",
+     "say": "Great. *No idea* what it means.",
+     "shot": "sam",
+     "bot": "flat/sam",
+     "sam": "sad/cam",
+     "sfx": [],
+     "after": 0.1,
+     "panel": "flash",
+     "tag": "STUDY *APPS*"
+    },
+    {
+     "who": "bot",
+     "say": "So this one *shows* you.",
+     "shot": "bot",
+     "bot": "happy/up/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ]
+     ],
+     "after": 0.45,
+     "panel": "algo",
+     "tag": "THIS *ONE*"
+    },
+    {
+     "who": "bot",
+     "say": "You type *any* topic.",
+     "shot": "bot",
+     "bot": "happy/up/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "keys",
+       0.05
+      ]
+     ],
+     "after": 0.55,
+     "panel": "topics",
+     "tag": "*1* · TYPE A TOPIC"
+    },
+    {
+     "who": "bot",
+     "say": "It reads *real sources* first.",
+     "shot": "wide",
+     "bot": "happy/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "tick3",
+       0.08
+      ]
+     ],
+     "after": 0.1,
+     "panel": "sources",
+     "tag": "*2* · IT RESEARCHES"
+    },
+    {
+     "who": "bot",
+     "say": "Then builds a lesson you can *play* with.",
+     "shot": "wide",
+     "bot": "happy/up/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "rewind",
+       0.9
+      ]
+     ],
+     "after": 0.3,
+     "panel": "rig3",
+     "tag": "*3* · IT BUILDS"
+    },
+    {
+     "who": "sam",
+     "say": "And if I get it *wrong?*",
+     "shot": "sam",
+     "bot": "flat/sam",
+     "sam": "sad/bot",
+     "sfx": [
+      [
+       "pop",
+       0
+      ]
+     ],
+     "after": 0.05,
+     "panel": "quiz",
+     "tag": "*4* · IT CHECKS YOU"
+    },
+    {
+     "who": "bot",
+     "say": "It tells you *why.*",
+     "shot": "bot",
+     "bot": "happy/cam/point",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "buzz",
+       0
+      ]
+     ],
+     "after": 0.45,
+     "panel": "quiz2",
+     "tag": "*4* · IT CHECKS YOU"
+    },
+    {
+     "who": "sam",
+     "say": "Okay. How *much?*",
+     "shot": "sam0",
+     "bot": "flat/sam",
+     "sam": "flat/bot",
+     "sfx": [],
+     "after": 0.05
+    },
+    {
+     "who": "bot",
+     "say": "Nothing. The code's *public.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "ding",
+       "last"
+      ]
+     ],
+     "after": 0.35,
+     "panel": "mit",
+     "tag": "FREE · *OPEN SOURCE*"
+    },
+    {
+     "who": "sam",
+     "say": "Comment *learn* and I'll send you the link.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/wave",
+     "bot": "happy/cam/point",
+     "after": 0.55,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
+     ]
+    }
+   ]
+  },
+  "open": {
+   "rest": "apps",
+   "world": "unlock",
+   "music": 0,
+   "student": "jun",
+   "lines": [
+    {
+     "who": "sam",
+     "say": "Learning is now *open source.*",
+     "shot": "stone",
+     "bot": "happy/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "ticks",
+       0
+      ],
+      [
+       "smash",
+       "open"
+      ],
+      [
+       "sparkle",
+       "source"
+      ]
+     ],
+     "after": 0.3,
+     "lead": 0.08,
+     "speed": 1.15,
+     "fx": [
+      [
+       "hit",
+       "open"
+      ],
+      [
+       "ring",
+       "open",
+       540,
+       560
+      ],
+      [
+       "spark",
+       "open",
+       540,
+       560
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "No paywall. No *subscription.*",
+     "shot": "stone",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0.1
+      ]
+     ],
+     "after": 0.1
+    }
+   ]
+  },
+  "delete": {
+   "rest": "apps",
+   "world": "wipe",
+   "music": 0,
+   "student": "jun",
+   "lines": [
+    {
+     "who": "sam",
+     "say": "*Delete* your study apps.",
+     "shot": "stone",
+     "bot": "happy/up/point",
+     "sam": "smug/cam",
+     "sfx": [
+      [
+       "ticks",
+       "study"
+      ]
+     ],
+     "after": 0.55,
+     "lead": 0.08,
+     "speed": 1.15
+    },
+    {
+     "who": "bot",
+     "say": "Wait. I'll show you *why.*",
+     "shot": "stone",
+     "bot": "happy/cam/up",
+     "sam": "flat/bot",
+     "sfx": [
+      [
+       "pop",
+       0.1
+      ]
+     ],
+     "after": 0.1
+    }
+   ]
   }
  }
 }

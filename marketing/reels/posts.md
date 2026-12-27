@@ -70,6 +70,14 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > Send this to someone who's learning to code. Comment LEARN for the link.
 > Independent project, not made by Anthropic. #coding #algorithms #learntocode #claude
 
+**4. apps, open, delete** (one story, three openings)
+> Study apps make you memorize the answer. This one shows you why it's true.
+> Type any topic: it reads real sources, builds an interactive lesson in the chat, and explains what you got wrong.
+> Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
+> Independent project, not made by Anthropic. #studytok #opensource #claude #ai
+
+Post them about a week apart and compare how many people are still watching at 3 seconds. Keep the winner and write the next hooks in its style. The rest of the video is identical, so don't post all three on one day. No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
+
 **Order:** killed, then race two or three days later, then kickflip. Try reel 1 with the word "boring" revealed later or earlier if people leave in the first 3 seconds.
 
 ## Why the openings look like this
