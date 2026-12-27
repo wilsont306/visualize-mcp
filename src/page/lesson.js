@@ -3591,7 +3591,7 @@ export function start() {
   }
   function drawSteps() {
     $('segs').hidden = $('bar').inert = !lesson;
-    $('ask-btn').hidden = Boolean(exam?.running()); // no help until it is handed in
+    $('ask-btn').hidden = !MAY_ASK || Boolean(exam?.running()); // no help in a test until it is handed in
     if (lesson) {
       const rows = stepRows();
       for (const [list, className] of [[$('chips'), 'chip'], [$('map-list'), 'map-row']]) {

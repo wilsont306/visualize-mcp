@@ -404,9 +404,11 @@ const said = (page) => page.evaluate(() => {
 test('a lesson on show has no Ask and says nothing of Claude, on any step, wrong or right, and in the settings', { timeout: 120000 }, async () => {
   for (const ex of ['quicksort', 'balisong-y2k', 'photosynthesis-notes']) {
     const { ctx, page, opens, lesson } = await onShow(ex);
-    const clean = async (where) => assert.doesNotMatch(await said(page), NEEDS_CLAUDE, `${ex}, ${where}`);
+    const clean = async (where) => {
+      assert.equal(await page.locator('#ask-btn').isVisible(), false, `${ex}, ${where}: no Ask`);
+      assert.doesNotMatch(await said(page), NEEDS_CLAUDE, `${ex}, ${where}`);
+    };
     try {
-      assert.equal(await page.locator('#ask-btn').isVisible(), false);
       await clean('the goal');
       for (const { id, type } of lesson.blocks) {
         await page.locator(`#chips [data-step="${id}"]`).click();
