@@ -990,7 +990,11 @@ stands higher in the picture than the level it has.
 - What stands before a part that the pose names stays as it is while the line has a place to end at. Only where there is next
   to none does it go pale, and no more of it than it takes. An arrow needs none of that.
 - A press on a part, or a mouse that rests on it, says its name. Another press takes it away. The picture's own words, for the
-  keyboard and a screen reader, name all the parts.
+  keyboard and a screen reader, name all the parts. A screen reader hears after each caption what the picture says in that pose, its
+  names and the words of its arrows. Where a device can't draw it, the list of poses has them after each caption.
+- A swipe up or down on a phone scrolls the page and leaves the model as it was. The keyboard's ring lies inside the picture.
+- A model of many parts is made of fewer pieces, 150,000 triangles for all of it at most. One of few parts is as fine as can be.
+- A drawing out of sight for four seconds gives the graphics card back what it had there, and is drawn again as it comes back.
 - Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "Wheel"). Where the lesson's words tell
   them apart ("turn wheel 2"), each has its own name.
 - **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the skin of the part it is about, on a hand at the

@@ -1,5 +1,5 @@
 // The parts of electric things: coil, magnet, battery and bulb.
-import { band, bar, fit, merged, rounded, roundRect, thread, turned, wire } from './shapes.js';
+import { band, bar, fewer, fit, merged, rounded, roundRect, thread, turned, wire } from './shapes.js';
 import { HAIR, arcOf, around, back, clearSolid, front, noShadow, printed, roundY, shine, wholeOrHidden } from './plain.js';
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
@@ -43,7 +43,7 @@ export function coilLine(p) {
   const down = square ? min(0.07 * y, 2.2 * thick) : 0; // so far the ends stand out under a square coil
   const [hx, hy] = [(x - thick) / 2, (y - down - thick) / 2];
   const up = down / 2;
-  const fine = square ? (n > 45 ? 2 : n > 30 ? 3 : 5) : max(16, min(44, floor((n > 25 ? 960 : 760) / n)));
+  const fine = square ? fewer(n > 45 ? 2 : n > 30 ? 3 : 5, 2) : fewer(max(16, min(44, floor((n > 25 ? 960 : 760) / n))), 8);
   const slots = z - thick;
   const back0 = layers % 2 ? extra : 0; // the free place is on the side where the last layer ends
   const front0 = layers % 2 ? 0 : extra;
@@ -243,8 +243,9 @@ export function bulb(p, kit) {
   const at = mid + 0.12 * tall;
   const w = 0.011 * d;
   const holders = [-1, 1].map((s) => wire([[s * 0.05 * d, from, 0], [s * 0.05 * d, stem, 0], [s * 0.09 * d, stem + 0.3 * (at - stem), 0], [s * wide, at, 0]], w, { sides: 6 }));
-  const curl = Array.from({ length: 121 }, (_, i) => {
-    const u = i / 120;
+  const fine = fewer(120, 60);
+  const curl = Array.from({ length: fine + 1 }, (_, i) => {
+    const u = i / fine;
     const a = u * 7 * TAU;
     const r = 0.036 * d * min(1, 12 * u, 12 * (1 - u));
     return [(2 * u - 1) * wide, at + 0.07 * d * sin(u * PI) + r * sin(a), r * cos(a)];

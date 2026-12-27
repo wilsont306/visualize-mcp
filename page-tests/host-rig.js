@@ -450,6 +450,256 @@ test('a turn arrow on a part fixed to one that turns goes round the axis of that
   await tab.close();
 });
 
+test('played again, what hides the part that a pose names is as pale at the end as the first time', { timeout: 100000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  const played = async (name) => {
+    await now(frame).getByRole('button', { name, exact: true }).click();
+    await until(() => now(frame).locator('.rig-stage').getAttribute('data-playing'), (on) => on === 'true', 'it to play');
+    await now(frame).locator('.rig-stage[data-playing="false"]').waitFor({ timeout: 25000 }); // it takes longer than its four seconds where pictures are slow
+    await wait(1500);
+    return (await part(frame, 'screen')).seen;
+  };
+  await now(frame).getByText('1×', { exact: true }).click();
+  for (const name of ['Play', 'Play again', 'Play again']) assert.ok(Math.abs((await played(name)) - 0.4) < 0.01, `${name}: ${(await part(frame, 'screen')).seen}`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('what stands in the picture is told to who hears the page with the caption, and to who has no picture in the list of poses', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  const live = () => now(frame).locator('.rig-caption [aria-live="polite"]').textContent();
+  assert.equal(await live(), 'All of it stands still. In the picture it says The wire loop, Ball a, Pushed along.');
+  const unseen = await now(frame).locator('.rig-caption .sr-only').evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+  assert.deepEqual(unseen, [1, 1], 'it is not on the page for who sees');
+  await next(frame);
+  assert.equal(await live(), 'The cart has gone, and something runs. In the picture it says Loop.');
+  await tab.close();
+
+  const host = await openHost(CAPS, FULL, { width: 900 });
+  await host.frame.evaluate(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      return kind.startsWith('webgl') ? null : own.call(this, kind, ...more);
+    };
+  });
+  await show(host, { example: 'quicksort', lesson: { blocks: [machine(), note(1)], keyPoints: undefined, image: undefined, pace: 'steps' } });
+  await press(host.frame);
+  assert.deepEqual(await now(host.frame).locator('.rig-poses li').allTextContents(), ['All of it stands still. The wire loop. Ball a. Pushed along.', 'The cart has gone, and something runs. Loop.', 'Look behind the screen. The prize.']);
+  await host.tab.close();
+});
+
+test('a drawing that nobody has seen for some seconds gives the graphics card back what it had, and is there again when one comes back', { timeout: 90000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => (window.stage = document.querySelector('#step-machine .rig-stage')));
+  const lost = () => frame.evaluate(() => window.stage.querySelector('canvas').getContext('webgl2').isContextLost());
+  const listeners = await frame.evaluate(() => {
+    window.heardBy = new Set();
+    const own = window.removeEventListener;
+    window.removeEventListener = function (name, ...more) {
+      window.heardBy.add(name);
+      return own.call(this, name, ...more);
+    };
+    return window.heardBy.size;
+  });
+  assert.equal(listeners, 0);
+  assert.equal(await lost(), false);
+  await frame.evaluate(() => document.activeElement?.blur());
+  await frame.locator('body').press('Alt+ArrowRight');
+  await until(() => at(frame), (id) => id === 'step-n1', 'the next step');
+  await wait(1000);
+  assert.equal(await lost(), false, 'not at once: one may come back');
+  await until(lost, Boolean, 'it to give the card back');
+  assert.ok(await frame.evaluate(() => window.heardBy.has('resize')), 'and to hear the page no more');
+  await frame.locator('body').press('Alt+ArrowLeft');
+  await until(() => at(frame), (id) => id === 'step-machine', 'the model');
+  await steady(frame);
+  assert.equal(await lost(), false);
+  const before = await frame.evaluate(() => window.pictures);
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  await until(() => frame.evaluate(() => window.pictures), (n) => n > before, 'it to be drawn');
+  // The cart's blue is in the picture.
+  const png = await now(frame).locator('.rig-canvas').screenshot();
+  const blue = await tab.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const sheet = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    sheet.drawImage(img, 0, 0);
+    const { data } = sheet.getImageData(0, 0, img.width, img.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) n += Number(data[i + 2] > 180 && data[i] < 120 && data[i + 2] - data[i + 1] > 60);
+    return n;
+  }, png.toString('base64'));
+  assert.ok(blue > 200, `${blue} blue points`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('while the model moves its names go along with it, and look for their places in one picture of three', { timeout: 60000 }, async () => {
+  const { tab, frame, seen } = await openModel();
+  await frame.evaluate(() => {
+    window.looks = new Set(); // the pictures in which rays were sent
+    const own = THREE.Raycaster.prototype.intersectObjects;
+    THREE.Raycaster.prototype.intersectObjects = function (...given) {
+      window.looks.add(window.pictures);
+      return own.apply(this, given);
+    };
+  });
+  const box = await now(frame).locator('.rig-canvas').boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + 30];
+  await tab.mouse.move(x, y);
+  await tab.mouse.down();
+  await tab.mouse.move(x + 6, y);
+  await wait(200);
+  const tag = () => now(frame).locator('.rig-name', { hasText: 'The wire loop' }).evaluate((n) => n.style.transform);
+  const from = await frame.evaluate(() => [window.looks.clear(), window.pictures][1]);
+  const places = [await tag()];
+  let last = from;
+  for (let k = 1; k <= 12; k++) {
+    await tab.mouse.move(x + 6 + 6 * k, y);
+    await until(() => frame.evaluate(() => window.pictures), (n) => n > last, 'the picture');
+    last = await frame.evaluate(() => window.pictures);
+    places.push(await tag());
+  }
+  const looks = await frame.evaluate(() => window.looks.size);
+  assert.ok(last - from >= 12 && looks >= 3 && looks <= (last - from) / 3 + 1, `the names looked for places in ${looks} of ${last - from} pictures`);
+  assert.ok(new Set(places).size >= 11, `and moved in each: ${places}`);
+  await tab.mouse.up();
+  await wait(200);
+  const at1 = await tag();
+  await now(frame).locator('.rig-canvas').press('ArrowLeft');
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  assert.ok(at1 && (await now(frame).locator('.rig-lines g[transform]').count()) === 0, 'at rest each stands at a place of its own');
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('to find where a name’s line ends only the parts whose box is before that place are looked at triangle by triangle', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 6], tone: 'wood' }, ...['wheel', 'gear', 'pulley'].map((shape, k) => ({ id: shape, parent: 'board', shape, size: [3, 3, 0.4], at: [0, 2, -1 - k], tone: 'blue' })), { id: 'block', parent: 'board', shape: 'box', size: [1, 1, 1], at: [0, 2, 1.5], tone: 'red' }];
+  const { tab, frame, seen } = await openModel({ parts, keyframes: [{ t: 0, caption: 'The block.', names: { block: '' } }, { t: 1, caption: 'Still.' }] });
+  await frame.evaluate(() => {
+    window.tried = 0;
+    const own = THREE.Ray.prototype.intersectTriangle;
+    THREE.Ray.prototype.intersectTriangle = function (...given) {
+      window.tried += 1;
+      return own.apply(this, given);
+    };
+  });
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  await steady(frame);
+  const tried = await frame.evaluate(() => window.tried);
+  assert.ok(tried > 0 && tried < 3000, `${tried} triangles for a block before three wheels`);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
+test('what the page itself takes for a picture counts too when a device is slow', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel({}, { slow: 0 });
+  // Each look for places takes 120 ms by the clock.
+  await frame.evaluate(() => {
+    let more = 0;
+    const clock = performance.now.bind(performance);
+    performance.now = () => clock() + more;
+    const own = THREE.Raycaster.prototype.setFromCamera;
+    let last = -1;
+    THREE.Raycaster.prototype.setFromCamera = function (...given) {
+      if (last !== window.pictures) more += 120;
+      last = window.pictures;
+      return own.apply(this, given);
+    };
+  });
+  for (let k = 0; k < 6; k++) {
+    await now(frame).locator('.rig-canvas').press('ArrowRight');
+    await wait(200);
+  }
+  const dots = await frame.evaluate(() => {
+    let found = 0;
+    window.scenes.forEach((scene) => scene.traverse((o) => o.isDirectionalLight && o.castShadow && (found = o.shadow.mapSize.x)));
+    return found;
+  });
+  assert.equal(dots, 512);
+  await tab.close();
+});
+
+test('two arrows that say the same of one part in two poses each have their own sign', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'wheel', parent: 'board', shape: 'wheel', size: [3, 3, 0.4], at: [0, 2, 0], axis: 'z', tone: 'blue' }];
+  const kinds = [{ kind: 'push', way: [1.5, 0, 0] }, { kind: 'current', way: [1.5, 0, 0] }, { kind: 'turn' }];
+  const { tab, frame } = await openModel({ parts, keyframes: kinds.map((a, t) => ({ t, caption: `Pose ${t}.`, joints: { wheel: 30 * t }, arrows: [{ on: 'wheel', says: 'This way', ...a }] })) });
+  const signs = [];
+  for (let k = 0; k < 3; k++) {
+    if (k) await next(frame);
+    await steady(frame);
+    signs.push(await now(frame).locator('.rig-name:has(svg)').filter({ visible: true }).locator('path').evaluateAll((all) => all.map((p) => `${p.getAttribute('fill')} ${p.getAttribute('d').length}`).join()));
+  }
+  assert.equal(new Set(signs).size, 3, signs.join(' | '));
+  await tab.close();
+});
+
+test('a swipe that the browser takes to scroll the page leaves the model as it was, and keys with Alt, Ctrl or Meta are not the model’s', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  const way = () => frame.evaluate(() => window.cameras.at(-1).getWorldDirection(new THREE.Vector3()).toArray());
+  const before = await way();
+  const send = (type, by) => now(frame).locator('.rig-canvas').evaluate((c, [name, d]) => {
+    c.setPointerCapture = () => {};
+    c.dispatchEvent(new PointerEvent(name, { pointerId: 7, pointerType: 'touch', clientX: 200 + d, clientY: 200 + 3 * d, bubbles: true }));
+  }, [type, by]);
+  await send('pointerdown', 0);
+  await send('pointermove', 12);
+  assert.ok(!near(await way(), before, 1e-6), 'it turns with the finger');
+  await send('pointercancel', 12);
+  assert.ok(near(await way(), before, 1e-9), 'and back');
+  await now(frame).locator('.rig-canvas').focus();
+  for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+    const kept = await now(frame).locator('.rig-canvas').evaluate((c, k) => c.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', [k]: true, cancelable: true })), key);
+    assert.ok(kept && near(await way(), before, 1e-9), key);
+  }
+  await tab.close();
+});
+
+test('one sees that the model has the keyboard: the ring lies inside the picture, which would cut it off', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  await now(frame).locator('.rig-canvas').press('ArrowRight');
+  const { wide, off, style } = await now(frame).locator('.rig-canvas').evaluate((c) => {
+    const s = getComputedStyle(c);
+    return { wide: parseFloat(s.outlineWidth), off: parseFloat(s.outlineOffset), style: s.outlineStyle };
+  });
+  assert.ok(wide >= 2 && off <= -wide && style !== 'none', JSON.stringify({ wide, off, style }));
+  await tab.close();
+});
+
+test('on a screen of 60 pictures a second what flows is drawn 30 times a second', { timeout: 60000 }, async () => {
+  const { tab, frame } = await openModel();
+  await next(frame);
+  await steady(frame);
+  // The screen's frames, as they come: 16.7 ms apart, give or take a little.
+  await frame.evaluate(() => {
+    window.asked = [];
+    window.requestAnimationFrame = (go) => window.asked.push(go);
+  });
+  await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  await until(() => frame.evaluate(() => window.asked.length), (n) => n > 0, 'it to flow');
+  const drawn = await frame.evaluate(async () => {
+    const from = performance.now() + 1;
+    const before = window.pictures;
+    for (let k = 0; k < 60; k++) {
+      window.asked.splice(0).forEach((go) => go(from + k * 16.67 + (k % 3) * 0.3));
+      await null;
+      await null;
+    }
+    return window.pictures - before;
+  });
+  assert.ok(drawn >= 28 && drawn <= 31, `${drawn} pictures`);
+  await tab.close();
+});
+
+test('a part may have any id, and its name is that', { timeout: 60000 }, async () => {
+  const parts = [{ id: 'board', shape: 'box', size: [9, 0.3, 4], tone: 'wood' }, { id: 'constructor', parent: 'board', shape: 'box', size: [1, 1, 1], at: [2, 1, 0], tone: 'blue' }, { id: 'rod', shape: 'cylinder', between: ['board', 'constructor'], thick: 0.2 }];
+  const { tab, frame, seen } = await openModel({ parts, keyframes: [{ t: 0, caption: 'The constructor stands there.' }, { t: 1, caption: 'Still.' }] });
+  assert.ok((await names(frame)).some((n) => n.text === 'Constructor'), JSON.stringify(await names(frame)));
+  assert.ok(near((await part(frame, 'constructor')).at, [2, 1, 0]) && (await part(frame, 'constructor')).seen === 1);
+  assert.deepEqual(seen.errors, []);
+  await tab.close();
+});
+
 test('on a slow device the shadow gets coarser and what flows stands still, and the names stay', { timeout: 60000 }, async () => {
   const shadow = (frame) => frame.evaluate(() => {
     let dots = 0;

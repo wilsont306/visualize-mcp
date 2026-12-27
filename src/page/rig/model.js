@@ -3,7 +3,7 @@
 // (rigview.js) needs to know of it: how much of each part is there, which one is under a point, how far the whole move reaches,
 // and what stands in for each part when the names look for room (rignames.js).
 import { poseAt, filled, framesAt, linkEnds, isRoot, turnsWith } from '../../engines/rig.js';
-import { buildPart, buildLink, buildTurn, pathOf } from './parts.js';
+import { buildPart, buildLink, buildTurn, fineOf, pathOf } from './parts.js';
 import { arcOf } from './plain.js';
 import { handSpots } from './hand.js';
 import { lathe } from './solids.js';
@@ -126,11 +126,12 @@ export async function modelOf(b, studio) {
     part.hinge.matrixAutoUpdate = false;
     spin.add(part.hinge);
   }
+  const fine = fineOf(b.parts);
   for (const [i, part] of parts.entries()) {
     const { p, hinge } = part;
     if (p.between) {
       part.up ??= root;
-      part.link = buildLink(p, kit);
+      part.link = buildLink(p, kit, fine);
       part.body = part.link.group;
       if (frames.some((f) => p.id in f.half)) {
         // Dashes, for the poses in which it is half there: they are inside it, and it fades from over them.
@@ -141,7 +142,7 @@ export async function modelOf(b, studio) {
       }
       part.sight = see(i, hinge, { shape: 'cylinder', size: [p.thick, 1, p.thick] });
     } else {
-      part.body = buildPart(p, kit);
+      part.body = buildPart(p, kit, fine);
       part.body.position.fromArray(p.offset ?? [0, 0, 0]);
       if (p.shape === 'tube') part.middle.copy(pathOf(p).getPointAt(0.5)); // its box is not centred on it
       if (p.shape !== 'none') for (const sight of p.shape === 'hand' ? cellsOf(part.body, p.size) : sightsOf(p)) see(i, part.body, sight);
@@ -278,9 +279,14 @@ export async function modelOf(b, studio) {
     return found.map(({ at: p }) => p).filter((p, k, all) => all.findIndex((other) => other.equals(p)) === k);
   }
 
+  // Each has its box, which a ray is tried on before its triangles.
+  const solids = new Map();
   const solidsIn = (body) => {
+    if (solids.has(body)) return solids.get(body);
     const meshes = [];
     body.traverse((o) => o.isMesh && !o.userData.line && !o.userData.print && !o.userData.flow && !o.userData.through && meshes.push(o));
+    for (const { geometry } of meshes) geometry.computeBoundingBox();
+    solids.set(body, meshes);
     return meshes;
   };
   // ---- Arrows: from the skin of a part out, the way the lesson says, in the root's own space
@@ -295,7 +301,7 @@ export async function modelOf(b, studio) {
   }
   // A board or a table that nothing is said of may run out of the picture: the camera goes by the rest.
   const said = new Set(frames.flatMap((f) => [...Object.keys(f.names), ...Object.keys(f.flow), ...f.arrows.map((a) => a.on)]));
-  const moves = (p) => frames.some((f) => (f.joints[p.id] ?? 0) !== (frames[0].joints[p.id] ?? 0) || String(f.slide?.[p.id] ?? [0, 0, 0]) !== String(frames[0].slide?.[p.id] ?? [0, 0, 0]));
+  const moves = (p) => frames.some((f) => (f.joints[p.id] ?? 0) !== (frames[0].joints[p.id] ?? 0) || String(f.slide[p.id] ?? [0, 0, 0]) !== String(frames[0].slide[p.id] ?? [0, 0, 0]));
   const longest = Math.max(...parts.map(({ p }) => (p.size ? Math.max(...p.size) : 0)));
   const ground = new Set(said.size ? parts.filter(({ p }) => {
     if (!p.size || said.has(p.id) || moves(p)) return false;
@@ -437,7 +443,7 @@ export async function modelOf(b, studio) {
     const shaft = most - least > 3 * wide;
     const r = Math.max(0.13 * reach, wide + (shaft ? 0.07 : 0.06) * reach);
     const thick = Math.min(0.045 * reach, 0.16 * r);
-    const near = vector([Math.sin(kit.eye[0]) * Math.cos(kit.eye[1]), Math.sin(kit.eye[1]), Math.cos(kit.eye[0]) * Math.cos(kit.eye[1])]).transformDirection(root3);
+    const near = seenFrom.clone().transformDirection(root3);
     middle.addScaledVector(axis, shaft ? (axis.dot(near) > 0 ? most - 0.1 * (most - least) : least + 0.1 * (most - least)) : (least + most) / 2);
     // Its opening is below.
     const up = vector([0, 1, 0]).transformDirection(root3);
@@ -615,6 +621,12 @@ export async function modelOf(b, studio) {
   const floor = box.min.y - (still ? 0.002 : 0.09) * reach;
   studio.stand({ middle: box.getCenter(vector()), reach: 1.05 * reach, floor });
 
+  // Whether the box of a part is on a ray's way, nearer than so far: only then are its triangles worth a look.
+  const [ownRay, back, spot] = [new THREE.Ray(), new THREE.Matrix4(), vector()];
+  const before = ({ ray }, body, far) => solidsIn(body).some((mesh) => {
+    ownRay.copy(ray).applyMatrix4(back.copy(mesh.matrixWorld).invert());
+    return ownRay.intersectBox(mesh.geometry.boundingBox, spot) && spot.applyMatrix4(mesh.matrixWorld).distanceTo(ray.origin) < far;
+  });
   // How well one sees this part, or arrow, along a ray: 0 not at all, 1 through something, 2 with nothing before it.
   function meets(ray, who) {
     const arrow = who >= parts.length ? arrows.find(({ index, number }) => index === now.index && number === who) : null;
@@ -622,7 +634,7 @@ export async function modelOf(b, studio) {
     if (!found || arrow) return found ? 2 : 0;
     let how = 2;
     for (const [i, part] of parts.entries()) {
-      if (i === who || part.there <= 0.5 || !(ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach)) continue;
+      if (i === who || part.there <= 0.5 || !before(ray, part.body, found.distance) || !(ray.intersectObjects(solidsIn(part.body), false)[0]?.distance < found.distance - 0.01 * reach)) continue;
       if (part.pale === 1 && !glass(part.p) && !(lit.size && !lit.has(part.p.id))) return 0;
       how = 1;
     }
@@ -644,6 +656,8 @@ export async function modelOf(b, studio) {
     glide,
     hit,
     meets,
+    // Where the middle of a part is, or of an arrow of the pose, in the world.
+    middleOf: (i) => (i < parts.length ? (parts[i].link ? parts[i].body.getWorldPosition(vector()) : world(parts[i], vector())) : arrows.find(({ index, number }) => index === now.index && number === i).entry.sight.node.getWorldPosition(vector())),
     points,
     flowing: () => flows.some(({ turn }) => turn()),
     // The arrows of the pose that say something: { part: its number among the sights, on: the part it is on, says, kind, ends: where it is from and to, axis: what a turn goes round }.

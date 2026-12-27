@@ -344,7 +344,9 @@ async function tones(tab, frame) {
     const tone = Array.from({ length: d.length / 4 }, (_, k) => {
       const [r, gr, b] = [d[4 * k], d[4 * k + 1], d[4 * k + 2]];
       if (!(r > gr && gr >= b && r > 60 && (r - b) / r > 0.35)) return '';
-      return b / r < 0.31 ? 'accent' : 'wood';
+      // The soft light takes some of the red from a side that is turned from it: the accent has 0.25 at most, the wood 0.36 at least.
+      // In the light of before the two met at 0.38. Between them no colour is counted for either.
+      return b / r < 0.27 ? 'accent' : b / r > 0.34 ? 'wood' : '';
     });
     const share = (name, face) => tone.filter((x, k) => x === name && (!face || [1, -1, img.width, -img.width].every((by) => tone[k + by] === name))).length / tone.length;
     const percent = (x) => +(100 * x).toFixed(2);

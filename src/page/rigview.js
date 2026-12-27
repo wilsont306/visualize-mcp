@@ -22,7 +22,9 @@ const FILL = 0.92; // how much of the picture the move may take, across and up
 const SLOW = 55; // a picture that takes longer than this to draw, in milliseconds, is made simpler
 const SIGN = 'M-7 -2H0.5V-6L7 0L0.5 6V2H-7Z'; // the small arrow in a tag
 const ROUND = 'M-5.8 5.8A8 8 0 1 1 7.7 1L10 1L5.8 7L1.2 1L4 1A4.6 4.6 0 1 0 -3.3 3.3Z'; // and the one of a turn, clockwise
-const BEAT = 34; // what flows is drawn 30 times a second at most
+const BEAT = 32; // what flows is drawn 30 times a second at most: every second time a screen asks, which is 33 ms and a little less now and then
+const THIRD = 3; // while it moves the names look for their places in one picture of so many, and go along with their parts in the others
+const AWAY = 4000; // for how long nobody has to have seen a drawing before it gives the graphics card back what it has there, in milliseconds
 // How a slow device draws it: a coarser shadow, then the least one, nothing that flows while the move stands, and as it moves one
 // dot to a pixel.
 const EASIER = [{ shadow: 2048 }, { shadow: 1024 }, { shadow: 512, calm: true }];
@@ -46,11 +48,12 @@ function rendererFor(canvas) {
 }
 
 // Without WebGL: the poses in words, in order.
-function posesList(frames, rich, mayAsk) {
-  const captions = frames.map((f) => f.caption).filter(Boolean);
+// says: what stands in the picture of each.
+function posesList(frames, says, rich, mayAsk) {
+  const captions = frames.map((f, k) => [f.caption, says[k].join('. ')]).filter((text) => text.some(Boolean));
   return [
     el('p', { className: 'left-out' }, captions.length ? 'This device can’t draw the 3D model. The move, pose by pose:' : `This device can’t draw the 3D model.${mayAsk ? ' Ask Claude to describe the move.' : ''}`),
-    captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map((text) => el('li', {}, rich(text)))) : null,
+    captions.length ? el('ol', { className: 'rig-poses' }, ...captions.map(([text, words]) => el('li', {}, rich(text), words && el('span', { className: 'rig-also' }, `${text ? ' ' : ''}${words}.`)))) : null,
   ].filter(Boolean);
 }
 
@@ -68,19 +71,29 @@ const capital = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (first) => first.to
 // light the parts each is about with highlight(ids), and stop() ends what plays. names: what each part is called, by id; said: the
 // lesson's words, which may tell parts of one kind apart. drawn is false where the device can't draw it: the card lists the poses
 // instead, and a steps card keeps its flat diagram.
-export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = {}, said = '' } = {}) {
+export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk }, { compact = false, names = Object.create(null), said = '' } = {}) {
   const frames = filled(b);
   const nameOf = (p) => capital(plain(Object.hasOwn(names, p.id) ? names[p.id] : words(p.id)));
   const parts = kinds(b.parts, nameOf, said).filter((l) => b.parts[l.parts[0]].shape !== 'none'); // that one only holds others
   const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model: ${plain(b.title ?? b.id)}. Its parts: ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
-  if (!renderer) return { nodes: compact ? [] : posesList(frames, rich, mayAsk), drawn: false };
+  // The words that stand in the picture of each pose, for who hears the page or has no picture: the names it gives, and what its
+  // arrows say.
+  const says = frames.map((f) => {
+    const named = Object.entries(f.names).flatMap(([id, text]) => b.parts.filter((p) => p.id === id).map((p) => (text ? capital(plain(text)) : nameOf(p))));
+    return [...new Set([...named, ...f.arrows.filter((a) => a.says).map((a) => capital(plain(a.says)))])];
+  });
+  if (!renderer) return { nodes: compact ? [] : posesList(frames, says, rich, mayAsk), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);
   // The pose's caption, said aloud as it changes (a live region), from the buttons and the slider as while it plays. It
   // keeps the height of the longest one (each is under the shown one, out of sight), so what is under it stays put as
   // the captions change.
-  const caption = el('span', { className: 'now', ariaLive: 'polite' });
-  const captions = el('figcaption', { className: 'rig-caption' }, caption, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, rich(f.caption))));
+  // After it, out of sight, come the words in the picture. Beside a step there is no caption, and they are said by themselves.
+  const caption = el('span', { className: 'now' });
+  const inWords = el('span', { className: 'sr-only' });
+  const live = el('span', { ariaLive: 'polite', ariaAtomic: 'true' }, compact ? null : caption, inWords);
+  if (compact) stage.append(live);
+  const captions = el('figcaption', { className: 'rig-caption' }, live, ...frames.map((f) => el('span', { className: 'sizer', ariaHidden: 'true' }, rich(f.caption))));
   const speed = choice('Speed', [['1', '1×'], ['0.5', '½×'], ['0.25', '¼×']], '0.5');
 
   const seenFrom = (b.view ?? VIEW).map((degrees) => (degrees * Math.PI) / 180);
@@ -130,15 +143,18 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   let sized = ''; // the picture's size when it was last drawn, and the screen's dots to a pixel (zoom changes them): new ones are a new shape to draw at
   const moves = () => playing || drag !== null;
   const dotsNow = () => (EASIER[ease].calm && moves() ? 1 : Math.min(2, window.devicePixelRatio || 1));
+  let since = 0; // how many pictures ago the names looked for their places
   function draw(named = true) {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     if (!w || !h || !model) return;
+    const began = performance.now();
     const dots = dotsNow();
     if (sized !== `${w} ${h} ${dots}`) {
       if (!sized.startsWith(`${w} ${h} `)) {
         camera.aspect = w / h;
         dist = 0;
         spots.clear();
+        since = 0;
       }
       sized = `${w} ${h} ${dots}`;
       renderer.setPixelRatio(dots);
@@ -146,25 +162,29 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       place3d.lineAt(w, h);
     }
     aim();
-    if (named) nameParts();
+    if (named) {
+      since = moves() ? since % THIRD : 0;
+      if (since) shiftNames();
+      else nameParts();
+      since += 1;
+    }
     late = !inSight;
     if (late || gl.isContextLost()) return;
     place3d.turnTo(camera);
     model.glide(flowed, camera, h);
     renderer.render(place3d.scene, camera);
-    timed();
+    timed(began);
   }
-  // How long a picture takes: a fence behind it says when it is done. Two slow ones one after another, but for the first, which is
+  // How long a picture takes, with all that the page itself does for it: a fence behind it says when it is done. Two slow ones one after another, but for the first, which is
   // slow anywhere, and it is drawn more simply from then on.
   let waits = null;
   let drawn = 0;
   let slow = 0;
-  function timed() {
+  function timed(from) {
     drawn += 1;
     if (waits || drawn < 3 || ease === EASIER.length - 1) return;
     waits = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
-    const from = performance.now();
     const ask = () => {
       const state = gl.isContextLost() ? gl.WAIT_FAILED : gl.clientWaitSync(waits, 0, 0);
       if (state === gl.TIMEOUT_EXPIRED) return setTimeout(ask, 4);
@@ -303,19 +323,23 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       draw();
     });
   }
-  let spots = new Map(); // where each tag stands now, by its key
+  let spots = new Map(); // where each tag stands, by its key, as the names last looked for their places
+  let points = new Map(); // and where in the picture the middle of its part was then
+  const middle = (part) => inPicture(model.middleOf(part));
   function nameParts() {
     if (!model) return;
     const list = wanted().map((n) => {
-      const key = `${n.parts.join(' ')} ${n.text}`;
+      const key = [n.arrow ? (n.arrow.axis ? 'turn' : n.arrow.kind) : '', ...n.parts, n.text].join(' ');
       return { ...n, key, tag: tagOf(key, n.text, n.arrow) };
     });
     makeWay(list);
     findTaken();
     const found = list.length ? place(list.map(({ parts: of, text, must, wish, tag }) => ({ parts: of, must, wish, at: model.spotsOf(of[0], text, camera.position).map(inPicture), aside: of.some(model.lettered), w: tag.w, h: tag.h })), look(viewNow()), taken, list.map(({ key }) => spots.get(key)), touches) : [];
     spots = new Map(list.map(({ key }, k) => [key, found[k]]));
+    points = new Map([...spots].flatMap(([key, spot]) => (spot?.box ? [[key, middle(spot.on)]] : [])));
     for (const [key, { node, line }] of tags) {
       const spot = spots.get(key);
+      line.removeAttribute('transform');
       node.style.visibility = spot?.box ? '' : 'hidden';
       line.style.display = spot?.box ? '' : 'none';
       if (!spot?.box) continue;
@@ -339,12 +363,23 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
       tag.node.classList.toggle('asked', Boolean(asked));
     }
   }
+  // Each goes along with its part, with its line.
+  function shiftNames() {
+    for (const [key, before] of points) {
+      const [{ node, line }, { box, on }] = [tags.get(key), spots.get(key)];
+      const to = middle(on);
+      const [x, y] = [to.x - before.x, to.y - before.y];
+      node.style.transform = `translate(${(box.x + x).toFixed(1)}px, ${(box.y + y).toFixed(1)}px)`;
+      line.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    }
+  }
 
   // ---- The move
   let t = 0;
   let end = T; // where playing stops
   let playing = false;
   let lastIndex = 0;
+  let told = false; // whether the caption is there yet
   let shown = () => {}; // what the controls say of the pose shown (its place in the move), and of playing: set below
   let played = () => {};
   function show(time) {
@@ -352,11 +387,14 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     const f = model?.pose(t) ?? poseAt(b, t);
     place3d.moved();
     stage.dataset.t = t.toFixed(2);
-    if (f.index !== lastIndex || !caption.hasChildNodes()) {
+    if (f.index !== lastIndex || !told) {
+      told = true;
+      since = 0;
       lastIndex = f.index;
       shownPose = frames[f.index];
       pressed = -1;
       caption.replaceChildren(rich(f.caption));
+      inWords.textContent = says[f.index].length ? ` In the picture it says ${says[f.index].join(', ')}.` : '';
     }
     shown(f.index);
     draw();
@@ -373,10 +411,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     else stop();
   }
   function setPlaying(on) {
+    const was = playing;
     playing = on;
     stage.dataset.playing = String(on);
     played();
-    rest();
+    if (was && !on) draw(); // as it stands now: the names at their places, and what hides a part that is named pale all the way
+    else rest();
     run();
   }
   // At rest it is as sharp as the screen, however slow the device.
@@ -429,15 +469,18 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   canvas.addEventListener('pointerup', (e) => {
     const press = drag && !drag.far;
     drag = null;
+    if (!press) return draw();
     rest();
-    if (!press) return;
     const on = partUnder(e);
     pressed = on === pressed ? -1 : on;
     nameParts();
   });
+  // The browser has taken the swipe, to scroll the page: it was not meant for the model.
   canvas.addEventListener('pointercancel', () => {
+    const from = drag;
     drag = null;
-    rest();
+    if (from?.far) tip(from.yaw, from.pitch);
+    else rest();
   });
   canvas.addEventListener('pointerleave', () => {
     if (pointed < 0) return;
@@ -446,7 +489,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   });
   canvas.addEventListener('keydown', (e) => {
     const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, 0.15], ArrowDown: [0, -0.15] }[e.key];
-    if (!k) return;
+    if (!k || e.altKey || e.ctrlKey || e.metaKey) return; // those are the page's and the browser's
     e.preventDefault();
     tip(yaw + k[0], pitch + k[1]);
   });
@@ -454,9 +497,11 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   // ---- What the browser does to it
   // It may take the drawing away (a phone's, while the app is out of sight), and gives it back empty.
   canvas.addEventListener('webglcontextrestored', () => {
+    if (!model) return; // it is not made yet (build)
     place3d.renew();
     draw();
     run();
+    stage.dataset.drawn = 'true';
   });
   // The names are as large as the text: with another size of it, or the chat's font, they are placed anew.
   const resized = new ResizeObserver(() => {
@@ -477,6 +522,9 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     draw(false);
   });
   const zoomed = () => canvas.clientWidth && !sized.endsWith(` ${dotsNow()}`) && draw(false);
+  const roomy = matchMedia('(min-width: 600px)');
+  let placePoses = () => {}; // where the buttons from pose to pose stand, by the room there is: set below
+  const putPoses = () => placePoses();
   let heard = false;
   function hear(on) {
     if (heard === on) return;
@@ -487,31 +535,37 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
     window[listen]('resize', zoomed);
     document[listen]('visibilitychange', run);
     calm[listen]('change', run);
+    roomy[listen]('change', putPoses);
   }
   hear(true);
-  // Out of sight nothing is drawn; as it comes back it is drawn as it is by then. Gone from the page for good, it gives the
-  // graphics card back what it had there: a browser has room for few drawings. Should it come back all the same, it is asked for again.
+  // Out of sight nothing is drawn; as it comes back it is drawn as it is by then. A browser has room for few drawings, and takes away
+  // the oldest when there are more: so one that nobody has seen for some seconds, or that has left the page, gives the graphics card
+  // back what it had there, and asks for it again when it comes back.
   let given = null;
+  let leaving = 0;
+  function give() {
+    if (inSight || given) return;
+    if (!model) return (leaving = setTimeout(give, AWAY)); // it is still being made
+    stop();
+    hear(false);
+    place3d.free();
+    delete stage.dataset.drawn;
+    given = gl.getExtension('WEBGL_lose_context');
+    given?.loseContext();
+  }
   new IntersectionObserver((seen) => {
     inSight = seen.at(-1).isIntersecting;
+    clearTimeout(leaving);
     if (inSight && given) {
       hear(true);
+      putPoses();
       place3d.look(dark());
       given.restoreContext();
       given = null;
     } else if (inSight) {
       if (late) draw();
       run();
-    } else if (!canvas.isConnected) {
-      setTimeout(() => {
-        if (canvas.isConnected || given) return;
-        stop();
-        hear(false);
-        place3d.free();
-        given = gl.getExtension('WEBGL_lose_context');
-        given?.loseContext();
-      }, 1000);
-    }
+    } else leaving = setTimeout(give, canvas.isConnected ? AWAY : 1000);
   }).observe(canvas);
 
   // Picks out the parts named, in the drawing and its names: the rest fade, so a part behind them shows through. With none of
@@ -545,7 +599,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   build().catch((err) => {
     console.error(err);
     stop();
-    stage.replaceWith(...posesList(frames, rich, mayAsk));
+    stage.replaceWith(...posesList(frames, says, rich, mayAsk));
   });
 
   if (compact) {
@@ -613,14 +667,12 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const row = el('div', { className: 'rig-scrub' }, scrub, speed);
   // On a phone the drawing would be out of sight by the time one gets down to the row, so there the two are right under it.
   const poses = el('div', { className: 'rig-poses-acts', role: 'group', ariaLabel: 'Pose by pose' }, prev, next);
-  const roomy = matchMedia('(min-width: 600px)');
-  const putPoses = () => {
+  placePoses = () => {
     const on = document.activeElement;
     if (roomy.matches) row.append(poses);
     else stage.after(poses);
     if (poses.contains(on)) on.focus({ preventScroll: true });
   };
-  roomy.addEventListener('change', putPoses);
   putPoses();
   return { nodes: [figure, row], drawn: true };
 }

@@ -1,7 +1,7 @@
 // The plain parts of a 3D model: box, cylinder, sphere, cone, ring, tube and arrow. And what every family of parts uses:
 // letters printed on a part, and glass.
 import { PRINT } from '../palette.js';
-import { ball, band, bar, fit, rounded, turned, wire } from './shapes.js';
+import { ball, band, bar, fewer, fit, rounded, turned, wire } from './shapes.js';
 
 const { PI, cos, hypot, max, min, sin } = Math;
 const rad = (d) => (d * PI) / 180;
@@ -219,7 +219,7 @@ export const tubeLine = (p) => new THREE.CatmullRomCurve3(p.path.map((q) => new 
 
 export function tube(p, kit) {
   const line = tubeLine(p);
-  const n = min(150, 14 * (p.path.length - 1) + 6);
+  const n = fewer(min(150, 14 * (p.path.length - 1) + 6), 16);
   const points = p.path.length === 2 ? [0, 1].map((u) => line.getPoint(u)) : line.getSpacedPoints(n);
   const g = new THREE.Group();
   g.add(whole(kit, wire(points.map((q) => q.toArray()), p.thick / 2, { sides: 14 }), kit.paint(p.tone ?? 'copper', { rough: 0.4, coat: 0.3 }), { line: 'fine', crease: 1 }));
