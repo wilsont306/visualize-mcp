@@ -1,0 +1,4 @@
+import './doc.mjs';
+const {heart}=await import('./heart.js');let t=performance.now();const h=heart();console.log('build ms',Math.round(performance.now()-t),Object.keys(h));h.pose?.(0,{position:{}});
+const rows=[];let all=0,seen=new Set();h.model.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,inst=g.isInstancedBufferGeometry;const n=(g.index?g.index.count:g.attributes.position.count)/3*(inst?g.instanceCount:1);all+=n;let p=o,path=[];while(p&&p!==h.model){path.unshift(p.name||p.type);p=p.parent}rows.push([n,g.attributes.position.count,inst?'line':seen.has(g)?'again':'own',!!g.morphAttributes?.position||!!g.attributes.position1,o.material.type]);seen.add(g)});
+console.log('triangles',all,'meshes',rows.length);rows.sort((a,b)=>b[0]-a[0]);console.log(rows.slice(0,40).map(r=>r.join(' ')).join('\n'));
