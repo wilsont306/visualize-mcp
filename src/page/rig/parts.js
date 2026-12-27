@@ -1,68 +1,148 @@
-// The parts of a 3D model: a builder for each shape. Each fills its box, size [x, y, z], centred on 0. They take paints, meshes and
-// letters from the kit (rig/studio.js) and their geometry from rig/solids.js.
-import { roundedBox, rod, ball, sweep, line, sector, lathe, placed } from './solids.js';
+// The parts a lesson's 3D model is made of: one builder for each shape. Each gives a group whose content fills the part's box,
+// p.size, centred on 0. How each looks, which way it faces and what its kind, n, arc, hole and print do is told beside its
+// builder: rig/plain.js, machine.js, electric.js, lab.js and hand.js. Paint, ink line and letters come from the kit
+// (rig/studio.js, rig/print.js).
+import { arrow, arrowOutline, box, cone, cylinder, ring, sphere, tube, arcOf, tubeLine } from './plain.js';
+import { bolt, gear, pulley, spring, springLine, wheel } from './machine.js';
+import { battery, bulb, coil, coilLine, magnet } from './electric.js';
+import { atom, beaker, lens } from './lab.js';
+import { hand } from './hand.js';
+import { rounded, turned, wire } from './shapes.js';
 
-const tone = (p) => p.tone ?? 'metal';
+const BUILDERS = { box, cylinder, sphere, cone, ring, tube, coil, spring, gear, wheel, bolt, battery, magnet, atom, arrow, hand, lens, pulley, bulb, beaker };
 
-const BUILD = {
-  box: (p, kit) => kit.solid(roundedBox(...p.size), kit.paint(tone(p))),
-  cylinder: (p, kit) => kit.solid(placed(rod(p.size[0] / 2, p.size[1]), { scale: [1, 1, p.size[2] / p.size[0]] }), kit.paint(tone(p))),
-  sphere: (p, kit) => kit.solid(placed(ball(0.5), { scale: p.size }), kit.paint(tone(p), { rough: 0.32, coat: 0.7 })),
-};
+export const SHAPES = Object.keys(BUILDERS);
 
 export function buildPart(p, kit) {
-  const group = new THREE.Group();
-  if (p.shape === 'tube') group.add(kit.solid(sweep(pathOf(p), p.thick / 2), kit.paint(tone(p)), { line: 'fine' }));
-  else if (p.shape === 'ring') group.add(kit.solid(sector((p.size[0] / 2) * (p.hole ?? 0.6), p.size[0] / 2, ...(p.arc ?? [0, 360]), p.size[2]), kit.paint(tone(p))));
-  else if (p.shape === 'atom') {
-    const role = `atom:${p.kind}`;
-    group.add(kit.solid(placed(ball(0.5), { scale: p.size }), kit.paint(role)));
-    group.add(kit.print(p.kind, p.size[1] * 0.44, { color: kit.inkOn(role), facing: p.size[1] * 0.58 }));
-  } else group.add((BUILD[p.shape] ?? BUILD.box)(p, kit));
-  if (p.print) {
-    const letters = kit.print(p.print, Math.min(p.size[0], p.size[1]) * 0.6, { color: kit.inkOn(tone(p)) });
-    letters.position.z = p.size[2] / 2;
-    group.add(letters);
-  }
+  const build = BUILDERS[p.shape];
+  if (!build) throw new Error(`No such shape: ${p.shape}`);
+  const group = build(p, kit);
+  group.name = p.id ?? p.shape;
   return group;
 }
 
-// The line something runs along in a part, or null.
-export function pathOf(p) {
-  if (p.shape === 'tube') return line(p.path);
-  if (p.shape !== 'ring') return null;
-  const [from, to] = p.arc ?? [0, 360];
-  const far = (p.size[0] / 4) * (1 + (p.hole ?? 0.6));
-  const points = Array.from({ length: 33 }, (_, k) => ((from + ((to - from) * k) / 32) * Math.PI) / 180).map((a) => [far * Math.cos(a), far * Math.sin(a), 0]);
-  return to - from >= 360 ? line(points.slice(0, -1), { closed: true }) : line(points);
+// ---------- parts between two others ----------
+
+// A part that reaches from one point to another and is made longer and shorter without being built anew: only what lies
+// between its ends is drawn out, so that round ends, an arrow's head and a spring's wire keep their form.
+export function buildLink(p, kit) {
+  const thick = p.thick;
+  const group = new THREE.Group();
+  const { mesh, share, rest, least } = LINKS[p.shape](p, thick, kit);
+  group.add(mesh);
+  // Every point of the solid and of its ink line: where it lies at rest, and what share of a change in length it goes with.
+  const skins = new Set();
+  mesh.traverse((o) => o.geometry && skins.add(o.geometry));
+  const moved = [...skins].map((geo) => {
+    const at = geo.attributes.position;
+    at.setUsage(THREE.DynamicDrawUsage);
+    return { geo, at, y: Array.from({ length: at.count }, (_, i) => at.getY(i)), k: Array.from({ length: at.count }, (_, i) => share(at.getX(i), at.getY(i), at.getZ(i))) };
+  });
+  const way = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  let long = rest;
+  const stretch = (to) => {
+    if (Math.abs(to - long) < 1e-6 * rest) return;
+    long = to;
+    for (const { geo, at, y, k } of moved) {
+      for (let i = 0; i < y.length; i++) at.setY(i, y[i] + (to - rest) * k[i]);
+      at.needsUpdate = true;
+      geo.computeBoundingSphere();
+    }
+  };
+  const set = (a, b, visible = true) => {
+    way.subVectors(b, a);
+    const far = way.length();
+    group.visible = visible && far > 1e-5 * thick;
+    if (!group.visible) return;
+    stretch(Math.max(far, least));
+    group.scale.setScalar(Math.min(1, far / least)); // shorter than its ends need: all of it smaller
+    group.position.addVectors(a, b).multiplyScalar(0.5);
+    group.quaternion.setFromUnitVectors(UP, way.normalize());
+  };
+  return { group, set };
 }
 
-// A part between two others: set(a, b) lays it from the one point to the other, in its group's parent's own space.
-const UP = new THREE.Vector3(0, 1, 0);
-export function buildLink(p, kit) {
-  const group = new THREE.Group();
-  const r = p.thick / 2;
-  const paint = kit.paint(p.shape === 'arrow' ? (p.kind ?? 'push') : tone(p));
-  const shaft = kit.solid(rod(r, 1, 0.01), paint, { line: 'fine' });
-  group.add(shaft);
-  const long = 4 * r;
-  const head = p.shape === 'arrow' ? kit.solid(lathe([[0, 0], [2.3 * r, 0], [2.4 * r, 0.12 * r], [0.12 * r, long], [0, long]], { crease: 0.5 }), paint) : null;
-  if (head) group.add(head);
-  const way = new THREE.Vector3();
-  return {
-    group,
-    set(a, b, visible = true) {
-      way.copy(b).sub(a);
-      const far = Math.max(1e-6, way.length());
-      group.visible = visible;
-      group.position.copy(a);
-      group.quaternion.setFromUnitVectors(UP, way.normalize());
-      const top = head ? Math.min(long, far * 0.6) : 0;
-      shaft.scale.y = far - top;
-      shaft.position.y = (far - top) / 2;
-      if (!head) return;
-      head.scale.y = top / long;
-      head.position.y = far - top;
-    },
+// Each at rest, centred on 0 along y.
+const LINKS = {
+  cylinder(p, thick, kit) {
+    const rest = 2 * thick;
+    const b = 0.1 * thick;
+    const solid = turned(rounded([[0, -rest / 2], [thick / 2, -rest / 2, b], [thick / 2, rest / 2, b], [0, rest / 2]], { steps: 3 }), { segs: 32 });
+    const mesh = kit.solid(solid, kit.paint(p.tone ?? 'metal', { rough: 0.4, coat: 0.4 }), { crease: 0.6 });
+    return { mesh, rest, least: 0.25 * thick, share: (x, y) => Math.sign(y) / 2 };
+  },
+  // a string or a wire: its ends are round
+  tube(p, thick, kit) {
+    const rest = 2 * thick;
+    const half = Array.from({ length: 5 }, (_, i) => [(thick / 2) * Math.sin((i * Math.PI) / 8), -rest / 2 + (thick / 2) * (1 - Math.cos((i * Math.PI) / 8))]);
+    const solid = turned([...half, ...half.map(([r, y]) => [r, -y]).reverse()], { segs: 20 });
+    const mesh = kit.solid(solid, kit.paint(p.tone ?? 'paper', { rough: 0.6, coat: 0.1 }), { line: 'fine', crease: 1 });
+    return { mesh, rest, least: 1.01 * thick, share: (x, y) => Math.sign(y) / 2 };
+  },
+  arrow(p, thick, kit) {
+    const head = 2.4 * thick;
+    const rest = 2 * head;
+    const kind = ['push', 'move', 'current'].includes(p.kind) ? p.kind : 'push';
+    const mesh = kit.solid(turned(arrowOutline(rest, thick / 2, 1.15 * thick, head), { segs: 40 }), kit.paint(p.tone ?? kind, { rough: 0.45, coat: 0.4 }), { crease: 0.5 });
+    return { mesh, rest, least: 1.35 * head, share: (x, y) => (y > -head / 2 ? 0.5 : -0.5) };
+  },
+  // thick is how wide the spring is, not its wire
+  spring(p, thick, kit) {
+    const n = Math.max(2, Math.min(40, Math.round(p.n ?? 8)));
+    const line = 0.12 * thick;
+    const rest = line * 2.6 * (n + 2);
+    const path = springLine((thick - line) / 2, (thick - line) / 2, rest, line, n);
+    const sides = Math.max(5, Math.min(8, Math.floor(3000 / path.length)));
+    const mesh = kit.solid(wire(path.map((q) => q.at), line / 2, { sides }), kit.paint(p.tone ?? 'metal', { rough: 0.3 }), { line: 'fine', crease: 1.4 });
+    // a point goes with the piece of wire nearest to it
+    const share = (x, y, z) => {
+      let least = Infinity;
+      let of = 0;
+      for (const { at, share: s } of path) {
+        const d = (at[0] - x) ** 2 + (at[1] - y) ** 2 + (at[2] - z) ** 2;
+        if (d < least) [least, of] = [d, s];
+      }
+      return of - 0.5;
+    };
+    return { mesh, rest, least: line * (n + 2.6), share };
+  },
+};
+
+// ---------- the way something runs ----------
+
+// The line along which things flow in a part, in the part's own frame (a tube's: its parent's), from its first point to its
+// last, or anticlockwise as seen from +z. `thick` on it is how thick the part is round that line. Null where nothing runs.
+export function pathOf(p) {
+  if (p.shape === 'tube' && p.path) return Object.assign(tubeLine(p), { thick: p.thick });
+  if (p.shape === 'coil') {
+    const { points, thick } = coilLine(p);
+    return Object.assign(through(points.map((q) => new THREE.Vector3(...q))), { thick });
+  }
+  if (p.shape === 'ring') {
+    const { from, to } = arcOf(p) ?? { from: 0, to: 2 * Math.PI };
+    const r = (1 + (p.hole ?? 0.6)) / 4;
+    const at = (u) => {
+      const a = from + (to - from) * u;
+      return new THREE.Vector3(p.size[0] * r * Math.cos(a), p.size[1] * r * Math.sin(a), 0);
+    };
+    return Object.assign(through(Array.from({ length: 97 }, (_, i) => at(i / 96))), { thick: p.size[2] });
+  }
+  if (p.shape === 'cylinder' && p.size) {
+    const half = new THREE.Vector3(0, p.size[1] / 2, 0);
+    return Object.assign(new THREE.LineCurve3(half.clone().negate(), half), { thick: Math.min(p.size[0], p.size[2]) });
+  }
+  return null;
+}
+
+// A curve through points that lie close to each other.
+function through(points) {
+  const curve = new THREE.Curve();
+  curve.arcLengthDivisions = Math.min(2000, 2 * points.length);
+  curve.getPoint = (u, into = new THREE.Vector3()) => {
+    const f = Math.max(0, Math.min(1, u)) * (points.length - 1);
+    const i = Math.min(points.length - 2, Math.floor(f));
+    return into.lerpVectors(points[i], points[i + 1], f - i);
   };
+  return curve;
 }
