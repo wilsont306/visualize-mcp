@@ -128,7 +128,7 @@ for (const { subject, name, ask, data } of found) {
     await webp(await page.screenshot(), `${name}${end}.webp`); await page.close();
   }
   facts[subject] = {
-    page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, steps: data.lesson.blocks.length, minutes: Number(says.match(/(\d+) min/)[1]),
+    page: `lessons/${name}.html`, picture: `lessons/${name}.webp`, small: `lessons/${name}-phone.webp`, title: data.lesson.topic, goal: data.lesson.goal, ask, steps: Number(says.match(/(\d+) step/)[1]), minutes: Number(says.match(/(\d+) min/)[1]), // as the lesson counts them: a drawing inside a step is a block, and no step of its own
   };
 }
 await writeFile(join(to, 'lessons.js'), `// The lessons on this site, by the subject of the first screen. Made by site/tools/lessons.mjs out of the lessons themselves.\nexport default ${JSON.stringify(facts, null, 2)};\n`);

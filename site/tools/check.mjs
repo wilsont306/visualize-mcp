@@ -549,7 +549,8 @@ async function cameUp(page, what) {
 
 // What a lesson says, by the name of its file
 const wordsOf = async (name) => { const said = await read(`lessons/${name}-words.js`); return JSON.parse(said.slice(said.indexOf('{'), said.lastIndexOf('}') + 1)); };
-const blocksOf = async (subject) => (await wordsOf(LESSONS[subject].page.match(/(\w+)\.html$/)[1])).lesson.blocks;
+const stepsIn = ({ lesson }) => lesson.blocks.filter(({ step }) => step !== false); // a drawing that stands inside a step is a block, and no step of its own
+const stepsOf = async (subject) => stepsIn(await wordsOf(LESSONS[subject].page.match(/(\w+)\.html$/)[1]));
 const questionsOf = (one) => (one && typeof one === 'object' ? [...('q' in one ? [one] : []), ...Object.values(one).flatMap(questionsOf)] : []); // all of them, wherever they stand, in their order
 const picks = (block) => ['choice', 'predict'].includes(block.questions?.[0].kind); // it opens with a question that has answers to pick from
 
@@ -559,7 +560,7 @@ const lessons = () => {
 
     it(`what the page says about the ${name} lesson is so`, async () => {
       const { lesson, media } = await wordsOf(name);
-      assert.deepEqual([one.title, one.goal, one.steps], [lesson.topic, lesson.goal, lesson.blocks.length]);
+      assert.deepEqual([one.title, one.goal, one.steps], [lesson.topic, lesson.goal, stepsIn({ lesson }).length]);
       const credits = await read('lessons/photos.txt'), photos = Object.values(media).filter((photo) => photo?.src);
       for (const { src, page, license } of photos) assert.match(credits.split('\n\n').find((one) => one.startsWith(`${src}\n`) && one.includes(page) && one.includes(license)) ?? '', /Public domain|creativecommons\.org\/(licenses\/by|publicdomain\/zero)/, `no credit for ${src}`);
     });
@@ -740,14 +741,14 @@ const lessons = () => {
   check('in a low window the row “How sure?” and the next part of a picture come up in sight too', { viewport: { width: 1366, height: 650 } }, async (page, t) => {
     await page.locator('.go .btn').click();
     await running(page).locator('.step[data-state=now] h2').waitFor();
-    const asks = (await blocksOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
+    const asks = (await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1;
     assert.ok(asks, 'no question of it has answers to pick from');
     await goTo(page, `Step ${asks}:`);
     assert.ok(await pressFirst(page, '.opt:has(:enabled)', 480));
     const sure = await cameUp(page, '.sure');
     assert.ok(sure?.whole, `“How sure?” stands at ${sure?.from} to ${sure?.to}`);
     let walked = 0;
-    for (const { subject } of SUBJECTS) for (const [i, { type }] of (await blocksOf(subject)).entries()) { // each picture that is told part by part, in any of them
+    for (const { subject } of SUBJECTS) for (const [i, { type }] of (await stepsOf(subject)).entries()) { // each picture that is told part by part, in any of them
       if (type !== 'steps') continue;
       await page.locator(`.which [data-lesson=${subject}]`).click();
       if (await page.locator('.go').isVisible()) await page.locator('.go .btn').click();
@@ -777,7 +778,7 @@ const lessons = () => {
       const first = await title.innerText();
       await page.waitForFunction(() => { const inside = document.activeElement.contentDocument?.activeElement.getBoundingClientRect(), { top } = document.activeElement.getBoundingClientRect(); return inside && inside.top + top > 61 && inside.bottom + top < innerHeight; });
       assert.ok(await page.locator('.own').isVisible() && !await page.locator('.go').isVisible());
-      for (const [i] of (await blocksOf(subject)).entries()) {
+      for (const [i] of (await stepsOf(subject)).entries()) {
         await goTo(page, `Step ${i + 1}:`);
         await frame.locator(`.step[data-state=now] .acts [data-primary]`).waitFor();
         await page.evaluate(stands, 3);
@@ -874,7 +875,7 @@ const lessons = () => {
       assert.ok(y > 61 && y < 800 - 30, `the sources of “${title}” are closed, at ${y}`);
       // the settings take the place of a step, whichever of the two is higher
       const settings = running(page).getByRole('button', { name: 'Settings' });
-      for (const [i] of (await blocksOf(subject)).entries()) {
+      for (const [i] of (await stepsOf(subject)).entries()) {
         await goTo(page, `Step ${i + 1}:`);
         await page.evaluate(stands, 3);
         const was = await high();
@@ -898,7 +899,7 @@ const lessons = () => {
       const by = await page.evaluate(stands, 3) - from;
       assert.ok(by >= least && by <= most, `${key}: the page stands ${by} further down`);
     }
-    await goTo(page, `Step ${(await blocksOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
+    await goTo(page, `Step ${(await stepsOf(SUBJECTS[0].subject)).findIndex(picks) + 1}:`);
     const step = running(page).locator('.step[data-state=now]'), choice = step.locator('.opt input').nth(1), settings = running(page).getByRole('button', { name: 'Settings' });
     for (const [one, says] of [[choice, () => choice.isChecked()], [settings, async () => await settings.getAttribute('aria-expanded') === 'true']]) {
       await one.focus();
@@ -911,7 +912,7 @@ const lessons = () => {
 
   for (const { page: path, title } of Object.values(LESSONS)) {
     if (RUNS.includes(path)) check(`a program runs in “${title}”`, { path: `${path}#go`, reducedMotion: 'reduce' }, async (page) => {
-      const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = (await wordsOf(path.match(/(\w+)\.html$/)[1])).lesson.blocks;
+      const step = page.locator('.step[data-state=now]'), guess = step.locator('.code-guess'), blocks = stepsIn(await wordsOf(path.match(/(\w+)\.html$/)[1]));
       await page.locator(`nav button[aria-label^="Step ${blocks.findIndex(({ type }) => type === 'code') + 1}:"]`).first().click();
       await step.locator('.code-edit').waitFor();
       if (await guess.count()) await guess.fill('20');
