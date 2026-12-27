@@ -261,8 +261,8 @@ export function make() {
 
   const here = (p, t, goes) => p.clone().add(goes(p, motion(t)));
   return { model, steps: 6, floor: -6.65, times: [1500, 2200, 1500, 2800, 2800, 2400],
-    lit: { liquid: 0.1, push1: 0.12, push2: 0.12, push3: 0.12, push4: 0.12, high1: 0.12, high2: 0.12, high3: 0.12, high4: 0.12, way: 0.1, wayHigh: 0.1, wayLow: 0.1, footLiquid: 0, skinLiquid: 0, signal: 0.05, signal2: 0.05, drum: 0.5, round: 0.5, strip: 0.2, cellsHigh: 0.8, cellsLow: 0.8 },
-    small: { cellsHigh: { at: (t) => laid(V(at(HIGH.at + 0.098), YM + 0.25 + TALL * out(motion(t), HIGH.at + 0.098), 0.1)), room: 0.6, beside: [20, 62], wide: true }, strip: { at: (t) => laid(V(at(0.6), YM + TALL * out(motion(t), 0.6), 0.07)), room: 0.8, beside: [30, 32], wide: true }, liquid: { at: laid(V(at(0.6), YM - 0.55, -0.33)), room: 0.8 }, core: { at: V(SNAIL.x + 0.02, SNAIL.y + 0.02, 0.94), room: 0.4 }, loop1: { at: V(2.75, 2.97, -0.47), room: 0.8 }, cavity: { at: V(0.55, 1.35, -1.4), room: 1.2 }, tube: { at: V(1.25, -2.72, -0.25), room: 0.5 } },
+    lit: { liquid: 0.1, push1: 0.12, push2: 0.12, push3: 0.12, push4: 0.12, high1: 0.12, high2: 0.12, high3: 0.12, high4: 0.12, way: 0.1, wayHigh: 0.1, wayLow: 0.1, footLiquid: 0, skinLiquid: 0, signal: 0.05, signal2: 0.05, drum: 0.2, round: 0.5, strip: 0.04, cellsHigh: 0.8, cellsLow: 0.8 },
+    small: { cellsHigh: { at: (t) => { const s = t > 4.3 ? LOW.at - 0.098 : HIGH.at + 0.098; return laid(V(at(s), YM + 0.25 + TALL * out(motion(t), s), 0.1)); }, room: 0.6, beside: (t) => (t > 4.3 ? [20, 75] : [20, 62]), wide: true }, strip: { at: (t) => laid(V(at(0.6), YM + TALL * out(motion(t), 0.6), 0.07)), room: 0.8, beside: (t) => (t > 4.3 ? [-75, 32] : [30, 32]), wide: true }, liquid: { at: laid(V(at(0.6), YM - 0.55, -0.33)), room: 0.8 }, core: { at: V(SNAIL.x + 0.02, SNAIL.y + 0.02, 0.94), room: 0.4 }, loop1: { at: V(2.75, 2.97, -0.47), room: 0.8 }, cavity: { at: V(0.55, 1.35, -1.4), room: 1.2 }, tube: { at: V(1.25, -2.72, -0.25), room: 0.5 } },
     simplified: 'The inner parts and all movements are far too big. The long tube below is the tube of the cochlea again, rolled out. In the cochlea the soft strip really reaches from wall to wall, and its liquid is clear. Left out are the bone round the cochlea, the small muscles and the nerve for balance. The stirrup is turned a little to show its two bows. Real sound waves are far longer.',
     view: { yaw: -0.4, pitch: 0.16, dist: 30, look: V(0.9, -1.15, -0.4), reach: 8.3 },
     pose(t) {
@@ -278,6 +278,6 @@ export function make() {
     names(t) {
       const turn = (p, m) => turned(p, SWING * m.push), [x, y, z] = bowAt(1.12, 0.42);
       return [{ id: 'canal', at: V(-3.15, -0.42, -0.42), dx: -105, dy: 150, near: 12 }, { id: 'shell', at: inSnail(0.6, bore(0.6) + WALL * 0.55, 0), dx: 80, dy: -60, near: 14 }, { id: 'drum', at: here(drumAt(0.55, 2.2, -0.04), t, drumGoes), dx: -50, dy: 150, near: 11 }, { id: 'hammer', at: here(V(-1.5, 2.0, 0.46), t, turn), dx: -90, dy: -110, near: 11 }, { id: 'anvil', at: here(V(-0.6, 1.95, 0.36), t, turn), dx: 20, dy: -120, near: 11 },
-        { id: 'stirrup', at: here(V(x - 0.03, y, z + 0.1), t, (p, m) => V(FOOT * m.push, 0.04 * m.push, 0)), dx: 40, dy: -190, near: 9 }, { id: 'round', at: here(V(ROUND.x, ROUND.y, -0.16), t, roundGoes), dx: -95, dy: 165, near: 9 }, { id: 'nerve', at: trunk(0.86, 0, 0.42), dx: 30, dy: -70, near: 11 }];
+        { id: 'stirrup', at: here(V(x - 0.03, y, z + 0.1), t, (p, m) => V(FOOT * m.push, 0.04 * m.push, 0)), dx: 40, dy: -190, near: 9 }, { id: 'round', at: here(V(ROUND.x, ROUND.y, -0.16), t, roundGoes), dx: -95, dy: 165, near: 9 }, { id: 'nerve', at: trunk(0.86, 0, 0.42), dx: 60, dy: 80, near: 11 }];
     } };
 }
