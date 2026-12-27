@@ -29,6 +29,9 @@ After baking a new one, add its id to `MODELS` in `src/page/solid/unpack.js`. `t
 changes with the step, such as open or shut.
 
 A part with a `small` name gets it only from near. Where it points is found by the baking tool, which warns when the part can't be seen from the front.
+A model can say it itself where that is better, for a gap for example: `small: { slot: { at: V(1, 2, 0), room: 0.4 } }`. `room` is how much space there is round it.
+
+A mesh with `castShadow = receiveShadow = false` throws no shadow. That is for signs, such as an arrow or a line of sound.
 
 What can be baked: meshes with a plain paint or with colours at their points, ink lines round them (`solid`, `moving`), lines on them (`lines`), and
 what moves, turns, bends or shows for some of the time. A part may move in at most six ways at once. No pictures, no letters and no see-through paint:

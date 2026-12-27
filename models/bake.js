@@ -268,6 +268,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
       ...(ways.length ? { ways: ways.length } : {}),
       ...(shows.every(Boolean) ? {} : { shows: shows.map(Number).join('') }),
       ...(o.castShadow ? {} : { pale: true }),
+      ...(o.receiveShadow ? {} : { bare: true }),
       ...(o.userData.over ? { over: true } : {}),
     });
     faces += thin.length / 3;
@@ -326,7 +327,12 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     ...(names.some((all) => all[i].state) ? { state: names.map((all) => all[i].state ?? '') } : {}),
   }));
   const view = { ...it.view, look: place(it.view.look) };
-  const close = smallNames(thinned, it.view, small.filter((one) => !own.includes(one))).map(({ at, ...n }) => ({ ...n, at: place(at) }));
+  // Where a small name points is looked for, or told by the model: { slot: { at: V(…), room: 0.4 } }.
+  const told = it.small ?? {};
+  const close = [
+    ...smallNames(thinned, it.view, small.filter((one) => !own.includes(one) && !told[one])),
+    ...Object.entries(told).map(([id, n]) => ({ id, room: 0.5, ...n })),
+  ].map(({ at, ...n }) => ({ ...n, at: place(at) }));
   const packed = stream.packed();
   return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }

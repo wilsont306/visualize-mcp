@@ -102,7 +102,7 @@ export function bodyOf(model) {
     if (piece.ones.fin) g.setAttribute('fin', list(piece.ones.fin, 1));
     const mesh = new THREE.Mesh(g, paintOf(piece));
     mesh.castShadow = !piece.pale;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !piece.bare; // what takes no shadow throws none either: a line of sound, an arrow
     mesh.userData.id = piece.id;
     if (piece.over) mesh.renderOrder = 2;
     if (piece.line) {
