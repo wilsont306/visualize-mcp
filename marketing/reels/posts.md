@@ -77,6 +77,12 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 
 There are nineteen of these pictures, and the video says so on screen. If someone asks for another topic: any topic gets a lesson, but only these nineteen turn into 3D like this.
 
+**New: plug**
+> Someone just created an MCP for learning. An MCP is a plug: it gives Claude something new it can do. This one teaches.
+> Type a topic. It reads real sources, makes you guess, shows you why, then tests you before your exam.
+> It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
+> Independent project, not made by Anthropic. #mcp #claude #ai #studytok #opensource
+
 **New: notes**
 > Check your notes before your exam does. Give Claude your notes: it checks them against real sources, teaches them back in your order, then tests you.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.

@@ -115,7 +115,7 @@ const SHOTS = {
   botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], split: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
-  sit: [-0.55, 1.5, 0, 8.4, 0.16, 430], legs: [-0.95, 1.62, 0, 8.0, 0.28, 330], legs2: [-0.9, 1.42, 0, 7.2, -0.22, 330, 0.1], low: [-0.9, 2.2, 0, 10.6, 0.22, 380, -1.5], land: [0.0, 2.0, 0, 12.8, -0.1, 400, -0.6],
+  plug: [0, 3.15, -0.6, 15.6, 0.0, 1585], sit: [-0.55, 1.5, 0, 8.4, 0.16, 430], legs: [-0.95, 1.62, 0, 8.0, 0.28, 330], legs2: [-0.9, 1.42, 0, 7.2, -0.22, 330, 0.1], low: [-0.9, 2.2, 0, 10.6, 0.22, 380, -1.5], land: [0.0, 2.0, 0, 12.8, -0.1, 400, -0.6],
 };
 
 // ---------- worlds
@@ -241,6 +241,40 @@ function plaza() {
       sam.pose({ hip: [0, h - 0.02 + 0.008 * Math.sin(t * 2.6), -0.02 - bend * 0.003], feet: [[-0.2, 0.13, 0], [0.2, 0.13, 0.03]], pitch: kneeing ? 16 : 2, twist: look, arms: [0, 1].map((i) => [up(i), kneeing ? 24 : 8, 16]) }); if (kneeing) sam.head.rotation.x += 0.42; loose(-0.35, 0.19, -0.75, 0, 0.12, 0); rolled = a === 'myknees' ? 5 : 0; if (t > at('land')) rolled = 45;
     }
     place.roll(rolled); sam.g.updateMatrixWorld(true); sam.head.getWorldPosition(down); stars.forEach((m, i) => { m.visible = dizzy > 0; const r = t * 5 + i * Math.PI / 2; m.position.set(down.x + 0.72 * Math.cos(r), down.y + 1.12 + 0.08 * Math.sin(r * 2), down.z + 0.6 * Math.sin(r)); m.rotation.set(r, r * 1.3, 0); m.scale.setScalar(Math.max(0.01, dizzy)); });
+  };
+}
+
+// "Someone just created an MCP for learning": a plug on a cable from the word LEARNING, which goes into Claude's head.
+function plug() {
+  glassStage('#2b3040'); const dust = drifting(26, 0, 0xffc9a8), into = wordAt(lines[1], 'me') + 0.05, over = lines[1].end, up = lines[0].words.at(-1).s, HEAD = 2.0, SIZE = 1.16, X = 0.86;
+  const title = word(scene, 'LEARNING', 0.565, () => glow(0xf3eee4, 0.1), 0.42); title.position.set(0, 6.05, -1.5); const DIM = new THREE.Color(0x6b7288), LIT = new THREE.Color(0xf3eee4), HOT = new THREE.Color(0xff8a55);
+  const p = group(scene), shell = mat(0xf3eee4, { roughness: 0.35 }), steel = mat(0xc3cad8, { roughness: 0.25, metalness: 0.5 }), dark = mat(0x23283a, { roughness: 0.5 });
+  mesh(box(1.9, 1.05, 0.86, 0.2), shell, 0, 0, 0, p); mesh(box(1.3, 0.2, 0.66, 0.08), dark, 0, -0.56, 0, p); for (const x of [-0.36, 0.36]) mesh(box(0.2, 0.62, 0.12, 0.03), steel, x, -0.9, 0, p); for (let i = 0; i < 4; i++) mesh(new THREE.CylinderGeometry(0.2 - i * 0.022, 0.23 - i * 0.022, 0.11, 20), dark, 0, 0.58 + i * 0.13, 0, p);
+  const label = word(p, 'MCP', 0.56, () => glow(0xd97757, 0.35), 0.16); label.position.set(0, 0, 0.45);
+  const cord = mat(0x4a5168, { roughness: 0.55, emissive: 0xff7a40, emissiveIntensity: 0 }), cable = mesh(new THREE.BufferGeometry(), cord), pulse = mesh(ball(0.2), new THREE.MeshBasicMaterial({ color: 0xffe2c8 })), from = new THREE.Vector3(0, 5.78, -1.5), top = new THREE.Vector3(), way = new THREE.Vector3(); pulse.castShadow = false;
+  // What comes out: things to learn about.
+  const things = [[-1.7, 4.85, -1.0], [-0.75, 4.0, -0.7], [-0.55, 5.05, -1.4], [1.8, 4.75, -1.0], [-1.85, 3.55, -1.2]].map((home, i) => { const g = group(scene, ...home); g.home = new THREE.Vector3(...home); g.i = i; return g; }), FAR = [[-2.6, 2.15, -5], [0.1, 1.75, -5.5], [2.8, 0.75, -5], [2.6, 2.2, -5], [-2.7, 0.8, -5]];
+  { const [planet, atom, dna, heart, bars] = things, add = (geo, c, x, y, z, g, k = 0.25) => { const m = mesh(geo, glow(c, k), x, y, z, g); m.castShadow = false; return m; };
+    add(ball(0.36), 0xf0b35a, 0, 0, 0, planet); const ring = add(new THREE.TorusGeometry(0.58, 0.055, 10, 48), 0xffe3b5, 0, 0, 0, planet); ring.rotation.set(1.25, 0.3, 0); ring.scale.z = 0.4;
+    add(ball(0.15), 0xff7a4d, 0, 0, 0, atom); for (let i = 0; i < 3; i++) { const o = group(atom); o.rotation.set(1.1, 0, i * Math.PI / 3); add(new THREE.TorusGeometry(0.44, 0.022, 8, 48), 0x8fc7ff, 0, 0, 0, o); add(ball(0.065), 0xffffff, 0.44, 0, 0, o); }
+    for (let i = 0; i < 11; i++) { const a = i * 0.58, y = (i - 5) * 0.115; for (const s of [0, Math.PI]) add(ball(0.075), s ? 0x5fd39a : 0xff8fae, 0.25 * Math.cos(a + s), y, 0.25 * Math.sin(a + s), dna); if (i % 2) { const b = add(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), 0xe9e4da, 0, y, 0, dna); b.rotation.set(0, -a, Math.PI / 2, 'YXZ'); } }
+    const h = new THREE.Shape(); h.moveTo(0, -0.36); h.bezierCurveTo(-0.62, 0.02, -0.4, 0.46, 0, 0.18); h.bezierCurveTo(0.4, 0.46, 0.62, 0.02, 0, -0.36); add(new THREE.ExtrudeGeometry(h, { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 4 }), 0xe8505b, 0, 0, -0.07, heart);
+    [0.24, 0.5, 0.36, 0.7].forEach((v, i) => add(box(0.13, v, 0.13, 0.03), [0x5b8def, 0xd97757, 0x5fd39a, 0xf0b35a][i], (i - 1.5) * 0.18, v / 2 - 0.3, 0, bars)); }
+  burst(into, 70, [0xffe2c8, 0xd97757, 0xffffff, 0x8fc7ff], { x: X, y: HEAD + 0.5, z: -1.6, up: 6, wide: 5, size: 0.15, life: 1.2, seed: 61 });
+  world.tick = (t) => {
+    drift(dust, t); const show = t < over, a = t - into, lit = ease(a / 0.35), k = clamp(t / 0.62), swing = Math.exp(-t * 1.5); for (const o of [title, p, cable]) o.visible = show; pulse.visible = show && a > 0 && a < 0.34;
+    $('#sky').style.background = `radial-gradient(circle at 50% 36%,rgb(${[[43, 122], [48, 66], [64, 74]].map(([x, y]) => Math.round(mix(x, y, show ? lit : 0.6))).join()}),#12141c ${Math.round(48 + 14 * (show ? lit : 0.7))}%,#050609)`;
+    if (show) { bot.g.scale.setScalar(SIZE); bot.g.position.set(X, 0, 0); if (a > 0.42) bot.face({ ...MOOD.happy, lx: 0, ly: 0 }, t, 2, 0); } else bot.g.scale.setScalar(1);
+    // In past the camera, swinging, to hang over Claude; then up a little, and in.
+    const wait = ease((a + 0.24) / 0.14), drop = clamp((a + 0.09) / 0.09) ** 2, y = a < 0 ? mix(mix(4.2, 4.5, wait), HEAD + 0.62, drop) : HEAD + 0.62 + 0.12 * Math.exp(-a * 9) * Math.sin(a * 34);
+    p.position.set(mix(-0.72, X, ease(k)) + 0.85 * swing * Math.sin(t * 5.2) * k, mix(3.95, y, ease(k)) + 0.1 * Math.sin(t * 4) * swing, mix(6.2, 0, ease(k)) + 0.2 * Math.sin(t * 6) * swing); p.rotation.set(mix(0.35, 0, ease(k)), mix(0.5, 0, ease(k)), mix(-0.6, 0, ease(k)) + 0.34 * swing * Math.cos(t * 5.2) * k * (1 - drop) + (a > -0.24 && a < -0.09 ? 0.05 * Math.sin(t * 70) : 0)); p.scale.setScalar(1);
+    p.updateMatrixWorld(true); top.set(0, 1.0, 0); p.localToWorld(top); way.set(0, 2.1, 0); p.localToWorld(way);
+    const curve = new THREE.CubicBezierCurve3(top, way, new THREE.Vector3(from.x + 0.35 * swing * Math.sin(t * 5), from.y - 0.7, from.z + 0.3), from); cable.geometry.dispose(); cable.geometry = new THREE.TubeGeometry(curve, 36, 0.085, 10); cord.emissiveIntensity = 0.9 * clamp(a / 0.2) * (0.75 + 0.25 * Math.sin(t * 30)); if (pulse.visible) pulse.position.copy(curve.getPoint(clamp(a / 0.3)));
+    // LEARNING wakes as it is said, and burns once the plug is in, from the cable out.
+    title.letters.forEach((m, i) => { const w = clamp((t - up - i * 0.03) / 0.1) * 0.45, b = a - 0.26 - Math.abs(i - 3.5) * 0.035, on = clamp(b / 0.08), j = t - up - i * 0.03; m.position.y = m.home.y + (j > 0 ? 0.22 * Math.exp(-j * 7) * Math.abs(Math.sin(j * 13)) : 0) + (b > 0 ? 0.4 * Math.exp(-b * 6) * Math.abs(Math.sin(b * 12)) : 0); m.scale.setScalar(1 + (b > 0 ? 0.3 * Math.exp(-b * 7) * Math.cos(b * 18) : 0)); m.material.color.copy(DIM).lerp(LIT, Math.max(w, on)); m.material.emissive.copy(m.material.color).lerp(HOT, 0.35 * on); m.material.emissiveIntensity = 0.08 + 0.4 * w + 0.45 * on + (b > 0 ? 0.9 * Math.exp(-b * 5) : 0); });
+    things.forEach((g) => { const b = a - 0.05 - g.i * 0.045, s = back(b / 0.32), f = out(b / 0.4); g.visible = b > 0; if (!show) { const [x, y, z] = FAR[g.i]; g.position.set(x, y + 0.16 * Math.sin(t * 1.3 + g.i * 2), z); g.rotation.set(0.2 * Math.sin(t + g.i), g.i === 3 ? 0.5 * Math.sin(t * 2) : t * 0.9 + g.i, 0.2 * Math.sin(t * 1.1 + g.i)); g.scale.setScalar(1.25); return; } g.position.set(mix(X, g.home.x, f), mix(HEAD, g.home.y, f) + Math.sin(f * Math.PI) * 0.9 + 0.08 * Math.sin(t * 2.4 + g.i), mix(0, g.home.z, f)); g.rotation.set(0.15 * Math.sin(t * 2 + g.i), g.i === 3 ? 0.5 * Math.sin(t * 3) : t * 1.6 + g.i, 0.2 * Math.sin(t * 1.7 + g.i) + (1 - f) * 4); g.scale.setScalar(Math.max(0.01, s * 1.12 * (g.i === 3 ? 1 + 0.1 * Math.max(0, Math.sin(t * 11)) : 1))); });
+    if (show && a > -0.09 && a < 0.7) { const u = a < 0 ? 0 : 0.3 * Math.exp(-a * 8) * Math.cos(a * 26); bot.lean.scale.set(1 + u * 0.6, 1 - u, 1); }
+    world.shake = show && a > 0 ? 0.3 * Math.exp(-a * 9) : 0;
   };
 }
 
@@ -438,7 +472,7 @@ function notes() {
     page.tex.needsUpdate = true; g.rotation.z = 0.05 * Math.exp(-t * 3) * Math.sin(t * 15 + 1.2) + (a > 0 ? 0.03 * Math.exp(-a * 7) * Math.sin(a * 40) : 0); g.rotation.y = 0.06 * Math.sin(t * 1.3); world.shake = a > 0 ? 0.26 * Math.exp(-a * 9) : 0;
   };
 }
-({ grave, plaza, lab, crush, wipe, unlock, book, notes })[reel.world]();
+({ grave, plaza, plug, lab, crush, wipe, unlock, book, notes })[reel.world]();
 
 // ---------- panels: what the top half shows
 const uses = new Set(lines.map((l) => l.panel?.replace(/\d/, '')));

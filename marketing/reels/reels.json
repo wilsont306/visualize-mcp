@@ -2133,6 +2133,269 @@
      ]
     }
    ]
+  },
+  "plug": {
+   "world": "plug",
+   "music": 0,
+   "student": "jun",
+   "lines": [
+    {
+     "who": "sam",
+     "say": "Someone just *created* an MCP for *learning.*",
+     "shot": "plug",
+     "bot": "flat/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "whoosh",
+       0
+      ],
+      [
+       "whoosh",
+       0.55
+      ],
+      [
+       "ticks",
+       "learning"
+      ]
+     ],
+     "after": 0.12,
+     "lead": 0.06,
+     "speed": 1.2
+    },
+    {
+     "who": "bot",
+     "say": "It's a *plug.* For *me.*",
+     "shot": "plug",
+     "bot": "shock/cam/up",
+     "sam": "shock/bot",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "riser",
+       0.0
+      ],
+      [
+       "lock",
+       "me"
+      ],
+      [
+       "smash",
+       "me"
+      ],
+      [
+       "sparkle",
+       "me"
+      ]
+     ],
+     "after": 0.75,
+     "fx": [
+      [
+       "hit",
+       "me"
+      ],
+      [
+       "ring",
+       "me",
+       700,
+       1090
+      ],
+      [
+       "spark",
+       "me",
+       700,
+       1090
+      ],
+      [
+       "bolt",
+       "me",
+       700,
+       960
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "Now ask me to *teach* you anything.",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "keys",
+       0.05
+      ]
+     ],
+     "after": 0.5,
+     "panel": "topics",
+     "tag": "*1* · TYPE A TOPIC"
+    },
+    {
+     "who": "bot",
+     "say": "I read *real sources* first.",
+     "shot": "wide",
+     "panel": "sources",
+     "tag": "*2* · IT RESEARCHES",
+     "bot": "smug/up",
+     "sam": "flat/up",
+     "after": 0.05,
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "tick3",
+       0.08
+      ]
+     ]
+    },
+    {
+     "who": "bot",
+     "say": "I make you *guess.*",
+     "shot": "wide",
+     "bot": "smug/sam",
+     "sam": "flat/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "ding",
+       1.0
+      ]
+     ],
+     "after": 0.35,
+     "panel": "ask",
+     "tag": "*3* · YOU GUESS"
+    },
+    {
+     "who": "bot",
+     "say": "Then I show you *why.*",
+     "shot": "wide",
+     "bot": "happy/up/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "heart",
+       1.1
+      ]
+     ],
+     "after": 0.9,
+     "film": [
+      [
+       0,
+       "heart",
+       ""
+      ],
+      [
+       0.1,
+       "heart",
+       "01",
+       1.15
+      ]
+     ],
+     "panel": "pic",
+     "tag": "*4* · IT SHOWS YOU"
+    },
+    {
+     "who": "sam",
+     "say": "And before my *exam?*",
+     "shot": "sam0",
+     "sam": "sad/cam",
+     "bot": "flat/sam",
+     "after": 0.05
+    },
+    {
+     "who": "bot",
+     "say": "Just say *test me.*",
+     "shot": "bot",
+     "bot": "happy/cam/up",
+     "sam": "shock/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "pop",
+       0.5
+      ],
+      [
+       "pop",
+       1.0
+      ]
+     ],
+     "after": 0.5,
+     "panel": "test",
+     "tag": "*5* · SAY \"TEST ME\""
+    },
+    {
+     "who": "bot",
+     "say": "It's called the *Visualize* MCP. And it's *free.*",
+     "shot": "wide",
+     "panel": "name",
+     "bot": "happy/cam/up",
+     "sam": "happy/up",
+     "sfx": [
+      [
+       "pop",
+       0
+      ],
+      [
+       "sparkle",
+       0.3
+      ]
+     ],
+     "after": 0.35,
+     "speed": 1.2
+    },
+    {
+     "who": "sam",
+     "say": "Comment *learn* and I'll send you the link.",
+     "shot": "cta",
+     "panel": "cta",
+     "sam": "happy/cam/up",
+     "bot": "happy/cam/point",
+     "after": 0.55,
+     "sfx": [
+      [
+       "pop",
+       0.0
+      ],
+      [
+       "ding",
+       0.15
+      ]
+     ],
+     "fx": [
+      [
+       "ring",
+       0.02,
+       540,
+       600
+      ],
+      [
+       "spark",
+       "hot",
+       540,
+       600
+      ]
+     ]
+    }
+   ]
   }
  }
 }
