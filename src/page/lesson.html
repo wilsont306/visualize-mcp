@@ -1215,7 +1215,8 @@ div.q > * + *, .code-in:not(:first-child) { margin-top: var(--ds-s3); }
 .solid-name:not(:has(b)) { padding-left: var(--ds-s2); }
 .solid-name::before { content: ''; position: absolute; inset: calc(-1 * var(--ds-s1)); }
 .solid-name b { display: grid; place-items: center; box-sizing: border-box; width: 1.5em; height: 1.5em; border: var(--ds-line) solid; border-radius: 50%; font: inherit; line-height: 1; }
-.solid-name em { font-style: normal; font-weight: 800; }
+.solid-name em { font-style: normal; }
+.solid-name:has(em:not(:empty)) > span { font-weight: var(--ds-regular); } /* so the word that changes, open or shut, stands out */
 .solid-name em:empty { display: none; }
 .solid-sign { padding: 1px var(--ds-s2); border-style: dashed; border-radius: var(--ds-r-sm); }
 .solid .solid-name:is(.now, .on, :hover) { border-color: var(--scene-edge); color: var(--scene-edge); background: var(--scene-now); }
