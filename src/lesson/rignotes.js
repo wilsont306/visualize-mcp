@@ -32,7 +32,7 @@ export function rigNotes(b, names = {}) {
   const times = [...new Set(Array.from({ length: Math.min(POSES, frames.length) }, (_, i) => frames[Math.round(i * step)].t))];
   const poses = times.map((t) => stand(b, t));
   const between = times.slice(1).map((t, i) => stand(b, (times[i] + t) / 2));
-  const notes = [...into(b, poses, between), ...gears(b), ...behind(b, poses), ...afloat(b, poses), ...hands(b), ...colours(b), ...unseen(b, poses), ...pointless(b, names), ...alike(b), ...unturned(b), ...idle(b)];
+  const notes = [...into(b, poses, between), ...gears(b), ...behind(b), ...afloat(b, poses), ...hands(b), ...colours(b), ...unseen(b, poses), ...pointless(b, names), ...alike(b), ...unturned(b), ...idle(b)];
   return notes.slice(0, MOST).map((note) => `In the 3D model "${b.id}" ${note}`);
 }
 
@@ -191,10 +191,11 @@ const looks = ({ p, outer }) => outer.map((q) => {
   const by = SLIM[p.shape] && !p.between ? SLIM[p.shape] : 1;
   return { ...q, half: q.half.map((v) => v * by), round: p.between || p.path ? 1 : ROUND[p.shape] };
 });
-// How much of a part, or of an arrow, others hide from there (share, 0 to 1), and by which part how many of the places looked at
+// How much of a part others hide from there (share, 0 to 1), and by which part how many of the places looked at
 // are (by, by its number; only where who is asked). counts: whether a part can hide it, by its number.
 const DOTS = 11; // looked at, across the part
-function hidden(parts, target, view, { counts = () => true, who = false } = {}) {
+const FEW = 5; // for a first look, where many sides are gone through
+function hidden(parts, target, view, { counts = () => true, who = false, dots = DOTS } = {}) {
   const [mine, ahead] = [looks(target), toViewer(view)];
   const right = toViewer([view[0] + 90, 0]);
   const up = [ahead[1] * right[2] - ahead[2] * right[1], ahead[2] * right[0] - ahead[0] * right[2], ahead[0] * right[1] - ahead[1] * right[0]];
@@ -207,8 +208,8 @@ function hidden(parts, target, view, { counts = () => true, who = false } = {}) 
   const back = ahead.map((v) => -v);
   const by = new Map();
   let [all, gone] = [0, 0];
-  for (let k = 0; k < DOTS * DOTS; k++) {
-    const [u, v] = [x[0] + ((x[1] - x[0]) * ((k % DOTS) + 0.5)) / DOTS, y[0] + ((y[1] - y[0]) * (Math.floor(k / DOTS) + 0.5)) / DOTS];
+  for (let k = 0; k < dots * dots; k++) {
+    const [u, v] = [x[0] + ((x[1] - x[0]) * ((k % dots) + 0.5)) / dots, y[0] + ((y[1] - y[0]) * (Math.floor(k / dots) + 0.5)) / dots];
     const eye = middle.map((m, n) => m + u * right[n] + v * up[n] + away * ahead[n]);
     const at = Math.min(...mine.map((q) => enters(q, eye, back)));
     if (at === Infinity) continue;
@@ -223,25 +224,6 @@ function hidden(parts, target, view, { counts = () => true, who = false } = {}) 
   }
   return { share: all ? gone / all : 0, by };
 }
-// An arrow of a pose as the page draws it (page/rig/model.js): from the side of its part out, its way in the root's own space.
-// Not one of kind "turn", which goes round the part.
-function arrowOf(b, { parts, frames }, { on, way }, reach) {
-  const i = b.parts.findIndex((p) => p.id === on);
-  const { p, outer } = parts[i];
-  const [m, own] = [frames.get(b.parts.find(isRoot).id), frames.get(on)];
-  const long = Math.hypot(...way);
-  const unit = [0, 1, 2].map((k) => (m[k] * way[0] + m[k + 4] * way[1] + m[k + 8] * way[2]) / long);
-  const box = partBox(p);
-  const middle = p.between ? outer[0].middle : outOf(own, p.path ? p.path[Math.floor(p.path.length / 2)] : box.middle);
-  const shares = [0, 4, 8].map((k, n) => Math.abs(own[k] * unit[0] + own[k + 1] * unit[1] + own[k + 2] * unit[2]) / (p.size?.[n] / 2));
-  const side = p.between || p.path ? p.thick / 2 : 1 / (ROUND[p.shape] === 'ball' ? Math.hypot(...shares) : Math.max(...shares));
-  const from = middle.map((v, k) => v + unit[k] * side);
-  const thick = Math.min(0.055 * reach, 0.24 * long);
-  const solid = rod(from, from.map((v, k) => v + unit[k] * long), thick);
-  solid.half[1] = long / 2;
-  return { p: { shape: 'arrow', between: [] }, outer: [solid], middle: solid.middle, reach: long / 2 + thick };
-}
-
 // Whether at least half of the letters on a part is behind others from there. Only an atom's sign, which turns to who looks, and
 // what is printed on a box are looked at: on what is round the letters stand more than once. The sizes are the page's
 // (page/rig/lab.js and plain.js), and its font's capitals are about so high and wide.
@@ -409,56 +391,134 @@ function colours(b) {
   return [...missing].slice(0, 1).map(([colour, t]) => `the caption at ${at(t)} speaks of something ${colour}, and no part is ${colour}. Next time give the part it means that "tone".`);
 }
 
-// What a pose speaks of, a part it names or an arrow, that is mostly behind others where the model is first seen from, or, if there
-// is none, a named part whose letters are; and the middle atom of a molecule whose sign is. It tells of the worst pose, what is in
-// the way, and of the nearest side from which all that any pose names can be seen well, if there is one.
+// What each pose speaks of: the parts it names. Its arrows need no look, as the page draws them, and what they say, over all that is
+// before them. lettered: those whose letters are to be read, and the middle atom of a molecule.
 const HIDDEN = 0.4;
-function behind(b, poses) {
+const WELL = 0.75 * HIDDEN; // of no more than this others may hide in a view that is advised, or taken
+function spokenOf(b) {
   const middle = heart(b);
-  const reach = span(poses) * 0.7;
-  const spoken = []; // of each pose, what it speaks of
-  const lettered = [];
+  const [spoken, lettered] = [[], []];
+  const number = (id) => b.parts.findIndex((p) => p.id === id);
   for (const k of b.keyframes) {
-    const names = Object.keys(k.names ?? {});
-    const arrows = (k.arrows ?? []).filter((a) => a.kind !== 'turn');
-    const stood = names.length || arrows.length || middle ? stand(b, k.t) : null;
-    if (!stood) continue;
-    const { parts } = stood;
-    const number = (id) => b.parts.findIndex((p) => p.id === id);
-    const all = [
-      ...names.map((id) => ({ id, called: `"${id}"`, i: number(id), target: parts[number(id)] })),
-      ...arrows.map((a) => ({ id: a.on, called: `the arrow on "${a.on}"`, i: number(a.on), target: arrowOf(b, stood, a, reach) })),
-    ];
+    const arrows = k.arrows ?? [];
+    const ids = Object.keys(k.names ?? {});
+    if (!ids.length && !middle) continue;
+    const { parts } = stand(b, k.t);
     // What the page does not show pale when it is before these: they themselves, and what an arrow is on, with what that hangs from.
-    const solid = new Set([...names, ...arrows.flatMap((a) => [a.on, b.parts[number(a.on)].parent])].map(number));
-    if (all.length) spoken.push({ t: k.t, parts, all, solid });
-    for (const id of new Set([...names, ...(middle ? [middle] : [])])) if (isLettered(b.parts[number(id)]) && !parts[number(id)].gone) lettered.push({ id, t: k.t, parts, i: number(id) });
+    const solid = new Set([...ids, ...arrows.flatMap((a) => [a.on, b.parts[number(a.on)].parent])].map(number));
+    if (ids.length) spoken.push({ t: k.t, parts, solid, all: ids.map((id) => ({ id, target: parts[number(id)] })) });
+    for (const id of new Set([...ids, ...(middle ? [middle] : [])])) if (isLettered(b.parts[number(id)]) && !parts[number(id)].gone) lettered.push({ id, t: k.t, parts, i: number(id) });
   }
+  return { spoken, lettered };
+}
+const reads = (lettered, view) => lettered.every(({ parts, i }) => !lettersHidden(parts, i, view));
+// The poses that speak of something mostly behind others as seen from there, the worst first; of each, all it so speaks of.
+const worst = ({ all }) => Math.max(...all.map(({ share }) => share));
+const badFrom = (spoken, view) => spoken
+  .map((pose) => ({ ...pose, all: pose.all.map((one) => ({ ...one, share: hidden(pose.parts, one.target, view).share })).filter(({ share }) => share > HIDDEN) }))
+  .filter(({ all }) => all.length)
+  .sort((one, other) => worst(other) - worst(one));
+// All that is spoken of, those in bad first, as they most often say no to another side.
+const targets = (bad, spoken) => [...new Map([...bad, ...spoken].flatMap(({ parts, all }) => all.map(({ target }) => [target, { parts, target }]))).values()];
+// How much is hidden of the one of these that is hidden most, or more than limit, if that is passed. The first look is quick. One that says
+// no comes to the front of the list, as it will most likely say no to the next side too.
+function most(named, view, limit) {
+  const no = named.findIndex(({ parts, target }) => hidden(parts, target, view, { dots: FEW }).share > limit + 0.15);
+  if (no >= 0) return named.unshift(...named.splice(no, 1)), 1;
+  let share = 0;
+  for (const { parts, target } of named) if ((share = Math.max(share, hidden(parts, target, view).share)) > limit) break;
+  return share;
+}
+
+// Sides near the one a model is first seen from, the nearest first: so near that left, right and front stay what the captions call so.
+const NEAR = [-40, -27, -13, 0, 13, 27, 40].flatMap((round) => [-25, -12, 0, 12, 25].map((up) => [round, up])).filter(([round, up]) => round || up).sort((one, other) => Math.hypot(...one) - Math.hypot(...other));
+const BETTER = 0.15; // so much more of the worst has to be seen where a side does not show all
+// Whether what the poses name, and their arrows, are still seen about as broad side on: a wheel seen on its edge, or an arrow from its
+// end, tells less than one that something is before.
+const BROAD = 0.7;
+function broad(b, spoken, from, view) {
+  const flat = (way, eye) => Math.sqrt(Math.max(0, dot(way, way) - dot(way, eye) ** 2)); // how long it is seen
+  // The area a box is seen with: each of its sides as far as it faces the eye.
+  const area = ({ outer }, eye) => outer.reduce((sum, { axes, half: [x, y, z] }) => sum + [y * z, x * z, x * y].reduce((all, side, k) => all + side * Math.abs(dot(axes[k], eye)), 0), 0);
+  const [before, after] = [toViewer(from), toViewer(view)];
+  const arrows = b.keyframes.flatMap((k) => {
+    const m = framesAt(b, k.t).get(b.parts.find(isRoot).id);
+    return (k.arrows ?? []).filter((a) => a.kind !== 'turn').map(({ way }) => [0, 1, 2].map((i) => m[i] * way[0] + m[i + 4] * way[1] + m[i + 8] * way[2]));
+  });
+  return arrows.every((way) => flat(way, after) >= BROAD * flat(way, before)) && spoken.every(({ all }) => all.every(({ target }) => area(target, after) >= BROAD * area(target, before)));
+}
+
+/**
+ * Where a rig block that checkLesson passed is better seen from, if a pose speaks of what is mostly behind others: the nearest side,
+ * not far from its own, from which all is seen that a pose speaks of, or else the one that shows clearly more of the worst.
+ * { view, from, all, ids }: the view to take, the one it has, whether all is seen from there, and the parts it is for. null: it stays.
+ */
+export function betterView(b) {
+  const from = b.view ?? VIEW;
+  const { spoken, lettered } = spokenOf(b);
+  const bad = badFrom(spoken, from);
+  if (!bad.length) return null;
+  const named = targets(bad, spoken);
+  const letters = reads(lettered, from); // can be read, and stay so
+  let limit = worst(bad[0]) - BETTER;
+  let best = null;
+  for (const [round, up] of NEAR) {
+    const view = [((Math.round(from[0] + round) + 540) % 360) - 180, Math.round(from[1] + up)];
+    if (view[1] < 0 || view[1] > 80 || !broad(b, spoken, from, view)) continue;
+    const share = most(named, view, Math.max(limit, WELL));
+    if (share > Math.max(limit, WELL) || (letters && !reads(lettered, view))) continue;
+    if (share <= WELL) return { view, from, all: true, ids: idsOf(bad) };
+    [best, limit] = [view, share];
+  }
+  return best && { view: best, from, all: false, ids: idsOf(bad) };
+}
+const idsOf = (bad) => [...new Set(bad.flatMap(({ all }) => all.map(({ id }) => id)))];
+
+/** The lesson with its models turned so that what their poses speak of is seen (betterView), and a line for each that was. */
+export function turnModels(lesson) {
+  const said = [];
+  const blocks = lesson.blocks.map((b) => {
+    const better = b.type === 'rig' ? betterView(b) : null;
+    if (!better) return b;
+    const ids = quoted(better.ids.slice(0, 3));
+    said.push(`The view of the 3D model "${b.id}" was turned from [${better.from.join(', ')}] to [${better.view.join(', ')}] so that ${better.all ? `${ids} can be seen` : `more of ${ids} can be seen`}.`);
+    return { ...b, view: better.view };
+  });
+  return { lesson: said.length ? { ...lesson, blocks } : lesson, said };
+}
+
+// What a pose speaks of and others hide where the model is first seen from, or, if there is none, a named part whose letters are;
+// and the middle atom of a molecule whose sign is. It tells pose by pose what is hidden and what is in the way, the worst first,
+// and the nearest side from which all that any pose speaks of can be seen well, if there is one.
+const TOLD = 3; // poses told in full
+function behind(b) {
+  const { spoken, lettered } = spokenOf(b);
+  if (!spoken.length && !lettered.length) return [];
   const view = b.view ?? VIEW;
   const [here, sides] = [toViewer(view), [15, 30, 45, 60].flatMap((up) => [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180].map((round) => [round, up]))];
   sides.sort((one, other) => dot(toViewer(other), here) - dot(toViewer(one), here));
-  const read = (from) => lettered.every(({ parts, i }) => !lettersHidden(parts, i, from));
-
-  const bad = spoken
-    .map((pose) => ({ ...pose, all: pose.all.map((one) => ({ ...one, ...hidden(pose.parts, one.target, view, { who: true }) })).filter(({ share }) => share > HIDDEN) }))
-    .filter(({ all }) => all.length)
-    .sort((one, other) => Math.max(...other.all.map(({ share }) => share)) - Math.max(...one.all.map(({ share }) => share)));
-  // Those hidden from here come first, as they most often say no to another side.
-  const named = [...bad, ...spoken].flatMap(({ parts, all }) => all.map(({ target }) => ({ parts, target })));
-  const seen = (from) => named.every(({ parts, target }) => hidden(parts, target, from).share < 0.75 * HIDDEN);
+  const bad = badFrom(spoken, view);
+  const named = targets(bad, spoken);
+  const seen = (from) => most(named, from, WELL) <= WELL;
   if (bad.length) {
-    const [{ t, parts, all, solid }, ...others] = bad;
-    const by = new Map();
-    for (const one of all) for (const [j, n] of one.by) by.set(j, (by.get(j) ?? 0) + n);
-    const most = Math.max(...by.values());
-    const walls = [...by].filter(([, n]) => n > 0.3 * most).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([j]) => b.parts[j].id);
-    const pale = all.every(({ target }) => hidden(parts, target, view, { counts: (j) => solid.has(j) }).share <= HIDDEN);
-    const better = sides.find((from) => seen(from) && read(from)) ?? sides.find(seen);
-    return [`${list(all.slice(0, 3).map(({ called }) => called))} ${all.length === 1 ? 'is' : 'are'} mostly behind ${quoted(walls)} at ${at(t)}${pale ? ' (the page makes that pale then)' : ''}.${others.length ? ` So is what the ${others.length === 1 ? 'pose' : 'poses'} at ${list(others.map((o) => o.t).sort((x, y) => x - y).slice(0, 4).map(at))} ${others.length === 1 ? 'speaks' : 'speak'} of.` : ''} Next time ${better ? `try "view": [${better.join(', ')}], from which all of it can be seen.` : 'move them apart, or give what is before them the tone "glass", as no other view shows all of it.'}`];
+    const told = new Map(); // the same said of two poses is said once
+    for (const { t, parts, all, solid } of bad) {
+      if (told.size > TOLD) break;
+      const by = new Map();
+      for (const { target } of all) for (const [j, n] of hidden(parts, target, view, { who: true }).by) by.set(j, (by.get(j) ?? 0) + n);
+      const top = Math.max(...by.values());
+      const walls = [...by].filter(([, n]) => n > 0.3 * top).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([j]) => b.parts[j].id);
+      const pale = all.every(({ target }) => hidden(parts, target, view, { counts: (j) => solid.has(j) }).share <= HIDDEN);
+      const what = `${quoted(all.map(({ id }) => id))} ${all.length === 1 ? 'is' : 'are'} mostly behind ${quoted(walls)}`;
+      told.set(what, { times: [...(told.get(what)?.times ?? []), t], pale: pale && (told.get(what)?.pale ?? true) });
+    }
+    const lines = [...told].slice(0, TOLD).map(([what, { times, pale }]) => `${what} at ${list(times.sort((x, y) => x - y).map(at))}${pale ? ' (the page makes that pale then)' : ''}.`);
+    const better = sides.find((from) => seen(from) && reads(lettered, from)) ?? sides.find(seen);
+    return [`${lines.join(' ')}${told.size > TOLD ? ' Other poses have the same trouble.' : ''} Next time ${better ? `try "view": [${better.join(', ')}], from which all of it can be seen.` : 'move them apart, or give what is before them the tone "glass", as no other view shows all of it.'}`];
   }
   const covered = lettered.filter(({ parts, i }) => lettersHidden(parts, i, view));
   if (!covered.length) return [];
-  const better = sides.find((from) => read(from) && seen(from));
+  const better = sides.find((from) => reads(lettered, from) && seen(from));
   return [`the letters on ${quoted([...new Set(covered.map(({ id }) => id))].slice(0, 3))} can't be read at ${at(covered[0].t)}, as other parts are before them. Next time ${better ? `try "view": [${better.join(', ')}]` : 'spread the parts so that air is between them'}.`];
 }
 
@@ -562,13 +622,13 @@ function idle(b) {
   return [];
 }
 
-// Poses that point at nothing: no name, no arrow with words, no flow, and a caption that speaks of no part by its name.
+// Poses that point at nothing: a caption, which one put in only to keep a move true does without, but no name, no arrow with words, no flow, and a caption that speaks of no part by its name.
 function pointless(b, names) {
   // By its id in words, or its label without what stands in brackets; and by the last word of either.
   const called = b.parts.flatMap((p) => [p.id.replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ \d+$/, ''), names[p.id]?.replace(/\(.*/, '').trim() ?? '']).map((name) => name.toLowerCase());
   const said = called.flatMap((name) => [name, name.split(/\s+/).at(-1)]).filter((w) => w.length > 1).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const speaks = said.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(said)].join('|')})(?:e?s)?(?![\\p{L}\\p{N}])`, 'iu') : /(?!)/;
-  const none = b.keyframes.filter((k) => !Object.keys(k.names ?? {}).length && !(k.arrows ?? []).length && !Object.keys(k.flow ?? {}).length && !speaks.test(k.caption ?? ''));
+  const none = b.keyframes.filter((k) => k.caption && !Object.keys(k.names ?? {}).length && !(k.arrows ?? []).length && !Object.keys(k.flow ?? {}).length && !speaks.test(k.caption ?? ''));
   if (!none.length) return [];
   const some = none.slice(0, 3).map((k) => at(k.t));
   return [`the ${none.length === 1 ? 'pose' : 'poses'} at ${list(some)}${none.length > 3 ? ` and ${none.length - 3} more` : ''} ${none.length === 1 ? 'names' : 'name'} no part, in the picture or in the caption. Next time say with "names" what to look at.`];

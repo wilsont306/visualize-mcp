@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { McpServer, ResourceTemplate, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { checkLesson, cleanLesson, cleanBrief, fileName, lessonNotes, readExam, roundedFrom, LIMITS } from './lesson/check.js';
-import { modelNotes } from './lesson/rignotes.js';
+import { modelNotes, turnModels } from './lesson/rignotes.js';
 import { rigGuide } from './lesson/rigguide.js';
 import { pictureStock } from './lesson/pictures.js';
 import { lessonSchema, briefSchema, problemsSchema, examFields, examTaken, sources, text, UNCITED } from './lesson/schema.js';
@@ -561,13 +561,15 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     const photos = await findPhotos(named, { fetch: fetchImpl, store, log });
     if (photos.problems.length > 0) return refused(photos.problems);
     const media = photos.media;
+    // A model whose poses speak of what others hide is turned a little, for the student, the file and what the chat gets alike.
+    const { lesson: turned, said: turns } = turnModels(named);
     // The page gets only what it shows from the brief: the footage references, the safety notes, and the sources that
     // these and the lesson's blocks cite. A lesson with nothing to cite, such as an algorithm on its own, lists all the
     // sources it was made from.
     const { references = [], safety = [] } = brief;
     const cited = (blocks) => new Set([...blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
     // The pictures in 3D go into the lesson in place of their names, and what they were checked against goes to its sources.
-    const { lesson, sources } = stock.filled(named, brief.sources);
+    const { lesson, sources } = stock.filled(turned, brief.sources);
     const all = cited(named.blocks).size === 0;
     const used = cited(lesson.blocks);
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: sources.filter((s) => all || used.has(s.id)), references, safety });
@@ -603,7 +605,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
             ...(photos.says.length ? ['What Commons says each photo shows. Check it against where it is used:', ...photos.says.map((s) => `- ${s}`)] : []),
           ]),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}. The page shows, and sends to you, only the text the student can read.`] : []),
-      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...aboutModels(modelNotes(lesson)), ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
+      ...(practice ? [] : [long ?? fitsNote(lesson, brief, sentences.fine), ...sentences.lines, ...turns, ...aboutModels(modelNotes(lesson)), ...[...lessonNotes(lesson), ...againNotes(lesson, sentences)].map(toMend)]),
       practice
         ? `The page shows ${problemCount === 1 ? 'the problem and marks it' : `the ${problemCount} problems one at a time and marks them`} by itself, with a hint and then the worked solution after a miss; what the student misses comes back at the end, then a recap where they explain it back. ${reaching}`
         : `${does.length ? `The page ${does.join(', and ')}. ` : ''}${reaching}`,
@@ -713,7 +715,7 @@ Blocks, shown in order (at most ${LIMITS.blocks}, with every diagram counted). W
 - note: a few short sentences, with an optional photo. A blank line starts a new paragraph; other line breaks become spaces.
 - diagram: a labelled 2D drawing made of named shapes (circle, ellipse, rect, path, arrow, region) in a coordinate box (view, at most 200 × 200, y down), drawn by hand, each label in or by its shape.
 - steps: a how-to broken into small steps, each with an optional photo; a step can also highlight diagram shapes or lines of a program (code, lines), jump a rig to a moment (rig, t), and carry a tip, a common mistake, or why it works.
-- rig: a 3D model that plays a move. It can be a machine, a molecule, a hand rule, anything of stiff parts that turn, slide or join two others. Not cloth, dough or a whole body. Tones are ink (dark blue-grey), metal (light grey), accent (orange), paper (cream), wood, skin, copper, brass, glass, red, yellow, violet, blue, green. Each part is named in it by its id or its label on the steps' diagram. Make ids words a student can read. research_plan says how to build a good one when its topic has "3D model" in it.
+- rig: a 3D model that plays a move. A machine, a molecule, a hand rule, anything of stiff parts that turn or slide. Not cloth, dough or a whole body. Tones are ink (dark blue-grey), metal (light grey), accent (orange), paper (cream), wood, skin, copper, brass, glass, red, yellow, violet, blue, green. A part is named in it by id or its label on the steps' diagram, so make ids words a student can read. research_plan says how to build a good one when its topic has "3D model" in it.
 - algorithm: one of ${Object.keys(ALGORITHMS).join(', ')}. The engine runs it for real: a step-by-step animation with the pseudocode line in play, predict-the-next-step questions and endless practice on fresh arrays.
 - footage: the student films or loads their attempt and plays it beside the pro footage from the research references, synced and slowed; the page tracks hands or body in both and reports timing and joint-angle differences.
 - code (Python): the page runs it in the browser. For predict give "because". For modify and make give a solution: the page marks the attempt against what it prints, so never write expected output yourself. Teach programming read-first: predict before modify, modify before make. Python's standard library works: \`import sqlite3\` runs real SQL on a small table the code makes. numpy, pandas, turtle, threads, the network and input() don't. Add notes on the lines that trip people up. When the other language helps, for someone who knows one already or for a "how is this different" lesson, add also: the same program in up to ${LIMITS.also} other languages.

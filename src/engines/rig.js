@@ -166,6 +166,18 @@ function lying(a, b) {
   return from3(cross(y, unit), y, unit, along(a, minus(b, a), 0.5));
 }
 
+// The part whose axis an arrow of kind "turn" goes round when it does not say: the part it is on, or the nearest it hangs from
+// that has an axis, as a flywheel fixed to a crank turns with that. undefined: there is none. A part between two others has none.
+export function turnsWith(parts, id) {
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  const passed = new Set(); // parents may go round in a loop, in a model not yet checked
+  for (let p = byId.get(id); p && p.between === undefined && p.parent !== undefined && !passed.has(p); p = byId.get(p.parent)) {
+    if (p.axis !== undefined) return p;
+    passed.add(p);
+  }
+  return undefined;
+}
+
 // How wide the opening of a ring is, and of a magnet that is bent, as a share of its width.
 export const HOLE = 0.6;
 

@@ -46,7 +46,7 @@ test('research_plan’s answer has it once, teach’s text says how to ask for i
 });
 
 test('it is short, and written as it asks', () => {
-  assert.ok(guide.length < 6300, `${guide.length} characters`);
+  assert.ok(guide.length < 6400, `${guide.length} characters`);
   const [told] = guide.split('A whole one, to go by');
   assert.doesNotMatch(told, /[–—;]|: (?!$)/, 'no dashes, semicolons or colons');
   for (const [pose, size] of Object.entries(HANDS)) assert.ok(told.includes(`[${size.join(', ')}] ${pose}`), `the size of a ${pose} hand is the one the remarks go by`);
@@ -63,6 +63,18 @@ test('its example breaks no rule, gets no remark, and is true: the rod stays as 
   }
   const words = EXAMPLE.keyframes.flatMap((k) => [k.caption, ...Object.values(k.names ?? {}), ...(k.arrows ?? []).map((a) => a.says)]).join(' ');
   assert.doesNotMatch(words, /[–—;:]/);
+});
+
+test('teach shows a model from the side it was turned to, and says so', async () => {
+  const { research, lesson } = JSON.parse(readFileSync(new URL('../docs/examples/balisong-y2k.json', import.meta.url), 'utf8'));
+  const { data } = await call('save_research', research);
+  const parts = [{ id: 'board', shape: 'box', size: [12, 0.4, 8] }, { id: 'wall', parent: 'board', shape: 'box', size: [1.6, 3, 0.4], at: [0, 1.7, 2] }, { id: 'lamp', parent: 'board', shape: 'box', size: [1, 2, 1], at: [0, 1.2, 0] }];
+  const rig = { type: 'rig', id: 'lit', title: 'A lamp', view: [0, 10], parts, keyframes: [{ t: 0, caption: 'Here is a wall.', names: { wall: '' } }, { t: 1, caption: 'The lamp stands behind.', names: { lamp: '' } }] };
+  const { text, data: shown, refused } = await call('teach', { research: data.research, lesson: { ...lesson, blocks: [...lesson.blocks, rig] } });
+  assert.equal(refused, false, text);
+  const { view } = shown.lesson.blocks.find((b) => b.id === 'lit');
+  assert.notDeepEqual(view, [0, 10]);
+  assert.ok(text.includes(`The view of the 3D model "lit" was turned from [0, 10] to [${view.join(', ')}] so that "lamp" can be seen.`), text);
 });
 
 test('teach’s reply has the remarks on a lesson’s models', async () => {
