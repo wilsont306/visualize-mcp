@@ -15,6 +15,7 @@ const wave = (x, y, z) => (sin(2.1 * x + 1.3 * sin(1.7 * y + z)) + sin(2.7 * y +
 // ---- the measures: half the width, half the height, how round the corners are
 const OUT = { a: 7.1, b: 4.7, c: 2.0 }, THICK = 0.58, IN = { a: OUT.a - THICK, b: OUT.b - THICK, c: OUT.c - THICK };
 const WALL_CUT = -0.42, WALL_BACK = -5.6; // the wall's cut, and its back
+const LEVEL = -1.06; // how high the jelly stands
 const SKIN = 0.13, SKIN_CUT = 0, SMALL = { a: 5.6, b: 3.28 };
 
 // ---- paints
@@ -66,14 +67,14 @@ const bagOf = (front, back, round) => (u) => { if (u < 0.35) return [front + (ba
 
 // ---- what lies in the cell: where it is when the cell is full and in salt water, and how large it is, for the vacuole makes room for it
 const THINGS = {
-  nucleus: { at: V(-4.62, -1.2, -1.35), to: V(-3.42, -0.85, -1.35), size: [1.62, 1.62, 1.62] },
-  green1: { at: V(-4.25, 2.62, -0.95), to: V(-2.92, 1.7, -1.05), size: [1.62, 0.92, 1.15], tilt: 0.14 },
-  green2: { at: V(-0.75, 3.2, -1.1), to: V(-0.4, 2.3, -2.35), size: [1.45, 0.68, 1.05], tilt: -0.03 },
-  green3: { at: V(2.75, 3.22, -1.1), to: V(2.35, 2.26, -1.2), size: [1.4, 0.66, 1.05], tilt: 0.05 },
-  green4: { at: V(5.68, 1.25, -1.3), to: V(4.55, 0.95, -1.3), size: [1.35, 0.62, 1.05], tilt: PI / 2 - 0.06, id: 'green3' },
-  green5: { at: V(1.9, -3.3, -1.2), to: V(1.85, -2.35, -2.3), size: [1.4, 0.62, 1.05], tilt: 0.03, id: 'green2' },
-  mito1: { at: V(-1.75, -3.27, -0.5), to: V(-0.76, -2.32, -1.05), size: [1.25, 0.6, 0.6], tilt: -0.06 },
-  mito2: { at: V(4.92, -2.95, -0.55), to: V(3.6, -1.88, -1.0), size: [1.18, 0.58, 0.58], tilt: 0.3 },
+  nucleus: { at: V(-4.62, -1.2, -1.0), to: V(-3.42, -0.85, -1.0), size: [1.62, 1.62, 1.62] },
+  green1: { at: V(-4.25, 2.62, -0.6), to: V(-2.95, 1.72, -0.6), size: [1.55, 0.9, 1.15], tilt: 0.14 },
+  green2: { at: V(-0.85, 3.2, -0.85), to: V(-0.2, 2.3, -0.85), size: [1.22, 0.62, 1.0], tilt: -0.03 },
+  green3: { at: V(2.6, 3.22, -0.85), to: V(2.35, 2.26, -0.85), size: [1.22, 0.62, 1.0], tilt: 0.05 },
+  green4: { at: V(5.7, 1.2, -0.9), to: V(4.55, 0.95, -0.9), size: [1.25, 0.58, 1.0], tilt: PI / 2 - 0.06 },
+  green5: { at: V(1.9, -3.35, -0.85), to: V(1.72, -2.42, -0.85), size: [1.22, 0.6, 1.0], tilt: 0.03 },
+  mito1: { at: V(-1.75, -3.27, -0.6), to: V(-0.8, -2.32, -0.6), size: [1.25, 0.6, 0.6], tilt: -0.06 },
+  mito2: { at: V(4.92, -2.95, -0.6), to: V(4.05, -1.6, -0.6), size: [1.18, 0.58, 0.58], tilt: 0.3 },
 };
 
 // ---- the vacuole: from its middle out to where the skin of the cell is, less where something else lies
@@ -91,7 +92,6 @@ const VAC = BAG.map((g, k) => {
 /** A place on its skin: th from 0 in front to PI at the back, v from 0 to 1 round it, off: how far out. */
 function vacAt(k, th, v, off = 0) { const g = VAC[k], y = clamp(th / PI) * NU, x = (((v % 1) + 1) % 1) * NV, i = min(NU - 1, y | 0), j = x | 0, f = y - i, e = x - j, at = (a, b) => g.r[a * NV + (b % NV)], r = (at(i, j) * (1 - e) + at(i, j + 1) * e) * (1 - f) + (at(i + 1, j) * (1 - e) + at(i + 1, j + 1) * e) * f; const d = bagWay(g, clamp(th, 0, PI), v * TAU).normalize(); return d.multiplyScalar(r + off).add(g.c).toArray(); }
 const openAt = (v) => OPENING + 0.035 * sin(3 * TAU * v + 0.6) + 0.03 * sin(5 * TAU * v + 2);
-
 
 export function make() {
   const model = new THREE.Group(), add = (id, ...things) => { for (const o of things) model.add(as(id, o)); };
@@ -112,10 +112,17 @@ export function make() {
   // ---- the skin of the cell
   const TIGHT = { a: IN.a - 0.02, b: IN.b - 0.02, c: IN.c }, skinOut = bagOf(SKIN_CUT, WALL_BACK + THICK + 0.05, 1.15), skinIn = bagOf(SKIN_CUT, WALL_BACK + THICK + 0.05 + SKIN, 1.1), looseOut = bagOf(SKIN_CUT - 0.1, -4.4, 1.5), looseIn = bagOf(SKIN_CUT - 0.1, -4.4 + SKIN, 1.45);
   const bag = (f, off) => (u, s) => { const [z, o, part] = f(u); return boxAt(TIGHT, o + off, s, z, part); }, loose = (f, off) => (u, s) => { const [z, o, part] = f(u); return looseAt(o + off, s, z, part); };
-  const blue = rgb('#7fa3ea'), paleBlue = rgb('#dfe8fb'), inBlue = rgb('#b4c6f0'), side = (k) => (u, s) => { const w = way(s); return [k * cos(w), k * sin(w), -0.3 * k]; };
+  const blue = rgb('#7fa3ea'), side = (k) => (u, s) => { const w = way(s); return [k * cos(w), k * sin(w), -0.3 * k]; };
   add('membrane', sheet(36, 150, bag(skinOut, 0), { to: loose(looseOut, 0), closed: true, line: HULL, looks: side(1), colour: () => blue }));
-  // the room inside it keeps its own colour when a step is about the skin
-  add('room', sheet(30, 130, bag(skinIn, SKIN), { to: loose(looseIn, SKIN), closed: true, mat: DULL, looks: side(-1), colour: (u, s, [x, y, z]) => inBlue.clone().lerp(paleBlue, 0.45 + 0.35 * wave(x * 0.6, y * 0.6, z)) }));
+  add('membrane', sheet(range(9, (i) => 0.4 * i / 8), 130, bag(skinIn, SKIN), { to: loose(looseIn, SKIN), closed: true, mat: DULL, looks: side(-1), colour: () => rgb('#a9bff0') }));
+  // The jelly fills it to a little under the cut, level and calm, and creeps up the skin a little.
+  const JELLY = flesh({ roughness: 0.3, clearcoat: 0.6 }), clear = rgb('#d3e6f2');
+  { const us = [0, 0.2, 0.36, ...range(19, (i) => 0.4 + 0.03 * i), 0.96, 0.975, 0.988, 1], it = THINGS.nucleus, beside = (x, y) => hypot(x - it.at.x, y - it.at.y) - it.size[0];
+    const start = (u, v) => boxAt(TIGHT, SKIN - 0.01, v, LEVEL + 0.26 * Math.exp((u - 1) * 40), u);
+    const goes = (u, v) => { const [x, y, z] = start(u, v), [X, Y] = looseAt(SKIN - 0.01, v, 0, u); if (u === 1) return [X, Y, z]; const a = 1 / (max(0, beside(x, y)) ** 2 + 0.004), b = 0.6 + 1 / ((1 - u) * hypot(x, y)) ** 2 / 9, w = a / (a + b); return [X + w * (x + it.to.x - it.at.x - X), Y + w * (y + it.to.y - it.at.y - Y), z]; };
+    const jelly = sheet(us, 220, start, { to: goes, closed: true, mat: JELLY, looks: () => [0, 0, 1], colour: () => clear });
+    // none of it in the hollow of the cut nucleus
+    const g = jelly.geometry, P = g.attributes.position, tri = [...g.index.array], left = []; for (let q = 0; q < tri.length; q += 3) if (![0, 1, 2].every((e) => beside(P.getX(tri[q + e]), P.getY(tri[q + e])) < -0.03)) left.push(tri[q], tri[q + 1], tri[q + 2]); g.setIndex(left); add('room', jelly); }
   // its rim is round, with two rows of beads as fat makes them
   const lip = (f, m) => (u, s) => { const a = u * PI, o = SKIN / 2 * (1 - cos(a)), z = 0.075 * sin(a); const p = m ? looseAt(o, s, SKIN_CUT - 0.1 + z) : boxAt(TIGHT, o, s, SKIN_CUT + z); return p; };
   add('membrane', sheet(6, 150, lip(0, 0), { to: lip(0, 1), closed: true, looks: () => [0, 0, 1], colour: () => rgb('#5f8ce8') }));
@@ -137,10 +144,18 @@ export function make() {
     const rows = []; for (const [y, x0, x1] of [[0.44, -0.42, -0.12], [0.4, 0.18, 0.46], [0.2, -0.1, 0.24], [0.16, -0.5, -0.3], [-0.06, 0.3, 0.52], [-0.1, -0.4, -0.08], [-0.3, 0.02, 0.32], [-0.38, -0.46, -0.24], [-0.5, 0.3, 0.46]]) rows.push([0, 1].map((k) => range(25, (i) => { const x = x0 + (x1 - x0) * i / 24; return at(k, x, y + 0.012 * sin(x * 42)); }))); add('sap', inkOn(stroke(1.1, '#dbe9ff', 0.0008), ...rows)); }
 
   // ---- the rest: each lies in a group of its own and is carried along
-  const carried = Object.fromEntries(Object.entries(THINGS).map(([name, it]) => { const g = as(it.id ?? name, new THREE.Group()); g.rotation.z = it.tilt ?? 0; model.add(g); return [name, { ...it, g }]; }));
+  const carried = Object.fromEntries(Object.entries(THINGS).map(([name, it]) => { const g = as(name, new THREE.Group()); g.rotation.z = it.tilt ?? 0; model.add(g); return [name, { ...it, g }]; }));
   nucleus(carried.nucleus.g, 1.6);
   chloroplast(carried.green1, true); for (const n of ['green2', 'green3', 'green4', 'green5']) chloroplast(carried[n], false, n);
   mitochondrion(carried.mito1, 'fold1'); mitochondrion(carried.mito2, 'fold2');
+
+  // what goes down in the jelly shines through it: a seam of its colour round each, just on the jelly
+  const seam = (at, tone, { to = null, n = 72 } = {}) => { const o = sheet([0, 0.2, 0.4, 0.6, 0.8, 1], n, at, { to, closed: true, mat: JELLY, looks: () => [0, 0, 1], colour: (u) => rgb(tone).lerp(clear, 0.4 + 0.6 * step(0, 1, u)) }); o.castShadow = false; return as('room', o); };
+  Object.entries(carried).forEach(([name, { g, at: { z }, to, tilt = 0, size: [a, b] }], i) => { const wide = name === 'nucleus' ? 0.32 : 0.28; g.add(seam((u, v) => { const w = v * TAU, n = V(cos(w) / a, sin(w) / b, 0).normalize(); let far = wide;
+      for (; far > 0; far -= 0.02) { const X = a * cos(w) + n.x * far, Y = b * sin(w) + n.y * far, x = to.x + X * cos(tilt) - Y * sin(tilt), y = to.y + X * sin(tilt) + Y * cos(tilt), e = looseAt(SKIN + 0.02, atan2(y / 5, x / 6.6) / TAU, LEVEL); if (hypot(x, y) < hypot(e[0], e[1])) break; } // it stays inside the skin
+      const o = -0.06 + (far + 0.06) * u; return [a * cos(w) + n.x * o, b * sin(w) + n.y * o, LEVEL - z + 0.014 + 0.003 * i]; }, name === 'nucleus' ? '#d98f8d' : name.startsWith('mito') ? '#d8b083' : '#7cc3a0')); });
+  { const shore = [0, 1].map((k) => range(NV + 1, (j) => { let lo = OPENING, hi = PI / 2 + 0.3; for (let n = 0; n < 20; n++) { const m = (lo + hi) / 2; if (vacAt(k, m, j / NV)[2] > LEVEL) lo = m; else hi = m; } return vacAt(k, lo, j / NV); }));
+    const round = (k) => (u, v) => { const [x, y] = shore[k][Math.round(v * NV)], c = VAC[k].c, d = hypot(x - c.x, y - c.y), o = 1 + (-0.06 + 0.36 * u) / d; return [c.x + (x - c.x) * o, c.y + (y - c.y) * o, LEVEL + 0.01]; }; model.add(seam(round(0), '#a99ce6', { to: round(1), n: NV })); }
 
   // ---- the way of the water: out in the first step, in again in the second. The arrows are no part of the cell
   const sea = paint('#2f6fe0', { rough: 0.45, coat: 0.3 }), ways = [[[2.7, 0.0], [8.7, -0.15]], [[0.95, 0.75], [0.95, 6.0]], [[-1.2, 1.15], [-8.9, 2.1]], [[0.15, -0.75], [0.1, -5.9]]];
@@ -153,9 +168,9 @@ export function make() {
   const along = (name, x, y, z) => (t) => THINGS[name].to.clone().sub(THINGS[name].at).multiplyScalar(out(t)).add(V(x, y, z)); // a place that goes along with its thing
   return { model, steps: 2, squeeze, floor: -6.05, times: [2000, 2000],
     lit: { membrane: 0.3, vacuole: 0.25 },
-    small: { core: { at: along('nucleus', -4.71, -1.3, -1.28), room: 0.54 }, disc1: { at: along('green1', -4.3, 2.77, -0.81), room: 0.57 }, fold1: { at: along('mito1', -1.67, -3.12, -0.35), room: 0.44 },
+    small: { core: { at: along('nucleus', -4.71, -1.3, -0.93), room: 0.54 }, disc1: { at: along('green1', -4.3, 2.77, -0.46), room: 0.57 }, fold1: { at: along('mito1', -1.67, -3.12, -0.45), room: 0.44 },
       sap: { at: V(1.75, -0.4, 0.3), room: 1.2, beside: [225, 150], wide: true } },
-    simplified: 'The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. A real cell holds many more chloroplasts. The wall and both skins are drawn far too thick. When the membrane comes off the wall, salt water fills the gap. That water isn’t drawn. Other small parts are left out.',
+    simplified: 'A real cell is about 0.05 mm long and holds many more chloroplasts. The jelly of the cytoplasm is really clear. The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. The wall and both skins are drawn far too thick. When the membrane comes off the wall, salt water fills the gap. That water isn’t drawn. Other small parts are left out.',
     view: { yaw: -0.44, pitch: 0.3, dist: 29.5, look: V(0, 0, -1.4), reach: 7.6 },
     pose(t) {
       squeeze.value = out(t);
@@ -166,10 +181,11 @@ export function make() {
       return [
         { id: 'wall', at: V(...boxAt(OUT, THICK / 2, 0.165, WALL_CUT)), dx: 120, dy: -78, near: 14 },
         { id: 'membrane', at: onSkin(boxAt(TIGHT, 0.06, 0.1, 0.07), looseAt(-0.02, 0.17, -0.45)), dx: 180, dy: -45 + 10 * squeeze.value, near: 12 },
-        { id: 'vacuole', at: onSkin(vacAt(0, from(0.1) + 0.05, 0.1, 0.05), vacAt(1, from(0.1) + 0.06, 0.1, 0.05)), dx: 230, dy: 30, near: 24 },
+        { id: 'room', at: V(-4.3, -3.4, -0.9).lerp(V(-2.42, -2.7, -0.95), squeeze.value), dx: -165, dy: 48, near: 14 },
+        { id: 'vacuole', at: onSkin(vacAt(0, from(0.122) + 0.14, 0.122, 0.04), vacAt(1, from(0.1) + 0.06, 0.1, 0.05)), dx: 230, dy: 30, near: 24 },
         { id: 'nucleus', at: place('nucleus', -1.05, -0.6, 1.0), dx: -170, dy: 20, near: 12 },
         { id: 'green1', at: place('green1', -1.22, -0.13, 0.12), dx: -170, dy: -30, near: 11 },
-        { id: 'mito1', at: place('mito1', -1.0, 0.0, 0.17), dx: -200, dy: 90, near: 10 },
+        { id: 'mito1', at: place('mito1', -1.0, 0.0, 0.17), dx: -60, dy: 112, near: 10 },
       ];
     } };
 }
@@ -204,7 +220,7 @@ function chloroplast({ g, size: [a, b, c] }, open, name = '') {
   }
   const H = 0.12, t0 = acos(H), skin = 0.1, inn = [a - skin, b - skin, c - skin], t1 = acos(H * c / inn[2]), z0 = H * c;
   g.add(sheet(26, 72, (u, v) => lens(out, t0 + (PI - t0) * u, v * TAU), { closed: true, line: HULL, looks: (u, v) => lens([1, 1, 1], t0 + (PI - t0) * u, v * TAU), colour: () => green }));
-  const deepIn = (u, v) => { const p = lens(inn, t1 + (PI - t1) * u, v * TAU); return [p[0], p[1], max(p[2], -0.62)]; }; g.add(sheet(22, 60, deepIn, { closed: true, mat: DULL, looks: () => [0, 0, 1], colour: () => rgb('#cdebcb') }));
+  const deepIn = (u, v) => { const p = lens(inn, t1 + (PI - t1) * u, v * TAU); return [p[0], p[1], max(p[2], -0.42)]; }; g.add(sheet(22, 60, deepIn, { closed: true, mat: DULL, looks: () => [0, 0, 1], colour: () => rgb('#cdebcb') }));
   g.add(sheet(1, 72, (u, v) => { const p = lens(inn, t1, v * TAU), q = lens(out, t0, v * TAU); return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, z0]; }, { closed: true, mat: DULL, looks: () => [0, 0, 1], colour: () => rgb('#8fd3a6') }));
   const line = (k, t) => many((v) => { const p = lens(k, t, v * TAU); return [p[0], p[1], z0 + 0.003]; }, 80); g.add(inkOn(stroke(1.2), [line(inn, t1)], [line(out, t0)])); g.add(inkOn(stroke(0.8, '#2f7d59'), [many((v) => { const p = lens(inn, t1, v * TAU), q = lens(out, t0, v * TAU); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z0 + 0.004]; }, 80)]));
   // the stacks: round discs one on the other, and here and there a skin that goes from one stack to the next
