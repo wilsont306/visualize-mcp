@@ -775,7 +775,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
   // the same store and the same page.
   async function buildServer() {
     const shown = await pages();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.7.0', title: 'Visualize' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.8.0', title: 'Visualize' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
