@@ -12,15 +12,17 @@ What it has to do
 - Look like the real thing, detailed and exact like the best textbook or museum model: true shape, proportions, thickness, texture made by shape and by colours at the points. Not childish, not photo-real, no flat slabs with a face drawn on.
 - Somebody who doesn't know the thing finds every named part, and SEES what each step says happens, large enough on a phone.
 - All steps of the picture, in the same order, with the arrows or movement they talk about. The start (t = 0) shows the state that the question is about, without giving away the answer.
-- Every part of the picture that has a `name` is in names(t); every part that has a `small` name exists in the model with that id and can be seen from the front (from near is enough if it is small). A name for something that shows only at some steps still stands in the list: give it a place that makes sense all the time.
+- Every part of the picture that has a `name` is in names(t); every part that has a `small` name exists in the model with that id and can be seen from the front (from near is enough if it is small). A name for something that shows only at some steps still stands in the list; the page hides it while no piece with its id shows.
 - True to the sources in the JSON. Nothing that they don't carry. Open them if you are unsure (WebFetch); if one can't be opened, say so. What is simpler than the real thing goes into `simplified`: short plain sentences for a beginner, no long dashes, no colons, no semicolons.
 - About 14 units across, under 300 KB zipped (say the number), at most six ways of moving in one part.
+- Yellow marks what a step is about and goes over the part's own colour. For water, steam, light rays, glowing lava give `lit: { id: 0.1 to 0.3 }` in what make() returns, so their colour stays. A step that needs longer than 1.1 s has `times: [..]`. Signs by arrows (`signs`) have `arrow: [[x,y,z],[x,y,z]]`, its two ends, so no name covers it. Arrows and sound lines: `castShadow = receiveShadow = false`.
+- Dots of names lie on a clear, empty place of their part, not beside another part one could take it for. On the phone (390) nothing important lies under the switch at the lower left or the words at the lower right.
 - Same colour for the same idea as on the textbook page. Nothing yellow by itself: yellow means "look here", and the page adds it.
 
 How to work
 1. Decide in a few lines what one should see at each step, then build roughly, bake, look, and improve. Look early and often, at your pictures with the Read tool: whole at each step, near each named part, from the side and from behind (one can turn it), light and dark, wide and phone.
 2. Bake: `node models/bake.js <id>`, then add '<id>' to MODELS in src/page/solid/unpack.js.
-3. Quick look at the steps, from your worktree's model: `WT=/home/user/wt/look-<id> /home/user/work/look/view/six.sh <id> /tmp/claude-0/s/786270899612/scratchpad/<id>/six.png "0 0.5 1 1.5 2"`; other views with `MORE='"yaw":0.8,"pitch":0.2,"dist":20,"look":[0,1,0],"dark":true'` in front.
+3. Quick look at the steps, from your worktree's model: `WT=/home/user/wt/look-<id> /home/user/work/look/view/six.sh <id> /tmp/claude-0/s/786270899612/scratchpad/<id>/six.png "0 0.25 0.5 0.75 1"` (its times are a share of ALL steps, from 0 to 1); other views with `MORE='"yaw":0.8,"pitch":0.2,"dist":20,"look":[0,1,0],"dark":true'` in front.
 4. In the real page: page-tests/zz-see.js in your worktree; its head says how. Run it from your worktree. Save into /tmp/claude-0/s/786270899612/scratchpad/<id>/.
 5. `node --test test/models.test.js` (one test there is only about the heart).
 
