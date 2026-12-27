@@ -3,7 +3,7 @@
   "id": "lock",
   "caption": "A door lock, cut along the slot for the key.",
   "simplified": "Drawn much larger than it is. In a real lock you can hardly see the gaps.",
-  "guess": {"q": "This key fits the slot, but one of its notches is too deep. What happens when you push it in?", "options": ["One pin still blocks {plug}", "{plug} turns, but with force", "{plug} turns: four pins are enough"], "answer": 0, "because": "The third {upper} still stands half in {plug} and half in {body}. One pin across the edge is enough to stop it.", "after": 1},
+  "guess": {"q": "This key fits the slot, but one of its notches is too deep. What happens when you push it in?", "options": ["One pin still blocks {plug}", "{plug} turns, but with force", "{plug} turns, as four pins are enough"], "answer": 0, "because": "The third {upper} still stands half in {plug} and half in {body}. One pin across the edge is enough to stop it.", "after": 1},
   "parts": [
     {"id": "body", "name": "Body", "about": "The outer case. It is fixed in the door and never turns.", "shape": "box", "at": [0, 3], "size": [13, 14], "deep": 9, "tone": "grey"},
     {"id": "plug", "name": "Plug", "about": "Turns with the key and pulls back the bolt.", "in": "body", "shape": "box", "at": [0, 0], "size": [13, 5], "round": "lying", "tone": "straw"},
