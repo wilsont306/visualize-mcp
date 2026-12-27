@@ -1,5 +1,6 @@
 // The ready-made pictures in 3D (src/pictures/) and how a lesson gets one: research_plan names those that fit the topic, the
-// lesson names one, and teach puts it in. (How pictures are drawn: scene.test.js.)
+// lesson names one, and teach puts it in. (How pictures are drawn: scene.test.js. How these are, and where their
+// names stand: scene-stock-drawn, scene-stock-names and scene-stock-phone-1 to 3, in files of their own so that they run side by side.)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,9 +10,6 @@ import { ABOUT, pictureStock } from '../src/lesson/pictures.js';
 import { cleanLesson, readLesson } from '../src/lesson/check.js';
 import { readPictures } from '../src/pictures.js';
 import { checkScene } from '../src/scene/check.js';
-import { draw, print } from '../src/scene/draw.js';
-import { model, present } from '../src/scene/model.js';
-import { CELL, cross, frame, layout, placing, prints } from '../src/scene/names.js';
 import { asSentence } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
 
@@ -19,7 +17,6 @@ const PICTURES = await readPictures();
 const NAMES = Object.keys(PICTURES);
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 const { research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
-const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }); // about as wide as the page's font sets it
 
 async function connect(pictures) {
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
@@ -54,132 +51,6 @@ test('every ready-made picture passes the check, has the name of its file, words
     assert.ok(FORMAT.includes(`\`${name}\``), `docs/lesson-format.md lists ${name}`);
   }
   for (const name of NAMES) assert.ok(PICTURES[name].checked?.sources.length >= 2, `${name} says what it was checked against`);
-});
-
-test('every ready-made picture is drawn at three widths and at every step, on the page and in 3D, with its names clear of each other', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (const W of [270, 345, 620]) {
-      const { v, H, names, faults } = layout(m, W, measure);
-      if (!['ear', 'lungs'].includes(name) || W > 300) assert.equal(faults, 0, `${name}, ${W}px: no name’s line crosses another, or passes close to its dot`); // eight names round something small: there one passes close
-      assert.equal(names.length, picture.parts.filter((p) => p.name).length, `${name}, ${W}px: a name for each part`);
-      for (let stage = 0; stage <= m.count; stage++) {
-        for (const drawn of [print, draw]) {
-          const { who, rgba } = drawn(m.at(stage), v, { lit: stage > 0 });
-          assert.equal(rgba.length, W * H * 4);
-          assert.ok(who.filter(Boolean).length > (W * H) / 20, `${name}, ${W}px, step ${stage}, ${drawn.name}: something is there`);
-        }
-      }
-    }
-  }
-});
-
-/** Where the names stand and where everything is, at every step, in a picture so wide and at most so high. A long name takes two lines, as on the page. */
-function placed(m, W, high) {
-  const steps = placing(m, frame(m, W, (name) => (name.length > 13 && name.includes(' ') ? { wide: Math.max(...name.split(' ').map((word) => word.length)) * 7.6 + 8, lines: 2 } : measure(name)), 1, high));
-  for (;;) {
-    const { done, value } = steps.next();
-    if (done) return value;
-  }
-}
-// As a phone, a chat and a wide window show them, the last also with four answers under them, and as low as it gets there.
-const SIZES = [[230, 300], [324, 216], [345, 300], [620, 300], [828, 204], [828, 224], [828, 280], [828, 304]];
-let laid = null;
-const heartAtEverySize = () => (laid ??= SIZES.map(([W, H]) => ({ W, H, ...placed(model(PICTURES.heart), W, H) })));
-
-test('the names of the heart stand on the side of their part, so that the line of one ventricle does not run across the other, at every width', () => {
-  for (const { W, H, names } of heartAtEverySize()) {
-    const on = (side) => names.filter((l) => l.side === side).map((l) => l.id);
-    for (const id of ['ra', 'rv', 'tri1']) assert.ok(on(0).includes(id), `${W} by ${H}: ${id} is on the left, and so is its name`);
-    for (const id of ['la', 'lv', 'mit2']) assert.ok(on(1).includes(id), `${W} by ${H}: ${id} is on the right, and so is its name`);
-  }
-});
-
-test('hardly a name of a ready-made picture has a line that runs further over other named parts than it would from the other side', () => {
-  const far = [];
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    const named = new Set(picture.parts.filter((p) => p.name).map((p) => p.id));
-    const home = (g) => (!g || named.has(g.id) ? g?.id : home(g.home)); // what is in a part and has no name of its own is the part's
-    for (const [W, H] of [[324, 216], [620, 300], [828, 280]]) {
-      const { names, seen } = placed(m, W, H);
-      const [{ page, pieces, W: wide }] = seen;
-      const whose = pieces.map(home);
-      const over = (x, y, [a, b], id) => {
-        const n = Math.round(Math.abs(a - x));
-        const met = Array.from({ length: n }, (_, i) => whose[page[Math.floor((y + ((b - y) * i) / n) / CELL) * wide + Math.floor((x + ((a - x) * i) / n) / CELL)] - 1]);
-        return met.filter((other) => other && other !== id).length;
-      };
-      for (const { id, end: [x, y], tips: [tip] } of names) {
-        if (!tip) continue; // not there yet
-        const [here, there] = [x, W - x].map((from) => over(from, y, tip.page, id));
-        if (here > there + 12) far.push(`${name}, ${W} by ${H}: ${id}, ${here}px and not ${there}px`);
-      }
-    }
-  }
-  assert.deepEqual(far.filter((f) => f.startsWith('heart')), []);
-  assert.ok(far.length <= 6, far.join('; ')); // where eight names stand round something small, some have to
-});
-
-test('the word on a sign of the heart stands in the middle of it, also where an arrow comes out of the sign', () => {
-  for (const { W, H, seen } of heartAtEverySize()) {
-    let signs = 0;
-    prints(seen).at.forEach((words, stage) => {
-      const { page, pieces, W: wide } = seen[stage];
-      for (const { id, text, page: at } of words) {
-        const rows = [...page].flatMap((k, o) => (k && pieces[k - 1].id === id ? [Math.floor(o / wide)] : []));
-        const middle = ((rows[0] + rows.at(-1) + 1) / 2) * CELL;
-        assert.ok(Math.abs(at[1] - middle) <= 2, `${W} by ${H}, step ${stage}: "${text}" stands ${Math.round(at[1] - middle)}px off the middle of ${id}`);
-        signs++;
-      }
-    });
-    assert.ok(signs >= (H < 224 ? 5 : 7), `${W} by ${H}: ${signs} words`); // in the lowest, two signs are too small for a word
-  }
-});
-
-test('balls of one size have their letter in one size, and no dot of a name lies on a letter, at any step, on the page or in 3D', () => {
-  for (const name of ['battery', 'salt-dissolving', 'water-molecules']) {
-    const m = model(PICTURES[name]);
-    let compared = 0;
-    for (const W of [345, 620, 860]) {
-      const { seen, words, names } = layout(m, W, measure);
-      const sizes = {};
-      words.forEach((printed, stage) => {
-        const where = `${name}, ${W}px, step ${stage}`;
-        const { page, pieces } = seen[stage];
-        for (const word of printed) {
-          for (const side of ['page', 'solid'])
-            for (const { id, tips } of names) {
-              const [at, dot] = [word[side], tips[stage]?.[side]];
-              if (!at || !dot || dot[4] !== undefined) continue; // there the line ends at the edge and has no dot
-              assert.ok(Math.abs(dot[0] - at[0]) > at[2] * word.text.length * 0.3 || Math.abs(dot[1] - at[1]) > at[2] * 0.37, `${where}, ${side}: the dot of ${id} lies on the "${word.text}" of ${word.id}`);
-            }
-          const i = pieces.findIndex((g) => g.id === word.id && !g.hidden);
-          if (word.page) (sizes[`${word.text} ${pieces[i].shape} ${pieces[i].w.toFixed(2)}`] ??= []).push({ id: word.id, size: word.page[2], shows: page.filter((k) => k === i + 1).length, where: `${where}: ${word.id}` });
-        }
-      });
-      for (const kind of Object.values(sizes)) {
-        if (kind.every((k) => k.id === kind[0].id)) continue;
-        const most = Math.max(...kind.map((k) => k.shows));
-        const whole = kind.filter((k) => k.shows >= 0.8 * most); // the others are half covered and have less room
-        compared += whole.length;
-        for (const { size, where } of whole) assert.equal(size, whole[0].size, `${where} and ${whole[0].where}`);
-      }
-    }
-    assert.ok(compared > 50, `${name}: ${compared} letters`);
-  }
-});
-
-test('every atom of the water keeps its letter at every step and width of a phone, also where it stands further back in 3D', () => {
-  const m = model(PICTURES['water-molecules']);
-  for (let W = 270; W <= 500; W += 10) {
-    const { words } = layout(m, W, measure);
-    for (let stage = 0; stage <= m.count; stage++)
-      for (const { id, print: letter } of m.at(stage).filter((g) => g.print && !g.hidden)) {
-        const word = words[stage].find((w) => w.id === id);
-        assert.ok(word?.page && word.solid, `${W}px, step ${stage}: ${id} has no ${letter}`);
-      }
-  }
 });
 
 test('what is said under a picture is true at every step: it speaks of no moment', () => {
@@ -329,23 +200,6 @@ test('for a topic in another language the model hears that a picture’s words a
   assert.match(await plan(topic), /Its words are English and can't be changed: take one only for a lesson in English\./);
   assert.match((await call('save_research', { ...BRIEF, topic })).text, /^- a scene with the ready-made 3D picture "volcano", .* and the lesson is in English, as its words are$/m);
   assert.match(FORMAT, /in English, and can't be changed: take one only for a lesson in English/);
-});
-
-// On the narrowest phone, of 320 pixels, a picture is about 250 wide.
-test('at every width of a phone each part that is there has its letter, and no two lines cross, at any step, on the page or in 3D', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (let W = 250; W <= 500; W += 10) {
-      const { names } = layout(m, W, measure);
-      for (let stage = 0; stage <= m.count; stage++)
-        for (const side of ['page', 'solid']) {
-          const there = new Set(m.at(stage).filter(present).map((g) => g.id));
-          for (const n of names) if (there.has(n.id)) assert.ok(n.tips[stage]?.[side], `${name}, ${W}px, step ${stage}, ${side}: ${n.id} has no line`);
-          const lines = names.filter((n) => n.tips[stage]?.[side]).map((n) => [n.id, n.end, n.tips[stage][side]]);
-          for (const [i, [a, ...one]] of lines.entries()) for (const [b, ...other] of lines.slice(0, i)) assert.ok(!cross(...one, ...other), `${name}, ${W}px, step ${stage}, ${side}: ${a} and ${b}`);
-        }
-    }
-  }
 });
 
 test('an unknown name is refused with the nearest ones and what to use in their place, with all else that is wrong', async () => {
