@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { useHost, openHost, until, now, primary, press, claude, paintChat, show } from './harness.js';
+useHost(['quicksort']);
+const { IDS, OUT } = process.env;
+for (const id of IDS.split(',')) test(id, async () => {
+  const picture = JSON.parse(await readFile(new URL(`../src/pictures/${id}.json`, import.meta.url), 'utf8'));
+  const { tab, frame } = await openHost({ updateModelContext: { text: {} }, message: { text: {} }, serverResources: {} }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('light') }, { width: 900, dots: 1 }).then((h) => (globalThis.h = h));
+  await tab.setViewportSize({ width: 900, height: 860 }); globalThis.h.setContext({ displayMode: 'fullscreen' });
+  await paintChat(tab, 'light');
+  await show(globalThis.h, { lesson: { blocks: [{ id: 'p', type: 'scene', title: id, picture, sources: [1] }] } });
+  await press(frame); await tab.waitForTimeout(500);
+  await now(frame).locator('.opt').first().click(); await press(frame);
+  await until(() => primary(frame).getAttribute('aria-busy'), (b) => b === null, 'free'); await tab.waitForTimeout(400);
+  const box = now(frame).locator(id === 'heart' ? '.solid' : '.scene').first();
+  await box.screenshot({ path: `${OUT}/${id}-0.png` });
+  await press(frame); await until(() => primary(frame).getAttribute('aria-busy'), (b) => b === null, 'free'); await tab.waitForTimeout(400);
+  await box.screenshot({ path: `${OUT}/${id}-1.png` });
+  await tab.close();
+});

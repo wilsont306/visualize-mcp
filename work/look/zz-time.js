@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { useHost, openHost, now, press, claude, paintChat, show } from './harness.js';
+useHost(['quicksort']);
+const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8'));
+for (const [slow, dots] of [[1, 1], [4, 1]]) test('time', async () => {
+  const host = await openHost({ updateModelContext: { text: {} }, message: { text: {} }, serverResources: {} }, { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'], ...claude('light') }, { width: 1300, dots });
+  const { tab, frame } = host; await tab.setViewportSize({ width: 1300, height: 860 }); host.setContext({ displayMode: 'fullscreen' }); await tab.emulateMedia({ reducedMotion: 'no-preference' });
+  const cdp = await tab.context().newCDPSession(tab); await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
+  await frame.evaluate(() => { window.__draws = 0; const d = WebGL2RenderingContext.prototype.drawElements; WebGL2RenderingContext.prototype.drawElements = function (...a) { window.__draws++; return d.apply(this, a); }; window.__long = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ type: 'longtask' }); });
+  await show(host, { lesson: { blocks: [{ id: 'heart', type: 'scene', title: 'One heartbeat', picture: HEART, sources: [1] }] } });
+  await press(frame); await tab.waitForTimeout(slow * 1800);
+  await now(frame).locator('.opt').nth(1).click(); await tab.waitForTimeout(600);
+  const before = await frame.evaluate(() => { const l = window.__long.slice(); window.__long.length = 0; return l; });
+  await frame.evaluate(() => { const b = document.querySelector('.step[data-state="now"] [data-primary]'); b.addEventListener('click', () => { window.__t = performance.now(); window.__f = []; const f = () => { const s = document.querySelector('.solid-side'); window.__f.push([Math.round(performance.now() - window.__t), s && !s.hidden]); if (window.__f.length < 200 && performance.now() - window.__t < 2500) requestAnimationFrame(f); }; requestAnimationFrame(f); }, { capture: true, once: true }); });
+  await frame.locator('.step[data-state="now"] [data-primary]').click(); await tab.waitForTimeout(3200);
+  const r = await frame.evaluate(() => { const f = window.__f; const on = f.findIndex((x) => x[1]); const gaps = f.slice(on + 1).map((x, i) => x[0] - f[on + i][0]).sort((a, b) => a - b); window.__draws = 0; return { first: f[on]?.[0], frames: gaps.length, median: gaps[gaps.length >> 1], most: gaps.at(-1), long: window.__long }; });
+  await tab.waitForTimeout(1500); const idle = await frame.evaluate(() => window.__draws);
+  console.log(JSON.stringify({ slow, before, ...r, idle })); await tab.close();
+});
