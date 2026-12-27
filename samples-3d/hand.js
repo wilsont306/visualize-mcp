@@ -128,6 +128,7 @@ function sleeve(hand) {
   shape([[-0.75, 0.9], [-0.31, 0.93], [-0.27, 0.955], [-0.25, 1.0], [-0.27, 1.045], [-0.31, 1.06], [-0.75, 1.08]], 0.5, 0.4, linen);
   fade(shape([[-0.95, 0.96], [-0.56, 0.98], [-0.52, 1.0], [-0.495, 1.06], [-0.52, 1.13], [-0.56, 1.15], ...long], 0.52, 0.42, coat, { soft: 0.013 }), 'x', -3.7, -2.1);
   shape([[-0.66, 1.155], [-0.655, 1.175], [-0.64, 1.175], [-0.635, 1.15]], 0.52, 0.42, paint('#5d6b91', { rough: 0.9, coat: 0 }), { line: null, cast: false });
+  const dark = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: '#2e3957', side: THREE.DoubleSide, toneMapped: false })); dark.scale.set(0.58, 0.47, 1); dark.rotation.y = PI / 2; dark.position.x = -1.5; group.add(dark); // looking along the arm one sees the dark of the sleeve, not the inside of the hand
   const horn = metal(C.brass); for (const x of [-0.76, -0.92]) { const a = 52 * D, b = rod(0.042, 0.035, horn, { line: FINE }, 0.012), n = unit([0, -cos(a) / 0.42, -sin(a) / 0.52]); b.position.set(x + 0.1, -1.165 * 0.42 * cos(a), -1.165 * 0.52 * sin(a)); b.quaternion.setFromUnitVectors(V(0, 1, 0), V(...n)); group.add(b); }
 }
 export function rightHand() {
@@ -177,7 +178,7 @@ export function hand() {
   // the hand and its arm
   const h = rightHand(); console.info('hand', h.userData.ms, 'ms', h.userData.points); h.scale.setScalar(S); model.add(h);
   // the push
-  const green = paint(C.green, { rough: 0.45, coat: 0.4 }), up = arrow(V(0, 0, 0), V(0, 1.25, 0), green, { r: 0.15, head: 0.34, long: 0.6 }), down = arrow(V(0, 0, 0), V(0, -1.15, 0), green, { r: 0.15, head: 0.34, long: 0.6 }); up.position.set(0, R + 0.02, -0.1); down.position.set(0, -R - 0.02, 0.5); model.add(up, down);
+  const green = paint(C.green, { rough: 0.45, coat: 0.4 }), up = arrow(V(0, 0, 0), V(0, 1.25, 0), green, { r: 0.15, head: 0.34, long: 0.6 }), down = arrow(V(0, 0, 0), V(0, -1.5, 0), green, { r: 0.15, head: 0.34, long: 0.6 }); up.position.set(0, R + 0.02, -0.1); down.position.set(0, -R - 0.02, 0.05); model.add(up, down);
   // the last pose: an arrow that comes and one that goes, each over its sign on paper, beside the end of the wire
   const GAP = 1.36, MID = -2.04, ROW = 0, TOP = 0.98, near = dart(), far = dart(), whole = dart(2.0); model.add(near, far, whole); const page = sheet(GAP); page.rotation.x = -0.12; model.add(page);
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), facing = (o, to) => { const x = V(0, 1, 0).cross(to).normalize(); return o.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, to.clone().cross(x), to)); }, aimed = (o, side, to, u) => { facing(qa, side); facing(qb, to.normalize()); o.quaternion.slerpQuaternions(qa, qb, u); };
@@ -208,7 +209,7 @@ export function hand() {
       q.copy(cam.position).sub(LOOK); const d0 = q.length(); let yaw = Math.atan2(q.x, q.z), pitch = Math.asin(q.y / d0); const k = along([[4, 0], [6, 1]], t), low3 = along([[2.4, 0], [4, 1]], t); if (t <= 4) was = { yaw, pitch }; const at = max(0.05, was.pitch - 0.15 * low3), wide = 1 + 0.12 * slim, D4 = d0 * (0.705 + 0.07 * slim);
       if (k) { yaw += wrap(LAST.yaw - was.yaw) * k; } pitch = max(0.05, min(1.4, pitch - 0.15 * low3 * (1 - k) + (LAST.pitch - was.pitch) * k)); const aim = LOOK.clone().add(V(0.12 * slim, 0, 0)).lerp(AIM, k); round(yaw, pitch, cam.position).multiplyScalar(d0 * wide * (1 - k) + D4 * k).add(aim); cam.lookAt(aim);
       cam.updateMatrixWorld(true);
-      heads.forEach((m, i) => { const u = ((off ? 0.945 - slide : 0.905 + slide) + i / heads.length) % 1, z = -5.1 + 6.6 * u; m.position.set(0, 0, z); ay.set(0, 0, off ? -1 : 1); az.set(cam.position.x, cam.position.y, 0).normalize(); ax.crossVectors(ay, az); m.quaternion.setFromRotationMatrix(flat3.makeBasis(ax, ay, az)); m.scale.setScalar(max(0.01, min(1, (z + 5.1) * 1.6, (1.52 - z) * 6))); show(m, (toYou || off) && t < 4.8); });
+      heads.forEach((m, i) => { const u = ((off ? 0.965 - slide : 0.905 + slide) + i * (off ? 0.44 : 0.5)) % 1, z = -5.1 + 6.6 * u; m.position.set(0, 0, z); ay.set(0, 0, off ? -1 : 1); az.set(cam.position.x, cam.position.y, 0).normalize(); ax.crossVectors(ay, az); m.quaternion.setFromRotationMatrix(flat3.makeBasis(ax, ay, az)); m.scale.setScalar(max(0.01, min(1, (z + 5.1) * 1.6, (1.52 - z) * 6))); show(m, (toYou || off) && t < 4.8); });
       const u = along([[4.75, 0], [5.2, 1]], t), fall = along([[5.1, 0], [5.6, 1]], t), face = along([[5.3, 0], [6, 1]], t); for (const o of [near, far, whole, page]) show(o, u > 0.02 && (fall > 0.01 || o === whole || o === page)); for (const o of [near, far, whole]) o.scale.setScalar(max(0.01, u)); page.position.set(MID, FLOOR + 0.69 - 1.6 * (1 - u), 1.75);
       round(LAST.yaw, LAST.pitch, from).multiplyScalar(D4).add(AIM); if (u) { // one arrow, seen from its side; two more leave it and turn, one to face you and one to fly from you
         whole.position.set(MID, TOP, 1.2); whole.rotation.set(0, -PI / 2, 0); near.position.set(MID - (GAP / 2) * face, TOP + (ROW - TOP) * fall, 1.2); far.position.set(MID + (GAP / 2) * face, TOP + (ROW - TOP) * fall, 1.2); aimed(near, V(-1, 0, 0.02).normalize(), from.clone().sub(near.position), face); aimed(far, V(-1, 0, -0.02).normalize(), far.position.clone().sub(from), face); }
@@ -216,8 +217,8 @@ export function hand() {
     names(t) {
       const p = t < 1.3 ? 0 : t < 2.3 ? 1 : t < 3.7 ? 2 : t < 4.1 ? 3 : t < 5.6 ? 2 : 4, s = slim > 0.5, say = (wide, short) => (s ? short : wide); if (p === 2) return [];
       if (p === 0) return tidy([{ at: spots('palm'), text: 'Palm up', dx: -30, dy: -96 }, { at: [V(0, R, 1.3), V(0, -R, 1.3)], text: 'Wire', dx: 104, dy: -58 }]);
-      if (p === 1) return tidy([{ at: V(0, 1.02, -0.1), text: A_UP + say('Palm: push up', 'Palm'), dx: -128, dy: -10 }, { at: spots('tips'), text: A_FIELD + say('Fingers: field', 'Fingers'), dx: 40, dy: 84 }, { at: spots('thumb'), text: A_NEAR + say('Thumb: current', 'Thumb'), dx: -100, dy: 44 }]);
-      if (p === 3) return tidy([{ at: spots('heel'), text: say('Palm faces down', 'Palm down'), dx: -100, dy: 96 }, { at: spots('thumb'), text: A_FAR + say('Thumb points away', 'Thumb'), dx: 60, dy: -60 }, { at: V(0, -0.95, 0.5), text: A_DOWN + 'Pushed down', dx: 124 - 70 * slim, dy: 14 + 84 * slim }]);
-      return tidy([{ at: V(MID - 0.86, TOP, 1.2), text: 'Tip', dx: -30, dy: -46 }, { at: V(MID + 0.68, TOP + 0.1, 1.2), text: 'Feathers', dx: 24, dy: -46 }, { at: V(R * 0.6, -R * 0.75, FRONT), text: 'This wire: away', dx: 34 - 14 * slim, dy: 92 - 184 * slim }]);
+      if (p === 1) return tidy([{ at: V(0, 1.02, -0.1), text: A_UP + say('Palm shows the push', 'Palm'), dx: -150, dy: -12 }, { at: spots('tips'), text: A_FIELD + say('Fingers show the field', 'Fingers'), dx: 40, dy: 84 }, { at: spots('thumb'), text: A_NEAR + say('Thumb shows the current', 'Thumb'), dx: -156, dy: 40 }]);
+      if (p === 3) return tidy([{ at: spots('heel'), text: say('Palm faces down', 'Palm down'), dx: -100, dy: 96 }, { at: spots('thumb'), text: A_FAR + say('Thumb points away', 'Thumb'), dx: 60, dy: -60 }, { at: V(0, -1.32, 0.05), text: A_DOWN + 'Pushed down', dx: 124 - 70 * slim, dy: 14 + 84 * slim }]);
+      return tidy([{ at: V(MID - 0.86, TOP, 1.2), text: 'Tip', dx: -30, dy: -46 }, { at: V(MID + 0.68, TOP + 0.1, 1.2), text: 'Feathers', dx: 24, dy: -46 }, { at: V(R * 0.6, -R * 0.75, FRONT), text: say('Current goes away', 'Goes away'), dx: 34 - 14 * slim, dy: 92 - 40 * slim }]);
     } };
 }
