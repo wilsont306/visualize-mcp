@@ -146,17 +146,17 @@ Tests: `page-tests/host-fix-safe.js`, "the practice page reads as a set of probl
 
 A test shows what you know and what to go over. Claude sets one from the same research as a lesson, or on its own. It asks one question at a time, with no help and no marks. You can skip a question, go back, say **Not sure**, or hand it in early. Handed in, it shows topic by topic how it went, the weakest first, and why each answer is right. Made from your own notes, it also lists what to change in them. **Teach me** asks Claude for a short lesson on one topic.
 
-A word that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once.
+A word that was marked wrong and means the same, you can count as right, and take that back. The results say how many you counted. Where the right answer stands in yours with more words, the page asks if yours means the same. The page keeps your answers when it loads again, where the browser lets it. A lesson with enough new cases ends with a short test of its own, which opens at once. From its results a press opens the step on the question you missed one like, with why its answer is right.
 
-Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word" and "what the student’s own notes get wrong stands on the results"
+Tests: `page-tests/host-exam.js`, "a word marked wrong can be counted by the student’s own word", "what the student’s own notes get wrong stands on the results" and "from the results a press goes to the step on the question whose new case was missed"
 
 ## Come back tomorrow
 
-A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for 3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude. The page opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat can do. It never says that a reminder is set, as you save it yourself. Code that couldn't be checked, as Python didn't load, comes along too, and is not called missed.
+A chat forgets the lesson. After a miss, or a set of practice problems, you can have a reminder for another day, for 3 new questions on what you missed. On a computer that is a press, a pick and Save; on a phone one press asks Claude. The page opens Google Calendar filled in, gives a file for any other calendar, or asks Claude to remind you: whichever the chat can do. It never says that a reminder is set, as you save it yourself. What you got right but weren't sure of comes along too, and so does code that couldn't be checked, as Python didn't load. Neither is called missed.
 
 What stands in the calendar brings Claude back to the same research, for the 30 days it is kept. After that Claude looks it up again. The event is private and its title names no subject. The server keeps nothing new.
 
-Tests: `page-tests/host-come-back.js`, "its list says the hour and what each way needs", "after a miss the main button is Come back tomorrow" and "on a phone one press asks Claude"; `page-tests/host-d-work.js`, "what Python could not check is not called missed"; `test/come-back.test.js`
+Tests: `page-tests/host-come-back.js`, "its list says the hour and what each way needs", "right, but not sure: nowhere is it said that they missed it", "after a miss the main button is Come back tomorrow" and "on a phone one press asks Claude"; `page-tests/host-d-work.js`, "what Python could not check is not called missed"; `test/come-back.test.js`
 
 ## Looks and settings
 

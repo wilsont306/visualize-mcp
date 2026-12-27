@@ -1033,6 +1033,8 @@ stands higher in the picture than the level it has.
   “28”.; an arrow between the lines a program prints, in the direction they are read in: You predicted “open 2 → open
   1”.), then "Missed in the review." where they did, or which questions they are where there are several. Then "Not done
   yet", rows that open their step. Each shows three rows, then "and 2 more".
+- The short test has a row there with the flag, "Short test": how it went, once it was handed in ("6 of 8 correct"). Before
+  that its size ("6 questions · about 4 min"), where nothing is left to do and neither button of the foot is "Test me".
 - The foot offers "Go to step 4" where a step with a question was never opened and nothing waits before it.
 - Start over is in Settings.
 - Must not: lead with the score, set a number larger than the heading, or fold the explain prompt.
@@ -1050,7 +1052,8 @@ One function has the rule (`src/page/foot.js`). The first row that fits counts:
 | Anything else | Practise more | Test me |
 
 - Beside a main "Test me" its size ("8 questions · about 5 min"). Beside a main "Practise more", after a miss, "On what you
-  missed", only where it stands on the buttons' own line (600px and up).
+  missed", else "On what you weren’t sure of" or "On what wasn’t checked", only where it stands on the buttons' own line
+  (600px and up).
 - After a practice set that was all right the button reads "Come back in 3 days".
 - Must not: show a third button.
 
@@ -1074,10 +1077,16 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
   not have reached the chat."
 - What counts is what went through. If nothing did, the button is back. While another message is on its way nothing is sent:
   the list stays, and says to try again in a moment.
-- An answer Python could not check was not missed. The words say so after what was missed: "And at what the lesson page could
-  not check: …" (or "Aim at what the lesson page could not check: …" alone). So do "Practise more", a test and Ask, and the line
-  by "Practise more" is "On what wasn’t checked" where nothing was missed. The review can still settle it: right, and nothing
-  is left to come back for; wrong, and it was missed.
+- Missed is what was wrong, skipped or left open. What was right but not sure was not missed, unless the review then went
+  wrong; nor was an answer Python could not check, nor one in a test that is the student's to decide. The words name each kind
+  apart, in this order, three questions in all: "Aim at what I missed: … And at what I got right but wasn't sure of: … And at
+  what the lesson page could not check: …" (the first of them that is there begins with "Aim at"). So do "Practise more" and a
+  test. The review can still settle what Python could not check: right, and nothing is left to come back for; wrong, and it
+  was missed.
+- A question stands in the words whole, up to about 300 letters. A longer one keeps the sentence that asks and as many of
+  those right before it as fit, with "..." for the rest. A code step has its name, whole, and then its task.
+- Google's form takes few letters. Where the words fit in it once and not twice, they stand in the link to Claude alone, and
+  under it "If it opens empty, write: Give me 3 new questions: call research_plan with research r-…, then practice."
 - "Another way" goes once nothing is left to come back for.
 - After a test it is a second button beside "Teach me", once the answers were looked at.
 - It is not there on a page of its own, nor where the result named no research.
@@ -1101,6 +1110,10 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
   rows: name; its questions' marks, in their order, 16px, a ring for one left open; how many are right and at most one
   thing more ("2 of 2 correct, 1 left open": left open before not sure). A screen reader hears all of it. At the end
   of the row "Teach me", or in a short test the step to go back to ("Step 4"). Topics known come last, without a button.
+- "Step 4" opens that step on the question whose new case was missed, the first where there are several, as it stands
+  answered with its why. Over it: "Question 1 of 2 · You missed one like this in the short test" (or "You weren’t sure of",
+  or "You left one like this open"). "Next question" goes on to the ones after it, as they stand; the line "Skip to 5 …" goes
+  past them.
 - Before those, where the student's own notes get something wrong: "What to change in your notes", a ruled row for each,
   with its part of the notes and its source under it, whatever was missed. Nothing tells of them before.
 - Foot of the results: first "See the 6 answers", then "Teach me “the topic”" ("Teach me the first topic" where the name does

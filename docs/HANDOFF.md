@@ -11,9 +11,9 @@ For whoever takes this work over. As of 27 December 2026.
 | npm package | 0.5.0, since 20 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.5.0, since 20 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.5.0 |
 | Hosted server | 0.6.0, since 27 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
-| Website | the home page with five subjects, as it is since 26 December 2026 | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
+| Website | the home page with five subjects and their five example lessons, as it is since 27 December 2026: commit `2da04ad9`, which is not in `main` | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-`main` holds 0.6.0 and the website as it is live. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md). The npm package and the bundle are still to come: steps 2 and 3 under Release.
+`main` holds 0.6.0, and the website as it was before 27 December. What is new for a student is in [`releases/0.6.0.md`](releases/0.6.0.md). The npm package and the bundle are still to come: steps 2 and 3 under Release.
 
 ## How the parts hang together
 
