@@ -5,7 +5,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { checkLesson, cleanLesson, lessonNotes, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS, TONES } from '../src/lesson/check.js';
+import { checkLesson, cleanLesson, lessonNotes, readLesson, BLOCK_TYPES, LIMITS, PROBLEM_KINDS, QUESTION_KINDS, SHAPE_KINDS } from '../src/lesson/check.js';
+import { TONES } from '../src/lesson/rig.js';
 import { pictureStock } from '../src/lesson/pictures.js';
 import { createLearn, MAX_CALL } from '../src/learn.js';
 import { BRIEF_LIMITS } from '../src/research/brief.js';
@@ -35,7 +36,7 @@ const kinds = () => teach.inputSchema.properties.lesson.properties.blocks.items.
 const upto = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const long = (max, end) => String(end).padStart(max, 'x'); // a text of max characters that ends in end
 const line = (end) => long(LIMITS.line, end);
-const named = (end) => long(LIMITS.id, end);
+const named = (end) => String(end).padStart(LIMITS.id, 'n'); // a name, which has no letter of three bytes
 const NOVEL = { topic: 'Flips', kind: 'skill', sources: [{ id: 1 }, { id: 2 }], references: [{ id: named('pro') }], examples: [{ text: 'Count the flips you land in a minute.', source: 1 }] };
 
 // photo: whether its photos are named by file or found by search, as a photo has one of the two.
@@ -81,7 +82,7 @@ function fullest(photo) {
     note: { text: long(LIMITS.note, 'note'), image: image() },
     diagram: {
       view: [LIMITS.view, LIMITS.view],
-      shapes: upto(LIMITS.shapes, (i) => ({ ...every(SHAPE_KINDS, shape)(i), id: named(`s${i}`), style: 'thin' })),
+      shapes: upto(LIMITS.shapes, (i) => ({ ...every(SHAPE_KINDS, shape)(i), id: named(`s${i}`), style: 'dashed' })),
       labels: upto(LIMITS.shapes, (i) => ({ on: named(`s${i}`), text: long(LIMITS.short, i), side: 'left' })),
       text: line('text'),
       step: true,
@@ -105,9 +106,32 @@ function fullest(photo) {
     quiz: { questions: upto(LIMITS.questions, every(QUESTION_KINDS, question)) },
     practice: { problems: upto(LIMITS.problems, every(PROBLEM_KINDS, problem)) },
     algorithm: { algorithm: 'quick', input: upto(LIMITS.array[1], () => 99) },
+    // One part of each way to be there: a box on a hinge, a piece of a ring, a hand, a tube along a path, a rod between two.
     rig: {
-      parts: upto(LIMITS.parts, (i) => ({ id: named(`p${i}`), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tone: 'ink', ...(i ? { parent: named('p0'), axis: 'x' } : {}) })),
-      keyframes: upto(LIMITS.keyframes, (i) => ({ t: (LIMITS.seconds * i) / (LIMITS.keyframes - 1), caption: line(i), joints: { [named('p1')]: LIMITS.angle }, turn: [0, 0, 0], move: [0, 0, 0] })),
+      parts: [
+        { id: named('p0'), shape: 'box', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tilt: [0, 0, 0], tone: 'ink', print: 'xxx' },
+        ...upto(LIMITS.parts - 5, (i) => ({ id: named(`p${i + 1}`), parent: named('p0'), shape: 'gear', size: [1, 1, 1], at: [0, 0, 0], offset: [0, 0, 0], tilt: [0, 0, 0], axis: 'x', tone: 'ink', n: 80, print: 'xxx' })),
+        { id: named('ring'), parent: named('p0'), shape: 'ring', size: [1, 1, 1], arc: [0, 90], hole: LIMITS.hole[1] },
+        { id: named('hand'), parent: named('p0'), shape: 'hand', size: [1, 1, 1], kind: 'right thumb' },
+        { id: named('tube'), parent: named('p0'), shape: 'tube', path: upto(LIMITS.path[1], (i) => [i, 0, 0]), thick: 1 },
+        { id: named('rod'), parent: named('p0'), shape: 'cylinder', between: [named('p1'), named('p2')], thick: 1 },
+      ],
+      keyframes: upto(LIMITS.keyframes, (i) => ({
+        t: (LIMITS.seconds * i) / (LIMITS.keyframes - 1),
+        caption: line(i),
+        joints: { [named('p1')]: LIMITS.angle },
+        slide: { [named('p1')]: [0, 0, 0] },
+        turn: [0, 0, 0],
+        move: [0, 0, 0],
+        // In the last pose all but the root is hidden, so nothing in it can be named.
+        ...(i < LIMITS.keyframes - 1
+          ? {
+              names: Object.fromEntries(upto(LIMITS.names, (k) => [named(`p${k + 5}`), long(LIMITS.says, k)])),
+              arrows: upto(LIMITS.arrows, (k) => ({ on: named(`p${k + 1}`), way: [0, 1, 0], kind: 'push', says: long(LIMITS.says, k) })),
+              flow: { [named('tube')]: 1 },
+            }
+          : { hide: [...upto(LIMITS.parts - 5, (k) => named(`p${k + 1}`)), ...['ring', 'hand', 'tube', 'rod'].map(named)] }),
+      })),
     },
     footage: { track: 'hands', references: upto(LIMITS.references, () => named('pro')), checkpoints: upto(LIMITS.checkpoints, (i) => ({ name: long(LIMITS.short, i), what: line(i) })) },
     code: {
@@ -175,7 +199,7 @@ function* inValue(v, name, where, put) {
   } else if (v !== null && typeof v === 'object') {
     const at = (s, k) => (s ? `${s}.${k}` : k);
     for (const [k, x] of Object.entries(v)) {
-      const joint = name.endsWith('.joints');
+      const joint = /\.(?:joints|slide|names|flow)$/.test(name); // a table by part
       if (joint) {
         const rename = (from, to) => Object.assign(v, { [to]: v[from] }) && delete v[from];
         let key = k;
@@ -343,9 +367,9 @@ test('a list that is too long is named with its count, and what is wrong inside 
   const table = base('compare', { columns: upto(5, (i) => `column ${i}`), rows: [{ aspect: 'A row', cells: ['a', 'b', 'c', 'x'.repeat(401)] }] });
   assert.deepEqual(check(lessonOf(table)), ['blocks[0].columns: must have 2 to 4 entries, not 5', 'blocks[0].rows[0].cells[3]: must be at most 400 characters, not 401']);
 
-  // Twenty-one parts: a keyframe that turns the last one, and a part that hangs from it, are right.
-  const parts = upto(21, (i) => ({ id: `p${i}`, shape: 'box', size: [1, 1, 1], ...(i ? { parent: i === 1 ? 'p20' : 'p0', axis: 'x' } : {}) }));
-  assert.deepEqual(check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints: { p20: 90 }, caption: '' }] })), ['blocks[0].parts: must have 1 to 20 entries, not 21', 'blocks[0].keyframes[1].caption: must be some text']);
+  // Forty-one parts: a keyframe that turns the last one, and a part that hangs from it, are right.
+  const parts = upto(41, (i) => ({ id: `p${i}`, shape: 'box', size: [1, 1, 1], ...(i ? { parent: i === 1 ? 'p40' : 'p0', axis: 'x' } : {}) }));
+  assert.deepEqual(check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints: { p40: 90 }, caption: '' }] })), ['blocks[0].parts: must have 1 to 40 entries, not 41', 'blocks[0].keyframes[1].caption: must be some text']);
 
   // Thirteen blocks: a step may point at the diagram in the last one.
   const blocks = [base('steps', { diagram: 'd', items: [{ text: 'Look.', highlight: ['s0'] }, { text: 'x'.repeat(201) }] }), ...upto(11, (i) => ({ ...base('note', { text: 'A note.' }), id: `n${i}` })), drawing(3)];
@@ -439,7 +463,7 @@ test('a list of far too many entries is refused by its count, in no time, whatev
     [...taught(most({})), 'lesson.blocks: must have 1 to 12 entries'],
     [...taught([base('quiz', { questions: most({}) })]), 'lesson.blocks.0.questions: must have 1 to 15 entries'],
     [...taught([base('note', { text: 'A note.', sources: most(9) })]), 'lesson.blocks.0.sources: must have 1 to 40 entries'],
-    [...taught([{ type: 'rig', id: 'r', parts: [], keyframes: [{ t: 0, joints }] }]), 'lesson.blocks.0.keyframes.0.joints: must name 20 parts at most'],
+    [...taught([{ type: 'rig', id: 'r', parts: [], keyframes: [{ t: 0, joints }] }]), 'lesson.blocks.0.keyframes.0.joints: must name 40 parts at most'],
     ['practice', { research, problems: most({}), sources: [1] }, 'problems: must have 1 to 12 entries'],
     ['save_research', { ...QUICK.research, sources: most({}) }, 'sources: must have 3 to 20 entries'],
     ['save_research', { ...QUICK.research, facts: [{ text: 'A fact.', sources: most('') }] }, 'facts.0.sources: must have 1 to 40 entries'],
@@ -571,14 +595,15 @@ test('a drawing only a question shows is no step of a lesson, and still one of t
   assert.match(teach.description, new RegExp(`^Blocks, shown in order \\(at most ${LIMITS.blocks}, with every diagram counted\\)\\.`, 'm'));
 });
 
-test('a part of a rig that keeps still needs an axis like any other, and the schema says so', () => {
+test('a part of a rig that keeps still needs no axis, one that a keyframe turns does, and the schema says so', () => {
   const [base, blade] = [{ id: 'base', shape: 'box', size: [1, 1, 1] }, { id: 'blade', parent: 'base', shape: 'box', size: [1, 1, 1], axis: 'x' }];
   const handle = { id: 'handle', parent: 'blade', shape: 'box', size: [1, 1, 1] };
-  const rig = (...parts) => check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints: { blade: 90 } }] }));
-  assert.deepEqual(rig(base, blade, { ...handle, axis: 'x' }), []);
-  assert.deepEqual(rig(base, blade, handle), ['blocks[0].parts[2].axis: must be one of x, y, z']);
+  const rig = (joints, ...parts) => check(lessonOf({ type: 'rig', id: 'r', parts, keyframes: [{ t: 0 }, { t: 1, joints }] }));
+  assert.deepEqual(rig({ blade: 90 }, base, blade, handle), []);
+  assert.deepEqual(rig({ handle: 90 }, base, blade, { ...handle, axis: 'x' }), []);
+  assert.deepEqual(rig({ handle: 90 }, base, blade, handle), ['blocks[0].keyframes[1].joints.handle: has no axis, so it is fixed: give the part the "axis" it turns about, or push it along with "slide"']);
   const { axis } = kinds().find((b) => b.properties.type.const === 'rig').properties.parts.items.properties;
-  assert.match(axis.description, /Every part but the root needs one, even a fixed one/);
+  assert.match(axis.description, /Without, it is fixed/);
 });
 
 test('the model is told how a typed answer is compared, where it writes the right ones and the likely wrong ones, and so it is', () => {
