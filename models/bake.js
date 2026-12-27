@@ -211,12 +211,10 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
       s.shapes.push(placesOf(s.o, pairs('a', 'b'), pairs('a1', 'b1'), squeeze.value, s.o.userData.also, also?.value));
       s.shows.push(seen(s.o));
     }
-    if (k % 5 === 0) {
-      names.push(it.names(t));
-      for (const [one, n] of Object.entries(it.small ?? {})) {
-        if (typeof n.at === 'function') (moves[one] ??= []).push(n.at(t).clone());
-        if (typeof n.beside === 'function') (sides[one] ??= []).push(n.beside(t));
-      }
+    names.push(it.names(t));
+    for (const [one, n] of Object.entries(it.small ?? {})) {
+      if (typeof n.at === 'function') (moves[one] ??= []).push(n.at(t).clone());
+      if (typeof n.beside === 'function') (sides[one] ??= []).push(n.beside(t));
     }
   }
 
