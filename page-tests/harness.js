@@ -175,6 +175,14 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
     seen.files.push(p.contents[0].resource);
     return {};
   };
+  // A chat that lets a page ask the server hands on what it asks for (seen.read).
+  seen.read = [];
+  if (capabilities.serverResources) {
+    bridge.onreadresource = (p) => {
+      seen.read.push(p.uri);
+      return client.readResource(p);
+    };
+  }
   const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));
   await bridge.connect(transport);
   await tab.goto(HOST);

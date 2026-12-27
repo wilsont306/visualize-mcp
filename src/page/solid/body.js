@@ -47,7 +47,7 @@ void main() {
 }`;
 const STRIP = [0, -1, 0, 1, -1, 0, 1, 1, 0, 0, -1, 0, 1, 1, 0, 0, 1, 0];
 
-/** model: what unpack() gave. Gives { group, pose(t), light(ids, share), look(dark), lineAt(w, h), hit(ray), points, free() }. */
+/** model: what unpack() gave. Gives { group, pose(t), light(share), look(dark), lineAt(w, h), hit(ray), points, free() }. */
 export function bodyOf(model) {
   const group = new THREE.Group();
   const size = { value: new THREE.Vector2(1, 1) };
@@ -169,6 +169,7 @@ export function bodyOf(model) {
   let now = null;
   return {
     group,
+    /** t: a share of the way through all steps. */
     pose(t) {
       if (t === now) return false;
       now = t;
@@ -182,20 +183,20 @@ export function bodyOf(model) {
       }
       return true;
     },
-    /** Takes the parts of these ids so far over to the colour of what happens now. */
-    light(ids, share) {
+    /** Takes each part so far over to the colour of what happens now: share(id), from 0 to 1. */
+    light(share) {
       const to = new THREE.Color(LIT);
       for (const { id, material, plain, glow } of paints.values()) {
-        const lit = ids.has(id) ? share * HOW : 0;
+        const lit = share(id) * HOW;
         material.color.copy(plain).lerp(to, lit);
         if (glow) material.emissive.copy(material.color);
       }
     },
     look: (dark) => ink.value.set(SHEETS[dark ? 'dark' : 'light'].line),
     lineAt: (w, h) => size.value.set(w, h),
-    /** What a ray meets first: { id, at, far }, or null. */
-    hit(ray) {
-      const [first] = ray.intersectObjects(solids.filter(({ mesh }) => mesh.visible).map(({ mesh }) => mesh), false);
+    /** What a ray meets first of the parts whose id counts: { id, at, far }, or null. */
+    hit(ray, counts = () => true) {
+      const [first] = ray.intersectObjects(solids.filter(({ mesh }) => mesh.visible && counts(mesh.userData.id)).map(({ mesh }) => mesh), false);
       return first ? { id: first.object.userData.id, at: first.point, far: first.distance } : null;
     },
     /** Some of its points at rest, enough to tell how far it reaches. */

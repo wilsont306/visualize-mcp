@@ -1,4 +1,5 @@
-// A heart, cut open, seen from the front: its right side is on our left. Two moments: 0 filled, 1 both ventricles squeeze.
+// A heart, cut open, seen from the front: its right side is on our left. Its moments are the steps of the picture: 0 filled, 1 both ventricles
+// squeeze, 2 the way of the right side, 3 of the left one, 4 the ventricles rest, 5 both atria squeeze.
 import { THREE, V, INK, paint } from './kit/kit.js';
 import { Field, loop, pipe, smax, smin, step, clamp } from './kit/field.js';
 import { squeeze, moving, vessel, Flap, cord, bent, band, twig, finger, lines, stroke, chain } from './kit/parts.js';
@@ -13,6 +14,8 @@ const RV1 = [[-4.3, -1.05], [-4.02, -1.9], [-3.6, -2.62], [-2.9, -3.48], [-1.87,
 const LA = [[2.44, 0.2], [2.7, 1.15], [2.92, 2.05], [3.4, 2.78], [4.2, 3.03], [5.1, 2.78], [5.6, 2.1], [5.74, 1.2], [5.45, 0.45], [4.7, -0.05], [4.1, -0.3], [3.4, -0.4], [2.8, -0.15]];
 const LV0 = [[0.78, 0.3], [0.95, -0.8], [1.15, -1.9], [1.35, -3], [1.68, -4.1], [2.18, -5.1], [2.72, -5.68], [3.25, -5.35], [3.88, -4.3], [4.36, -3], [4.62, -1.7], [4.68, -0.6], [4.6, 0], [3.6, 0.15], [2.6, 0.1], [2.25, 0.3], [2.08, 0.55], [1.45, 0.65]];
 const LV1 = [[0.8, 0.3], [1.2, -0.8], [1.5, -1.9], [1.76, -2.9], [2.04, -3.75], [2.38, -4.5], [2.72, -4.88], [3.0, -4.62], [3.36, -3.75], [3.68, -2.8], [3.98, -1.7], [4.35, -0.65], [4.6, 0], [3.6, 0.15], [2.6, 0.1], [2.25, 0.3], [2.08, 0.55], [1.45, 0.65]];
+// the atria squeeze too, a little: their walls come closer, but for the floor with the doors in it
+const inwards = (room, x, y) => room.map(([a, b]) => { const k = 0.13 * step(-0.4, 1, b); return [a + (x - a) * k, b + (y - b) * k]; });
 // in the squeeze the outside follows: the thin wall of the right ventricle stays thin, the thick one of the left grows by a third
 const OUT1 = OUT.map((p, i) => ({ 8: [-5.15, -1.5], 9: [-4.6, -2.0], 10: [-4.1, -2.85], 11: [-3.3, -3.92], 12: [-2.2, -4.9], 13: [-0.72, -5.78], 14: [0.82, -6.46], 15: [2.1, -6.95], 16: [3.1, -6.92], 17: [4.15, -6.1], 18: [5.05, -4.65], 19: [5.7, -2.95], 20: [6.0, -1.35] })[i] ?? p);
 // ---- the tubes: [x, y, z, outer radius, wall]
@@ -60,7 +63,8 @@ function flesh() {
   const to = (a) => loop(a), flow = f.moving([{ of: rv, to: to(RV1) }, { of: lv, to: to(LV1) }, { of: out, to: to(OUT1) }], [ra, la, { d: f.plane((x, y) => y < 0.5 ? -1 : max(tubes.root(x, y, 0) + 0.05, tubes.lung(x, y, 0) + 0.05)) }]);
   // the lower vein stands still, and the flesh close to it with it
   const down = (x, y, z = 0) => { const k = x > -3 || y > 0 ? 1 : step(0.12, 0.8, hypot(x + 5.47, z + 1.35) - 0.86); return [x + k * f.sample(flow.u, x, y), y + k * f.sample(flow.v, x, y), z]; };
-  const pos1 = new Float32Array(3 * n), col = new Float32Array(3 * n), col2 = new Float32Array(3 * n), fin = new Float32Array(n), foot = new Float32Array(n), ink = new Uint8Array(n), nor = new Float32Array(3 * n);
+  const flow2 = f.moving([{ of: ra, to: to(inwards(RA, -4.1, 0.7)) }, { of: la, to: to(inwards(LA, 4.1, 1)) }], [rv, lv, { d: Float32Array.from(out.d, (v) => -v) }]), in2 = (x, y, z = 0) => [x + f.sample(flow2.u, x, y), y + f.sample(flow2.v, x, y), z];
+  const pos2 = new Float32Array(3 * n), pos1 = new Float32Array(3 * n), col = new Float32Array(3 * n), col2 = new Float32Array(3 * n), fin = new Float32Array(n), foot = new Float32Array(n), ink = new Uint8Array(n), nor = new Float32Array(3 * n);
   const deep = (side, x, y, z) => { const v = side === 1 ? step(-0.9, -2.2, y) * step(-5, -3.8, x + 8) : side === 2 ? step(0.1, -1.4, y) : 0; return z * (1 - (side ? 0.24 : 0.05) * v); };
   tick(); // shade: how much of the open sky each point sees
   const rays = []; for (let i = 0; i < 34; i++) { const y = 1 - (2 * i + 1) / 34, a = i * 2.39996, r = Math.sqrt(1 - y * y); rays.push([r * cos(a), y, r * sin(a)]); }
@@ -71,9 +75,9 @@ function flesh() {
     let sum = 0, all = 0; const [nx, ny, nz] = [g[0] / l, g[1] / l, g[2] / l]; for (const [a, b, d] of rays) { const w = a * nx + b * ny + d * nz; if (w < 0.08) continue; all += w; let s = 0.16, open = 1; while (s < 3.6) { const pz = z + d * s; if (pz > 0) break; const v = skin.sky(x + a * s, y + b * s, pz); if (v < 0.015) { open = 0.25 * (s / 3.6); break; } s += max(0.14, v * 0.9); } sum += w * open; }
     const light = clamp(sum / max(all, 1e-3)), side = skin.side[i], [hi, lo] = tone[side || 'out'], F = side && z < -0.02 ? skin.mouth(x, y, zz) : -0.6; fin[i] = F; ink[i] = side ? 0 : 1; foot[i] = side ? both(x, y, z) + 0.03 : -1;
     c.copy(lo).lerp(hi, clamp(light * 1.15) ** 0.8); c.toArray(col, 3 * i); if (side) c.lerp(abyss[side], 0.55 + 0.45 * step(0, 0.8, skin.beyond(x, y, zz))); c.toArray(col2, 3 * i);
-    const [a, b] = down(x, y, z); pos1.set([a, b, deep(side, x, y, z)], 3 * i);
+    const [a, b] = down(x, y, z); pos1.set([a, b, deep(side, x, y, z)], 3 * i); pos2.set(in2(x, y, z), 3 * i);
   }
-  tick(); const nor1 = normals(pos1, skin.tri, nor), was = normals(skin.pos, skin.tri, nor); for (let i = 0; i < n; i++) { const o = 3 * i, a = nor[o] + nor1[o] - was[o], b = nor[o + 1] + nor1[o + 1] - was[o + 1], d = nor[o + 2] + nor1[o + 2] - was[o + 2], l = hypot(a, b, d) || 1; nor1[o] = a / l; nor1[o + 1] = b / l; nor1[o + 2] = d / l; } return { grid: { f }, skin, pos1, nor, nor1, col, col2, fin, foot, ink, down, both, tubes, rooms: { ra, rv, la, lv, out } };
+  tick(); const nor1 = normals(pos1, skin.tri, nor), was = normals(skin.pos, skin.tri, nor); for (let i = 0; i < n; i++) { const o = 3 * i, a = nor[o] + nor1[o] - was[o], b = nor[o + 1] + nor1[o + 1] - was[o + 1], d = nor[o + 2] + nor1[o + 2] - was[o + 2], l = hypot(a, b, d) || 1; nor1[o] = a / l; nor1[o + 1] = b / l; nor1[o + 2] = d / l; } return { grid: { f }, skin, pos1, pos2, in2, nor, nor1, col, col2, fin, foot, ink, down, both, tubes, rooms: { ra, rv, la, lv, out } };
 }
 function normals(pos, tri, like) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(tri); g.computeVertexNormals(); const n = g.attributes.normal.array; let turn = 0; for (let i = 0; i < 600; i++) turn += n[i] * like[i]; if (turn < 0) for (let i = 0; i < n.length; i++) n[i] = -n[i]; return n; }
 
@@ -87,18 +91,23 @@ function rings(tri, value, pos, pos1) {
 }
 
 const as = (id, ...things) => things.map((o) => { o.userData.id = id; return o; }); // which part of the picture a thing is
+// How far the doors to the ventricles are shut, how far these have squeezed and how far the ways out are open, at each moment.
+const beat = (t) => ({ close: step(0, 0.35, t) * (1 - step(3.45, 3.85, t)), go: step(0.12, 1, t) * (1 - 0.82 * step(3.25, 4, t) - 0.18 * step(4, 5, t)), open: step(0.4, 0.8, t) * (1 - step(3, 3.35, t)) });
+
 export function make() {
-  const model = new THREE.Group(), t0 = performance.now(), { skin, pos1, nor, nor1, col, col2, fin, foot, ink, down, both, tubes, rooms, grid } = flesh();
+  const model = new THREE.Group(), t0 = performance.now(), { skin, pos1, pos2, in2, nor, nor1, col, col2, fin, foot, ink, down, both, tubes, rooms, grid } = flesh(), atria = { value: 0 };
+  // the second place it goes to, when the atria squeeze
+  const also = (mesh, list) => ((mesh.userData.also = new Float32Array(list)), mesh);
   let tri = skin.tri; { const [a, b, c] = tri, p = (i) => V(...skin.pos.slice(3 * i, 3 * i + 3)), n = p(b).sub(p(a)).cross(p(c).sub(p(a))); if (n.dot(V(...nor.slice(3 * a, 3 * a + 3))) < 0) { tri = tri.slice(); for (let i = 0; i < tri.length; i += 3) [tri[i], tri[i + 1]] = [tri[i + 1], tri[i]]; } }
   const meat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 0.5 }); const inked = []; for (let i = 0; i < tri.length; i += 3) if (ink[tri[i]] && ink[tri[i + 1]] && ink[tri[i + 2]]) inked.push(tri[i], tri[i + 1], tri[i + 2]);
   meat.onBeforeCompile = (p) => { p.vertexShader = `attribute vec3 col2; attribute float fin; varying vec3 vCol2; varying float vFin;\n${p.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol2 = col2; vFin = fin;'); p.fragmentShader = `varying vec3 vCol2; varying float vFin;\n${p.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\nfloat fe = max(fwidth(vFin), 1e-5), fi = smoothstep(-fe, fe, vFin); diffuseColor.rgb = mix(diffuseColor.rgb, vCol2, fi);'); };
-  const skinMesh = moving({ pos: skin.pos, nor, pos1, nor1, col, tri }, meat, { inked }); skinMesh.geometry.setAttribute('col2', new THREE.BufferAttribute(col2, 3)); skinMesh.geometry.setAttribute('fin', new THREE.BufferAttribute(fin, 1)); model.add(...as('muscle', skinMesh));
+  const skinMesh = moving({ pos: skin.pos, nor, pos1, nor1, col, tri }, meat, { inked }); skinMesh.geometry.setAttribute('col2', new THREE.BufferAttribute(col2, 3)); skinMesh.geometry.setAttribute('fin', new THREE.BufferAttribute(fin, 1)); model.add(...as('muscle', also(skinMesh, pos2)));
   // the ink line round the mouth of each vein, and round the foot of each finger of muscle
-  for (const value of [fin, foot]) model.add(lines(...rings(skin.tri, value, skin.pos, pos1).reduce((o, [a, b]) => (o[0].push(...chain(a, true)), o[2].push(...chain(b, true)), o), [[], stroke(1.15, INK, 0.0012), []])));
+  for (const value of [fin, foot]) { const [at, px, to] = rings(skin.tri, value, skin.pos, pos1).reduce((o, [a, b]) => (o[0].push(...chain(a, true)), o[2].push(...chain(b, true)), o), [[], stroke(1.15, INK, 0.0012), []]); model.add(also(lines(at, px, to), at.flatMap((v, i) => (i % 3 ? [] : in2(...at.slice(i, i + 3)))))); }
   // the cut face
-  const P = skin.face.pos, m = P.length / 3, P1 = new Float32Array(P.length), N = new Float32Array(P.length), K = new Float32Array(P.length), base = new THREE.Color('#ffe4d8'); for (let i = 0; i < m; i++) { const [a, b] = down(P[3 * i], P[3 * i + 1], 0); P1.set([a, b, 0], 3 * i); N[3 * i + 2] = 1; base.toArray(K, 3 * i); }
-  const cut = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5 }); model.add(...as('muscle', moving({ pos: P, nor: N, pos1: P1, nor1: N, col: K, tri: skin.face.tri }, cut, { line: false })));
-  const pairs = (p) => skin.face.lines.flatMap((i) => [p[3 * i], p[3 * i + 1], 0]); model.add(lines(pairs(P), stroke(1.35), pairs(P1)));
+  const P = skin.face.pos, m = P.length / 3, P1 = new Float32Array(P.length), P2 = new Float32Array(P.length), N = new Float32Array(P.length), K = new Float32Array(P.length), base = new THREE.Color('#ffe4d8'); for (let i = 0; i < m; i++) { const [a, b] = down(P[3 * i], P[3 * i + 1], 0); P1.set([a, b, 0], 3 * i); P2.set(in2(P[3 * i], P[3 * i + 1]), 3 * i); N[3 * i + 2] = 1; base.toArray(K, 3 * i); }
+  const cut = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5 }); model.add(...as('muscle', also(moving({ pos: P, nor: N, pos1: P1, nor1: N, col: K, tri: skin.face.tri }, cut, { line: false }), P2)));
+  const pairs = (p) => skin.face.lines.flatMap((i) => [p[3 * i], p[3 * i + 1], 0]); model.add(also(lines(pairs(P), stroke(1.35), pairs(P1)), pairs(P2)));
   // the fibres in the thick muscle: short thin lines that run round the rooms
   const { f } = grid, wall = new Float32Array(f.n2), thick = new Float32Array(f.n2); for (let q = 0; q < f.n2; q++) { const i = -max(rooms.ra.d[q], rooms.rv.d[q], rooms.la.d[q], rooms.lv.d[q]), o = rooms.out.d[q]; wall[q] = i / max(0.05, i + o); thick[q] = min(i, o) < 0.13 ? 0 : i + o; }
   const taken = [], fibre = [], fibre1 = []; let seed = 7; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -152,17 +161,25 @@ export function make() {
   const SLIM = { r: 0.095, head: 0.26, long: 0.5 }, dark = two('#2f58c4'), fresh = two('#c63a2c');
   const inR = bent([V(-3.75, 1.35, -0.5), V(-3.45, 0.4, -0.4), V(-3.25, -0.9, -0.35), V(-3.1, -2.45, -0.35)], dark, SLIM), inL = bent([V(4.1, 1.05, -0.5), V(3.72, 0.35, -0.4), V(3.5, -0.6, -0.35), V(3.3, -2.05, -0.35)], fresh, SLIM);
   const outR = bent([V(-1.3, -1.9, -0.45), V(-0.98, -0.6, -0.4), V(-0.72, 0.8, -0.3), V(-0.42, 2.3, -0.1), V(-0.2, 3.35, 0.0), V(0.22, 4.2, 0.15)], dark, SLIM), outL = bent([V(2.05, -1.75, -0.4), V(1.75, -0.8, -0.35), V(1.5, 0.2, -0.25), V(1.5, 1.2, -0.2), V(1.5, 2.35, -0.45)], fresh, SLIM); model.add(...as('flow', inR, inL, outR, outL));
-  const lit = new THREE.Color('#ffd84f'), plain = new THREE.Color('#fbf0d2'), white = new THREE.Color('#ffffff'), places = { A: [-4.75, 0.75], A1: [-5.45, 0.3], A2: [-3.7, 1.7], B: [-2.0, -4.5], B1: [-2.1, -4.55], B2: [-3.55, -2.4], B3: [-0.6, -3.4], C: [4.75, 2.05], C1: [3.3, 1.9], C2: [5.2, 1.3], D: [4.12, -2.45], D1: [4.05, -1.9], D2: [1.7, -2.3], D3: [2.9, -4.2] }; for (const k in places) places[k] = V(...back0(...places[k]));
-  return { model, squeeze, floor: -8.1, view: { yaw: 0.2, pitch: 0.17, dist: 36.5, look: V(0, 0.45, -1), reach: 7.4 },
+  // the way of each side from end to end. An arrow lies where one can see it: in a room, at the open end of a vessel, or in front of one
+  const WIDE = { r: 0.13, head: 0.34, long: 0.62 }, along = (points, mat, o = WIDE) => { const b = bent(points.map((p) => V(...p)), mat, o); model.add(...as('flow', b)); return b; };
+  const way = {
+    right: [along([[-4.05, 8.55, -1.25], [-4.05, 7.6, -1.25], [-4.05, 6.35, -1.25]], dark), along([[-5.7, -5.9, -1.35], [-5.68, -5.0, -1.35], [-5.63, -4.1, -1.35]], dark), along([[-4.05, 2.45, -1.0], [-4.1, 1.5, -0.7], [-4.0, 0.45, -0.55]], dark, SLIM), along([[-5.35, -0.55, -1.0], [-5.25, 0.2, -0.75], [-4.75, 0.9, -0.6]], dark, SLIM), along([[4.95, 4.78, -0.2], [5.9, 4.74, -0.25], [7.0, 4.72, -0.3]], dark), along([[-6.4, 4.36, -2.7], [-7.2, 4.28, -2.55], [-8.2, 4.24, -2.4]], dark), outR],
+    left: [along([[8.9, 3.0, -1.6], [8.2, 2.92, -1.6], [7.35, 2.77, -1.5]], fresh), along([[-8.8, 2.95, -2.2], [-8.0, 2.88, -2.3], [-7.15, 2.76, -2.4]], fresh), along([[5.35, 2.1, -0.95], [4.75, 1.85, -0.7], [4.15, 1.35, -0.55]], fresh, SLIM), along([[-0.95, 5.1, -1.2], [-0.72, 6.15, -1.35], [0.2, 6.9, -1.5], [1.1, 6.8, -1.75], [2.15, 6.1, -2.4]], fresh), along([[-0.72, 8.25, -2.5], [-0.95, 8.75, -2.4], [-1.6, 9.0, -2.2], [-2.35, 8.9, -2.1]], fresh, { ...WIDE, r: 0.11, head: 0.28 }), outL],
+  };
+  const places = { A: [-4.75, 0.75], A1: [-5.45, 0.3], A2: [-3.7, 1.7], B: [-2.0, -4.5], B1: [-2.1, -4.55], B2: [-3.55, -2.4], B3: [-0.6, -3.4], C: [4.75, 2.05], C1: [3.3, 1.9], C2: [5.2, 1.3], D: [4.12, -2.45], D1: [4.05, -1.9], D2: [1.7, -2.3], D3: [2.9, -4.2] }; for (const k in places) places[k] = V(...back0(...places[k]));
+  return { model, steps: 5, also: atria, squeeze, floor: -8.1,
+    // what the arrows come from and go to: the words of the picture, where each stands and from when to when
+    signs: [{ id: 'body', at: [-5.6, 7.9, -1.25], from: 1.5, to: 2.45 }, { id: 'body2', at: [-7.0, -5.3, -1.35], from: 1.5, to: 2.45 }, { id: 'lungs', at: [7.9, 4.6, -0.3], from: 1.5, to: 2.45 }, { id: 'lungs2', at: [-9.0, 4.5, -2.4], from: 1.5, to: 2.45 }, { id: 'lungs', at: [9.6, 3.05, -1.6], from: 2.55, to: 3.15 }, { id: 'lungs2', at: [-9.6, 3.1, -2.2], from: 2.55, to: 3.15 }, { id: 'body', at: [-3.3, 8.8, -2.1], from: 2.55, to: 3.15 }], view: { yaw: 0.2, pitch: 0.17, dist: 38.6, look: V(0, 0.75, -1), reach: 7.4 },
     pose(t) {
-      const s = clamp(t), close = step(0, 0.35, s), go = step(0.12, 1, s), open = step(0.4, 0.8, s); squeeze.value = go;
+      const { close, go, open } = beat(t); squeeze.value = go; atria.value = step(4.05, 5, t);
       for (const d of doors) d.set(close); for (const w of ways) w.set(open);
       for (const { c, at, u, v, tip } of cords) { const a = at(u, v, close), b = tip.clone().lerp(V(...sink(tip.x, tip.y, tip.z)), go); b.x += 0.09 * (u - 0.25); c.userData.set(a, b, V((a.x < b.x ? -1 : 1) * 0.1 * (1 - close), 0, 0)); }
-      inR.visible = inL.visible = s < 0.2; outR.visible = outL.visible = s > 0.6; cream.color.copy(plain).lerp(lit, close * 0.6); cream.emissive.copy(cream.color); creamCut.color.copy(cream.color).lerp(white, 0.45);
+      inR.visible = inL.visible = t < 0.2 || t > 3.75; for (const it of way.right) it.visible = t > 1.5 && t < 2.45; for (const it of way.left) it.visible = t > 2.55 && t < 3.15; outR.visible = t > 0.6 && t < 2.45; outL.visible = (t > 0.6 && t < 1.35) || way.left[0].visible;
     },
     names(t) {
-      const shut = t > 0.33, open = t > 0.75, w = (x) => ((x === 'open' ? open : shut) ? x : ''), k = clamp(t), close = step(0, 0.35, k), wide = step(0.4, 0.8, k), at = (l, m, ...more) => ({ at: wall(l, m), spots: more.map((n) => wall(n)) }), wall = (l, m = l) => { const p = places[l], q = places[m]; return p.clone().lerp(V(...sink(q.x, q.y, q.z)), step(0.12, 1, k)); };
-      return [{ id: 'pul1', at: ways[0].at(0.3, 0.45 + 0.1 * wide, wide), spots: [ways[1].at(0.4, 0.5, wide)], state: w('open'), dx: -92 - 20 * k, dy: -132, now: open, near: 10 }, { id: 'ra', ...at('A', 'A', 'A1', 'A2'), dx: -132, dy: -22, near: 15 }, { id: 'tri1', at: doors[0].at(0.03, 0.5 - 0.15 * close, close), state: w('shut'), dx: -150 - 12 * k, dy: 40, now: shut, near: 11 }, { id: 'rv', ...at('B', 'B1', 'B2', 'B3'), dx: -150, dy: 34, near: 16 },
-        { id: 'aor1', at: ways[3].at(0.3 + 0.16 * wide, 0.5, wide), spots: [ways[2].at(0.4, 0.5, wide)], state: w('open'), dx: 190, dy: -140, now: open, near: 10 }, { id: 'la', ...at('C', 'C', 'C1', 'C2'), dx: 156, dy: -20, near: 14 }, { id: 'mit2', at: doors[3].at(0.03, 0.5 - 0.15 * close, close), state: w('shut'), dx: 156, dy: 12, now: shut, near: 11 }, { id: 'lv', ...at('D', 'D1', 'D2', 'D3'), dx: 142, dy: 22, near: 16 }];
+      const { close, open: wide } = beat(t), shut = close > 0.95, open = wide > 0.9, w = (x) => ((x === 'open' ? open : shut) ? x : ''), k = beat(t).go, at = (l, m, ...more) => ({ at: wall(l, m), spots: more.map((n) => wall(n)) }), wall = (l, m = l) => { const p = places[l], q = places[m]; return p.clone().lerp(V(...sink(q.x, q.y, q.z)), k); };
+      return [{ id: 'pul1', at: ways[0].at(0.3, 0.45 + 0.1 * wide, wide), spots: [ways[1].at(0.4, 0.5, wide)], state: w('open'), dx: -92 - 20 * k, dy: -132, near: 10 }, { id: 'ra', ...at('A', 'A', 'A1', 'A2'), dx: -132, dy: -22, near: 15 }, { id: 'tri1', at: doors[0].at(0.03, 0.5 - 0.15 * close, close), state: w('shut'), dx: -150 - 12 * k, dy: 40, near: 11 }, { id: 'rv', ...at('B', 'B1', 'B2', 'B3'), dx: -150, dy: 34, near: 16 },
+        { id: 'aor1', at: ways[3].at(0.3 + 0.16 * wide, 0.5, wide), spots: [ways[2].at(0.4, 0.5, wide)], state: w('open'), dx: 190, dy: -140, near: 10 }, { id: 'la', ...at('C', 'C', 'C1', 'C2'), dx: 156, dy: -20, near: 14 }, { id: 'mit2', at: doors[3].at(0.03, 0.5 - 0.15 * close, close), state: w('shut'), dx: 156, dy: 12, near: 11 }, { id: 'lv', ...at('D', 'D1', 'D2', 'D3'), dx: 142, dy: 22, near: 16 }];
     } };
 }

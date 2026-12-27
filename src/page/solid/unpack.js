@@ -26,8 +26,8 @@ function unfolded(two) {
 }
 
 /**
- * The model with its numbers read: each piece gets index, base (its places at rest), ways (for each way it can go, how far each point
- * goes), normal, tints (lists of colours) and ones (lists of single numbers by name); each line gets base and ways.
+ * The model with its numbers read: each piece gets index, base (its places at rest), ways (each way it can go: how far each point
+ * goes, and how far along it is at each moment), normal, tints (lists of colours) and ones (lists of single numbers by name); each line gets base and ways.
  */
 export async function unpack(model) {
   if (model?.v !== FORMAT) throw new Error(`a model of format ${model?.v}, and this page reads ${FORMAT}`);
@@ -48,8 +48,10 @@ export async function unpack(model) {
     }
     return out;
   };
+  const moments = model.moments * model.steps + 1;
+  const goes = (piece, points) => Array.from({ length: piece.ways ?? 0 }, () => ({ along: steps(moments, 1, 1000), way: steps(points, 3, model.fine) }));
   const pieces = model.pieces.map((piece) => {
-    const { points, faces, along = [], colours = 0, ones = [] } = piece;
+    const { points, faces, colours = 0, ones = [] } = piece;
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(3 * faces);
     let newest = 0;
     for (let i = 0; i < index.length; i++) {
@@ -61,7 +63,7 @@ export async function unpack(model) {
       ...piece,
       index,
       base: steps(points, 3, model.fine),
-      ways: along.map(() => steps(points, 3, model.fine)),
+      ways: goes(piece, points),
       normal: unfolded(steps(points, 2, 1)),
       tints: Array.from({ length: colours }, () => steps(points, 3, 127).map((v) => v * v)),
       ones: Object.fromEntries(ones.map((name) => [name, steps(points, 1, 64)])),
@@ -69,14 +71,15 @@ export async function unpack(model) {
   });
   const lines = model.lines.map((line) => {
     const points = line.runs.reduce((sum, run) => sum + run, 0);
-    return { ...line, base: steps(points, 3, model.fine), ways: (line.along ?? []).map(() => steps(points, 3, model.fine)) };
+    return { ...line, base: steps(points, 3, model.fine), ways: goes(line, points) };
   });
   if (at !== n) throw new Error('a model with numbers left over');
   return { ...model, data: null, pieces, lines };
 }
 
-/** A list of numbers, one for each moment, at a time t between the first (0) and the last (1). */
+/** A list of numbers, one for each moment, at a share t of the way from the first (0) to the last (1). */
 export function atTime(list, t) {
+  if (list.length === 1) return list[0];
   const u = Math.min(1, Math.max(0, t)) * (list.length - 1);
   const i = Math.min(list.length - 2, Math.floor(u));
   return list[i] + (list[i + 1] - list[i]) * (u - i);
@@ -84,10 +87,10 @@ export function atTime(list, t) {
 /** The same for places. */
 export const placeAt = (list, t) => [0, 1, 2].map((k) => atTime(list.map((p) => p[k]), t));
 /** Where the points of a piece or a line are at t. */
-export function moved({ base, ways, along }, t, out = new Float32Array(base.length)) {
+export function moved({ base, ways }, t, out = new Float32Array(base.length)) {
   out.set(base);
-  ways?.forEach((way, k) => {
-    const share = atTime(along[k], t);
+  ways.forEach(({ along, way }) => {
+    const share = atTime(along, t);
     if (share) for (let i = 0; i < out.length; i++) out[i] += share * way[i];
   });
   return out;

@@ -241,7 +241,7 @@ While the student works through a lesson, tutor them; don't lecture:
  * lesson may take. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  * log(message) takes what goes wrong here and is not the model's to mend.
  */
-export function createLearn(store, { page, addresses, bake, pictures = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
+export function createLearn(store, { page, addresses, bake, pictures = {}, models = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
   if (typeof page !== 'function') throw new TypeError('createLearn needs page(), which returns the lesson page');
   if (store.saveLesson && typeof bake !== 'function') throw new TypeError('createLearn needs bake() to write lesson files');
   const stock = pictureStock(pictures);
@@ -528,11 +528,17 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, fetch
     return at !== undefined && Date.now() - at < HOUR;
   };
 
+  // The models of a lesson's pictures, for a page that has nobody to ask for them.
+  const modelsFor = (lesson) => {
+    const own = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
+    return own.length ? { models: Object.fromEntries(own.map((id) => [id, JSON.parse(models[id])])) } : {};
+  };
+
   // The page of a lesson, written as a file where the store keeps files: its path. The page in the chat needs none.
   async function fileOf(shown) {
     if (!store.saveLesson) return null;
     try {
-      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake(shown));
+      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ ...shown, ...modelsFor(shown.lesson) }));
     } catch (err) {
       log(`The lesson's file could not be written: ${err.stack ?? err}`);
       return null;
@@ -844,6 +850,17 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       shown.practice.uri,
       { description: 'More practice problems, marked on the page, with each worked solution', _meta: { ui: ui('practice') } },
       read('practice'),
+    );
+    // The 3D models of the ready-made pictures. The lesson page asks for one when its picture needs it: they are too large to go with
+    // the lesson, and no model reads them. They change only with the server, so one address for each is enough, and they aren't listed.
+    server.registerResource(
+      'Model of a 3D picture',
+      new ResourceTemplate('ui://learn/model/{id}', { list: undefined }),
+      { description: 'The 3D model of a ready-made picture, for the lesson page', mimeType: 'application/json' },
+      (address, { id }) => {
+        if (!Object.hasOwn(models, id)) throw new ResourceNotFoundError(address.href);
+        return { contents: [{ uri: address.href, mimeType: 'application/json', text: models[id] }] };
+      },
     );
     // Each page's earlier addresses answer too, without being listed.
     registerAppResource(

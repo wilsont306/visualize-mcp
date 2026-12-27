@@ -4,11 +4,12 @@
 // so it is done here, and the page only unpacks what comes out: src/pictures/models/<name>.json. Here each part is thinned to as few
 // points as its shape needs, and how it moves is found as a few ways to go, each with how far along it is at each moment.
 // How the file is read is in src/page/solid/unpack.js. This folder isn't published: only what it makes is.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { MeshoptSimplifier as thinner } from 'meshoptimizer';
+import { smallNames } from './sight.js';
 
-export const MOMENTS = 21; // from one step of a picture to the next, the first and the last with them
+export const MOMENTS = 20; // from one step of a picture to the next
 const OFF = 0.017; // how far a thinned surface may be from the fine one, for a model as large as the heart (14 across): half a pixel
 const CLOSE = 0.4; // and that much of it for what is small, for one goes near to it
 const SMALL = 4; // which is what reaches less far than this
@@ -59,31 +60,40 @@ class Stream {
 export function waysOf(shapes, off) {
   const [first] = shapes;
   const n = first.length;
-  const rest = shapes.map((s) => Float64Array.from(s, (v, i) => v - first[i]));
+  // Moments with the same shape count once.
+  const own = [];
+  const which = shapes.map((s) => {
+    const k = own.findIndex((o) => o.every((v, i) => Math.abs(v - s[i]) < 1e-6));
+    return k < 0 ? own.push(s) - 1 : k;
+  });
+  const rest = own.map((s) => Float64Array.from(s, (v, i) => v - first[i]));
   const ways = [];
-  const far = () => {
+  const far = () => Math.max(...rest.map((r) => {
     let most = 0;
-    for (const r of rest) for (let i = 0; i < n; i += 3) most = Math.max(most, Math.hypot(r[i], r[i + 1], r[i + 2]));
+    for (let i = 0; i < n; i += 3) most = Math.max(most, Math.hypot(r[i], r[i + 1], r[i + 2]));
     return most;
-  };
+  }));
   while (far() > off) {
     if (ways.length === WAYS) throw new Error(`a part moves in more than ${WAYS} ways: still off by ${far().toFixed(3)}`);
-    // The strongest direction in what is left, by going back and forth between the moments and the points.
-    const energy = rest.map((r) => r.reduce((sum, v) => sum + v * v, 0));
-    let along = rest.map((_, k) => (k === energy.indexOf(Math.max(...energy)) ? 1 : 0));
-    let way = new Float64Array(n);
-    for (let turn = 0; turn < 40; turn++) {
-      way = new Float64Array(n);
-      rest.forEach((r, k) => along[k] && r.forEach((v, i) => (way[i] += v * along[k])));
-      const size = Math.hypot(1e-12, Math.sqrt(way.reduce((sum, v) => sum + v * v, 0)));
-      way = way.map((v) => v / size);
-      along = rest.map((r) => r.reduce((sum, v, i) => sum + v * way[i], 0));
+    // The strongest direction in what is left: how alike the moments are says how far along it each is.
+    const alike = rest.map((a) => rest.map((b) => {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += a[i] * b[i];
+      return sum;
+    }));
+    let along = alike.map((row, k) => row[k]);
+    for (let turn = 0; turn < 60; turn++) {
+      const next = alike.map((row) => row.reduce((sum, v, k) => sum + v * along[k], 0));
+      const size = Math.hypot(...next);
+      along = next.map((v) => v / size);
     }
     const most = along.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
-    way = way.map((v) => v * most);
     along = along.map((v) => v / most);
-    rest.forEach((r, k) => way.forEach((v, i) => (r[i] -= v * along[k])));
-    ways.push({ way: Float32Array.from(way), along: along.map((v) => round(v)) });
+    const all = along.reduce((sum, v) => sum + v * v, 0);
+    const way = new Float64Array(n);
+    rest.forEach((r, k) => along[k] && r.forEach((v, i) => (way[i] += (v * along[k]) / all)));
+    rest.forEach((r, k) => along[k] && way.forEach((v, i) => (r[i] -= v * along[k])));
+    ways.push({ way: Float32Array.from(way), along: which.map((k) => along[k]) });
   }
   return ways;
 }
@@ -112,11 +122,11 @@ function paintOf(m) {
 const idOf = (o) => (o ? (o.userData.id ?? idOf(o.parent)) : undefined);
 const seen = (o) => !o || (o.visible && seen(o.parent));
 /** Where the points of a mesh are in the model now. */
-function placesOf(o, list, more = null, share = 0) {
+function placesOf(o, list, more, share, also = null, too = 0) {
   const e = o.matrixWorld.elements;
   const out = new Float32Array(list.length);
   for (let i = 0; i < list.length; i += 3) {
-    const [x, y, z] = [0, 1, 2].map((k) => list[i + k] + (more ? share * (more[i + k] - (more.relative ? 0 : list[i + k])) : 0));
+    const [x, y, z] = [0, 1, 2].map((k) => list[i + k] + (more ? share * (more[i + k] - list[i + k]) : 0) + (also ? too * (also[i + k] - list[i + k]) : 0));
     for (let k = 0; k < 3; k++) out[i + k] = e[k] * x + e[4 + k] * y + e[8 + k] * z + e[12 + k];
   }
   return out;
@@ -160,8 +170,12 @@ function normalOf(g) {
 }
 const picked = (list, k, keep) => Float32Array.from(keep.flatMap((i) => Array.from(list.subarray(k * i, k * i + k))));
 
-export function bake(it, id, { off = OFF } = {}) {
-  const { squeeze } = it;
+/** it: what a model's make() gives: { model, pose(t), names(t), view, floor, steps, squeeze }, t from 0 to its last step. small: the ids of the parts that get their name only from near. */
+export function bake(it, id, { off = OFF, small = [] } = {}) {
+  const { squeeze = { value: 0 }, steps = 1, also, signs = [] } = it;
+  const moments = MOMENTS * steps + 1;
+  const thinned = []; // to see what shows from the front
+
   const surfaces = [];
   const drawn = [];
   it.model.traverse((o) => {
@@ -170,19 +184,19 @@ export function bake(it, id, { off = OFF } = {}) {
     else if (o.material.type !== 'ShaderMaterial') surfaces.push({ o, shapes: [], shows: [] });
   });
   const names = [];
-  for (let k = 0; k < MOMENTS; k++) {
-    const t = k / (MOMENTS - 1);
+  for (let k = 0; k < moments; k++) {
+    const t = k / MOMENTS;
     it.pose(t);
     if (!k) for (const s of surfaces) s.normal = Float32Array.from(normalOf(s.o.geometry)); // as it is at rest
     it.model.updateMatrixWorld(true);
     for (const s of surfaces) {
       const g = s.o.geometry;
-      s.shapes.push(placesOf(s.o, g.attributes.position.array, g.morphAttributes.position?.[0].array, squeeze.value));
+      s.shapes.push(placesOf(s.o, g.attributes.position.array, g.morphAttributes.position?.[0].array, squeeze.value, s.o.userData.also, also?.value));
       s.shows.push(seen(s.o));
     }
     for (const s of drawn) {
       const pairs = (x, y) => Float32Array.from({ length: 6 * s.o.geometry.instanceCount }, (_, i) => s.o.geometry.attributes[i % 6 < 3 ? x : y].data.array[i]);
-      s.shapes.push(placesOf(s.o, pairs('a', 'b'), pairs('a1', 'b1'), squeeze.value));
+      s.shapes.push(placesOf(s.o, pairs('a', 'b'), pairs('a1', 'b1'), squeeze.value, s.o.userData.also, also?.value));
       s.shows.push(seen(s.o));
     }
     if (k % 5 === 0) names.push(it.names(t));
@@ -232,9 +246,13 @@ export function bake(it, id, { off = OFF } = {}) {
       from.push(next - now);
       if (now === next) next++;
     }
+    thinned.push({ id: idOf(o), index: thin, place });
     stream.put(from);
     stream.steps(picked(place, 3, order), 3, FINE);
-    for (const { way } of ways) stream.steps(picked(way, 3, order), 3, FINE);
+    for (const { way, along } of ways) {
+      stream.steps(along, 1, 1000);
+      stream.steps(picked(way, 3, order), 3, FINE);
+    }
     stream.steps(folded(picked(picked(normal, 3, keep), 3, order)), 2, 1);
     for (const name of colours) stream.steps(picked(picked(at(name), 3, keep), 3, order).map((v) => Math.sqrt(Math.max(0, v))), 3, 127);
     for (const name of ones) stream.steps(picked(picked(at(name), 1, keep), 1, order), 1, 64);
@@ -247,7 +265,7 @@ export function bake(it, id, { off = OFF } = {}) {
       ...(edge ? { line: edge.material.uniforms.px.value } : {}),
       ...(colours.length ? { colours: colours.length } : {}),
       ...(ones.length ? { ones } : {}),
-      ...(ways.length ? { along: ways.map((w) => w.along) } : {}),
+      ...(ways.length ? { ways: ways.length } : {}),
       ...(shows.every(Boolean) ? {} : { shows: shows.map(Number).join('') }),
       ...(o.castShadow ? {} : { pale: true }),
     });
@@ -286,32 +304,38 @@ export function bake(it, id, { off = OFF } = {}) {
     const at = (list) => Float32Array.from(order.flatMap((i) => Array.from(list.subarray(i, i + 3))));
     const ways = waysOf(shapes.map(at), 0.006);
     stream.steps(at(all), 3, FINE);
-    for (const { way } of ways) stream.steps(way, 3, FINE);
+    for (const { way, along } of ways) {
+      stream.steps(along, 1, 1000);
+      stream.steps(way, 3, FINE);
+    }
     const { px, color, lift } = o.material.uniforms;
     const mine = colourOf(color.value);
-    lines.push({ id: idOf(o), runs: kept.map((r) => r.length), wide: px.value, ...(mine === '#1d2433' ? {} : { color: mine }), lift: Math.max(lift.value, 0.0012), ...(ways.length ? { along: ways.map((w) => w.along) } : {}), ...(shows.every(Boolean) ? {} : { shows: shows.map(Number).join('') }) });
+    lines.push({ id: idOf(o), runs: kept.map((r) => r.length), wide: px.value, ...(mine === '#1d2433' ? {} : { color: mine }), lift: Math.max(lift.value, 0.0012), ...(ways.length ? { ways: ways.length } : {}), ...(shows.every(Boolean) ? {} : { shows: shows.map(Number).join('') }) });
   }
 
-  const place = (v) => v.toArray().map((x) => round(x, 3));
+  const place = (v) => v.toArray().map((x) => round(x, 2));
+  const once = (list) => (list.every((v) => JSON.stringify(v) === JSON.stringify(list[0])) ? list.slice(0, 1) : list); // what never changes is told once
+  const own = names[0].map((n) => n.id);
   const said = names[0].map((n, i) => ({
     id: n.id,
-    at: names.map((all) => place(all[i].at)),
-    ...(n.spots?.length ? { spots: names.map((all) => all[i].spots.map(place)) } : {}),
-    beside: names.map((all) => [round(all[i].dx, 0), round(all[i].dy, 0)]),
+    at: once(names.map((all) => place(all[i].at))),
+    ...(n.spots?.length ? { spots: once(names.map((all) => all[i].spots.map(place))) } : {}),
+    beside: once(names.map((all) => [round(all[i].dx, 0), round(all[i].dy, 0)])),
     near: n.near,
-    ...(n.small ? { small: true } : {}),
     ...(names.some((all) => all[i].state) ? { state: names.map((all) => all[i].state ?? '') } : {}),
   }));
   const view = { ...it.view, look: place(it.view.look) };
+  const close = smallNames(thinned, it.view, small.filter((one) => !own.includes(one))).map(({ at, ...n }) => ({ ...n, at: place(at) }));
   const packed = stream.packed();
-  return { model: { v: 1, id, moments: MOMENTS, fine: FINE, floor: it.floor, view, names: said, pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
+  return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }
 
 if (import.meta.filename === process.argv[1]) {
   await thinner.ready;
   for (const name of process.argv.slice(2)) {
     const from = performance.now();
-    const { model, faces, points } = bake((await import(`./${name}.js`)).make(), name);
+    const picture = JSON.parse(readFileSync(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'));
+    const { model, faces, points } = bake((await import(`./${name}.js`)).make(), name, { small: picture.parts.filter((p) => p.small).map((p) => p.id) });
     const text = JSON.stringify(model);
     writeFileSync(new URL(`../src/pictures/models/${name}.json`, import.meta.url), `${text}\n`);
     console.log(`${name}: ${faces} faces, ${points} points, ${model.pieces.length} parts, ${model.lines.length} lines, ${Math.round(text.length / 1000)} KB (${Math.round(deflateRawSync(text).length / 1000)} zipped), ${((performance.now() - from) / 1000).toFixed(1)} s`);

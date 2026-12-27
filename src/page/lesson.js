@@ -26,7 +26,8 @@ import { LEAVES, claudeAddress, withSources, background, offered } from './alone
 import { holds } from './holds.js';
 import { counter } from './presses.js';
 import { typedRow } from './typed.js';
-import { buildAhead, scenePicture } from './scene.js';
+import { buildAhead } from './scene.js';
+import { MODELS, modelOf, solidPicture } from './solid/picture.js';
 import { letters as lettersOf } from '../scene/names.js';
 import { asSentence } from '../scene/sentence.js';
 import { rng, hashSeed, shuffle, dealt } from './sketch/random.js';
@@ -2073,13 +2074,23 @@ export function start() {
     };
   }
 
+  // The model of a picture (src/pictures/models/): baked into a page that stands alone, else asked of the server, which not every chat
+  // lets a page do.
+  async function loadModel(id) {
+    const own = window.__PARAMS__?.models?.[id];
+    if (own) return own;
+    if (!host?.getHostCapabilities()?.serverResources) throw new Error('nobody to ask for it');
+    const { contents } = await host.readServerResource({ uri: `ui://learn/model/${id}` });
+    return JSON.parse(contents[0].text);
+  }
+
   let nearTold = false; // the lesson has said that a part can be pressed
   let nearLast = null; // the step with the picture in which the student went near a part last
 
   function sceneView(c, q, name, order, again) {
     const { guess, caption, simplified, parts, stages = [] } = q.picture;
     const proof = guess.after ?? 0;
-    const picture = scenePicture(q.picture, { style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
+    const picture = solidPicture(q.picture, { load: loadModel, letters: lettersOf, style: pageLook, again, onNear: toldNear, onSize: seat, onFault: fault });
     const letters = lettersOf(picture.model);
     const names = new Map(parts.map((p) => [p.id, p.name]));
     let answered = false; // from here on the parts have their names
@@ -5073,7 +5084,9 @@ export function start() {
       addStep(introStep());
       lesson.blocks.forEach((b, k) => addStep(blockStep(b, k)));
       addStep(recapStep());
-      buildAhead(lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : []))), { style: pageLook, card: () => document.querySelector('.step[data-state="now"] > .cell') });
+      const pictures = lesson.blocks.flatMap((b) => (b.questions ?? []).flatMap((q) => (q.kind === 'scene' ? [q.picture] : [])));
+      for (const { id } of pictures) if (MODELS.includes(id)) modelOf(id, loadModel).catch(() => {}); // told where the picture is drawn
+      buildAhead(pictures, { style: pageLook, card: () => document.querySelector('.step[data-state="now"] > .cell') });
     }
     at = kept?.at ?? 0;
     if (at) steps[0].seen = true;

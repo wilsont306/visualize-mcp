@@ -4,6 +4,13 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const DIR = new URL('./pictures/', import.meta.url);
 
+/** The 3D models some of them have, made ahead by models/bake.js: { heart: '{…}', … }, as text, for they go to the page as they are. */
+export async function readModels() {
+  const dir = new URL('./models/', DIR);
+  const files = (await readdir(dir)).filter((file) => file.endsWith('.json')).sort();
+  return Object.fromEntries(await Promise.all(files.map(async (file) => [file.slice(0, -'.json'.length), (await readFile(new URL(file, dir), 'utf8')).trim()])));
+}
+
 export async function readPictures() {
   const files = (await readdir(DIR)).filter((file) => file.endsWith('.json')).sort();
   return Object.fromEntries(await Promise.all(files.map(async (file) => [file.slice(0, -'.json'.length), JSON.parse(await readFile(new URL(file, DIR), 'utf8'))])));
