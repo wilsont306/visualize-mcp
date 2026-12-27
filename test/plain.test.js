@@ -257,19 +257,20 @@ test('a word that comes too early, or a few hard sentences, are no reason to sen
   assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
 
+// The two are measured in turn and the quickest of each counts: what else runs on the machine makes some rounds slower, not all.
 test('reading a lesson for hard sentences costs little beside checking it', () => {
-  const time = (f) => {
-    const took = [];
-    for (let i = 0; i < 60; i++) {
-      const from = performance.now();
-      f();
-      took.push(performance.now() - from);
-    }
-    return took.slice(20).sort((a, b) => a - b)[10];
+  const took = (f) => {
+    const from = performance.now();
+    f();
+    return performance.now() - from;
   };
   const { lesson, research } = BASICS;
-  const [plain, check] = [time(() => hardSentences(lesson, research)), time(() => checkLesson(lesson, { brief: research }))];
-  assert.ok(plain < 5 * check, `${plain.toFixed(2)} ms, and the checks ${check.toFixed(2)} ms`);
+  let [plain, check] = [Infinity, Infinity];
+  for (let i = 0; i < 60; i++) {
+    plain = Math.min(plain, took(() => hardSentences(lesson, research)));
+    check = Math.min(check, took(() => checkLesson(lesson, { brief: research })));
+  }
+  assert.ok(plain < 3 * check, `${plain.toFixed(2)} ms, and the checks ${check.toFixed(2)} ms`);
 });
 
 test('plain texts get no remark; the same said as a textbook does gets one', () => {
