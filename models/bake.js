@@ -194,7 +194,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     else if (o.material.type !== 'ShaderMaterial') surfaces.push({ o, shapes: [], shows: [] });
   });
   const names = [];
-  const moves = {}; // the small names whose place goes along with its part
+  const moves = {}, sides = {}; // the small names whose place goes along with its part, and those that change sides
   for (let k = 0; k < moments; k++) {
     const t = k / MOMENTS;
     it.pose(t);
@@ -212,7 +212,10 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     }
     if (k % 5 === 0) {
       names.push(it.names(t));
-      for (const [one, n] of Object.entries(it.small ?? {})) if (typeof n.at === 'function') (moves[one] ??= []).push(n.at(t).clone());
+      for (const [one, n] of Object.entries(it.small ?? {})) {
+        if (typeof n.at === 'function') (moves[one] ??= []).push(n.at(t).clone());
+        if (typeof n.beside === 'function') (sides[one] ??= []).push(n.beside(t));
+      }
     }
   }
 
@@ -346,7 +349,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
   const close = [
     ...smallNames(thinned, it.view, small.filter((one) => !own.includes(one) && !told[one])),
     ...Object.entries(told).map(([id, n]) => ({ id, room: 0.5, ...n })),
-  ].map(({ at, ...n }) => ({ ...n, at: moves[n.id] ? once(moves[n.id].map(place)) : [place(at)] }));
+  ].map(({ at, beside, ...n }) => ({ ...n, ...(beside ? { beside: once(sides[n.id] ?? [beside]) } : {}), at: moves[n.id] ? once(moves[n.id].map(place)) : [place(at)] }));
   const packed = stream.packed();
   return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), ...(times ? { times } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }

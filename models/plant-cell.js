@@ -72,8 +72,8 @@ const THINGS = {
   green3: { at: V(2.75, 3.22, -1.1), to: V(2.35, 2.26, -1.2), size: [1.4, 0.66, 1.05], tilt: 0.05 },
   green4: { at: V(5.68, 1.25, -1.3), to: V(4.55, 0.95, -1.3), size: [1.35, 0.62, 1.05], tilt: PI / 2 - 0.06, id: 'green3' },
   green5: { at: V(1.9, -3.3, -1.2), to: V(1.85, -2.35, -2.3), size: [1.4, 0.62, 1.05], tilt: 0.03, id: 'green2' },
-  mito1: { at: V(-1.75, -3.27, -0.5), to: V(-0.76, -2.32, -1.05), size: [1.5, 0.72, 0.72], tilt: -0.06 },
-  mito2: { at: V(4.92, -2.95, -0.55), to: V(3.6, -1.88, -1.0), size: [1.4, 0.7, 0.7], tilt: 0.3 },
+  mito1: { at: V(-1.75, -3.27, -0.5), to: V(-0.76, -2.32, -1.05), size: [1.25, 0.6, 0.6], tilt: -0.06 },
+  mito2: { at: V(4.92, -2.95, -0.55), to: V(3.6, -1.88, -1.0), size: [1.18, 0.58, 0.58], tilt: 0.3 },
 };
 
 // ---- the vacuole: from its middle out to where the skin of the cell is, less where something else lies
@@ -143,7 +143,7 @@ export function make() {
   mitochondrion(carried.mito1, 'fold1'); mitochondrion(carried.mito2, 'fold2');
 
   // ---- the way of the water: out in the first step, in again in the second. The arrows are no part of the cell
-  const sea = paint('#2f6fe0', { rough: 0.45, coat: 0.3 }), ways = [[[2.7, 0.0], [8.7, -0.15]], [[0.95, 0.75], [0.95, 6.0]], [[-1.0, 0.85], [-8.9, 1.5]], [[0.15, -0.75], [0.1, -5.9]]];
+  const sea = paint('#2f6fe0', { rough: 0.45, coat: 0.3 }), ways = [[[2.7, 0.0], [8.7, -0.15]], [[0.95, 0.75], [0.95, 6.0]], [[-1.2, 1.15], [-8.9, 2.1]], [[0.15, -0.75], [0.1, -5.9]]];
   const flows = [];
   for (const back of [false, true]) for (const [a, b] of ways) { const p = V(...a, 0.75), q = V(...b, 0.45), [f, t] = back ? [q, p] : [p, q], d = t.clone().sub(f), arrow = bent([f, f.clone().lerp(t, 0.5), t], sea, { r: 0.14, head: 0.38, long: 0.75 }), g = as('water', new THREE.Group()); arrow.castShadow = arrow.receiveShadow = false; arrow.userData = {}; g.add(arrow); model.add(g); flows.push({ g, back, d: d.multiplyScalar(0.3) }); }
 
@@ -152,10 +152,10 @@ export function make() {
   const onSkin = (a, b) => V(...a).lerp(V(...b), squeeze.value);
   const along = (name, x, y, z) => (t) => THINGS[name].to.clone().sub(THINGS[name].at).multiplyScalar(out(t)).add(V(x, y, z)); // a place that goes along with its thing
   return { model, steps: 2, squeeze, floor: -6.05, times: [2000, 2000],
-    lit: { membrane: 0.8, vacuole: 0.7 },
+    lit: { membrane: 0.3, vacuole: 0.25 },
     small: { core: { at: along('nucleus', -4.71, -1.3, -1.28), room: 0.54 }, disc1: { at: along('green1', -4.3, 2.77, -0.81), room: 0.57 }, fold1: { at: along('mito1', -1.67, -3.12, -0.35), room: 0.44 },
       sap: { at: V(1.75, -0.4, 0.3), room: 1.2, beside: [225, 150], wide: true } },
-    simplified: 'The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. A real cell holds many more chloroplasts. The wall and both skins are drawn far too thick. Salt water fills the space between wall and membrane, which isn’t shown. Other small parts are left out.',
+    simplified: 'The blue arrows show which way water goes. The front of the vacuole’s skin is cut away. A real cell holds many more chloroplasts. The wall and both skins are drawn far too thick. When the membrane comes off the wall, salt water fills the gap. That water isn’t drawn. Other small parts are left out.',
     view: { yaw: -0.44, pitch: 0.3, dist: 29.5, look: V(0, 0, -1.4), reach: 7.6 },
     pose(t) {
       squeeze.value = out(t);
@@ -166,10 +166,10 @@ export function make() {
       return [
         { id: 'wall', at: V(...boxAt(OUT, THICK / 2, 0.165, WALL_CUT)), dx: 120, dy: -78, near: 14 },
         { id: 'membrane', at: onSkin(boxAt(TIGHT, 0.06, 0.1, 0.07), looseAt(-0.02, 0.17, -0.45)), dx: 180, dy: -45 + 10 * squeeze.value, near: 12 },
-        { id: 'vacuole', at: onSkin(vacAt(0, 1.08, 0.132, 0.04), vacAt(1, 1.14, 0.12, 0.04)), dx: 230, dy: 30, near: 24 },
+        { id: 'vacuole', at: onSkin(vacAt(0, from(0.1) + 0.05, 0.1, 0.05), vacAt(1, from(0.1) + 0.06, 0.1, 0.05)), dx: 230, dy: 30, near: 24 },
         { id: 'nucleus', at: place('nucleus', -1.05, -0.6, 1.0), dx: -170, dy: 20, near: 12 },
         { id: 'green1', at: place('green1', -1.22, -0.13, 0.12), dx: -170, dy: -30, near: 11 },
-        { id: 'mito1', at: place('mito1', -1.2, 0.0, 0.2), dx: -200, dy: 90, near: 10 },
+        { id: 'mito1', at: place('mito1', -1.0, 0.0, 0.17), dx: -200, dy: 90, near: 10 },
       ];
     } };
 }

@@ -181,7 +181,7 @@ export function make() {
   bends(bunch, (p, a, b) => p.multiplyScalar(1 + 0.035 * a + 0.035 * b));
 
   // ---- the link: a small ring round the end of a tube in the lung, and from there to the large picture of it
-  { const c = from.clone().add(HOME), R = 0.27, ring = range(30, (i) => V(c.x + R * cos(i * PI / 15), c.y + R * sin(i * PI / 15), 0.25)), to = [V(SPOT.x - 1.62 * S, SPOT.y + 2.2 * S, 0.45), V(SPOT.x - 1.98 * S, SPOT.y - 0.75 * S, 0.45)], sides = [V(c.x + 0.05, c.y + R, 0.25), V(c.x + 0.1, c.y - R * 0.93, 0.25)], pairs = [...chain(ring, true), ...chain([sides[0], to[0]]), ...chain([sides[1], to[1]])];
+  { const c = from.clone().add(HOME), R = 0.42, ring = range(30, (i) => V(c.x + R * cos(i * PI / 15), c.y + R * sin(i * PI / 15), 0.25)), to = [V(SPOT.x - 1.62 * S, SPOT.y + 2.2 * S, 0.45), V(SPOT.x - 1.98 * S, SPOT.y - 0.75 * S, 0.45)], sides = [V(c.x + 0.05, c.y + R, 0.25), V(c.x + 0.1, c.y - R * 0.93, 0.25)], pairs = [...chain(ring, true), ...sides.flatMap((p, k) => chain([p, p.clone().lerp(to[k], 0.3).setZ(1.7), p.clone().lerp(to[k], 0.8).setZ(1.7), to[k]]))];
     const go = (a, b) => { const d = goes(from.clone(), a, b).sub(from), o = pairs.slice(); for (let i = 0; i < o.length; i += 3) if (hypot(o[i] - c.x, o[i + 1] - c.y) < R + 0.05) { o[i] += d.x; o[i + 1] += d.y; o[i + 2] += d.z; } return o; }, l = lines(pairs, stroke(1.7), go(1, 0)); l.userData.also = go(0, 1); model.add(...as('zoom', l)); }
 
   // ---- the air: white balls. Each has its way from outside down the windpipe; how far along it is changes with the step
@@ -217,8 +217,8 @@ export function make() {
   const here = (p, t) => { const { a, b } = share(t); return goes(p, 0, 0).add(goes(p, a, 0).sub(goes(p, 0, 0))).add(goes(p, 0, b).sub(goes(p, 0, 0))).add(HOME); };
   const inBunch = (x, y, z, t) => { const { a, b } = share(t); return V(x, y, z).multiplyScalar(S * (1 + 0.035 * a + 0.035 * b)).add(SPOT); };
   return { model, steps: 5, squeeze, also, floor: -5.3, times: [1500, 2600, 1800, 2600, 2400], lit: { sacs: 0.5, dia: 0.75, ...Object.fromEntries([...AIR.map(([id]) => [id, 0.85]), ...range(10, (i) => [`rib${i + 1}`, 0.8])]) },
-    small: { cell5: { at: laneAt.getPointAt(5.5 / ROOM).multiplyScalar(S).add(SPOT), room: 0.25 }, heart: { at: V(0.55, -0.8, 1.85).add(HOME), room: 0.6 }, ring3: { at: V(0.22, 5.16, PIPE + 0.08).add(HOME), room: 0.25 }, ox1: { at: V(0.12, 0.16, Q + 0.14).multiplyScalar(S * 1.035).add(SPOT), room: 0.2 } },
-    simplified: 'A ball stands for much air. The left lung is cut open, the right one is whole. Left out are most tubes, the lungs’ own large blood vessels, the breastbone and the belly. The tubes, the capillary and the gap round the lungs are far too wide. A bunch has more air sacs than this, and their walls are far thinner.',
+    small: { cell5: { at: laneAt.getPointAt(5.5 / ROOM).multiplyScalar(S).add(SPOT), room: 0.25 }, heart: { at: (t) => here(V(0.55, -0.8, 1.85), t), room: 0.6, beside: [10, 215], wide: true }, ring3: { at: V(0.22, 5.16, PIPE + 0.08).add(HOME), room: 0.25 }, ox1: { at: V(0.12, 0.16, Q + 0.14).multiplyScalar(S * 1.035).add(SPOT), room: 0.2 } },
+    simplified: 'A ball stands for much air. The left lung is cut open, the right one is whole. Left out are most tubes, the lungs’ own large blood vessels, the breastbone and the belly. Blood is never really blue. The tubes, the capillary and the gap round the lungs are far too wide. A bunch has more air sacs than this, and their walls are far thinner.',
     view: { yaw: 0.06, pitch: 0.12, dist: 29.5, look: V(-0.05, 1.05, 0), reach: 7.6 },
     pose(t) {
       const { a, b } = share(t); squeeze.value = a; also.value = b;

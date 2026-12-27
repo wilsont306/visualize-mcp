@@ -72,7 +72,7 @@ function cells(model) {
     const x = X(1.19 + 2.27 * i), h = H + 0.05 * sin(5 * i), b = post(V(x, MID, i === 2 || i === 6 ? -R + 0.1 : 0), R, h, i + 0.3);
     if (i === 2 || i === 6) return whole(b, pal, 26, under);
     open(b, pal, palIn);
-    grain(x - 0.25, Y(12.2), -0.22, 0.245, 0.56, 0.24, 0.04); // the large one, in which one sees sugar being made
+    grain(x - 0.25, Y(12.2), -0.22, 0.19, 0.4, 0.2, 0.04); // the large one, in which one sees sugar being made
     for (const [dx, y, r, t, z] of [[0.4, 13.05, 0.3, -0.15, -0.16], [0.42, 10.1, 0.33, 0.1, -0.16], [-0.42, 10.35, 0.33, -0.05, -0.16], [-0.36, 9.05, 0.29, 0.5, -0.17], [0.3, 8.85, 0.27, -0.8, -0.2], [0.02, 13.2, 0.26, 1.4, -0.32], [0.02, 9.7, 0.3, 0.2, -0.5], [0.12, 11.0, 0.32, -0.2, -0.52], [0.16, 12.35, 0.3, 0.15, -0.5]]) grain(x + dx, Y(y + 0.25 * sin(3 * i + 9 * dx)), z, 0.13, r * 0.8, 0.15, t);
   });
   for (const [row, z] of [[1, -1.75], [2, -3.05], [3, -3.75]]) range(row === 3 ? 0 : 7, (i) => plain(post(V(min(RIGHT - R, X(1.19 + 2.27 * i) + (row === 1 ? 0.6 : 0)), MID, z), R, H, i + 9 * row), palBack, 18, 14));
@@ -215,8 +215,8 @@ const WAYS = {
 export function make() {
   const model = new THREE.Group(); cells(model); skins(model); vein(model); const { set: fill, patch } = pores(model);
   const put = (id, m, parent = model) => { m.userData.id = id; parent.add(m); return m; };
-  const bead = paint('#8b95a7', { rough: 0.4, coat: 0.4 }), blue = paint('#3f7be6', { rough: 0.25, coat: 0.6 }), red = paint('#e2584a', { rough: 0.35, coat: 0.5 }), white = paint('#ffffff', { rough: 0.5, coat: 0.3 }), dark = paint('#566899', { rough: 0.5, coat: 0.2 });
-  const make = { bead: () => solid(new THREE.CapsuleGeometry(0.17, 0.26, 6, 16), bead, { line: THIN, crease: 3 }), drop: (r = 0.19) => solid(new THREE.SphereGeometry(r, 18, 12), blue, { line: THIN, crease: 3 }), gas: () => solid(new THREE.SphereGeometry(0.235, 20, 14), red, { line: THIN, crease: 3 }), cube: () => { const g = solid(new THREE.BoxGeometry(0.33, 0.33, 0.33), white, { line: THIN, crease: 0.5 }), o = new THREE.Group(); g.rotation.set(0.35, 0.5, 0); o.add(g); return o; } };
+  const bead = paint('#8b95a7', { rough: 0.4, coat: 0.4 }), blue = paint('#3f7be6', { rough: 0.25, coat: 0.6 }), red = paint('#e2584a', { rough: 0.35, coat: 0.5 }), white = paint('#ffffff', { rough: 0.5, coat: 0.3 }), sunny = paint('#f2a531', { rough: 0.5, coat: 0.2 });
+  const make = { bead: () => solid(new THREE.CapsuleGeometry(0.17, 0.26, 6, 16), bead, { line: THIN, crease: 3 }), drop: (r = 0.19) => solid(new THREE.SphereGeometry(r, 18, 12), blue, { line: THIN, crease: 3 }), gas: () => solid(new THREE.SphereGeometry(0.29, 20, 14), red, { line: THIN, crease: 3 }), cube: () => { const g = solid(new THREE.BoxGeometry(0.42, 0.42, 0.42), white, { line: THIN, crease: 0.5 }), o = new THREE.Group(); g.rotation.set(0.35, 0.5, 0); o.add(g); return o; } };
   const curves = Object.fromEntries(Object.entries(WAYS).map(([k, p]) => [k, curve(p)]));
   const movers = []; // [thing, its way, keys [t, share of the way], from, to: when it is there]
   const go = (id, m, way, keys, from = -1, to = 9) => movers.push([put(id, m), curves[way], keys, from, to]);
@@ -224,7 +224,7 @@ export function make() {
   go('wa', make.drop(), 'w', [[2.05, 0], [2.95, 1]], 2.02, 3.45); go('wb', make.drop(), 'x', [[2.05, 0], [2.9, 1]], 2.02, 3.45);
   go('va1', make.drop(), 'v', [[2.1, 0], [2.95, 0.42], [4.05, 0.42], [4.95, 1]], 2.02, 5.3); go('va2', make.drop(), 'v', [[2.3, 0], [2.95, 0.3], [4.05, 0.3], [4.95, 0.86]], 2.02, 5.3);
   go('ox1', make.gas(), 'o', [[4.05, 0], [4.95, 1]], 3.5, 5.3); go('ox2', make.gas(), 'p', [[4.05, 0], [4.95, 1]], 3.5, 5.3);
-  go('su1', make.cube(), 's', [[4.05, 0], [4.95, 1]], 3.5); go('su2', make.cube(), 't', [[4.05, 0], [4.95, 1]], 3.5);
+  go('su1', make.cube(), 's', [[4.05, 0], [4.95, 1]], 3.5, 5.3); go('su2', make.cube(), 't', [[4.05, 0], [4.95, 1]], 3.5, 5.3);
   const stay = [[6.4, -1.4, 10.3, -0.9], [15.4, -1.4, 11.8, -1.1]].map(([x, y, x1, y1]) => ({ m: put('stay', make.bead()), a: V(X(x), Y(y), 0.1), b: V(X(x1), Y(y1), 0.1) }));
   // the way each of them takes, as dashes with a head
   const trails = []; const trail = (way, color, from, to, till, [u0, u1] = [0.03, 0.9]) => { const c = curves[way], mat = paint(color, { rough: 0.6, coat: 0 }), long = c.getLength() * (u1 - u0), n = Math.round(long / 0.42); range(n, (i) => { const u = u0 + ((u1 - u0) * (i + 0.5)) / n, p = c.getPointAt(u), d = c.getTangentAt(u), last = i === n - 1, m = solid(last ? new THREE.ConeGeometry(0.17, 0.36, 14) : new THREE.CapsuleGeometry(0.055, 0.15, 3, 8), mat, { line: THIN, crease: last ? 0.6 : 3, cast: false }); m.receiveShadow = false; m.position.copy(p); m.quaternion.setFromUnitVectors(V(0, 1, 0), d); put('flow', m); trails.push([m, from + ((to - from) * (u - u0)) / (u1 - u0) + 0.04, till]); }); };
@@ -232,7 +232,7 @@ export function make() {
   trail('w', '#5b8ff0', 2.05, 2.95, 3.15); trail('x', '#5b8ff0', 2.05, 2.9, 3.15); trail('v', '#5b8ff0', 2.1, 2.95, 3.15, [0.03, 0.36]);
   trail('o', '#e98074', 4.05, 4.95, 5.15); trail('p', '#e98074', 4.05, 4.95, 5.15); trail('s', '#fffdf6', 4.05, 4.95, 5.15, [0.03, 0.94]);
   // sunlight
-  const rays = range(4, (i) => { const x = X(5.73 + 2.27 * i) - 0.24, g = new THREE.Group(), shaft = solid(new THREE.CylinderGeometry(0.075, 0.075, 1, 14), dark, { line: THIN, cast: false }), head = solid(new THREE.ConeGeometry(0.21, 0.46, 20), dark, { line: THIN, crease: 0.6, cast: false }); head.rotation.x = PI; g.add(shaft, head); shaft.receiveShadow = head.receiveShadow = false; g.position.set(x, 0, 0.42); put('ray', g); return { g, shaft, head }; });
+  const rays = range(4, (i) => { const x = X(5.73 + 2.27 * i) - 0.24, g = new THREE.Group(), shaft = solid(new THREE.CylinderGeometry(0.075, 0.075, 1, 14), sunny, { line: THIN, cast: false }), head = solid(new THREE.ConeGeometry(0.21, 0.46, 20), sunny, { line: THIN, crease: 0.6, cast: false }); head.rotation.x = PI; g.add(shaft, head); shaft.receiveShadow = head.receiveShadow = false; g.position.set(x, 0, 0.42); put('ray', g); return { g, shaft, head }; });
   // the water beside the guard cells
   const sips = [-1, 1].flatMap((side) => [0.5, -0.5].map((y) => ({ side, y, m: put('sip1', make.drop(0.23), patch) })));
   const share = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [[a, x], [b, y]] = [keys[i - 1], keys[i]]; return x + (y - x) * step(a, b, t); } return keys.at(-1)[1]; };
@@ -240,7 +240,7 @@ export function make() {
   return {
     model, steps: 6, floor: -7.2, view: { yaw: -0.3, pitch: 0.24, dist: 31, look: V(0.7, -0.1, -0.8), reach: 9 },
     lit: { pal: 0.35, vein: 0.5 }, times: [1800, 2600, 2400, 1600, 2800, 1800],
-    simplified: 'Most cells, tubes and grains are left out. Pores and grains are too big. Each ball or cube stands for very many. All green cells make sugar, and two show it here. Water and gases really spread between and through all the cells, not along one line. Blue, red, grey and orange only tell things apart.',
+    simplified: 'Most cells, tubes and grains are left out, and so is what else is in a cell, such as its nucleus. Pores and grains are too big. Each ball or cube stands for very many. All green cells make sugar, and two show it here. Water and gases really spread between and through all the cells, not along one line. Blue, red, grey and orange only tell things apart.',
     pose(t) {
       const full = step(0.25, 0.95, t) * (1 - step(5.25, 5.95, t)); fill(full);
       for (const { side, y, m } of sips) { const s = step(0.05, 0.45, t) * (1 - step(5.1, 5.5, t)); m.position.set(side * (1.72 + (1.1 - 1.72) * s), y, 0.36 + 0.34 * s); }
@@ -257,7 +257,7 @@ export function make() {
       ca: { at: spot('ca'), room: 0.3, during: [[1.05, 3.3]], beside: [150, -60], wide: true },
       va1: { at: spot('va1'), room: 0.3, during: [[2.3, 5.2]], beside: [60, 120], wide: true },
       ox1: { at: spot('ox1'), room: 0.3, during: [[3.9, 5.2]], beside: [110, -100], wide: true },
-      su1: { at: spot('su1'), room: 0.3, during: [[3.9, 5.2]], beside: [235, -78], wide: true },
+      su1: { at: spot('su1'), room: 0.3, during: [[3.9, 5.2]], beside: (t) => (t < 4.5 ? [235, -78] : [-140, 105]), wide: true },
     },
     names() {
       return [

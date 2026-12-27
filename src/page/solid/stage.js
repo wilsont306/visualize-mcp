@@ -192,6 +192,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     return Boolean(first) && first.far < far - COVERED;
   }
   const point = (list) => new THREE.Vector3(...placeAt(list, share()));
+  const aside = (list) => [0, 1].map((k) => atTime(list.map((b) => b[k]), share())); // to which side of it the name stands
   const made = new Map(); // of each name or sign { node, line }
   function tagOf(key, id, sign) {
     if (made.has(key)) return made.get(key);
@@ -217,10 +218,10 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   let hidden = new Map(); // what was covered at the last look, for a turning thing: looked at anew when it rests
   /** The names there are now, each with the place it points at. */
   function wanted() {
-    const all = model.names.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: n.spots ? n.spots[0].map((_, k) => point(n.spots.map((s) => s[k]))) : [], beside: [0, 1].map((k) => atTime(n.beside.map((b) => b[k]), share())), state: n.state ? n.state[Math.round(share() * (n.state.length - 1))] : '' }));
+    const all = model.names.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: n.spots ? n.spots[0].map((_, k) => point(n.spots.map((s) => s[k]))) : [], beside: aside(n.beside), state: n.state ? n.state[Math.round(share() * (n.state.length - 1))] : '' }));
     // The names that are there only from near, and those of them that the model wants to be seen on the whole picture too.
     const close = model.small.filter((n) => (near || (n.beside && !(small && n.wide))) && (!n.during || n.during.some(([from, to]) => t >= from && t <= to)));
-    return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: [], beside: n.beside ?? [0, 0], close: !n.beside || (small && n.wide) }))];
+    return [...all, ...close.map((n) => ({ key: n.id, id: n.id, at: point(n.at), more: [], beside: n.beside ? aside(n.beside) : [0, 0], close: !n.beside || (small && n.wide) }))];
   }
   function setNames() {
     if (front && front.share < 0.6) {

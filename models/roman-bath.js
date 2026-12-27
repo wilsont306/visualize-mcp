@@ -102,12 +102,12 @@ export function make() {
     add(b.mesh('earth', MAT.stone, RIM));
     const dots = []; for (let i = 0; i < 210; i++) { const x = x0 + 0.15 + (x1 - x0 - 0.3) * chance(), y = LOW + 0.1 + (-0.35 - LOW) * chance(), w = 0.02 + 0.05 * chance() ** 3; dots.push(...chain([V(x - w, y, 0.004), V(x + w, y + 0.02 * chance(), 0.004)])); } add(as('earth', lines(dots, stroke(1.5, '#bd9a55', 0.0008))));
     cut('earth', rect(FIRE[0] + 0.02, -0.17, 5.82, 0), '#e9ddd0', { z: 0.006 });
-    const f = new Bag(), xs = Array.from({ length: 25 }, (_, i) => FIRE[0] + (5.82 - FIRE[0]) * (i / 24)), dark = (x, z) => mixed('#765a4e', '#17100f', step(-0.5, 2.6, -z)).lerp(color('#6b4a40'), x < -3.9 ? 0.5 : 0);
+    const f = new Bag(), xs = Array.from({ length: 25 }, (_, i) => FIRE[0] + (5.82 - FIRE[0]) * (i / 24)), dark = (x, z) => mixed('#9a7a6a', '#4a342d', step(-0.5, 3.4, -z)).lerp(color('#86614f'), x < -3.9 ? 0.5 : 0);
     for (let i = 0; i < 24; i++) for (let j = 0; j < 8; j++) { const [a, b, c, d] = [xs[i], xs[i + 1], (BACK * j) / 8, (BACK * (j + 1)) / 8]; if (b < LEFT[1] && c < -1.7) continue; f.face([V(a, 0.012, c), V(b, 0.012, c), V(b, 0.012, d), V(a, 0.012, d)], Y, [dark(a, c), dark(b, c), dark(b, d), dark(a, d)]); }
     add(f.mesh('earth', MAT.stone, null, false));
     // the dark back and right end of the hollow under the floor
-    const h = new Bag(), t = ['#40302c', '#332523'];
-    courses(h, { at: (x, y) => V(x, y, BACK + 0.02), u: X, n: Z, y0: 0, y1: ROOF, high: 0.26, long: 0.7, tints: t, spans: all(LEFT[1], 5.82), out: 0.03, soft: 0 }); h.face(rect(LEFT[1], 0, 5.82, ROOF).map(([x, y]) => V(x, y, BACK + 0.03)), Z, color('#3a2624'));
+    const h = new Bag(), t = ['#8d6455', '#7b5548'];
+    courses(h, { at: (x, y) => V(x, y, BACK + 0.02), u: X, n: Z, y0: 0, y1: ROOF, high: 0.26, long: 0.7, tints: t, spans: all(LEFT[1], 5.82), out: 0.03, soft: 0 }); h.face(rect(LEFT[1], 0, 5.82, ROOF).map(([x, y]) => V(x, y, BACK + 0.03)), Z, color('#5e4238'));
     courses(h, { at: (z, y) => V(5.82, y, z), u: Z, n: minus(X), y0: 0, y1: ROOF, high: 0.26, long: 0.6, tints: ['#8d5f4e', '#754c40'], spans: all(BACK, 0), out: 0.03, soft: 0 }); h.face([V(5.81, 0, 0), V(5.81, 0, BACK), V(5.81, ROOF + 0.7, BACK), V(5.81, ROOF + 0.7, 0)], minus(X), color('#4a302b'));
     h.face([V(LEFT[1], 0, -1.79), V(LEFT[1], 0, BACK), V(LEFT[1], ROOF, BACK), V(LEFT[1], ROOF, -1.79)], X, color('#5d3f37'));
     add(h.mesh('wall', MAT.stone, null, false));
@@ -304,16 +304,16 @@ export function make() {
     { id: 'fire', at: V(-5.8, 2.3, 0.02), dx: -90, dy: -90, near: 11 },
     { id: 'stacks', at: V(FIRST + 3 * PITCH, 0.6, -0.5), dx: -60, dy: 110, near: 9 },
     { id: 'floor', at: V(-2.9, 2.3, 0.03), dx: -190, dy: -150, near: 11 },
-    { id: 'wall', at: V(FACE, 4.3, -2.6), dx: 150, dy: -60, near: 14 },
+    { id: 'wall', at: V(FACE, 4.3, -2.6), dx: 20, dy: -190, near: 14 },
     { id: 'flue', at: V(FLUE[1] - CLAY - 0.02, 4.6, -0.22), dx: 150, dy: 0, near: 9 },
-    { id: 'bath', at: V(1.6, 3.35, -0.03), dx: -60, dy: -170, near: 11 },
+    { id: 'bath', at: V(1.6, 3.35, -0.03), dx: -150, dy: -160, near: 11 },
     { id: 'air', at: V(-4.35, 1.1, -0.4), dx: 30, dy: 130, near: 9 },
   ];
   return {
     model, steps: 2, floor: LOW, view: { yaw: -0.42, pitch: 0.25, dist: 29.3, look: V(-0.25, 3.15, -1.9), reach: 8.6 },
     lit: { flames: 0.1, core: 0.1, air: 0.06, up: 0.06, bath: 0.15, floor: 0.12 }, times: [3000, 2600],
     small: { hearth: { at: V(-4.75, 0.45, -1.3), room: 0.4 }, tub: { at: V(3.2, 3.35, 0.01), room: 0.3 } },
-    simplified: 'A real bath was much wider and stood on many more stacks. A boiler over the fire heated its water. The walls on the left and at the back are cut off low so that one can look in. Red shows heat and is not the real colour of a warm floor or of warm water.',
+    simplified: 'The roof and the front wall are left out. A real bath was much wider and stood on many more stacks. A boiler over the fire heated its water. The walls on the left and at the back are cut off low so that one can look in. Red shows heat and is not the real colour of a warm floor or of warm water.',
     pose(t) { for (const act of acts) act(t); },
     names: () => names,
   };

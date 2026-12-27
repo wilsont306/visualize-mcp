@@ -31,7 +31,7 @@ changes with the step, such as open or shut.
 
 A part with a `small` name gets it only from near. Where it points is found by the baking tool, which warns when the part can't be seen from the front.
 A model can say it itself where that is better, for a gap for example: `small: { slot: { at: V(1, 2, 0), room: 0.4 } }`. `room` is how much space there is round it.
-`at` may be a function of the step, `(t) => V(…)`, for a part that moves.
+`at` may be a function of the step, `(t) => V(…)`, for a part that moves, and `beside` too.
 With `beside: [dx, dy]` its name stands on the whole picture too, and `during: [[from, to]]` says at which moments it is there at all.
 `wide: true` leaves a long one out on a small picture, where it would cover things.
 
