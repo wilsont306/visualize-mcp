@@ -16,6 +16,7 @@ const QUICK = EXAMPLES.quicksort;
 const TEST = await load('photosynthesis-test');
 const copy = (x) => structuredClone(x);
 
+// They are there before any test is, so that after() can close them even when no test here has the name asked for.
 const client = new Client({ name: 'learn-marks-test', version: '0.0.0' });
 {
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -28,6 +29,7 @@ const call = async (name, args) => {
   const r = await client.callTool({ name, arguments: args });
   return { refused: r.isError === true, text: r.content.map((c) => c.text).join('\n'), data: r.structuredContent };
 };
+const research = (await call('save_research', QUICK.research)).data.research;
 
 // A lesson of notes, in English for whoever reads the language from the whole of it.
 const PLAIN = 'The ball in the middle is the carbon. It can hold four hands, and all of them are taken.';
@@ -255,7 +257,6 @@ test('in another language the signs are named and the phrases are not; where wor
 
 // ---- What the result says ---------------------------------------------------------------------------------------------
 
-const research = (await call('save_research', QUICK.research)).data.research;
 const SAID = /marks of a machine|taken out before the page/;
 const COLONS = (n) => (lesson) => {
   const fields = lesson.blocks.flatMap((b) => [b, ...(b.questions ?? []), ...(b.problems ?? [])]);
