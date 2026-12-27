@@ -2967,7 +2967,7 @@ export function start() {
           .map(([kind, list]) => `${list.filter((o) => o.right).length} of ${plural(list.length, { quiz: 'question', practice: 'practice problem', code: 'code exercise', algorithm: 'algorithm problem' }[kind])} right first time`)
           .concat(r.length ? [`${r.filter((x) => x.right).length} of ${r.length} right in the review`] : [])
           .concat(shortTest && !shortTest.exam.running() ? [`${shortTest.exam.score('me')} in a short test on new cases`] : [])
-          .concat(counted.map((s) => `${s.tries.rounds.join(', then ')} of ${s.tries.count} tries worked${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}, target ${s.tries.target}`))
+          .concat(counted.map((s) => `${s.tries.rounds.join(', then ')} of ${s.tries.count} tries worked${counted.length > 1 ? ` on step ${blockSteps().indexOf(s) + 1}` : ''}, and my target was ${s.tries.target}`))
           .join('. ');
       };
       // What the student did with one the first time, as they say it to Claude ("where I answered “12”") and as its row

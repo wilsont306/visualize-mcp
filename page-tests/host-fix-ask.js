@@ -687,7 +687,7 @@ test('content-4: the recap’s messages carry Try it’s count; Practise more as
     assert.match(await now(frame).locator('.band').textContent(), /^9 of 10 worked/);
     await toRecap(frame);
     assert.equal(await at(frame), 'step-recap');
-    const tried = `9 of ${how.tries.count} tries worked, target ${how.tries.target}`;
+    const tried = `9 of ${how.tries.count} tries worked, and my target was ${how.tries.target}`;
     await ask(frame);
     assert.equal(await tap(frame, seen, 'Can you quiz me on this lesson?'), `I’m at the recap of the lesson “${topic}”. Here are my results. ${tried}. Can you quiz me on this lesson?`);
     assert.equal(await now(frame).locator('[data-primary] .go-label').textContent(), 'Practise more');
