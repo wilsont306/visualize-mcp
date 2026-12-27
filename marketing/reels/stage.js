@@ -468,7 +468,7 @@ function both(a, key, own) {
     c.save(); c.beginPath(); c.roundRect(x, 6, W, H, 34); c.clip(); put(at(`../clips/${clip}/${pad(f)}`));
     if (scan) { c.save(); c.beginPath(); c.rect(x, 6, W, H * scan); c.clip(); put(at(`try-lines-${who}-${pad(f)}`)); c.restore(); }
     if (scan > 0 && scan < 1) { const y = 6 + H * scan, g = c.createLinearGradient(0, y - 90, 0, y); g.addColorStop(0, '#ff7a4d00'); g.addColorStop(1, '#ff7a4d88'); c.fillStyle = g; c.fillRect(x, y - 90, W, 90); c.fillStyle = '#ffe0d2'; c.fillRect(x, y - 4, W, 7); }
-    if (held) for (const [i, [kx, ky]] of [p, q].entries()) { const k = back((own - 0.28 - i * 0.07) / 0.22); if (k <= 0) continue; c.lineWidth = 11; c.strokeStyle = n ? '#4fe07f' : '#ff3b2e'; c.beginPath(); c.arc(ox + kx * W * z, oy + ky * H * z, 62 * Math.max(0, k) + 3 * Math.sin(own * 12), 0, 7); c.stroke(); }
+    if (held) for (const [i, [kx, ky]] of [p, q].entries()) { const k = back((own - 0.28 - i * 0.07) / 0.22); if (k <= 0) continue; c.lineWidth = 11; c.strokeStyle = n ? '#4fe07f' : '#ff3b2e'; c.beginPath(); c.arc(ox + kx * W * z, oy + ky * H * z, Math.max(0, 62 * k + 3 * Math.sin(own * 12)), 0, 7); c.stroke(); }
     c.restore(); c.lineWidth = 8; c.strokeStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x, 6, W, H, 34); c.stroke();
     const word = held && own > 0.28 ? (n ? 'PRO · BENT' : 'YOU · STRAIGHT') : n ? 'PRO' : 'YOU'; c.font = '900 42px R'; const w = c.measureText(word).width + 56; c.fillStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x + W / 2 - w / 2, 616, w, 68, 34); c.fill(); c.fillStyle = held && !n && own > 0.28 ? '#fff' : '#12141c'; c.textAlign = 'center'; c.fillText(word, x + W / 2, 665);
   });

@@ -29,6 +29,7 @@ const started = Date.now();
 if (cast) await worker([0], () => join(build, 'cast.jpg'));
 else if (flag === '--at') await worker(list.split(',').map((s) => Math.round(s * fps)), (f) => join(build, `still-${name}-${String(f).padStart(5, '0')}.jpg`));
 else {
+  await rm(join(build, `${name}.mp4`), { force: true }); // so that a render that fails leaves no older video behind
   await rm(dir, { recursive: true, force: true }); await mkdir(dir, { recursive: true });
   const todo = Array.from({ length: frames }, (_, i) => i);
   await Promise.all(Array.from({ length: Number(process.env.WORKERS ?? 4) }, () => worker(todo, (f) => join(dir, `${String(f).padStart(5, '0')}.jpg`))));
