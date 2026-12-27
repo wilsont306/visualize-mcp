@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boxesAt, framesAt, goneWith, linkEnds, outOf, partBox, partOrder, poseAt } from '../src/engines/rig.js';
-import { checkLesson, readLesson } from '../src/lesson/check.js';
+import { checkLesson, cleanLesson, readLesson } from '../src/lesson/check.js';
 
 const near = (is, should, what = '') => should.forEach((v, i) => assert.ok(Math.abs(is[i] - v) < 1e-6, `${what}: ${is.map((x) => x.toFixed(4))}, not ${should}`));
 const box = (id, more = {}) => ({ id, parent: 'board', shape: 'box', size: [1, 1, 1], ...more });
@@ -170,7 +170,8 @@ const WRONG = [
   ['four names', model(['a', 'b', 'c', 'd'].map((id) => box(id)), { names: { a: '', b: '', c: '', d: '' } }), /names: must name 3 parts at most/],
   ['a name that is a sentence', model([box('a')], { names: { a: 'x'.repeat(29) } }), /names\.a: must be at most 28 characters/],
   ['a name of no part', model([], { names: { z: '' } }), /names\.z: is not a part/],
-  ['a name beside an arrow that speaks', model([box('a')], { names: { a: '' }, arrows: [{ on: 'a', way: [1, 0, 0], says: 'Push' }] }), /names\.a: has an arrow that says "Push"/],
+  ['a turn arrow with no axis to go round', model([box('a')], { arrows: [{ on: 'a', kind: 'turn' }] }), /arrows\[0\]\.way: is needed, as "a" has no "axis" of its own/],
+  ['a push with no way', model([box('a')], { arrows: [{ on: 'a' }] }), /arrows\[0\]\.way: must be \[x, y, z\], not all 0: the way it points/],
   ['a name of what is gone', model([box('a')], { names: { a: '' }, hide: ['a'] }), /names\.a: is hidden in this pose/],
   ['five arrows', model([box('a')], { arrows: Array(5).fill({ on: 'a', way: [1, 0, 0] }) }), /arrows: .*4/],
   ['an arrow to nowhere', model([box('a')], { arrows: [{ on: 'a', way: [0, 0, 0] }] }), /arrows\[0\]\.way: must be \[x, y, z\], not all 0/],
@@ -225,4 +226,25 @@ test('a model of which the page knows no part is left out whole', () => {
   assert.deepEqual(kept([blob('one'), blob('two', 'one')]), ['n']);
   // Here the rod goes only once its ends have, and leaves an empty holder.
   assert.deepEqual(kept([blob('one'), blob('a', 'one'), blob('b', 'one'), { ...rod, parent: 'one' }]), ['n']);
+});
+
+test('spaces in the id of a part become hyphens everywhere, and a name beside an arrow that speaks is left out', () => {
+  const given = model([box('big gear', { axis: 'y' }), box('pin', { parent: 'big gear' }), { ...rod, between: ['big gear', 'pin'] }], {
+    joints: { 'big gear': 90 }, slide: { 'big gear': [1, 0, 0] }, names: { 'big gear': 'Gear', pin: '' }, arrows: [{ on: 'big gear', kind: 'turn', says: 'Round' }], half: ['rod'], hide: ['pin'],
+  });
+  given.keyframes[1].hide = ['big gear '];
+  given.keyframes[1].arrows = [{ on: 'pin', way: [1, 0, 0], says: 'Out' }];
+  const before = structuredClone(given);
+  const { parts, keyframes } = cleanLesson(lessonOf(given)).blocks[0];
+  assert.deepEqual(given, before, 'the lesson given is not changed');
+  assert.deepEqual(parts.map((p) => [p.id, p.parent ?? p.between]), [['board', undefined], ['big-gear', 'board'], ['pin', 'big-gear'], ['rod', ['big-gear', 'pin']]]);
+  assert.deepEqual(keyframes[1], { t: 1, joints: { 'big-gear': 90 }, slide: { 'big-gear': [1, 0, 0] }, names: { 'big-gear': 'Gear' }, arrows: [{ on: 'pin', way: [1, 0, 0], says: 'Out' }], half: ['rod'], hide: ['big-gear'] });
+  assert.match(problems(cleanLesson(lessonOf(model([box('a b'), box('a-b')]))).blocks[0]), /must be a name of letters/, 'two that would have one name are told');
+});
+
+test('a turn arrow needs a way only where its part has no axis', () => {
+  const turn = (more, part = {}) => model([box('a', part)], { arrows: [{ on: 'a', kind: 'turn', ...more }] });
+  fine(turn({}, { axis: 'z' }));
+  fine(turn({ way: [0, 0, -1] }));
+  assert.match(problems(turn({ way: [0, 0, 0] })), /way: must be \[x, y, z\], not all 0: the axis it turns about/);
 });

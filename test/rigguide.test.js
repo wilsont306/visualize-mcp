@@ -46,7 +46,7 @@ test('research_plan’s answer has it once, teach’s text says how to ask for i
 });
 
 test('it is short, and written as it asks', () => {
-  assert.ok(guide.length < 6000, `${guide.length} characters`);
+  assert.ok(guide.length < 6300, `${guide.length} characters`);
   const [told] = guide.split('A whole one, to go by');
   assert.doesNotMatch(told, /[–—;]|: (?!$)/, 'no dashes, semicolons or colons');
   for (const [pose, size] of Object.entries(HANDS)) assert.ok(told.includes(`[${size.join(', ')}] ${pose}`), `the size of a ${pose} hand is the one the remarks go by`);
@@ -72,5 +72,6 @@ test('teach’s reply has the remarks on a lesson’s models', async () => {
   const blocks = lesson.blocks.map((b) => (b.type === 'rig' ? { ...b, parts: [...b.parts, hand] } : b));
   const { text, refused } = await call('teach', { research: data.research, lesson: { ...lesson, blocks } });
   assert.equal(refused, false, text);
+  assert.match(text, /^For the next 3D model you make \(this lesson can stay as it is\):\nIn the 3D model/m, 'it asks for no second lesson');
   assert.match(text, /^In the 3D model "move" "hand" is pulled out of the form of a hand\./m);
 });

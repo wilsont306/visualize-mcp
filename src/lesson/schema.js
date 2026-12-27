@@ -5,7 +5,7 @@
 // Server only: the page does not load zod.
 import { z } from 'zod';
 import { BLOCK_TYPES, LEVELS, LIMITS, SHAPE_STYLES, SIDES, PROBLEM_KINDS, EXAM_KINDS, TRACKS, CODE_TASKS, LANGUAGES, PACES } from './check.js';
-import { ARROWS, AXES, PART_SHAPES, TONES } from './rig.js';
+import { AXES, POSE_ARROWS, PART_SHAPES, TONES } from './rig.js';
 import { KINDS, KINDS_SAID, SOURCE_TYPES, OWN_TYPES, BRIEF_LIMITS } from '../research/brief.js';
 import { ALGORITHMS } from '../engines/algorithms.js';
 
@@ -190,17 +190,17 @@ export const examTaken = {
 
 // A 3D model. Its fields are told in few words: research_plan's guide (rigguide.js) shows how to build one.
 const part = z.strictObject({
-  id: name,
+  id: name.describe('Such as big-gear'),
   parent: name.optional().describe('Only the root has none'),
   shape: z.enum(PART_SHAPES),
   size: triple.optional().describe('[x, y, z], the box it fills. Long shapes lie along y (tip and plus up), flat round ones face z'),
   at: triple.optional().describe("Its place in the parent"),
-  offset: triple.optional().describe('From there to its centre'),
-  tilt: triple.optional().describe('How it is set in, in degrees about x, y, z'),
-  axis: z.enum(AXES).optional().describe("It turns about this (y up, z towards the viewer). Without, it is fixed"),
+  offset: triple.optional().describe('From there to its middle'),
+  tilt: triple.optional().describe('Set in at these degrees about x, y, z'),
+  axis: z.enum(AXES).optional().describe("It turns about this (z towards the viewer). Without, it is fixed"),
   tone: z.enum(TONES).optional(),
   kind: text(LIMITS.kind).optional().describe('An atom needs its element. A hand needs left or right and open, flat, fist, point, grip or thumb. A magnet of one pole is N or S. An arrow is push, move or current, a coil round or square'),
-  n: z.number().optional().describe('How many teeth, turns or spokes'),
+  n: z.number().optional().describe('Teeth, turns or spokes'),
   arc: pair.optional().describe('Only a piece of a ring or magnet, [from, to] in degrees, anticlockwise from +x'),
   hole: z.number().meta({ minimum: LIMITS.hole[0], maximum: LIMITS.hole[1] }).optional().describe("A ring's opening, as a share of its width"),
   path: some(triple, ...LIMITS.path).optional().describe("A tube's points, in the parent's frame, in place of size and at"),
@@ -217,11 +217,11 @@ const keyframe = z.strictObject({
   t: moment.describe('s; the first is 0'),
   caption: line.optional(),
   joints: byPart(angle, LIMITS.parts).optional().describe('Degrees, by part id. One left out stays'),
-  slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed from its place. It stays too'),
-  turn: triple.optional().describe("The root's turn, in degrees about x, y, z"),
+  slide: byPart(triple, LIMITS.parts).optional().describe('How far each is pushed. Stays too'),
+  turn: triple.optional().describe("The root's turn, in degrees"),
   move: triple.optional().describe("The root's position"),
   names: byPart(says, LIMITS.names).optional().describe(`Up to ${LIMITS.names} parts to name, in words or "" for the id. From here on all is for this pose alone`),
-  arrows: some(z.strictObject({ on: name, way: triple.describe('Also its length'), kind: z.enum(ARROWS).optional(), says: says.optional() }), 1, LIMITS.arrows).optional(),
+  arrows: some(z.strictObject({ on: name, way: triple.optional().describe('And how long. For turn, the axis'), kind: z.enum(POSE_ARROWS).optional(), says: says.optional() }), 1, LIMITS.arrows).optional(),
   flow: byPart(z.number(), LIMITS.parts).optional().describe('1 or -1, for what runs in a tube, coil, ring or rod'),
   half: some(name, 1, LIMITS.half).optional().describe('Bonds half made'),
   hide: some(name, 1, LIMITS.parts - 1).optional().describe('Not there, nor what hangs from them'),
