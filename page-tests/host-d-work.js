@@ -1058,6 +1058,7 @@ test('a missed code step says that it comes back at the end, once: with the firs
     await press(frame);
     assert.ok((await missed('the guess checked')).endsWith(again), await band());
     await goTo(frame, 'squares');
+    await card.locator('.code-edit').fill('print(1)');
     await press(frame);
     assert.ok((await missed('the first miss')).endsWith(`Try once more, or take a hint. ${again}`), await band());
     await card.getByRole('button', { name: 'Need a hint?' }).click();
@@ -1065,6 +1066,7 @@ test('a missed code step says that it comes back at the end, once: with the firs
     await press(frame);
     assert.ok((await until(band, (said) => said.includes('The worked solution is there when you want it.'), 'the second miss')).startsWith('Not quite'));
     await goTo(frame, 'squares-0-review');
+    await card.locator('.code-edit').fill('print(3)');
     await press(frame);
     assert.ok((await missed('the miss in the review')).endsWith('Try once more, or take a hint.'), await band());
   });
@@ -1122,6 +1124,7 @@ test("on a phone a line of 33 characters shows whole and on one row, in the iPho
       // The worked solution, after two misses and beside one's own that matched.
       await goTo(frame, 'squares');
       await says(card.locator('.code-edit'), whole, 'code to change');
+      await card.locator('.code-edit').fill(`${line}\n    return 0`);
       for (const last of ['Try once more. This exercise comes back at the end.', 'The worked solution is there when you want it.']) {
         await press(frame);
         await until(() => card.locator('.band').textContent(), (said) => said.endsWith(last), 'a miss');
