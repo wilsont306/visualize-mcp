@@ -16,8 +16,8 @@ export function make() {
   const model = new THREE.Group(), goes = new THREE.Group(); model.add(goes);
   const as = (id, ...all) => { for (const o of all) o.userData.id = id; return all; };
   const face = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.75, envMapIntensity: 0.55 });
-  const iron = paint('#c6cfdc', { metal: 0.25, rough: 0.42, coat: 0.15 }), ironCut = face('#dfe5ee'), red = paint('#e4695a', { rough: 0.5, coat: 0.3 }), redCut = face('#f6b9ad'), deep = paint('#8d99ad', { metal: 0.2, rough: 0.55, coat: 0 });
-  const pale = (color, glow) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.85, envMapIntensity: 0.55, emissive: color, emissiveIntensity: glow }), paper = pale('#fffaef', 0.3), paperCut = face('#fffdf6'), cap = pale('#ddd5c4', 0.12), copper = paint('#c9824a', { metal: 0.2, rough: 0.36, coat: 0.3 }), copperCut = face('#f5cfa9'), card = paint('#b99b72', { rough: 0.7, coat: 0.1 }), cardCut = face('#f3e6cf');
+  const iron = paint('#b2bac6', { metal: 0.25, rough: 0.42, coat: 0.15 }), ironCut = face('#dde1e8'), red = paint('#e4695a', { rough: 0.5, coat: 0.3 }), redCut = face('#f6b9ad'), deep = paint('#8d99ad', { metal: 0.2, rough: 0.55, coat: 0 });
+  const pale = (color, glow) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.85, envMapIntensity: 0.55, emissive: color, emissiveIntensity: glow }), paper = pale('#fbf5e8', 0.16), paperCut = face('#fffdf6'), cap = pale('#ddd5c4', 0.12), copper = paint('#c9824a', { metal: 0.2, rough: 0.36, coat: 0.3 }), copperCut = face('#f5cfa9'), card = paint('#b99b72', { rough: 0.7, coat: 0.1 }), cardCut = face('#f3e6cf');
 
   // ---- what stays: iron, magnet, iron, and the post in the middle
   const e = 0.12, ring = (x0, x1, r0, r1, mat, cut, o) => lathe([[x0, r0, e], [x1, r0, e], [x1, r1, e], [x0, r1, e]], TOP, LOW, mat, { face: cut, ...o });
@@ -48,7 +48,7 @@ export function make() {
 
   const shift = (t) => along([[0.2, 0], [0.9, OUT], [1.3, OUT], [1.95, IN]], t);
   return { model, steps: 2, floor: -7.1, view: { yaw: 0.42, pitch: 0.26, dist: 36, look: V(0.2, -0.1, 0), reach: 7.4 },
-    simplified: 'The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The curved lines in front stand for the sound.',
+    simplified: 'Here a wedge is cut out, and a piece of the coil too, which is a full ring. The frame, the soft rings that hold the paper cone and the wires to the coil are left out. The two grey plates beside the magnet are iron, like the post. The wire is thicker, the gap is wider and the coil moves much farther than in a real one. The curved lines in front stand for the sound.',
     pose(t) {
       goes.position.x = shift(t); one.visible = outward.visible = t > 0.08 && t < 1.15; other.visible = inward.visible = t > 1.2;
       for (const { m, k } of waves) { const R = far(t, k); m.visible = R > 4.1 && t > 0.6; m.scale.setScalar(max(3, R)); }
