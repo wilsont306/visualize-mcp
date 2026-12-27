@@ -1,10 +1,10 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# visualize-mcp: learn anything
+# Learn anything with visualize-mcp
 
-An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tides work", or give it your own notes, slides, a chapter or a worksheet and ask for a lesson on that. Claude searches the web first. From what it finds it writes a page you work through: short steps, drawings, 3D models, sorting runs, Python you can change, and questions that tell you why.
+An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tides work", or give it your own notes, slides, a chapter or a worksheet and ask for a lesson on that. Claude searches the web first. From what it finds it writes a page you work through, with short steps, drawings, 3D models, sorting runs, Python you can change, and questions that tell you why.
 
-<img src="docs/screenshots/algorithm.webp" width="620" alt="A step of a lesson on quicksort: bars being sorted, a line that says what is compared, and a button for the next move">
+<img src="docs/screenshots/algorithm.webp" width="620" alt="A step of a lesson on quicksort, with bars being sorted, a line that says what is compared, and a button for the next move">
 
 ## What you get
 
@@ -16,7 +16,7 @@ An MCP server that gives you lessons in your chat. Ask Claude "Teach me how tide
 - **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
 - **Sources.** Every written step names what it was made from, with a link to each web page.
 
-A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, nineteen ready-made 3D pictures of things cut open, such as a heart, a battery and a volcano, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip: the page tracks hands or body in both.
+A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps beside a 3D model that plays the move, nineteen ready-made 3D pictures of things cut open, such as a heart, a battery and a volcano, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. For a skill you can also film your try and compare it with a professional's clip. The page tracks hands or body in both.
 
 The sorting, the Python and the comparison of two clips are computed. Everything else Claude writes from its research. The server refuses a written step that names no source, and a problem that copies an exercise from one. It can't tell whether a source says what the lesson says, so look at the sources for anything that matters.
 
@@ -26,11 +26,11 @@ The sorting, the Python and the comparison of two clips are computed. Everything
 
 ## Add it
 
-Turn on web search in the chat, add learn one of these ways, and say: *Teach me how tides work.*
+Turn on web search in the chat, add learn one of these ways, and say *Teach me how tides work.*
 
 ### Claude, by address
 
-Nothing to install. In Claude on the web or in Claude Desktop, open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste:
+Nothing to install. In Claude on the web or in Claude Desktop, open [Plugins](https://claude.ai/customize/connectors) → Add → Add custom connector and paste this.
 
 ```text
 https://learn-mcp.wilstang306.workers.dev/mcp
@@ -44,7 +44,7 @@ Download `visualize-mcp.mcpb` from the [latest release](https://github.com/wilso
 
 ### Claude Code
 
-Needs Node 20.6 or newer. On Mac or Linux:
+Needs Node 20.6 or newer. On Mac or Linux, run this.
 
 ```bash
 claude mcp add --scope user --transport stdio learn -- npx -y visualize-mcp
@@ -56,11 +56,11 @@ On Windows, in PowerShell, `--` needs quotes. Without them the command stops at 
 claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp
 ```
 
-A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply: open that in a browser. The hosted server writes no files, so in a terminal use this one.
+A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply. Open that in a browser. The hosted server writes no files, so in a terminal use this one.
 
 ### Any other app, with npx
 
-Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Desktop it goes into the file `claude_desktop_config.json`: open Settings → Desktop app → **Manage** beside Extensions, and look under Local MCP servers. In the older settings that is Settings → Developer → Edit Config. Then restart the app.
+Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Desktop it goes into the file `claude_desktop_config.json`. Open Settings → Desktop app → **Manage** beside Extensions, and look under Local MCP servers. In the older settings that is Settings → Developer → Edit Config. Then restart the app.
 
 ```json
 {

@@ -44,8 +44,8 @@ export function rig(svg, tone) {
 /* ---- What the lesson says to each answer: first what is right about it, then what it misses ---- */
 const SAYS = [
   { right: 'A magnet does that to iron.', but: 'But it does not pull at copper. So what is new in this wire?' },
-  { right: 'A magnet pushes a wire that carries current, and it pushes across, not toward a pole.', but: 'A kite is like that: the wind blows along the ground, and the kite goes up.', well: true, then: 'A current is tiny bits of charge on the move. The magnet pushes them, and they take the wire along.' },
-  { right: 'A magnet does leave plain copper alone.', but: 'But now a current runs through it: tiny bits of charge, all on the move. Does the magnet leave those alone, too?' },
+  { right: 'A magnet pushes a wire that carries current, and it pushes across, not toward a pole.', but: 'A kite is like that. The wind blows along the ground, and the kite goes up.', well: true, then: 'A current is tiny bits of charge on the move. The magnet pushes them, and they take the wire along.' },
+  { right: 'A magnet does leave plain copper alone.', but: 'But now a current runs through it, tiny bits of charge, all on the move. Does the magnet leave those alone, too?' },
 ];
 const AGAIN = [
   { well: true, says: 'No current, no push. The magnet alone does nothing to the copper wire.' },

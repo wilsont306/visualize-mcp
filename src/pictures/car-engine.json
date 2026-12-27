@@ -23,7 +23,7 @@
   ]
  },
  "caption": "One cylinder of a petrol engine, cut open. The piston is going down and sucks in air and petrol.",
- "simplified": "Left out: cams, springs, front half and weights of the crankshaft. Far too big: drops, gas bits, spark, valve gaps. Real valves and sparks are early or late.",
+ "simplified": "Cams, springs and the crankshaft’s front half and weights are left out. Drops, gas bits, spark and valve gaps are far too big. Real valves and sparks are early or late.",
  "guess": {
   "q": "The cylinder has filled with air and petrol, and {intake} has shut. Where is {piston} when {plug} ignites the mixture?",
   "options": [
@@ -1645,7 +1645,7 @@
   {
    "id": "wrist",
    "small": "Wrist pin",
-   "about": "A hinge: the rod swings on it.",
+   "about": "A hinge. The rod swings on it.",
    "in": [
     "rod",
     "piston"
@@ -2603,7 +2603,7 @@
   {
    "do": "Turn the crank to the bottom",
    "then": "The cylinder is full, and the intake valve shuts",
-   "say": "Like drawing up a syringe: the piston went down, and air and petrol came in behind it. Books call this the intake stroke.",
+   "say": "It is like drawing up a syringe. The piston went down, and air and petrol came in behind it. Books call this the intake stroke.",
    "first": [
     "piston",
     "hollow",
@@ -3076,7 +3076,7 @@
   {
    "do": "Turn it a quarter more",
    "then": "The piston comes up and pushes the rest out",
-   "say": "Books call this the exhaust stroke. At the top one valve shuts, the other opens, and all begins again: down, up, down, up. That is two turns of the crankshaft for one push.",
+   "say": "Books call this the exhaust stroke. At the top one valve shuts, the other opens, and all begins again. Down, up, down, up makes two turns of the crankshaft for one push.",
    "lit": [
     "spent",
     "piston",
