@@ -74,6 +74,7 @@ function skin(id, at, tri, tint, { mat = MAT.rock, ink = null, pale = false, bar
 const onSide = (s, P) => (t) => P.map((p) => goes(s, p, t));
 const drawn = (id, at, px = 1.25, color = INK, lift = 0.0014) => { const o = as(id, lines(at(0), stroke(px, color, lift))); acts.push((t) => o.userData.set(at(t))); return o; };
 const path = (id, s, P, px, color) => drawn(id, (t) => chain(P.map((p) => V(...goes(s, p, t)))), px, color);
+const kept = (i) => (i % 2 ? 0.014 : 0); // a line that is straight at rest is thinned to its ends, and then can't follow the waves: a hair's breadth to and fro keeps its points
 const strokesOn = (id, s, list, px, color) => drawn(id, (t) => list.flatMap((P) => chain(P.map((p) => V(...goes(s, p, t))))), px, color);
 /** Several shapes, each of one colour, as one. */
 function joined(id, parts, { ink = THIN, mat = MAT.thing, crease = 0.5 } = {}) {
@@ -133,16 +134,16 @@ export function make() {
 
     // ---- the land
     { const n = s > 0 ? 84 : 54, m = s > 0 ? 44 : 30, P = [], id = own('turf', s); for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const z = (-DEEP * j) / m; P.push([s * W + (edge(s, 0, z) - s * W) * spread(i / n) ** 0.9, 0, z]); }
-      add(skin(id, onSide(s, P), sheet(n, m, s > 0), (i, x, y, z) => mixed(C.grass, '#3f7f5c', 0.18 + 0.42 * noise(x * 0.8, z * 0.8, 5) + 0.2 * noise(x * 2.6, z * 2.6, 2)).lerp(col('#a9b878'), 0.35 * step(0.7, 0.05, s * (x - fault(0, z)))), { face: [0, 1, 0] }));
-      const xs = alongBed(s, 0, 0, 84); add(path(id, s, xs.map((x) => [x, 0.002, 0.004]), 1.3), path(id, s, alongBed(s, 0, -DEEP, 50).map((x) => [x, 0.002, -DEEP]), 1.3), path(id, s, range(20, (i) => [s * W, 0.002, (-DEEP * i) / 19]), 1.3), path(id, s, range(40, (i) => [edge(s, 0, (-DEEP * i) / 39), 0.003, (-DEEP * i) / 39]), 1.3));
+      add(skin(id, onSide(s, P), sheet(n, m, s > 0), (i, x, y, z) => mixed(C.grass, '#3f7f5c', 0.18 + 0.42 * noise(x * 0.8, z * 0.8, 5) + 0.2 * noise(x * 2.6, z * 2.6, 2)).lerp(col('#a9b878'), 0.35 * step(0.7, 0.05, s * (x - fault(0, z)))), { face: [0, 1, 0], mat: MAT.both }));
+      const xs = alongBed(s, 0, 0, 84); add(path(id, s, xs.map((x, i) => [x, 0.002, 0.004 + kept(i)]), 1.3), path(id, s, alongBed(s, 0, -DEEP, 60).map((x, i) => [x, 0.002, -DEEP - kept(i)]), 1.3), path(id, s, range(20, (i) => [s * W, 0.002, (-DEEP * i) / 19]), 1.3), path(id, s, range(40, (i) => [edge(s, 0, (-DEEP * i) / 39), 0.003, (-DEEP * i) / 39]), 1.3));
       const tufts = []; for (let i = 0; i < 260; i++) { const x = any(-W + 0.1, W - 0.1), z = -any(0.1, DEEP - 0.1); if (s * (x - edge(s, 0, z)) < 0.1 || abs(z + 2.75) < 0.62) continue; for (const d of [-0.035, 0.005, 0.04]) tufts.push([[x + d * 0.4, 0.005, z], [x + d, 0.09 - abs(d), z]]); }
       add(strokesOn(id, s, tufts, 0.9, '#3d7a58')); }
 
     // ---- the road, and a fence beside it: both go right across the fault
-    { const id = s < 0 ? 'roadf' : 'roadh', mid = (x) => -2.75 + 0.18 * sin(0.55 * x + 0.6), n = 50, half = 0.42, rows = [[-half - 0.03, -0.01], [-half, 0.045], [-half + 0.09, 0.05], [0, 0.065], [half - 0.09, 0.05], [half, 0.045], [half + 0.03, -0.01]];
+    { const id = s < 0 ? 'roadf' : 'roadh', mid = (x) => -2.75 + 0.18 * sin(0.55 * x + 0.6), n = 80, half = 0.42, rows = [[-half - 0.03, -0.01], [-half, 0.045], [-half + 0.09, 0.05], [0, 0.065], [half - 0.09, 0.05], [half, 0.045], [half + 0.03, -0.01]];
       const X = (i, o) => { const z = mid(OUT) + o; return s * W + (edge(s, 0, z) - s * W) * spread(i / n); }, P = []; for (let i = 0; i <= n; i++) for (const [o, y] of rows) { const x = X(i, o); P.push([x, y, mid(x) - o]); }
       add(skin(id, onSide(s, P), sheet(n, rows.length - 1, s > 0), (i, x) => mixed(C.road, '#5f6168', 0.15 + 0.2 * noise(x * 3, i % 7)), { face: [0, 1, 0] }));
-      for (const o of [-half, half]) add(path(id, s, range(n + 1, (i) => { const x = X(i, o); return [x, 0.05, mid(x) - o]; }), 1.1));
+      for (const o of [-half, half]) add(path(id, s, range(n + 1, (i) => { const x = X(i, o); return [x, 0.05 + kept(i), mid(x) - o]; }), 1.1));
       const Q = [], tri = []; for (let i = 0; i < 12; i++) { const a = -W + 0.3 + i * 1.13, b = a + 0.55; if (s * (a - edge(s, 0, mid(a))) < 0.08 || s * (b - edge(s, 0, mid(b))) < 0.08) continue; const q = Q.length; for (let j = 0; j <= 3; j++) for (const w of [-0.045, 0.045]) { const x = a + ((b - a) * j) / 3; Q.push([x, 0.074, mid(x) - w]); } for (let j = 0; j < 3; j++) tri.push(q + 2 * j, q + 2 * j + 2, q + 2 * j + 1, q + 2 * j + 1, q + 2 * j + 2, q + 2 * j + 3); }
       add(skin(id, onSide(s, Q), tri, () => col('#ffffff'), { pale: true, face: [0, 1, 0] }));
       // the fence
@@ -273,7 +274,7 @@ export function make() {
     lit: { focus: 0.1, epi: 0.08, gp: 0.15, markf: 0.85, markh: 0.85 },
     small: { bump3: { at: V(FOCUS[0], FOCUS[1], 0.13), room: 0.4, beside: [10, 175], during: [[0, 1.1], [5.3, 6]], wide: [[0, 1]] },
       roll1: { at: (t) => { const r = clamp(ringAt(0, t), 0.3, FIRST), a = 0.72 * PI; return V(...goes(1, [NEW + r * cos(a), 0.12, -r * sin(a)], t)); }, room: 0.6, beside: [-70, -110], during: [[4.4, 5.06]], wide: [[4.4, 5.06]] } },
-    simplified: 'Not to scale. Bends, slip, waves, houses and trees are far too big. The layers begin unbroken. Real slips take only a piece of a fault, and the step in the ground wears away. Only the first two rings of each wave are drawn, and real waves can’t be seen in the rock.',
+    simplified: 'Not to scale. Bends, slip, waves, houses and trees are far too big. The layers begin unbroken. Real slips take only a piece of a fault, and the step in the ground wears away. Only the first two rings of each wave are drawn, with small arrows for the way the rock shakes. Real waves can’t be seen in the rock, and surface waves run over both sides of the fault.',
     pose(t) { for (const act of shown) act(t); for (const act of acts) act(t); },
     names(t) {
       return [
