@@ -46,7 +46,7 @@ Big accounts get more likes anyway, and some posts were only a day or two old, s
 - **Ending.** Comment one word, shown as if typed.
 - **neuronvisuals** (1M followers) uses another format: silent stick figures, two labels, about 11 seconds. [Postiz reports](https://postiz.com/blog/claude-animation-faceless-videos) 228M views on three of them (not checked here).
 
-What changed in ours: Claude is a clay block with slit eyes and its logo turning above it, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 23 seconds. If people watch to the end, try a 45 to 60 second quicksort next.
+What changed in ours: Claude is a clay block with slit eyes, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 23 seconds. If people watch to the end, try a 45 to 60 second quicksort next.
 
 ## Captions
 
@@ -86,6 +86,6 @@ From the `virality` skill (its author's own 262 posts): the winners had a known 
 
 ## Before you post
 
-- One of the two characters is Claude: a block character with its logo above it, by the owner's choice. `docs/business/plan.md` advises plain text only, and Anthropic could ask for these to come down. So the student, not Claude, makes the offer at the end, and the end card and captions say "not made by Anthropic". Keep both, and never use the logo as the product's own icon.
+- One of the two characters is Claude: a block character that looks like Anthropic's Clawd, by the owner's choice, and the logo opens reel 1. `docs/business/plan.md` advises plain text only, and Anthropic could ask for these to come down. So the student, not Claude, makes the offer at the end, and the end card and captions say "not made by Anthropic". Keep both, and never use the logo as the product's own icon.
 - "Claude just killed learning" is a hook that the second line takes back. Keep that line within the first 3 seconds.
 - Instagram may ask you to label realistic AI media. These are cartoons with computer voices; check its current rule when you upload.

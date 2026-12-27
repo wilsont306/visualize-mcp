@@ -72,13 +72,12 @@ function face(parent, { gap, y, z, size, mouthY, brow }) {
   };
 }
 
-// Claude: a clay block on four legs, two slits for eyes, no mouth (it talks with its whole body), and its logo turning above it.
+// Claude: a clay block on four legs, two slits for eyes, and no mouth: it talks with its whole body.
 function claudeBot() {
   const g = group(scene, 1.0), lean = group(g), S = { g, lean }, clay = mat(0xde8a62, { roughness: 0.62, emissive: 0xd97040, emissiveIntensity: 0.1 }), ink = mat(0x1a0f0c, { roughness: 0.25 });
   S.legs = [-0.52, -0.2, 0.2, 0.52].map((x) => { const l = group(lean, x, 0.5); mesh(box(0.2, 0.56, 0.24, 0.045), clay, 0, -0.22, 0.04, l); return l; });
   S.body = group(lean, 0, 0.42); S.cover = group(S.body, 0, 0.72, 0);
   mesh(box(1.62, 1.12, 0.92, 0.1), clay, 0, 0, 0, S.cover);
-  S.ribbon = logo(S.cover, 0.78, 0.16); S.ribbon.position.set(0, 1.12, 0);
   const eyes = [-1, 1].map((s) => {
     const e = group(S.cover, s * 0.34, 0.14, 0.465), open = group(e), slit = mesh(box(0.15, 0.36, 0.05, 0.03), ink, 0, 0, 0, open);
     mesh(box(0.05, 0.08, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.028, 0.1, 0.03, open);
@@ -110,8 +109,8 @@ const mixPose = (p, q, k) => Object.fromEntries(Object.keys(q).map((n) => [n, mi
 
 // ---------- where the camera stands: [x, y, z] it looks at, distance, sideways swing, where the captions sit
 const SHOTS = {
-  wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 3.12, 0, 9.4, -0.2, 984], bot2: [0.7, 3.12, 0, 10.4, 0.3, 984],
-  botx: [0.95, 3.0, 0, 8.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.95, 0, 8.4, -0.25, 480],
+  wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.25, 0, 8.0, -0.2, 984], bot2: [0.8, 2.35, 0, 8.8, 0.3, 984],
+  botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
 };
@@ -189,7 +188,7 @@ function grave() {
     // Frame 0: the logo fills the screen, spinning away from the camera and into the word.
     const c = clamp((t + 0.05) / (crash + 0.05)), h = t - crash; drift(flies, t); moon.visible = pop < 0.5; flies.forEach((m) => { m.visible = pop < 0.5; });
     if (h < 0) { claude.position.set(mix(0.9, 0, c ** 2), mix(3.3, 5.4, c ** 2), mix(3.4, -1.2, c ** 2)); claude.rotation.set(0, (1 - c) * 0.35, (1 - c) * 4); claude.scale.setScalar(1); }
-    else { const q = ease(h / 0.42); claude.position.set(mix(0, 1.0, q), mix(5.4, 2.26, q ** 1.5), mix(-1.2, 0, q)); claude.rotation.set(0, 0, (1 - q) * 6); claude.scale.setScalar(mix(1.1, 0.252, q)); } // then it lands, and Claude is under it
+    else { const q = ease(h / 0.42); claude.position.set(mix(0, 1.0, q), mix(5.4, 1.14, q ** 1.5), mix(-1.2, 0, q)); claude.rotation.set(0, 0, (1 - q) * 6); claude.scale.setScalar(mix(1.1, 0.5, q)); } // then it lands and turns into Claude
     claude.visible = h < 0.42; bot.g.visible = !claude.visible; { const b = h - 0.42; if (b > 0 && b < 0.6) { const u = 0.3 * Math.exp(-b * 9) * Math.cos(b * 24); bot.lean.scale.set(1 + u * 0.7, 1 - u, 1); } }
     rows.forEach((w, n) => { w.visible = h < 1.1 && !line.panel; w.letters.forEach((m, i) => { if (h < 0) { m.position.copy(m.home); m.position.y += 0.09 * Math.sin(t * 14 + i); m.rotation.set(0, 0, 0.05 * Math.sin(t * 17 + i * 2) * c); } else fling(m, i + n * 9, h, { up: 5, wide: 6, near: 7 }); }); });
     const s = t - stamp; const q = s > 0 ? 1 + 0.09 * Math.exp(-s * 10) * Math.cos(s * 30) : 1; stone.scale.set(q * (1 - pop), q * (1 - pop) || 0.001, 1); stone.visible = soil.visible = pop < 1 && !line.panel && t > crash + 0.12;
@@ -359,7 +358,7 @@ function draw(frame) {
     c.face(p, t, o + 1, talk);
     const idle = Math.sin(t * 2.6 + o * 2); const beat = who === line.who ? talk : 0;
     if (who === 'sam') { c.body.rotation.y = p.yaw * 0.45; c.head.rotation.set(p.pitch + beat * 0.07, p.yaw * 0.55, idle * 0.025 + beat * 0.03); c.body.position.y = 0.6 + idle * 0.012 + beat * 0.03; }
-    else { c.lean.rotation.y = p.yaw * 0.85; c.lean.rotation.x = p.pitch * 0.4; c.lean.rotation.z = idle * 0.02; const hop = line.who === 'bot' ? Math.abs(Math.sin(Math.min(own, 0.45) / 0.45 * Math.PI)) * 0.22 : 0; c.lean.position.y = hop; c.lean.scale.set(1 - beat * 0.025, 1 + beat * 0.045, 1); c.cover.rotation.y = beat * 0.06; c.ribbon.rotation.z = Math.sin(t * 2.6) * 0.12 + 0.25 * beat * Math.sin(t * 15); }
+    else { c.lean.rotation.y = p.yaw * 0.85; c.lean.rotation.x = p.pitch * 0.4; c.lean.rotation.z = idle * 0.02; const hop = line.who === 'bot' ? Math.abs(Math.sin(Math.min(own, 0.45) / 0.45 * Math.PI)) * 0.22 : 0; c.lean.position.y = hop; c.lean.scale.set(1 - beat * 0.025, 1 + beat * 0.045, 1); c.cover.rotation.y = beat * 0.06; }
     const w = p.wave * Math.sin(t * 13) * 0.35;
     c.arms[0].rotation.set(who === 'sam' ? -0.15 : 0, 0, -(p.a + idle * 0.05)); c.arms[1].rotation.set(who === 'sam' ? -0.15 : 0, 0, p.b + idle * 0.05 + w);
   }

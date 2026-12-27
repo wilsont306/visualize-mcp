@@ -1,5 +1,5 @@
 {
- "student": "",
+ "student": "jun",
  "students": {
   "note": "Set `student` above to kai, mina, jun or yuna and every reel uses that one. While it is empty, each reel uses its own.",
   "kai": {
@@ -55,7 +55,7 @@
       ],
       [
        "slam",
-       1.42
+       1.38
       ],
       [
        "pop",
