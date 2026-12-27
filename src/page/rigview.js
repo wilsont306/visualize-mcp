@@ -52,7 +52,7 @@ export function rigBlock(b, { c, tell, rich, plain, btn, player, choice, mayAsk 
   const T = duration(b);
   const frames = filled(b);
   const parts = kinds(b.parts, (p) => plain(names[p.id] ?? words(p.id)), said);
-  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model, ${plain(b.title ?? b.id)}. Its parts are ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
+  const canvas = el('canvas', { className: 'rig-canvas', tabIndex: 0, role: 'img', ariaLabel: `3D model, ${plain(b.title ?? b.id)}. ${parts.length > 1 ? 'Its parts are' : 'Its one part is'} ${parts.map((p) => p.name).join(', ')}. Drag or use the arrow keys to turn it.` });
   const renderer = rendererFor(canvas);
   if (!renderer) return { nodes: compact ? [] : posesList(frames, rich, mayAsk), drawn: false };
   const stage = el('div', { className: 'rig-stage' }, canvas);

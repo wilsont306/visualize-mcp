@@ -71,7 +71,7 @@ test('a question shows its drawing: a name that gives it away is a question mark
   assert.deepEqual(await names(card), { beam: 'beam', pivot: '?', load: '?', push: '?' });
   assert.deepEqual(await card.locator('.look .shape.lit').evaluateAll((all) => all.map((g) => g.dataset.shape)), ['pivot']);
   const said = () => card.locator('.look svg').getAttribute('aria-label');
-  assert.equal(await said(), 'Diagram. The labelled parts are beam. 3 parts are marked with a question mark');
+  assert.equal(await said(), 'Diagram. The labelled part is beam. 3 parts are marked with a question mark');
   const before = await places();
   if (SHOTS) await shoot(tab, frame, 'question-picture');
   await card.locator('.opt').nth(0).click();

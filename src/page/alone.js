@@ -37,7 +37,7 @@ export function withSources(text, sources, cited) {
 // What a step that teaches says, in short; null for one that asks, whose answers are not to go along.
 const TEACHES = {
   note: (b) => [b.text],
-  diagram: (b) => [b.text, b.labels?.length && `A drawing with the parts ${b.labels.map((l) => l.text).join(', ')}.`],
+  diagram: (b) => [b.text, b.labels?.length && `A drawing with the ${b.labels.length > 1 ? 'parts' : 'part'} ${b.labels.map((l) => l.text).join(', ')}.`],
   steps: (b) => b.items.map((s, i) => `${i + 1}. ${s.text}`),
   cycle: (b) => b.stages.map((s) => `${s.name}. ${s.text}`),
   compare: (b) => [`It compares ${b.columns.join(' | ')}.`, ...b.rows.map((r) => `${[r.aspect, ...r.cells].join(' | ')}.`)],
@@ -54,7 +54,7 @@ function pictured(q, drawing) {
   if (!drawing) return null;
   const names = (ids) => (drawing.labels ?? []).filter((l) => ids(l.on)).map((l) => (q.hide?.includes(l.on) ? 'one marked “?”' : quoted(l.text)));
   const [all, lit] = [names(() => true), names((id) => q.highlight?.includes(id))];
-  return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))}` : ''}${all.length ? `${drawing.title ? ',' : ''} with the parts ${all.join(', ')}` : ''}.${lit.length ? ` Lit up ${lit.length > 1 ? 'are' : 'is'} ${lit.join(', ')}.` : ''}`;
+  return `It shows a drawing${drawing.title ? `, ${quoted(clip(drawing.title, 120))}` : ''}${all.length ? `${drawing.title ? ',' : ''} with the ${all.length > 1 ? 'parts' : 'part'} ${all.join(', ')}` : ''}.${lit.length ? ` Lit up ${lit.length > 1 ? 'are' : 'is'} ${lit.join(', ')}.` : ''}`;
 }
 // What the student can choose from in a question, in an order that says nothing, and its picture; null for one they type
 // that has none. drawing: the one the question shows, or whose parts it is about.
