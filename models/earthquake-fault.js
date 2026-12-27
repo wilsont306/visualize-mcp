@@ -13,8 +13,8 @@ const W = 6.75, DEEP = 5.4, LOW = -7.7;
 const OUT = -2.75; // here the fault comes out of the ground
 const FOCUS = [0.75, -3.5]; // on the fault, for it goes down at 45 degrees
 const SLIP = 0.45, MORE = 0.34; // how far each side has gone with the first push, and how much farther with the second
-const NEW = FOCUS[0] + SLIP; // where the ground over the focus was before the slip
-const C = { grass: '#74b08c', soil: '#c99f73', straw: '#dcbf9f', cream: '#f7efe0', mark: '#a4acba', rose: '#efb9ac', gouge: '#eba596', red: '#e2503a', blue: '#2f78e6', violet: '#9a4fd6', ring: '#2c8f7a', road: '#8a8c93' };
+const over = (s) => FOCUS[0] + s * SLIP, NEW = over(1); // where the ground over the focus was before the slip
+const C = { frame: '#6e4a3c', grass: '#74b08c', soil: '#c99f73', straw: '#dcbf9f', cream: '#f7efe0', mark: '#a4acba', rose: '#efb9ac', gouge: '#eba596', red: '#e2503a', blue: '#2f78e6', violet: '#9a4fd6', ring: '#cf1470', road: '#8a8c93' };
 const col = (c) => new THREE.Color(c), mixed = (a, b, t) => col(a).lerp(col(b), clamp(t)), range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 let seed = 23;
@@ -43,15 +43,15 @@ const line = (k, x, z = 0) => (k === 0 || k === BEDS.length - 1 ? BEDS[k][0] : k
 const out = (a, b, t) => { const s = clamp((t - a) / (b - a)); return s * s * (3 - 2 * s); };
 const pushed = (t) => SLIP * out(0.05, 0.95, t) + MORE * out(5.2, 5.97, t);
 const slipped = (t) => { const s = clamp((t - 1.42) / 0.5); return SLIP * (s <= 0 ? 0 : s >= 1 ? 1 : 1 - exp(-6.5 * s) * cos(11 * s) * (1 - s)); }; // the bent rock springs, and shakes a little
-const RUN = 5.2, FIRST = 3.72, NEXT = 1.6;
+const RUN = 6.9, FIRST = 5.32, NEXT = 1.8;
 const ringAt = (i, t) => FIRST - NEXT * i - (t < 4 ? 0 : RUN * (4.97 - min(t, 4.97))); // how wide a ring of surface waves is
-const heave = (t) => 0.135 * out(4.36, 4.62, t) * (1 - out(5.02, 5.2, t));
-const swell = (r, t) => (heave(t) ? heave(t) * (0.75 + 0.25 * step(0, 0.8, r)) * (1 - step(3.9, 4.9, r)) * cos((2 * PI * (r - ringAt(0, t))) / NEXT) : 0);
+const heave = (t) => 0.135 * out(4.25, 4.5, t) * (1 - out(5.02, 5.2, t));
+const swell = (r, t) => (heave(t) ? heave(t) * (0.75 + 0.25 * step(0, 0.8, r)) * (1 - step(5.4, 6.6, r)) * cos((2 * PI * (r - ringAt(0, t))) / NEXT) : 0);
 /** Where a point of the block is. s: which side of the fault it is on. What stands on the ground goes with the ground. */
 function goes(s, [x, y, z], t) {
   const h = min(y, 0), far = 1 - exp(-abs(x - fault(h, z)) / 1.2), a = slipped(t), all = a + (pushed(t) - a) * far;
   const w = clamp((h - LOW) / (LAST - LOW)); // the block ends below at one height: what has slid lower isn't shown
-  return [x - s * all * (w + (1 - w) * far), y + s * all * w + (s > 0 ? swell(hypot(x - NEW, z), t) * exp(h / 0.8) : 0), z];
+  return [x - s * all * (w + (1 - w) * far), y + s * all * w + swell(hypot(x - over(s), z), t) * exp(h / 0.8), z];
 }
 
 // ---- meshes
@@ -74,7 +74,6 @@ function skin(id, at, tri, tint, { mat = MAT.rock, ink = null, pale = false, bar
 const onSide = (s, P) => (t) => P.map((p) => goes(s, p, t));
 const drawn = (id, at, px = 1.25, color = INK, lift = 0.0014) => { const o = as(id, lines(at(0), stroke(px, color, lift))); acts.push((t) => o.userData.set(at(t))); return o; };
 const path = (id, s, P, px, color) => drawn(id, (t) => chain(P.map((p) => V(...goes(s, p, t)))), px, color);
-const kept = (i) => (i % 2 ? 0.014 : 0); // a line that is straight at rest is thinned to its ends, and then can't follow the waves: a hair's breadth to and fro keeps its points
 const strokesOn = (id, s, list, px, color) => drawn(id, (t) => list.flatMap((P) => chain(P.map((p) => V(...goes(s, p, t))))), px, color);
 /** Several shapes, each of one colour, as one. */
 function joined(id, parts, { ink = THIN, mat = MAT.thing, crease = 0.5 } = {}) {
@@ -94,7 +93,7 @@ export function make() {
   for (const s of [-1, 1]) {
     // ---- the cut faces: in front, at the side and at the back
     for (let k = 0; k < BEDS.length - 1; k++) {
-      const [, name, colour] = BEDS[k], id = own(name, s), n = s > 0 && k < 6 ? 84 : 46;
+      const [, name, plain] = BEDS[k], colour = s < 0 && k > 1 ? mixed(plain, '#75605a', 0.2) : plain, id = own(name, s), n = s > 0 && k < 6 ? 84 : 46;
       for (const z of [0, -DEEP]) {
         const h = BEDS[k][0] - BEDS[k + 1][0], m = z ? 3 : max(3, ceil(h / 0.1)), P = [];
         for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const y0 = BEDS[k][0] - (h * j) / m, x = s * W + (edge(s, y0, z) - s * W) * spread(i / n), y = line(k, x, z) + (line(k + 1, x, z) - line(k, x, z)) * (j / m); P.push([s * W + (edge(s, y, z) - s * W) * spread(i / n), y, z]); }
@@ -132,25 +131,31 @@ export function make() {
     const inks = { none: ['turf', 1, INK], sand: ['foot', 1.7, '#a07a52'], lime: ['bed1', 0.9, '#b7a67e'], slate: ['mark', 0.9, '#69738a'], grit: ['bed4', 1, '#b96f60'], cracks: ['foot', 0.95, '#94704a'], roots: ['turf', 0.9, '#7c5431'], stones: ['bed3', 0.8, '#7d715a'] };
     for (const [kind, list] of Object.entries(marks)) if (list.length) add(strokesOn(own(inks[kind][0], s), s, list, inks[kind][1], inks[kind][2]));
 
+    // ---- a line round the whole block, for its name stands for all its layers
+    { const i = 0.24, slant = 0.42, corners = [[s * (W - i), -i - 0.12], [edge(s, -i - 0.12) + s * slant, -i - 0.12], [edge(s, LOW + i) + s * (s > 0 ? slant : slant), LOW + i], [s * (W - i), LOW + i]], round = 0.2, P = [];
+      corners.forEach((c, k) => { const to = (q) => { const d = [q[0] - c[0], q[1] - c[1]], l = hypot(...d); return [c[0] + (d[0] * round) / l, c[1] + (d[1] * round) / l]; }, a = to(corners[(k + 3) % 4]), b = to(corners[(k + 1) % 4]); for (let j = 0; j <= 5; j++) { const u = j / 5; P.push([0, 1].map((q) => (1 - u) ** 2 * a[q] + 2 * u * (1 - u) * c[q] + u * u * b[q])); } const next = corners[(k + 1) % 4], end = [0, 1].map((q) => next[q] + ((c[q] - next[q]) * round) / hypot(next[0] - c[0], next[1] - c[1])), n = 26; for (let j = 1; j < n; j++) P.push([0, 1].map((q) => b[q] + ((end[q] - b[q]) * j) / n)); });
+      const m = P.length, Q = P.flatMap(([x, y], k) => { const a = P[(k + m - 1) % m], b = P[(k + 1) % m], l = hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; return [-1, 1].map((e) => [x + e * 0.06 * nx, y + e * 0.06 * ny, 0.01]); }), tri = range(m, (k) => { const a = 2 * k, b = 2 * ((k + 1) % m); return [a, a + 1, b, a + 1, b + 1, b]; }).flat();
+      add(skin(id, onSide(s, Q), tri, null, { mat: paint(C.frame, { rough: 0.7, coat: 0 }), pale: true, face: [0, 0, 1] })); }
+
     // ---- the land
     { const n = s > 0 ? 84 : 54, m = s > 0 ? 44 : 30, P = [], id = own('turf', s); for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const z = (-DEEP * j) / m; P.push([s * W + (edge(s, 0, z) - s * W) * spread(i / n) ** 0.9, 0, z]); }
       add(skin(id, onSide(s, P), sheet(n, m, s > 0), (i, x, y, z) => mixed(C.grass, '#3f7f5c', 0.18 + 0.42 * noise(x * 0.8, z * 0.8, 5) + 0.2 * noise(x * 2.6, z * 2.6, 2)).lerp(col('#a9b878'), 0.35 * step(0.7, 0.05, s * (x - fault(0, z)))), { face: [0, 1, 0], mat: MAT.both }));
-      const xs = alongBed(s, 0, 0, 84); add(path(id, s, xs.map((x, i) => [x, 0.002, 0.004 + kept(i)]), 1.3), path(id, s, alongBed(s, 0, -DEEP, 60).map((x, i) => [x, 0.002, -DEEP - kept(i)]), 1.3), path(id, s, range(20, (i) => [s * W, 0.002, (-DEEP * i) / 19]), 1.3), path(id, s, range(40, (i) => [edge(s, 0, (-DEEP * i) / 39), 0.003, (-DEEP * i) / 39]), 1.3));
+      const xs = alongBed(s, 0, 0, 84); add(path(id, s, xs.map((x) => [x, 0.002, 0.004]), 1.3), path(id, s, alongBed(s, 0, -DEEP, 60).map((x) => [x, 0.002, -DEEP]), 1.3), path(id, s, range(20, (i) => [s * W, 0.002, (-DEEP * i) / 19]), 1.3), path(id, s, range(40, (i) => [edge(s, 0, (-DEEP * i) / 39), 0.003, (-DEEP * i) / 39]), 1.3));
       const tufts = []; for (let i = 0; i < 260; i++) { const x = any(-W + 0.1, W - 0.1), z = -any(0.1, DEEP - 0.1); if (s * (x - edge(s, 0, z)) < 0.1 || abs(z + 2.75) < 0.62) continue; for (const d of [-0.035, 0.005, 0.04]) tufts.push([[x + d * 0.4, 0.005, z], [x + d, 0.09 - abs(d), z]]); }
       add(strokesOn(id, s, tufts, 0.9, '#3d7a58')); }
 
     // ---- the road, and a fence beside it: both go right across the fault
     { const id = s < 0 ? 'roadf' : 'roadh', mid = (x) => -2.75 + 0.18 * sin(0.55 * x + 0.6), n = 80, half = 0.42, rows = [[-half - 0.03, -0.01], [-half, 0.045], [-half + 0.09, 0.05], [0, 0.065], [half - 0.09, 0.05], [half, 0.045], [half + 0.03, -0.01]];
-      const X = (i, o) => { const z = mid(OUT) + o; return s * W + (edge(s, 0, z) - s * W) * spread(i / n); }, P = []; for (let i = 0; i <= n; i++) for (const [o, y] of rows) { const x = X(i, o); P.push([x, y, mid(x) - o]); }
+      const X = (i, o) => { const z = mid(OUT) + o; return s * W + (fault(0, z) - s * W) * spread(i / n); }, P = []; for (let i = 0; i <= n; i++) for (const [o, y] of rows) { const x = X(i, o); P.push([x, y, mid(x) - o]); }
       add(skin(id, onSide(s, P), sheet(n, rows.length - 1, s > 0), (i, x) => mixed(C.road, '#5f6168', 0.15 + 0.2 * noise(x * 3, i % 7)), { face: [0, 1, 0] }));
-      for (const o of [-half, half]) add(path(id, s, range(n + 1, (i) => { const x = X(i, o); return [x, 0.05 + kept(i), mid(x) - o]; }), 1.1));
+      for (const o of [-half, half]) add(path(id, s, range(n + 1, (i) => { const x = X(i, o); return [x, 0.05, mid(x) - o]; }), 1.1));
       const Q = [], tri = []; for (let i = 0; i < 12; i++) { const a = -W + 0.3 + i * 1.13, b = a + 0.55; if (s * (a - edge(s, 0, mid(a))) < 0.08 || s * (b - edge(s, 0, mid(b))) < 0.08) continue; const q = Q.length; for (let j = 0; j <= 3; j++) for (const w of [-0.045, 0.045]) { const x = a + ((b - a) * j) / 3; Q.push([x, 0.074, mid(x) - w]); } for (let j = 0; j < 3; j++) tri.push(q + 2 * j, q + 2 * j + 2, q + 2 * j + 1, q + 2 * j + 1, q + 2 * j + 2, q + 2 * j + 3); }
       add(skin(id, onSide(s, Q), tri, () => col('#ffffff'), { pale: true, face: [0, 1, 0] }));
       // the fence
       const F = [], T = [], bar = (a, b, w, d) => { const q = F.length, up = a[0] === b[0]; for (const e of [a, b]) for (const [u, v] of [[-w, -d], [w, -d], [w, d], [-w, d]]) F.push(up ? [e[0] + u, e[1], e[2] + v] : [e[0], e[1] + u, e[2] + v]); for (let j = 0; j < 4; j++) { const c = q + j, g = q + ((j + 1) % 4); T.push(...(up ? [c, c + 4, g, g, c + 4, g + 4] : [c, g, c + 4, g, g + 4, c + 4])); } T.push(...(up ? [q + 4, q + 7, q + 6, q + 4, q + 6, q + 5] : [])); };
       const fz = -3.45, xs = range(26, (i) => -W + 0.22 + i * 0.52).filter((x) => s * (x - edge(s, 0, fz)) > 0.05);
       for (const x of xs) bar([x, -0.02, fz], [x, 0.4, fz], 0.038, 0.035);
-      const last = s < 0 ? edge(s, 0, fz) - 0.02 : null, first = s > 0 ? edge(s, 0, fz) + 0.02 : null;
+      const last = s < 0 ? fault(0, fz) : null, first = s > 0 ? fault(0, fz) : null;
       for (const y of [0.17, 0.31]) { const all = [...(first ? [first] : []), ...xs, ...(last ? [last] : [])]; for (let i = 0; i < all.length - 1; i++) if (all[i + 1] - all[i] < 0.7) for (let j = 0; j < 2; j++) bar([all[i] + (j * (all[i + 1] - all[i])) / 2, y, fz + 0.045], [all[i] + ((j + 1) * (all[i + 1] - all[i])) / 2, y, fz + 0.045], 0.026, 0.018); }
       add(skin(id, onSide(s, F), T, () => col('#b98a58'), { ink: THIN, mat: MAT.both })); }
 
@@ -184,8 +189,8 @@ export function make() {
     add(during(f, [1.05, 5.06]), during(dot, [1.05, 5.06])); }
 
   // ---- the two waves through the rock: bands on the cut, and behind it their shells as dashes
-  const P1 = (t) => (t < 2 ? 2.5 : t < 3 ? 2.5 * clamp((t - 2.02) / 0.93) : 2.5 + 1.42 * clamp((t - 3.03) / 0.87)), S1 = (t) => (t < 4 ? 0.58 * P1(t) : 0.58 * 3.92 + 1.55 * clamp((t - 4.0) / 0.36));
-  const WAVES = [['p1', P1, 0, 0.25, C.blue, 4.05], ['p2', P1, 0.52, 0.16, C.blue, 4.05], ['s1', S1, 0, 0.25, C.violet, 4.36], ['s2', S1, 0.5, 0.16, C.violet, 4.36]];
+  const P1 = (t) => (t < 2 ? 2.5 : t < 3 ? 2.5 * clamp((t - 2.02) / 0.93) : 2.5 + 1.42 * clamp((t - 3.03) / 0.87)), S1 = (t) => (t < 4 ? 0.58 * P1(t) : 0.58 * 3.92 + 1.65 * clamp((t - 4.0) / 0.18));
+  const WAVES = [['p1', P1, 0, 0.25, C.blue, 4.05], ['p2', P1, 0.52, 0.16, C.blue, 4.05], ['s1', S1, 0, 0.25, C.violet, 4.26], ['s2', S1, 0.5, 0.16, C.violet, 4.26]];
   for (const [id, R, behind, wide, colour, end] of WAVES) for (const [side, a0] of [['h', -PI / 4], ['f', (3 * PI) / 4]]) {
     const n = 48, r1 = (t) => max(0.03, R(t) - behind), r0 = (t) => max(0.02, r1(t) - wide), z = id[0] === 's' ? 0.03 : 0.02, A = range(n + 1, (i) => a0 + (PI * i) / n), from = R === P1 ? 2.02 : 2.02, start = range(41, (i) => 2.02 + i / 40).find((t) => R(t) - behind > 0.1) ?? from;
     const at = (t) => A.flatMap((a) => [r0(t), (r0(t) + r1(t)) / 2, r1(t)].map((r, j) => [FOCUS[0] + r * cos(a), FOCUS[1] + r * sin(a), z + (j === 1 ? 0.03 : 0)]));
@@ -193,15 +198,15 @@ export function make() {
     for (const r of [r0, r1]) add(during(drawn(id + side, (t) => chain(A.map((a) => V(FOCUS[0] + r(t) * cos(a), FOCUS[1] + r(t) * sin(a), z + 0.004))), 1, id[0] === 'p' ? '#1a4699' : '#5f2791'), [start, end]));
   }
   const thinTube = (P, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 5, r, 5, false);
-  for (const [id, R, colour, end] of [['p1h', P1, C.blue, 4.05], ['s1f', S1, C.violet, 4.36]]) { // one half hoop level and one upright, at radius 1, that grow
+  for (const [id, R, colour, end] of [['p1h', P1, C.blue, 4.05], ['s1f', S1, C.violet, 4.26]]) { // one half hoop level and one upright, at radius 1, that grow
     const rings = [(a) => [cos(a), 0, -sin(a)], (a) => [0, cos(a), -sin(a)]], n = 15, unit = rings.flatMap((f) => range(n, (i) => range(4, (j) => f((PI * (i + 0.2 + (0.6 * j) / 3)) / n))));
     const geo = unit.map((P) => thinTube(P.map((p) => V(...p)), 0.014)), g = mergeGeometries(geo), m = as(id, new THREE.Mesh(g, paint(colour, { rough: 0.6, coat: 0 }))); m.userData.over = true; m.castShadow = m.receiveShadow = false; m.position.set(...FOCUS, 0);
     acts.push((t) => m.scale.setScalar(t < 2 ? 2 : max(0.05, R(t) - 0.12))); add(during(m, [2.25, end]));
   }
   // which way the rock moves in each: to and fro along its way, or across it
-  const both = (len, w = 0.05, h = 0.13) => new THREE.Shape([[-len, 0], [-len + 0.17, h], [-len + 0.17, w], [len - 0.17, w], [len - 0.17, h], [len, 0], [len - 0.17, -h], [len - 0.17, -w], [-len + 0.17, -w], [-len + 0.17, -h]].map(([x, y]) => new THREE.Vector2(x, y)));
-  for (const [id, R, angles, across, colour, end] of [['p1h', P1, [0.3 * PI, 1.6 * PI], 0, '#dcebff', 4.05], ['p1f', P1, [PI], 0, '#dcebff', 4.05], ['s1f', S1, [1.25 * PI + 0.0], 1, '#f0ddff', 4.36], ['s1h', S1, [0.25 * PI], 1, '#f0ddff', 4.36]]) for (const a of angles) {
-    const m = as(id, solid(new THREE.ExtrudeGeometry(both(0.42, 0.06, 0.16), { depth: 0.05, bevelEnabled: false }), paint(colour, { rough: 0.5, coat: 0 }), { line: THIN, cast: false })); m.receiveShadow = false; m.rotation.z = a + (across ? PI / 2 : 0);
+  const both = (len, w = 0.075, h = 0.2) => new THREE.Shape([[-len, 0], [-len + 0.28, h], [-len + 0.28, w], [len - 0.28, w], [len - 0.28, h], [len, 0], [len - 0.28, -h], [len - 0.28, -w], [-len + 0.28, -w], [-len + 0.28, -h]].map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const [id, R, angles, across, colour, end] of [['p1h', P1, [0.3 * PI], 0, '#0b2357', 4.05], ['p1f', P1, [PI], 0, '#0b2357', 4.05], ['s1f', S1, [1.25 * PI + 0.0], 1, '#340a57', 4.26], ['s1h', S1, [0.25 * PI], 1, '#340a57', 4.26]]) for (const a of angles) {
+    const m = as(id, solid(new THREE.ExtrudeGeometry(both(0.56), { depth: 0.05, bevelEnabled: false }), paint(colour, { rough: 0.5, coat: 0 }), { line: null, cast: false })); m.receiveShadow = false; m.rotation.z = a + (across ? PI / 2 : 0);
     acts.push((t) => { const r = max(0.1, R(t) - 0.125); m.position.set(FOCUS[0] + r * cos(a), FOCUS[1] + r * sin(a), 0.075); }); add(during(m, [2.55, end]));
   }
 
@@ -214,16 +219,30 @@ export function make() {
     acts.push((t) => { const s = t < 3 ? 1 : max(0.05, out(3.5, 3.75, t)); pin.position.set(...goes(1, [NEW, 0.01, 0], t < 3 ? 2 : t)); pin.position.z = -0.03; pin.scale.setScalar(s); });
     add(during(pin, [3.5, 5.06])); }
   /** A round ridge on the land about the place over the focus. */
-  function ridge(id, R, spans, colour, wide, high, ink) {
-    const n = 48, rows = 6, at = (t) => range(n + 1, (i) => (PI * i) / n).flatMap((a) => range(rows + 1, (j) => { const u = (2 * j) / rows - 1, r = max(0.02, R(t) + u * wide); return goes(1, [NEW + r * cos(a), 0.012 + high * (1 - u * u), -r * sin(a) + (sin(a) < 1e-6 ? 0.006 : 0)], t); }));
-    add(during(skin(id, at, sheet(n, rows, false), null, { mat: paint(colour, { rough: 0.5, coat: 0.2 }), ink, pale: true, face: [0, 1, 0] }), ...spans));
-    for (const u of [-1, 1]) add(during(drawn(id, (t) => chain(range(n + 1, (i) => { const a = (PI * i) / n, r = max(0.02, R(t) + u * wide), p = goes(1, [NEW + r * cos(a), 0.02, -r * sin(a)], t); return V(...p); })), 1.2), ...spans));
+  function ridge(id, R, spans, colour, wide, high, { from = 0, to = PI, s = 1, n = 48 } = {}) {
+    const rows = 4, a0 = (i) => from + ((to - from) * i) / n, at = (t) => range(n + 1, a0).flatMap((a) => range(rows + 1, (j) => { const u = (2 * j) / rows - 1, r = max(0.02, R(t) + u * wide); return goes(s, [over(s) + r * cos(a), 0.015 + high * (1 - u * u), -r * sin(a) + (sin(a) < 1e-6 ? 0.006 : 0)], t); }));
+    add(during(skin(id, at, sheet(n, rows, false), null, { mat: paint(colour, { rough: 0.6, coat: 0 }), pale: true, face: [0, 1, 0] }), ...spans));
   }
-  ridge('gp', (t) => 0.25 + 0.7 * clamp((t - 3.8) / 0.18), [[3.8, 4.15]], C.blue, 0.13, 0.07, null);
-  for (const i of [0, 1, 2]) { const start = range(100, (k) => 4.3 + k / 100).find((t) => ringAt(i, t) > 0.22); ridge(`roll${i + 1}`, (t) => ringAt(i, t), [[start, 5.06]], C.ring, 0.17, 0.09, null); }
+  ridge('gp', (t) => 0.25 + 0.7 * clamp((t - 3.8) / 0.18), [[3.8, 4.1]], C.blue, 0.13, 0.07);
+  ridge('s1h', (t) => 0.25 + 0.7 * clamp((t - 4.13) / 0.12), [[4.14, 4.26]], C.violet, 0.13, 0.07);
+  const begins = (i, r) => range(200, (k) => 4.2 + k / 200).find((t) => ringAt(i, t) > r) ?? 5, WIDE = 0.1, STEP = FOCUS[0] - (OUT - SLIP); // how far it is to the step in the ground
+  for (const i of [1, 2]) ridge(`roll${i + 1}`, (t) => ringAt(i, t), [[begins(i, 0.2), 5.06]], C.ring, WIDE, 0.06);
+  // The first ring runs over the step on to the other block: there in short pieces, each of which changes over when it comes to the step.
+  const last = Math.acos(-STEP / (FIRST + 0.1)), parts = 8; ridge('roll1', (t) => ringAt(0, t), [[begins(0, 0.2), 5.06]], C.ring, WIDE, 0.06, { to: last });
+  for (let k = 0; k < parts; k++) { const from = last + ((PI - last) * k) / parts, to = last + ((PI - last) * (k + 1)) / parts, there = begins(0, -STEP / cos((from + to) / 2)); ridge('roll1', (t) => ringAt(0, t), [[begins(0, 0.2), there - 0.026]], C.ring, WIDE, 0.06, { from, to, n: 4 }); if (there < 4.97) ridge('roll1', (t) => ringAt(0, t), [[there, 5.06]], C.ring, WIDE, 0.06, { from, to, n: 4, s: -1 }); }
+  for (const a of [0.08, 0.36, 0.66, 0.92]) { // which way they run
+    const m = as('roll3', arrow(V(0, 0, 0), V(0.95, 0, 0), paint(C.ring, { rough: 0.6, coat: 0 }), { r: 0.075, head: 0.22, long: 0.4, line: THIN })), g = new THREE.Group(); m.traverse((o) => (o.castShadow = o.receiveShadow = false)); g.add(m); g.rotation.y = a * PI;
+    acts.push((t) => { const r = ringAt(2, t) + 0.14, p = goes(1, [NEW + r * cos(a * PI), 0, -r * sin(a * PI)], t); g.position.set(p[0], p[1] + 0.16, p[2]); }); add(during(g, [begins(2, 0.3), 5.06])); }
+
+  // ---- which way each side has slipped: two half arrows along the fault
+  for (const [id, s] of [['hang', 1], ['foot', -1]]) {
+    const half = new THREE.Shape([[-1.05, 0], [1.05, 0], [0.3, -0.56], [0.3, -0.21], [-1.05, -0.21]].map(([x, y]) => new THREE.Vector2(x, y))), m = as(id, solid(new THREE.ExtrudeGeometry(half, { depth: 0.07, bevelEnabled: false }), paint('#2a3246', { rough: 0.6, coat: 0 }), { line: THIN, cast: false })); m.receiveShadow = false;
+    m.rotation.z = s > 0 ? 0.75 * PI : -0.25 * PI;
+    const y = -5.05, off = 0.3; acts.push((t) => { const go = 0.9 * (clamp((t - 1.42) / 0.3) - 0.5); m.position.set(OUT - y + s * (off - go * 0.7071), y + s * (off + go * 0.7071), 0.06); }); add(during(m, [1.45, 2.1]));
+  }
 
   // ---- the push from both sides
-  for (const [id, s] of [['pushL', -1], ['pushR', 1]]) { const y = -4.15, z = s < 0 ? -1.2 : -0.1, a = as(id, arrow(V(s * 1.55, 0, 0), V(0, 0, 0), paint('#f08c3a', { rough: 0.45 }), { r: 0.2, head: 0.44, long: 0.62 })); a.traverse((o) => (o.castShadow = o.receiveShadow = false));
+  for (const [id, s] of [['pushL', -1], ['pushR', 1]]) { const y = -4.6, z = s < 0 ? -1.2 : -0.1, a = as(id, arrow(V(s * 1.55, 0, 0), V(0, 0, 0), paint('#f08c3a', { rough: 0.45 }), { r: 0.2, head: 0.44, long: 0.62 })); a.traverse((o) => (o.castShadow = o.receiveShadow = false));
     const g = new THREE.Group(); g.add(a); acts.push((t) => g.position.set(s * (W + 0.06) - s * pushed(t) + s * 0.35 * (1 - out(0.03, 0.4, t) * (t < 3 ? 1 : 0) - (t > 3 ? out(5.15, 5.5, t) : 0)), y, z)); add(during(g, [0.04, 1.35], [5.15, 6])); }
 
   // ---- houses and trees. Each stands on the ground and leans with it
@@ -240,7 +259,7 @@ export function make() {
   }
   const put = (n, s, x, z, turn, stack = true, tilt) => { const o = new THREE.Group(), h = house(n, turn); if (stack) { const c = joined(`h${n}stack`, chimney()); c.position.set(STACK.x, 0.84, STACK.z); h.add(c); } o.add(h); stands(o, s, x, z, tilt); return o; };
   put(1, -1, -5.0, -1.55, 0.2); put(3, 1, 4.0, -4.3, -0.15);
-  const H2 = [4.6, -1.5], leans = (t) => -0.05 * out(4.6, 4.8, t); put(2, 1, ...H2, 0.12, false, leans);
+  const H2 = [4.6, -1.5], leans = (t) => -0.05 * out(4.6, 4.8, t) * (t < 5.3 ? 1 : 0); put(2, 1, ...H2, 0.12, false, leans);
   { // the chimney that falls: whole while it stands, then in three pieces that tumble over the edge of the roof
     const cuts = [[0, 0.2], [0.2, 0.42], [0.42, 0.62]], rows = 6, at = [STACK.x + 0.02, 0.84, STACK.z + 0.02], land = [[0.52, 0.12, 0.75, 1.9], [0.98, 0.12, 0.62, 1.45], [1.42, 0.13, 0.78, 2.9]];
     cuts.forEach(([a, b], k) => {
@@ -248,10 +267,10 @@ export function make() {
       if (k === 2) parts.push([cube(STACK.w + 0.08, 0.07, STACK.d + 0.08, 0, 0.655 - (a + b) / 2, 0), '#8f98aa'], [new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12).translate(0, 0.74 - (a + b) / 2, 0), '#b4553f']);
       const m = joined('h2stack', parts), mid = [at[0], at[1] + (a + b) / 2, at[2]], [lx, ly, lz, turn] = land[k];
       acts.push((t) => {
-        const go = clamp((t - 4.58 - 0.015 * (2 - k)) / 0.26), base = goes(1, [H2[0], 0, H2[1]], t), rest = goes(1, [H2[0] + lx, 0, H2[1] + lz], t), p = goes(1, [H2[0] - 0.6, 0, H2[1]], t), q = goes(1, [H2[0] + 0.6, 0, H2[1]], t), lean = Math.atan2(q[1] - p[1], q[0] - p[0]) + leans(t);
+        const go = t > 5.3 ? 0 : clamp((t - 4.58 - 0.015 * (2 - k)) / 0.26), base = goes(1, [H2[0], 0, H2[1]], t), rest = goes(1, [H2[0] + lx, 0, H2[1] + lz], t), p = goes(1, [H2[0] - 0.6, 0, H2[1]], t), q = goes(1, [H2[0] + 0.6, 0, H2[1]], t), lean = Math.atan2(q[1] - p[1], q[0] - p[0]) + leans(t);
         const stand = [base[0] + mid[0] * cos(lean) - mid[1] * sin(lean), base[1] + mid[0] * sin(lean) + mid[1] * cos(lean) - 0.02, base[2] + mid[2]], f = go * go;
         m.position.set(stand[0] + (rest[0] - stand[0]) * go, stand[1] + (rest[1] + ly - stand[1]) * f + 0.5 * go * (1 - go), stand[2] + (rest[2] - stand[2]) * go); m.rotation.z = lean * (1 - go) - turn * go;
-      }); add(m);
+      }); add(during(m, [0, 5.2], [5.45, 6])); // a hundred years later it is mended
     }); }
   function fir(n, s, x, z, h) { // a fir in four tiers, each with a ragged edge
     const g = new THREE.Group(); g.add(as(`t${n}trunk`, solid(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 10).translate(0, 0.22, 0), paint('#a5713f', { rough: 0.8, coat: 0 }), { line: THIN })));
@@ -264,24 +283,24 @@ export function make() {
   // ---- clods that break off the new step
   { const list = range(16, (i) => ({ z: -0.12 - (i / 16) * (DEEP - 0.3) + any(-0.08, 0.08), x: any(0.1, 0.5), r: any(0.07, 0.15), k: i })), unit = new THREE.IcosahedronGeometry(1, 1), U = range(unit.attributes.position.count, (i) => new THREE.Vector3().fromBufferAttribute(unit.attributes.position, i).toArray());
     const at = (t) => list.flatMap(({ z, x, r, k }) => { const f = t < 1 ? 1 : clamp((t - 1.56) / 0.2), end = goes(-1, [fault(0, z) - 2 * SLIP - x * 0.9 + 0.2, r * 0.5, z], t); return U.map(([a, b, c]) => { const j = 1 + 0.3 * noise(a * 1.5 + k * 3, b * 1.5, c * 1.5); return [end[0] + 0.25 * (1 - f) + a * r * j * 1.2, end[1] + 0.8 * (1 - f * f) + b * r * j * 0.8, end[2] + c * r * j]; }); });
-    add(during(skin('turff', at, range(U.length * list.length, (i) => i), (i) => mixed(C.soil, '#7d5533', 0.25 + 0.3 * noise(i * 0.1, 2)), { ink: THIN, mat: MAT.thing }), [1.56, 6])); }
+    add(during(skin('turff', at, range(U.length * list.length, (i) => i), (i) => mixed(C.soil, '#7d5533', 0.25 + 0.3 * noise(i * 0.1, 2)), { ink: THIN, mat: MAT.thing }), [1.56, 5.2])); }
 
   const here = (s, p, t) => V(...goes(s, p, t)), wave = (R, a, off = 0.125) => (t) => { const r = max(0.12, R(t) - off); return V(FOCUS[0] + r * cos(a), FOCUS[1] + r * sin(a), 0.08); };
-  const pAt = wave(P1, -0.42), sAt = wave(S1, 1.06 * PI);
+  const pAt = wave(P1, -0.42), sAt = wave(S1, 1.42 * PI);
   return {
     model, steps: 6, floor: LOW, view: { yaw: -0.32, pitch: 0.42, dist: 27, look: V(0, -3.05, -1.5), reach: 8 },
     times: [2000, 2400, 2200, 2000, 3200, 2200],
-    lit: { focus: 0.1, epi: 0.08, gp: 0.15, markf: 0.85, markh: 0.85 },
-    small: { bump3: { at: V(FOCUS[0], FOCUS[1], 0.13), room: 0.4, beside: [10, 175], during: [[0, 1.1], [5.3, 6]], wide: [[0, 1]] },
-      roll1: { at: (t) => { const r = clamp(ringAt(0, t), 0.3, FIRST), a = 0.72 * PI; return V(...goes(1, [NEW + r * cos(a), 0.12, -r * sin(a)], t)); }, room: 0.6, beside: [-70, -110], during: [[4.4, 5.06]], wide: [[4.4, 5.06]] } },
-    simplified: 'Not to scale. Bends, slip, waves, houses and trees are far too big. The layers begin unbroken. Real slips take only a piece of a fault, and the step in the ground wears away. Only the first two rings of each wave are drawn, with small arrows for the way the rock shakes. Real waves can’t be seen in the rock, and surface waves run over both sides of the fault.',
+    lit: { focus: 0.1, epi: 0.08, gp: 0.1, roll1: 0.03, roll2: 0.03, roll3: 0.03, markf: 0.85, markh: 0.85 },
+    small: { bump3: { at: V(FOCUS[0], FOCUS[1], 0.13), room: 0.4, beside: [10, 175], during: [[0, 1.1], [5.3, 6]], wide: [[0, 1], [5.45, 6]] },
+      roll1: { at: (t) => { const r = clamp(ringAt(1, t), 0.25, FIRST), a = 0.9 * PI; return V(...goes(1, [NEW + r * cos(a), 0.12, -r * sin(a)], t)); }, room: 0.6, beside: [-150, -130], during: [[4.4, 5.06]] } },
+    simplified: 'Not to scale. Bends, slip, waves, houses and trees are far too big. The layers begin unbroken. Real slips take only a piece of a fault, and the step in the ground wears away. Only the first two rings of each wave are drawn, with small arrows for the way the rock shakes. The thin dashed curves are the same waves deeper in the rock, for they spread as balls. Real waves can’t be seen in the rock.',
     pose(t) { for (const act of shown) act(t); for (const act of acts) act(t); },
     names(t) {
       return [
-        { id: 'foot', at: here(-1, [-4.9, -5.2, 0.02], t), dx: -190, dy: 20, near: 15 }, { id: 'markf', at: here(-1, [-5.3, -2.85, 0.02], t), dx: -170, dy: -10, near: 13 },
-        { id: 'hang', at: here(1, [5.6, -2.1, 0.02], t), dx: 160, dy: -10, near: 15 }, { id: 'fault', at: V(fault(-6.75), -6.75, 0.03), dx: 210, dy: 20, near: 11 },
-        { id: 'p1h', at: pAt(t), dx: 260, dy: 40, near: 13 }, { id: 's1f', at: sAt(t), dx: -330, dy: 60, near: 11 },
-        { id: 'focus', at: V(...FOCUS, 0.2), dx: 330, dy: -60, near: 10 }, { id: 'epi', at: here(1, [NEW, 1.12, 0.2], max(t, 2)), dx: 130, dy: -60, near: 11 },
+        { id: 'foot', at: here(-1, [-W + 0.24, -5.2, 0.02], t), dx: -190, dy: 20, near: 15 }, { id: 'markf', at: here(-1, [-5.3, -2.85, 0.02], t), dx: -170, dy: -10, near: 13 },
+        { id: 'hang', at: here(1, [W - 0.24, -2.1, 0.02], t), dx: 160, dy: -10, near: 15 }, { id: 'fault', at: V(fault(-6.75), -6.75, 0.03), dx: 210, dy: 20, near: 11 },
+        { id: 'p1h', at: pAt(t), dx: 260, dy: 40, near: 13 }, { id: 's1f', at: sAt(t), dx: -20, dy: 120, near: 11 },
+        { id: 'focus', at: V(...FOCUS, 0.2), dx: 330, dy: -60, near: 10 }, { id: 'epi', at: here(1, [NEW, 0.05, 0.02], max(t, 2)), dx: -65, dy: -135, near: 11 },
       ];
     },
   };
