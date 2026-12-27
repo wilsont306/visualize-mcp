@@ -648,7 +648,7 @@ export const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
   const buffer = await recordClip(tab);
   const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
   await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
-  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
+  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm is \\d+\\.\\d s long\\.$`).test(t), `the clip from ${name}, with its length`);
 };
 // A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
 // different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts

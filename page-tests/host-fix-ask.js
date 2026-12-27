@@ -961,7 +961,7 @@ test('chat-8: on the run, the questions about its practice name the practice pro
     const named = ['Can you give me a hint for the practice problem?', 'Can you say the practice problem another way?', 'Which idea do I need for the practice problem?'];
     assert.deepEqual(await ask(frame), named);
     const problem = await now(frame).locator('.algo-practice .q').textContent();
-    assert.equal(await tap(frame, seen, named[0]), `${from(k + 1, blocks.length, blocks[k], topic)} The practice problem: “${problem}” I haven’t answered it yet. ${named[0]}`);
+    assert.equal(await tap(frame, seen, named[0]), `${from(k + 1, blocks.length, blocks[k], topic)} The practice problem is “${problem}” I haven’t answered it yet. ${named[0]}`);
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

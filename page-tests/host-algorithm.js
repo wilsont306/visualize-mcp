@@ -391,7 +391,7 @@ test('with Predict on, each partition after the first asks where its pivot lands
       assert.equal(q, x.q);
       assert.deepEqual(await ask.locator('button').allTextContents(), x.options.map((o) => o.text));
       await ask.getByRole('button', { name: x.options.find((o) => o.value === x.answer).text, exact: true }).click();
-      assert.match(await ask.textContent(), new RegExp(`^Right: ${x.why.replace(/[.+?()]/g, '\\$&')}`));
+      assert.match(await ask.textContent(), new RegExp(`^Right\\. ${x.why.replace(/[.+?()]/g, '\\$&')}`));
     }
     assert.deepEqual(asked.map(([k]) => k), run.asks.map((x) => x.at), 'one question per partition after the first');
     assert.equal(asked.length, run.steps.filter((s) => s.op === 'pivot').length - 1);

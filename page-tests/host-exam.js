@@ -691,7 +691,7 @@ test('Ask, once it is handed in: what to go over first, and whether an answer co
     assert.deepEqual(await asks(), ['Why is my answer wrong?', 'Could my answer be right too?', 'Can you explain the idea behind this?', 'Can you ask me another one like this?']);
     await now(frame).locator('.ask-list .btn-row').nth(1).click();
     await until(() => seen.messages.length, (n) => n === 2, 'the message');
-    assert.equal(seen.messages[1], `I took the test “Photosynthesis” and am looking at its answers. Question 1 of 10: “${QUESTIONS[0].q}” I answered “Glucose”, but it wasn’t right. The answer was “ATP”. Could my answer be right too? Check it against the sources and tell me plainly.`);
+    assert.equal(seen.messages[1], `I took the test “Photosynthesis” and am looking at its answers. Question 1 of 10 is “${QUESTIONS[0].q}” I answered “Glucose”, but it wasn’t right. The answer was “ATP”. Could my answer be right too? Check it against the sources and tell me plainly.`);
   } finally {
     await tab.close();
   }
@@ -912,7 +912,7 @@ test('from the results a press goes to the step on the question whose new case w
     await frame.locator('#ask-btn').click();
     await now(frame).locator('.ask-list .btn-row').first().click();
     await until(() => seen.messages.length, (n) => n === before + 1, 'the message');
-    assert.ok(seen.messages.at(-1).includes(`Problem 2 of 3: “${count.problems[1].q}”`), seen.messages.at(-1));
+    assert.ok(seen.messages.at(-1).includes(`Problem 2 of 3 is “${count.problems[1].q}”`), seen.messages.at(-1));
     // On one page too.
     await toStep(frame, -1);
     await now(frame).locator('.look-again .btn-row').click();
@@ -1230,7 +1230,7 @@ test('a test is as it was when the page loads again: the answers, the doubts, th
     assert.equal(await at(page), 'step-results');
     assert.deepEqual(await results(page), how);
     await page.locator('#chips .chip').nth(2).click();
-    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer: 1800/);
+    assert.match(await now(page).locator('.comment').innerText(), /^Counted as correct\s+The answer is 1800\./);
     // Their word counts only where they could give it: not for another number, whatever the browser holds.
     await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key).replace('"1.800"', '"1"')), KEPT);
     await again();
@@ -1502,7 +1502,7 @@ test('where the chat takes no message, Teach me gives its text to copy', { timeo
     await press(frame);
     await now(frame).getByRole('button', { name: 'Teach me Counting with the equation' }).click();
     assert.ok(await now(frame).locator('.by-topic li').first().locator('#copy-text').isVisible(), 'under its row');
-    assert.match(await frame.locator('#copy-text').inputValue(), /^Please teach me “Counting with the equation” in a short lesson: .* and end with two new questions on it\.$/);
+    assert.match(await frame.locator('#copy-text').inputValue(), /^Please teach me “Counting with the equation” in a short lesson of 3 or 4 steps.* and end with two new questions on it\.$/);
     assert.deepEqual(seen.messages, []);
   } finally {
     await tab.close();

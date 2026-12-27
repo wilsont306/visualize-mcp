@@ -160,7 +160,7 @@ test('Ask opens a list that fits the step: the opening card, a reading step, the
     const named = ['Can you give me a hint for the practice problem?', 'Can you say the practice problem another way?', 'Which idea do I need for the practice problem?'];
     assert.deepEqual(await ask(frame), named);
     const problem = await now(frame).locator('.algo-practice .q').textContent();
-    assert.equal(await tap(frame, seen, named[0]), `${from(2, n, run, topic)} The practice problem: “${problem}” I haven’t answered it yet. ${named[0]}`);
+    assert.equal(await tap(frame, seen, named[0]), `${from(2, n, run, topic)} The practice problem is “${problem}” I haven’t answered it yet. ${named[0]}`);
 
     // A quiz before an answer: a hint first, and nothing that could give the answer away.
     await frame.locator('.chip').nth(3).click();
@@ -400,7 +400,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     await press(frame);
     await until(() => now(frame).locator('.band').textContent(), (t) => /^Correct/.test(t), 'the first problem marked right');
     assert.deepEqual(await ask(frame), ['Why is that the right answer?', 'Can you ask me a harder one like this?', IDEA]);
-    assert.equal(await tap(frame, seen, 'Why is that the right answer?'), `${start} Problem 1 of 2: “${first.q}” I answered “${first.answer}” and it was right. Why is that the right answer?`);
+    assert.equal(await tap(frame, seen, 'Why is that the right answer?'), `${start} Problem 1 of 2 is “${first.q}” I answered “${first.answer}” and it was right. Why is that the right answer?`);
 
     // The second, missed and then shown: with every answer out, the lesson's question joins.
     await press(frame);
@@ -415,7 +415,7 @@ test('on a step with several problems, the lesson’s own questions wait until e
     assert.deepEqual(await ask(frame), ['Why is my answer wrong?', ...practice.ask, IDEA, 'Can you ask me another one like this?']);
     assert.equal(
       await tap(frame, seen, practice.ask[0]),
-      `${start} Problem 2 of 2: “${second.q}” I answered “no idea”, but it wasn’t right. The answer was “${second.accept[0]}”. ${practice.ask[0]}`,
+      `${start} Problem 2 of 2 is “${second.q}” I answered “no idea”, but it wasn’t right. The answer was “${second.accept[0]}”. ${practice.ask[0]}`,
     );
     assert.deepEqual(seen.errors, []);
   } finally {

@@ -283,7 +283,7 @@ test('of five missed, Practise more names first the one still not put right, and
     assert.equal(await label(frame), 'Come back tomorrow');
     await button(frame, 'Practise more').click();
     await until(() => seen.messages.length, Boolean, 'the message');
-    assert.match(seen.messages[0], /missed the first time: step 6, [^;]*, problem 1, [^;]*, and missed again in the review; step 2,[^;]*; [^;]*; [^;]*; and 1 more\./);
+    assert.match(seen.messages[0], /missed the first time\. That was step 6, .*?, problem 1, .*?, and missed again in the review\. Also step 2,.*?\. Also .*?\. Also .*?\. And 1 more\./);
     await press(frame);
     await row(frame, 'google').click();
     await until(() => seen.links.length, Boolean, 'the link');

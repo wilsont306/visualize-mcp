@@ -1129,7 +1129,7 @@ test('the practice page speaks of its problems, never of a goal or a lesson: whi
         await press(frame); // Check
         await goTo(frame, 'recap');
         assert.equal(await card.locator('#explain-goal').textContent(), 'How would you solve a problem like these?');
-        assert.deepEqual(await recapOf(frame), { tally: '1 correct 1 not quite', lists: { 'Go over these': ['1. Practice | Problem 2: you said “500”. | Not quite'] }, main: 'Review the 1' });
+        assert.deepEqual(await recapOf(frame), { tally: '1 correct 1 not quite', lists: { 'Go over these': ['1. Practice | Problem 2. You said “500”. | Not quite'] }, main: 'Review the 1' });
         await inWords('the recap');
         await take(`d-pages-practice-${place}`, 1, 'Its recap', host);
         await card.locator('#explain-text').fill('I count one split at a time.');

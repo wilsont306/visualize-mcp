@@ -376,7 +376,7 @@ test('Film my try records the student where the camera may be used, and says so 
     assert.equal(await card.locator('.clip-slot .count').first().textContent(), 'Filming… It stops by itself after 3 minutes.');
     await new Promise((r) => setTimeout(r, 1200));
     await film.click();
-    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording: \d+\.\d s\.$/.test(t), 'the recording, with its length');
+    await until(() => card.locator('.clip-slot .count').first().textContent(), (t) => /^Your recording is \d+\.\d s long\.$/.test(t), 'the recording, with its length');
     assert.equal(await film.textContent(), 'Film my try');
     assert.equal(await label(frame), 'Continue');
     assert.equal(await card.getByLabel('Mirrored (filmed with the selfie camera)').isChecked(), true);

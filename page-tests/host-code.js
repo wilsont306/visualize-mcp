@@ -410,8 +410,8 @@ test('a guess at what a program prints: a hint before it, why it prints that fir
   await steady(frame);
   assert.deepEqual(await back.locator('.band .comment.hint').evaluate((el) => [...el.querySelectorAll('p:not(.band-h), li')].map((p) => p.textContent)), [
     'Each copy says asked before it calls the next. The last to start is the first to end.',
-    'Line 3, if n > 0: Does anybody stand in front?',
-    'Line 4, person(n - 1): It calls itself.',
+    'Line 3 if n > 0:Does anybody stand in front?',
+    'Line 4 person(n - 1)It calls itself.',
     'Did you have it?',
   ]);
   assert.deepEqual(await back.locator('.reasons li > code').allTextContents(), ['if n > 0', 'person(n - 1)'], 'the colon stands after the code, not in it, so a note that starts with code is apart from it');

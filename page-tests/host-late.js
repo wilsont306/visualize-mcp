@@ -83,7 +83,7 @@ for (const [name, leave] of Object.entries(LEAVES)) {
     await until(() => live(frame), (n) => n === 0, 'the camera to stop');
     if (name === 'the next step') {
       await frame.locator('body').press('Alt+ArrowLeft');
-      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording: \d/.test(t), 'what was filmed until then');
+      await until(() => now(frame).locator('.count').first().textContent(), (t) => /^Your recording is \d/.test(t), 'what was filmed until then');
     }
   });
 }
