@@ -1,13 +1,13 @@
 # Handoff: what comes after 0.8.0
 
-For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 10:35 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
+For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 10:45 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
 
 ## Where things stand
 
 | What | State |
 |---|---|
 | 0.8.0 | Out everywhere: `main`, npm, the GitHub release, the hosted server, the website |
-| 0.9.0: a link for each lesson, accounts with lessons kept in Neon, and clearer names on two 3D pictures | Ready on `claude/next-090`, with its release note in `docs/releases/0.9.0.md`. Two reviews, a repair and a last check are done. All tests run once more on the joined version |
+| 0.9.0: a link for each lesson, accounts with lessons kept in Neon, and clearer names on two 3D pictures | Ready on `claude/next-090`, with its release note in `docs/releases/0.9.0.md`. Two reviews, a repair and a last check are done. On the joined version `npm test`, the Worker, Python and website tests pass. The browser tests of the lesson page (`npm run test:host`) are running |
 | Neon, Google and the three secrets | For the owner to set up, by `docs/accounts.md` on `claude/next-090`. Not done yet |
 
 Nothing of this is live. Merging into `main`, the hosted server, the website, npm and releases each need the owner's yes first.
@@ -38,6 +38,8 @@ Some chats don't show the lesson. In the Code tab of the Claude app on an iPhone
 ### Found on the way
 
 Claude Code reads only the data of a tool's reply, not its text. What Claude has to know there stands in the data too, as the link does now. `teach`'s other remarks and the words after `save_research` still stand only in the text.
+
+The words Claude gets with a lesson were tried on four fresh Claudes that played such chats. They gave the link, didn't say the lesson was open, and asked how it went. One built a page of its own, when the student asked for it. No real app was in that trial.
 
 ### Before it goes live
 
