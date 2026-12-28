@@ -1,0 +1,326 @@
+{
+ "note": "Lessons taught for the reels. The heart's sources and the USGS page were read on 2026-12-28; the others are the ones each picture in src/pictures was checked against.",
+ "heart": {
+  "research": {
+   "topic": "How the heart works",
+   "kind": "concept",
+   "summary": "The heart is two pumps side by side. The right side sends blood to the lungs, the left side sends it to the rest of the body, and four valves let the blood go one way only.",
+   "sources": [
+    {
+     "id": 1,
+     "title": "19.1 Heart Anatomy (OpenStax, Anatomy and Physiology 2e)",
+     "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-1-heart-anatomy",
+     "type": "article",
+     "note": "The four chambers, the four valves, and the two circuits of the blood."
+    },
+    {
+     "id": 2,
+     "title": "19.3 Cardiac Cycle (OpenStax, Anatomy and Physiology 2e)",
+     "url": "https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle",
+     "type": "article",
+     "note": "What the chambers and the valves do in one heartbeat."
+    },
+    {
+     "id": 3,
+     "title": "How Blood Flows through the Heart (NHLBI, NIH)",
+     "url": "https://www.nhlbi.nih.gov/health/heart/blood-flow",
+     "type": "article",
+     "note": "The path of the blood, from the body to the lungs and back to the body."
+    }
+   ],
+   "facts": [
+    {
+     "text": "The right ventricle pumps blood to the lungs; the left ventricle pumps it through the aorta to the rest of the body.",
+     "sources": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "text": "While the ventricles eject blood, the tricuspid and mitral valves are shut and the pulmonary and aortic valves are open.",
+     "sources": [
+      2
+     ]
+    },
+    {
+     "text": "The valves keep the blood from flowing backward.",
+     "sources": [
+      2,
+      3
+     ]
+    },
+    {
+     "text": "The muscle of the left ventricle is much thicker than that of the right, because it has to push the blood through the whole body.",
+     "sources": [
+      1
+     ]
+    }
+   ],
+   "misconceptions": [
+    {
+     "text": "The left side pumps more blood than the right: both ventricles pump the same amount. The left one only needs more pressure.",
+     "sources": [
+      2
+     ]
+    }
+   ]
+  },
+  "lesson": {
+   "topic": "How the heart works",
+   "level": "beginner",
+   "goal": "Say which valves open when the heart squeezes, and where the blood goes next.",
+   "keyPoints": [
+    "The heart is two pumps side by side: the right side sends blood to the lungs, the left side to the rest of the body.",
+    "When the ventricles squeeze, the valves to the atria shut and the valves to the arteries open, so blood goes one way only."
+   ],
+   "blocks": [
+    {
+     "id": "idea",
+     "type": "note",
+     "title": "Two pumps in one",
+     "summary": "One for the lungs, one for the body.",
+     "text": "Your heart is two pumps side by side. The right one sends blood to the lungs, to pick up oxygen. The left one sends it on to the rest of the body. Between the rooms there are valves: doors that open one way only.",
+     "sources": [
+      1,
+      3
+     ]
+    },
+    {
+     "id": "pic",
+     "type": "scene",
+     "title": "See inside",
+     "picture": "heart"
+    },
+    {
+     "id": "check",
+     "type": "quiz",
+     "title": "Where does the blood go?",
+     "summary": "Follow it out of the heart.",
+     "questions": [
+      {
+       "kind": "predict",
+       "q": "The left ventricle squeezes. Where does the blood in it go next?",
+       "options": [
+        "To the lungs",
+        "To the rest of the body",
+        "Back to the right side of the heart"
+       ],
+       "answer": 1,
+       "why": [
+        "That is where the right ventricle sends it. The blood on the left has just come back from the lungs, with its oxygen.",
+        null,
+        "It does get there in the end, but only after it has been round the whole body."
+       ],
+       "because": "The left ventricle pushes blood through the aortic valve into the aorta, and the aorta takes it to the rest of the body. That is why its wall is the thicker one.",
+       "hint": "This blood has just come from the lungs. Who is waiting for its oxygen?",
+       "again": {
+        "q": "The right ventricle squeezes. Where does its blood go next?",
+        "options": [
+         "To the lungs",
+         "To the rest of the body",
+         "To the left ventricle"
+        ],
+        "answer": 0,
+        "why": [
+         null,
+         "That is the work of the left ventricle.",
+         "It gets there later, by way of the lungs and the left atrium."
+        ],
+        "because": "The right ventricle pumps blood through the pulmonary valve to the lungs, where it picks up oxygen."
+       }
+      }
+     ],
+     "sources": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ },
+ "volcano": {
+  "research": {
+   "topic": "How a volcano erupts",
+   "kind": "concept",
+   "summary": "Magma holds dissolved gas. As it climbs, less presses on it, so the gas comes out as bubbles that grow and drive the magma up. Each eruption adds a layer to the mountain.",
+   "sources": [
+    {
+     "id": 1,
+     "title": "Physical Geology, chapter 11: Volcanism",
+     "url": "https://paleolimbot.github.io/physical-geology/volcanism.html",
+     "type": "article",
+     "note": "Magma, gas, the kinds of eruption and how a cone is built."
+    },
+    {
+     "id": 2,
+     "title": "9.2 The Ideal Gas Law (OpenStax, Chemistry 2e)",
+     "url": "https://openstax.org/books/chemistry-2e/pages/9-2-relating-pressure-volume-amount-and-temperature-the-ideal-gas-law",
+     "type": "article",
+     "note": "Why a gas takes more room when less presses on it."
+    },
+    {
+     "id": 3,
+     "title": "How Do Volcanoes Erupt? (USGS)",
+     "url": "https://www.usgs.gov/faqs/how-do-volcanoes-erupt",
+     "type": "article",
+     "note": "Magma rises, gas escapes, and why some eruptions explode."
+    }
+   ],
+   "facts": [
+    {
+     "text": "Magma is lighter than the solid rock around it, so it rises.",
+     "sources": [
+      3
+     ]
+    },
+    {
+     "text": "Where magma is thick, gas cannot get out easily, and pressure builds up until it explodes.",
+     "sources": [
+      1,
+      3
+     ]
+    },
+    {
+     "text": "A gas takes more room when less presses on it, so bubbles grow as the magma climbs.",
+     "sources": [
+      1,
+      2
+     ]
+    },
+    {
+     "text": "Magma that has come out is called lava.",
+     "sources": [
+      3
+     ]
+    }
+   ],
+   "misconceptions": [
+    {
+     "text": "Every volcano explodes: thin, runny magma lets its gas out easily and flows out as lava.",
+     "sources": [
+      3
+     ]
+    }
+   ]
+  },
+  "lesson": {
+   "topic": "How a volcano erupts",
+   "level": "beginner",
+   "goal": "Say what drives magma up, and how one eruption after another builds the mountain.",
+   "keyPoints": [
+    "Gas dissolved in the magma comes out as bubbles. They grow on the way up and drive the magma with them.",
+    "Each eruption leaves a layer of ash or lava, and the layers are the mountain."
+   ],
+   "blocks": [
+    {
+     "id": "idea",
+     "type": "note",
+     "title": "Like a bottle of cola",
+     "summary": "Gas is what drives it.",
+     "text": "Shake a bottle of cola and open it: the gas comes out as bubbles and takes the cola with it. Magma holds gas in the same way. Deep down it is pressed in. Higher up less presses on it, and it comes out.",
+     "sources": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "pic",
+     "type": "scene",
+     "title": "See inside",
+     "picture": "volcano"
+    }
+   ]
+  }
+ },
+ "engine": {
+  "research": {
+   "topic": "How a car engine works",
+   "kind": "concept",
+   "summary": "A petrol engine squeezes air and petrol, sets it alight with a spark, and lets the hot gas push a piston. A crank turns that push into a turn. It takes four strokes.",
+   "sources": [
+    {
+     "id": 1,
+     "title": "15.3 Heat Engines and Their Efficiency (OpenStax, College Physics 2e)",
+     "url": "https://openstax.org/books/college-physics-2e/pages/15-3-introduction-to-the-second-law-of-thermodynamics-heat-engines-and-their-efficiency",
+     "type": "article",
+     "note": "The four strokes of a petrol engine."
+    },
+    {
+     "id": 2,
+     "title": "Otto cycle problems (OpenStax, University Physics 2)",
+     "url": "https://openstax.org/books/university-physics-volume-2/pages/4-challenge-problems",
+     "type": "article",
+     "note": "The Otto cycle: squeeze, burn, push, let out."
+    },
+    {
+     "id": 3,
+     "title": "Otto Engine Cutaway (Jonas Blattgerste)",
+     "url": "https://jblattgerste.github.io/OttoEngine-3D-Animation/",
+     "type": "article",
+     "note": "The parts and how they move."
+    }
+   ],
+   "facts": [
+    {
+     "text": "A petrol engine works in four strokes: intake, compression, power and exhaust.",
+     "sources": [
+      1,
+      3
+     ]
+    },
+    {
+     "text": "The mixture is squeezed before the spark sets it alight.",
+     "sources": [
+      1,
+      2
+     ]
+    },
+    {
+     "text": "The hot gas pushes the piston down, and the crankshaft turns that into a turn.",
+     "sources": [
+      1,
+      3
+     ]
+    }
+   ],
+   "misconceptions": [
+    {
+     "text": "The piston is pushed on every stroke: only one of the four strokes is driven by burning gas.",
+     "sources": [
+      1
+     ]
+    }
+   ]
+  },
+  "lesson": {
+   "topic": "How a car engine works",
+   "level": "beginner",
+   "goal": "Name the four strokes, and say why the mixture is squeezed before the spark.",
+   "keyPoints": [
+    "Four strokes: suck in, squeeze, push, let out.",
+    "Only one of the four pushes: the one after the spark."
+   ],
+   "blocks": [
+    {
+     "id": "idea",
+     "type": "note",
+     "title": "Suck, squeeze, bang, blow",
+     "summary": "Four strokes, one push.",
+     "text": "A cylinder is a pump that runs on fire. The piston sucks in air and petrol, squeezes them, and a spark sets them alight. The hot gas pushes the piston down, and that push turns the wheels.",
+     "sources": [
+      1,
+      3
+     ]
+    },
+    {
+     "id": "pic",
+     "type": "scene",
+     "title": "See inside",
+     "picture": "car-engine"
+    }
+   ]
+  }
+ }
+}

@@ -115,6 +115,7 @@ const SHOTS = {
   botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], split: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
+  show: [0.03, 4.42, 0, 14.6, 0.0, 1326], show2: [0.03, 4.36, 0, 14.0, 0.14, 1326], show3: [0.03, 4.36, 0, 14.0, -0.14, 1326], // under the tall panel: heads and shoulders
   plug: [0, 3.15, -0.6, 15.6, 0.0, 1585], sit: [-0.55, 1.5, 0, 8.4, 0.16, 430], legs: [-0.95, 1.62, 0, 8.0, 0.28, 330], legs2: [-0.9, 1.42, 0, 7.2, -0.22, 330, 0.1], low: [-0.9, 2.2, 0, 10.6, 0.22, 380, -1.5], land: [0.0, 2.0, 0, 12.8, -0.1, 400, -0.6],
 };
 
@@ -432,6 +433,45 @@ const still = (film, a) => pics[film.names[clamp(Math.floor(a * 30 * film.speed)
 await Promise.all([...new Set(FILMS.flatMap((x) => (x.speed ? x.names : x.names.slice(0, 1))))].map((n) => load(n, 'jpg')));
 const filmNow = (t) => FILMS.findLast((x) => t >= x.at - 1e-6) ?? FILMS[0];
 
+// Whole lessons being used (capture.mjs, use-<id>). A line's `use` is a list of [when, lesson, act, speed]: from then on that
+// lesson plays from the start of that act, also through the next lines, until another one takes over. It holds at the end of the
+// act, or plays on into the next ones when the act is written with a + (stage2+).
+const USED = lines.flatMap((l) => (l.use ?? []).map(([at, id, name, speed = 1]) => ({ act: name.replace('+', ''), on: name.endsWith('+'), at: typeof at === 'string' ? l.words.find((x) => x.w.toLowerCase().startsWith(at)).s : l.start + at, id, speed })));
+const FAN = lines.some((l) => l.panel === 'name') ? [['volcano', 'stage2', 60, 82, 280], ['heart', 'stage2', 50, 66, 300], ['quicksort', 'run', 22, 160, 356]] : []; // the lessons that play under the name, and the part of the page that shows: x, y and width
+const TOLD = Object.fromEntries(await Promise.all([...new Set([...USED.map((u) => u.id), ...lines.map((l) => l.chat).filter(Boolean), ...FAN.map(([id]) => id)])].map(async (id) => [id, await (await fetch(`${S}use-${id}.json`)).json()])));
+const frameOf = (u, t) => { const m = TOLD[u.id], from = m.acts[u.act]; if (from === undefined) throw new Error(`${u.id} has no act ${u.act}`); const next = Object.values(m.acts).find((x) => x > from); return clamp(from + Math.floor((t - u.at) * 30 * u.speed + 1e-3), from, (u.on ? m.frames.length : next) - 1); };
+const FANNED = (id, act, a) => frameOf({ id, act, at: 0, speed: 1 }, a);
+{
+  const need = new Set(), last = lines.at(-1).end;
+  const all = (id, from, to) => { for (let f = from; f <= to; f++) need.add(`use-${id}-${pad(TOLD[id].frames[f])}`); };
+  USED.forEach((u, i) => all(u.id, frameOf(u, u.at), frameOf(u, (USED[i + 1]?.at ?? last) + 0.07)));
+  for (const [id, act] of FAN) all(id, FANNED(id, act, 0), FANNED(id, act, 9));
+  await Promise.all([...need].map((n) => load(n, 'jpg')));
+}
+const PAGE = { w: 880, h: 950 }, page = Object.assign(document.createElement('canvas'), { width: PAGE.w, height: PAGE.h }); page.style.cssText = 'display:block;position:absolute;left:0;bottom:0';
+// Draws what the lesson looks like at `t`, moved up or down to where the eye should be, with the taps on it.
+function drawPage(t) {
+  const u = USED.findLast((x) => t >= x.at - 1e-6) ?? USED[0], m = TOLD[u.id], f = frameOf(u, t), from = m.acts[u.act], end = Object.values(m.acts).find((x) => x > from), c = page.getContext('2d');
+  const k = PAGE.w / m.size.width, seen = PAGE.h / k, top = (y) => clamp(y - seen / 2, 0, m.size.height - seen), n = m.looks.findLastIndex(([g]) => g <= f), look = m.looks[Math.max(0, n)];
+  const y = look[0] <= from || !n ? top(look[1]) : mix(top(m.looks[n - 1][1]), top(look[1]), ease((f - look[0]) / 9)), img = at(`use-${u.id}-${pad(m.frames[f])}`);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, PAGE.w, PAGE.h); c.drawImage(img, 0, y * img.width / m.size.width, img.width, seen * img.width / m.size.width, 0, 0, PAGE.w, PAGE.h);
+  for (const [g, x, ty] of m.taps) {
+    const a = f - g; if (a < -7 || a > 4 || g < from || (!u.on && g >= end)) continue; const press = a < 0 ? ease((a + 7) / 6) : 1, gone = a > 0 ? a / 5 : 0, X = x * k, Y = (ty - y) * k;
+    c.fillStyle = `rgba(20,22,30,${0.34 * press * (1 - gone)})`; c.beginPath(); c.arc(X, Y, 74 - 34 * press, 0, 7); c.fill();
+    c.lineWidth = 9; c.strokeStyle = `rgba(217,119,87,${press * (1 - gone)})`; c.beginPath(); c.arc(X, Y, 74 - 34 * press + 62 * gone, 0, 7); c.stroke();
+  }
+}
+// A chat with Claude, up to the lesson: 1 is the question being typed and sent, 2 the sources being read.
+function chat(l, step, own) {
+  const first = lines.slice(0, lines.indexOf(l) + 1).findLast((x) => x.panel === 'chat'), say = first.ask ?? `Teach me ${TOLD[l.chat].topic.replace(/^How/, 'how')}`, typed = clamp(Math.floor((own - 0.08) * 42), 0, say.length), sentAt = 0.08 + say.length / 42 + 0.12, sent = step > 1 ? 1 : ease((own - sentAt) / 0.22);
+  const file = first.file ? `<div style="display:inline-flex;align-items:center;gap:20px;background:#fff;border:3px solid #ddd8ca;border-radius:22px;padding:16px 28px 14px 18px;margin-bottom:22px"><span style="width:50px;height:62px;border-radius:8px;border:4px solid #28365e;padding:11px 7px"><i style="display:block;height:4px;background:#28365e;margin-bottom:7px"></i><i style="display:block;height:4px;background:#28365e;margin-bottom:7px"></i><i style="display:block;height:4px;width:60%;background:#28365e"></i></span><span style="font:900 34px/1.1 R">${first.file}</span></div><br>` : '';
+  const bubble = `<div style="position:absolute;right:38px;top:${mix(330, 34, sent)}px;width:${sent > 0.5 ? 'auto' : '804px'};max-width:804px;background:${sent > 0.5 ? '#ece7da' : '#fff'};border:4px solid ${sent > 0.5 ? '#ece7da' : '#d97757'};border-radius:36px;padding:30px 36px 28px;font:700 ${mix(58, 48, sent)}px/1.2 R;min-height:${mix(230, 0, sent)}px">${file}${step > 1 ? say : say.slice(0, typed)}${sent ? '' : '<span style="color:#d97757">|</span>'}</div>`;
+  const hello = `<div style="position:absolute;left:0;right:0;top:150px;text-align:center;opacity:${1 - sent}">${logoSvg(118, own * 40)}</div>`;
+  const all = TOLD[l.chat].sources, mine = all.some(([, d]) => d === 'your notes'), list = [...(mine ? [['Your notes', first.file]] : []), ...all.filter(([, d]) => d !== 'your notes')].slice(0, first.file ? 3 : 4), rows = list.map(([n, d], i) => { const k = step > 1 ? back((own - 0.12 - i * 0.2) / 0.22) : 0; return `<div style="display:flex;gap:26px;align-items:center;padding:20px 0;border-top:3px solid #e8e3d6;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:70px;height:70px;border-radius:50%;background:#14864a;color:#fff;font:900 44px/73px R;text-align:center">✓</span><div style="min-width:0"><div style="font:900 40px/1.12 R;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('');
+  const work = `<div style="position:absolute;left:38px;right:38px;top:${first.file ? 358 : say.length > 28 ? 230 : 180}px;opacity:${step > 1 ? 1 : clamp((sent - 0.75) * 4)}"><div style="display:flex;align-items:center;gap:20px;font:900 42px/1 R;color:#5b584e;margin-bottom:26px">${logoSvg(54, own * 160)} <span style="padding-top:6px">Reading real sources</span></div>${rows}</div>`;
+  return hello + bubble + (sent > 0 ? work : '');
+}
+
 // A sheet of paper in the scene that is drawn on like a canvas.
 function sheet(w, h, z, parent, px = 1000) {
   const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -507,7 +547,16 @@ function both(a, key, own) {
     const word = held && own > 0.28 ? (n ? 'PRO · BENT' : 'YOU · STRAIGHT') : n ? 'PRO' : 'YOU'; c.font = '900 42px R'; const w = c.measureText(word).width + 56; c.fillStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x + W / 2 - w / 2, 616, w, 68, 34); c.fill(); c.fillStyle = held && !n && own > 0.28 ? '#fff' : '#12141c'; c.textAlign = 'center'; c.fillText(word, x + W / 2, 665);
   });
 }
+const fans = FAN.map(() => { const c = Object.assign(document.createElement('canvas'), { width: 660, height: 710 }); c.style.cssText = 'display:block;width:100%;height:100%'; return c; });
 const PANEL = {
+  // The tall one: a chat with Claude (`chat` names the lesson), and the lesson's real page over it (`use`), which rises when a
+  // chat came before.
+  chat: (a, l, key, own) => PANEL.show(a, l, key, own),
+  show: (a, l, key, own) => {
+    const t = l.start + own, i = lines.indexOf(l), before = lines[i - 1], after = before?.panel?.startsWith('chat') ? before : null; let inside = '', rise = 1;
+    if (key.startsWith('chat')) { inside = chat(l, Number(key.slice(4) || 1), own); rise = 0; } else { drawPage(t); if (after) { rise = back(own / 0.32); if (rise < 1) inside = chat(after, 2, 9); } }
+    return `<div class="card" style="flex:none;width:880px;height:1020px;background:#faf9f5"><div style="position:relative;z-index:1;height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;background:#f1ece0;border-bottom:3px solid #e2dccb;font:900 34px/1 R;color:#3d3a32"><span style="display:flex;align-items:center;gap:14px">${logoSvg(44, t * 20)} <span style="padding-top:5px">Claude</span></span><span class="pill" style="background:#d97757;color:#fff;font:900 27px/1 R;padding:11px 22px 8px">${reel.brand.name} MCP</span></div><div style="position:absolute;left:0;right:0;top:70px;bottom:0">${inside}</div><div class="page" style="position:absolute;inset:70px 0 0;transform:translateY(${(1 - Math.min(1.02, rise)) * 104}%)"></div></div>`;
+  },
   // One of the lesson page's 3D pictures, moving. The line's `film` says which, from when and which parts.
   pic: (a, l) => { const t = l.start + l.own, x = filmNow(t), since = t - x.at; const img = still(x, since); reelCanvas.getContext('2d').drawImage(img, 6, 6, img.width - 12, img.height - 12, 0, 0, 1000, 694); return `<div class="card slot" style="flex:none;width:1000px;height:694px;background:#fff;transform:scale(${1 + 0.07 * Math.exp(-since * 9)})"></div>`; },
   ask: (a) => zoom(at(`heart-ask-${a > 1.0 ? 1 : 0}`), 740, mix(0, 830, ease((a - 0.6) / 0.35))),
@@ -522,8 +571,15 @@ const PANEL = {
   prompt: (a) => { const n = clamp(Math.floor((a - 0.06) * 44), 0, TYPED.length), sent = a > 0.85; return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid ${sent ? '#0d9488' : '#d9d5c8'};border-radius:30px;padding:36px;background:#fff;min-height:250px;font:700 62px/1.15 R">${TYPED.slice(0, n)}<span style="opacity:${Math.floor(a * 3) % 2 && n === TYPED.length ? 0 : 1};color:#0d9488">|</span></div><div style="display:flex;justify-content:flex-end;margin-top:26px"><span class="pill" style="background:${sent ? '#0a6f67' : '#0d9488'};color:#fff;font:900 40px/1 R;padding:22px 44px;transform:scale(${sent ? 1 + 0.14 * Math.exp(-(a - 0.85) * 9) : 1})">${sent ? 'Building…' : 'Send'}</span></div></div>`; },
   topics: (a) => { const each = 0.62, n = Math.min(TOPICS.length - 1, Math.floor(a / each)), w = TOPICS[n], k = Math.floor((a - n * each) * 42); return `<div class="card" style="width:850px;padding:44px;background:#faf9f5"><div style="font:900 34px/1 R;color:#7a776c;margin-bottom:30px">${logoSvg(58, a * 40)} &nbsp;Claude</div><div style="border:4px solid #d97757;border-radius:30px;padding:40px 36px;background:#fff;min-height:290px;font:700 72px/1.2 R">Teach me<br><span style="color:#d2603c">${w.slice(0, k)}</span><span style="color:#d97757">|</span></div></div>`; },
   flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
-  name: (a) => { const { name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:900px"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:#f3eee4;text-shadow:0 0 70px #d9775799">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:22px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 64px/1 R;padding:20px 46px 14px">MCP</span></div><div style="margin-top:44px;font:900 46px/1.2 R;color:#ffc9a8;opacity:${clamp((a - 0.8) * 6)}">Free · open source${site ? `<br>${site}` : ''}</div></div>`; },
-  mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">LICENSE</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
+  name: (a) => {
+    const { name: nm, site } = reel.brand;
+    FAN.forEach(([id, act, x, y, w], i) => {
+      const m = TOLD[id], c = fans[i].getContext('2d'), img = at(`use-${id}-${pad(m.frames[FANNED(id, act, a)])}`), k = img.width / m.size.width; c.fillStyle = '#fff'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x * k, y * k, w * k, w * k * 710 / 660, 0, 0, 660, 710);
+    });
+    const card = (i) => { const q = back((a - 0.3 - [0.12, 0, 0.2][i]) / 0.3), side = i - 1; return `<div class="card fan" style="position:absolute;left:${275 + side * 268}px;top:${385 + Math.abs(side) * 46}px;width:330px;height:355px;border-radius:26px;z-index:${side ? 0 : 1};opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 420 + Math.sin(a * 2 + i) * 6}px) rotate(${side * 7}deg) scale(${side ? 1 : 1.12})"></div>`; };
+    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:#f3eee4;text-shadow:0 0 70px #d9775799,0 6px 30px #000a">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:#ffc9a8;text-shadow:0 2px 14px #000">Free · open source${site ? `<br>${site}` : ''}</span></div>${[0, 1, 2].map(card).join('')}</div>`;
+  },
+  mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">visualize-mcp</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
   // Three pictures on the three words in *stars*: sources, the 3D lesson, the quiz.
   make: (a, l, key, own) => { const [, two, three] = l.words.filter((w) => w.hot).map((w) => w.s - l.start - 0.05); return own >= three ? PANEL.quiz(own - three, l, 'quiz', own - three) : own >= two ? (FILMS.at(-1).at = l.start + two, PANEL.pic(0, l)) : PANEL.sources(own); },
   sources: (a) => `<div class="card" style="width:850px;padding:38px 40px 24px"><div style="font:900 34px/1 R;color:#5d6b69;margin-bottom:22px">Sources it saved first</div>${SOURCES.map(([n, d], i) => { const k = back((a - 0.08 - i * 0.16) / 0.22); return `<div style="display:flex;gap:26px;align-items:center;padding:17px 0;border-top:3px solid #e8ece9;opacity:${clamp(k)};transform:translateX(${(1 - k) * 120}px)"><span style="flex:none;width:66px;height:66px;border-radius:50%;background:#14864a;color:#fff;font:900 42px/68px R;text-align:center">✓</span><div><div style="font:900 42px/1.1 R">${n}</div><div style="font:700 31px/1.3 R;color:#0d7a70">${d}</div></div></div>`; }).join('')}</div>`,
@@ -547,7 +603,7 @@ const CUTS = SEGS.slice(1).map((s) => s.start);
 
 // ---------- one frame
 const hot = (s) => s.replace('@', logoSvg(38)).replace(/\*([^*]+)\*/g, '<b>$1</b>');
-const base = (l) => l?.panel?.replace(/\d/, '');
+const base = (l) => l?.panel?.replace(/\d/, '').replace('chat', 'show');
 function draw(frame) {
   const t = frame / fps; let i = lines.findIndex((l) => t < l.end - 1e-6); if (i < 0) i = lines.length - 1;
   const line = lines[i], own = t - line.start; line.own = own;
@@ -584,8 +640,8 @@ function draw(frame) {
   const panel = $('#panel'), tag = $('#tag');
   if (line.panel) {
     let f = i; while (f > 0 && base(lines[f - 1]) === base(line)) f--;
-    const a = t - lines[f].start; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own); panel.querySelector('.slot')?.append(reelCanvas);
-    const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -7 + Math.sin(t * 1.1) * 0.5}deg) perspective(1500px) rotateY(${(1 - q) * 55 + Math.sin(t * 1.4) * 5}deg) rotateX(${Math.cos(t * 1.2) * 3}deg)`; panel.style.opacity = clamp(q * 1.6);
+    const a = t - lines[f].start; const tall = ['show', 'name'].includes(base(line)); panel.style.top = tall ? '238px' : ''; panel.style.height = tall ? '1020px' : ''; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own); panel.querySelector('.slot')?.append(reelCanvas); if (line.panel === 'show') panel.querySelector('.page').append(page); panel.querySelectorAll('.fan').forEach((x, n) => x.append(fans[n]));
+    const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -7 + Math.sin(t * 1.1) * (tall ? 0.25 : 0.5)}deg) perspective(1500px) rotateY(${(1 - q) * 55 + Math.sin(t * 1.4) * (tall ? 2 : 5)}deg) rotateX(${Math.cos(t * 1.2) * (tall ? 1 : 3)}deg)`; panel.style.opacity = clamp(q * 1.6);
   } else panel.style.display = 'none';
   tag.style.display = line.tag ? '' : 'none';
   if (line.tag) { const fresh = i && lines[i - 1].tag !== line.tag; const q = fresh ? back(own / 0.25) : 1; tag.innerHTML = hot(line.tag); tag.style.transform = `translateX(-50%) scale(${0.6 + 0.4 * q})`; }

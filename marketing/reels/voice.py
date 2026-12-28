@@ -98,7 +98,8 @@ for name, reel in cfg["reels"].items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     t, lines, clips, cues = 0.0, [], [], []
     student = cfg["student"] or reel["student"]; voices = {"sam": cfg["students"][student], "bot": cfg["voices"]["bot"]}
-    own = reel["lines"] + (cfg["reels"][reel["rest"]]["lines"][2:] if "rest" in reel else [])  # another opening, same story
+    # A reel is parts in an order. A part is the reel's own, or one that all reels share.
+    parts = {**cfg["parts"], **reel.get("parts", {})}; own = [ln for part in reel["order"] for ln in parts[part]]
     for ln in own:
         a, spans = speak(ln["say"], {**voices[ln["who"]], **({"speed": ln["speed"]} if "speed" in ln else {})}); start = t; v = start + ln.get("lead", 0.04)
         shown = ln["say"].split(); hot = False; words = []

@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-Ours are 19 to 35 seconds, shorter than all three, because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+Ours are 22 to 30 seconds, shorter than all three (quicksort takes 47), because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## What the top faceless AI accounts do
 
@@ -46,59 +46,73 @@ Big accounts get more likes anyway, and some posts were only a day or two old, s
 - **Ending.** Comment one word, shown as if typed.
 - **neuronvisuals** (1M followers) uses another format: silent stick figures, two labels, about 11 seconds. [Postiz reports](https://postiz.com/blog/claude-animation-faceless-videos) 228M views on three of them (not checked here).
 
-What changed in ours: Claude is a clay block with slit eyes, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 19 to 35 seconds. Quicksort is the longest, because it explains the split step by step.
+What changed in ours: Claude is a clay block with slit eyes, night scenes with one accent colour, captions a quarter smaller, no comic speed lines or "?!", a soft cut instead of whip blur, and 3.5 to 4.7 cuts per 10 seconds instead of 4.3 to 7.8. Still different on purpose: ours are 22 to 30 seconds. Quicksort takes 47, because it explains the split step by step.
 
 ## Captions
 
 Send the link in the DM to everyone who comments LEARN. If you can't answer them all, set up an auto-reply first, or change the ending.
 
-**1. killed**
+**killed**
 > Claude just killed (boring) learning. 🪦
 > Type one line. It looks up real sources, builds you an interactive lesson in the chat, and tells you why when you get it wrong.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #claude #learnontiktok #studytok #ai
 
-**2. kickflip**
+**kickflip**
 > I fell 50 times. It was my knees the whole time. 🛹
 > Film your try, put it next to a pro's, and see where the two differ. Both clips stay on your device.
 > Comment LEARN for the link. Wear a helmet, and learn to ollie first.
 > Independent project, not made by Anthropic. #skateboarding #kickflip #claude
 
-**3. race**
+**race**
 > Quicksort's one embarrassing flaw. Which one did you pick? 👇
 > Quicksort with the last number as the pivot: 120 comparisons shuffled, 496 already sorted. (Picking a random pivot avoids this.)
 > Send this to someone who's learning to code. Comment LEARN for the link.
 > Independent project, not made by Anthropic. #coding #algorithms #learntocode #claude
 
-**New: book** (post this one first)
+**book**
 > Someone turned textbook pages into 3D. The heart, the volcano, the engine: you guess first, then the page shows you why.
 > It's called the Visualize MCP. Free and open source, inside Claude. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #biology #claude #ai #opensource
 
 There are nineteen of these pictures, and the video says so on screen. If someone asks for another topic: any topic gets a lesson, but only these nineteen turn into 3D like this.
 
-**New: plug**
+**plug**
 > Someone just created an MCP for learning. An MCP is a plug: it gives Claude something new it can do. This one teaches.
 > Type a topic. It reads real sources, makes you guess, shows you why, then tests you before your exam.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #mcp #claude #ai #studytok #opensource
 
-**New: notes**
+**notes**
 > Check your notes before your exam does. Give Claude your notes: it checks them against real sources, teaches them back in your order, then tests you.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #examseason #studytips #claude #ai
 
 The mistake in the video is the real one from the project's example. People will argue in the comments: the oxygen in the air comes from water, shown with marked oxygen in 1941 (the sources are in `docs/examples/photosynthesis-notes.json`). Invite them: "send me your notes, I'll check them." Look at the sources before you answer.
 
-**4. apps, open, delete** (one story, three openings)
-> Study apps make you memorize the answer. This one shows you why it's true.
+**apps, apps-b, apps-c** (one hook, three orders)
+> Someone just killed study apps. This one doesn't make you memorize the answer. It shows you why it's true.
 > Type any topic: it reads real sources, builds an interactive lesson in the chat, and explains what you got wrong.
 > It's called the Visualize MCP. Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #opensource #claude #ai
 
-Post them about a week apart and compare how many people are still watching at 3 seconds. Keep the winner and write the next hooks in its style. The rest of the video is identical, so don't post all three on one day. No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
+**open** and **delete** take the same caption with their own first line: "Learning is now open source." and "Delete your study apps."
 
-**Order:** killed, then race two or three days later, then kickflip. Try reel 1 with the word "boring" revealed later or earlier if people leave in the first 3 seconds.
+No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
+
+## Which order wins
+
+The three `apps` reels open with the same two seconds, so what differs is what comes next:
+
+| Reel | After the hook | The guess it tests |
+|---|---|---|
+| `apps` | what it is, free, what it does | People want to know what it is first |
+| `apps-b` | what it does, what it is, free | Seeing it work holds them longer |
+| `apps-c` | free, what it is, what it does | "Free" is what makes them stay |
+
+Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. Each shows another lesson (heart, volcano, engine), so nobody sees the same video twice; it also means the topic could be the reason one wins. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
+
+**First week:** `apps`, then `apps-b`, then `apps-c`. Then `book`, `notes` and `plug`, in the order that won.
 
 ## Why the openings look like this
 
