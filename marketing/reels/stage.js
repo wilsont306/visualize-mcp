@@ -13,9 +13,7 @@ await Promise.all(['900 40px R', '700 40px R', '500 40px M'].map((f) => document
 const name = new URLSearchParams(location.search).get('reel');
 const reel = await (await fetch(`/marketing/reels/build/${name}.json`)).json();
 const { lines, fps } = reel;
-// The light look: the white of the lesson page all over, nothing drifting about, and dark words. The dark one is a stage at night.
-const LIGHT = Boolean(reel.light), PAPER = '#fbfcfe', INK = LIGHT ? { text: '#17201f', soft: '#4c565c', warm: '#b9532b', glow: 'none' } : { text: '#f3eee4', soft: '#fff', warm: '#ffc9a8', glow: '0 0 70px #d9775799,0 6px 30px #000a' };
-document.body.classList.toggle('light', LIGHT);
+const INK = { text: '#f3eee4', warm: '#ffc9a8', glow: '0 0 70px #d9775799,0 6px 30px #000a' };
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -129,7 +127,7 @@ const glow = (color, k = 1) => mat(color, { emissive: color, emissiveIntensity: 
 // Pieces that fly apart from where they stand, some of them at the camera.
 const fling = (m, i, a, { up = 5, wide = 5, near = 5 } = {}) => { m.position.set(m.home.x + (m.home.x * 1.1 + (rand(i) - 0.5) * wide) * a, m.home.y + (up * (0.5 + rand(i + 20))) * a - 7 * a * a, m.home.z + (rand(i + 40) * near) * a); m.rotation.set(a * 9 * (rand(i + 60) - 0.4), a * 8 * (rand(i + 70) - 0.5), a * 10 * (rand(i + 80) - 0.5)); };
 const DUST = []; // it stays away where there are names to read
-const drifting = (n, make, color) => Array.from({ length: LIGHT ? 0 : n }, (_, i) => { const m = mesh(ball(0.035 + rand(i) * 0.04, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })); m.castShadow = m.receiveShadow = false; m.i = i; DUST.push(m); return m; });
+const drifting = (n, make, color) => Array.from({ length: n }, (_, i) => { const m = mesh(ball(0.035 + rand(i) * 0.04, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })); m.castShadow = m.receiveShadow = false; m.i = i; DUST.push(m); return m; });
 const drift = (list, t) => list.forEach((m) => { const i = m.i; m.position.set((rand(i + 5) - 0.5) * 8 + Math.sin(t * 0.8 + i) * 0.4, (rand(i + 15) * 7.5 + t * (0.25 + rand(i) * 0.5)) % 7.5, -3 + rand(i + 25) * 4); m.material.opacity = 0.35 + 0.5 * Math.abs(Math.sin(t * 2.4 + i)); });
 const world = { tick() {} };
 const css = (top, mid, low) => `linear-gradient(180deg,${top},${mid} 52%,${low})`;
@@ -284,10 +282,6 @@ function plug() {
 }
 
 function glassStage(tint) {
-  if (LIGHT) {
-    $('#sky').style.background = PAPER; hemi.intensity = 1.55; hemi.groundColor.set(0xd8d2c8); sun.intensity = 2.0; sun.color.set(0xfff6ea); rim.intensity = 0.7; edge.intensity = 0.5;
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.ShadowMaterial({ color: 0x2b3550, opacity: 0.16 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; floor.receiveShadow = true; scene.add(floor); return;
-  }
   $('#sky').style.background = `radial-gradient(circle at 50% 36%,${tint},#12141c 48%,#050609)`;
   const glass = new Reflector(new THREE.CircleGeometry(14, 64), { textureWidth: 540, textureHeight: 960, color: 0x9a9a9a }); glass.rotation.x = -Math.PI / 2; glass.position.y = -0.03; scene.add(glass);
   const veil = mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 0.6, transparent: true, opacity: 0.6 }), 0, -0.02, 0); veil.rotation.x = -Math.PI / 2;
@@ -486,30 +480,40 @@ const wide = $('#wide'), W2 = wide.getContext('2d'), has = (p) => lines.some((l)
 // that act, on into the next ones where it is written with a + (then without the names, which only show while nothing moves), or
 // holds the last picture of it, with the names, where it is written with a $, or stops before the names where it is written with a ~.
 const BIG = lines.flatMap((l) => (l.big ?? []).map(([at, id, name, speed = 1, from = 1, to = from, y = 740, y2 = y]) => ({ at: typeof at === 'string' ? wordAt(l, at) : l.start + at, id, act: name.replace(/[+$~]/, ''), on: name.endsWith('+'), bare: name.endsWith('~'), held: name.endsWith('$'), speed, from, to, y, y2 })));
-const FANS = BIG.length && has('name') ? [['volcano', 's1', 350, 60, 780], ['heart', 's1', 215, 60, 650], ['car-engine', 's1', 230, 0, 620]] : []; // the pictures under the name: x, y and width of the part that shows
-const REEL = Object.fromEntries(await Promise.all([...new Set([...BIG.map((b) => b.id), ...FANS.map(([id]) => id)])].map(async (id) => [id, await (await fetch(`${S}big-${id}${LIGHT ? '' : '-dark'}.json`)).json()])));
+const FANS = BIG.length && has('name') ? [['quicksort', 's1', 25, 95, 640], ['heart', 's1', 215, 60, 650], ['car-engine', 's1', 230, 0, 620]] : []; // the pictures under the name: x, y and width of the part that shows
+const REEL = Object.fromEntries(await Promise.all([...new Set([...BIG.map((b) => b.id), ...FANS.map(([id]) => id)])].map(async (id) => [id, await (await fetch(`${S}big-${id}-dark.json`)).json()])));
 const NAMES = 5; // so many pictures at the end of each act have the names on them
 const moving = Object.fromEntries(Object.entries(REEL).map(([id, m]) => [id, m.frames.map((_, f) => f).filter((f) => !Object.values(m.acts).some((x) => x > f && x - f <= NAMES))]));
 const bigFrame = (b, t) => { const m = REEL[b.id], from = m.acts[b.act], next = Object.values(m.acts).find((x) => x > from); if (b.held) return next - 1; if (b.on || b.bare) { const run = moving[b.id].filter((f) => f >= from && (b.on || f < next)); return run[clamp(Math.floor((t - b.at) * 30 * b.speed + 1e-3), 0, run.length - 1)]; } return clamp(from + Math.floor((t - b.at) * 30 * b.speed + 1e-3), from, next - 1); };
-const bigShot = (id, f) => `big-${id}${LIGHT ? '' : '-dark'}-${pad(REEL[id].frames[f])}`;
+const bigShot = (id, f) => `big-${id}-dark-${pad(REEL[id].frames[f])}`;
 {
   const need = new Set(), last = lines.at(-1).end; BIG.forEach((b, i) => { for (let f = bigFrame(b, b.at); f <= bigFrame(b, (BIG[i + 1]?.at ?? last) + 0.07); f++) need.add(bigShot(b.id, f)); });
   for (const [id, act] of FANS) for (const f of moving[id]) if (f >= REEL[id].acts[act]) need.add(bigShot(id, f)); await Promise.all([...need].map((n) => load(n)));
 }
-const IDEA = has('idea') ? { img: await load('idea-volcano'), ...(await (await fetch(`${S}idea-volcano.json`)).json()) } : null;
-const CHAPTER = has('chapter') ? await (await fetch('/marketing/reels/chapter.json')).json() : null, PW = 330, PH = 440, ACROSS = 6;
+// "Anything": a wall of the pictures, all moving at once. Each is kept small and cut to what it draws.
+const WALLED = ['volcano', 'lock', 'heart', 'ear', 'car-engine', 'animal-cell', 'eye', 'earthquake-fault', 'speaker', 'leaf', 'battery', 'lungs'], walled = lines.filter((l) => l.panel === 'all');
+const TILES = await Promise.all((walled.length ? WALLED : []).map(async (id) => {
+  const m = await (await fetch(`${S}big-${id}-dark.json`)).json(), run = m.frames.filter((n, f) => f >= m.acts.s1 && !Object.values(m.acts).some((x) => x > f && x - f <= NAMES)), many = Math.ceil((walled.at(-1).end - walled[0].start) * 15) + 1, box = [1e9, 1e9, 0, 0], small = [];
+  for (let k = 0; k < many && 2 * k < run.length; k++) {
+    const img = Object.assign(new Image(), { src: `${S}big-${id}-dark-${pad(run[2 * k])}.png` }); await img.decode(); const c = Object.assign(document.createElement('canvas'), { width: 420, height: Math.round(420 * img.height / img.width) }), d = c.getContext('2d', { willReadFrequently: true }); d.drawImage(img, 0, 0, c.width, c.height); small.push(c);
+    const a = d.getImageData(0, 0, c.width, c.height).data; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (a[(y * c.width + x) * 4 + 3] > 60) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 2); box[3] = Math.max(box[3], y + 2); }
+  }
+  return { small, box };
+}));
+const about = lines.find((l) => l.idea)?.idea, IDEA = about ? { img: await load(`idea-${about}`), ...(await (await fetch(`${S}idea-${about}.json`)).json()) } : null; // a line's `idea` names the lesson, the next one's `oh` the word at which its title lights up
+const CHAPTER = has('chapter') ? await (await fetch('/marketing/reels/chapter.json')).json() : null, PW = 330, PH = 440;
 // The chapter set in pages. Each bar is one of its words, as long as that word is.
 const LEAVES = CHAPTER ? (() => {
   const all = [], CH = 3.05, LINE = 9.4; let c, y;
   const turn = () => { const cv = Object.assign(document.createElement('canvas'), { width: PW * 2.4, height: PH * 2.4 }); c = cv.getContext('2d'); c.scale(2.4, 2.4); c.fillStyle = '#fff'; c.fillRect(0, 0, PW, PH); c.strokeStyle = '#d5d9e2'; c.lineWidth = 1.4; c.strokeRect(0.7, 0.7, PW - 1.4, PH - 1.4); all.push(cv); y = 34; c.fillStyle = '#8a92a0'; c.font = '700 8px R'; c.textAlign = 'right'; c.fillText(String(all.length), PW - 30, 20); c.textAlign = 'left'; };
-  turn(); c.fillStyle = '#d97757'; c.font = '900 13px R'; c.fillText('CHAPTER 11', 30, 48); c.fillStyle = '#17201f'; c.font = '900 40px R'; c.fillText('Volcanism', 29, 86); y = 112;
+  turn(); c.fillStyle = '#d97757'; c.font = '900 13px R'; c.fillText(CHAPTER.chapter, 30, 48); c.fillStyle = '#17201f'; c.font = '900 40px R'; c.font = `900 ${Math.min(40, 40 * 270 / c.measureText(CHAPTER.title).width)}px R`; c.fillText(CHAPTER.title, 29, 84); y = 112;
   CHAPTER.paragraphs.slice(1).forEach((p) => {
     const head = p[0] === '#', words = [...(head ? p.slice(1) : p)].map((x) => parseInt(x, 36)); let x = 30; const k = head ? 1.35 : 1; if (y > PH - (head ? 60 : 36)) turn(); if (head) y += 5;
     for (const n of words) { const w = n * CH * k; if (x + w > PW - 30) { x = 30; y += LINE * k; if (y > PH - 30) turn(); } c.fillStyle = head ? '#17201f' : '#59616f'; c.beginPath(); c.roundRect(x, y - 4.6 * k, w, 4.4 * k, 1.5); c.fill(); x += w + 2.9 * k; }
     y += LINE * k + 4.5;
   });
   return all;
-})() : [];
+})() : [], ACROSS = LEAVES.length > 16 ? 6 : 4;
 const eyeLevel = new THREE.Vector3(), mouthOf = () => { eyeLevel.set(bot.g.position.x, 1.95, 0.5).project(camera); return [(eyeLevel.x * 0.5 + 0.5) * 1080, (0.5 - eyeLevel.y * 0.5) * 1920]; };
 const eaten = () => lines.find((l) => l.panel === 'eat');
 const leaves = (t) => { // pulls back from the first page until the whole chapter is in sight; then Claude takes it, page after page
@@ -529,11 +533,17 @@ const WIDE = {
   // The card comes out of Claude and its sentences are marked one by one.
   idea: (t, l) => {
     const first = lines.find((x) => x.panel === 'idea'), a = t - first.start, q = back(a / 0.34), [mx, my] = mouthOf(), w = 980, h = w * IDEA.img.height / IDEA.img.width, X = mix(mx, 540, clamp(q)), Y = mix(my, 690, clamp(q)), s = Math.max(0.02, q) * (1 + 0.02 * clamp(a / 4)), u = w / IDEA.width;
-    const from = wordAt(first, 'four') - 0.05, each = 0.27, n = clamp(Math.floor((t - from) / each) + 1, 0, 4), oh = l !== first ? clamp((t - wordAt(l, 'bottle')) / 0.12) : 0;
+    const from = wordAt(first, 'four') - 0.05, each = 0.27, n = clamp(Math.floor((t - from) / each) + 1, 0, IDEA.sentences.length), oh = l.oh ? clamp((t - wordAt(l, l.oh)) / 0.12) : 0;
     W2.save(); W2.translate(X, Y); W2.scale(s, s); W2.translate(-w / 2, -h / 2); W2.shadowColor = '#2b355038'; W2.shadowBlur = 60; W2.shadowOffsetY = 22; W2.fillStyle = '#fff'; W2.beginPath(); W2.roundRect(0, 0, w, h, 46); W2.fill(); W2.shadowColor = 'transparent'; W2.clip(); W2.drawImage(IDEA.img, 0, 0, w, h); W2.globalCompositeOperation = 'multiply';
     IDEA.sentences.forEach((it, i) => { const k = clamp((t - from - i * each) / 0.16); if (k <= 0) return; W2.fillStyle = `rgba(${['255,196,160', '255,222,140', '176,226,200', '184,208,255'][i]},${mix(0.95, 0.62, clamp((t - from - i * each) / 0.6)) * (1 - 0.75 * oh)})`; for (const [x, y, bw, bh] of it.boxes) { W2.beginPath(); W2.roundRect((x - 3) * u, (y - 1) * u, (bw + 6) * u * k, (bh + 2) * u, 12); W2.fill(); } });
-    if (oh) { W2.fillStyle = `rgba(255,170,120,${0.95 * oh})`; W2.beginPath(); W2.roundRect(42 * u, 13 * u, 214 * u * oh, 33 * u, 16); W2.fill(); }
-    W2.restore(); if (!n) return; const r = back((t - from) / 0.25), y = 690 + h / 2 + 108; W2.save(); W2.translate(540, y); W2.scale(r, r); W2.font = '900 50px R'; W2.textAlign = 'center'; W2.fillStyle = LIGHT ? '#8a92a0' : '#aeb6c6'; W2.fillText(`${comma(CHAPTER.words)} words`, -250, 18); const k = ease((t - from - 0.1) / 0.3); W2.fillStyle = '#e03a2b'; W2.fillRect(-440, -4, 380 * k, 9); plate(`${n} sentence${n > 1 ? 's' : ''}`, 220, 0, 64, '#d97757'); W2.restore();
+    if (oh) { W2.fillStyle = `rgba(255,170,120,${0.95 * oh})`; const [x, y, tw, th] = IDEA.title; W2.beginPath(); W2.roundRect((x + 25) * u, (y - 4) * u, (tw - 17) * u * oh, (th + 5) * u, 16); W2.fill(); }
+    W2.restore(); if (!n) return; const r = back((t - from) / 0.25), y = 690 + h / 2 + 108; W2.save(); W2.translate(540, y); W2.scale(r, r); W2.font = '900 50px R'; W2.textAlign = 'center'; W2.fillStyle = '#aeb6c6'; W2.fillText(`${comma(CHAPTER.words)} words`, -250, 18); const k = ease((t - from - 0.1) / 0.3); W2.fillStyle = '#e03a2b'; W2.fillRect(-440, -4, 380 * k, 9); plate(`${n} sentence${n > 1 ? 's' : ''}`, 220, 0, 64, '#d97757'); W2.restore();
+  },
+  all: (t) => {
+    const a = t - walled[0].start; TILES.forEach(({ small, box: [x0, y0, x1, y1] }, i) => {
+      const q = back((a - i * 0.035) / 0.26); if (q <= 0) return; const img = small[Math.min(small.length - 1, Math.floor(a * 15 + 1e-3))], w = x1 - x0, h = y1 - y0, s = Math.min(318 / w, 244 / h) * q * (1 + 0.03 * clamp(a / 2));
+      W2.save(); W2.globalAlpha = clamp(q * 2); W2.translate(540 + ((i % 3) - 1) * 346, 285 + Math.floor(i / 3) * 278 + 4 * Math.sin(t * 2.2 + i)); W2.drawImage(img, x0, y0, w, h, -w * s / 2, -h * s / 2, w * s, h * s); W2.restore();
+    });
   },
   big: (t) => {
     const i = BIG.findLastIndex((b) => t >= b.at - 1e-6), b = BIG[Math.max(0, i)], img = pics[bigShot(b.id, bigFrame(b, t))], next = BIG[i + 1]?.at ?? lines.at(-1).end, fresh = BIG[i - 1]?.id !== b.id, q = fresh ? back((t - b.at) / 0.3) : 1;
@@ -611,7 +621,7 @@ function both(a, key, own) {
   });
 }
 const fans = [0, 1, 2].map(() => { const c = Object.assign(document.createElement('canvas'), { width: 660, height: 710 }); c.style.cssText = 'display:block;width:100%;height:100%'; return c; });
-const ASK = 'Teach me how a volcano erupts';
+const ASK = 'Teach me quicksort';
 const PANEL = {
   // The tall one: a chat with Claude (`chat` names the lesson), and the lesson's real page over it (`use`), which rises when a
   // chat came before.
@@ -625,12 +635,12 @@ const PANEL = {
   flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
   name: (a) => {
     const { name: nm, site } = reel.brand;
-    if (FANS.length) FANS.forEach(([id, act, x, y, w], i) => { const c = fans[i].getContext('2d'), run = moving[id].filter((f) => f >= REEL[id].acts[act] && (id !== 'heart' || f < REEL[id].acts.s2)), img = at(bigShot(id, run[Math.floor(a * 30) % run.length])); c.fillStyle = LIGHT ? '#fff' : '#232734'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x, y, w, w * 710 / 660, 0, 0, 660, 710); });
+    if (FANS.length) FANS.forEach(([id, act, x, y, w], i) => { const c = fans[i].getContext('2d'), run = moving[id].filter((f) => f >= REEL[id].acts[act] && (id !== 'heart' || f < REEL[id].acts.s2)), img = at(bigShot(id, run[Math.floor(a * 30) % run.length])); c.fillStyle = '#232734'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x, y, w, w * 710 / 660, 0, 0, 660, 710); });
     else FAN.forEach(([id, act, x, y, w], i) => {
       const m = TOLD[id], c = fans[i].getContext('2d'), img = at(`use-${id}-${pad(m.frames[FANNED(id, act, a)])}`), k = img.width / m.size.width; c.fillStyle = '#fff'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x * k, y * k, w * k, w * k * 710 / 660, 0, 0, 660, 710);
     });
     const card = (i) => { const q = back((a - 0.3 - [0.12, 0, 0.2][i]) / 0.3), side = i - 1; return `<div class="card fan" style="position:absolute;left:${275 + side * 268}px;top:${(FANS.length ? 462 : 385) + Math.abs(side) * 46}px;width:330px;height:355px;border-radius:26px;z-index:${side ? 0 : 1};opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 420 + Math.sin(a * 2 + i) * 6}px) rotate(${side * 7}deg) scale(${side ? 1 : 1.12})"></div>`; };
-    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:${INK.warm};${LIGHT ? '' : 'text-shadow:0 2px 14px #000'}">Free · open source${site ? `<br>${site}` : ''}</span></div>${FANS.length ? `<div style="position:absolute;left:36px;right:36px;top:322px;height:104px;background:#fff;border:4px solid #d97757;border-radius:34px;display:flex;align-items:center;gap:20px;padding:0 30px;z-index:2;box-shadow:0 16px 40px #2b355026;font:700 40px/1 R;color:#17201f;white-space:nowrap;transform:scale(${Math.max(0, back((a - 0.35) / 0.25))})"><span style="flex:none">${logoSvg(54, a * 40)}</span><span style="padding-top:4px">${ASK.slice(0, clamp(Math.floor((a - 0.55) * 34), 0, ASK.length))}<span style="color:#d97757">|</span></span></div>` : ''}${[0, 1, 2].map(card).join('')}</div>`;
+    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:${INK.warm};text-shadow:0 2px 14px #000">Free · open source${site ? `<br>${site}` : ''}</span></div>${FANS.length ? `<div style="position:absolute;left:36px;right:36px;top:322px;height:104px;background:#fff;border:4px solid #d97757;border-radius:34px;display:flex;align-items:center;gap:20px;padding:0 30px;z-index:2;box-shadow:0 16px 40px #2b355026;font:700 40px/1 R;color:#17201f;white-space:nowrap;transform:scale(${Math.max(0, back((a - 0.35) / 0.25))})"><span style="flex:none">${logoSvg(54, a * 40)}</span><span style="padding-top:4px">${ASK.slice(0, clamp(Math.floor((a - 0.55) * 34), 0, ASK.length))}<span style="color:#d97757">|</span></span></div>` : ''}${[0, 1, 2].map(card).join('')}</div>`;
   },
   mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">visualize-mcp</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
   count: (a) => { const step = act('mistake').start / 4, n = Math.min(3, Math.floor(a / step)), since = a - n * step; return `<div style="font:900 ${n < 3 ? 430 : 520}px/.9 R;color:${n < 3 ? '#f3eee4' : '#ff7a4d'};-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${n % 2 ? 4 : -4}deg) scale(${1 + 0.3 * Math.exp(-since * 14)})">${47 + n}</div>`; },
@@ -638,7 +648,7 @@ const PANEL = {
   filming: (a) => `<div style="position:relative">${zoom(at(`try-film-${pad(Math.min(23, Math.floor((a + 0.05) * 15)))}`), 880, 1462, 676)}<div class="pill" style="position:absolute;right:26px;top:26px;background:#0a0d16d0;color:#fff;font:900 36px/1 R"><span style="color:#ff4b3a;opacity:${Math.floor(a * 3) % 2 ? 0.25 : 1}">●</span> REC</div></div>`,
   duo: (a, l, key, own) => { both(a, key, own); return '<div class="slot" style="width:1000px;height:694px"></div>'; },
   tried: () => zoom(at('tries-1'), 880, 1580, 652),
-  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:860px"><div style="font:900 74px/1 R;color:${INK.text};display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:${INK.text}">${nm ? `<span style="color:${LIGHT ? '#d05f3a' : '#f08a63'};font-size:66px">${nm} MCP</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:${INK.warm}">Free · open source · works inside ${logoSvg(44, a * 60)} Claude${site ? `<br>${site}` : ''}</div><div style="margin-top:14px;font:700 27px/1 R;color:${INK.soft};${LIGHT ? '' : 'text-shadow:0 0 8px #000a,0 0 3px #000'}">Independent project, not made by Anthropic</div></div>`; },
+  cta: (a) => { const k = 1 + 0.035 * Math.sin(a * 7); const { keyword, name: nm, site } = reel.brand; return `${scrim}<div style="position:relative;text-align:center;width:860px"><div style="font:900 74px/1 R;color:${INK.text};display:inline-block;padding:20px 40px 14px">COMMENT</div><div style="background:#d97757;color:#fff;font:900 210px/1 R;padding:34px 20px 16px;border-radius:44px;margin:-10px 0 26px;box-shadow:0 0 90px #d9775799;transform:scale(${k})">${keyword}</div><div style="margin-top:8px;font:900 46px/1.2 R;color:${INK.text}">${nm ? `<span style="color:#f08a63;font-size:66px">${nm} MCP</span><br>` : ''}Type any topic. Get a real lesson.</div><div style="margin-top:10px;font:900 38px/1.2 R;color:${INK.warm}">Free · open source · works inside ${logoSvg(44, a * 60)} Claude${site ? `<br>${site}` : ''}</div><div style="margin-top:14px;font:700 27px/1 R;color:#fff;text-shadow:0 0 8px #000a,0 0 3px #000">Independent project, not made by Anthropic</div></div>`; },
 };
 
 // ---------- the cuts
@@ -681,7 +691,7 @@ function draw(frame) {
   if (world.air) camera.position.y += world.air * 0.35;
   drawParticles(t);
   const hit = hits(FX, CUTS, t); if (hit.shake) { camera.position.x += Math.sin(t * 97) * hit.shake * 0.6; camera.position.y += Math.sin(t * 83) * hit.shake; camera.rotation.z += Math.sin(t * 61) * hit.shake * 0.06; }
-  for (const m of DUST) m.visible = !wideOf(line); world.gulp = 0; W2.clearRect(0, 0, 1080, 1920); if (wideOf(line)) WIDE[line.panel](t, line); wide.style.zIndex = line.panel === 'big' || line.panel === 'eat' || line.panel === 'idea' ? 1 : '';
+  for (const m of DUST) m.visible = !wideOf(line); world.gulp = 0; W2.clearRect(0, 0, 1080, 1920); if (wideOf(line)) WIDE[line.panel](t, line); wide.style.zIndex = wideOf(line) && line.panel !== 'chapter' ? 1 : '';
   if (world.gulp) { const k = Math.sin((t - line.start) * 34) * 0.05; bot.lean.scale.x *= 1.06 + k; bot.lean.scale.y *= 1.02 - k; }
   shoot(scene, camera, hit); drawFx(pen, FX, t);
   bloom.clearRect(0, 0, 270, 480); bloom.drawImage(renderer.domElement, 0, 0, 270, 480); // the light spill, laid over the picture by the page

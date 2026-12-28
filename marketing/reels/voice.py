@@ -128,5 +128,5 @@ for name, reel in cfg["reels"].items():
     mix = voice * 1.6 + fx * .45 + bed * .34 * duck
     mix[-4800:] *= np.linspace(1, 0, 4800); mix = np.tanh(mix * 1.15); mix = mix / np.abs(mix).max() * .93
     sf.write(f"{BUILD}/{name}.wav", mix, SR)
-    json.dump({"name": name, "world": reel["world"], "light": reel.get("light", False), "student": student, "brand": cfg["brand"], **({"sources": reel["sources"]} if "sources" in reel else {}), "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
+    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], **({"sources": reel["sources"]} if "sources" in reel else {}), "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
     print(name, f"{n / FPS:.1f}s", [f"{l['start']:.1f} {l['say'][:22]}" for l in lines])

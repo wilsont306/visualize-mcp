@@ -125,7 +125,7 @@ async function picture(id) {
 // The same picture as wide as the video, for a scene of its own: the page in a wide window with large text, so that the parts
 // have their names beside them. Nothing is behind it: no squared paper and no shadow, so that it can stand on any stage. In both
 // looks of the page: big-<picture> and big-<picture>-dark. Files: big-<picture>-NNN.png and .json, with the frame each stage begins at.
-const BIG = { volcano: [3, 2.65, 1500], heart: [4, 1.7, 1080], 'car-engine': [6, 1.7, 1080], 'earthquake-fault': [4, 1.7, 1080] }; // how many stages, how large the text, how wide
+const BIG = { volcano: [3, 2.65, 1500], heart: [4, 1.7, 1080], 'car-engine': [6, 1.7, 1080], 'earthquake-fault': [4, 1.7, 1080], lock: [2, 1.7, 1080], 'animal-cell': [6, 1.7, 1080], speaker: [2, 1.7, 1080], leaf: [6, 1.7, 1080], eye: [5, 1.7, 1080], ear: [6, 1.7, 1080], battery: [6, 1.7, 1080], lungs: [5, 1.7, 1080] }; // how many stages, how large the text, how wide
 async function big(id, dark) {
   const as = dark ? `${id}-dark` : id;
   const [stages, text, wide] = BIG[id], pic = await example(`../../src/pictures/${id}.json`);
@@ -150,14 +150,31 @@ async function big(id, dark) {
   for (let i = 0; i <= stages; i++) { film.acts[i ? `s${i}` : 'turn'] = film.frames.length; await primary(p).evaluate((x, i) => x.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 100 + 100 * i, clientY: 100 })), i); await roll(80, rest); await sharp(); await roll(2); }
   film.acts.end = film.frames.length; await writeFile(`${OUT}big-${as}.json`, JSON.stringify(film)); console.log('big', as, film.frames.length, 'frames', JSON.stringify(film.acts), JSON.stringify(await scene.boundingBox())); await p.close();
 }
-// A lesson's idea in its few sentences, sharp enough to fill the video, and where each sentence stands on it.
+// Quicksort's bars in the same way, cut out and as wide as the video: three frames for each of its moves. The bars keep the
+// page's light colours, which stand out on the dark stage; what stands beside them is pale there.
+async function run() {
+  const as = 'quicksort-dark', p = await open('../../docs/examples/quicksort.json', {}, 1);
+  await p.setViewportSize({ width: 1080, height: 1500 }); await go(p, 'run'); await p.waitForTimeout(900);
+  await p.addStyleTag({ content: ':root{--kf:2.5!important} .bars{position:fixed!important;left:40px;top:150px;width:1000px;height:600px!important;margin:0!important;gap:12px!important;z-index:99} .bars .bar{border-width:3px!important;transition:none!important} .bars{border-color:#cfd3dd!important} .bars .i,.bars .ptr,.bars .bar.out .v{color:#cfd3dd!important} .bars .bar.out{border-color:#6b7080!important} html,body{background:none!important} .shot body{visibility:hidden} .shot .bars{visibility:visible} *{caret-color:transparent!important} :focus{outline:none!important}' });
+  await p.mouse.move(0, 0); await p.waitForTimeout(500); const film = { frames: [], acts: { page: 0 } }; let n = -1;
+  const shot = async (frames) => { await p.evaluate(() => document.documentElement.classList.add('shot')); await p.screenshot({ path: `${OUT}big-${as}-${pad(++n)}.png`, omitBackground: true, clip: { x: 0, y: 40, width: 1080, height: 860 } }); await p.evaluate(() => document.documentElement.classList.remove('shot')); for (let i = 0; i < frames; i++) film.frames.push(n); };
+  await shot(3); const move = now(p).getByRole('button', { name: 'Next move' }); film.acts.s1 = film.frames.length;
+  while ((await move.count()) && (await move.isEnabled())) { await move.evaluate((x) => x.click()); await p.waitForTimeout(40); await shot(3); if (n > 60) throw new Error('the run does not end'); }
+  film.acts.s2 = film.frames.length; await shot(6); film.acts.end = film.frames.length; await writeFile(`${OUT}big-${as}.json`, JSON.stringify(film)); console.log('big', as, n + 1, 'pictures', JSON.stringify(film.acts), await now(p).locator('.count').innerText()); await p.close();
+}
+// A lesson's idea in its few sentences, sharp enough to fill the video, and where its title and each sentence stand on it.
+const IDEAS = {
+  volcano: ['./lessons.json', (x) => x.volcano],
+  quicksort: ['../../docs/examples/quicksort.json', (x) => ({ ...x, lesson: { ...x.lesson, blocks: [{ ...x.lesson.blocks[0], title: 'Line up a class by height', text: 'Line up a class by height. Pick the last child. Everyone shorter goes left, everyone taller goes right. Then do the same with each side.' }, ...x.lesson.blocks.slice(1)] } })],
+};
 async function idea(id) {
-  const p = await open('./lessons.json', { change: (x) => x[id] }, 3); await p.setViewportSize({ width: 380, height: 900 });
+  const [file, change] = IDEAS[id], p = await open(file, { change }, 3); await p.setViewportSize({ width: 380, height: 900 });
   await primary(p).click(); await p.waitForTimeout(900); await p.mouse.move(0, 0);
   const lines = await now(p).evaluate((step) => {
     const box = step.getBoundingClientRect(), walk = document.createTreeWalker(step, NodeFilter.SHOW_TEXT), out = [];
     for (let x; (x = walk.nextNode()); ) for (const m of x.data.matchAll(/[^.!?]+[.!?]/g)) { if (m[0].trim().split(' ').length < 4) continue; const r = document.createRange(); r.setStart(x, m.index); r.setEnd(x, m.index + m[0].length); out.push({ text: m[0].trim(), boxes: [...r.getClientRects()].filter((q) => q.width > 2).map((q) => [q.x - box.x, q.y - box.y, q.width, q.height]) }); }
-    return { width: box.width, sentences: out };
+    const head = document.createRange(); head.selectNodeContents(step.querySelector('h2')); const q = head.getBoundingClientRect();
+    return { width: box.width, title: [q.x - box.x, q.y - box.y, q.width, q.height], sentences: out };
   });
   const card = await now(p).boundingBox(), last = lines.sentences.at(-1).boxes.at(-1);
   await p.screenshot({ path: `${OUT}idea-${id}.png`, clip: { x: card.x, y: card.y, width: card.width, height: last[1] + last[3] + 13 } });
@@ -216,7 +233,7 @@ const USE = {
     T.act('hand'); await T.roll(10); await T.look(T.next()); await T.tap(T.next()); await T.p.clock.runFor(900); T.act('results'); await T.look(0); await T.roll(20); await T.look(600); await T.roll(30); }],
 };
 const TEST = await example('../../docs/examples/photosynthesis-test.json');
-const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])), 'idea-volcano': () => idea('volcano'), ...Object.fromEntries(Object.keys(BIG).flatMap((id) => [[`big-${id}`, () => big(id)], [`big-${id}-dark`, () => big(id, true)]])), ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
+const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])), ...Object.fromEntries(Object.keys(IDEAS).map((id) => [`idea-${id}`, () => idea(id)])), 'big-quicksort-dark': run, ...Object.fromEntries(Object.keys(BIG).flatMap((id) => [[`big-${id}`, () => big(id)], [`big-${id}-dark`, () => big(id, true)]])), ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
 const jobs = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(JOBS);
 const FILES = { tries: /^try-/, counted: /^tries-/ };
 for (const f of await readdir(OUT)) if (jobs.some((j) => (FILES[j] ?? new RegExp(`^${j}(-\\d+)*\\.`)).test(f))) await rm(OUT + f);
