@@ -1,5 +1,6 @@
 // Stand-ins for what the server on Cloudflare talks to: Workers KV, Neon's database and Google. Used by test/accounts.test.js and
-// test/link.test.js, by page-tests/worker-accounts.js in Cloudflare's runtime, and by page-tests/host-link.js in a browser.
+// test/link.test.js, by page-tests/worker-accounts.js in Cloudflare's runtime, and by page-tests/host-link.js and host-account.js in
+// a browser.
 //
 // The database is a real Postgres (PGlite) with the real tables from db/001.sql, asked in the words of Neon's HTTP address, and
 // as the role that file makes: what the role may not do fails here too. Google is a server that holds a sign-in to Google's rules.
@@ -230,4 +231,17 @@ export async function listening(fetch) {
     res.end(Buffer.from(await answer.arrayBuffer()));
   });
   return at(server);
+}
+
+/**
+ * All of it for a real browser: the server with accounts at an address of its own, the services behind it, and Claude (tutor).
+ * through(request, serve) may stand between the browser and the server.
+ */
+export async function hostedSite({ through = (request, serve) => serve(request) } = {}) {
+  const [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
+  const server = served(settingsFor(neon, google));
+  const { url, close } = await listening((request) => through(request, server.fetch));
+  google.back = [`${url}/signin/google/back`];
+  const tutor = await claude(server, { site: url });
+  return { url, neon, google, server, tutor, close: async () => (await tutor.close(), await close(), await Promise.all([neon.close(), google.close()])) };
 }

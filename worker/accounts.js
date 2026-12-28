@@ -1,7 +1,7 @@
 // A student's account, on Cloudflare only. Lessons are private: the address Claude gives with one opens it for the first account
 // that comes with it, and from then on for that account alone.
 //   GET  /l/<id>                  a lesson, on a page of its own (link.js)
-//   POST /l/<id>/delete           deletes it
+//   GET  /l/<id>/delete           asks once more, and POST deletes it
 //   GET  /lessons                 My lessons
 //   GET  /signin/<provider>       off to sign in, and /signin/<provider>/back is where the browser comes back to
 //   POST /signout                 ends this browser's session
@@ -48,9 +48,9 @@ const go = (status, to, cookies = []) => withCookies(new Response(null, { status
 /**
  * Answers a request for one of the addresses above, or gives null for any other. later(work) is given what may go on after the
  * answer. database is database.js, pending is pending.js, providers has the ways to sign in by their names (google.js), lessonPage
- * makes a lesson's page (link.js), and modelsOf(lesson) gives the 3D models it needs.
+ * makes a lesson's page (link.js), modelsOf(lesson) gives the 3D models it needs, and researchDays is how long research is kept.
  */
-export function createAccounts({ database, pending, providers, lessonPage, modelsOf, log }) {
+export function createAccounts({ database, pending, providers, lessonPage, modelsOf, researchDays, log }) {
   // The page that asks to sign in. A session that is over goes from the browser too.
   const askSignIn = (visit, to) => withCookies(pages.answer(200, pages.signIn({ to, inApp: isInApp(visit.request) })), visit.token ? [cookie(SESSION, '', 0)] : []);
 
@@ -69,7 +69,7 @@ export function createAccounts({ database, pending, providers, lessonPage, model
     if (mine.body !== null) return showLesson(mine.body);
     if (mine.theirs) return pages.answer(403, pages.theirs({ to }));
     const waiting = await pending.find(id);
-    if (!waiting) return pages.answer(404, pages.noLesson());
+    if (!waiting) return pages.answer(404, pages.noLesson({ again: to }));
     if (visit.bare) return new Response(null, { headers: { 'cache-control': 'no-store' } }); // to ask about a lesson doesn't take it
     const whose = await database.take(mine.account, id, waiting);
     if (whose === 'full') return pages.answer(409, pages.full({ most: MOST_LESSONS }));
@@ -78,6 +78,12 @@ export function createAccounts({ database, pending, providers, lessonPage, model
     return whose === 'own' ? showLesson(waiting.body) : pages.answer(404, pages.noLesson());
   }
 
+  async function askDeleteLesson(visit, id) {
+    const all = visit.token && (await database.lessons(visit.token));
+    if (!all) return askSignIn(visit, '/lessons');
+    const lesson = all.find((one) => one.id === id);
+    return lesson ? pages.answer(200, pages.askDeleteLesson(lesson)) : go(303, '/lessons');
+  }
   async function deleteLesson(visit, id) {
     if (visit.token) await database.deleteLesson(visit.token, id);
     return go(303, '/lessons');
@@ -106,8 +112,8 @@ export function createAccounts({ database, pending, providers, lessonPage, model
     const over = cookie(SIGNING_IN, '', 0);
     const refused = (why) => withCookies(pages.answer(400, pages.notSignedIn({ to, why })), [over]);
     // Only the browser that went off to sign in has the cookie, and the state in it is new each time.
-    if (!state || came.get('state') !== state) return refused('This took too long, or you started to sign in once more after it.');
-    if (!came.get('code')) return refused('Google didn’t sign you in.');
+    if (!state || came.get('state') !== state) return refused('It took too long, or you started twice. You can sign in once more.');
+    if (!came.get('code')) return refused('Google didn’t sign you in. You can try once more.');
     const subject = await providers[name].who({ code: came.get('code'), back: cameBackTo(visit, name), nonce, verifier });
     const token = randomHex(32);
     await database.signIn({ provider: name, subject, token: await sha256(token), was: visit.token });
@@ -127,13 +133,13 @@ export function createAccounts({ database, pending, providers, lessonPage, model
 
   const ROUTES = [
     [/^\/l\/([^/]*)$/, { GET: openLesson }],
-    [/^\/l\/([0-9a-f]{32})\/delete$/, { POST: deleteLesson }],
+    [/^\/l\/([0-9a-f]{32})\/delete$/, { GET: askDeleteLesson, POST: deleteLesson }],
     [/^\/lessons$/, { GET: myLessons }],
     [/^\/signin\/([a-z]+)$/, { GET: startSignIn }],
     [/^\/signin\/([a-z]+)\/back$/, { GET: endSignIn }],
     [/^\/signout$/, { POST: signOut }],
-    [/^\/account\/delete$/, { GET: (visit) => (visit.token ? pages.answer(200, pages.askDelete()) : askSignIn(visit, '/lessons')), POST: deleteAccount }],
-    [/^\/privacy$/, { GET: () => pages.answer(200, pages.privacy({ sessionDays: SESSION_DAYS })) }],
+    [/^\/account\/delete$/, { GET: (visit) => (visit.token ? pages.answer(200, pages.askDeleteAccount()) : askSignIn(visit, '/lessons')), POST: deleteAccount }],
+    [/^\/privacy$/, { GET: () => pages.answer(200, pages.privacy({ sessionDays: SESSION_DAYS, researchDays })) }],
   ];
 
   return async function fetch(request, later = () => {}) {
@@ -154,7 +160,7 @@ export function createAccounts({ database, pending, providers, lessonPage, model
       }
     } catch (err) {
       log(saidOf(err));
-      answer = pages.answer(503, pages.tryAgain({ again: visit.again }));
+      answer = pages.answer(503, pages.tryAgain({ again: visit.again, asked: request.method === 'POST' }));
     }
     return bare ? new Response(null, answer) : answer;
   };

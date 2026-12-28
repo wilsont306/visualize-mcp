@@ -134,7 +134,7 @@ async function loadParts() {
 export async function buildLesson(baked = null, models = {}) {
   const p = await loadParts();
   return p.page
-    .replace('<!--PARAMS-->', () => (baked ? bakeParams(JSON.stringify(baked), models) : ''))
+    .replace('<!--PARAMS-->', () => (baked ? bakeParams(JSON.stringify(baked), { models }) : ''))
     .replace('<!--THREE-->', () => `<script>\n${safe(p.three)}\n</script>`)
     .replace('<!--EXT_APPS-->', () => `<script>\n${safe(p.ext)}\n</script>`)
     .replace('<!--MODULES-->', () => safe(p.script));

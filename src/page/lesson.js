@@ -228,6 +228,9 @@ export function start() {
     $('copy-text').ariaLabel = 'Your message, to copy into a new chat';
     $('style-pick').removeAttribute('aria-describedby');
     $('style-note').remove(); // on the look lessons keep in the chat
+    // At its link (worker/link.js) a lesson is one of several in the student's account.
+    const { home } = window.__PARAMS__;
+    if (home) $('head').before(el('a', { className: 'home', href: home }, icon('left'), 'My lessons'));
   }
   let brief = null;
   let research = null; // the id of the research it was made from, where the result has it: Claude makes a test or more practice from the same

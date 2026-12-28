@@ -4,7 +4,8 @@
 //
 // What is in a lesson comes from anyone's Claude, and the student's own code runs on its page. So the page is never on the
 // server's own origin: its policy has a sandbox that gives it none. To the browser it is a stranger to the pages of the account.
-// It can't use the session, read another lesson, or send anything in the student's name.
+// It can't use the session, read another lesson, or send anything in the student's name. Its way to My lessons is a link as on any
+// page: the browser goes there itself, and the code stays behind.
 import { bakeParams } from '../src/bake.js';
 import { randomHex } from '../src/learn.js';
 import { COMMONS } from '../src/media/commons.js';
@@ -53,7 +54,7 @@ export function lessonPages({ page, hashes }) {
     parts ??= [page.slice(0, at), page.slice(at)].map(bytes);
     const nonce = randomHex(16);
     const [before, after] = parts;
-    const lesson = bytes(bakeParams(body, models, nonce));
+    const lesson = bytes(bakeParams(body, { models, home: '/lessons', nonce }));
     // One after the other: to put them into one piece of 4 MB would take most of the time.
     const whole = new ReadableStream({
       start(out) {

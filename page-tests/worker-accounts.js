@@ -38,8 +38,9 @@ test('in the Workers runtime a lesson waits at its link, opens after a sign-in w
     const page = await ann.ask(path);
     const html = await page.text();
     assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/html; charset=utf-8'], from);
-    const { models, ...shown } = bakedIn(html);
+    const { models, home, ...shown } = bakedIn(html);
     assert.deepEqual(shown, { brief: data.brief, lesson: data.lesson, media: data.media });
+    assert.equal(home, '/lessons');
     assert.deepEqual(models, { heart: JSON.parse(await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8')) });
     const policy = page.headers.get('content-security-policy');
     assert.match(policy, /^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none';/);
@@ -83,7 +84,7 @@ test('in the Workers runtime a database that does not answer is given up after 1
   const down = await ann.ask(link);
   const took = (performance.now() - from) / 1000;
   assert.deepEqual([down.status, took > 23 && took < 30], [503, true], `${took} s`);
-  assert.match(await down.text(), new RegExp(`<a class="go" href="${new URL(link).pathname}">Try again</a>`));
+  assert.match(await down.text(), new RegExp(`<a class="btn go" href="${new URL(link).pathname}">Try again</a>`));
   neon.trouble = () => [500, `no such host: ${neon.address}`];
   assert.equal((await ann.ask(link)).status, 503);
   neon.trouble = null;

@@ -46,8 +46,8 @@ test('a lesson’s link asks for a sign-in, opens the lesson after it, and the l
   assert.deepEqual(neon.asked, [], 'no call from Claude touches the database');
   const ann = browser();
   const closed = await (await ann.ask(link)).text();
-  assert.equal(titleOf(closed), 'Your lesson is here');
-  assert.match(closed, new RegExp(`<a class="go" href="/signin/google\\?to=${encodeURIComponent(path)}">Sign in with Google</a>`));
+  assert.equal(titleOf(closed), 'Sign in to open your lesson');
+  assert.match(closed, new RegExp(`<a class="btn go" href="/signin/google\\?to=${encodeURIComponent(path)}">Sign in with Google</a>`));
   assert.match(closed, /<a href="\/privacy">/);
   assert.ok(!closed.includes(lesson.topic), 'nothing of the lesson before that');
   assert.deepEqual(neon.asked, [], 'and who only passes by does not wake the database');
@@ -56,14 +56,14 @@ test('a lesson’s link asks for a sign-in, opens the lesson after it, and the l
   assert.deepEqual([back.status, back.headers.get('location')], [303, path]);
   const page = await ann.ask(path);
   assert.equal(page.status, 200);
-  assert.deepEqual(bakedIn(await page.text()), { brief, lesson, media });
+  assert.deepEqual(bakedIn(await page.text()), { brief, lesson, media, home: '/lessons' });
   assert.deepEqual([...server.kv.kept.keys()].filter((key) => key.startsWith('lesson:')), [], 'it waits nowhere any longer');
   const [kept] = await rows('lessons');
   assert.deepEqual([kept.title, kept.kind, JSON.parse(kept.body)], [lesson.topic, 'lesson', { brief, lesson, media }]);
 
   // The second time it comes from the account, with one look into the database.
   neon.asked = [];
-  assert.deepEqual(bakedIn(await (await ann.ask(path)).text()), { brief, lesson, media });
+  assert.deepEqual(bakedIn(await (await ann.ask(path)).text()), { brief, lesson, media, home: '/lessons' });
   assert.equal(neon.asked.length, 1);
   assert.deepEqual(linksIn(await (await ann.ask('/lessons')).text()), [{ to: path, title: lesson.topic }]);
 });
@@ -233,7 +233,7 @@ test('a way back that this browser did not start, or no longer waits for, signs 
     const answer = await student.ask(address);
     const page = await answer.text();
     assert.deepEqual([answer.status, titleOf(page)], [400, 'You are not signed in'], address);
-    assert.match(page, /<a class="go" href="\/signin\/google\?to=/);
+    assert.match(page, /<a class="btn go" href="\/signin\/google\?to=/);
     assert.equal(student.jar.has('__Host-session'), false);
     return page;
   };
@@ -279,7 +279,7 @@ test('a token that is for another server or another sign-in, over, or not Google
     const student = browser();
     const answer = await student.signIn(ANN);
     assert.deepEqual([answer.status, student.jar.has('__Host-session')], [503, false], JSON.stringify(change));
-    assert.match(await answer.text(), /<a class="go" href="\/signin\/google\?to=%2Flessons">Try again<\/a>/);
+    assert.match(await answer.text(), /<a class="btn go" href="\/signin\/google\?to=%2Flessons">Try again<\/a>/);
     assert.ok(server.logged.length === 1 && server.logged[0].startsWith(`Google: the token is not one to go by, for ${why}`), server.logged[0]);
   }
   google.claims = (all) => all;
@@ -331,7 +331,7 @@ test('a session is a random number the database knows by its hash, and it ends a
   for (const address of [link, '/lessons']) {
     ann.jar.set('__Host-session', token);
     const page = await (await ann.ask(address)).text();
-    assert.match(titleOf(page), /^(Your lesson is here|Sign in to see your lessons)$/);
+    assert.match(titleOf(page), /^Sign in to (open|see) your lessons?$/);
     assert.equal(ann.jar.has('__Host-session'), false, 'the browser forgets it too');
   }
   ann.jar.set('__Host-session', token);
@@ -360,12 +360,12 @@ test('a cookie that is no session of ours opens nothing', async () => {
   for (const value of ['x', 'A'.repeat(64), `${'0'.repeat(63)}`, "' or true --"]) {
     const student = browser();
     student.jar.set('__Host-session', value);
-    assert.equal(titleOf(await (await student.ask(link)).text()), 'Your lesson is here');
+    assert.equal(titleOf(await (await student.ask(link)).text()), 'Sign in to open your lesson');
   }
   assert.deepEqual(neon.asked, [], 'of a wrong form, it costs no look into the database');
   const student = browser();
   student.jar.set('__Host-session', '0'.repeat(64));
-  assert.equal(titleOf(await (await student.ask(link)).text()), 'Your lesson is here');
+  assert.equal(titleOf(await (await student.ask(link)).text()), 'Sign in to open your lesson');
   // The hash in the database is no key.
   student.jar.set('__Host-session', (await rows('sessions'))[0].token);
   assert.match(titleOf(await (await student.ask('/lessons')).text()), /^Sign in/);
@@ -386,9 +386,28 @@ test('only a form on our own page changes anything', async () => {
     assert.equal(bare.status, 403, 'and none that doesn’t say where it is from');
     for (const method of ['PUT', 'DELETE', 'PATCH', 'OPTIONS']) assert.equal((await ann.ask(address, { method })).status, 405, method);
   }
-  for (const address of change.slice(0, 2)) assert.equal((await ann.ask(address)).status, 405);
+  assert.equal((await ann.ask('/signout')).status, 405);
   for (const address of ['/lessons', pathOf(link), '/privacy', '/signin/google', '/signin/google/back']) assert.equal((await ann.post(address)).status, 405, address);
   assert.deepEqual(await count('accounts', 'sessions', 'lessons'), [1, 1, 1]);
+});
+
+test('deleting a lesson asks once, by its name, and only who has it', async () => {
+  const [ann, ben] = [await signedIn(ANN), await signedIn(BEN)];
+  const { link, lesson } = await newLesson();
+  const ask = `${pathOf(link)}/delete`;
+  await ann.ask(link);
+  assert.ok((await (await ann.ask('/lessons')).text()).includes(`<a class="drop" href="${ask}" aria-label="Delete ${lesson.topic}">Delete</a>`));
+  const page = await (await ann.ask(ask)).text();
+  assert.equal(titleOf(page), 'Delete this lesson?');
+  assert.ok(page.includes(`<p class="named">${lesson.topic}</p>`));
+  assert.ok(page.includes(`<form method="post" action="${ask}">`) && page.includes('<a class="btn go" href="/lessons">Keep it</a>'), page);
+  assert.deepEqual(await count('lessons'), [1], 'the question deletes nothing');
+  assert.equal(titleOf(await (await browser().ask(ask)).text()), 'Sign in to see your lessons');
+  const his = await ben.ask(ask);
+  assert.deepEqual([his.status, his.headers.get('location'), await his.text()], [303, '/lessons', ''], 'whoever else asks hears nothing of it');
+  assert.equal((await ann.post(ask)).headers.get('location'), '/lessons');
+  assert.deepEqual(await count('lessons'), [0]);
+  assert.equal((await ann.ask(ask)).headers.get('location'), '/lessons', 'and once it is gone there is nothing to ask');
 });
 
 test('deleting the account asks once, and then takes its sessions and its lessons with it, and nobody else’s', async () => {
@@ -422,11 +441,27 @@ test('no title becomes markup in My lessons', async () => {
   assert.ok(page.includes(`>${safe}</a>`) && page.includes(`aria-label="Delete ${safe}"`), page);
 });
 
+test('these pages have the lesson page’s colours, spaces and sizes, in light and in dark', async () => {
+  const { readFile } = await import('node:fs/promises');
+  // The values under their names, in each look: what is written there, or what it is where the chat gives none.
+  const valuesIn = (rules = '') => Object.fromEntries([...rules.matchAll(/(--ds-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.replace(/^var\(--color-[\w-]+,\s*(.*)\)$/, '$1')]));
+  const lesson = await readFile(new URL('../src/page/lesson.html', import.meta.url), 'utf8');
+  const there = [/^:root \{([^]*?)^\}/m, /^\[data-theme="dark"\] \{([^]*?)^\}/m].map((look) => valuesIn(lesson.match(look)[1]));
+  const style = (await (await browser().ask('/privacy')).text()).match(/<style[^>]*>([^]*?)<\/style>/)[1];
+  const here = [/^:root \{([^]*?)\}/m, /\(prefers-color-scheme: dark\) \{ :root \{([^]*?)\}/].map((look) => valuesIn(style.match(look)[1]));
+  // The page's padding and the card's go by the width: the lesson page has these two by the names of the spaces.
+  const width = { '--ds-page': '16px', '--ds-pad': '16px' };
+  for (const [i, look] of here.entries()) {
+    assert.ok(Object.keys(look).length >= 8);
+    for (const [name, value] of Object.entries(look)) assert.equal(value, width[name] ?? there[i][name], `${name}, ${i ? 'dark' : 'light'}`);
+  }
+});
+
 test('the privacy page says what the tables hold, and is there for everyone', async () => {
   const answer = await browser().ask('/privacy');
   assert.equal(answer.status, 200);
   const page = (await answer.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const words of ['A number that Google gives us', 'Your name, your email address and your password.', 'Cloudflare', 'Neon', 'gone after one day', 'signed in for 90 days', 'some hours more', 'not for children under 13']) assert.ok(page.includes(words), words);
+  for (const words of ['A number that Google gives us', 'Your name, your email address and your password.', 'Cloudflare', 'Neon', 'gone after one day', 'signed in for 90 days', 'some hours more', 'at Cloudflare for 30 days', 'the day you first signed in', 'the day you opened each one', 'one cookie', 'not for children under 13']) assert.ok(page.includes(words), words);
   assert.deepEqual(neon.asked, []);
   // What a table has beyond these is not in that text yet.
   const { rows: columns } = await neon.db.query(`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public' order by 1`);
@@ -450,10 +485,11 @@ test('with the database down a lesson still comes to the chat, and the pages say
     server.logged.length = 0;
     const { link } = await newLesson();
     assert.ok(link, 'Claude gets its lesson and the link');
-    const down = async (answer, again) => {
+    const down = async (answer, again, words = 'Your lessons are safe.') => {
       const page = await (await answer).text();
+      assert.ok(page.includes(`Something on our side isn’t answering. ${words} Wait a minute, then try again.`), page);
       assert.equal(titleOf(page), 'This didn’t work just now');
-      assert.ok(page.includes(`<a class="go" href="${again.replace(/&/g, '&amp;')}">Try again</a>`), page);
+      assert.ok(page.includes(`<a class="btn go" href="${again.replace(/&/g, '&amp;')}">Try again</a>`), page);
     };
     neon.asked = [];
     await down(ann.ask(link), pathOf(link));
@@ -461,9 +497,10 @@ test('with the database down a lesson still comes to the chat, and the pages say
     await down(ann.ask(kept), pathOf(kept));
     await down(ann.ask('/lessons'), '/lessons');
     neon.asked = [];
-    await down(ann.post(`${pathOf(kept)}/delete`), '/lessons');
-    await down(ann.post('/account/delete'), '/account/delete');
-    await down(ann.post('/signout'), '/lessons');
+    const undone = 'What you asked for may not be done yet.';
+    await down(ann.post(`${pathOf(kept)}/delete`), '/lessons', undone);
+    await down(ann.post('/account/delete'), '/account/delete', undone);
+    await down(ann.post('/signout'), '/lessons', undone);
     assert.equal(neon.asked.length, 3, 'a change is not');
     assert.ok(ann.jar.has('__Host-session'), 'who could not be signed out is told so');
     await down(browser().signIn(BEN, pathOf(link)), `/signin/google?to=${encodeURIComponent(pathOf(link))}`);

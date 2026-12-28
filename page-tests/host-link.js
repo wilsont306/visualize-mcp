@@ -5,7 +5,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, browser, load, loadClip, mediaFor, now, picture, primary, servePython, trackHands, until, SHOTS } from './harness.js';
-import { claude, googleStandIn, listening, neonStandIn, served, settingsFor } from './stand-ins.js';
+import { hostedSite } from './stand-ins.js';
 import { pendingLessons } from '../worker/pending.js';
 
 useHost([]);
@@ -13,22 +13,17 @@ useHost([]);
 const came = []; // what browsers asked the server for
 let sandboxOnly = false; // the policy of a page is cut down to its sandbox
 
-const [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
-const server = served(settingsFor(neon, google));
-const hosted = await listening(async (request) => {
-  came.push({ way: `${request.method} ${new URL(request.url).pathname}`, signedIn: /__Host-session=/.test(request.headers.get('cookie')) });
-  const answer = await server.fetch(request);
-  const policy = answer.headers.get('content-security-policy');
-  if (sandboxOnly && policy?.startsWith('sandbox ')) answer.headers.set('content-security-policy', policy.split('; ')[0]);
-  return answer;
+const hosted = await hostedSite({
+  through: async (request, serve) => {
+    came.push({ way: `${request.method} ${new URL(request.url).pathname}`, signedIn: /__Host-session=/.test(request.headers.get('cookie')) });
+    const answer = await serve(request);
+    const policy = answer.headers.get('content-security-policy');
+    if (sandboxOnly && policy?.startsWith('sandbox ')) answer.headers.set('content-security-policy', policy.split('; ')[0]);
+    return answer;
+  },
 });
-google.back = [`${hosted.url}/signin/google/back`];
-const tutor = await claude(server, { site: hosted.url });
-after(async () => {
-  await tutor.close();
-  await hosted.close();
-  await Promise.all([neon.close(), google.close()]);
-});
+const { server, tutor } = hosted;
+after(hosted.close);
 
 async function taught(example, change = (lesson) => lesson) {
   const { research: brief, lesson } = await load(example);
@@ -70,6 +65,11 @@ for (const [width, theme] of [[390, 'light'], [1200, 'dark']]) test(`at ${width}
     assert.equal(await page.title(), lesson.topic);
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
     assert.equal(await page.locator('#ask-btn').isVisible(), true);
+    // The way to My lessons stands over the head, in the page's own padding, and goes up with the page. The head sticks as ever.
+    const home = page.getByRole('link', { name: 'My lessons' });
+    const [way, head] = [await home.boundingBox(), await page.locator('#head').boundingBox()];
+    assert.ok(way.y >= 0 && way.y + way.height <= head.y + 0.5 && way.height >= (width < 600 ? 44 : 36), JSON.stringify({ way, head }));
+    assert.equal(await page.locator('#head.stuck').count(), 0);
     const been = [];
     for (let i = 0; i < 150 && been.at(-1) !== 'step-recap'; i++) {
       const id = await now(page).getAttribute('id');
@@ -99,6 +99,9 @@ for (const [width, theme] of [[390, 'light'], [1200, 'dark']]) test(`at ${width}
     assert.ok(been.includes('step-leaf'));
     // With no chat round it there is no way back tomorrow: the page does not know the research.
     assert.equal(await page.getByRole('button', { name: /tomorrow/i }).count(), 0);
+    await home.click();
+    await page.getByRole('heading', { name: 'My lessons' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: lesson.topic, exact: true }).first().getAttribute('href'), new URL(link).pathname);
   });
 });
 
@@ -223,25 +226,4 @@ test('in its sandbox a lesson opens a question to Claude in a new tab, copies on
     assert.equal(await now(page).getByRole('button', { name: 'Load my clip' }).isVisible(), true);
     assert.equal(await now(page).getByRole('button', { name: 'Film my try' }).isVisible(), false, 'no browser gives the camera to a page without an origin');
   });
-});
-
-test('a link that is over says so in plain words, on a phone and a computer', { timeout: 30000 }, async () => {
-  for (const [width, theme] of [[390, 'light'], [1200, 'dark']]) {
-    const ctx = await browser.newContext({ viewport: { width, height: 480 }, colorScheme: theme, deviceScaleFactor: SHOTS ? 2 : 1 });
-    const page = await ctx.newPage();
-    try {
-      await page.goto(`${hosted.url}/lessons`);
-      await page.getByRole('link', { name: 'Sign in with Google' }).click();
-      await page.getByRole('heading', { name: 'My lessons' }).waitFor();
-      const answer = await page.goto(`${hosted.url}/l/${'0'.repeat(32)}`);
-      assert.equal(answer.status(), 404);
-      assert.equal(await page.getByRole('heading').textContent(), 'There is no lesson here');
-      assert.ok((await wide(page)) <= 0);
-      const [ink, ground] = await page.evaluate(() => [getComputedStyle(document.body).color, matchMedia('(prefers-color-scheme: dark)').matches]);
-      assert.equal(ink, ground ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)', 'its own style is let through, and it goes with the device');
-      await shot(page, `none-${width}`);
-    } finally {
-      await ctx.close();
-    }
-  }
 });

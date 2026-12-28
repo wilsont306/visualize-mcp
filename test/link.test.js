@@ -32,7 +32,7 @@ async function serve(more) {
   return { ...server, get: student.ask, call: tutor.call, taught: (lesson = QUICK.lesson) => tutor.taught({ research: QUICK.research, lesson }), close: tutor.close };
 }
 const wordsOf = (what, link) =>
-  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. The first time you sign in with Google, and then it is yours to keep." It waits there for one day. You can't see whether the ${what} opened, so don't say that it did. If they can't see it, give the link again, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
+  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. The first time you sign in with Google, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at https://learn.example.com/lessons. You can't see whether the ${what} opened, so don't say that it did. If they can't see it, give the link again, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
 
 // ---- The link and its page ----------------------------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ test('teach, practice and exam each give a link of their own, and its page has t
       const page = await get(link);
       assert.equal(page.status, 200);
       const html = await page.text();
-      assert.deepEqual(bakedIn(html), shown, `${what}: what the page in the chat gets too`);
+      assert.deepEqual(bakedIn(html), { ...shown, home: '/lessons' }, `${what}: what the page in the chat gets too`);
       assert.equal(from, research);
       assert.ok(!html.includes(research), 'whoever has the link does not get to the research');
       assert.ok(!html.includes(link.slice(-32)), 'and the page does not say its own address');
@@ -63,14 +63,14 @@ test('teach, practice and exam each give a link of their own, and its page has t
   }
 });
 
-test('the page behind a link is the file a server on the student’s own computer writes, with the 3D models of its pictures', async () => {
+test('the page behind a link is the file a server on the student’s own computer writes, with the 3D models of its pictures, and a way to My lessons', async () => {
   const models = await readModels();
   const { get, taught, close } = await serve();
   try {
     const { data } = await taught(HEART);
     const { brief, lesson, media } = data;
     const html = await (await get(data.link)).text();
-    const same = (page) => page.replace(/ nonce="[0-9a-f]+"/, '').replace(/\n*(<script>)/g, '$1');
+    const same = (page) => page.replace(/ nonce="[0-9a-f]+"/, '').replace(',"home":"/lessons"};</script>', '};</script>').replace(/\n*(<script>)/g, '$1');
     assert.ok(same(html) === same(await buildLesson({ brief, lesson, media }, { heart: await models.heart() })));
     assert.deepEqual(bakedIn(html).models, { heart: JSON.parse(await models.heart()) });
   } finally {
@@ -115,7 +115,7 @@ test('a link of the wrong form is told so without a look into any store, and one
       assert.equal(page.status, 404, address);
       const html = await page.text();
       assert.match(html, /<h1>There is no lesson here<\/h1><p>A new lesson waits at its link for one day\. Once you open it, it stays in your lessons until you delete it\.<\/p>/);
-      assert.match(html, /wait a minute and load the page again\. If that doesn’t help, ask Claude to make the lesson again\./);
+      assert.match(html, /wait a minute and try again\. If that doesn’t help, ask Claude to make the lesson again\./);
       assert.doesNotMatch(html, /<script/);
       assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
       assert.match(page.headers.get('content-security-policy'), /^default-src 'none'; style-src 'nonce-[0-9a-f]{32}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'$/);
@@ -129,7 +129,11 @@ test('a link of the wrong form is told so without a look into any store, and one
     for (const wrong of ['', 'x', id.slice(1), `${id}0`, 'A'.repeat(32), `${id}%00`, '..%2F..%2Fetc%2Fpasswd', research, `l-${id}`]) await none(`/l/${wrong}`);
     assert.deepEqual([looked, neon.asked], [[], []]);
     await none(`/l/${'0'.repeat(32)}`);
-    assert.deepEqual(looked, [`lesson:${'0'.repeat(32)}`]);
+    // Only an address that a lesson can have is worth another try.
+    const again = `<a class="btn go" href="/l/${'0'.repeat(32)}">Try again</a>`;
+    assert.ok((await (await get(`/l/${'0'.repeat(32)}`)).text()).includes(again));
+    assert.doesNotMatch(await (await get('/l/x')).text(), /Try again|"\/l\//);
+    assert.deepEqual([...new Set(looked)], [`lesson:${'0'.repeat(32)}`]);
     // A program that makes the link out of plain text may take along what stands after it.
     for (const after of ['', '.', ',', ')']) assert.equal((await get(link + after)).status, 200, after);
     assert.deepEqual(logged, []);

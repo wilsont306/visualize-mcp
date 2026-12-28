@@ -36,6 +36,7 @@ export function createApp(env, { LESSON_PAGE, ADDRESSES, HASHES, PICTURES, MODEL
     providers: { google: google({ id: GOOGLE_CLIENT_ID, secret: GOOGLE_CLIENT_SECRET }) },
     lessonPage: lessonPages({ page: LESSON_PAGE, hashes: HASHES }),
     modelsOf: pictureStock(PICTURES, models).modelsOf,
+    researchDays: store.keeps.days,
     log,
   });
   return async (request, later) => (await accounts(request, later)) ?? app.fetch(request);
