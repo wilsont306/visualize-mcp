@@ -357,13 +357,13 @@ test('the instructions say each rule once: a question about the topic in full, w
   const { topic, hint } = rules();
   assert.match(topic, /^- A question about the topic gets a full answer\b/);
   assert.match(topic, /from the lesson's Ask list or typed in the chat/);
-  assert.match(topic, /beside the chat/, 'where the lesson may be');
+  assert.match(topic, /a new lesson would take the place of the one they are in\.$/);
   assert.match(hint, /^- Ask before you tell\b/);
   assert.match(hint, /questions, problems and code exercises/);
   assert.match(hint, /or if they ask again\.$/);
   assert.equal(INSTRUCTIONS.match(/hint/g).length, 1, 'the hint rule once');
   assert.equal(INSTRUCTIONS.match(/full answer|in full/g).length, 2, 'a full answer for the topic, and once they have tried');
-  assert.equal(INSTRUCTIONS.match(/beside the chat|panel/g).length, 1, 'where the lesson is, once');
+  assert.doesNotMatch(INSTRUCTIONS, /beside the chat|panel/, 'where the lesson is, or whether it shows, Claude can’t see');
 });
 
 test('teach’s result: the same rules word for word, how the page’s summary reaches Claude, and counts that read right', async () => {

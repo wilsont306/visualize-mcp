@@ -10,7 +10,7 @@ For whoever takes this work over. As of 28 December 2026.
 |---|---|---|
 | npm package | 0.8.0, since 28 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.8.0, since 28 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.8.0 |
-| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names. It gives no links to lessons yet, as that came after 0.8.0 |
 | Website | the home page with five subjects and their five example lessons, as it is since 28 December 2026. Its files are `site/` in `main` | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
 `main` holds 0.8.0, and the website as it is live. What is new for a student is in [`releases/0.8.0.md`](releases/0.8.0.md), [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
@@ -25,7 +25,8 @@ A lesson comes about like this:
 4. `find_photos` shows the model photos from Wikimedia Commons (`src/media/commons.js`).
 5. `teach` checks the lesson against the brief (`src/lesson/check.js`) and looks up its photos. It refuses a lesson that breaks a rule and lists every problem. Otherwise it answers with the lesson as data, and tells the model what to write better: hard sentences (`plain.js`), a lesson that takes too long (`time.js`), questions with no reason (`lessonNotes`), a second case that lets the old mistake pass (`again.js`).
 6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/lesson.html`, `src/page/lesson.js` with every module it imports, three.js and the MCP Apps bundle. Those modules are in `src/page/`, `src/engines/`, `src/lesson/` and `src/scene/`, and one is `src/research/brief.js`: a change to the code of any of them changes the page and its address. The page runs the sorting, the 3D, the Python and the comparison of two clips by itself.
-7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own. `exam` sets a short mock exam from it: no help until it is handed in, then topic by topic what to go over.
+7. The hosted server keeps what the page needs of the lesson for 30 days, under a random id of its own, and the reply names the link `<origin>/l/<id>`. On the student's own computer the reply names a file. Either opens in any browser, for a chat that shows no lesson. What the model is told of it is `handOver` in `src/learn.js`.
+8. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own. `exam` sets a short mock exam from it: no help until it is handed in, then topic by topic what to go over.
 
 A test's cards and results are in `src/page/examview.js`, for one from Claude and for the short one at a lesson's end. `kept.js` is what the browser keeps of a test, in `localStorage` under `learn-tests`: raise its `FORM` when an entry's shape changes. `foot.js` says which buttons the last card has.
 
@@ -40,13 +41,21 @@ The page asks the server for the finer model when a lesson needs it, and a lesso
 
 The same tools run in three places:
 
-| Entry | For | Research is kept in |
-|---|---|---|
-| `src/server.js` | the student's own computer, over stdio | their data folder (`src/store.js`) |
-| `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` |
-| `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) |
+| Entry | For | Research is kept in | Lessons are kept in |
+|---|---|---|---|
+| `src/server.js` | the student's own computer, over stdio | their data folder (`src/store.js`) | a private temporary folder, as pages |
+| `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` | the same, for their links |
+| `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) | the same, for their links |
 
 The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy, takes the ready-made pictures in and puts their finer models beside the code, in `worker/assets` (`src/pictures.js` reads them everywhere else). On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
+
+**A lesson's link** is in `src/link.js`. `GET /l/<id>` puts the page together from three parts, which are the page built ahead of time, one script with the kept lesson and its 3D models (`src/bake.js`), and the rest of the page. So it is the same page as the local file, and it follows the page's code: a lesson kept by an older version opens in the newer page. These hold for it:
+
+- Lesson text comes from anyone's model. It stands in that one script as data, with every `<` written as `\u003c`. The policy lets that script run by a number made for each answer, and the page's own scripts and styles by their hashes. `scripts/build-worker.js` works the hashes out, as that takes 8 ms.
+- What the page may load stands in `policy`: Python and the tracker, the tracker's two models, and photos from Commons. A step that needs another address needs it there too. `page-tests/host-link.js` fails when the policy turns something down.
+- An id of the wrong form gets the page for a missing lesson without a look into the store. When the store fails the answer is 503, and only the log says why.
+- When a lesson can't be kept, `teach` tries no second time. The lesson comes in the chat without a link, and the log says why.
+- Whoever has a link sees that lesson with its answers and its sources. The page does not know the id of the research, so they get no further. There is no list of lessons, and nothing is written when one is opened. `wrangler.toml` turns no request logs on. Such logs would hold the links.
 
 Four rules hold this together:
 
@@ -83,7 +92,7 @@ node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 41 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 42 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -136,6 +145,7 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - **A real graphics card.** The 3D was drawn by software.
 - **A screen reader.** The tests read the names and the order of the parts, not what is said aloud.
 - **Python, the hand and body tracker and photos from their real addresses** in the page. Python was the real one, from a local copy. The tracker was a stand-in that makes up a hand in each frame, so no test compares two clips with the real one. The photos were stand-ins too.
+- **A lesson's link on Cloudflare itself.** It was tried in Cloudflare's runtime on a computer. There a link took 8 to 12 ms of processor time and a lesson 3 ms more than before. `cpuTime` in `npx wrangler tail --format json` will tell the real numbers. Workers KV can take up to a minute until a new lesson is there in another part of the world, and the page for a missing lesson says to wait and load it again.
 - **A call that takes more than 100 ms of processor time on Cloudflare.** On the hosted server calls take 10 to 30 ms as a rule. The most that Cloudflare counted for any hour of 26 and 27 December 2026 was 99 ms, and it ended no call for taking too long.
 - **The Docker image** of this version was not built, and the bundle was not opened in Claude Desktop.
 
@@ -165,6 +175,7 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - **Python.** The page starts it in a module worker, else in a classic one. Where neither starts, the student's guess is checked in the chat. In a frame with an origin of its own, as in a sandbox, only the classic one starts. Playwright sees a worker's requests but can't answer them reliably, so `page-tests/python.js` serves Python from a local server and sets `globalThis.__PYTHON_BASE__`, which only tests use.
 - **Scrolling.** The chat may still be growing the frame when the page scrolls, which undoes the scroll. `inView` in `src/page/lesson.js` scrolls again after that: use it for whatever comes into view after the content grew.
 - **A refusal costs a whole lesson sent again.** Prefer a remark in `teach`'s reply to a new reason to refuse.
+- **What Claude Code reads.** Where a reply has data beside its text, Claude Code 2.1 gives the model the data and not the text. So what has to reach Claude about the lesson's link stands in both, and first in the data (`toClaude`). The other remarks of `teach`, and the next step that `save_research` names, stand in the text only.
 - **Wikimedia Commons** limits requests by address and answers 429 when there are too many. A call waits that out once, if it fits into its 45 seconds. Otherwise a photo named by its file is shown with a link to its credit, and one that was searched for is left out.
 - **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`.
 

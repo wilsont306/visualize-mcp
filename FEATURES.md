@@ -16,6 +16,7 @@ What the lesson page does for a student. Each part names the tests that hold it,
 - [Python you can change](#python-you-can-change)
 - [Ask](#ask)
 - [In the chat, beside it or full screen](#in-the-chat-beside-it-or-full-screen)
+- [A link of its own](#a-link-of-its-own)
 - [More practice](#more-practice)
 - [Test me](#test-me)
 - [Come back tomorrow](#come-back-tomorrow)
@@ -131,7 +132,7 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody. There is no Ask, and nothing in it speaks of Claude.
+A lesson opened as a file, or at its link, has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody. There is no Ask, and nothing in it speaks of Claude.
 
 Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab", "the message of the recap names the web pages the lesson cites first" and "a lesson on show has no Ask"
 
@@ -144,6 +145,16 @@ A lesson asks to open beside the chat, where the app can do that. In the chat it
 Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then shown beside it" and "beside a light chat the lesson takes"; `page-tests/host-fit.js`, "inline, the frame is as tall as the step" and "a step taller than the chat lets the view be says so"
 
 <img src="docs/screenshots/side-light.webp" width="400" alt="The lesson as wide as the panel beside the chat, with a question answered right and why"> <img src="docs/screenshots/fit.webp" width="400" alt="A run in a chat that gives it 600 pixels, with a line that says it needs more room, and Expand">
+
+## A link of its own
+
+Some apps show no lesson, or not every time. So each lesson, each set of practice problems and each test from the hosted server comes with a link that opens it in any browser. Claude gives you that link. It is the same lesson, with its 3D pictures, its Python and its photos, on a phone and on a computer. What you answer there stays there. Claude can't see it.
+
+The link works for 30 days. After that the page says that it is over and how to get the lesson again. Anyone who has the link can open the lesson, so mind whom you give a lesson on your own notes. On your own computer you get the lesson as a file in place of a link.
+
+Tests: `page-tests/host-link.js`, "a lesson with a 3D picture opens at its link and goes through to the recap", "at its link a lesson runs Python, compares a clip and shows a photo" and "a link that is over says so in plain words"; `test/link.test.js`
+
+<img src="docs/screenshots/link-390-step-leaf-3d.webp" width="250" alt="A lesson in the browser of a phone, with a leaf cut open in 3D and its parts named"> <img src="docs/screenshots/link-none-390.webp" width="250" alt="There is no lesson here. A lesson's link works for 30 days. This one is over, or a part of the link is missing">
 
 ## More practice
 
@@ -213,6 +224,7 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - a word to the student before the search, when to stop searching, and where the research is kept: `test/sooner.test.js`
 - limits the tools state themselves: `test/limits.test.js`
 - the hosted server: `test/http.test.js`
+- a lesson's link: what is kept for it, what its page may do, and what Claude is told of it: `test/link.test.js`
 
 `page-tests/worker.js` (`npm run test:worker`) runs the tools in Cloudflare's runtime.
 

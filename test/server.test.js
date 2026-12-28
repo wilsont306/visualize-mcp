@@ -52,7 +52,6 @@ test('the tools are research_plan, find_photos, save_research, teach, practice a
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
   assert.match(client.getInstructions(), /Ask before you tell/);
-  assert.match(client.getInstructions(), /beside the chat/);
   assert.match(client.getInstructions(), /research_plan, then your own web search/);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name), ['learn']);
@@ -267,7 +266,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     const { sources, references = [], safety = [] } = ex.research;
     const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
     assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
-    assert.deepEqual(r.data, { research: id, local: true, ...baked }, 'the result carries what the page shows, for hosts that render it inline, and that only this computer has the research');
+    assert.deepEqual(r.data, { file, toClaude: r.text.split('\n')[2], research: id, local: true, ...baked }, 'the result carries what the page shows, for hosts that render it inline, that only this computer has the research, and the file for Claude to hand over');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });

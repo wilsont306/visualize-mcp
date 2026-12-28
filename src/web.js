@@ -1,10 +1,13 @@
 // The hosted server's routes as a web-standard fetch handler, shared by the Node HTTP server (http.js) and the
 // Cloudflare Worker (worker/index.js):
 //   POST /mcp     the MCP endpoint (GET and DELETE answer 405: the server keeps no sessions)
+//   GET  /l/<id>  a lesson on a page of its own (link.js)
 //   GET  /        a short page that says how to add the connector
 //   GET  /health  "ok", for the host's health checks
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createLearn, MAX_CALL, TOO_LARGE } from './learn.js';
+import { pictureStock } from './lesson/pictures.js';
+import { lessonPages } from './link.js';
 
 // Any browser-based MCP client (such as the MCP Inspector) may call it; it holds no cookies or user data to protect.
 export const CORS = {
@@ -16,12 +19,13 @@ export const CORS = {
 
 const text = (status, body, type = 'text/plain; charset=utf-8') => new Response(body, { status, headers: { 'content-type': type, ...CORS } });
 
-// The address people reach it at, behind the host's proxy.
+// The address people reach it at, behind the host's proxy. It goes into a page and into what Claude reads, so only the signs an
+// address has are left of it.
 function origin(request) {
   const url = new URL(request.url);
   const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim() || url.protocol.replace(':', '');
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
-  return `${proto}://${host}`;
+  return `${proto}://${host}`.replace(/[^\w.:/[\]-]/g, '');
 }
 
 // How many calls one request may hold. Each can be a lesson to check, and all of them together keep the server from others.
@@ -51,13 +55,17 @@ async function readBody(request) {
   }
 }
 
-export function createWebApp({ store, page, addresses, pictures, models, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page, addresses, pictures, models, log }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
+export function createWebApp({ store, page, addresses, hashes, pictures, models, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
+  const learn = createLearn(store, { page, addresses, pictures, models, log });
+  const { modelsOf } = pictureStock(pictures ?? {}, models);
+  const lesson = lessonPages({ store, page, hashes, modelsOf, log });
+  const mcp = createMcpHandler(({ requestInfo }) => learn({ base: requestInfo && origin(requestInfo) }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {
       if (pathname === '/health' && request.method === 'GET') return text(200, 'ok\n');
       if (pathname === '/' && request.method === 'GET') return text(200, HOME(origin(request)), 'text/html; charset=utf-8');
+      if (pathname.startsWith('/l/') && ['GET', 'HEAD'].includes(request.method)) return await lesson(pathname.slice('/l/'.length), { bare: request.method === 'HEAD' });
       if (pathname !== '/mcp') return text(404, 'Not found. The MCP endpoint is /mcp.\n');
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       const { body, large, broken } = await readBody(request);
@@ -82,6 +90,6 @@ const HOME = (base) => `<!doctype html><html lang="en"><head><meta charset="utf-
 <p>It looks a topic up on the web first. Then it builds a lesson you play with, right in the chat, with drawings, 3D models, code that runs and questions that say why.</p>
 <h2>Add it to Claude</h2>
 <ol><li>In Claude, open <a href="https://claude.ai/customize/connectors">Plugins</a>, then Add, then <b>Add custom connector</b>.</li>
-<li>Paste this URL: <code>${base.replace(/[<>"&]/g, '')}/mcp</code></li>
+<li>Paste this URL: <code>${base}/mcp</code></li>
 <li>In a chat, turn on web search and ask: <i>Teach me quicksort.</i></li></ol>
 <p>Source: <a href="https://github.com/wilsont306/visualize-mcp">github.com/wilsont306/visualize-mcp</a></p></body></html>`;

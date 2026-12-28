@@ -21,14 +21,14 @@ const TEST = await load('photosynthesis-test');
 const PAGE = '<!doctype html><title>Lesson</title>';
 async function serve(store, more = {}) {
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
-  await (await createLearn(store, { page: () => PAGE, ...more })()).connect(ours);
+  await (await createLearn(store, { page: () => PAGE, ...more })({ base: 'https://learn.example.com' })).connect(ours);
   const client = new Client({ name: 'learn-exam-test', version: '0.0.0' });
   await client.connect(theirs);
   return client;
 }
 const store = hostedStore();
 const written = [];
-for (const name of Object.keys(store).filter((k) => /^save/.test(k))) {
+for (const name of Object.keys(store).filter((k) => /^(save|keep[A-Z])/.test(k))) {
   const save = store[name].bind(store);
   store[name] = (...args) => (written.push(name), save(...args));
 }
@@ -74,7 +74,7 @@ test('a test with all four kinds is taken as it is, on a student’s own notes t
   assert.deepEqual(r.data.brief.sources.map((s) => s.id), [2, 3, 5, 6, 7]);
   assert.equal(r.data.brief.facts, undefined);
   assert.doesNotMatch(r.text, /Left out|^File:/m);
-  assert.deepEqual(written, [], 'a hosted server keeps nothing of it');
+  assert.deepEqual(written, ['keepLesson'], 'a hosted server keeps the test, for its link, and nothing else of it');
   // The page reads it as a lesson of one block.
   assert.deepEqual(readLesson(r.data.lesson, { brief: r.data.brief }).problems, []);
 });
@@ -87,8 +87,9 @@ test('on the student’s own computer a test has its file, as a lesson does', as
     assert.equal(r.refused, false, r.text);
     const file = r.text.match(/^File: (.+)$/m)[1];
     assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { brief: r.data.brief, lesson: r.data.lesson, media: {} });
+    // Both keep something of it, so neither says that it only reads.
     const annotations = async (c) => (await c.listTools()).tools.find((t) => t.name === 'exam').annotations;
-    assert.deepEqual([await annotations(own), await annotations(client)], [{ readOnlyHint: false, destructiveHint: false }, { readOnlyHint: true, destructiveHint: false }]);
+    assert.deepEqual([await annotations(own), await annotations(client)], [{ destructiveHint: false }, { destructiveHint: false }]);
   } finally {
     await own.close();
   }
@@ -371,7 +372,7 @@ test('saved for a test, the research is answered with what a test needs, and no 
   assert.match(lines[at], /Say in the chat only that some lines in what they gave you need changing, and that the results will say which:$/);
   assert.deepEqual(lines.slice(at + 1, at + 1 + LEAF.corrections.length), LEAF.corrections.map((c) => `- ${c.text}`));
   assert.doesNotMatch(text, /lesson built|blocks|keyPoints|In minutes|call teach/);
-  assert.match(text, /^Of their notes only this research is kept/m);
+  assert.match(text, /^Of their notes this research and the pages of the lessons made from it are kept, for 30 days, on the server, under ids nobody can guess\. Anyone who has a lesson's link can open that lesson\.$/m);
   assert.equal((await call('exam', { research: data.research, ...TEST })).refused, false);
   assert.equal((await call('save_research', { ...LEAF, exam: 'yes' })).refused, true);
   const web = (await call('save_research', { ...QUICK.research, exam: true })).text;
@@ -387,7 +388,7 @@ test('the reply says who takes it, what stays out of the chat, and what Teach me
   const { text } = await send();
   assert.match(text, /^Test: Photosynthesis \(from research r-[0-9a-f]{24}\): 10 questions on "What goes into/);
   assert.match(text, /Until it is handed in, keep its questions, its answers and its topics out of the chat\./);
-  assert.match(text, /If they can't see the page, ask them the questions here, one at a time/);
+  assert.match(text, /If they can't see the page that way either, ask them the questions here, one at a time/);
   assert.match(text, /call teach with the same research and a lesson of 3 or 4 blocks on that one topic/);
 });
 

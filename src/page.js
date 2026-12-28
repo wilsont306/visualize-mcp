@@ -3,6 +3,7 @@
 // each file as a function returning its exports, in dependency order. The page needs no network access, except the hand
 // and body tracker for comparing footage, fetched when first used.
 import { readFile } from 'node:fs/promises';
+import { bakeParams } from './bake.js';
 import { cssTokens } from './page/palette.js';
 
 const SRC = new URL('./', import.meta.url);
@@ -46,12 +47,6 @@ function inlineExtApps(source) {
 function safe(code) {
   if (code.includes('<!--')) throw new Error('inlined code contains "<!--"');
   return code.replace(/<\/script/gi, '<\\/script');
-}
-
-// Scene params as a script. "<" becomes <, so no string can close the tag.
-export function bakeParams(scene) {
-  const json = JSON.stringify(scene).replace(/</g, '\\u003c');
-  return `<script>window.__PARAMS__ = ${json};</script>`;
 }
 
 // The path of a module under src/, which names it in the page: "page/doodle.js".
@@ -134,12 +129,12 @@ async function loadParts() {
   return parts;
 }
 
-// baked is { brief, lesson } to bake into a standalone copy; omit it for the MCP resource, which gets them from the
-// tool result.
-export async function buildLesson(baked = null) {
+// baked is { brief, lesson } to bake into a standalone copy, with the 3D models of its pictures, each as text (bake.js); omit it
+// for the MCP resource, which gets them from the tool result.
+export async function buildLesson(baked = null, models = {}) {
   const p = await loadParts();
   return p.page
-    .replace('<!--PARAMS-->', () => (baked ? bakeParams(baked) : ''))
+    .replace('<!--PARAMS-->', () => (baked ? bakeParams(baked, models) : ''))
     .replace('<!--THREE-->', () => `<script>\n${safe(p.three)}\n</script>`)
     .replace('<!--EXT_APPS-->', () => `<script>\n${safe(p.ext)}\n</script>`)
     .replace('<!--MODULES-->', () => safe(p.script));
