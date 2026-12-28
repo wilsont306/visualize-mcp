@@ -106,7 +106,7 @@ const HAIR = {
   // Slept on it.
   messy(p, m) {
     HAIR.textured(p, m);
-    [[-70, 62, -30], [-28, 78, -26], [24, 80, 30], [66, 60, 34], [-120, 56, -24], [118, 58, 26], [180, 66, 20], [-100, 28, -20], [98, 30, 22]].forEach(([a, e, d]) => lock(p, m, [on(a, e, 1.02), on(a + d * .3, e + 2, 1.24), on(a + d, e - 8, 1.42), on(a + d * 1.5, e - 20, 1.5)], .3, { tip: .02, thick: .6 }));
+    [[-70, 62, -30], [-28, 78, -26], [24, 80, 30], [66, 60, 34], [-120, 56, -24], [118, 58, 26], [180, 66, 20]].forEach(([a, e, d]) => lock(p, m, [on(a, e, 1.02), on(a + d * .3, e + 2, 1.24), on(a + d, e - 10, 1.36), on(a + d * 1.5, e - 24, 1.38)], .3, { tip: .02, thick: .6 }));
     strand(p, m, 4, 78, -16, 2, .2, 1.15, { tip: .04 }); strand(p, m, -30, 74, -40, 0, .2, 1.13, { tip: .04 });
   },
   // Off the forehead, with one lock curling back in like a comma.
@@ -175,7 +175,7 @@ export const CAST = {
 export function student(scene, who) {
   const C = CAST[who], g = group(scene, -0.95), lean = group(g), S = { g, lean };
   const W = { hoodie: { top: 0xfff1dc, sleeve: 0xfff1dc, leg: 0x3a4152, shoe: 0xff6b4a }, varsity: { top: 0x2f4a9c, sleeve: 0xfff1dc, leg: 0x2a2b38, shoe: 0xffffff }, knit: { top: 0x3f9b6b, sleeve: 0x3f9b6b, leg: 0xc9a675, shoe: 0xffffff }, overalls: { top: 0xffc73a, sleeve: 0xffc73a, leg: 0x4a78b8, shoe: 0xff6b4a },
-    night: { top: 0x343849, sleeve: 0x343849, leg: 0x8b90a0, shoe: 0xf2879a }, puffer: { top: 0xfff1dc, sleeve: 0xfff1dc, leg: 0x6b7350, shoe: 0xffffff }, blazer: { top: 0x2b3f7a, sleeve: 0x2b3f7a, leg: 0x9aa0ae, shoe: 0x4a2c22 }, jersey: { top: 0xe0392f, sleeve: 0xffdfc4, leg: 0xffdfc4, shoe: 0xffcf3f } }[C.wear];
+    night: { top: 0x566080, sleeve: 0x566080, leg: 0x8b90a0, shoe: 0xf2879a }, puffer: { top: 0xfff1dc, sleeve: 0xfff1dc, leg: 0x6b7350, shoe: 0xffffff }, blazer: { top: 0x2b3f7a, sleeve: 0x2b3f7a, leg: 0x9aa0ae, shoe: 0x4a2c22 }, jersey: { top: 0xe0392f, sleeve: 0xffdfc4, leg: 0xffdfc4, shoe: 0xffcf3f } }[C.wear];
   const skin = mat(0xffdfc4), top = mat(W.top), sleeve = mat(W.sleeve), leg = mat(W.leg), shoe = mat(W.shoe), white = mat(0xffffff), hair = mat(C.tone, { roughness: 0.42 });
   S.legs = [-1, 1].map((s) => { const l = group(lean, s * 0.19, 0.62); mesh(pill(0.15, 0.34), C.wear === 'varsity' ? skin : leg, 0, -0.24, 0, l); if (C.wear === 'varsity') mesh(new THREE.CylinderGeometry(0.155, 0.15, 0.2, 18), white, 0, -0.36, 0, l); mesh(box(0.29, 0.17, 0.45, 0.085), shoe, 0, -0.5, 0.07, l); mesh(box(0.31, 0.06, 0.47, 0.03), white, 0, -0.58, 0.07, l); return l; });
   S.body = group(lean, 0, 0.6);
@@ -192,8 +192,8 @@ export function student(scene, who) {
     ring(0.22, 0.07, top, 0.91, 0.9); for (const [y, r] of [[.24, .432], [.4, .424], [.56, .41]]) ring(r, 0.03, mat(0xfff1dc), y, 0.77);
     for (const s of [-1, 1]) { const c = mesh(box(0.2, 0.05, 0.16, 0.02), white, s * 0.12, 0.93, 0.21, b); c.rotation.set(0.6, 0, -s * 0.35); }
   } else if (C.wear === 'night') { // hood, strings, slippers, and a can of something in one hand
-    ring(0.3, 0.13, top, 0.93, 0.95).rotation.x = Math.PI / 2 + 0.16; mesh(box(0.5, 0.24, 0.08, 0.05), 0x282b39, 0, 0.2, 0.31, b); for (const s of [-1, 1]) mesh(pill(0.016, 0.2), 0xffffff, s * 0.1, 0.6, 0.325, b).rotation.x = -0.1;
-    print(b, 'z z z', 0.15, '#8f97b5', 0, 0.43, 0.335);
+    ring(0.3, 0.13, top, 0.93, 0.95).rotation.x = Math.PI / 2 + 0.16; mesh(box(0.5, 0.24, 0.08, 0.05), 0x424a66, 0, 0.2, 0.31, b); for (const s of [-1, 1]) mesh(pill(0.016, 0.2), 0xffffff, s * 0.1, 0.6, 0.325, b).rotation.x = -0.1;
+    print(b, 'z z z', 0.15, '#cdd4ea', 0, 0.43, 0.335);
   } else if (C.wear === 'puffer') {
     const down = mat(0xff7a3d, { roughness: 0.45 }); for (const [y, r] of [[.1, .37], [.28, .375], [.46, .36], [.63, .32]]) ring(r, 0.1, down, y, 0.78); ring(0.25, 0.095, down, 0.86, 0.9); mesh(box(0.05, 0.8, 0.05, 0.02), 0x22252e, 0, 0.42, 0.385, b);
   } else if (C.wear === 'blazer') {

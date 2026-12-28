@@ -55,7 +55,7 @@ If the voice reads a word wrong, put what it should read in `as`: `"as": "I have
 
 **The characters.** `node render.mjs cast leads` draws the four new students side by side (`ren`, `haru`, `minho`, `dae`), `cast first` the first four (`kai`, `mina`, `jun`, `yuna`), all in `cast.js`. `cast friends` draws the ones who are not people, in `friends.js`: `page` (a grumpy textbook), `ping` (a needy study app), `pivot` (the number quicksort picks) and `noodle` (a brain). They are not in any reel yet. Their voices are under `friends` in `reels.json`. The reel `audition` lets the new eight say a line each: `python voice.py <models> audition`, then `node render.mjs audition`.
 
-Every reel uses Jun: `student` at the top of `reels.json`. Empty it and each reel uses its own. In the script the student is always called `sam`. The other character, `bot`, is Claude (a clay block with slit eyes, `claudeBot` in `stage.js`). Run `voice.py` after changing it, because the voice changes too.
+Every reel uses Ren: `student` at the top of `reels.json`. Empty it and each reel uses its own. In the script the student is always called `sam`. The other character, `bot`, is Claude (a clay block with slit eyes, `claudeBot` in `stage.js`). Run `voice.py` after changing it, because the voice changes too.
 
 **Effects** (`effects.js`) go in a line's `fx`: `["hit", "killed"]` punches the picture when that word is said. `ring`, `spark`, `bolt` and `glitch` are the others in use, with an optional x and y in pixels; `speed`, `crack` and `what` still work but look dated next to the reels in `posts.md`. Every camera cut gets a slight zoom blur by itself.
 
