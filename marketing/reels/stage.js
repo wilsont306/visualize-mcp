@@ -113,7 +113,7 @@ const mixPose = (p, q, k) => Object.fromEntries(Object.keys(q).map((n) => [n, mi
 // ---------- where the camera stands: [x, y, z] it looks at, distance, sideways swing, where the captions sit, how far above that point it stands
 const SHOTS = {
   wide: [0.03, 3.0, 0, 14.2, 0.0, 984], sam: [-0.85, 2.92, 0, 8.6, 0.22, 984], bot: [0.95, 2.25, 0, 8.0, -0.2, 984], bot2: [0.8, 2.35, 0, 8.8, 0.3, 984],
-  botx: [0.95, 2.2, 0, 7.4, 0.24, 984], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 2.05, 0, 8.6, 0.2, 430], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
+  botx: [0.95, 1.05, 0, 6.6, 0.24, 1400], samx: [-0.85, 2.62, 0, 7.2, -0.2, 984], wide0: [0.03, 2.35, 0, 12.6, 0.0, 420], sam0: [-0.85, 1.75, 0, 6.6, 0.2, 1250], bot0: [0.95, 1.5, 0, 7.4, -0.25, 480],
   stone: [0, 3.15, -0.6, 15.6, 0.0, 1020], stone2: [0, 2.95, -0.6, 14.2, 0.1, 1020],
   title: [0, 3.5, 0, 16.2, 0, 1000], fifty: [0, 3.3, 0, 15.2, 0.1, 1010], race: [0, 3.86, 0, 17, 0, 1100], split: [0, 3.86, 0, 17, 0, 1100], cta: [0.03, 3.0, 0, 14.2, 0.0, 984],
   show: [0.03, 4.42, 0, 14.6, 0.0, 1326], show2: [0.03, 4.36, 0, 14.0, 0.14, 1326], show3: [0.03, 4.36, 0, 14.0, -0.14, 1326], // under the tall panel: heads and shoulders
@@ -405,12 +405,12 @@ function crush() {
 }
 // "Delete your study apps": the icons wobble like on a phone, then go.
 function wipe() {
-  glassStage('#33304a'); const { g, body, icons } = phone(true), from = wordAt(lines[0], 'study') + 0.1, over = lines[1].end, dust = drifting(20, 0, 0xffc9a8), gone = (i) => from + i * 0.085;
+  glassStage('#33304a'); const { g, body, icons } = phone(true), from = wordAt(lines[0], 'study') + 0.1, over = lines[1].end, dust = drifting(20, 0, 0xffc9a8), gone = (i) => from + i * 0.085, tip = Math.max(gone(9) + 0.25, over - 0.45);
   icons.forEach((o, i) => burst(gone(i), 9, [ICONS[i][1], 0xffffff], { x: o.home.x, y: o.home.y, z: -1.1, up: 2.5, wide: 2.4, size: 0.13, life: 0.6, seed: 40 + i }));
   world.tick = (t) => {
-    drift(dust, t); g.visible = t < over; const fall = clamp((t - gone(9) - 0.25) / 0.5) ** 2; body.rotation.x = -fall * 1.45;
+    drift(dust, t); g.visible = t < over; const fall = clamp((t - tip) / 0.5) ** 2; body.rotation.x = -fall * 1.45;
     icons.forEach((o, i) => { const a = t - gone(i); o.visible = a < 0.12; o.position.copy(o.home); o.rotation.set(0, 0, 0.075 * Math.sin(t * 24 + i * 2.1)); o.scale.setScalar(a < 0 ? 1 : Math.max(0.01, 1.25 - a * 10)); });
-    world.shake = fall >= 1 ? 0.2 * Math.exp(-(t - gone(9) - 0.75) * 9) : 0;
+    world.shake = fall >= 1 ? 0.2 * Math.exp(-(t - tip - 0.5) * 9) : 0;
   };
 }
 // "Learning is now open source": the padlock comes off the word.
@@ -529,9 +529,9 @@ const eyeLevel = new THREE.Vector3(), mouthOf = () => { eyeLevel.set(bot.g.posit
 const eaten = () => lines.find((l) => l.panel === 'eat');
 const leaves = (t) => { // pulls back from the first page until the whole chapter is in sight; then Claude takes it, page after page
   const from = lines.find((l) => l.panel === 'chapter'), a = t - from.start, k = ease((a - 0.25) / (from.voiceEnd - from.start - 0.15)), rows = Math.ceil(LEAVES.length / ACROSS), last = 1040 / (ACROSS * (PW + 22)), s = Math.exp(mix(Math.log(1.95), Math.log(last), k));
-  const [cx, cy] = [mix(PW / 2, (ACROSS * (PW + 22) - 22) / 2, k), mix(250, (rows * (PH + 26) - 26) / 2, k)], [mx, my] = mouthOf(), go = eaten() ? eaten().start + 0.1 : 1e9; let left = 0;
+  const [cx, cy] = [mix(PW / 2, (ACROSS * (PW + 22) - 22) / 2, k), mix(250, (rows * (PH + 26) - 26) / 2, k)], [mx, my] = mouthOf(), go = eaten() ? eaten().start + 0.1 : 1e9, lag = eaten() ? Math.min(0.022, (eaten().end - go - 0.42) / LEAVES.length) : 0; let left = 0;
   LEAVES.forEach((cv, i) => {
-    const x = 540 + ((i % ACROSS) * (PW + 22) + PW / 2 - cx) * s, y = 745 + (Math.floor(i / ACROSS) * (PH + 26) + PH / 2 - cy) * s, q = clamp((t - go - i * 0.022) / 0.4), e = q * q; if (q >= 1) return; left++;
+    const x = 540 + ((i % ACROSS) * (PW + 22) + PW / 2 - cx) * s, y = 745 + (Math.floor(i / ACROSS) * (PH + 26) + PH / 2 - cy) * s, q = clamp((t - go - i * lag) / 0.4), e = q * q; if (q >= 1) return; left++;
     const w = PW * s * mix(1, 0.12, e), h = PH * s * mix(1, 0.12, e), X = mix(x, mx, e) + Math.sin(q * 3.14) * (i % 2 ? 90 : -90), Y = mix(y, my, e); if (X + w < 0 || X - w > 1080 || Y + h < 0 || Y - h > 1920) return;
     W2.save(); W2.translate(X, Y); W2.rotate(e * (i % 2 ? 2.4 : -2.4)); W2.shadowColor = '#2b355030'; W2.shadowBlur = 18; W2.shadowOffsetY = 6; W2.drawImage(cv, -w / 2, -h / 2, w, h); W2.restore();
   });
@@ -544,7 +544,7 @@ const WIDE = {
   // The card comes out of Claude and its sentences are marked one by one.
   idea: (t, l) => {
     const first = lines.find((x) => x.panel === 'idea'), a = t - first.start, q = back(a / 0.34), [mx, my] = mouthOf(), w = 980, h = w * IDEA.img.height / IDEA.img.width, X = mix(mx, 540, clamp(q)), Y = mix(my, 690, clamp(q)), s = Math.max(0.02, q) * (1 + 0.02 * clamp(a / 4)), u = w / IDEA.width;
-    const from = wordAt(first, 'four') - 0.05, each = 0.27, n = clamp(Math.floor((t - from) / each) + 1, 0, IDEA.sentences.length), oh = l.oh ? clamp((t - wordAt(l, l.oh)) / 0.12) : 0;
+    const from = wordAt(first, 'four') - 0.05, each = 0.17, n = clamp(Math.floor((t - from) / each) + 1, 0, IDEA.sentences.length), oh = l.oh ? clamp((t - wordAt(l, l.oh)) / 0.12) : 0;
     W2.save(); W2.translate(X, Y); W2.scale(s, s); W2.translate(-w / 2, -h / 2); W2.shadowColor = '#2b355038'; W2.shadowBlur = 60; W2.shadowOffsetY = 22; W2.fillStyle = '#fff'; W2.beginPath(); W2.roundRect(0, 0, w, h, 46); W2.fill(); W2.shadowColor = 'transparent'; W2.clip(); W2.drawImage(IDEA.img, 0, 0, w, h); W2.globalCompositeOperation = 'multiply';
     IDEA.sentences.forEach((it, i) => { const k = clamp((t - from - i * each) / 0.16); if (k <= 0) return; W2.fillStyle = `rgba(${['255,196,160', '255,222,140', '176,226,200', '184,208,255'][i]},${mix(0.95, 0.62, clamp((t - from - i * each) / 0.6)) * (1 - 0.75 * oh)})`; for (const [x, y, bw, bh] of it.boxes) { W2.beginPath(); W2.roundRect((x - 3) * u, (y - 1) * u, (bw + 6) * u * k, (bh + 2) * u, 12); W2.fill(); } });
     if (oh) { W2.fillStyle = `rgba(255,170,120,${0.95 * oh})`; const [x, y, tw, th] = IDEA.title; W2.beginPath(); W2.roundRect((x + 25) * u, (y - 4) * u, (tw - 17) * u * oh, (th + 5) * u, 16); W2.fill(); }
@@ -552,8 +552,8 @@ const WIDE = {
   },
   all: (t) => wall(t),
   // A new picture takes the place of the one before it. After the sentences their card itself becomes the picture: it lies down where the first list lies.
-  big: (t) => {
-    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) return; const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, card = !i && IDEA ? clamp(a / 0.46) : 1;
+  big: (t, l) => {
+    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) { if (IDEA) WIDE.idea(t, l); return; } const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, card = !i && IDEA ? clamp(a / 0.46) : 1;
     const show = (b, t, grow, alpha, up = 1) => { const img = pics[bigShot(b.id, bigFrame(b, t))], go = ease((t - b.at) / Math.min(1.1, (BIG[BIG.indexOf(b) + 1]?.at ?? next) - b.at)), z = mix(b.from, b.to, go) * grow, out = world.exit ? ease((t - world.exit.at) / 0.5) : 1, w = out < 1 ? mix(world.exit.w, 1080 * z, out) : 1080 * z, h = w * img.height / img.width, x = out < 1 ? mix(world.exit.x, 540, out) : 540, y = (out < 1 ? mix(world.exit.y, mix(b.y, b.y2, go), out) : mix(b.y, b.y2, go)) - h / 2; W2.save(); W2.globalAlpha = alpha; if (up !== 1) { W2.translate(0, y + h * 0.826); W2.scale(1, up); W2.translate(0, -y - h * 0.826); } W2.drawImage(img, x - w / 2, y, w, h); W2.restore(); return [y, h]; };
     if (i && a < 0.12) show(BIG[i - 1], b.at - 0.001, 1 + a, 1 - a / 0.12);
     const [y, h] = b.id === 'quicksort' ? show(b, t, 1, 1, Math.max(0.01, back(a / 0.34))) : show(b, t, card === 1 ? mix(0.8, 1, back(a / 0.3)) : 1, i || lines.some((l) => l.under) ? clamp((a + 0.034) / 0.1) : 1);
@@ -649,8 +649,11 @@ const PANEL = {
   wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
   flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
   name: (a) => named(a, reel.brand.name, reel.brand.site),
-  // The price alone, landing on the word.
-  price: (a, l) => { const w = lines.flatMap((x) => (x.panel === 'price' ? x.words : [])).find((x) => x.hot), t = lines.find((x) => x.panel === 'price').start + a - w.s + 0.04, q = back(t / 0.24); return `<div style="flex:none;transform:rotate(-4deg) scale(${Math.max(0, q) * (1 + 0.02 * Math.sin(a * 5))})"><span class="pill" style="display:inline-block;background:#d97757;color:#fff;font:900 270px/1 R;padding:64px 96px 34px;border-radius:70px">FREE</span></div>`; },
+  // A price tag that asks, until the word "free" lands on it.
+  price: (a) => {
+    const line = lines.find((l) => l.panel === 'price'), w = line.words.find((x) => x.hot), t = line.start + a - w.s + 0.04, q = t > 0 ? back(t / 0.24) : back((a - 0.1) / 0.24);
+    return `<div style="flex:none;transform:rotate(${t > 0 ? -4 : 3}deg) scale(${Math.max(0, q) * (1 + 0.02 * Math.sin(a * 5))})"><span class="pill" style="display:inline-block;background:${t > 0 ? '#d97757' : '#3a4157'};color:#fff;font:900 270px/1 R;padding:64px 96px 34px;border-radius:70px">${t > 0 ? 'FREE' : '$ ?'}</span></div>`;
+  },
   count: (a) => { const step = act('mistake').start / 4, n = Math.min(3, Math.floor(a / step)), since = a - n * step; return `<div style="font:900 ${n < 3 ? 430 : 520}px/.9 R;color:${n < 3 ? '#f3eee4' : '#ff7a4d'};-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${n % 2 ? 4 : -4}deg) scale(${1 + 0.3 * Math.exp(-since * 14)})">${47 + n}</div>`; },
   // The page while it films, cut to the picture and the line under it.
   filming: (a) => `<div style="position:relative">${zoom(at(`try-film-${pad(Math.min(23, Math.floor((a + 0.05) * 15)))}`), 880, 1462, 676)}<div class="pill" style="position:absolute;right:26px;top:26px;background:#0a0d16d0;color:#fff;font:900 36px/1 R"><span style="color:#ff4b3a;opacity:${Math.floor(a * 3) % 2 ? 0.25 : 1}">●</span> REC</div></div>`,

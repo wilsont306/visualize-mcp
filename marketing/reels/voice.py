@@ -35,10 +35,19 @@ def speak(text, v):
         spans = [[s + (e - s) * n[i], s + (e - s) * n[i + 1]] for i in range(len(words))]
         print("  shared out:", text)
     a = resample(a, int(len(a) / v["pitch"])); spans = np.array(spans) / v["pitch"]
-    loud = np.where(np.abs(a) > 0.004)[0]; cut0, cut1 = max(0, loud[0] - 1200), min(len(a), loud[-1] + 1500)
-    a = a[cut0:cut1].copy(); spans = np.clip(spans - cut0 / SR, 0, len(a) / SR)
-    a[:120] *= np.linspace(0, 1, 120); a[-600:] *= np.linspace(1, 0, 600)
-    return a / (np.sqrt(np.mean(a[np.abs(a) > .02] ** 2)) + 1e-9) * 0.12, spans
+    return tighten(a / (np.sqrt(np.mean(a[np.abs(a) > .02] ** 2)) + 1e-9) * 0.12, spans)
+
+def tighten(a, spans, most=0.1, step=240):
+    """Cuts the silence before the first and after the last sound, and shortens every pause between two sentences to `most` seconds."""
+    n = len(a) // step; level = np.sqrt(np.convolve((a[:n * step].reshape(n, step) ** 2).mean(1), np.ones(3) / 3, "same")); loud = np.where(level > 0.006)[0]
+    keep = [(max(0, loud[0] - 2), None)]
+    for x, y in zip(loud, loud[1:]):
+        if (y - x) * step / SR > most: half = int(most * SR / step / 2); keep[-1] = (keep[-1][0], x + half + 1); keep.append((y - half, None))
+    keep[-1] = (keep[-1][0], min(n, loud[-1] + 4)); out, at = [], np.zeros(np.shape(spans))
+    for x, y in keep:
+        s = a[x * step:y * step].copy(); s[:120] *= np.linspace(0, 1, 120); s[-360:] *= np.linspace(1, 0, 360); out.append(s)
+        at += np.clip(np.array(spans) * SR - x * step, 0, len(s)) # how much of what is kept comes before each word
+    return np.concatenate(out), at / SR
 
 t_ = lambda d: np.arange(int(d * SR)) / SR
 def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], "bandpass", fs=SR, output="sos"), x)
@@ -102,7 +111,7 @@ for name, reel in cfg["reels"].items():
     # A reel is parts in an order. A part is the reel's own, or one that all reels share.
     parts = {**cfg["parts"], **reel.get("parts", {})}; own = [ln for part in reel["order"] for ln in parts[part]]
     for ln in own:
-        a, spans = speak(ln["say"], {**voices[ln["who"]], **({"speed": ln["speed"]} if "speed" in ln else {})}); start = t; v = start + ln.get("lead", 0.04)
+        a, spans = speak(ln.get("as", ln["say"]), {**voices[ln["who"]], **({"speed": ln["speed"]} if "speed" in ln else {})}); start = t; v = start + ln.get("lead", 0.02)
         shown = ln["say"].split(); hot = False; words = []
         for w, (s, e) in zip(shown, spans):
             hot = hot or w.startswith("*"); words.append({"w": w.replace("*", ""), "s": round(v + s, 3), "e": round(v + e, 3), "hot": hot})
@@ -112,7 +121,7 @@ for name, reel in cfg["reels"].items():
         clips.append((v, a)); cues += [(when(at), n) for n, at in ln.get("sfx", [])]
         if lines and lines[-1]["shot"] != ln["shot"]: cues.append((max(0, start - .08), "whip"))
         if "cut" in ln: cues.append((start + ln["cut"][1] - .08, "whip"))
-        t = max(v + len(a) / SR + ln.get("after", 0.06), start + ln.get("length", 0))
+        t = max(v + len(a) / SR + ln.get("after", 0.08), start + ln.get("length", 0))
         lines.append({**ln, "fx": [[n, round(when(at), 3), *xy] for n, at, *xy in ln.get("fx", [])], "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
     n = int(np.ceil(t * FPS)); L = int(n / FPS * SR); voice = np.zeros(L); fx = np.zeros(L)
     mouth = {w: np.zeros(n) for w in ("sam", "bot")}

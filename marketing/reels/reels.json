@@ -45,7 +45,7 @@
     "panel": "cta",
     "sam": "happy/cam/wave",
     "bot": "happy/cam/point",
-    "after": 0.55,
+    "after": 0.35,
     "sfx": [
      [
       "pop",
@@ -87,44 +87,43 @@
      ],
      [
       "pop",
-      0.55
+      0.38
      ],
      [
       "keys",
-      0.95
+      0.7
      ],
      [
       "pop",
-      1.45
+      1.02
      ]
     ],
-    "after": 0.05,
-    "length": 1.75,
+    "after": 0.12,
     "bar": [
      [
-      0.5,
+      0.36,
       "the heart"
      ],
      [
-      1.4,
+      1.0,
       "engines"
      ]
     ],
     "big": [
      [
-      0.55,
+      0.38,
       "heart",
       "s1",
-      1.3,
+      1.6,
       0.98,
       1.02,
       760
      ],
      [
-      1.45,
+      1.02,
       "car-engine",
       "s1",
-      1.6,
+      1.7,
       0.98,
       1.02,
       760
@@ -145,20 +144,19 @@
      ],
      [
       "boom",
-      0.45
+      0.3
      ]
     ],
-    "after": 0.45,
-    "length": 1.35,
+    "after": 0.16,
     "bar": [
      [
-      0.42,
+      0.28,
       "volcanoes"
      ]
     ],
     "big": [
      [
-      0.45,
+      0.3,
       "volcano",
       "s1",
       1.5,
@@ -185,11 +183,10 @@
       0.5
      ]
     ],
-    "after": 0.7,
-    "length": 1.7,
+    "after": 0.28,
     "bar": [
      [
-      0.35,
+      0.3,
       "anything"
      ]
     ],
@@ -248,7 +245,7 @@
       "open"
      ]
     ],
-    "after": 0.35
+    "after": 0.12
    }
   ],
   "short": [
@@ -269,8 +266,9 @@
       0.3
      ]
     ],
-    "after": 0.35,
-    "speed": 1.05
+    "after": 0.12,
+    "speed": 1.05,
+    "as": "I have to reed *all this?!*"
    },
    {
     "who": "bot",
@@ -297,8 +295,8 @@
       0.95
      ]
     ],
-    "after": 0.1,
-    "length": 1.3
+    "after": 0.08,
+    "length": 1.0
    },
    {
     "who": "bot",
@@ -317,7 +315,7 @@
       "four"
      ]
     ],
-    "after": 0.35,
+    "after": 0.1,
     "idea": "merge"
    }
   ],
@@ -332,21 +330,20 @@
     "sfx": [
      [
       "whoosh",
-      0
+      "watch"
      ],
      [
       "sparkle",
-      0.4
+      "this"
      ]
     ],
     "after": 0.1,
-    "length": 2.7,
     "big": [
      [
-      0,
+      "watch",
       "merge",
       "s1",
-      1.5,
+      2.1,
       1.04,
       1.04,
       728
@@ -366,13 +363,9 @@
      [
       "ding",
       "merging"
-     ],
-     [
-      "sparkle",
-      1.35
      ]
     ],
-    "after": 0.35,
+    "after": 0.12,
     "tag": "@ Claude + *Visualize MCP*"
    }
   ],
@@ -391,18 +384,17 @@
      ],
      [
       "keys",
-      0.3
+      0.2
      ],
      [
       "pop",
-      0.8
+      0.62
      ]
     ],
-    "after": 0.2,
-    "length": 1.5,
+    "after": 0.1,
     "bar": [
      [
-      0.8,
+      0.62,
       "merge sort"
      ]
     ]
@@ -441,7 +433,7 @@
         "killed"
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15,
       "fx": [
@@ -497,7 +489,7 @@
         "killed"
        ]
       ],
-      "after": 0.25,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15,
       "fx": [
@@ -551,7 +543,7 @@
         "killed"
        ]
       ],
-      "after": 0.25,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15,
       "fx": [
@@ -608,33 +600,49 @@
        ],
        [
         "keys",
-        0.25
+        0.26
        ],
        [
         "pop",
-        0.88
+        0.62
        ]
       ],
-      "after": 0.2,
-      "length": 2.38,
+      "after": 0.1,
       "bar": [
        [
-        0.88,
+        0.62,
         "merge sort"
        ]
       ],
       "big": [
        [
-        0.93,
+        0.66,
         "merge",
         "s1",
-        1.5,
+        2.3,
         1.04,
         1.08,
         728
        ]
       ],
       "under": "price"
+     },
+     {
+      "who": "bot",
+      "say": "Now *watch* this.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.1,
+      "bar": [],
+      "speed": 1.1
      },
      {
       "who": "sam",
@@ -649,7 +657,7 @@
         "merging"
        ]
       ],
-      "after": 0.9,
+      "after": 0.12,
       "bar": []
      }
     ]
@@ -688,7 +696,7 @@
         "source"
        ]
       ],
-      "after": 0.3,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15,
       "fx": [
@@ -740,33 +748,48 @@
        ],
        [
         "keys",
-        0.25
+        0.34
        ],
        [
         "pop",
-        1.036
+        0.8
        ]
       ],
-      "after": 0.2,
-      "length": 2.54,
+      "after": 0.1,
       "bar": [
        [
-        1.04,
+        0.8,
         "how locks work"
        ]
       ],
       "big": [
        [
-        1.09,
+        0.84,
         "lock",
         "s1",
-        1.3,
+        1.35,
         0.98,
         1.02,
         760
        ]
       ],
       "under": "name"
+     },
+     {
+      "who": "bot",
+      "say": "*Watch* the key.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.1,
+      "bar": []
      },
      {
       "who": "sam",
@@ -781,7 +804,7 @@
         "last"
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "bar": []
      }
     ]
@@ -813,7 +836,7 @@
         "study"
        ]
       ],
-      "after": 0.55,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15
      },
@@ -849,7 +872,7 @@
         0.95
        ]
       ],
-      "after": 0.3,
+      "after": 0.12,
       "panel": "flash",
       "tag": "STUDY *APPS*"
      },
@@ -880,33 +903,48 @@
        ],
        [
         "keys",
-        0.25
+        0.29
        ],
        [
         "pop",
-        0.828
+        0.7
        ]
       ],
-      "after": 0.2,
-      "length": 2.33,
+      "after": 0.1,
       "bar": [
        [
-        0.83,
+        0.7,
         "heart valves"
        ]
       ],
       "big": [
        [
-        0.88,
+        0.74,
         "heart",
         "s1",
-        1.1,
+        1.3,
         0.98,
         1.02,
         760
        ]
       ],
       "under": "flash"
+     },
+     {
+      "who": "bot",
+      "say": "*Watch* the valves.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.1,
+      "bar": []
      },
      {
       "who": "sam",
@@ -921,7 +959,7 @@
         0.3
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "bar": []
      }
     ],
@@ -940,44 +978,43 @@
        ],
        [
         "pop",
-        0.55
+        0.38
        ],
        [
         "keys",
-        0.95
+        0.7
        ],
        [
         "pop",
-        1.45
+        1.02
        ]
       ],
-      "after": 0.05,
-      "length": 1.75,
+      "after": 0.12,
       "bar": [
        [
-        0.5,
+        0.36,
         "the cell"
        ],
        [
-        1.4,
+        1.0,
         "engines"
        ]
       ],
       "big": [
        [
-        0.55,
+        0.38,
         "animal-cell",
         "s1",
-        1.3,
+        1.6,
         0.98,
         1.02,
         760
        ],
        [
-        1.45,
+        1.02,
         "car-engine",
         "s1",
-        1.6,
+        1.7,
         0.98,
         1.02,
         760
@@ -998,20 +1035,19 @@
        ],
        [
         "boom",
-        0.45
+        0.3
        ]
       ],
-      "after": 0.45,
-      "length": 1.35,
+      "after": 0.16,
       "bar": [
        [
-        0.42,
+        0.28,
         "volcanoes"
        ]
       ],
       "big": [
        [
-        0.45,
+        0.3,
         "volcano",
         "s1",
         1.5,
@@ -1038,11 +1074,10 @@
         0.5
        ]
       ],
-      "after": 0.7,
-      "length": 1.7,
+      "after": 0.28,
       "bar": [
        [
-        0.35,
+        0.3,
         "anything"
        ]
       ],
@@ -1071,7 +1106,7 @@
       "sam": "shock/up",
       "bot": "flat/sam",
       "lead": 0.1,
-      "after": 0.3,
+      "after": 0.12,
       "sfx": [
        [
         "smash",
@@ -1117,7 +1152,7 @@
       "shot": "stone2",
       "sam": "flat/bot",
       "bot": "smug/sam/point",
-      "after": 0.05,
+      "after": 0.06,
       "sfx": [
        [
         "stamp",
@@ -1157,7 +1192,7 @@
         0.2
        ]
       ],
-      "after": 0
+      "after": 0.06
      },
      {
       "who": "bot",
@@ -1181,8 +1216,7 @@
         "watch"
        ]
       ],
-      "after": 0.2,
-      "length": 2.9,
+      "after": 0.1,
       "bar": [
        [
         "watch",
@@ -1194,12 +1228,33 @@
         "watch",
         "quicksort",
         "s1",
-        1.05,
+        1.15,
         0.96,
         0.96,
         690
        ]
       ]
+     },
+     {
+      "who": "bot",
+      "say": "*Smaller* ones go left. *Bigger* ones go right.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "whoosh",
+        "smaller"
+       ],
+       [
+        "whoosh",
+        "bigger"
+       ]
+      ],
+      "after": 0.1,
+      "bar": [],
+      "speed": 1.2
      },
      {
       "who": "sam",
@@ -1213,7 +1268,7 @@
         0.3
        ]
       ],
-      "after": 0.5,
+      "after": 0.12,
       "bar": [],
       "say": "Wait. *That's* quicksort?"
      }
@@ -1253,7 +1308,7 @@
         "come"
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "lead": 0.08,
       "speed": 1.15,
       "fx": [
@@ -1298,7 +1353,7 @@
         "beats"
        ]
       ],
-      "after": 0.9
+      "after": 0.35
      }
     ],
     "asks": [
@@ -1316,27 +1371,26 @@
        ],
        [
         "keys",
-        0.3
+        0.29
        ],
        [
         "pop",
-        0.8
+        0.62
        ]
       ],
-      "after": 0.2,
-      "length": 1.6,
+      "after": 0.1,
       "bar": [
        [
-        0.8,
+        0.62,
         "the heart"
        ]
       ],
       "big": [
        [
-        0.85,
+        0.66,
         "heart",
         "s1",
-        1.0,
+        1.2,
         0.98,
         1.02,
         760
@@ -1355,7 +1409,7 @@
         0
        ]
       ],
-      "after": 0.3,
+      "after": 0.12,
       "bar": [],
       "say": "My textbook could *never.*"
      }
@@ -1375,44 +1429,43 @@
        ],
        [
         "pop",
-        0.55
+        0.38
        ],
        [
         "keys",
-        0.95
+        0.7
        ],
        [
         "pop",
-        1.45
+        1.02
        ]
       ],
-      "after": 0.05,
-      "length": 1.75,
+      "after": 0.12,
       "bar": [
        [
-        0.5,
+        0.36,
         "the cell"
        ],
        [
-        1.4,
+        1.0,
         "engines"
        ]
       ],
       "big": [
        [
-        0.55,
+        0.38,
         "animal-cell",
         "s1",
-        1.3,
+        1.6,
         0.98,
         1.02,
         760
        ],
        [
-        1.45,
+        1.02,
         "car-engine",
         "s1",
-        1.6,
+        1.7,
         0.98,
         1.02,
         760
@@ -1433,20 +1486,19 @@
        ],
        [
         "boom",
-        0.45
+        0.3
        ]
       ],
-      "after": 0.45,
-      "length": 1.35,
+      "after": 0.16,
       "bar": [
        [
-        0.42,
+        0.28,
         "volcanoes"
        ]
       ],
       "big": [
        [
-        0.45,
+        0.3,
         "volcano",
         "s1",
         1.5,
@@ -1473,11 +1525,10 @@
         0.5
        ]
       ],
-      "after": 0.7,
-      "length": 1.7,
+      "after": 0.28,
       "bar": [
        [
-        0.35,
+        0.3,
         "anything"
        ]
       ],
@@ -1519,7 +1570,7 @@
         "wrong"
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "lead": 0.1,
       "speed": 1.0,
       "fx": [
@@ -1548,7 +1599,7 @@
       "bot": "flat/sam",
       "sam": "shock/up",
       "sfx": [],
-      "after": 0.05
+      "after": 0.06
      },
      {
       "who": "bot",
@@ -1566,7 +1617,7 @@
         "water"
        ]
       ],
-      "after": 0.2,
+      "after": 0.12,
       "speed": 1.2
      },
      {
@@ -1589,7 +1640,7 @@
       "say": "Here. I'll *show* you.",
       "cut": [
        "show",
-       0.88
+       0.87
       ],
       "sfx": [
        [
@@ -1598,15 +1649,14 @@
        ],
        [
         "keys",
-        0.35
+        0.37
        ],
        [
         "pop",
-        0.88
+        0.83
        ]
       ],
-      "after": 0.2,
-      "length": 1.9,
+      "after": 0.1,
       "bar": [
        [
         0.83,
@@ -1615,10 +1665,10 @@
       ],
       "big": [
        [
-        0.88,
+        0.87,
         "leaf",
         "s1",
-        1.0,
+        1.1,
         0.98,
         1.02,
         760
@@ -1637,7 +1687,7 @@
         0.3
        ]
       ],
-      "after": 0.4,
+      "after": 0.12,
       "bar": [],
       "say": "So *water* goes in. *Oxygen* comes out."
      }
@@ -1709,7 +1759,7 @@
         "me"
        ]
       ],
-      "after": 0.75,
+      "after": 0.3,
       "fx": [
        [
         "hit",
@@ -1752,32 +1802,47 @@
        ],
        [
         "keys",
-        0.3
+        0.26
        ],
        [
         "pop",
-        0.85
+        0.75
        ]
       ],
-      "after": 0.2,
-      "length": 2.4,
+      "after": 0.1,
       "bar": [
        [
-        0.85,
+        0.75,
         "electric motors"
        ]
       ],
       "big": [
        [
-        0.9,
+        0.79,
         "electric-motor",
         "s1",
-        1.15,
+        1.35,
         0.98,
         1.02,
         760
        ]
       ]
+     },
+     {
+      "who": "bot",
+      "say": "Here's a *motor.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.1,
+      "bar": []
      },
      {
       "who": "sam",
@@ -1791,7 +1856,7 @@
         0.3
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "bar": [],
       "say": "Oh. *That's* how they spin."
      }
@@ -1830,7 +1895,7 @@
         0.86
        ]
       ],
-      "after": 0.05,
+      "after": 0.06,
       "fx": [
        [
         "hit",
@@ -1871,7 +1936,7 @@
        ]
       ],
       "tag": "*QUICKSORT* · 32 NUMBERS",
-      "after": 0.05,
+      "after": 0.06,
       "fx": [
        [
         "ring",
@@ -1887,7 +1952,7 @@
       "shot": "botx",
       "bot": "happy/cam",
       "sam": "flat/up",
-      "after": 0,
+      "after": 0.06,
       "tag": "*QUICKSORT* · WHICH FINISHES FIRST?"
      },
      {
@@ -1896,7 +1961,7 @@
       "shot": "sam0",
       "sam": "smug/bot/point",
       "bot": "smug/sam",
-      "after": 0,
+      "after": 0.06,
       "sfx": [
        [
         "ding",
@@ -1912,7 +1977,7 @@
       "shot": "race",
       "sam": "happy/up",
       "bot": "happy/up/up",
-      "after": 1.35,
+      "after": 0.95,
       "act": "go",
       "sfx": [
        [
@@ -1955,7 +2020,7 @@
       "shot": "sam0",
       "sam": "sad/up/down",
       "bot": "smug/cam",
-      "after": 0.2,
+      "after": 0.12,
       "tag": "*QUICKSORT* · SAME 32 NUMBERS"
      }
     ],
@@ -1978,7 +2043,7 @@
         "last"
        ]
       ],
-      "after": 0.15,
+      "after": 0.12,
       "speed": 1.12
      },
      {
@@ -1999,7 +2064,7 @@
         "bigger"
        ]
       ],
-      "after": 0.15,
+      "after": 0.12,
       "speed": 1.12
      },
      {
@@ -2016,7 +2081,7 @@
         0
        ]
       ],
-      "after": 0.25,
+      "after": 0.12,
       "speed": 1.12
      },
      {
@@ -2037,7 +2102,7 @@
         "biggest"
        ]
       ],
-      "after": 0.15,
+      "after": 0.12,
       "speed": 1.12
      },
      {
@@ -2058,7 +2123,7 @@
         "one"
        ]
       ],
-      "after": 0.15,
+      "after": 0.12,
       "speed": 1.12
      },
      {
@@ -2075,7 +2140,7 @@
         0.1
        ]
       ],
-      "after": 0.25,
+      "after": 0.12,
       "speed": 1.2
      },
      {
@@ -2092,7 +2157,7 @@
         0.05
        ]
       ],
-      "after": 0.2,
+      "after": 0.12,
       "speed": 1.12,
       "fx": [
        [
@@ -2112,7 +2177,7 @@
       "bot": "flat/sam",
       "sam": "flat/bot",
       "sfx": [],
-      "after": 0,
+      "after": 0.06,
       "speed": 1.2
      },
      {
@@ -2133,7 +2198,7 @@
         "splits"
        ]
       ],
-      "after": 0.35,
+      "after": 0.12,
       "speed": 1.12
      }
     ],
@@ -2147,7 +2212,7 @@
       "bot": "smug/sam",
       "sam": "shock/bot",
       "sfx": [],
-      "after": 0.05,
+      "after": 0.06,
       "tag": "*QUICKSORT* · THE FIX"
      },
      {
@@ -2164,31 +2229,47 @@
        ],
        [
         "keys",
-        0.35
+        0.32
        ],
        [
         "pop",
-        0.8
+        0.66
        ]
       ],
-      "after": 1.0,
+      "after": 0.1,
       "bar": [
        [
-        0.8,
+        0.66,
         "quicksort"
        ]
       ],
       "big": [
        [
-        0.9,
+        0.7,
         "quicksort",
         "s1",
-        1.0,
+        2.2,
         0.86,
         0.86,
         600
        ]
       ]
+     },
+     {
+      "who": "bot",
+      "say": "It *draws* the whole thing.",
+      "shot": "split",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.1,
+      "bar": []
      }
     ]
    }
@@ -2265,7 +2346,7 @@
       "shot": "sit",
       "sam": "sad/cam/down",
       "bot": "flat/sam",
-      "after": 0.15,
+      "after": 0.12,
       "sfx": [
        [
         "buzz",
@@ -2299,7 +2380,7 @@
       "panel": "chat",
       "chat": "kickflip",
       "tag": "@ CLAUDE + *VISUALIZE*",
-      "length": 1.75,
+      "length": 1.25,
       "ask": "Teach me how to do a kickflip"
      },
      {
@@ -2334,8 +2415,23 @@
         1.2
        ]
       ],
+      "tag": "A LESSON IN @ *CLAUDE*"
+     },
+     {
+      "who": "sam",
+      "say": "So the board spins *once.*",
+      "shot": "show2",
+      "panel": "show",
       "tag": "A LESSON IN @ *CLAUDE*",
-      "length": 2.3
+      "bot": "smug/sam",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "roll",
+        0
+       ]
+      ],
+      "after": 0.1
      }
     ],
     "film": [
@@ -2348,7 +2444,7 @@
       "tag": "A LESSON IN @ *CLAUDE*",
       "sam": "flat/cam",
       "bot": "happy/sam/point",
-      "length": 1.5,
+      "length": 1.25,
       "sfx": [
        [
         "pop",
@@ -2367,8 +2463,8 @@
       "shot": "sit",
       "sam": "sad/cam/down",
       "bot": "shock/sam",
-      "lead": 0.3,
-      "after": 0.25,
+      "lead": 0.2,
+      "after": 0.12,
       "sfx": [
        [
         "slam",
@@ -2384,7 +2480,8 @@
         "hit",
         0.2
        ]
-      ]
+      ],
+      "as": "Ouh."
      },
      {
       "who": "bot",
@@ -2395,7 +2492,7 @@
       "tag": "YOUR TRY · *A PRO'S*",
       "sam": "flat/up",
       "bot": "happy/up/point",
-      "after": 0.2,
+      "after": 0.12,
       "sfx": [
        [
         "pop",
@@ -2412,7 +2509,7 @@
       "tag": "BOTH CLIPS *STAY ON YOUR DEVICE*",
       "sam": "shock/up",
       "bot": "happy/up/point",
-      "after": 0.2,
+      "after": 0.12,
       "sfx": [
        [
         "scan",
@@ -2429,7 +2526,7 @@
       "tag": "THE BIGGEST *DIFFERENCE*",
       "sam": "shock/up",
       "bot": "smug/up/point",
-      "after": 0.3,
+      "after": 0.12,
       "sfx": [
        [
         "whoosh",
@@ -2457,7 +2554,7 @@
       "shot": "legs2",
       "sam": "smug/cam",
       "bot": "happy/sam",
-      "after": 0.15,
+      "after": 0.12,
       "sfx": [
        [
         "roll",
@@ -2474,7 +2571,7 @@
       "shot": "low",
       "sam": "flat/cam",
       "bot": "happy/sam",
-      "length": 1.5,
+      "length": 1.0,
       "sfx": [
        [
         "stamp",
@@ -2486,7 +2583,7 @@
        ],
        [
         "riser",
-        0.7
+        0.3
        ]
       ],
       "speed": 1.08
@@ -2498,8 +2595,8 @@
       "shot": "land",
       "sam": "happy/cam/up",
       "bot": "happy/sam/up",
-      "lead": 0.16,
-      "after": 0.5,
+      "lead": 0.12,
+      "after": 0.25,
       "sfx": [
        [
         "slam",
@@ -2538,7 +2635,7 @@
       "tag": "IT COUNTS YOUR *TRIES*",
       "sam": "shock/up",
       "bot": "smug/sam/point",
-      "after": 0.35,
+      "after": 0.12,
       "sfx": [
        [
         "pop",
@@ -2559,7 +2656,7 @@
       "panel": "cta",
       "sam": "happy/cam/up",
       "bot": "happy/cam/point",
-      "after": 0.55,
+      "after": 0.35,
       "sfx": [
        [
         "pop",
@@ -2608,7 +2705,7 @@
         "open"
        ]
       ],
-      "after": 0.35
+      "after": 0.12
      }
     ],
     "anything": [
@@ -2626,44 +2723,43 @@
        ],
        [
         "pop",
-        0.55
+        0.38
        ],
        [
         "keys",
-        0.95
+        0.7
        ],
        [
         "pop",
-        1.45
+        1.02
        ]
       ],
-      "after": 0.05,
-      "length": 1.75,
+      "after": 0.12,
       "bar": [
        [
-        0.5,
+        0.36,
         "the heart"
        ],
        [
-        1.4,
+        1.0,
         "engines"
        ]
       ],
       "big": [
        [
-        0.55,
+        0.38,
         "heart",
         "s1",
-        1.3,
+        1.6,
         0.98,
         1.02,
         760
        ],
        [
-        1.45,
+        1.02,
         "car-engine",
         "s1",
-        1.6,
+        1.7,
         0.98,
         1.02,
         760
@@ -2685,20 +2781,19 @@
        ],
        [
         "boom",
-        0.45
+        0.3
        ]
       ],
-      "after": 0.45,
-      "length": 1.35,
+      "after": 0.16,
       "bar": [
        [
-        0.42,
+        0.28,
         "volcanoes"
        ]
       ],
       "big": [
        [
-        0.45,
+        0.3,
         "volcano",
         "s1",
         1.5,
@@ -2725,11 +2820,10 @@
         0.5
        ]
       ],
-      "after": 0.7,
-      "length": 1.7,
+      "after": 0.28,
       "bar": [
        [
-        0.35,
+        0.3,
         "anything"
        ]
       ],

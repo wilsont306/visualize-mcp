@@ -49,7 +49,9 @@ These panels have no frame round them and little to read:
 
 Words, voices, moods, camera shots and sound cues are in `reels.json`. The product's name is `brand.name`, on the name card and end card; the spoken lines say it too. **When the website works, set `brand.site` to its full address** and render again. `brand.keyword` changes the word on the end card; the spoken line is in each reel's last `say`.
 
-Pace: `speed` under `voices` is how fast they talk, `after` is the pause after a line in seconds, and `"cut": ["botx", 0.75]` switches camera that many seconds into a line. A sound cue can be timed to `"hot"`, the first word in *stars*.
+Pace: `speed` under `voices` is how fast they talk, `after` is the pause after a line in seconds (0.12 at most, except where something is meant to be waited for), and `"cut": ["botx", 0.75]` switches camera that many seconds into a line. A sound cue can be timed to `"hot"`, the first word in *stars*. `voice.py` cuts the silence around every line and shortens the pauses inside it to 0.1 seconds. If something needs longer to be seen, give it a line that says what to look at rather than a pause.
+
+If the voice reads a word wrong, put what it should read in `as`: `"as": "I have to reed *all this?!*"`. The caption stays as in `say`. It needs the same number of words.
 
 **The student.** `node render.mjs cast` draws all four (`kai`, `mina`, `jun`, `yuna`, in `cast.js`) side by side.
 

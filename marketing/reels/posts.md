@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-The new ones are 19 to 24 seconds, shorter than all three (quicksort takes 47), because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+The new ones are 15 to 18 seconds, shorter than all three (the skateboard one takes 25, quicksort 40), because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## What the top faceless AI accounts do
 
@@ -110,7 +110,7 @@ The three `apps` reels open with the same words, so what differs is what comes n
 |---|---|---|
 | `apps` | name and price, the chapter in four sentences, merge sort, anything | People want to know what it is first |
 | `apps-d` | the chapter in four sentences, merge sort, anything, name and price | Seeing it work holds them longer |
-| `apps-c` | ask, merge sort, anything, name and price; no chapter, five seconds shorter | The picture alone is enough |
+| `apps-c` | ask, merge sort, anything, name and price; no chapter, two seconds shorter | The picture alone is enough |
 
 Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. All three show the same pictures, so the order is the main thing that differs. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
 
