@@ -99,9 +99,11 @@ for (const [width, theme] of [[390, 'light'], [1200, 'dark']]) test(`at ${width}
     assert.ok(been.includes('step-leaf'));
     // With no chat round it there is no way back tomorrow: the page does not know the research.
     assert.equal(await page.getByRole('button', { name: /tomorrow/i }).count(), 0);
-    await home.click();
-    await page.getByRole('heading', { name: 'My lessons' }).waitFor();
-    assert.equal(await page.getByRole('link', { name: lesson.topic, exact: true }).first().getAttribute('href'), new URL(link).pathname);
+    // It opens beside the lesson, which stays as it is.
+    const [mine] = await Promise.all([page.waitForEvent('popup'), home.click()]);
+    await mine.getByRole('heading', { name: 'My lessons' }).waitFor();
+    assert.equal(await mine.getByRole('link', { name: lesson.topic, exact: true }).first().getAttribute('href'), new URL(link).pathname);
+    assert.equal(await now(page).getAttribute('id'), 'step-recap');
   });
 });
 
@@ -203,6 +205,59 @@ test('the code on a lesson’s page can’t use the session, read My lessons or 
       sandboxOnly = false;
       await ctx.close();
     }
+  }
+});
+
+test('a test at its link says that it starts over when the page loads again, and My lessons opens beside it', { timeout: 60000 }, async () => {
+  const { data: { research } } = await tutor.call('save_research', (await load('photosynthesis-notes')).research);
+  const { data: { link } } = await tutor.call('exam', { research, ...(await load('photosynthesis-test')) });
+  await at(link, { width: 390 }, async (page) => {
+    assert.match(await now(page).locator('.rules').innerText(), /If you close this page or load it again, the test starts over\.$/);
+    await shot(page, '390-test');
+    await primary(page).click();
+    await now(page).locator('.opt:visible').first().click();
+    const chosen = () => now(page).locator('input:checked, [aria-checked="true"], [aria-pressed="true"]').count();
+    const before = [await now(page).getAttribute('id'), await chosen()];
+    assert.deepEqual(before, ['step-question-1', 1]);
+    const [mine] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'My lessons' }).click()]);
+    await mine.getByRole('heading', { name: 'My lessons' }).waitFor();
+    assert.deepEqual([await now(page).getAttribute('id'), await chosen()], before);
+  });
+});
+
+test('a page that opens a window with a new lesson in it can’t go on and fill the student’s account', { timeout: 60000 }, async () => {
+  const ctx = await browser.newContext();
+  try {
+    const student = await ctx.newPage();
+    await student.goto(`${hosted.url}/lessons`);
+    await student.getByRole('link', { name: 'Sign in with Google' }).click();
+    await student.getByRole('heading', { name: 'My lessons' }).waitFor();
+    const stranger = await ctx.newPage();
+    await stranger.route('http://stranger.example/**', (r) => r.fulfill({ contentType: 'text/html', body: 'A game' }));
+    await stranger.goto('http://stranger.example/');
+    const own = await ctx.newPage();
+    await own.goto((await taught('quicksort')).link);
+    await own.waitForSelector('html[data-ready]');
+    const isMine = async (link) => (await hosted.neon.db.query('select from lessons where id = $1', [link.slice(-32)])).rows.length === 1;
+    for (const [who, page] of [['another website', stranger], ['the code on a lesson’s page', own]]) {
+      const links = [];
+      for (let i = 0; i < 3; i++) links.push((await taught('quicksort')).link);
+      const [tab] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => void (window.held = open('about:blank', 'held')))]);
+      await page.evaluate((link) => void (held.location = link), links[0]);
+      await tab.waitForSelector('html[data-ready]');
+      for (const link of links.slice(1)) {
+        await page.evaluate((to) => {
+          try {
+            held.location = to;
+          } catch {}
+        }, link);
+        await page.waitForTimeout(1000);
+      }
+      assert.deepEqual([tab.url(), await page.evaluate(() => held.closed)], [links[0], true], who);
+      assert.deepEqual(await Promise.all(links.map(isMine)), [true, false, false], who);
+    }
+  } finally {
+    await ctx.close();
   }
 });
 

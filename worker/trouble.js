@@ -3,7 +3,7 @@
 // and which the log may have.
 export class Trouble extends Error {}
 
-/** How long a service gets to answer. A database that was asleep is there in a second or two. */
+/** How long a service gets to answer, in all. A database that was asleep is there in a second or two. */
 export const WAIT = 12_000;
 
 /** Whether an error says that the time was up. */

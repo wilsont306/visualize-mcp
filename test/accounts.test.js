@@ -3,8 +3,9 @@
 // tables, and Google a stand-in that holds a sign-in to its rules (page-tests/stand-ins.js).
 import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { bakedIn, claude, CLIENT, googleStandIn, kvStandIn, load, neonStandIn, served, settingsFor, SITE, visitor } from '../page-tests/stand-ins.js';
+import { createHash, createHmac } from 'node:crypto';
+import { appKeeper } from '../worker/app.js';
+import { bakedIn, BUILT, claude, CLIENT, googleStandIn, kvStandIn, load, neonStandIn, served, settingsFor, SITE, visitor } from '../page-tests/stand-ins.js';
 
 const [QUICK, LEAF, TEST] = [await load('quicksort'), await load('photosynthesis-notes'), await load('photosynthesis-test')];
 const [ANN, BEN] = ['100000000000000000001', '100000000000000000002'];
@@ -46,14 +47,18 @@ test('a lesson’s link asks for a sign-in, opens the lesson after it, and the l
   assert.deepEqual(neon.asked, [], 'no call from Claude touches the database');
   const ann = browser();
   const closed = await (await ann.ask(link)).text();
-  assert.equal(titleOf(closed), 'Sign in to open your lesson');
+  assert.equal(titleOf(closed), 'Sign in to open this lesson');
   assert.match(closed, new RegExp(`<a class="btn go" href="/signin/google\\?to=${encodeURIComponent(path)}">Sign in with Google</a>`));
-  assert.match(closed, /<a href="\/privacy">/);
+  assert.ok(closed.includes(`<a href="/privacy?to=${encodeURIComponent(path)}">What we keep</a>`));
   assert.ok(!closed.includes(lesson.topic), 'nothing of the lesson before that');
   assert.deepEqual(neon.asked, [], 'and who only passes by does not wake the database');
 
   const back = await ann.signIn(ANN, path);
   assert.deepEqual([back.status, back.headers.get('location')], [303, path]);
+  // One request takes it, and the browser asks for it once more. Two that do half of the work each stay inside the time that
+  // Cloudflare's free plan gives to one.
+  const taken = await ann.ask(path, { follow: false });
+  assert.deepEqual([taken.status, taken.headers.get('location'), await taken.text()], [303, path, '']);
   const page = await ann.ask(path);
   assert.equal(page.status, 200);
   assert.deepEqual(bakedIn(await page.text()), { brief, lesson, media, home: '/lessons' });
@@ -95,15 +100,14 @@ test('another account can’t open a lesson or delete it, and is told whose it i
   assert.equal(closed.status, 403);
   const page = await closed.text();
   assert.equal(titleOf(page), 'This lesson belongs to another account');
-  assert.match(page, new RegExp(`href="/signin/google\\?to=${encodeURIComponent(pathOf(link))}&amp;another=1"`));
+  assert.ok(page.includes(`href="/signin/google?to=${encodeURIComponent(pathOf(link))}">Sign in with another account</a>`));
   assert.ok(!page.includes(lesson.topic));
   assert.equal((await ben.post(`${pathOf(link)}/delete`)).status, 303);
   assert.deepEqual(linksIn(await (await ben.ask('/lessons')).text()), []);
   assert.equal((await ann.ask(link)).status, 200, 'still there');
 
-  // Who has both accounts signs in with the other one, and Google asks which.
-  assert.equal((await ben.signIn(ANN, pathOf(link), '&another=1')).headers.get('location'), pathOf(link));
-  assert.equal(google.asked.at(-2).prompt, 'select_account');
+  // Who has both accounts signs in with the other one.
+  assert.equal((await ben.signIn(ANN, pathOf(link))).headers.get('location'), pathOf(link));
   assert.equal((await ben.ask(link)).status, 200);
 });
 
@@ -136,6 +140,49 @@ test('one student who opens a new lesson in two tabs at once gets it in both', a
   const { link } = await newLesson();
   assert.deepEqual((await Promise.all([ann.ask(link), ann.ask(link)])).map(({ status }) => status), [200, 200]);
   assert.deepEqual(await count('lessons'), [1]);
+});
+
+test('who presses the link of a new lesson twice, a moment apart, gets it both times, and someone else in that moment is told whose it is', async () => {
+  const [ann, ben] = [await signedIn(ANN), await signedIn(BEN)];
+  const { kv } = server;
+  const { getWithMetadata } = kv;
+  for (const [second, status] of [[ann, 200], [ben, 403]]) {
+    const { link } = await newLesson();
+    // The second one has seen that the lesson is nobody's. Before it looks where the lesson waits, Ann has taken it.
+    let first;
+    kv.getWithMetadata = async (...asked) => {
+      kv.getWithMetadata = getWithMetadata;
+      first = await ann.ask(link);
+      return getWithMetadata(...asked);
+    };
+    assert.equal((await second.ask(link)).status, status);
+    assert.equal(first.status, 200);
+  }
+});
+
+test('a copy that Workers KV did not drop goes with the lesson or the account, and nobody can drop one that waits for someone else', async () => {
+  const { kv } = server;
+  const waits = ({ link }) => kv.kept.has(`lesson:${link.slice(-32)}`);
+  const [ann, ben] = [await signedIn(ANN), await signedIn(BEN)];
+  const [one, two, old, new_] = [await newLesson(), await newLesson(), await newLesson(), await newLesson()];
+  const drop = kv.delete;
+  kv.delete = async () => { throw new Error('KV DELETE failed: 429 Too Many Requests'); };
+  for (const { link } of [one, two, old]) assert.equal((await ann.ask(link)).status, 200);
+  assert.deepEqual(server.logged, Array(3).fill('A lesson that was taken still waits in KV: KV DELETE failed: 429 Too Many Requests'));
+  const dropped = [];
+  kv.delete = (key) => (dropped.push(key), drop(key));
+  assert.deepEqual([one, two, old].map(waits), [true, true, true]);
+
+  for (const { link } of [one, new_]) await ben.post(`${pathOf(link)}/delete`);
+  assert.deepEqual([[one, new_].map(waits), dropped], [[true, true], []]);
+  await ann.post(`${pathOf(one.link)}/delete`);
+  assert.deepEqual([one, two].map(waits), [false, true]);
+  // One that was taken more than a day ago waits nowhere any longer, and is not asked for.
+  await neon.db.query(`update lessons set made = now() - interval '25 hours' where id = $1`, [old.link.slice(-32)]);
+  dropped.length = 0;
+  await ann.post('/account/delete');
+  assert.deepEqual(dropped, [`lesson:${two.link.slice(-32)}`]);
+  assert.equal(waits(new_), true);
 });
 
 test('a lesson its owner has deleted comes back for nobody, also while Workers KV still finds it', async () => {
@@ -180,6 +227,20 @@ test('a lesson nobody opened is over after a day, and HEAD doesn’t take one', 
   assert.equal((await ann.ask(first.link)).status, 200, 'the one that was opened stays');
 });
 
+test('HEAD of a lesson doesn’t bring its text out of the database', async () => {
+  const ann = await signedIn(ANN);
+  const { link } = await newLesson();
+  await ann.ask(link);
+  const [{ body }] = await rows('lessons');
+  const gave = async (method) => {
+    neon.gave = 0;
+    assert.equal((await ann.ask(link, { method })).status, 200);
+    return neon.gave;
+  };
+  assert.ok((await gave('GET')) > body.length);
+  assert.ok((await gave('HEAD')) < 1000);
+});
+
 test('an account holds 200 lessons: the next one waits, and opens once there is room', async () => {
   const ann = await signedIn(ANN);
   const [{ id: account }] = await rows('accounts');
@@ -192,8 +253,13 @@ test('an account holds 200 lessons: the next one waits, and opens once there is 
   assert.match(page, /You have 200 lessons, and that is the most an account can hold\. Delete one you don’t need, then open this link again\./);
   assert.ok(server.kv.kept.has(`lesson:${link.slice(-32)}`));
   await ann.post(`/l/${'1'.padStart(32, '0')}/delete`);
+  neon.asked = [];
   assert.equal((await ann.ask(link)).status, 200);
   assert.deepEqual(await count('lessons'), [200]);
+  // The database of these tests answers one after the other. A real one has many at it at once, and there an account's lessons are
+  // only counted right when each waits for the one before.
+  const taking = neon.asked.find((questions) => questions.some((one) => /insert into lessons/.test(one)));
+  assert.match(taking[0], /^select pg_advisory_xact_lock\(/);
 });
 
 // ---- Signing in -----------------------------------------------------------------------------------------------------
@@ -202,7 +268,7 @@ test('Google is asked for a number and nothing else, each time with a new state,
   const ann = await signedIn(ANN);
   await ann.signIn(ANN);
   const [first, traded, second] = google.asked;
-  assert.deepEqual(Object.keys(first).sort(), ['client_id', 'code_challenge', 'code_challenge_method', 'nonce', 'redirect_uri', 'response_type', 'scope', 'state']);
+  assert.deepEqual(Object.keys(first).sort(), ['client_id', 'code_challenge', 'code_challenge_method', 'nonce', 'prompt', 'redirect_uri', 'response_type', 'scope', 'state']);
   assert.deepEqual([first.scope, first.response_type, first.code_challenge_method, first.redirect_uri], ['openid', 'code', 'S256', `${SITE}/signin/google/back`]);
   for (const name of ['state', 'nonce', 'code_challenge']) {
     assert.ok(first[name].length >= 43, name);
@@ -241,17 +307,45 @@ test('a way back that this browser did not start, or no longer waits for, signs 
   // Someone else's way back, sent to a student as a link: they would be in another's account.
   await refused(browser(), back);
   // A state that is made up, empty or missing.
-  for (const forged of [`code=${code}&state=${'0'.repeat(64)}`, `code=${code}&state=`, `code=${code}`]) {
-    const tab = browser();
-    tab.jar.set('__Host-signin', ann.jar.get('__Host-signin'));
-    await refused(tab, `/signin/google/back?${forged}`);
-    assert.equal(tab.jar.has('__Host-signin'), false, 'one try each');
-  }
+  for (const forged of [`code=${code}&state=${'0'.repeat(64)}`, `code=${code}&state=`, `code=${code}`]) await refused(ann, `/signin/google/back?${forged}`);
   // The one before, after a newer start.
   await ann.ask('/signin/google?to=/lessons');
   await refused(ann, `/signin/google/back?code=${code}&state=${state}`);
   assert.equal(google.asked.length, asked, 'none of it goes to Google');
   assert.deepEqual(await count('accounts', 'sessions'), [0, 0]);
+});
+
+test('of two tabs that both went off to sign in, the one that started last gets through', async () => {
+  const [one, two] = [pathOf((await newLesson()).link), pathOf((await newLesson()).link)];
+  const ann = browser();
+  google.person = ANN;
+  const backs = [];
+  for (const to of [one, two]) {
+    const off = await ann.ask(`/signin/google?to=${encodeURIComponent(to)}`);
+    backs.push((await fetch(off.headers.get('location'), { redirect: 'manual' })).headers.get('location'));
+  }
+  assert.deepEqual(await said(await ann.ask(backs[0])), { status: 400, title: 'You are not signed in' });
+  const back = await ann.ask(backs[1]);
+  assert.deepEqual([back.status, back.headers.get('location')], [303, two]);
+  assert.equal(ann.jar.has('__Host-signin'), false);
+  assert.equal((await ann.ask(one)).status, 200, 'and the first one needs no second sign-in');
+});
+
+test('Google asks which account it is to be, each time, also after someone signed out', async () => {
+  const ann = await signedIn(ANN);
+  await ann.post('/signout');
+  await ann.signIn(BEN);
+  assert.deepEqual(google.asked.filter(({ client_secret }) => !client_secret).map(({ prompt }) => prompt), ['select_account', 'select_account']);
+});
+
+test('the page to sign in on promises what is true of any link, also of one that is over, and says for whom accounts are', async () => {
+  const ann = await signedIn(ANN);
+  const [mine, over] = [(await newLesson()).link, `/l/${'0'.repeat(32)}`];
+  await ann.ask(mine);
+  const pages = await Promise.all([mine, over].map(async (link) => (await (await browser().ask(link)).text()).replaceAll(new URL(link, SITE).pathname.slice(3), '').replace(/nonce[-="0-9a-f]+/g, '')));
+  assert.equal(pages[0], pages[1], 'it says nothing of whether there is such a lesson');
+  for (const words of ['If you are the first to open it, it is yours to keep, and no other student can open it.', 'You need to be 13 or older.', 'Google may show the address of this website in place of its name.']) assert.ok(pages[0].includes(words), words);
+  assert.doesNotMatch(pages[0] + (await (await browser().ask('/lessons')).text()), /Nobody else/);
 });
 
 test('who turns the sign-in down at Google is told so and can start again, to the same lesson', async () => {
@@ -320,9 +414,9 @@ test('inside another app’s own browser the page says to open it in Safari or C
 test('a session is a random number the database knows by its hash, and it ends after 90 days', async () => {
   const ann = await signedIn(ANN);
   const token = ann.jar.get('__Host-session');
-  assert.match(token, /^[0-9a-f]{64}$/);
+  assert.match(token, /^[0-9a-f]{64}\.[0-9a-f]{64}$/);
   const [session] = await rows('sessions');
-  assert.equal(session.token, createHash('sha256').update(token).digest('hex'));
+  assert.equal(session.token, createHash('sha256').update(token.slice(0, 64)).digest('hex'));
   assert.ok(Math.abs(session.ends - Date.now() - 90 * DAY * 1000) < 60_000);
   const { link } = await newLesson();
   assert.equal((await ann.ask(link)).status, 200);
@@ -331,7 +425,7 @@ test('a session is a random number the database knows by its hash, and it ends a
   for (const address of [link, '/lessons']) {
     ann.jar.set('__Host-session', token);
     const page = await (await ann.ask(address)).text();
-    assert.match(titleOf(page), /^Sign in to (open|see) your lessons?$/);
+    assert.match(titleOf(page), /^Sign in to (open this lesson|see your lessons)$/);
     assert.equal(ann.jar.has('__Host-session'), false, 'the browser forgets it too');
   }
   ann.jar.set('__Host-session', token);
@@ -353,22 +447,32 @@ test('signing out ends this browser’s session in the database, and only this o
   assert.equal(titleOf(await (await desk.ask('/lessons')).text()), 'My lessons');
 });
 
-test('a cookie that is no session of ours opens nothing', async () => {
-  await signedIn(ANN);
+test('a cookie that is no session of ours opens nothing, and costs no look into the database', async () => {
+  const ann = await signedIn(ANN);
   const { link } = await newLesson();
+  // Not one that has the form of ours either, nor one with the hash that the database has, or with another number under a true seal:
+  // only this server can make the seal that goes with a number.
+  const [number, seal] = ann.jar.get('__Host-session').split('.');
+  const hash = (await rows('sessions'))[0].token;
+  const sealWith = (secret, one) => createHmac('sha256', secret).update(`session ${one}`).digest('hex');
+  assert.equal(sealWith(CLIENT.secret, number), seal);
+  const made = [...[number, '0'.repeat(64), hash].flatMap((one) => [one, `${one}.`, `${one}.${'0'.repeat(64)}`, `${one}.${sealWith('', one)}`, `${one}.${sealWith('another-secret', one)}`]), `${'0'.repeat(64)}.${seal}`, `${hash}.${seal}`, `${number}.${seal}0`, `${number}.${seal.toUpperCase()}`];
   neon.asked = [];
-  for (const value of ['x', 'A'.repeat(64), `${'0'.repeat(63)}`, "' or true --"]) {
-    const student = browser();
-    student.jar.set('__Host-session', value);
-    assert.equal(titleOf(await (await student.ask(link)).text()), 'Sign in to open your lesson');
+  for (const value of ['x', 'A'.repeat(64), "' or true --", ...made]) {
+    for (const [address, title] of [[link, 'Sign in to open this lesson'], [`${pathOf(link)}/delete`, 'Sign in to see your lessons'], ['/lessons', 'Sign in to see your lessons'], ['/account/delete', 'Sign in to see your lessons']]) {
+      const student = browser();
+      student.jar.set('__Host-session', value);
+      assert.equal(titleOf(await (await student.ask(address)).text()), title, `${address} with ${value}`);
+      assert.equal(student.jar.has('__Host-session'), false, 'the browser forgets it');
+    }
+    for (const address of [`${pathOf(link)}/delete`, '/signout', '/account/delete']) {
+      const student = browser();
+      student.jar.set('__Host-session', value);
+      await student.post(address);
+    }
   }
-  assert.deepEqual(neon.asked, [], 'of a wrong form, it costs no look into the database');
-  const student = browser();
-  student.jar.set('__Host-session', '0'.repeat(64));
-  assert.equal(titleOf(await (await student.ask(link)).text()), 'Sign in to open your lesson');
-  // The hash in the database is no key.
-  student.jar.set('__Host-session', (await rows('sessions'))[0].token);
-  assert.match(titleOf(await (await student.ask('/lessons')).text()), /^Sign in/);
+  assert.deepEqual(neon.asked, [], 'and none of it wakes the database');
+  assert.equal(titleOf(await (await ann.ask('/lessons')).text()), 'My lessons');
 });
 
 // ---- Changing things -------------------------------------------------------------------------------------------------
@@ -461,8 +565,13 @@ test('the privacy page says what the tables hold, and is there for everyone', as
   const answer = await browser().ask('/privacy');
   assert.equal(answer.status, 200);
   const page = (await answer.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const words of ['A number that Google gives us', 'Your name, your email address and your password.', 'Cloudflare', 'Neon', 'gone after one day', 'signed in for 90 days', 'some hours more', 'at Cloudflare for 30 days', 'the day you first signed in', 'the day you opened each one', 'one cookie', 'not for children under 13']) assert.ok(page.includes(words), words);
+  for (const words of ['A number that Google gives us', 'Your name, your email address and your password.', 'Cloudflare', 'Neon', 'gone after one day', 'signed in for 90 days', 'some hours more', 'at Cloudflare for 30 days', 'the day you first signed in', 'the day you opened each one', 'one cookie', 'not for children under 13', 'Whoever runs this website can read what is in its database.', 'The research behind a lesson is not in your account, so you can’t delete it. It goes by itself after 30 days.', 'stays for at least 2 days', 'It goes when someone next signs in here after that.']) assert.ok(page.includes(words), words);
   assert.deepEqual(neon.asked, []);
+  // Its button leads back to the lesson they came from, and to no other address.
+  const wayOn = async (to) => (await (await browser().ask(`/privacy?to=${encodeURIComponent(to)}`)).text()).match(/<a class="btn go" href="(.*?)">(.*?)<\/a>/).slice(1);
+  const lesson = `/l/${'a'.repeat(32)}`;
+  assert.deepEqual(await wayOn(lesson), [lesson, 'Back to the lesson']);
+  for (const to of ['', '/lessons', 'https://evil.example/', '//evil.example', `${lesson}/delete`]) assert.deepEqual(await wayOn(to), ['/lessons', 'My lessons'], to);
   // What a table has beyond these is not in that text yet.
   const { rows: columns } = await neon.db.query(`select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public' order by 1`);
   assert.deepEqual(columns.map(({ name }) => name), ['accounts.id', 'accounts.made', 'lessons.account', 'lessons.body', 'lessons.id', 'lessons.kind', 'lessons.made', 'lessons.title', 'sessions.account', 'sessions.ends', 'sessions.token', 'signins.account', 'signins.provider', 'signins.subject', 'taken.at', 'taken.id']);
@@ -475,7 +584,9 @@ test('with the database down a lesson still comes to the chat, and the pages say
   const { link: kept } = await newLesson();
   await ann.ask(kept);
   const timeout = AbortSignal.timeout.bind(AbortSignal);
-  const waits = t.mock.method(AbortSignal, 'timeout', (ms) => (assert.equal(ms, 12_000), timeout(60)));
+  // A question gets 5 seconds, and once more what is left of 12. A change gets them all, as it is asked once.
+  const waited = [];
+  const waits = t.mock.method(AbortSignal, 'timeout', (ms) => (waited.push(ms), timeout(60)));
   for (const [trouble, words] of [
     [() => [500, 'Internal Server Error'], 'it can’t be reached'],
     [() => [400, { message: 'relation "sessions" does not exist', code: '42P01' }], 'a table is not there: run db/001.sql'],
@@ -492,7 +603,9 @@ test('with the database down a lesson still comes to the chat, and the pages say
       assert.ok(page.includes(`<a class="btn go" href="${again.replace(/&/g, '&amp;')}">Try again</a>`), page);
     };
     neon.asked = [];
+    waited.length = 0;
     await down(ann.ask(link), pathOf(link));
+    assert.ok(waited[0] === 5000 && waited.slice(1).every((ms) => ms >= 7000 && ms <= 12_000), waited.join());
     assert.equal(neon.asked.length, words.startsWith('a table') ? 1 : 2, 'a question is asked once more where no answer came');
     await down(ann.ask(kept), pathOf(kept));
     await down(ann.ask('/lessons'), '/lessons');
@@ -500,9 +613,12 @@ test('with the database down a lesson still comes to the chat, and the pages say
     const undone = 'What you asked for may not be done yet.';
     await down(ann.post(`${pathOf(kept)}/delete`), '/lessons', undone);
     await down(ann.post('/account/delete'), '/account/delete', undone);
-    await down(ann.post('/signout'), '/lessons', undone);
+    // Who signs out is signed out in this browser all the same.
+    const session = ann.jar.get('__Host-session');
+    const out = await ann.post('/signout');
+    assert.deepEqual([out.status, out.headers.get('location'), ann.jar.size], [303, '/lessons', 0]);
+    ann.jar.set('__Host-session', session);
     assert.equal(neon.asked.length, 3, 'a change is not');
-    assert.ok(ann.jar.has('__Host-session'), 'who could not be signed out is told so');
     await down(browser().signIn(BEN, pathOf(link)), `/signin/google?to=${encodeURIComponent(pathOf(link))}`);
     assert.deepEqual([...new Set(server.logged)], [`The database: ${words}`]);
     neon.trouble = null;
@@ -523,6 +639,7 @@ test('the database that was asleep answers the second time, and the student sees
 test('no password, secret, code or address of the database gets into the log or onto a page', async (t) => {
   const { password } = new URL(settings.DATABASE_URL);
   const { link } = await newLesson();
+  const session = (await signedIn(ANN)).jar.get('__Host-session');
   const seen = [];
   const cases = [
     ['The database: DATABASE_URL is not the address of a database', { DATABASE_URL: settings.DATABASE_URL.replace('://', ':/') }],
@@ -545,7 +662,7 @@ test('no password, secret, code or address of the database gets into the log or 
     server = served({ ...settings, ...change }, { kv: server.kv });
     const student = browser();
     const answers = [await student.signIn(ANN, pathOf(link))];
-    student.jar.set('__Host-session', '0'.repeat(64));
+    student.jar.set('__Host-session', session);
     answers.push(await student.ask(link), await student.ask('/lessons'), await student.post('/account/delete'));
     assert.equal(answers[0].status, 503, words);
     assert.equal(server.logged[0], words);
@@ -582,7 +699,7 @@ test('where Workers KV fails, a waiting lesson can be tried again, and one that 
 
 test('where a setting is missing the server is as it was without accounts: lessons in the chat, no link, nothing kept of them, no pages', async () => {
   for (const missing of Object.keys(settings)) {
-    for (const none of [undefined, '']) {
+    for (const none of [undefined, '', ' \n']) {
       server = served({ ...settings, [missing]: none });
       await tutor.close();
       tutor = await claude(server);
@@ -595,15 +712,36 @@ test('where a setting is missing the server is as it was without accounts: lesso
       }
       assert.deepEqual([...server.kv.kept.keys()], [`brief:${research}`]);
       assert.deepEqual((await tutor.client.listTools()).tools.find(({ name }) => name === 'exam').annotations, { readOnlyHint: true, destructiveHint: false });
-      for (const address of ['/lessons', `/l/${'a'.repeat(32)}`, '/signin/google', '/signin/google/back', '/signout', '/account/delete', '/privacy']) {
+      const answers = async (address) => {
         const answer = await server.fetch(new Request(new URL(address, SITE)));
-        assert.deepEqual([answer.status, await answer.text()], [404, 'Not found. The MCP endpoint is /mcp.\n'], address);
-      }
+        return [answer.status, await answer.text()];
+      };
+      for (const address of ['/lessons', `/l/${'a'.repeat(32)}`, '/signin/google', '/signin/google/back', '/signout', '/account/delete']) assert.deepEqual(await answers(address), [404, 'Not found. The MCP endpoint is /mcp.\n'], address);
+      // An owner who is setting accounts up looks here, and an older server says what the addresses above say.
+      assert.deepEqual(await answers('/privacy'), [404, `There are no accounts on this server yet. Missing: ${missing}.\n`]);
       assert.equal((await server.fetch(new Request(`${SITE}/health`))).status, 200);
       assert.deepEqual(server.logged, []);
     }
   }
   assert.deepEqual(neon.asked, []);
+});
+
+test('a space or a new line that was copied along with a setting does no harm', async () => {
+  server = served(Object.fromEntries(Object.entries(settings).map(([name, value]) => [name, ` ${value} \n`])));
+  assert.equal(titleOf(await (await (await signedIn(ANN)).ask('/lessons')).text()), 'My lessons');
+  assert.deepEqual(server.logged, []);
+});
+
+test('a running copy of the Worker takes new settings, and stays as it is while they are the same', async () => {
+  const appFor = appKeeper(BUILT);
+  const env = { LEARN_KV: kvStandIn(), LEARN_KEEP_DAYS: '30' };
+  const privacy = async (now) => (await appFor(now)(new Request(`${SITE}/privacy`), () => {})).status;
+  assert.equal(await privacy(env), 404);
+  assert.equal(await privacy({ ...env, ...settings }), 200);
+  const app = appFor({ ...env, ...settings });
+  assert.equal(appFor({ ...env, ...settings }), app);
+  for (const [name, value] of Object.entries({ ...settings, LEARN_KEEP_DAYS: '30' })) assert.notEqual(appFor({ ...env, ...settings, [name]: `${value}1` }), appFor({ ...env, ...settings }), name);
+  assert.equal(await privacy({ ...env, ...settings, DATABASE_URL: undefined }), 404);
 });
 
 // ---- The database itself ------------------------------------------------------------------------------------------------

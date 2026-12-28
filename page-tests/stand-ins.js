@@ -39,7 +39,8 @@ async function listen(answer) {
 }
 
 /**
- * Neon. db is the database itself, for a test to look into as its owner. asked has each request, as the texts of its questions.
+ * Neon. db is the database itself, for a test to look into as its owner. asked has each request, as the texts of its questions, and
+ * gave counts the letters of the answers.
  * trouble(body), when set, may answer in its place: [status, body], or undefined to let the request through, or a promise that
  * never settles for no answer at all. The server only ever asks in transactions, so it takes nothing else.
  */
@@ -48,7 +49,7 @@ export async function neonStandIn() {
   await db.exec(await readFile(new URL('../db/001.sql', import.meta.url), 'utf8'));
   const { rows: [{ password }] } = await db.query('select new_app_password() as password');
   const plain = new Proxy({}, { get: () => (value) => value, has: () => true });
-  const it = { db, asked: [], trouble: null };
+  const it = { db, asked: [], gave: 0, trouble: null };
   const server = await listen(async (req, body) => {
     const address = new URL(req.headers['neon-connection-string'].replace(/^postgresql/, 'http'));
     const { queries } = JSON.parse(body);
@@ -66,7 +67,9 @@ export async function neonStandIn() {
         }
         return all;
       });
-      return [200, { results }];
+      const said = JSON.stringify({ results });
+      it.gave += said.length;
+      return [200, said];
     } catch ({ message, code, detail, constraint }) {
       return [400, { message, code, detail, constraint, severity: 'ERROR' }];
     }
@@ -170,11 +173,12 @@ export function served(settings, { kv = kvStandIn(), assets = ASSETS, built = BU
 
 /**
  * A browser as far as signing in needs one: it keeps the cookies it is given, by the rules their settings make, and says where a
- * form came from. Every answer it gets from a page of an account is held to what all of them promise.
+ * form came from. Every answer it gets from a page of an account is held to what all of them promise. Where a lesson's address says
+ * to come again, it does, unless follow is false.
  */
 export function visitor(server, google, { site = SITE, headers: own = {} } = {}) {
   const jar = new Map();
-  async function ask(address, { method = 'GET', headers = {} } = {}) {
+  async function ask(address, { method = 'GET', headers = {}, follow = true } = {}) {
     const cookies = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
     const answer = await server.fetch(new Request(new URL(address, site), { method, redirect: 'manual', headers: { ...own, ...(cookies ? { cookie: cookies } : {}), ...(method === 'POST' ? { origin: site } : {}), ...headers } }));
     for (const set of answer.headers.getSetCookie()) {
@@ -186,7 +190,10 @@ export function visitor(server, google, { site = SITE, headers: own = {} } = {})
     assert.equal(said.get('access-control-allow-origin'), null, `${address} lets another site read it`);
     assert.equal(said.get('cache-control'), 'no-store', `${address} may be kept`);
     if (answer.status < 300 && method !== 'HEAD') assert.match(said.get('content-security-policy'), /(^|; )frame-ancestors 'none'(;|$)/, `${address} may be held in a frame`);
-    return answer;
+    if (method !== 'HEAD' && !said.get('content-security-policy')?.startsWith('sandbox ')) assert.equal(said.get('cross-origin-opener-policy'), 'same-origin', `${address} stays in the hands of the page that opened it`);
+    // A lesson that was taken just now, at the same address once more.
+    const [from, to] = [new URL(address, site).pathname, said.get('location')];
+    return answer.status === 303 && [from, to].every((one) => one.startsWith('/l/')) && follow ? ask(to, { headers }) : answer;
   }
   const post = (address, headers) => ask(address, { method: 'POST', headers });
   // Off to Google and back, as this person. Gives the answer to the way back.

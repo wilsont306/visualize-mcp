@@ -34,22 +34,22 @@ test('in the Workers runtime a lesson waits at its link, opens after a sign-in w
   assert.match(await (await ann.ask(path)).text(), /Sign in with Google/);
   assert.deepEqual(neon.asked, [], 'the database sleeps until someone signs in');
   assert.equal((await ann.signIn(ANN, path)).headers.get('location'), path);
-  for (const from of ['where it waited', 'the account']) {
-    const page = await ann.ask(path);
-    const html = await page.text();
-    assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/html; charset=utf-8'], from);
-    const { models, home, ...shown } = bakedIn(html);
-    assert.deepEqual(shown, { brief: data.brief, lesson: data.lesson, media: data.media });
-    assert.equal(home, '/lessons');
-    assert.deepEqual(models, { heart: JSON.parse(await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8')) });
-    const policy = page.headers.get('content-security-policy');
-    assert.match(policy, /^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none';/);
-    for (const [, marks, code] of html.matchAll(/<script([^>]*)>([^]*?)<\/script>/g)) {
-      const nonce = marks.match(/nonce="([0-9a-f]{32})"/)?.[1];
-      assert.ok(policy.includes(nonce ? `'nonce-${nonce}'` : `'sha256-${createHash('sha256').update(code).digest('base64')}'`), code.slice(0, 80));
-    }
-    assert.doesNotMatch(policy, /unsafe-inline|'unsafe-eval'/);
+  const taken = await ann.ask(path, { follow: false });
+  assert.deepEqual([taken.status, taken.headers.get('location'), taken.headers.get('cross-origin-opener-policy')], [303, path, 'same-origin']);
+  const page = await ann.ask(path);
+  const html = await page.text();
+  assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/html; charset=utf-8']);
+  const { models, home, ...shown } = bakedIn(html);
+  assert.deepEqual(shown, { brief: data.brief, lesson: data.lesson, media: data.media });
+  assert.equal(home, '/lessons');
+  assert.deepEqual(models, { heart: JSON.parse(await readFile(new URL('../src/pictures/models/heart.json', import.meta.url), 'utf8')) });
+  const policy = page.headers.get('content-security-policy');
+  assert.match(policy, /^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none';/);
+  for (const [, marks, code] of html.matchAll(/<script([^>]*)>([^]*?)<\/script>/g)) {
+    const nonce = marks.match(/nonce="([0-9a-f]{32})"/)?.[1];
+    assert.ok(policy.includes(nonce ? `'nonce-${nonce}'` : `'sha256-${createHash('sha256').update(code).digest('base64')}'`), code.slice(0, 80));
   }
+  assert.doesNotMatch(policy, /unsafe-inline|'unsafe-eval'/);
   const head = await ann.ask(path, { method: 'HEAD' });
   assert.deepEqual([head.status, await head.text()], [200, '']);
   assert.match(await (await ann.ask('/lessons')).text(), new RegExp(`<a href="${path}">`));
@@ -75,7 +75,21 @@ test('in the Workers runtime one of two accounts gets a lesson they open at once
   assert.match(await (await ben.ask('/lessons')).text(), /Sign in to see your lessons/);
 });
 
-test('in the Workers runtime a database that does not answer is given up after 12 seconds twice, a lesson comes all the same, and the log has no password', { timeout: 90000 }, async () => {
+test('in the Workers runtime a session cookie that somebody made up is turned away without a look into the database', { timeout: 30000 }, async () => {
+  const ann = browser();
+  await ann.signIn(ANN);
+  const held = ann.jar.get('__Host-session');
+  neon.asked = [];
+  for (const made of ['0'.repeat(64), `${'0'.repeat(64)}.${'0'.repeat(64)}`, `${'0'.repeat(64)}.${held.slice(65)}`]) {
+    ann.jar.set('__Host-session', made);
+    assert.match(await (await ann.ask('/lessons')).text(), /Sign in to see your lessons/);
+  }
+  assert.deepEqual(neon.asked, []);
+  ann.jar.set('__Host-session', held);
+  assert.match(await (await ann.ask('/lessons')).text(), /<h1>My lessons<\/h1>/);
+});
+
+test('in the Workers runtime a database that does not answer is given up after 12 seconds, a lesson comes all the same, and the log has no password', { timeout: 90000 }, async () => {
   const ann = browser();
   await ann.signIn(ANN);
   neon.trouble = () => new Promise(() => {});
@@ -83,7 +97,7 @@ test('in the Workers runtime a database that does not answer is given up after 1
   const from = performance.now();
   const down = await ann.ask(link);
   const took = (performance.now() - from) / 1000;
-  assert.deepEqual([down.status, took > 23 && took < 30], [503, true], `${took} s`);
+  assert.deepEqual([down.status, took > 11 && took < 16], [503, true], `${took} s`);
   assert.match(await down.text(), new RegExp(`<a class="btn go" href="${new URL(link).pathname}">Try again</a>`));
   neon.trouble = () => [500, `no such host: ${neon.address}`];
   assert.equal((await ann.ask(link)).status, 503);

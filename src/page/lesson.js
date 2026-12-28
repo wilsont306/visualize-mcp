@@ -213,6 +213,9 @@ export function start() {
   // A lesson baked into the page has no chat round it: what would go there opens in Claude, in a new tab (alone.js). A
   // page in a chat gets its lesson from the host.
   const ALONE = Boolean(window.__PARAMS__);
+  // At its link (worker/link.js) a lesson is one of several in the student's account, and this is the address of all of them. The
+  // browser keeps nothing for a page there, so what the student did is gone once it closes or loads again.
+  const HOME = window.__PARAMS__?.home;
   // A lesson on show, as on the website (data-ask="off" on its <html>): nobody is there to ask. So there is no Ask, nothing
   // else that writes to Claude, and no word of it; what is left stands by itself.
   const MAY_ASK = document.documentElement.dataset.ask !== 'off';
@@ -228,9 +231,8 @@ export function start() {
     $('copy-text').ariaLabel = 'Your message, to copy into a new chat';
     $('style-pick').removeAttribute('aria-describedby');
     $('style-note').remove(); // on the look lessons keep in the chat
-    // At its link (worker/link.js) a lesson is one of several in the student's account.
-    const { home } = window.__PARAMS__;
-    if (home) $('head').before(el('a', { className: 'home', href: home }, icon('left'), 'My lessons'));
+    // In a tab of its own, so that a touch on it doesn't end a lesson or a test half way.
+    if (HOME) $('head').before(el('a', { className: 'home', href: HOME, target: '_blank', rel: 'noopener' }, icon('left'), 'My lessons'));
   }
   let brief = null;
   let research = null; // the id of the research it was made from, where the result has it: Claude makes a test or more practice from the same
@@ -5138,7 +5140,7 @@ export function start() {
     if (testing) {
       const [b] = lesson.blocks;
       const topics = b.topics.map(({ name }) => ({ name, of: b.questions.flatMap((q, i) => (q.topic === name ? [i] : [])) }));
-      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, toChange: toChange(), ways: (c) => waysFor(c, () => exam.toComeBack()) }));
+      exam = examSteps({ questions: b.questions, topics }, examKit({ size: sizeOf(lesson), startsOver: Boolean(HOME), view: (i) => viewFor(null, b, b.questions[i], i, { again: true }), sources: (i) => b.topics.find((x) => x.name === b.questions[i].topic).sources, toChange: toChange(), ways: (c) => waysFor(c, () => exam.toComeBack()) }));
       exam.steps.forEach(addStep);
       testId = testName(research, lesson);
       kept = keptTest(testId, b.questions, exam.steps.length);

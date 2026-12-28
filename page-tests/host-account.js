@@ -88,14 +88,15 @@ for (const width of [390, 1200]) for (const theme of ['light', 'dark']) test(`at
     // From a link, by way of what is kept.
     const leaf = await newLesson(LEAF);
     await page.goto(leaf);
-    await see('sign-in', 'Sign in to open your lesson');
+    await see('sign-in', 'Sign in to open this lesson');
     await press('What we keep');
     await see('privacy', 'What we keep');
-    await page.goBack();
+    await press('Back to the lesson');
     await signIn(ANN);
     await page.waitForSelector('html[data-ready]');
     assert.equal(page.url(), leaf);
-    await press('My lessons');
+    // My lessons opens beside a lesson (host-link.js). Here the student goes on in the one tab.
+    await page.goto(`${url}/lessons`);
     await see('lessons-one', 'My lessons');
 
     const long = await newLesson(LONG);
@@ -112,7 +113,7 @@ for (const width of [390, 1200]) for (const theme of ['light', 'dark']) test(`at
     await page.mouse.click(day.x + 20, day.y + day.height / 2);
     await page.waitForURL(long);
     await page.waitForSelector('html[data-ready]');
-    await press('My lessons');
+    await page.goBack();
 
     // Deleting asks first, and each answer does what it says.
     const drop = `Delete ${LONG.lesson.topic}`;
@@ -157,7 +158,7 @@ for (const width of [390, 1200]) for (const theme of ['light', 'dark']) test(`at
     await press('Delete my account', 'button');
     await see('account-deleted', 'Your account is deleted');
     await page.goto(leaf);
-    await see('sign-in', 'Sign in to open your lesson');
+    await see('sign-in', 'Sign in to open this lesson');
   } finally {
     neon.trouble = null;
     await ann.close();
@@ -172,7 +173,7 @@ test('the pages a student seldom meets keep to the same, on a phone and a comput
     try {
       const link = await newLesson(QUICK);
       await page.goto(link);
-      await see('sign-in-in-app', 'Sign in to open your lesson');
+      await see('sign-in-in-app', 'Sign in to open this lesson');
       assert.match(await page.locator('main').innerText(), /If Google says no in this app, open this page in Safari or Chrome\./);
       await signIn(null);
       await see('sign-in-cancelled', 'You are not signed in');
@@ -205,7 +206,7 @@ test('by keyboard each lesson and its Delete is a stop with a ring, and a title 
       await page.goto(await newLesson({ ...QUICK, lesson: { ...QUICK.lesson, topic } }));
       await page.waitForSelector('html[data-ready]');
     }
-    await press('My lessons');
+    await page.goto(`${url}/lessons`);
     await page.getByRole('heading', { name: 'My lessons' }).waitFor();
     const stops = [];
     for (let i = 0; i < 7; i++) {

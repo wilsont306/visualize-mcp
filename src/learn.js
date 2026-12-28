@@ -557,7 +557,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
       link && `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at ${new URL('/lessons', link).href}.`,
       file && `Give the student this file in every reply that brings a ${what}, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the ${what} here, open this file in your browser".`,
       `You can't see whether the ${what} opened, so don't say that it did.`,
-      `If they can't see it, ${link ? 'give the link again' : file ? 'give the file again' : 'go through it with them in the chat'}, and don't build the ${what} again as a page or an artifact of your own.`,
+      (link || file) && `Nothing they do ${link ? 'at the link' : 'in the file'} comes to you, no question and no answer, so ask them how it went.`,
+      `If they can't see it, ${link ? 'give the link again. If they can\'t or won\'t sign in, or the link doesn\'t open, go through it with them in the chat' : file ? 'give the file again' : 'go through it with them in the chat'}, and don't build the ${what} again as a page or an artifact of your own.`,
       `Don't ask in the chat what the ${what} is about to ask.`,
     ].filter(Boolean).join(' ');
   const pageLines = (alone, what) => [...(alone.file ? [`File: ${alone.file}`] : []), ...(alone.link ? [`Link: ${alone.link}`] : []), handOver(alone, what)];
@@ -609,7 +610,9 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const past = asks.includes(true) && !asks[0]; // there is something to go past, straight to a question
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
-    const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
+    // From a page outside the chat nothing does (handOver).
+    const outside = Boolean(alone.link || alone.file);
+    const reaching = `${outside ? `From a ${what} in the chat, and only from there, the student's questions come to you` : "The student's questions come to you in the chat"} as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
     // One answer asks for one thing. A lesson that is to be sent again, as it takes too long or has many hard sentences
     // or marks of a machine's writing, has the rest mended in the same go; of one that is fine, the rest is for the next lesson.
     const long = practice ? null : timeNote(lesson, brief);
@@ -685,6 +688,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const used = new Set([...topics, ...corrections].flatMap((x) => x.sources));
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.has(s.id)), references: [], safety: [], ...(corrections.length ? { corrections: corrections.map(({ text, sources }) => ({ text, sources })) } : {}) });
     const alone = await pageOf({ brief: shown, lesson, media: {} }, 'test', base);
+    const outside = Boolean(alone.link || alone.file);
     // By their number on the page, which is what the student says.
     const rounded = questions.flatMap((q, k) => {
       const from = q.kind === 'number' && roundedFrom(q);
@@ -697,8 +701,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).map(ofExam).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}.`] : []),
       ...[...plainNotes(lesson, brief, { test: true }).lines, ...markNotes(marksLeft(lesson), { set: 'test', mended: mended.length })].map(ofExam),
       ...(rounded.length ? ["Of these the answer looks rounded, and the page marks a more exact one wrong. If it is rounded, tell them after the test that the more exact one is right too, and next time give a \"tolerance\":", ...rounded] : []),
-      `The student takes it now, on the page: one question at a time, no help, all marked when they hand it in. ${EXAM_RULE}${corrections.length ? ' Tell them now that some lines in what they gave you need changing and that the results will say which. Until then, don\'t say which.' : ''} If they can't see the page${alone.link || alone.file ? ' that way either' : ''}, ask them the questions here, one at a time, and mark them all at the end${corrections.length ? ', then say what to change in what they gave you' : ''}.`,
-      'Once it is handed in, the page keeps how each topic went and what they missed in its summary, which some chats send with the next message and others (Claude among them) let you read through a tool call: use it when they ask what to go over. "Teach me" on a topic comes to you as a message: call teach with the same research and a lesson of 3 or 4 blocks on that one topic, whatever teach\'s text says, starting from what they got wrong and ending with two new questions on it.',
+      `The student takes it on the page: one question at a time, no help, all marked when they hand it in. ${EXAM_RULE}${corrections.length ? ' Tell them now that some lines in what they gave you need changing and that the results will say which. Until then, don\'t say which.' : ''} If they can't see the page${outside ? ' that way either' : ''}, ask them the questions here, one at a time, and mark them all at the end${corrections.length ? ', then say what to change in what they gave you' : ''}.`,
+      `Once ${outside ? 'a test in the chat' : 'it'} is handed in, the page keeps how each topic went and what they missed in its summary, which some chats send with the next message and others (Claude among them) let you read through a tool call: use it when they ask what to go over. ${alone.link ? 'Of a test taken at the link there is no summary, so ask them what its results say. ' : alone.file ? 'Of a test taken in the file there is no summary, so ask them what its results say. ' : ''}"Teach me" on a topic comes to you as a message: call teach with the same research and a lesson of 3 or 4 blocks on that one topic, whatever teach's text says, starting from what they got wrong and ending with two new questions on it.`,
     ];
     return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ...handed(alone, 'test'), ...from(research), brief: shown, lesson, media: {} } };
   });

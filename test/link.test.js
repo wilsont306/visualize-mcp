@@ -32,7 +32,7 @@ async function serve(more) {
   return { ...server, get: student.ask, call: tutor.call, taught: (lesson = QUICK.lesson) => tutor.taught({ research: QUICK.research, lesson }), close: tutor.close };
 }
 const wordsOf = (what, link) =>
-  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at https://learn.example.com/lessons. You can't see whether the ${what} opened, so don't say that it did. If they can't see it, give the link again, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
+  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at https://learn.example.com/lessons. You can't see whether the ${what} opened, so don't say that it did. Nothing they do at the link comes to you, no question and no answer, so ask them how it went. If they can't see it, give the link again. If they can't or won't sign in, or the link doesn't open, go through it with them in the chat, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
 
 // ---- The link and its page ----------------------------------------------------------------------------------------
 
@@ -290,7 +290,7 @@ test('on the student’s own computer it is the file that Claude is to hand over
     await client.connect(here);
     const { structuredContent: { research } } = await client.callTool({ name: 'save_research', arguments: QUICK.research });
     const { content: [{ text }], structuredContent: data } = await client.callTool({ name: 'teach', arguments: { research, lesson: QUICK.lesson } });
-    const words = `Give the student this file in every reply that brings a lesson, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the lesson here, open this file in your browser". You can't see whether the lesson opened, so don't say that it did. If they can't see it, give the file again, and don't build the lesson again as a page or an artifact of your own. Don't ask in the chat what the lesson is about to ask.`;
+    const words = `Give the student this file in every reply that brings a lesson, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the lesson here, open this file in your browser". You can't see whether the lesson opened, so don't say that it did. Nothing they do in the file comes to you, no question and no answer, so ask them how it went. If they can't see it, give the file again, and don't build the lesson again as a page or an artifact of your own. Don't ask in the chat what the lesson is about to ask.`;
     assert.deepEqual(text.split('\n').slice(1, 3), [`File: ${data.file}`, words]);
     assert.deepEqual(Object.keys(data).slice(0, 2), ['file', 'toClaude']);
     assert.equal(data.toClaude, words);
@@ -298,6 +298,29 @@ test('on the student’s own computer it is the file that Claude is to hand over
   } finally {
     await client.close();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('what the replies say of the student’s questions and answers holds for a page in the chat, and not for one at a link', async () => {
+  // Without accounts there is no page but the one in the chat, and nothing to tell apart.
+  const plain = served({});
+  const tutors = [await serve(), { ...(await claude(plain)), kv: plain.kv }];
+  try {
+    for (const [i, { call }] of tutors.entries()) {
+      const { data: { research } } = await call('save_research', LEAF.research);
+      const [lesson, set, exam] = [await call('teach', { research, lesson: LEAF.lesson }), await call('practice', { research, ...PROBLEMS }), await call('exam', { research, ...TEST })].map(({ text }) => text);
+      const atLink = i === 0;
+      for (const [text, what] of [[lesson, 'lesson'], [set, 'practice set']]) {
+        assert.equal(text.includes(`From a ${what} in the chat, and only from there, the student's questions come to you as plain sentences`), atLink);
+        assert.equal(text.includes("The student's questions come to you in the chat as plain sentences"), !atLink);
+      }
+      assert.doesNotMatch(exam, /takes it now/);
+      assert.equal(exam.includes('Once a test in the chat is handed in, the page keeps how each topic went'), atLink);
+      assert.equal(exam.includes('Of a test taken at the link there is no summary, so ask them what its results say.'), atLink);
+      for (const text of [lesson, set, exam]) assert.equal(text.includes('Nothing they do at the link comes to you'), atLink);
+    }
+  } finally {
+    for (const { close } of tutors) await close();
   }
 });
 

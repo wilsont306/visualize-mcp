@@ -28,10 +28,13 @@ const claimsOf = (token) => {
 
 export function google({ id, secret }) {
   return {
-    /** Where the browser goes to sign in. back: our address it comes back to. another: the student wants to choose the account. */
-    async address({ back, state, nonce, verifier, another = false }) {
+    /**
+     * Where the browser goes to sign in. back: our address it comes back to. Google asks each time which account it is to be. It would
+     * otherwise send whoever is signed in there straight back, and on a shared computer that may be the student before.
+     */
+    async address({ back, state, nonce, verifier }) {
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-      const asked = { client_id: id, redirect_uri: back, response_type: 'code', scope: 'openid', state, nonce, code_challenge: challenge, code_challenge_method: 'S256', ...(another ? { prompt: 'select_account' } : {}) };
+      const asked = { client_id: id, redirect_uri: back, response_type: 'code', scope: 'openid', state, nonce, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' };
       return `${GOOGLE.signIn}?${new URLSearchParams(asked)}`;
     },
 

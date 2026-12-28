@@ -102,14 +102,18 @@ const change = (to, words) => html`<form method="post" action="${to}"><button cl
 const link = (to, words) => html`<a href="${to}">${words}</a>`;
 const MINE = ['/lessons', 'My lessons'];
 const KEPT = ['/privacy', 'What we keep'];
-const signInAt = (to, another) => `/signin/google?${new URLSearchParams({ to, ...(another ? { another: '1' } : {}) })}`;
+const signInAt = (to) => `/signin/google?${new URLSearchParams({ to })}`;
 const signInButton = (to) => main(signInAt(to), 'Sign in with Google');
 
-/** inApp: the page is open inside another app, where Google may refuse to sign anyone in. */
+/**
+ * to: where it leads, a lesson or My lessons. The page has not looked whether there is such a lesson, or whose it is, so it says what
+ * is true of any. inApp: the page is open inside another app, where Google may refuse to sign anyone in.
+ */
 export const signIn = ({ to, inApp }) => ({
-  title: to === '/lessons' ? 'Sign in to see your lessons' : 'Sign in to open your lesson',
-  body: html`<p>${to === '/lessons' ? 'Visualize keeps your lessons in an account of your own. Nobody else can open them.' : 'Claude made it with Visualize. Sign in once, and it is yours to keep. Nobody else can open it.'}</p>
-<p>We keep your lessons and a number from Google that stands for you. We don’t get your name, your email address or your password. ${link(...KEPT)}</p>
+  title: to === '/lessons' ? 'Sign in to see your lessons' : 'Sign in to open this lesson',
+  body: html`<p>${to === '/lessons' ? 'Visualize keeps your lessons in an account of your own. No other student can open them.' : 'A link like this comes with a lesson from Claude. A new lesson waits here for one day. If you are the first to open it, it is yours to keep, and no other student can open it.'}</p>
+<p>We keep your lessons and a number from Google that stands for you. We don’t get your name, your email address or your password. ${to === '/lessons' ? link(...KEPT) : link(`${KEPT[0]}?${new URLSearchParams({ to })}`, KEPT[1])}</p>
+<p>You need to be 13 or older. Google may show the address of this website in place of its name.</p>
 ${inApp ? html`<p>If Google says no in this app, open this page in Safari or Chrome.</p>` : ''}`,
   acts: signInButton(to),
 });
@@ -138,7 +142,7 @@ export const theirs = ({ to }) => ({
   title: 'This lesson belongs to another account',
   body: html`<p>A lesson belongs to the first account that opens it. If you have another Google account, it may be in that one.</p>
 <p>If someone gave you this link, ask Claude for a lesson of your own.</p>`,
-  acts: [main(signInAt(to, true), 'Sign in with another account'), beside(...MINE)],
+  acts: [main(signInAt(to), 'Sign in with another account'), beside(...MINE)],
 });
 
 /** again: the address that looks for it once more, where it is one a lesson can have. */
@@ -177,8 +181,11 @@ export const askDeleteAccount = () => ({
 });
 export const deleted = () => ({ title: 'Your account is deleted', body: html`<p>Your lessons are gone too. You can close this page. If you come back one day, sign in and start again.</p>` });
 
-/** sessionDays: how long a browser stays signed in. researchDays: how long research is kept (src/kv-store.js). */
-export const privacy = ({ sessionDays, researchDays }) => ({
+/**
+ * to: where the student came from, to go back to. sessionDays: how long a browser stays signed in. takenDays: how long the number of a
+ * deleted lesson is kept at least. researchDays: how long research is kept (src/kv-store.js).
+ */
+export const privacy = ({ to, sessionDays, takenDays, researchDays }) => ({
   title: 'What we keep',
   body: html`<p>Visualize makes lessons with Claude. To learn in the chat you need no account. To open a lesson at its link, you sign in with Google.</p>
 <h2>What is kept</h2>
@@ -189,14 +196,17 @@ export const privacy = ({ sessionDays, researchDays }) => ({
 <p>Your name, your email address and your password. Google doesn’t give them to us. We also don’t get what you answer in a lesson.</p>
 <h2>Where it is</h2>
 <p>The website runs at Cloudflare. A new lesson waits there until you open it. Your account and your lessons are in a database at Neon. Google does the signing in, so Google knows that you signed in here.</p>
+<p>No other student can open your lessons. Whoever runs this website can read what is in its database.</p>
 <p>A lesson can load photos from Wikimedia Commons, and tools such as Python from jsDelivr and Google. Like every website you open, they and Cloudflare see your internet address. We don’t keep it, and we tell them nothing else about you.</p>
 <h2>How long</h2>
 <p>Your lessons stay until you delete them. A new lesson that nobody opens is gone after one day. A browser stays signed in for ${sessionDays} days, or until you sign out. The research behind a lesson stays at Cloudflare for ${researchDays} days, and we don’t note whose it is.</p>
 <h2>How to delete it</h2>
-<p>In ${link(...MINE)} you can delete one lesson, or your account with everything in it. It is gone from the website at once. Neon can look back a few hours to mend mistakes, so it holds what you deleted for some hours more. The number of a deleted lesson stays for a few days, so that nobody else can open its link. It says nothing about you.</p>
+<p>In ${link(...MINE)} you can delete one lesson, or your account with everything in it. It is gone from the website at once. Neon can look back a few hours to mend mistakes, so it holds what you deleted for some hours more.</p>
+<p>The research behind a lesson is not in your account, so you can’t delete it. It goes by itself after ${researchDays} days. For a lesson made from your own notes it holds what your notes say.</p>
+<p>The number of a deleted lesson stays for at least ${takenDays} days, so that nobody else can open its link. It says nothing about you. It goes when someone next signs in here after that. So does the line of a browser whose ${sessionDays} days are over.</p>
 <h2>Children</h2>
 <p>Accounts are not for children under 13.</p>
 <h2>Questions</h2>
 <p>Write to us on <a href="${ISSUES}">our page at GitHub</a>. Everyone can read what is written there.</p>`,
-  acts: main(...MINE),
+  acts: to === MINE[0] ? main(...MINE) : main(to, 'Back to the lesson'),
 });
