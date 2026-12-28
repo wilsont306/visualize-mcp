@@ -1,6 +1,6 @@
 # Handoff: what comes after 0.8.0
 
-For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 07:55 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
+For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 08:10 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
 
 ## Where things stand
 
@@ -8,8 +8,8 @@ For whoever takes this over, a person or an agent such as T3 Code, Codex or a ne
 |---|---|
 | 0.8.0 | Out everywhere: `main`, npm, the GitHub release, the hosted server, the website |
 | Small fixes for the 3D eye, the can and the VS Code button | Done and tested on `claude/after-080`. Not merged |
-| A page for each lesson at an address of its own | Being built on `claude/lesson-links`. Unfinished work is saved now and then on `claude/unfinished-lesson-links` |
-| Accounts, with lessons saved in a Neon database | Being built on `claude/accounts`, which starts from a saved state of the lesson page |
+| A page for each lesson at an address of its own | Built and tested on `claude/lesson-links` (`b89b051e`): `npm test` 1044 of 1044. Not reviewed, since who can open a lesson and where it is kept change with the accounts. On this branch alone a link opens for anyone who has it, so don't put it live as it is |
+| Accounts, with lessons saved in a Neon database | Being built on `claude/accounts`, which starts from that lesson page. Unfinished work is saved now and then on `claude/unfinished-accounts` |
 
 Nothing of this is live. Merging into `main`, the hosted server, the website, npm and releases each need the owner's yes first.
 
@@ -36,6 +36,10 @@ Some chats don't show the lesson. In the Code tab of the Claude app on an iPhone
 - Tables in Postgres over `@neondatabase/serverless` by HTTP, lessons as `text`, a role for the app that can do only what it needs. Some errors of that driver hold the whole connection string with its password, so they are never logged as they are.
 - Three secrets of the Worker: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. They are never written into code, a chat, a log or a file. While one is missing, the server works as 0.8.0 does.
 
+### Found on the way
+
+Claude Code reads only the data of a tool's reply, not its text. What Claude has to know there stands in the data too, as the link does now. `teach`'s other remarks and the words after `save_research` still stand only in the text.
+
 ### Before it goes live
 
 Tests with one account trying to open another's lesson, a review for safety and one as a student on a phone, the README and `HANDOFF.md` saying truly what is kept, and the owner's yes.
@@ -58,7 +62,7 @@ A cloud session with a key store in between gets 401 when `wrangler deploy` uplo
 git clone https://github.com/wilsont306/visualize-mcp
 cd visualize-mcp
 npm install
-git checkout claude/lesson-links
+git checkout claude/accounts
 npm test
 ```
 
