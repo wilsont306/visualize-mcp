@@ -202,7 +202,7 @@ const LETTERS = 'ABCDEFGH';
 const ASK = 'Ask about this step'; // what the Ask button is called, while its list is closed, in any host
 const SURE = [['guess', 'Not sure'], ['think', 'Think so'], ['sure', 'Sure']]; // how sure an answer is
 const SURE_SAID = Object.fromEntries(SURE.map(([value, name]) => [value, name.toLowerCase()])); // the same for the tutor, in the button's words
-const VERSION = '0.8.0'; // the page's own, as the host and "About this view" hear it
+const VERSION = '0.9.0'; // the page's own, as the host and "About this view" hear it
 
 export function start() {
   let host = null;

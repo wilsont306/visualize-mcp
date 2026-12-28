@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { useHost, openHost, until, now, primary, press, said, claude, paintChat, show, results, client, browser, SHOTS } from './harness.js';
+import * as THREE from 'three';
+import { OPEN } from '../src/page/solid/stage.js';
 import { MODELS } from '../src/page/solid/unpack.js';
 
 useHost(['quicksort']);
@@ -35,7 +37,8 @@ async function answer(frame, k = 1) {
   await press(frame);
   await free(frame);
 }
-// What shows of the picture: its side, the names on the model with their state, those in yellow, the signs, and the slip.
+// What shows of the picture: its side, the names on the model with their state, those in yellow, the signs, the slip, and the names whose
+// line doesn't end on the edge of the shape they are drawn as: a box with round corners, or for a letter alone a circle.
 const look = (frame) => frame.evaluate(() => {
   const shown = (e) => Boolean(e?.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
   const box = document.querySelector('.step[data-state="now"] .solid');
@@ -44,12 +47,22 @@ const look = (frame) => frame.evaluate(() => {
   const all = [...box.querySelectorAll('.solid-name, .solid-sign, .scene-back, .solid > .scene-slip, .solid > .scene-sides')].filter(shown).map((e) => ({ is: e.textContent, r: rect(e) }));
   const touch = all.flatMap((a, i) => all.slice(i + 1).filter((b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1).map((b) => `${a.is} / ${b.is}`));
   const whole = rect(box);
+  const lines = [...box.querySelectorAll('.solid-lines g')];
+  const loose = [...box.querySelectorAll('.solid-name')].flatMap((e, i) => {
+    if (!shown(e)) return [];
+    const [r, stage] = [rect(e), rect(box.querySelector('.solid-stage'))];
+    const [, , x, y] = lines[i].lastElementChild.previousElementSibling.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+    const round = Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius), r.width / 2, r.height / 2);
+    const [dx, dy] = [Math.abs(x + stage.left - (r.left + r.right) / 2) - r.width / 2 + round, Math.abs(y + stage.top - (r.top + r.bottom) / 2) - r.height / 2 + round];
+    const off = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - round;
+    return off > 1 ? [`the line of ${e.textContent} ends ${off.toFixed(1)}px beside it`] : [];
+  });
   return {
     on: box.classList.contains('on'), side: box.dataset.side ?? 'page', solid: shown(box.querySelector('.solid-canvas')), high: box.offsetHeight,
     names: names.map((n) => n.textContent).sort(), lit: names.filter((n) => n.matches('.now')).map((n) => n.dataset.id).sort(),
     signs: [...box.querySelectorAll('.solid-sign')].filter(shown).map((s) => s.textContent).sort(),
     slip: shown(box.querySelector(':scope > .scene-slip')) ? box.querySelector(':scope > .scene-slip').textContent : '',
-    old: shown(box.querySelector('.scene > .scene-sides')), touch,
+    old: shown(box.querySelector('.scene > .scene-sides')), touch, loose,
     out: all.filter(({ r }) => r.left < whole.left || r.right > whole.right || r.top < whole.top || r.bottom > whole.bottom).map(({ is }) => is),
   };
 });
@@ -72,7 +85,7 @@ for (const [width, theme] of [[1200, 'light'], [390, 'dark']]) test(`the heart a
       await press(frame);
       await free(frame);
       is = await settled(frame);
-      assert.deepEqual([is.lit, is.signs, is.touch, is.out], [ids, signs[k], [], []], `step ${k + 1}`);
+      assert.deepEqual([is.lit, is.signs, is.touch, is.out, is.loose], [ids, signs[k], [], [], []], `step ${k + 1}`);
       if (SHOTS) await tab.screenshot({ path: `${SHOTS}/heart-${width}-${k + 1}.png` });
     }
     await now(frame).getByRole('button', { name: 'Back', exact: true }).click();
@@ -120,6 +133,32 @@ test('a press on a part goes near it and says what it is; another goes on to tha
     assert.equal((await settled(frame)).slip, '');
     await canvas.click({ position: { x: 20, y: 20 } });
     assert.equal((await settled(frame)).slip, '');
+  });
+});
+
+// Which parts of the model lie under something that stands in a corner of the picture: the name of a part is lit while a mouse is on it.
+const under = (frame, what) => frame.evaluate(async (what) => {
+  const box = document.querySelector('.step[data-state="now"] .solid');
+  const { left, top, right, bottom } = box.querySelector(`:scope > ${what}`).getBoundingClientRect();
+  const found = new Set();
+  for (let clientY = top + 2; clientY < bottom; clientY += 12) for (let clientX = left + 2; clientX < right; clientX += 12) {
+    box.querySelector('.solid-canvas').dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse', bubbles: true }));
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    found.add(box.querySelector('.solid-name.on')?.dataset.id);
+  }
+  return [...found].filter(Boolean);
+}, what);
+
+for (const width of [1866, 390]) test(`the can from near is seen whole, ${width}px wide: neither what says what it is nor the way back lies on it`, { timeout: 60000 }, async () => {
+  const picture = JSON.parse(await readFile(new URL('../src/pictures/cone.json', import.meta.url), 'utf8'));
+  await heartIn({ width, picture }, async ({ frame }) => {
+    await answer(frame, picture.guess.answer);
+    await press(frame);
+    await free(frame);
+    await settled(frame);
+    await now(frame).locator('.solid-name[data-id="can"]').click();
+    assert.match((await settled(frame)).slip, /^Can/);
+    for (const what of ['.scene-slip', '.scene-back']) assert.deepEqual((await under(frame, what)).filter((id) => ['can', 'poured'].includes(id)), [], what);
   });
 });
 
@@ -252,7 +291,7 @@ test('a slow line: the model that takes longer than the wait for each way still 
   });
 });
 
-for (const id of MODELS.filter((it) => it !== 'heart')) test(`${id}: every step has its picture, and no name lies on another or over the edge, wide and on a phone`, { timeout: 120000 }, async () => {
+for (const id of MODELS.filter((it) => it !== 'heart')) test(`${id}: every step has its picture, no name lies on another or over the edge, and each line ends on its name, wide and on a phone`, { timeout: 120000 }, async () => {
   const picture = JSON.parse(await readFile(new URL(`../src/pictures/${id}.json`, import.meta.url), 'utf8'));
   const wrong = [];
   for (const width of [1200, 390]) await heartIn({ width, picture }, async ({ frame }) => {
@@ -262,7 +301,74 @@ for (const id of MODELS.filter((it) => it !== 'heart')) test(`${id}: every step 
       await free(frame);
       const is = await settled(frame);
       if (!is.on || !is.solid || is.side !== 'solid' || !is.names.length) wrong.push(`${width}px, step ${k}: no model`);
-      wrong.push(...is.touch.map((it) => `${width}px, step ${k}: ${it}`), ...is.out.map((it) => `${width}px, step ${k}: ${it} is over the edge`));
+      wrong.push(...is.touch.map((it) => `${width}px, step ${k}: ${it}`), ...is.out.map((it) => `${width}px, step ${k}: ${it} is over the edge`), ...is.loose.map((it) => `${width}px, step ${k}: ${it}`));
+    }
+  });
+  assert.deepEqual(wrong, []);
+});
+
+for (const [text, sizes] of [
+  ['normal', [[320, 568], [344, 882], [360, 780], [390, 844], [480, 800], [700, 800], [1280, 580], [1866, 860]]],
+  ['large', [[344, 882], [360, 780], [390, 844]]],
+  ['larger', [[344, 882], [390, 844], [412, 915]]],
+]) test(`the tip of the pencil the eye looks at, where the light comes from, lies free of every name and line, and no line runs through another name, with ${text} letters`, { timeout: 240000 }, async () => {
+  const [eye, model] = await Promise.all(['', 'models/'].map(async (from) => JSON.parse(await readFile(new URL(`../src/pictures/${from}eye.json`, import.meta.url), 'utf8'))));
+  const TIP = [-8, 0.02, 0.5]; // as models/eye.js draws it
+  const wrong = [];
+  for (const [width, height] of sizes) await heartIn({ width, height, picture: eye }, async ({ frame }) => {
+    await frame.locator(`input[name="text"][value="${text}"]`).evaluate((input) => input.click());
+    await answer(frame, eye.guess.answer);
+    for (let k = 1; k <= 4; k++) {
+      await press(frame);
+      await free(frame);
+      await settled(frame);
+      const { size: [w, h], names } = await frame.evaluate(() => {
+        const box = document.querySelector('.step[data-state="now"] .solid');
+        const stage = box.querySelector('.solid-stage').getBoundingClientRect();
+        const lines = [...box.querySelectorAll('.solid-lines g')];
+        const names = [...box.querySelectorAll('.solid-name')].map((e, i) => ({ e, i })).filter(({ e }) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map(({ e, i }) => {
+          const r = e.getBoundingClientRect();
+          return { id: e.dataset.id, box: [r.left - stage.left, r.top - stage.top, r.right - stage.left, r.bottom - stage.top], line: lines[i].firstElementChild.getAttribute('d').match(/-?[\d.]+/g).map(Number) };
+        });
+        return { size: [stage.width, stage.height], names };
+      });
+      // How far off the camera stands is told by two of the dots: from as far as that, they lie as far apart as they do.
+      const { yaw, pitch, look: to } = model.view;
+      const camera = new THREE.PerspectiveCamera(OPEN, w / h, 0.1, 400);
+      const seen = (at) => {
+        const p = new THREE.Vector3(...at).project(camera);
+        return [((p.x + 1) / 2) * w, ((1 - p.y) / 2) * h];
+      };
+      const dots = ['cornea', 'nerve'].map((id) => ({ at: model.names.find((n) => n.id === id).at[0], line: names.find((n) => n.id === id).line }));
+      const apart = ([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      let [near, far] = [10, 400];
+      for (let i = 0; i < 40; i++) {
+        const dist = (near + far) / 2;
+        camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(new THREE.Vector3(...to));
+        camera.lookAt(...to);
+        camera.updateMatrixWorld();
+        if (apart(dots.map(({ at }) => seen(at))) > apart(dots.map(({ line }) => line))) near = dist;
+        else far = dist;
+      }
+      assert.ok(apart([seen(dots[0].at), dots[0].line]) < 1, 'the camera stands somewhere else');
+      const [x, y] = seen(TIP);
+      for (const { id, box: [x0, y0, x1, y1], line: [ax, ay, bx, by] } of names) {
+        const off = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+        const share = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+        const beside = Math.hypot(ax + share * (bx - ax) - x, ay + share * (by - ay) - y);
+        if (off < 4) wrong.push(`${width} by ${height}, step ${k}: the name of the ${id} is ${off.toFixed(1)}px from it`);
+        if (beside < 4) wrong.push(`${width} by ${height}, step ${k}: the line of the ${id} is ${beside.toFixed(1)}px from it`);
+        // A line looks as if it were of the name it runs through.
+        for (const { id: other, box: [l, t, r, b] } of names) {
+          if (other === id) continue;
+          const round = Math.min(r - l, b - t) / 2;
+          const off = Math.min(...Array.from({ length: 101 }, (_, i) => {
+            const [px, py] = [ax + (i / 100) * (bx - ax), ay + (i / 100) * (by - ay)];
+            return Math.hypot(Math.max(l + round - px, 0, px - r + round), Math.max(t + round - py, 0, py - b + round)) - round;
+          }));
+          if (off < 0) wrong.push(`${width} by ${height}, step ${k}: the line of the ${id} runs through the name of the ${other}`);
+        }
+      }
     }
   });
   assert.deepEqual(wrong, []);

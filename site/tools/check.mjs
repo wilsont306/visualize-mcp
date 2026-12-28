@@ -33,7 +33,7 @@ const WAYS = {
   cursor: { tab: 'Cursor', opens: 'cursor://anysphere.cursor-deeplink/mcp/install?name=visualize&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsInZpc3VhbGl6ZS1tY3AiXX0=', says: NODE },
   vscode: {
     tab: 'VS Code',
-    opens: 'vscode:mcp/install?%7B%22name%22%3A%22learn%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22visualize-mcp%22%5D%7D',
+    opens: 'vscode:mcp/install?%7B%22name%22%3A%22visualize%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22visualize-mcp%22%5D%7D',
     copies: `code --add-mcp '{"name":"visualize","command":"npx","args":["-y","visualize-mcp"]}'`,
     windows: String.raw`code --add-mcp '{\"name\":\"visualize\",\"command\":\"npx\",\"args\":[\"-y\",\"visualize-mcp\"]}'`,
     says: NODE,

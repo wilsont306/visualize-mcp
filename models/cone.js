@@ -212,13 +212,13 @@ export function make() {
     times: [5200, 13000], lit: { water: 0.06, poured: 0.06 },
     simplified: 'The fronts are cut away, and still no water runs out. The paper and the tin are drawn too thick. On the inside the cone and the can are as wide and as high as each other. Not a drop is spilled. The green rounds at the end are slices through both, halfway down.',
     pose(t) { for (const p of poses) p(moment(t)); },
-    small: { poured: { at: V(CAN + 1.2, 0.5, 0.02), room: 0.6, beside: [125, 95], during: [[0.35, 2]] } },
+    small: { poured: { at: V(CAN + 1.2, 0.8, 0.02), room: 0.6, beside: [125, 108], during: [[0.55, 2]] } },
     names(t) {
       const s = at(moment(t)), high = s.left > 0 ? H * cbrt(s.left) : H;
       return [
         { id: 'cone', at: inCone(s, -(0.41 * R + w / 2), 0.41 * H, 0.01), dx: -200, dy: 10, near: 13 },
         { id: 'water', at: inCone(s, 0, s.tip ? 0.45 * high : 0.7 * high, 0.02), dx: 150, dy: -120, near: 12 },
-        { id: 'can', at: V(CAN + R + TIN / 2, 0.82 * H, 0.01), dx: 120, dy: -30, near: 13 },
+        { id: 'can', at: V(CAN + R + TIN / 2, 0.42 * H, 0.01), dx: 120, dy: -30, near: 19 },
       ];
     },
   };
