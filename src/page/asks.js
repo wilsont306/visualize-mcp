@@ -120,16 +120,20 @@ export function askList(list, own = []) {
 // What to come back to is three lists, each in the student's words, or '' for none: missed, what they missed the first time;
 // unsure, what they got right but were not sure of; unchecked, what they did that the page could not check. The last two were
 // not missed, so each is asked for in a sentence of its own.
-const unsureAsk = (unsure) => `Ask again, on new cases, what I got right but wasn’t sure of: ${unsure}.`;
-const alsoAsk = (unchecked) => `Ask me about this too: ${unchecked}.`;
+const that = (list) => `That was ${ended(list)}`;
+const MISSED = 'what I missed the first time.';
+const UNSURE = 'what I got right but wasn’t sure of.';
+const again = (what, list) => `Ask again, on new cases, ${what} ${that(list)}`;
+const alsoAsk = (unchecked) => `Also ask me about ${ended(unchecked)}`;
 // More practice. on: the subject; it aims at the first of the lists that has something, and asks for the others after it.
 export const practiceAsk = ({ on, missed = '', unsure = '', unchecked = '', results = '', alone = false }) => {
-  const aim = missed ? `what I missed the first time: ${missed}` : unsure ? `what I got right but wasn’t sure of: ${unsure}` : unchecked;
+  const aim = missed ? `${MISSED} ${that(missed)}` : unsure ? `${UNSURE} ${that(unsure)}` : unchecked && ended(unchecked);
   return sentences(
-    `Please give me more practice on ${on}${alone ? '' : ' (use the practice tool)'}${aim && `, aimed at ${aim}`}.`,
-    missed && unsure && unsureAsk(unsure),
+    `Please give me more practice on ${on}${alone ? '' : ' (use the practice tool)'}.`,
+    aim && `Aim at ${aim}`,
+    missed && unsure && again(UNSURE, unsure),
     (missed || unsure) && unchecked && alsoAsk(unchecked),
-    results && `My results: ${results}.`,
+    results && `Here are my results. ${ended(results)}`,
   );
 };
 // A test from Claude, asked for at the end of a lesson, as Ask's first question there and as its buttons ask for it, on the
@@ -138,10 +142,10 @@ export const practiceAsk = ({ on, missed = '', unsure = '', unchecked = '', resu
 export const testAsk = ({ missed = '', unsure = '', unchecked = '', results = '', alone = false } = {}) => [
   'Can you test me on this?',
   sentences(
-    `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research; if you don’t have it, the practice tool)'}.`,
-    results && `My results so far: ${results}.`,
-    missed && `Ask again, on new cases, what I missed the first time: ${missed}.`,
-    unsure && unsureAsk(unsure),
+    `Please make it a mock exam of 10 new questions at my level${alone ? ', one at a time, and mark them all at the end' : ' (use the exam tool with the same research, or the practice tool if you don’t have it)'}.`,
+    results && `Here are my results so far. ${ended(results)}`,
+    missed && again(MISSED, missed),
+    unsure && again(UNSURE, unsure),
     unchecked && alsoAsk(unchecked),
   ),
   true,
@@ -152,9 +156,9 @@ export function teachAsk({ topic, subject, got, each, next = null, alone = false
   const said = ({ state, said: own }) => (state === 'open' ? 'I left it open.' : state === 'decide' ? `I said ${quoted(clip(own, 120))}, which may mean the same.` : state === 'unsure' ? `I said ${quoted(clip(own, 120))}, which is right, but I was not sure.` : `I said ${closed(quoted(clip(own, 120)))}`);
   const from = each.some((x) => x.state === 'miss') ? 'Start from what I got wrong, and end' : each.some((x) => x.state === 'unsure') ? 'Start from what I was not sure of, and end' : 'End';
   return [
-    `Please teach me ${quoted(topic)} in a short lesson: 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
+    `Please teach me ${quoted(topic)} in a short lesson of 3 or 4 steps, about 5 minutes${alone ? '' : ' (use the teach tool with the same research)'}.`,
     `I took a test on ${quoted(subject)} and ${got ? `got ${got} there` : 'left its questions on this open'}.`,
-    ...each.map((x) => `Question ${x.n}: ${quoted(clip(x.q, 300))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer: ${closed(quoted(clip(x.truth, 120)))}${x.counts ? ` ${x.counts}` : ''}`}`),
+    ...each.map((x) => `Question ${x.n} is ${closed(quoted(clip(x.q, 300)))} ${said(x)}${x.state === 'unsure' ? '' : ` The answer is ${closed(quoted(clip(x.truth, 120)))}${x.counts ? ` ${x.counts}` : ''}`}`),
     `${from} with two new questions on it.`,
     next && `Then offer me ${quoted(next)} the same way.`,
   ].filter(Boolean).join(' ');
@@ -179,6 +183,8 @@ export const quoted = (text) =>
     .join('')}”`;
 // Words in quotes at the end of a sentence: a full stop after them, unless they end in a mark of their own.
 export const closed = (words) => (/[.!?…]”$/.test(words) ? words : `${words}.`);
+// The same after any words, unless they have a mark already.
+export const ended = (words) => (/[.!?…]”?$/.test(words) ? words : `${words}.`);
 // Code in a line of a message, `like this`: on one line, between runs of backticks longer than any in it, so nothing in
 // it can close them (with a space inside when it starts or ends with a backtick).
 export function coded(text) {
@@ -193,7 +199,7 @@ export function fenced(text, max, lang = '') {
   const all = String(text ?? '').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
   const body = all.length <= max ? all || '(nothing)' : `${all.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
   const fence = '`'.repeat(Math.max(3, ...Array.from(body.matchAll(/`+/g), (run) => run[0].length + 1)));
-  return `\n${fence}${lang}\n${body}\n${fence}\n${all.length > max ? '(There is more: this is the start.)\n' : ''}`;
+  return `\n${fence}${lang}\n${body}\n${fence}\n${all.length > max ? '(This is only the start. There is more.)\n' : ''}`;
 }
 
 // Sentences put together as one message: a space between them, none after a line break.

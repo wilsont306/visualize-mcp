@@ -69,7 +69,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     await press(frame);
     await until(() => seen.messages, (m) => m.length === 1, 'the message to the chat');
     assert.match(seen.messages[0], /fruits = \['fig', 'kiwi', 'lime'\]\nfruits\.append\('pear'\)\nprint\(len\(fruits\), fruits\[-1\]\)/);
-    assert.match(seen.messages[0], /My guess[^\n]*\n```\n4 pear\n```/);
+    assert.match(seen.messages[0], /This is my guess[^\n]*\n```\n4 pear\n```/);
     await until(() => down.locator('[role="status"]').textContent(), (t) => /Check the chat/.test(t), 'the sent note');
     assert.equal(await label(frame), 'Continue', 'sent, the step can go on');
     await tab.mouse.move(0, 0);
@@ -95,7 +95,7 @@ test("when Python can't load, a code step says so in one plain line, can try aga
     assert.equal(await label(frame), 'Continue', 'Claude still has the guess');
     // The next code step has code to write: Claude checks that, too. The one sent is called neither right nor wrong.
     await jump(frame, 'squares');
-    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3: Grow a list, then read its end, sent');
+    assert.equal(await frame.locator('.chip').nth(3).getAttribute('aria-label'), 'Step 3, Grow a list, then read its end, sent');
     await now(frame).locator('.py-down').waitFor({ timeout: 30000 });
     assert.equal(await now(frame).locator('.py-down .band-h + p').textContent(), 'Claude can check your answer in the chat.');
     assert.equal(await label(frame), 'Check without running');

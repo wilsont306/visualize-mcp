@@ -172,7 +172,7 @@ export function compareAttempts(track, pro, you, { phases = 4, top = 3, threshol
     proSeconds: round(span(P), 2),
     yourSeconds: round(span(Y), 2),
     tempo,
-    summary: `${tempo > 1.15 ? `You took ${tempo}× as long as the pro` : tempo < 0.87 ? `You were faster than the pro (${tempo}× their time)` : 'Your timing is close to the pro’s'}; ${slowest && slowest.tempo > tempo * 1.25 ? `you slow down most in part ${slowest.phase} of ${phases}` : 'your pace is even through the move'}. On average your joint angles are ${round(mean)}° off.`,
+    summary: `${tempo > 1.15 ? `You took ${tempo}× as long as the pro` : tempo < 0.87 ? `You were faster than the pro (${tempo}× their time)` : 'Your timing is close to the pro’s'}. ${slowest && slowest.tempo > tempo * 1.25 ? `You slow down most in part ${slowest.phase} of ${phases}` : 'Your pace is even through the move'}. On average your joint angles are ${round(mean)}° off.`,
     phases: report,
     feedback,
     // For playback: the student's time to show for each pro time, from the warping path.

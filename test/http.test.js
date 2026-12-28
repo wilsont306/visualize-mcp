@@ -39,7 +39,9 @@ test('over HTTP the server offers the same six tools, the learn prompt and the l
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    // What Claude sees: the page has one more, for itself.
+    assert.deepEqual(tools.filter((t) => t._meta?.ui?.visibility?.join() !== 'app').map((t) => t.name).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
+    assert.ok(tools.some((t) => t.name === 'picture_model'));
     const uri = tools.find((t) => t.name === 'teach')._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\/learn\/lesson-[0-9a-f]{6,}\.html$/);
     const { prompts } = await client.listPrompts();

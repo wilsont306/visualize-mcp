@@ -36,7 +36,7 @@ const POINTERS = { quick: [['i', 'where the next smaller number goes']] };
 // Words that wrap as a whole where they fit on a line (CSS): what a move says of an index variable (i = 3), each
 // clause of a line of pseudocode after its first, and each of several counts, with the dot after it, so that no line
 // starts with a dot.
-const moveWords = (text) => text.split(/(\(?\bi = \d+[).,:]*)/).map((part, i) => (i % 2 ? el('span', {}, part) : part));
+const moveWords = (text) => text.split(/(\(?\bi = \d+[).,]*)/).map((part, i) => (i % 2 ? el('span', {}, part) : part));
 const codeWords = (line) => line.split(/((?<=[;:]) | {3}(?=\())/).map((part, i) => (i && i % 2 === 0 ? el('span', {}, part) : part));
 const dotted = (counts) => counts.flatMap((words, i) => [i ? ' ' : '', el('span', {}, ...words, counts[i + 1] ? ' ·' : '')]);
 // The orders of the same numbers a run can show, in the order the comparisons line lists them: as they came (named
@@ -66,8 +66,8 @@ function nudge(problem, typed) {
     return placed ? `${placed} of ${problem.answer.length} numbers ${placed === 1 ? 'is' : 'are'} in the right place.` : 'None of the numbers is in the right place yet.';
   }
   const [x] = nums;
-  if (problem.kind === 'lands') return `Not position ${x}: it lands further ${x < problem.answer ? 'right' : 'left'}.`;
-  return `Not ${x}: it is ${x < problem.answer ? 'more' : 'fewer'} than that.`;
+  if (problem.kind === 'lands') return `Not position ${x}. It lands further ${x < problem.answer ? 'right' : 'left'}.`;
+  return `Not ${x}. It is ${x < problem.answer ? 'more' : 'fewer'} than that.`;
 }
 
 // One practice problem as a view, in the shape lesson.js asks its questions with (see typedView there): the question,
@@ -215,16 +215,16 @@ export function algorithmBlock(b, ctx) {
     merged?.replaceChildren(el('p', { className: 'small-note' }, 'The new list'), el('div', {}, ...a.map((_, i) => el('span', { className: i < lo || i > hi ? 'off' : '' }, String(list[i - lo] ?? '')))));
     const tag = s?.tag ? ` The ${s.tag.text}, ${a[s.tag.at]}, is at position ${s.tag.at}.` : '';
     const ptr = s?.ptr ? ` ${Object.entries(s.ptr).map(([name, at]) => `${name} = ${at}`).join(', ')}.` : '';
-    bars.setAttribute('aria-label', `Numbers: ${a.join(', ')}.${list.length ? ` The new list: ${list.join(', ')}.` : ''}${tag}${ptr}`);
+    bars.setAttribute('aria-label', `The numbers are ${a.join(', ')}.${list.length ? ` The new list is ${list.join(', ')}.` : ''}${tag}${ptr}`);
     [...code.children].forEach((li, i) => li.classList.toggle('on', s?.line === i));
     const writes = sofar.reduce((n, x) => n + (x.op === 'swap' ? 2 : x.op === 'write' ? 1 : 0), 0);
     const compares = sofar.filter((x) => x.op === 'compare').length;
     count.replaceChildren(...counts(k + 1, compares, writes));
-    if (s) note.replaceChildren(...moveWords(end ? `${s.note} Sorted, in ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
+    if (s) note.replaceChildren(...moveWords(end ? `${s.note} That took ${run.comparisons} comparisons and ${run.writes} writes.` : s.note));
     back.disabled = k < 0;
     turnTo();
     runs.hidden = took.size < 2 && !reordered();
-    runs.replaceChildren('Comparisons: ', ...dotted(counted().map(([o, n]) => [`${o} `, el('b', {}, String(n))])));
+    runs.replaceChildren(...dotted(counted().map(([o, n], i) => [el('b', {}, String(n)), `${i ? '' : ' comparisons when'} ${o}`])));
   }
 
   // The tag stands on its own bar. A word wider than the bar keeps within the run, and while it covers the number of
@@ -342,7 +342,7 @@ export function algorithmBlock(b, ctx) {
         answered.add(x.at);
         predictions = { right: predictions.right + (right ? 1 : 0), asked: predictions.asked + 1 };
         ask.classList.add(right ? 'right' : 'wrong');
-        ask.replaceChildren(el('p', {}, el('b', {}, right ? 'Right:' : 'Not quite:'), ` ${x.why}`));
+        ask.replaceChildren(el('p', {}, el('b', {}, right ? 'Right.' : 'Not quite.'), ` ${x.why}`));
         tell({ block: b.id, type: 'algorithm', algorithm: b.algorithm, q: x.q, predicted: o.text, right, predictions: `${predictions.right} of ${predictions.asked}` });
         hold();
         draw();
@@ -418,10 +418,10 @@ export function algorithmBlock(b, ctx) {
     heading.focus({ preventScroll: true }); // it waits on Try again, or is over
     reveal(heading);
   });
-  reset.addEventListener('click', () => rerun(run.input, 'From the start:'));
-  fresh.addEventListener('click', () => rerun(freshArray(run.input.length, rand), 'New array:', { fresh: true }));
-  inOrder.addEventListener('click', () => rerun(ascending(given), 'In order:'));
-  reversed.addEventListener('click', () => rerun(ascending(given).reverse(), 'Reversed:'));
+  reset.addEventListener('click', () => rerun(run.input, 'From the start with'));
+  fresh.addEventListener('click', () => rerun(freshArray(run.input.length, rand), 'A new array,', { fresh: true }));
+  inOrder.addEventListener('click', () => rerun(ascending(given), 'In order,'));
+  reversed.addEventListener('click', () => rerun(ascending(given).reverse(), 'Reversed,'));
 
   // ---- Practice: a fresh array, the answer from the engine -------------------------------------------------------
   let problem = null;
@@ -513,7 +513,7 @@ export function algorithmBlock(b, ctx) {
     const input = problem.input;
     watch.addEventListener('click', () => rerun(input, 'The bars show', { fresh: true }));
     c.tell('wrong', 'Not quite', r.why);
-    c.tell('answer', 'The answer', r.truth, c.reason(problem.why, { lead: 'Why:' }), moves, watch);
+    c.tell('answer', 'The answer', r.truth, c.reason(problem.why, { lead: 'Why?' }), moves, watch);
     finish('not quite');
   }
   // One more try: the answer box opens again, with the hint still in view if it was asked for.
@@ -564,7 +564,7 @@ export function algorithmBlock(b, ctx) {
   let said = '';
   function outcome() {
     const watched = reachedEnd ? 'watched to the end' : moved ? 'watched part of the run' : 'not run yet';
-    const [text, state] = result ? [`practice: ${result}`, result === 'right first time' ? 'ok' : 'miss'] : skipped ? [`${watched} · practice skipped`, 'unsure'] : [watched, moved ? 'ok' : 'todo'];
+    const [text, state] = result ? [`${result} in practice`, result === 'right first time' ? 'ok' : 'miss'] : skipped ? [`${watched} · practice skipped`, 'unsure'] : [watched, moved ? 'ok' : 'todo'];
     if (said === `${state} ${text}`) return;
     said = `${state} ${text}`;
     c.setOutcome(text, state);
@@ -575,9 +575,9 @@ export function algorithmBlock(b, ctx) {
   // named as the practice problem, since Ask is far above it at the top of the card; or the move on screen. Before the
   // run starts, the step's own questions.
   c.asks = () => {
-    const move = k < 0 ? '' : `In the ${info.short} run on ${run.input.join(', ')}, move ${k + 1} of ${run.steps.length}: “${run.steps[k].note}”`;
-    if (practising) return checkAsks(`The practice problem: “${problem.q}”`, answer, told, 'the practice problem');
-    if (posed && !ask.hidden && !answered.has(posed.at)) return checkAsks(`${move} The run asks: “${posed.q}”`.trim(), null, false);
+    const move = k < 0 ? '' : `The ${info.short} run on ${run.input.join(', ')} is at move ${k + 1} of ${run.steps.length}. It says “${run.steps[k].note}”`;
+    if (practising) return checkAsks(`The practice problem is “${problem.q}”`, answer, told, 'the practice problem');
+    if (posed && !ask.hidden && !answered.has(posed.at)) return checkAsks(`${move} The run asks “${posed.q}”`.trim(), null, false);
     return move ? { about: move, list: MOVE_ASKS } : null;
   };
   outcome();
@@ -601,9 +601,9 @@ export function algorithmBlock(b, ctx) {
       'ul',
       {},
       el('li', {}, `${info.title}.`),
-      el('li', {}, `Time: ${info.time.best} at best, ${info.time.average} on average, ${info.time.worst} at worst.`),
-      el('li', {}, `Extra memory: ${info.space}. ${info.inPlace ? 'It sorts in place.' : 'It needs a second array.'}`),
-      el('li', {}, info.stable ? 'Stable: equal numbers keep their order.' : 'Not stable: equal numbers can change order.'),
+      el('li', {}, `It takes ${info.time.best} at best, ${info.time.average} on average, ${info.time.worst} at worst.`),
+      el('li', {}, `It needs ${info.space} of extra memory. ${info.inPlace ? 'It sorts in place.' : 'It uses a second array.'}`),
+      el('li', {}, info.stable ? 'It is stable. Equal numbers keep their order.' : 'It is not stable. Equal numbers can change order.'),
     ),
   );
   const more = el(

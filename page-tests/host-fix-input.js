@@ -346,7 +346,7 @@ test('keys-1: in the card, a key pressed in the footage step’s boxes, on its c
     await py.tab.keyboard.type('so 5');
     assert.deepEqual([await guess.inputValue(), py.seen.messages], ['4 pear\nso 5', []], 'a new line, and nothing sent');
     await py.tab.keyboard.press('Control+Enter');
-    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /My guess at what it prints:\n```\n4 pear\nso 5\n```/.test(m[0]), 'Ctrl+Enter in the guess box to check it');
+    await until(() => Promise.resolve(py.seen.messages), (m) => m.length === 1 && /This is my guess at what it prints\.\n```\n4 pear\nso 5\n```/.test(m[0]), 'Ctrl+Enter in the guess box to check it');
   } finally {
     await py.tab.close();
   }
@@ -459,12 +459,12 @@ test('keys-3: Esc closes the innermost open layer and gives the keyboard back to
     // The names of the steps, over the card: Esc puts them away, and the keyboard is on their button.
     await frame.locator('#map-btn').focus();
     await key(host, 'Enter', { outline: 'over' }, 'Enter on the Contents button');
-    await key(host, 'Tab', { focus: /^outline: button "Step 1: / }, 'Tab to the step you are on');
+    await key(host, 'Tab', { focus: /^outline: button "Step 1, / }, 'Tab to the step you are on');
     await key(host, 'Escape', { outline: 'strip', focus: 'outline: button#map-btn "Contents"' }, 'Esc in the names');
     // Contents, in the card's place on a phone: Esc closes it, and the keyboard is back on its button.
     await setWidth(host.tab, frame, 480);
     await frame.locator('#segs').focus();
-    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the marks');
+    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1, / }, 'Enter on the marks');
     await key(host, 'Escape', { rows: false, focus: 'bar: button#segs "Contents"' }, 'Esc in Contents');
 
     // The settings: Esc closes them from a choice inside, and the keyboard is back on the Settings button.
@@ -885,11 +885,11 @@ test('keys-13: each thing is said once; a row and a number are described by what
     await press(frame);
     await until(() => state(frame), (s) => s.band === 'Correct', 'the second try');
     await settle(frame, 200);
-    assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why: ${plainText(because)}`]);
+    assert.deepEqual((await said(frame)).map((x) => x.text), [`Correct. Why? ${plainText(because)}`]);
 
     // A number in the rail: named for its step and how it went, described by what the step is for.
     const chip = await ax(host, '#chips .chip[aria-current="step"]');
-    assert.equal(chip.name, `Step ${quiz + 1}: ${blocks[quiz].title}, not quite`, 'the first answer’s result, on the open step’s number too');
+    assert.equal(chip.name, `Step ${quiz + 1}, ${blocks[quiz].title}, not quite`, 'the first answer’s result, on the open step’s number too');
     assert.equal(chip.description, blocks[quiz].summary, 'described by its summary, not its name again');
     const done = await ax(host, '#chips li:nth-child(2) .chip');
     assert.equal(done.description, blocks[0].summary);
@@ -912,7 +912,7 @@ test('keys-13: each thing is said once; a row and a number are described by what
     const blocks = lessonOf('quicksort').blocks;
     await start(full);
     const here = await ax(full, '#chips .chip[aria-current="step"]');
-    assert.equal(here.name, `Step 1: ${blocks[0].title}`);
+    assert.equal(here.name, `Step 1, ${blocks[0].title}`);
     assert.equal(here.description, blocks[0].summary);
     const goal = await ax(full, '#chips li:first-child .chip');
     assert.match(goal.name, /^Goal/);
@@ -995,7 +995,7 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
     const compare = card.getByRole('button', { name: 'Track and compare' });
     const at = ['Loading the hand tracker…', 'Tracking the pro clip…', 'Tracking your clip…'];
     for (const [tracker, end, stages] of [
-      ['down', 'Could not track the clips: The model did not load.', at.slice(0, 1)],
+      ['down', 'The clips could not be tracked. The model did not load.', at.slice(0, 1)],
       ['none', 'had too few frames with a hand in view to compare.', at],
       ['hands', 'On average your joint angles are', at],
     ]) {
@@ -1003,12 +1003,12 @@ test('keys-13: a pose of the 3D model, a refused camera and a comparison of two 
       await compare.click();
       await until(() => card.locator('.report').innerText(), (t) => t.includes(end), `the comparison to end (${tracker})`, 40000);
       const all = await once([...stages, end], `the comparison (${tracker})`);
-      assert.deepEqual(all.filter((t) => t.startsWith('Match')).length, tracker === 'hands' ? 1 : 0, 'the match, once');
+      assert.deepEqual(all.filter((t) => /^\d+% match/.test(t)).length, tracker === 'hands' ? 1 : 0, 'the match, once');
     }
     // A message sent from the report: what happened to it is said once too, now that the report is not read by itself.
     await card.getByRole('button', { name: 'Ask Claude about this', exact: true }).click();
     await until(() => seen.messages, (m) => m.length === 1, 'the message');
-    await once('Check the chat: send it there if Claude asks.', 'the note under the report');
+    await once('Check the chat. Send it there if Claude asks.', 'the note under the report');
     assert.deepEqual(errorsOf(seen), []);
   } finally {
     await tab.close();
@@ -1156,7 +1156,7 @@ test('keys-7: when a button goes away or switches off as it is pressed, the keyb
     await key(skill, 'Enter', {}, 'Enter on Track and compare while it runs');
     assert.equal(await frame.evaluate(() => globalThis.__starts), 1, 'one comparison');
     await frame.evaluate(() => globalThis.__go());
-    await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
+    await until(() => card.locator('.report').innerText(), (t) => t.includes('% match'), 'the comparison', 40000);
     assert.match(await focusOf(frame), /: button "Track and compare"/, 'still on the button');
     assert.equal(await compare.isEnabled(), true, 'it can run again');
   } finally {
@@ -1445,7 +1445,7 @@ test('keys-15, wide-5: the steps down the side are one Tab stop, and their names
       } else {
         // On a phone the head's marks open Contents in place of the card, with the keyboard on the step you are on.
         await frame.locator('#segs').focus();
-        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the marks');
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1, / }, 'Enter on the marks');
       }
       const moved = (f, was) => f !== was && f.startsWith(phone ? 'contents: button' : 'outline: button');
       await key(host, 'ArrowDown', { focus: moved }, 'ArrowDown');
@@ -1480,7 +1480,7 @@ test('keys-15: in a panel under 600px, where the head and the foot of Contents s
   try {
     await start(host);
     await frame.locator('#segs').focus();
-    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, 'Enter on the marks');
+    await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1, / }, 'Enter on the marks');
     const rows = await frame.locator('#map-list .map-row').count();
     const hidden = [];
     for (const k of ['End', ...Array(rows - 1).fill('ArrowUp'), ...Array(rows - 1).fill('ArrowDown')]) {
@@ -1515,7 +1515,7 @@ test('keys-15: the step the keyboard is on down the side or in Contents is its o
       const open = async () => {
         await frame.locator('#segs').focus();
         if (await frame.locator('#step-map').isVisible()) await key(host, 'Enter', { rows: false }, `${at}, Contents put away`);
-        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1: / }, `${at}, Contents opened`);
+        await key(host, 'Enter', { rows: true, focus: /^contents: button "Step 1, / }, `${at}, Contents opened`);
       };
       for (const out of ['Tab', 'Shift+Tab']) {
         await open();
@@ -1542,7 +1542,7 @@ test('keys-15: the step the keyboard is on down the side or in Contents is its o
     await frame.locator('#map-btn').focus();
     await key(wide, 'Enter', { outline: 'strip' }, 'the names away, with the keyboard on their button');
     await key(wide, 'Enter', { outline: 'over' }, 'the names out, with the keyboard on their button');
-    await key(wide, 'Tab', { focus: /^outline: button "Step 1: / }, 'Tab from the button to the step you are on');
+    await key(wide, 'Tab', { focus: /^outline: button "Step 1, / }, 'Tab from the button to the step you are on');
     await key(wide, 'Tab', { focus: /^step-/, outline: 'strip' }, 'Tab from there to the card');
   } finally {
     await wide.tab.close();
@@ -1915,12 +1915,12 @@ test('a keyboard-only walk of quicksort, in the chat at 717px and full screen at
       for (const outline of ['strip', 'over']) await key(host, 'Enter', { outline }, `Enter on Contents: ${outline}`);
       await key(host, 'Tab', { focus: /^outline: button "Recap/ }, 'Tab to the step you are on');
       await key(host, 'Home', { focus: /^outline: button "Goal/ }, 'Home: the goal');
-      await key(host, 'ArrowDown', { focus: /^outline: button "Step 1: / }, 'ArrowDown: step 1');
-      await key(host, 'ArrowDown', { focus: /^outline: button "Step 2: / }, 'ArrowDown: step 2');
+      await key(host, 'ArrowDown', { focus: /^outline: button "Step 1, / }, 'ArrowDown: step 1');
+      await key(host, 'ArrowDown', { focus: /^outline: button "Step 2, / }, 'ArrowDown: step 2');
       // The screenshot: the keyboard on a row the arrows moved to, over the recap.
       if (full) await shoot(host.tab, frame, 'fix-input');
       await key(host, 'Enter', { step: `step-${blocks[1].id}`, focus: new RegExp(`^step-${blocks[1].id}: h2`), outline: 'strip' }, 'Enter on step 2');
-      await tabTo(host, /^outline: button "Step 2: /, true);
+      await tabTo(host, /^outline: button "Step 2, /, true);
       await key(host, 'Escape', { outline: 'strip', focus: /^outline: button#map-btn/ }, 'Esc: the names away');
 
       // Ask: its list opens with the keyboard on the first question, and Esc closes it, back on Ask.

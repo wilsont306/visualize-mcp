@@ -30,12 +30,12 @@ test('the last card has one main button: what was left, then a test once nothing
 });
 
 test('a test is asked for with the results so far and what was missed; a page with no chat names no tool', () => {
-  const [words, more] = testAsk({ missed: 'step 2, “A”', results: 'questions: 1 of 2', alone: false });
+  const [words, more] = testAsk({ missed: 'step 2, “A”', results: '1 of 2 questions right first time', alone: false });
   assert.equal(words, 'Can you test me on this?');
-  assert.equal(more, 'Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research; if you don’t have it, the practice tool). My results so far: questions: 1 of 2. Ask again, on new cases, what I missed the first time: step 2, “A”.');
-  assert.match(testAsk({ missed: 'step 2, “A”', unchecked: 'step 3, “B”' })[1], /what I missed the first time: step 2, “A”\. Ask me about this too: step 3, “B”\.$/);
+  assert.equal(more, 'Please make it a mock exam of 10 new questions at my level (use the exam tool with the same research, or the practice tool if you don’t have it). Here are my results so far. 1 of 2 questions right first time. Ask again, on new cases, what I missed the first time. That was step 2, “A”.');
+  assert.match(testAsk({ missed: 'step 2, “A”', unchecked: 'step 3, “B”' })[1], /what I missed the first time\. That was step 2, “A”\. Also ask me about step 3, “B”\.$/);
   assert.doesNotMatch(testAsk({ unchecked: 'step 3, “B”' })[1], /missed/);
-  assert.match(testAsk({ missed: 'step 2, “A”', unsure: 'step 4, “C”' })[1], /missed the first time: step 2, “A”\. Ask again, on new cases, what I got right but wasn’t sure of: step 4, “C”\.$/);
+  assert.match(testAsk({ missed: 'step 2, “A”', unsure: 'step 4, “C”' })[1], /missed the first time\. That was step 2, “A”\. Ask again, on new cases, what I got right but wasn’t sure of\. That was step 4, “C”\.$/);
   assert.doesNotMatch(testAsk({ unsure: 'step 4, “C”', unchecked: 'step 3, “B”' })[1], /missed/);
   assert.doesNotMatch(testAsk({ alone: true })[1], /tool|results|missed/);
 });
@@ -45,11 +45,11 @@ test('more practice aims at what was missed, else at what was right but not sure
   const ask = (given) => practiceAsk({ on: 'Salt', ...given });
   const start = 'Please give me more practice on Salt (use the practice tool)';
   assert.equal(ask({}), `${start}.`);
-  assert.equal(ask({ missed, results: 'questions: 1 of 2' }), `${start}, aimed at what I missed the first time: ${missed}. My results: questions: 1 of 2.`);
-  assert.equal(ask({ unsure }), `${start}, aimed at what I got right but wasn’t sure of: ${unsure}.`);
-  assert.equal(ask({ unchecked }), `${start}, aimed at ${unchecked}.`);
-  assert.equal(ask({ missed, unsure, unchecked }), `${start}, aimed at what I missed the first time: ${missed}. Ask again, on new cases, what I got right but wasn’t sure of: ${unsure}. Ask me about this too: ${unchecked}.`);
-  assert.equal(ask({ unsure, unchecked, alone: true }), `Please give me more practice on Salt, aimed at what I got right but wasn’t sure of: ${unsure}. Ask me about this too: ${unchecked}.`);
+  assert.equal(ask({ missed, results: '1 of 2 questions right first time' }), `${start}. Aim at what I missed the first time. That was ${missed}. Here are my results. 1 of 2 questions right first time.`);
+  assert.equal(ask({ unsure }), `${start}. Aim at what I got right but wasn’t sure of. That was ${unsure}.`);
+  assert.equal(ask({ unchecked }), `${start}. Aim at ${unchecked}.`);
+  assert.equal(ask({ missed, unsure, unchecked }), `${start}. Aim at what I missed the first time. That was ${missed}. Ask again, on new cases, what I got right but wasn’t sure of. That was ${unsure}. Also ask me about ${unchecked}.`);
+  assert.equal(ask({ unsure, unchecked, alone: true }), `Please give me more practice on Salt. Aim at what I got right but wasn’t sure of. That was ${unsure}. Also ask me about ${unchecked}.`);
 });
 
 test('Teach me says what went wrong: a wrong answer, one left open and one not sure, each its own way', () => {
@@ -61,7 +61,7 @@ test('Teach me says what went wrong: a wrong answer, one left open and one not s
   const words = teachAsk({ topic: 'T', subject: 'S', got: '1 of 2 correct', each, next: 'U', alone: false });
   assert.equal(
     words,
-    'Please teach me “T” in a short lesson: 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “S” and got 1 of 2 correct there. Question 1: “Which?” I said “a”. The answer: “b”. Anything from 1 to 2 counts. Question 2: “Why?” I left it open. The answer: “c”. Question 3: “Who?” I said “d”, which is right, but I was not sure. Start from what I got wrong, and end with two new questions on it. Then offer me “U” the same way.',
+    'Please teach me “T” in a short lesson of 3 or 4 steps, about 5 minutes (use the teach tool with the same research). I took a test on “S” and got 1 of 2 correct there. Question 1 is “Which?” I said “a”. The answer is “b”. Anything from 1 to 2 counts. Question 2 is “Why?” I left it open. The answer is “c”. Question 3 is “Who?” I said “d”, which is right, but I was not sure. Start from what I got wrong, and end with two new questions on it. Then offer me “U” the same way.',
   );
   assert.doesNotMatch(teachAsk({ topic: 'T', subject: 'S', got: '', each, next: undefined, alone: true }), /tool|and got|offer/);
 });

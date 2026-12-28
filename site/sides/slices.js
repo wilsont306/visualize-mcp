@@ -31,7 +31,7 @@ export function slices(root) {
     const s = mix(sum(m), sum(m * 2), t), h = mix(sum(m, true), sum(m * 2, true), t), going = t > 0 && t < 1, say = (v) => (going ? v.toFixed(2) : digits(v));
     a.setAttribute('transform', `translate(${n1(on(s))} ${LINE})`); b.setAttribute('transform', `translate(${n1(on(h))} ${LINE})`); a.children[1].textContent = say(s); b.children[1].textContent = say(h); between.setAttribute('d', `M${n1(on(s))} ${LINE}H${n1(Math.max(on(h), on(s) + 1))}`); far = h; ends();
   }
-  const heard = document.querySelector('#heard'), tell = () => { heard.textContent = `${count(n)} slices: ${digits(sum(n))} and ${digits(sum(n, true))}.`; };   // for who does not see the two sums move
+  const heard = document.querySelector('#heard'), tell = () => { heard.textContent = `${count(n)} slices make ${digits(sum(n))} and ${digits(sum(n, true))}.`; };   // for who does not see the two sums move
   const say = (...parts) => { note.replaceChildren(...parts); };
   const words = (t) => document.createTextNode(t), strong = (t) => Object.assign(document.createElement('b'), { textContent: t });
   function show() {

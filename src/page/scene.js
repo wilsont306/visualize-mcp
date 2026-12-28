@@ -27,24 +27,24 @@ const SQUARE = 28; // of the paper, in pixels
 const WHOLE = { x: 0, y: 0, times: 1 }; // where one sees the whole picture
 const NS = 'http://www.w3.org/2000/svg';
 
-const svg = (tag, attributes = {}, ...inside) => {
+export const svg = (tag, attributes = {}, ...inside) => {
   const node = document.createElementNS(NS, tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
   node.append(...inside);
   return node;
 };
-const el = (tag, className, ...inside) => {
+export const el = (tag, className, ...inside) => {
   const node = document.createElement(tag);
   node.className = className;
   node.append(...inside);
   return node;
 };
-const button = (className, id, ...inside) => {
+export const button = (className, id, ...inside) => {
   const node = Object.assign(el('button', className, ...inside), { type: 'button' });
   node.dataset.id = id;
   return node;
 };
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FILM = [6, 3, 9, 12, 1, 8, 4, 10, 2, 7, 5, 11]; // the frames of a movement that is drawn ahead, of twelve: whatever is there of them is spread over the way
 const FEW = 4; // so many of them show a movement
 const PLAY = 1000; // how long that takes
@@ -76,7 +76,7 @@ const pause = () =>
     port2.postMessage(0);
   });
 /** After the page has shown what just changed. */
-const painted = () => new Promise((go) => requestAnimationFrame(() => pause().then(go)));
+export const painted = () => new Promise((go) => requestAnimationFrame(() => pause().then(go)));
 
 let still = Promise.resolve(); // over when nothing moves any more
 /** Something that needs all the time there is, a movement or what one has to wait for: what is drawn in its turn stands still meanwhile. */
@@ -242,13 +242,38 @@ function between(a, b, t) {
   return { x, y, times };
 }
 
+/** The switch between the two sides, and the way back from a part. */
+export function sidesOf() {
+  const picks = [['page', 'Textbook', 'Textbook page'], ['solid', '3D', '3D']].map(([value, word, name]) => {
+    const pick = Object.assign(el('input', ''), { type: 'radio', value });
+    pick.setAttribute('aria-label', name);
+    return el('label', 'seg', pick, word);
+  });
+  const sides = el('div', 'seg-group scene-sides', ...picks);
+  sides.setAttribute('role', 'radiogroup');
+  sides.setAttribute('aria-label', 'Show the picture as');
+  made++;
+  for (const pick of sides.querySelectorAll('input')) pick.name = `scene-side-${made}`;
+  return sides;
+}
+export const backTo = () => button('btn compact scene-back', '', svg('svg', { viewBox: '0 0 16 16', class: 'ic', 'aria-hidden': 'true' }, svg('path', { d: 'M10 3.5L5.5 8l4.5 4.5' })), 'Whole picture');
+/** The colours and measures of the picture's sheet, for its styles. */
+export function dress(nodes, dark) {
+  const look = LOOKS[dark ? 'dark' : 'light'];
+  for (const it of nodes) {
+    for (const [key, value] of Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW })) it.style.setProperty(`--scene-${key}`, value);
+    for (const [key, value] of Object.entries(OVER)) it.style.setProperty(`--scene-${key}`, `${value}px`);
+  }
+}
+
 /**
  * given: the picture, as the lesson has it. style(): how the page looks now: { dark, text: how much larger than usual its
  * text is, family: its font, loaded: whether that font is there }. onNear(part): the student has gone near a part, or, with
  * null, back. onSize(small): it has a size, small where only letters have room on it and the names are a list. onFault(error): it can't
- * be drawn, and from then on it does nothing. again: it is asked again in the review, where more stands over it.
+ * be drawn, and from then on it does nothing. flat(): whether its 3D side is drawn by a model of its own (solid/picture.js): then this is
+ * the textbook page alone, before and after the answer, and onPart(id) is told which part was pressed on it. again: it is asked again in the review, where more stands over it.
  */
-export function scenePicture(given, { style, again = false, onNear = () => {}, onSize = () => {}, onFault = () => {} }) {
+export function scenePicture(given, { style, again = false, onNear = () => {}, onSize = () => {}, onFault = () => {}, flat = () => false, onPart = () => {} }) {
   const m = modelOf(given);
   let fine = null; // the same with more points on its curves, for the drawings from near
   const ground = svg('svg', { class: 'scene-ground' });
@@ -260,19 +285,10 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
   const world = el('div', 'scene-world', ground, el('div', 'scene-drawn', ...Object.values(canvas)), prints.page, prints.solid, arrows);
   const veil = el('canvas', 'scene-veil'); // lies over all but the part a hand points at
   const marks = svg('svg', { class: 'scene-marks' });
-  const back = button('btn compact scene-back', '', svg('svg', { viewBox: '0 0 16 16', class: 'ic', 'aria-hidden': 'true' }, svg('path', { d: 'M10 3.5L5.5 8l4.5 4.5' })), 'Whole picture');
+  const back = backTo();
   const names = el('div', 'scene-names');
   const slip = el('p', 'scene-slip'); // what the part is that one has gone near
-  const picks = [['page', 'Textbook', 'Textbook page'], ['solid', '3D', '3D']].map(([value, word, name]) => {
-    const pick = Object.assign(el('input', ''), { type: 'radio', value });
-    pick.setAttribute('aria-label', name);
-    return el('label', 'seg', pick, word);
-  });
-  const sides = el('div', 'seg-group scene-sides', ...picks); // the switch
-  sides.setAttribute('role', 'radiogroup');
-  sides.setAttribute('aria-label', 'Show the picture as');
-  made++;
-  for (const pick of sides.querySelectorAll('input')) pick.name = `scene-side-${made}`;
+  const sides = sidesOf(); // the switch
   for (const drawn of [world, veil, marks]) drawn.setAttribute('aria-hidden', 'true');
   const node = el('div', again ? 'scene asked-again' : 'scene', world, veil, marks, back, slip, names, sides);
   asks(node, given);
@@ -427,7 +443,8 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     delete node.dataset.turning;
     settled();
     // Once the answer is given and the thing stands there, it has its switch, and a press on a part goes near it.
-    sides.hidden = names.inert = list.inert = !open;
+    names.inert = list.inert = !open;
+    sides.hidden = !open || flat();
     node.toggleAttribute('data-awake', open);
     if (naming) {
       naming = false;
@@ -490,9 +507,7 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     look = LOOKS[now.dark ? 'dark' : 'light'];
     const high = tallest(node);
     l = { ...frame(m, W, measure, now.text, high), tallest: high, far: [] };
-    const colours = Object.entries({ paper: look.paper, ink: look.ink, under: look.under, edge: INK, now: NOW });
-    for (const it of [node, list]) for (const [key, value] of colours) it.style.setProperty(`--scene-${key}`, value);
-    for (const [key, value] of Object.entries(OVER)) node.style.setProperty(`--scene-${key}`, `${value}px`);
+    dress([node, list], now.dark);
     Object.assign(node.style, { height: `${l.H}px`, fontWeight: TYPE.weight, fontSize: `${TYPE.size * now.text}px`, lineHeight: `${TYPE.row * now.text}px` });
     node.classList.toggle('small', l.small);
     onSize(l.small);
@@ -565,6 +580,7 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     sharpen(make, n, first === 'page' ? { solid: deep } : shown() === 'page' ? { page: flat, solid: deep } : { solid: deep, page: flat });
   });
   const sharpen = guarded(async (make, stage, sharp) => {
+    if (flat()) delete sharp.solid;
     for (const [which, work] of Object.entries(sharp)) {
       const { value } = await make(work);
       if (!value) return;
@@ -574,7 +590,7 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     far();
     node.dataset.sharp = stage;
     const mine = drawn;
-    if (!calm()) await make(() => prepare(mine));
+    if (!calm() && !flat()) await make(() => prepare(mine));
     if (drawn === mine) filmAhead(); // else a step was pressed: it comes first
   });
   /** Where a frame takes long, those of the next step are drawn ahead, each in pieces and in its turn, so that the press only has to show them. */
@@ -603,7 +619,7 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     const mine = drawn;
     const time = ++growths;
     const wanted = () => drawn === mine && time === growths && inView && !turning;
-    if (calm() || !mine.change || !wanted()) return;
+    if (calm() || flat() || !mine.change || !wanted()) return;
     const grows = (mine.grows ??= []);
     for (const i of FILM.slice(grows.length)) {
       const t = ease(i / FILM.length);
@@ -707,6 +723,7 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
   };
   /** Goes near a part. A place on it that was pressed stays in view. ms: 0 to stand there again, once the picture has another size. */
   const visit = guarded(async ({ p, g, spot }, ms = GO) => {
+    if (flat()) return void onPart(p.id);
     const mine = ++visits;
     const wanted = () => mine === visits;
     const at = document.activeElement;
@@ -921,7 +938,12 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
     }),
     /** The answer is given: the thing grows out of the page, and the letters turn into names. Over when it stands there, and its parts can be pressed. */
     enter: guarded(async () => {
-      open = naming = true;
+      open = true;
+      if (flat()) {
+        if (l?.names) name();
+        return arrive();
+      }
+      naming = true;
       if (l?.names) name(); // else draw() does
       await turnTo('solid', GROW);
     }),
@@ -937,13 +959,24 @@ export function scenePicture(given, { style, again = false, onNear = () => {}, o
       leave(0);
       n = goal = to;
       drawn = {};
-      if (!open) choose('solid');
+      if (!open && !flat()) choose('solid');
       open = true;
       arrive();
       due = true;
       if (inView) draw();
     }),
     leave,
+    /** It is to draw its 3D side itself after all. */
+    whole() {
+      choose('solid');
+      arrive();
+    },
+    /** The flat page's measure: { W, H, s, x, y }, its pixels to a unit, and where the middle of the thing's own measure lies on it. */
+    get page() {
+      if (!l) return null;
+      const [x, y] = l.v.px(0, 0);
+      return { W: l.W, H: l.H, s: l.v.px(1, 0)[0] - x, x, y };
+    },
     get near() {
       return Boolean(near);
     },

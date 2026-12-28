@@ -14,7 +14,7 @@ import { lessonSchema } from '../src/lesson/schema.js';
 const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 const EXAMPLES = [await load('balisong-y2k'), await load('quicksort'), await load('python-basics')];
 const QUICK = EXAMPLES[1];
-const LINE = 'Guess first: what does a sorted list do?';
+const LINE = 'Guess first. What does a sorted list do?';
 
 // The server itself, as a chat reaches it, for the tool's words and its input schema. Started before any test is there, so
 // that after() can close it even when no test here has the name asked for.

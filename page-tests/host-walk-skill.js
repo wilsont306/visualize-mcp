@@ -154,7 +154,7 @@ test('in full screen on a phone the model stays in view under the step bar while
     const said = `after picking step 3: ${JSON.stringify(w)}`;
     assert.ok(shown(w, 'stage') && shown(w, 'key'), `the model and its key are in view ${said}`);
     assert.ok(shown(w, 'step') && w.step[0] >= w.key[1], `step 3 is in view, not under the model, ${said}`);
-    assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake: ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
+    assert.equal(await frame.evaluate(() => document.activeElement.closest('li')?.querySelector('.step-extra')?.innerText ?? ''), `Common mistake. ${how.items[2].mistake}`, 'the keyboard goes on from step 3');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();
@@ -318,29 +318,16 @@ test('by keyboard, Enter on Previous goes back one step each time, and on the fi
   }
 });
 
-// How readable each name in the key is: its text's contrast with what is behind it, after any fading on the way. Where
-// the page has no ground of its own that is the chat's (ground).
-const keyContrast = (key, ground) =>
-  key.evaluateAll((lines, ground) => {
-    const rgba = (c) => c.match(/[\d.]+/g).map(Number);
-    const lum = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
-    return lines.map((li) => {
-      let fade = 1;
-      let back = ground;
-      for (let e = li; e; e = e.parentElement) {
-        const s = getComputedStyle(e);
-        fade *= Number(s.opacity);
-        const bg = rgba(s.backgroundColor);
-        if (bg.length === 3 || bg[3] > 0.5) {
-          back = bg.slice(0, 3);
-          break;
-        }
-      }
-      const ink = rgba(getComputedStyle(li).color).slice(0, 3).map((v, k) => v * fade + back[k] * (1 - fade));
-      const [hi, lo] = [lum(ink), lum(back)].sort((a, b) => b - a);
-      return { text: li.innerText, lit: li.classList.contains('lit'), ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2) };
+// How far each name stands out from the ground of its tag.
+const contrast = (names) =>
+  names.evaluateAll((all) => {
+    const lum = (css) => css.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
+    return all.map((tag) => {
+      const { color, backgroundColor } = getComputedStyle(tag);
+      const [hi, lo] = [lum(color), lum(backgroundColor)].sort((a, b) => b - a);
+      return { text: tag.textContent, ratio: +((hi + 0.05) / (lo + 0.05)).toFixed(2) };
     });
-  }, ground);
+  });
 
 // The model's stage as the chat shows it: the share of its pixels in the colour of the wood part and in the accent
 // part's orange, and of those the ones on a face of the part, with its colour all round them: the line of an edge, which
@@ -357,7 +344,9 @@ async function tones(tab, frame) {
     const tone = Array.from({ length: d.length / 4 }, (_, k) => {
       const [r, gr, b] = [d[4 * k], d[4 * k + 1], d[4 * k + 2]];
       if (!(r > gr && gr >= b && r > 60 && (r - b) / r > 0.35)) return '';
-      return b / r < 0.38 ? 'accent' : 'wood';
+      // The soft light takes some of the red from a side that is turned from it: the accent has 0.25 at most, the wood 0.36 at least.
+      // In the light of before the two met at 0.38. Between them no colour is counted for either.
+      return b / r < 0.27 ? 'accent' : b / r > 0.34 ? 'wood' : '';
     });
     const share = (name, face) => tone.filter((x, k) => x === name && (!face || [1, -1, img.width, -img.width].every((by) => tone[k + by] === name))).length / tone.length;
     const percent = (x) => +(100 * x).toFixed(2);
@@ -365,7 +354,7 @@ async function tones(tab, frame) {
   }, png.toString('base64'));
 }
 
-for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each step lights the parts it is about in the 3D model and dims the rest, and the key under the model names them`, { timeout: 60000 }, async () => {
+for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each step lights the parts it is about in the 3D model and dims the rest, and the names beside them in the picture are those`, { timeout: 60000 }, async () => {
   const { tab, frame, bridge, seen } = await openHost(CAPS, { ...INLINE, theme }, { width: 760 });
   try {
     const { args, result } = balisong();
@@ -377,32 +366,28 @@ for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each ste
     await opened(frame);
     await walkTo(frame, how.id);
     await settled(tab, frame);
-    // The key: each part's colour and its name, from the parts diagram's labels (their asides in brackets left out).
-    const key = now(frame).locator('.steps-rig .rig-key li:not(.rig-also)');
-    assert.deepEqual(await key.allInnerTexts(), ['safe handle', 'blade', 'bite handle']);
+    // The names, from the parts diagram's labels (their asides in brackets left out), are in the picture, and there is no key.
+    const called = ['Safe handle', 'Blade', 'Bite handle'];
     const named = Object.fromEntries(rig.parts.map((p, k) => [p.id, k]));
-    for (const p of rig.parts) assert.ok(diagram.labels.find((l) => l.on === p.id).text.startsWith((await key.allInnerTexts())[named[p.id]]));
-    const swatches = await key.locator('.sw').evaluateAll((s) => s.map((x) => getComputedStyle(x).backgroundColor));
-    assert.deepEqual(swatches, ['rgb(160, 113, 74)', 'rgb(185, 190, 199)', 'rgb(217, 115, 60)'], 'the swatches are the parts’ tones: wood, metal, accent');
-    // Each step lights its parts that the model has ("pivot" is not one of them), in the drawing and in the key.
+    for (const p of rig.parts) assert.ok(diagram.labels.find((l) => l.on === p.id).text.startsWith(called[named[p.id]].toLowerCase()));
+    assert.equal(await now(frame).locator('.steps-rig .rig-key li:not(.rig-also)').count(), 0);
+    const names = now(frame).locator('.steps-rig .rig-name').filter({ visible: true });
+    // Each step lights its parts that the model has ("pivot" is not one of them), in the drawing and by their names.
     const seenTones = [];
     for (let i = 0; i < how.items.length; i++) {
       if (i > 0) await press(frame);
       await until(() => inPlay(frame), (k) => k === i, `step ${i + 1} in play`);
+      // The model moves on to this step's pose.
+      await until(() => now(frame).locator('.steps-rig .rig-stage').getAttribute('data-playing'), (playing) => playing === 'false', 'the model to stand');
       const lit = how.items[i].highlight.filter((id) => id in named);
       assert.deepEqual((await now(frame).locator('.steps-rig .rig-stage').getAttribute('data-lit')).split(' ').filter(Boolean), lit, `step ${i + 1} lights ${lit}`);
-      assert.deepEqual(await key.evaluateAll((ls) => ls.filter((l) => l.classList.contains('lit')).map((l) => l.innerText)), lit.map((id) => ['safe handle', 'blade', 'bite handle'][named[id]]), `the key names step ${i + 1}'s parts`);
-      // A part the model doesn't have is named under the key, by its label in the diagram, so the step still shows it.
+      assert.deepEqual((await names.allTextContents()).sort(), lit.map((id) => called[named[id]]).sort(), `the names in the picture are those of step ${i + 1}'s parts`);
+      // A part the model doesn't have is named under the picture, by its label in the diagram, so the step still shows it.
       const rest = how.items[i].highlight.filter((id) => !(id in named)).map((id) => diagram.labels.find((l) => l.on === id).text.replace(/\s*\([^)]*\)\s*$/, ''));
       const also = now(frame).locator('.steps-rig .rig-also');
-      if (rest.length) assert.equal(await also.textContent(), `Also: ${rest.join(', ')}`, `step ${i + 1} names the parts the model lacks`);
+      if (rest.length) assert.equal(await also.textContent(), `Also ${rest.join(', ')}`, `step ${i + 1} names the parts the model lacks`);
       else assert.ok(await also.isHidden(), `step ${i + 1} has no part the model lacks`);
-      assert.equal(await now(frame).locator('.steps-rig .rig-key li.dim').count(), rig.parts.length - lit.length, 'and dims the rest');
-      // Dimmed, a name is fainter than a lit one, and still readable.
-      const read = await keyContrast(key, theme === 'light' ? [255, 255, 255] : [48, 48, 46]);
-      for (const { text, ratio } of read) assert.ok(ratio >= 4.5, `"${text}" in the key at step ${i + 1} reads at ${ratio}:1`);
-      const ratios = (isLit) => read.filter((r) => r.lit === isLit).map((r) => r.ratio);
-      if (lit.length > 0 && lit.length < rig.parts.length) assert.ok(Math.max(...ratios(false)) < Math.min(...ratios(true)), `the lit names stand out: ${JSON.stringify(read)}`);
+      for (const { text, ratio } of await contrast(names)) assert.ok(ratio >= 4.5, `"${text}" in the picture at step ${i + 1} reads at ${ratio}:1`);
       seenTones.push(await tones(tab, frame));
     }
     // In the drawing: lit, a part shows in its own colour; dimmed, it fades to a ghost, so a lit part behind it shows
@@ -417,7 +402,7 @@ for (const theme of ['light', 'dark']) test(`in Claude's ${theme} look, each ste
     for (let k = 0; k < 5; k++) await tab.keyboard.press('ArrowRight');
     const turned = await tones(tab, frame);
     assert.ok(turned.accent >= 0.15 && turned.wood >= 0.5, `step 4, turned: both handles: ${JSON.stringify(turned)}`);
-    await now(frame).locator('.steps-rig .rig-key').evaluate((k) => k.scrollIntoView({ block: 'end' }));
+    await now(frame).locator('.steps-rig .rig-stage').evaluate((k) => k.scrollIntoView({ block: 'end' }));
     await snap(tab, 'walk-skill-steps');
     assert.deepEqual(seen.errors, []);
   } finally {
@@ -463,7 +448,7 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
       assert.match(await now(frame).locator('.rig-stage').textContent(), /Pose 2 of 5/);
       await now(frame).getByRole('button', { name: 'Previous pose' }).click();
       assert.equal(await now(frame).locator('.rig-caption .now').textContent(), rig.keyframes[0].caption);
-      // The parts are named here too, each once: in the picture while it is in sight, or in the key.
+      // The parts are named here too, each once: in the picture while something is said of it.
       const named = async () => {
         const [there, key] = await Promise.all(['.rig-name', '.rig-key li'].map((part) => now(frame).locator(part).filter({ visible: true }).allTextContents()));
         assert.equal(new Set([...there, ...key]).size, there.length + key.length, `a part named twice: ${there}; key: ${key}`);
@@ -474,7 +459,7 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
         await now(frame).getByRole('button', { name: 'Next pose' }).click();
         for (const name of await named()) seenNames.add(name);
       }
-      assert.deepEqual([...seenNames].sort(), ['bite handle', 'blade', 'safe handle']);
+      assert.deepEqual([...seenNames].sort(), ['Bite handle', 'Blade', 'Safe handle']);
       if (width === 760) await shoot(tab, frame, 'walk-skill-rig');
       assert.deepEqual(seen.errors, []);
     } finally {
@@ -485,7 +470,7 @@ for (const [width, ctx, touch] of [[760, INLINE, false], [390, PHONE, true]]) {
 
 test('on a phone the footage step says Load my clip can film the try; on a computer it says to film on a phone', { timeout: 60000 }, async () => {
   for (const [ctx, touch, width, said] of [
-    [PHONE, true, 390, 'This chat can’t use your camera. Load my clip can film your try: press it and pick the camera.'],
+    [PHONE, true, 390, 'This chat can’t use your camera. Load my clip can film your try. Press it and pick the camera.'],
     [INLINE, false, 760, 'This chat can’t use your camera. Film your try on your phone, then press Load my clip.'],
   ]) {
     const { tab, frame, bridge, seen } = await openHost(CAPS, ctx, { width, touch });
@@ -526,7 +511,7 @@ test('on a phone whose camera is refused, the footage step says Load my clip can
     const film = now(frame).getByRole('button', { name: 'Film my try' });
     assert.equal(await film.isDisabled(), false);
     await film.click();
-    await until(() => now(frame).locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Load my clip can film your try: press it and pick the camera.', 'the refusal, with what works on a phone');
+    await until(() => now(frame).locator('.try-note').textContent(), (t) => t === 'The camera can’t be used here. Load my clip can film your try. Press it and pick the camera.', 'the refusal, with what works on a phone');
     assert.deepEqual(seen.errors, []);
   } finally {
     await tab.close();

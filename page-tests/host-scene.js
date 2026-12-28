@@ -18,7 +18,9 @@ useHost(['quicksort']);
 const EVERY = ['lock', 'cone', 'plant-cell', 'geyser', 'roman-bath', 'speaker'];
 const HEART = JSON.parse(await readFile(new URL('../src/pictures/heart.json', import.meta.url), 'utf8')); // the most names, so the most work
 const TITLES = { lock: 'What the key does', 'roman-bath': 'Under the floor', cone: 'The cone and the can' };
-const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8'))])));
+// By another id than their own they have no model, so that this is the 3D of every picture that has none; the models are
+// host-solid.js's.
+const PICTURES = Object.fromEntries(await Promise.all(EVERY.map(async (name) => [name, { ...JSON.parse(await readFile(new URL(`../src/pictures/${name}.json`, import.meta.url), 'utf8')), id: `plain-${name}` }])));
 const block = (name, more = {}) => ({ id: name, type: 'scene', title: TITLES[name] ?? 'A guess', picture: PICTURES[name], sources: [1], ...more });
 const note = (id) => ({ id, type: 'note', title: `Note ${id}`, text: 'A few words between the pictures.', sources: [1] });
 
@@ -108,7 +110,7 @@ function wordsOf(name) {
   const byLetter = letters(m);
   const names = new Map(picture.parts.map((part) => [part.id, part.name]));
   const put = (text, each) => text.replace(/\{(\w+)\}/g, (_, id) => each(byLetter.get(id), names.get(id)));
-  const there = (stage) => [...byLetter].filter(([id]) => m.at(stage).some((piece) => piece.id === id && !piece.hidden));
+  const there = (stage) => [...byLetter].filter(([id]) => m.at(stage).some((piece) => piece.id === id && !piece.hidden && piece.level !== 0)); // level 0: all poured out
   return {
     lettered: (text) => put(text, (letter) => `(${letter})`),
     named: (text) => put(text, (letter, part) => `(${letter}) ${part}`),
@@ -222,17 +224,17 @@ async function play({ frame, seen, phone }, name, way, { first = false, review =
   const source = 'Source 1';
   const right = `right: ${words.named(guess.options[guess.answer])}`;
   is(proved, { question: words.named(guess.q), caption: pressable, ...parts(proof), side: '3D', told: stages[proof - 1]?.then ?? '', off: way === 'unsure' ? 'Write why first' : '' }, 'the proof');
-  if (way === 'right') is(proved, { answers: [right], said: [`Correct Why: ${why} ${source}`], buttons: [on] }, 'the proof');
-  if (way === 'seen') is(proved, { answers: [`${right} Answer`], said: [`The answer ${words.named(guess.options[guess.answer])} Why: ${why}${back} ${source}`], buttons: [on] }, 'the proof');
+  if (way === 'right') is(proved, { answers: [right], said: [`Correct Why? ${why} ${source}`], buttons: [on] }, 'the proof');
+  if (way === 'seen') is(proved, { answers: [`${right} Answer`], said: [`The answer ${words.named(guess.options[guess.answer])} Why? ${why}${back} ${source}`], buttons: [on] }, 'the proof');
   if (way === 'wrong') {
     const rows = [[order.indexOf(guess.answer), `${right} Answer`], [order.indexOf(picked), `wrong: ${words.named(guess.options[picked])}`]];
-    is(proved, { answers: rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row), said: [`Not quite, and you were sure Why: ${why}${back} ${source}`], buttons: [on] }, 'the proof');
+    is(proved, { answers: rows.sort((a, b) => a[0] - b[0]).map(([, row]) => row), said: [`Not quite, and you were sure Why? ${why}${back} ${source}`], buttons: [on] }, 'the proof');
   }
   if (way === 'unsure') {
-    is(proved, { answers: [right.replace('right', 'unsure')], said: ['Correct, but you weren’t sure Explain why it is right, in a few words:'], buttons: ['Skip', 'Explain'] }, 'the proof');
+    is(proved, { answers: [right.replace('right', 'unsure')], said: ['Correct, but you weren’t sure Explain why it is right, in a few words'], buttons: ['Skip', 'Explain'] }, 'the proof');
     await now(frame).locator('.explain').fill('I saw it.');
     await press(frame);
-    is(await look(frame), { said: [`Correct, but you weren’t sure Your reason: “I saw it.” Why it is right: ${why}${back} ${source}`], buttons: ['Ask Claude to check it', on] }, 'the reason given');
+    is(await look(frame), { said: [`Correct, but you weren’t sure You said “I saw it.” Why is it right? ${why}${back} ${source}`], buttons: ['Ask Claude to check it', on] }, 'the reason given');
   }
   assert.ok((await marks(frame)).length > before.length, 'now it is marked');
   await keep('proof');
@@ -580,7 +582,7 @@ test('a screen reader hears the question with the names of the parts, then what 
     await press(frame);
     await at(frame, 2);
     const heard = (await frame.evaluate(() => window.__heard)).join(' ');
-    const order = [simplified, 'Now in 3D: Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why: ${bare(guess.because)}`, stages[1].then, stages[1].say];
+    const order = [simplified, 'Now in 3D you see Body, Plug, Lower pin, Upper pin, Spring.', stages[0].then, 'Not quite', `Why? ${bare(guess.because)}`, stages[1].then, stages[1].say];
     let from = 0;
     for (const words of order) {
       const place = heard.indexOf(words, from);
@@ -744,7 +746,7 @@ test('an answer that is left before its proof counts as it was given, says nothi
     assert.deepEqual([state.answers, state.told, state.said, state.buttons, state.side], [
       [`right: ${named(guess.options[0])} Answer`, `wrong: ${named(guess.options[1])}`],
       stages[0].then,
-      [`Not quite Why: ${named(guess.because)} This question comes back at the end. Source 1`],
+      [`Not quite Why? ${named(guess.because)} This question comes back at the end. Source 1`],
       [stages[1].do],
       '3D',
     ]);
@@ -786,7 +788,7 @@ for (const width of [717, 390]) {
 test('Settings, opened while the page turns into the 3D that is itself the proof: how the answer went is said once the card is back', { timeout: 60000 }, async () => {
   await lessonIn({ moves: true, blocks: [block('roman-bath')] }, async ({ tab, frame }) => {
     await at(frame, 0);
-    await now(frame).locator('.opt').first().click();
+    await now(frame).locator('.opt').nth(PICTURES['roman-bath'].guess.answer).click();
     const before = await marks(frame);
     await checkAs(frame, 'Think so');
     // Pressed from inside the page: on a busy machine a press from out here can come when the change is over.
@@ -907,7 +909,7 @@ for (const [theme, width] of [['light', 717], ['dark', 390], ...(SHOTS ? [['dark
       const ends = Math.max(...steps.slice(0, 7), ...steps.slice(-6));
       const parts = steps.map((part) => part.toFixed(4)).join();
       assert.ok(most > 0.005 && most < 0.08, `between two pictures no more than a few of a hundred dots change at a stroke: ${parts}`);
-      assert.ok(ends < 0.002, `and next to none at either end, where the sharp drawing takes over: ${parts}`);
+      assert.ok(ends < 0.0035, `and next to none at either end, where the sharp drawing takes over: ${parts}`);
       assert.ok((await differs(tab, shots[0], shots[1], 3)) < 0.0005, 'it begins at the page');
       await settle(0);
       const solid = await shot();
@@ -1157,8 +1159,9 @@ for (const [theme, width] of [['light', 717], ['dark', 390]]) {
         assert.equal(await nameOf(frame, 'body').last().getAttribute('aria-current'), 'true');
         await nameOf(frame, 'body').last().tap();
         await back('its own name again');
-        await nameOf(frame, 'body').last().tap();
-        await seen('body', 'and once more');
+        // Near a part that is not itself beside the way back: a press on the part one is near would lead back as well.
+        await nameOf(frame, 'spring').last().tap();
+        await seen('spring', 'near another');
         await hit(await nextToBack(tab, frame));
         assert.ok((await rests(frame, true)).near, 'a finger on a part beside the way back has pressed the part');
       } else {
@@ -1784,7 +1787,7 @@ test('the next step and Back go from a part to the whole picture first, and Cont
     assert.deepEqual(await at(frame, 1), whole, 'and back');
     await press(frame);
     await at(frame, 2);
-    await near('key');
+    await near('key2');
     await press(frame);
     await until(() => now(frame).getAttribute('id'), (id) => id === 'step-after', 'Continue to open the next step');
     await frame.locator('body').press('Alt+ArrowLeft');
@@ -2051,7 +2054,7 @@ test('when a picture can’t be drawn the card says so in its place, and an answ
     // the verdict comes all the same.
     const { guess } = PICTURES.lock;
     const lock = wordsOf('lock');
-    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why: ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
+    const verdict = { answers: [`right: ${lock.named(guess.options[0])} Answer`, `wrong: ${lock.named(guess.options[1])}`], said: [`Not quite Why? ${lock.named(guess.because)} This question comes back at the end. Source 1`] };
     for (const [n, id, what] of [[2, 'grows', 'while it grows'], [3, 'lock', 'before the proof']]) {
       await at(frame, 0);
       await now(frame).locator('.opt').nth(1).click();

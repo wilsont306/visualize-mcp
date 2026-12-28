@@ -216,13 +216,14 @@ const LISTED = new Map([...EVERYDAY].map((w) => [w, about(w)]));
 
 // ---- A lesson's texts, in the order the student meets them ------------------------------------------------------
 
-// Each is { where, text, asked } for one that teaches (asked: the question it answers, whose words the student has read
-// by then), { asks } for one that asks, whose words are not held against anybody, or { shown } for the names the page
+// Each is { where, text, asked, beside } for one that teaches (asked: the question it answers, whose words the student has read
+// by then; beside: whether the idea it may name stands to its left, in the same row of a table), { asks } for one that asks, whose words are not held against anybody, or { shown } for the names the page
 // sets on a thing or over its text. What the review asks comes after the last block, and the key points last.
+const IDEA = 4; // words, at least, that say what something is
 function inOrder(lesson) {
   const texts = [];
   const review = [];
-  const teaches = (where, text, asked = '') => typeof text === 'string' && texts.push({ where, text: wordsOnly(text), asked });
+  const teaches = (where, text, asked = '', beside = false) => typeof text === 'string' && texts.push({ where, text: wordsOnly(text), asked, beside });
   const asks = (text) => typeof text === 'string' && texts.push({ asks: text });
   const shows = (...names) => texts.push({ shown: names.filter((n) => typeof n === 'string').join(' ') });
   const list = (v, each) => (v ?? []).forEach(each);
@@ -244,7 +245,7 @@ function inOrder(lesson) {
     teaches(`${at}.text`, b.text);
     teaches(`${at}.image.caption`, b.image?.caption);
     if (b.type === 'algorithm') shows(...Object.values(ALGORITHMS[b.algorithm]).flat(), 'comparisons');
-    list(b.keyframes, (f, k) => teaches(`${at}.keyframes[${k}].caption`, f.caption));
+    list(b.keyframes, (f, k) => (shows(...Object.values(f.names ?? {}), ...(f.arrows ?? []).map((a) => a.says)), teaches(`${at}.keyframes[${k}].caption`, f.caption)));
     if (b.type === 'steps')
       b.items.forEach((s, k) => {
         teaches(`${at}.items[${k}].text`, s.text);
@@ -255,7 +256,7 @@ function inOrder(lesson) {
     // A ready-made picture names its parts and says what each is.
     if (b.type === 'scene') shows(...(b.picture.parts ?? []).flatMap((p) => [p.name, p.small, p.about]));
     shows(...(b.columns ?? []));
-    list(b.rows, (r, k) => (shows(r.aspect), r.cells.forEach((c, n) => teaches(`${at}.rows[${k}].cells[${n}]`, c))));
+    list(b.rows, (r, k) => (shows(r.aspect), r.cells.forEach((c, n) => teaches(`${at}.rows[${k}].cells[${n}]`, c, '', r.cells.slice(0, n).some((left) => left.trim().split(/\s+/).length >= IDEA)))));
     list(b.cards, (c, k) => (teaches(`${at}.cards[${k}].back`, c.back, c.front), shows(c.front)));
     list(b.checkpoints, (c, k) => (shows(c.name), teaches(`${at}.checkpoints[${k}].what`, c.what)));
     list(b.questions, (q, k) => comments(`${at}.questions[${k}]`, q));
@@ -329,7 +330,7 @@ function readThrough(lesson, brief = {}) {
 
   const found = [];
   const given = new Set(); // the words of the course that the lesson has given so far
-  for (const { where, text, asked, asks, shown } of texts) {
+  for (const { where, text, asked, beside, asks, shown } of texts) {
     if (shown) keys(read(plainly(shown), known)).forEach((key) => given.add(key));
     const all = sentences(asks ?? text);
     const said = asked && keys(...sentences(asked)); // the words of a question, read before its comments
@@ -339,7 +340,7 @@ function readThrough(lesson, brief = {}) {
       if (long) why.push(`${long} words in one go: make it two sentences`);
       for (const w of english ? words : []) {
         if (given.has(w.key) || !ofCourse(w)) continue;
-        if (tells(s, standing(s, w), all[k + 1]?.sentence)) given.add(w.key);
+        if (beside || tells(s, standing(s, w), all[k + 1]?.sentence)) given.add(w.key);
         else if (where && !said?.has?.(w.key)) {
           why.push(`"${w.word}" ${FIRST_IDEA}`);
           given.add(w.key); // named once

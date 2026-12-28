@@ -257,19 +257,20 @@ test('a word that comes too early, or a few hard sentences, are no reason to sen
   assert.match(some(4), /Unless they have begun, .*call teach once more/);
 });
 
+// The two are measured in turn and the quickest of each counts: what else runs on the machine makes some rounds slower, not all.
 test('reading a lesson for hard sentences costs little beside checking it', () => {
-  const time = (f) => {
-    const took = [];
-    for (let i = 0; i < 60; i++) {
-      const from = performance.now();
-      f();
-      took.push(performance.now() - from);
-    }
-    return took.slice(20).sort((a, b) => a - b)[10];
+  const took = (f) => {
+    const from = performance.now();
+    f();
+    return performance.now() - from;
   };
   const { lesson, research } = BASICS;
-  const [plain, check] = [time(() => hardSentences(lesson, research)), time(() => checkLesson(lesson, { brief: research }))];
-  assert.ok(plain < 5 * check, `${plain.toFixed(2)} ms, and the checks ${check.toFixed(2)} ms`);
+  let [plain, check] = [Infinity, Infinity];
+  for (let i = 0; i < 60; i++) {
+    plain = Math.min(plain, took(() => hardSentences(lesson, research)));
+    check = Math.min(check, took(() => checkLesson(lesson, { brief: research })));
+  }
+  assert.ok(plain < 3 * check, `${plain.toFixed(2)} ms, and the checks ${check.toFixed(2)} ms`);
 });
 
 test('plain texts get no remark; the same said as a textbook does gets one', () => {
@@ -360,7 +361,7 @@ test('the tutor explains the same way, the plan asks for a comparison, and pract
       assert.equal(content[0].text.split('\n').filter((l) => /everyday thing it is like, and where the likeness stops/.test(l)).length, 1, kind);
     }
     const saved = await client.callTool({ name: 'save_research', arguments: QUICK.research });
-    assert.match(saved.content[0].text, /^Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course\.$/m);
+    assert.match(saved.content[0].text, /^Write what teaches as for a bright five-year-old, as teach's text says; what asks stays at the level of the course\. All of it, titles too, in full stops and commas, with no dash and no colon\.$/m);
     const { tools } = await client.listTools();
     assert.match(tools.find((t) => t.name === 'practice').description, /problems stay at the level of the course; hints and worked solutions explain as to a bright five-year-old/);
   } finally {
@@ -380,6 +381,24 @@ test('a word of what the research says they need to know first is theirs already
   const known = named({ prerequisites: ['What an atom and an electron are'] });
   assert.doesNotMatch(known, /electrons/);
   assert.match(known, /"enzyme" comes before what it is/);
+});
+
+test('a word that a pose of a 3D model has named is known from then on, as one on a drawing is', () => {
+  const model = (more) => ({ type: 'rig', id: 'm', title: 'The motor', parts: [{ id: 'coil', shape: 'box', size: [1, 1, 1] }], keyframes: [{ t: 0, caption: 'Look at the ring.', ...more }, { t: 1, turn: [0, 0, 90], names: { coil: '' } }] });
+  const lesson = (more) => ({ ...notes(), blocks: [model(more), ...notes('The commutator turns. So the commutator swaps the ends.').blocks] });
+  const research = brief('The commutator swaps the ends of the coil.');
+  assert.equal(whys(lesson({ names: { coil: '' } }), research).length, 1);
+  assert.deepEqual(whys(lesson({ names: { coil: 'Commutator' } }), research), []);
+  assert.deepEqual(whys(lesson({ arrows: [{ on: 'coil', way: [1, 0, 0], says: 'The commutator' }] }), research), []);
+});
+
+test('in a table a cell’s idea may stand to its left, in the same row', () => {
+  const table = (...cells) => ({ ...notes(), blocks: [{ type: 'compare', id: 'e', columns: ['What happens', 'Its name'], rows: [{ aspect: 'In water', cells }], sources: [1] }, ...notes('Then the hydration holds it in place.').blocks] });
+  const research = brief('In hydration water goes round an ion.');
+  assert.deepEqual(whys(table('Water sits round it as a coat.', 'Hydration'), research), []);
+  const early = (...cells) => whys(table(...cells), research).filter((why) => why.startsWith('"Hydration" comes before')).length;
+  assert.equal(early('No', 'Hydration'), 1, 'a word or two is no idea');
+  assert.equal(early('Hydration', 'Water sits round it as a coat.'), 1, 'to its right is too late');
 });
 
 test('a word that names a part of the student’s own notes is theirs already', () => {

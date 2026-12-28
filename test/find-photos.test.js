@@ -594,7 +594,7 @@ test('the plan, teach and the photo’s own fields say to use a photo that was s
     assert.ok(teach.includes(PHOTO_RULE));
     const { research } = (await client.callTool({ name: 'save_research', arguments: LEAF.research })).structuredContent;
     const taught = await client.callTool({ name: 'teach', arguments: { research, lesson: LEAF.lesson } });
-    assert.ok(taught.content[0].text.split('\n').includes(`No photos. ${PHOTO_RULE}`), taught.content[0].text);
+    assert.ok(taught.content[0].text.split('\n').includes('No photos. Fine for an abstract topic, or if Commons was too busy.'), taught.content[0].text);
   } finally {
     await client.close();
   }

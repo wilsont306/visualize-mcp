@@ -105,14 +105,14 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       s.frames = null;
       s.to.value = '';
       s.use.hidden = true;
-      s.status.textContent = `${name}: loading…`;
+      s.status.textContent = `${name} is loading…`;
       forget();
       foot();
       whenTimed(s.video, (length) => {
         if (s.clip !== clip) return;
         s.to.value = length.toFixed(1);
         s.use.hidden = false;
-        s.status.textContent = `${name}: ${length.toFixed(1)} s.`;
+        s.status.textContent = `${name} is ${length.toFixed(1)} s long.`;
         updateCompare();
         if (s.slot.getClientRects().length) reveal(s.slot); // not where the student has gone on
       });
@@ -129,7 +129,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
   // Your try: filmed with the camera, where the page may use it, or loaded from the device. Where the page may not film,
   // on a phone or tablet Load my clip can film it, since the device offers its camera there; on a computer, the student
   // films on their phone.
-  const ELSEWHERE = handheld ? 'Load my clip can film your try: press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
+  const ELSEWHERE = handheld ? 'Load my clip can film your try. Press it and pick the camera.' : 'Film your try on your phone, then press Load my clip.';
   const mayFilm = canFilm();
   let camera = mayFilm ? '' : `${mayAsk ? 'This chat can’t use your camera.' : 'The camera can’t be used here.'} ${ELSEWHERE}`; // why it can't be used
   you.note = el('p', { className: 'small-note try-note' }, camera);
@@ -313,7 +313,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       showReport();
     } catch (err) {
       if (signal.aborted) inReport('It stopped, as a clip was changed. Press Track and compare to start again.');
-      else inReport(`Could not track the clips: ${err.message}. The tracker needs the internet the first time.`);
+      else inReport(`The clips could not be tracked. ${err.message}. The tracker needs the internet the first time.`);
     } finally {
       tracker?.close?.();
       comparing = null;
@@ -332,7 +332,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     send.addEventListener('click', () => post([{ type: 'text', text: [`I compared my attempt at ${quoted(b.title ?? brief.topic)} with the pro clip, and they match ${result.similarity}%.`, result.summary, ...result.feedback.map((f) => f.text), 'What should I work on?'].join(' ') }], note));
     const note = el('p', { className: 'tutor-note' }, leaves);
     reports(
-      el('p', { className: 'similarity' }, `Match: ${result.similarity}%`),
+      el('p', { className: 'similarity' }, `${result.similarity}% match`),
       el('p', {}, result.summary),
       table(
         el(
@@ -350,7 +350,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       ...(result.feedback.length ? [] : [el('p', {}, 'No moment is more than 15° off. Work on timing, or try a harder clip.')]),
       ...(mayAsk ? [el('div', { className: 'actions' }, send), note] : []),
     );
-    say(`Match ${result.similarity}%. ${result.summary}`);
+    say(`${result.similarity}% match. ${result.summary}`);
     tell({ block: b.id, type: 'footage', similarity: result.similarity, summary: result.summary, feedback: result.feedback.map((f) => f.text), phases: result.phases });
   }
 
@@ -387,7 +387,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
     { className: 'refs' },
     ...refs.map((r) => {
       const s = sourceOf(r);
-      const link = el('a', { className: 'btn-row', href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, el('span', {}, el('b', {}, rich(s.title)), ' ', el('span', { className: 'small-note' }, `${clockText(r.start)} to ${clockText(r.end)}: `, own(r.what))));
+      const link = el('a', { className: 'btn-row', href: atTime(s.url, r.start), target: '_blank', rel: 'noopener noreferrer' }, el('span', {}, el('b', {}, rich(s.title)), ' ', el('span', { className: 'small-note' }, `${clockText(r.start)} to ${clockText(r.end)}. `, own(r.what))));
       link.addEventListener('click', (e) => {
         if (openLink) {
           e.preventDefault();
@@ -397,7 +397,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       return el('li', {}, link);
     }),
   );
-  const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((p) => el('li', {}, el('strong', {}, rich(p.name), ': '), rich(p.what)))) : null;
+  const checkpoints = b.checkpoints ? el('ul', { className: 'checkpoints' }, ...b.checkpoints.map((p) => el('li', {}, el('strong', {}, rich(p.name), '.'), ' ', rich(p.what)))) : null;
 
   c.free = true; // the step can be left without a clip
   // The camera never goes on out of the student's sight: it stops as they leave the step or scroll it away, and with the page hidden or closed.
@@ -427,7 +427,7 @@ export function footageBlock(b, { c, brief, say, tell, rich, own, post, openLink
       'details',
       { className: 'pro-compare' },
       el('summary', {}, 'Compare with a pro clip'),
-      el('p', { className: 'meta' }, 'Load a clip of the pro: a screen recording of a moment above, or any clip of the move, filmed from the same side as yours. Track and compare lines the two up and shows where they differ. Both stay on this device.'),
+      el('p', { className: 'meta' }, 'Load a clip of the pro. It can be a screen recording of a moment above, or any clip of the move. Pick one filmed from the same side as yours. Track and compare lines the two up and shows where they differ. Both stay on this device.'),
       el('div', { className: 'actions' }, loadPro, pro.file),
       pro.slot,
       el('div', { className: 'actions' }, compare, compareWhy),

@@ -44,6 +44,9 @@ async function call(name, args) {
 test('the tools are research_plan, find_photos, save_research, teach, practice and exam; teach shows the lesson page and practice the practice page', async () => {
   const { tools } = await client.listTools();
   const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+  // One more is for the page alone: a chat keeps it from Claude.
+  assert.deepEqual(byName.picture_model._meta.ui, { visibility: ['app'] });
+  delete byName.picture_model;
   assert.deepEqual(Object.keys(byName).sort(), ['exam', 'find_photos', 'practice', 'research_plan', 'save_research', 'teach']);
   assert.match(byName.teach._meta.ui.resourceUri, PAGE_URI);
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
@@ -57,7 +60,7 @@ test('the tools are research_plan, find_photos, save_research, teach, practice a
 
 test('teach names the lesson page and practice the practice page, each by one address that resources/list lists; the address from before the hash still answers', async () => {
   const { tools } = await client.listTools();
-  const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui).map((t) => [t.name, t]));
+  const showing = Object.fromEntries(tools.filter((t) => t._meta?.ui?.resourceUri).map((t) => [t.name, t]));
   assert.deepEqual(Object.keys(showing).sort(), ['exam', 'practice', 'teach']);
   // The address and the older key some hosts read say the same, on each tool.
   for (const t of Object.values(showing)) assert.equal(t._meta['ui/resourceUri'], t._meta.ui.resourceUri, `one address on ${t.name}`);
@@ -323,7 +326,7 @@ test('teach asks for one thing: what is to be sent again has all its remarks men
     hard(1)(lesson);
     lesson.blocks.push(...['p2', 'p3'].map((id) => ({ ...lesson.blocks.find((b) => b.type === 'practice'), id })));
   });
-  assert.match(long, /^It takes about \d+ min, more than the 12 a lesson may take\. Unless they have begun, cut it and send it again:/m);
+  assert.match(long, /^It takes about \d+½? min, more than the 12 a lesson may take\. Unless they have begun, cut about \d+½? min and send it again:/m);
   assert.match(long, /^In the same go, say these as to a bright five-year-old/m);
   assert.match(long, /^No "keyPoints"\. Give the lesson/m);
   assert.match(long, TURNED('Take'));
@@ -350,14 +353,14 @@ test('the teach tool asks for lessons that teach', async () => {
     /start from something they have seen or done .*one comparison per idea/i,
     /about twelve words\. Say who does what/,
     /everyday words first, the course's word last, once the idea stands/i,
-    /an expert agrees with every sentence.*Leave out no fact, unit or condition/,
+    /an expert agrees with each sentence.*Leave out no fact, unit or condition/,
     /never talking down/,
     /predict question before the block that shows its answer/,
     /quiz and practice ask only about what an earlier block taught/i,
     /one goal/i,
     /12 minutes at most, or 15 on the student's own notes/,
     /4 to 8 blocks/,
-    /one idea per note/i,
+    /one idea and one new word per note/i,
     /last question or problem the goal itself, on a new case/,
     /"title" .*names its idea/,
     /"level"/,

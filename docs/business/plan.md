@@ -1,6 +1,6 @@
 # Marketing plan and business model
 
-Written on 18 December 2026 for `visualize-mcp` ("learn") 0.2.0, MIT. What it says about learn itself was brought up to date on 25 December 2026, for 0.6.0. **Prices, rules, laws, studies and other people's products are as of 18 December 2026**, with links to where they came from; they have not been checked since. Where a source was a third-party summary, or the sources disagreed, the text says so. Numbers marked **hypothesis** are guesses to test, not facts.
+Written on 18 December 2026 for `visualize-mcp` 0.2.0, MIT, which was still called "learn" then. What it says about Visualize itself was brought up to date on 25 December 2026, for 0.6.0. **Prices, rules, laws, studies and other people's products are as of 18 December 2026**, with links to where they came from; they have not been checked since. Where a source was a third-party summary, or the sources disagreed, the text says so. Numbers marked **hypothesis** are guesses to test, not facts.
 
 A gap to know about: the Cloudflare pricing pages couldn't be opened directly from the research environment. The Cloudflare figures come from search snippets of those pages, so check them on [the Workers pricing page](https://developers.cloudflare.com/workers/platform/pricing/) before relying on them.
 
@@ -31,16 +31,16 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 
 ### The landscape, honestly
 
-| Product | What it does | Price (see notes) | How "learn" differs |
+| Product | What it does | Price (see notes) | How Visualize differs |
 |---|---|---|---|
-| ChatGPT Study Mode | Socratic tutoring inside ChatGPT, free for logged-in users since July 2025 ([TechCrunch](https://techcrunch.com/2025/07/29/openai-launches-study-mode-in-chatgpt)) | Free | Study Mode is a conversation style. "learn" adds research gating, cited sources, computed animations, runnable code and footage tracking |
-| Claude learning modes | Socratic "Learning" style ([Tom's Guide](https://www.tomsguide.com/ai/claudes-new-learning-modes-take-on-chatgpts-study-mode-heres-what-they-do)) | Included in Claude plans | Same as above. They complement each other: "learn" runs inside Claude |
-| NotebookLM | Study aids grounded in sources you upload | Free tier, plus a paid Plus via Google's AI plans ([TechCrunch](https://techcrunch.com/?p=2963132)); current price not confirmed | NotebookLM grounds on *your* uploads. "learn" can start from your notes too and checks them on the web, finds sources itself when you have none, builds interactive lessons, and covers physical skills |
-| Khanmigo | AI tutor on Khan Academy's content | $4/month or $44/year for learners, US only ([Toolradar](https://toolradar.com/tools/khanmigo/pricing), third-party) | Khanmigo is a curated K-12 curriculum. "learn" covers any topic, for adults, inside the chat they already use |
-| Brilliant | Interactive STEM courses | About $150/year or $25/month, varies by country ([Coddy comparison](https://coddy.tech/vs/brilliant-pricing), third-party) | Brilliant is hand-made, polished and fixed in scope. "learn" covers any topic on demand but is less polished |
-| StudyFetch / Turbo AI (TurboLearn) | Turns your notes and lectures into flashcards and quizzes | Around $20/month on their App Store listings ([zemith](https://www.zemith.com/en/learn/studyfetch-pricing), [courseplatformsreview](https://www.courseplatformsreview.com/blog/turbolearn-ai-pricing/)); sources conflict | They turn material into study aids. "learn" turns it into a lesson, checked on the web, and also teaches new topics and skills from researched sources |
+| ChatGPT Study Mode | Socratic tutoring inside ChatGPT, free for logged-in users since July 2025 ([TechCrunch](https://techcrunch.com/2025/07/29/openai-launches-study-mode-in-chatgpt)) | Free | Study Mode is a conversation style. Visualize adds research gating, cited sources, computed animations, runnable code and footage tracking |
+| Claude learning modes | Socratic "Learning" style ([Tom's Guide](https://www.tomsguide.com/ai/claudes-new-learning-modes-take-on-chatgpts-study-mode-heres-what-they-do)) | Included in Claude plans | Same as above. They complement each other: Visualize runs inside Claude |
+| NotebookLM | Study aids grounded in sources you upload | Free tier, plus a paid Plus via Google's AI plans ([TechCrunch](https://techcrunch.com/?p=2963132)); current price not confirmed | NotebookLM grounds on *your* uploads. Visualize can start from your notes too and checks them on the web, finds sources itself when you have none, builds interactive lessons, and covers physical skills |
+| Khanmigo | AI tutor on Khan Academy's content | $4/month or $44/year for learners, US only ([Toolradar](https://toolradar.com/tools/khanmigo/pricing), third-party) | Khanmigo is a curated K-12 curriculum. Visualize covers any topic, for adults, inside the chat they already use |
+| Brilliant | Interactive STEM courses | About $150/year or $25/month, varies by country ([Coddy comparison](https://coddy.tech/vs/brilliant-pricing), third-party) | Brilliant is hand-made, polished and fixed in scope. Visualize covers any topic on demand but is less polished |
+| StudyFetch / Turbo AI (TurboLearn) | Turns your notes and lectures into flashcards and quizzes | Around $20/month on their App Store listings ([zemith](https://www.zemith.com/en/learn/studyfetch-pricing), [courseplatformsreview](https://www.courseplatformsreview.com/blog/turbolearn-ai-pricing/)); sources conflict | They turn material into study aids. Visualize turns it into a lesson, checked on the web, and also teaches new topics and skills from researched sources |
 | Duolingo | Gamified languages | Super about $84/year, but tested per user ([dealnews](https://www.dealnews.com/features/duolingo/cost)) | Different niche. Duolingo's streaks and spacing are the model for the paid tier |
-| Excalidraw MCP App | Hand-drawn diagrams inside Claude ([Claude connector page](https://claude.com/connectors/excalidraw-app-demo)) | Free, MIT | Diagrams only. "learn" is a full lesson with checking |
+| Excalidraw MCP App | Hand-drawn diagrams inside Claude ([Claude connector page](https://claude.com/connectors/excalidraw-app-demo)) | Free, MIT | Diagrams only. Visualize is a full lesson with checking |
 
 **Real differentiators:**
 1. **Research-first, enforced by the server.** Lessons are refused without 3+ cited sources from 2+ sites (for a lesson on the learner's own notes, those and 2+ web pages), and practice that copies a source's exercise is refused. No competitor above *enforces* citations.
@@ -55,7 +55,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 - How a student did isn't kept between lessons, only the research, for 30 days. So there's no spaced repetition. [Dunlosky et al. 2013](https://pubmed.ncbi.nlm.nih.gov/26173288/) rate spacing among the highest-utility techniques.
 - Chat hosts can build similar features natively.
 
-**The evidence to cite in marketing:** unguarded GPT-4 access left high-school students doing worse once it was taken away, while a tutor with guardrails largely avoided the harm ([Bastani et al., PNAS 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)). A carefully designed AI tutor beat in-class active learning in a Harvard physics RCT ([Kestin et al., Sci Reports 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12179260/)). Say that design is what made the difference in both studies. Don't claim "learn" has been shown to work: it hasn't been studied.
+**The evidence to cite in marketing:** unguarded GPT-4 access left high-school students doing worse once it was taken away, while a tutor with guardrails largely avoided the harm ([Bastani et al., PNAS 2025](https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education/)). A carefully designed AI tutor beat in-class active learning in a Harvard physics RCT ([Kestin et al., Sci Reports 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12179260/)). Say that design is what made the difference in both studies. Don't claim Visualize has been shown to work: it hasn't been studied.
 
 ---
 
@@ -99,7 +99,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 
 - **Free forever:** local npx/.mcpb, plus the hosted connector, every lesson type, and in-session review. The core must stay complete. It is the marketing.
 - **Pro: $5/month or $40/year (hypothesis).** The reasoning:
-  - The learner already pays for a chat model (often around $20/month), so "learn" is an add-on, not a replacement. It should cost a fraction of that.
+  - The learner already pays for a chat model (often around $20/month), so Visualize is an add-on, not a replacement. It should cost a fraction of that.
   - It sits between Khanmigo ($4/month, $44/year) and the study-aid apps (around $20/month) and Brilliant (about $150/year). Charging more than Khanmigo is hard to justify for a solo product without a curriculum. Charging far less than the study apps leaves room to raise prices later.
   - Marginal cost per user is close to zero (section 5), so the price is about perceived value, not cost recovery.
   - Test it: show $5 to some waitlist visitors and $8 to others (a "fake door" or pre-order), and ask what they'd pay in user interviews.
@@ -130,7 +130,7 @@ A shorter version for directory listings: *"Research-first interactive lessons i
 2. **"Watch it refuse"**: ask for a lesson with no research and the server says no, then it researches. This shows the trust angle in 15 seconds.
 3. **Balisong Y2K rollover (trainer)**: the 3D rig at ¼ speed, then a side-by-side of a learner's clip and a pro's with the moments where angles differ most highlighted.
 4. **"Python lists in 5 minutes"**: predict the output, run it, modify it.
-5. **Side by side**: a plain chat answer versus the same question with "learn". The difference is visible immediately.
+5. **Side by side**: a plain chat answer versus the same question with Visualize. The difference is visible immediately.
 
 ### 6-week launch plan
 
@@ -192,7 +192,7 @@ The hosted server keeps nothing about people by design: only research, under ran
 | **Copyright of sources** | Lessons link to sources and don't reproduce them. The copy check refuses copied exercises. Pro footage is linked, never hosted, and learners load clips locally. For paid packs, require original content plus a licence attestation from creators, and add a takedown contact. This isn't legal advice: get a lawyer's review before selling packs |
 | **Safety for physical skills** (balisong cuts, local knife laws, yo-yo injuries) | Skill briefs already require cited safety advice. Make "use a trainer (no sharp edge)" a default safety step for blade topics. Market only with trainers. Add a line saying knife laws vary by place and the learner is responsible. Avoid demos that glamorise live blades |
 | **Children / COPPA** if targeting students | Don't target under-18s while Claude's consumer terms require 18+ ([terms](https://www.anthropic.com/legal/archive/99fb8cc5-8a81-4f86-bd11-16ac3503419c)). The hosted server asks for no personal data and has no sign-in. A lesson on a student's own notes keeps what they teach, in short, for 30 days, and only the model's instructions keep names and private things out of it. Collect no more than that for the free tier. Any accounts feature needs an age gate, and children's data needs COPPA review ([amended rule](https://www.federalregister.gov/documents/2025/04/22/2025-05904/childrens-online-privacy-protection-rule)) |
-| **Trademark** | Don't use "Claude" or "Anthropic" in the product name, domain, logo or package name. Saying "works with Claude" in plain text is the accepted pattern ([summary of Anthropic's guidance](https://claudeissues.com/issue/24600-docs-branding-guidelines-should-address-third-party-projects-that-wrap-claude-co), secondary; the official guidelines are linked from [anthropic.com/legal](https://anthropic.com/legal)). Anthropic has pushed a project to rename over a Claude-like name ([trademark blog](https://secureyourtrademark.com/blog/anthropic-forces-clawdbot-to-rebrand-as-moltbot/), secondary). Also note that "learn" is generic: it's hard to search for and to protect. Consider a distinctive brand name before the launch |
+| **Trademark** | Don't use "Claude" or "Anthropic" in the product name, domain, logo or package name. Saying "works with Claude" in plain text is the accepted pattern ([summary of Anthropic's guidance](https://claudeissues.com/issue/24600-docs-branding-guidelines-should-address-third-party-projects-that-wrap-claude-co), secondary; the official guidelines are linked from [anthropic.com/legal](https://anthropic.com/legal)). Anthropic has pushed a project to rename over a Claude-like name ([trademark blog](https://secureyourtrademark.com/blog/anthropic-forces-clawdbot-to-rebrand-as-moltbot/), secondary). |
 | **Abuse of the open hosted URL** (scripted spam filling KV) | Rate-limit per IP at the Worker. Cap brief size (the limits exist). Keep the 30-day expiry |
 | **Solo-maintainer burnout** | Keep the free core small. Say no to features outside the beachheads. Use issue templates |
 

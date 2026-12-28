@@ -56,7 +56,7 @@ test('a rig eases between keyframes and carries joints forward', () => {
   assert.equal(poseAt(knife, 0).joints.blade, 0);
   assert.equal(poseAt(knife, 1).joints.blade, 90, 'halfway in time is halfway in angle (smoothstep is symmetric)');
   assert.ok(poseAt(knife, 0.5).joints.blade < 45, 'it starts gently');
-  assert.deepEqual(poseAt(knife, 3).joints, { blade: 180, bite: -90 });
+  assert.deepEqual({ ...poseAt(knife, 3).joints }, { blade: 180, bite: -90 });
   assert.deepEqual(poseAt(knife, 9).turn, [0, 90, 0]);
   assert.deepEqual(partOrder({ parts: [...knife.parts].reverse() }).map((p) => p.id), ['safe', 'blade', 'bite']);
 });

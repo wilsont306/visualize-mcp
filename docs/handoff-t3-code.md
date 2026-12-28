@@ -9,11 +9,11 @@ For an agent that runs in T3 Code on the owner's own computer. [`HANDOFF.md`](HA
 
 ## Start
 
-`main` holds 0.5.0. What becomes 0.6.0 is on `claude/release-next` until it is merged. In the owner's clone:
+`main` holds 0.8.0. In the owner's clone:
 
 ```bash
-git fetch
-git checkout claude/release-next
+git checkout main
+git pull
 npm install
 npm install -g playwright
 npx playwright install chromium
@@ -25,5 +25,5 @@ T3 Code can give each piece of work a worktree of its own.
 ## On Windows
 
 - PowerShell 5 has no `&&`: run each command on its own line.
-- It takes `--` only in quotes: `claude mcp add --scope user --transport stdio learn "--" npx -y visualize-mcp`.
+- It takes `--` only in quotes: `claude mcp add --scope user --transport stdio visualize "--" npx -y visualize-mcp`.
 - To save the pictures of a page test, name a folder first: `$env:SHOTS = "C:\shots"`. Then run the test.

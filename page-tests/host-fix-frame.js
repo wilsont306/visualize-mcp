@@ -476,17 +476,30 @@ for (const [where, start, pace] of [
         const s = await inSight(h, parts);
         assert.deepEqual(s.out, [], `${what}: ${JSON.stringify(s)}`);
       };
-      await thumb(h, '#step-check .opt:nth-child(2)');
+      // The page deals the answers out: which stands where comes from their words.
+      const { options, answer } = blocks[1].questions[0];
+      const dealt = await h.frame.locator('#step-check .opt').allTextContents();
+      const right = dealt.findIndex((text) => text.includes(options[answer]));
+      assert.ok(right >= 0, `the right one of ${JSON.stringify(dealt)}`);
+      const option = (i) => `#step-check .opt:nth-child(${i + 1})`;
+      await thumb(h, option(right ? 0 : 1));
       await press('Check');
       await press('Try again');
       await seen('a second try at the first', { words: '.q' });
-      await thumb(h, '#step-check .opt:nth-child(3)');
+      await thumb(h, option(right));
       await press('Check');
       await press('Next question');
       await seen('the second question');
+      const beside = async (words) => {
+        assert.equal((await h.frame.locator('#step-check > .cell > .acts .sec button').first().textContent()).trim(), words);
+        await thumb(h, '#step-check > .cell > .acts .sec button');
+      };
       await thumb(h, '#step-check .moves button:not(:disabled)');
       await press('Check');
-      await thumb(h, '#step-check > .cell > .acts .sec button'); // Show answer
+      await beside('Need a hint?');
+      await thumb(h, '#step-check .moves button:not(:disabled)');
+      await press('Check');
+      await beside('Show answer');
       await press('Next question');
       await seen('the third question');
       for (const list of await h.frame.locator('#step-check select').all()) await list.selectOption({ index: 1 });

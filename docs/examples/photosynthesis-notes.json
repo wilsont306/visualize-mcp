@@ -1,8 +1,8 @@
 {
   "research": {
-    "topic": "Photosynthesis: the two stages",
+    "topic": "The two stages of photosynthesis",
     "kind": "concept",
-    "summary": "From one page of lecture notes. Light charges ATP and NADPH in the thylakoids and splits water. The Calvin cycle spends them in the stroma to build sugar from CO₂. The notes are right but for one line: the oxygen comes from the water, not from the CO₂.",
+    "summary": "From one page of lecture notes. Light charges ATP and NADPH in the thylakoids and splits water. The Calvin cycle spends them in the stroma to build sugar from CO₂. The notes are right but for one line. The oxygen comes from the water, not from the CO₂.",
     "sources": [
       {
         "id": 1,
@@ -16,21 +16,21 @@
         "title": "The first stage",
         "part": "Light reactions",
         "type": "notes",
-        "note": "In the thylakoids: light and water in, ATP and NADPH out. Its line on the oxygen is put right by source 7."
+        "note": "What happens in the thylakoids. Light and water go in, ATP and NADPH come out. Its line on the oxygen is put right by source 7."
       },
       {
         "id": 3,
         "title": "The second stage",
         "part": "Calvin cycle",
         "type": "notes",
-        "note": "In the stroma: CO₂, ATP and NADPH in, G3P out. Asks why it stops soon after the light goes off."
+        "note": "What happens in the stroma. CO₂, ATP and NADPH go in, G3P comes out. Asks why it stops soon after the light goes off."
       },
       {
         "id": 4,
         "title": "What the exam asks",
         "part": "Exam",
         "type": "notes",
-        "note": "For each stage: where it happens, what goes in, what comes out. And a question from last year."
+        "note": "Where each stage happens, what goes in and what comes out. And a question from last year."
       },
       {
         "id": 5,
@@ -54,7 +54,7 @@
         "url": "https://digfir-published.macmillanusa.com/life11e/life11e_ch10_4.html",
         "type": "book",
         "extract": true,
-        "note": "Water with heavy oxygen gave heavy oxygen gas; carbon dioxide with heavy oxygen did not."
+        "note": "Water with heavy oxygen gave heavy oxygen gas. Carbon dioxide with heavy oxygen did not."
       }
     ],
     "facts": [
@@ -72,20 +72,20 @@
         ]
       },
       {
-        "text": "The light reactions happen in the thylakoids. Light and water go in; ATP, NADPH and oxygen come out.",
+        "text": "The light reactions happen in the thylakoids. Light and water go in. ATP, NADPH and oxygen come out.",
         "sources": [
           2,
           5
         ]
       },
       {
-        "text": "The oxygen gas comes from the water that is split. With oxygen-18 in the water the gas had it; with oxygen-18 in the CO₂ it did not (Ruben and Kamen, 1941).",
+        "text": "The oxygen gas comes from the water that is split. With oxygen-18 in the water the gas had it. With oxygen-18 in the CO₂ it did not (Ruben and Kamen, 1941).",
         "sources": [
           7
         ]
       },
       {
-        "text": "The Calvin cycle happens in the stroma. CO₂, ATP and NADPH go in; G3P, a sugar with 3 carbons, comes out.",
+        "text": "The Calvin cycle happens in the stroma. CO₂, ATP and NADPH go in. G3P, a sugar with 3 carbons, comes out.",
         "sources": [
           3,
           5
@@ -120,13 +120,13 @@
     ],
     "misconceptions": [
       {
-        "text": "The oxygen comes from the CO₂, since that has oxygen in it.",
+        "text": "People think the oxygen comes from the CO₂, because that has oxygen in it. But it comes from the water.",
         "sources": [
           7
         ]
       },
       {
-        "text": "“Dark reactions” happen at night. They stop soon after the light goes off.",
+        "text": "People think the “dark reactions” happen at night. But they stop soon after the light goes off.",
         "sources": [
           3,
           6
@@ -150,14 +150,14 @@
     ]
   },
   "lesson": {
-    "topic": "Photosynthesis: the two stages",
+    "topic": "The two stages of photosynthesis",
     "level": "beginner",
     "goal": "Explain where each stage of photosynthesis happens, what goes in, what comes out and what stops it.",
     "keyPoints": [
-      "Light reactions, in the thylakoids: light and water go in. Oxygen, ATP and NADPH come out.",
-      "Calvin cycle, in the stroma: CO₂, ATP and NADPH go in. Sugar comes out, and ADP and NADP⁺ go back.",
-      "Change in your notes, under Light reactions: the oxygen comes from the water, not from the CO₂.",
-      "Each stage needs what the other gives back. Now try last year’s question in your notes: the plant in the dark cupboard."
+      "The light reactions happen in the thylakoids. Light and water go in. Oxygen, ATP and NADPH come out.",
+      "The Calvin cycle happens in the stroma. CO₂, ATP and NADPH go in. Sugar comes out, and ADP and NADP⁺ go back.",
+      "Change one line in your notes, under Light reactions. The oxygen comes from the water, not from the CO₂.",
+      "Each stage needs what the other gives back. Now try last year’s question in your notes, about the plant in the dark cupboard."
     ],
     "blocks": [
       {
@@ -184,15 +184,15 @@
             "kind": "predict",
             "q": "Water (H₂O) and carbon dioxide (CO₂) both hold oxygen. In 1941 scientists marked the oxygen in the water only, by using a heavier kind. Where did the mark turn up?",
             "options": [
-              "In the sugar, as the oxygen gas comes from the CO₂",
-              "In the oxygen gas, as that comes from the water",
-              "In both, as each of them gives half of the gas"
+              "In the sugar, because the oxygen gas comes from the CO₂",
+              "In the oxygen gas, because that comes from the water",
+              "In both, because each of them gives half of the gas"
             ],
             "answer": 1,
             "why": [
-              "Your notes say this too, and CO₂ does hold oxygen. But look two lines up in your notes: which of the two is split when the light comes in?",
+              "Your notes say this too, and CO₂ does hold oxygen. But look two lines up in your notes. Which of the two is split when the light comes in?",
               null,
-              "It sounds fair, as both hold oxygen. But the light breaks only one of the two apart. Which one do your notes say is split?"
+              "It sounds fair, because both hold oxygen. But the light breaks only one of the two apart. Which one do your notes say is split?"
             ],
             "because": "The mark came out in the gas. With the mark in the CO₂ instead, the gas had none. So the oxygen you breathe was once part of water. Your notes say it comes from the CO₂. That one line needs changing.",
             "hint": "Your notes name one thing that is split in the light reactions.",
@@ -520,7 +520,7 @@
             "side": "below"
           }
         ],
-        "text": "The little sacs in a stack are the thylakoids. Light does its work there. The liquid around them is the stroma. Sugar is built there. Follow the arrows: what goes in, and what comes out?",
+        "text": "The little sacs in a stack are the thylakoids. Light does its work there. The liquid around them is the stroma. Sugar is built there. Follow the arrows. What goes in, and what comes out?",
         "sources": [
           2,
           3,
@@ -549,7 +549,7 @@
           },
           {
             "name": "Batteries get charged",
-            "text": "The push of the light is stored in two tiny batteries. Books call them ATP and NADPH. So far, these are the light reactions.",
+            "text": "The push of the light is stored in two tiny batteries. They are called ATP and NADPH. So far, these are the light reactions.",
             "diagram": "rooms",
             "highlight": [
               "sac1",
@@ -561,7 +561,7 @@
           },
           {
             "name": "Sugar gets built",
-            "text": "In the liquid, a helper called rubisco grabs CO₂. The batteries give the push to build it into a small sugar, G3P. Books call the grabbing carbon fixation, and all of this the Calvin cycle.",
+            "text": "In the liquid, a helper called rubisco grabs CO₂. The batteries give the push to build it into a small sugar, G3P. The grabbing is called carbon fixation, and all of this is the Calvin cycle.",
             "diagram": "rooms",
             "highlight": [
               "calvin",
@@ -646,7 +646,7 @@
         "questions": [
           {
             "kind": "label",
-            "q": "Put the names back: what goes in here, and what comes out?",
+            "q": "Put the names back. What goes in here, and what comes out?",
             "diagram": "rooms",
             "targets": [
               "water",
@@ -695,10 +695,10 @@
             "kind": "choice",
             "q": "A plant stands in bright light. Now all the CO₂ around it is taken away. What happens to the light reactions, and why?",
             "options": [
-              "They go on as before, as they never use CO₂ themselves",
-              "They slow down, as no ADP and NADP⁺ come back to them",
-              "They speed up, as more ATP and NADPH are left for them",
-              "They run, but give off no oxygen, as that is made of CO₂"
+              "They go on as before, because they never use CO₂ themselves",
+              "They slow down, because no ADP and NADP⁺ come back to them",
+              "They speed up, because more ATP and NADPH are left for them",
+              "They run, but give off no oxygen, because that is made of CO₂"
             ],
             "answer": 1,
             "why": [
@@ -712,9 +712,9 @@
             "again": {
               "q": "A plant gets light and CO₂, but its water runs out. Which stage is stuck first, and why?",
               "options": [
-                "The light reactions, as they have no water to split",
-                "The Calvin cycle, as it has no water to split",
-                "Both at once, as each of them splits its own water"
+                "The light reactions, because they have no water to split",
+                "The Calvin cycle, because it has no water to split",
+                "Both at once, because each of them splits its own water"
               ],
               "answer": 0,
               "why": [
