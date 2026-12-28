@@ -1,5 +1,5 @@
 // Stand-ins for what the server on Cloudflare talks to: Workers KV, Neon's database and Google. Used by test/accounts.test.js and
-// test/link.test.js, by page-tests/worker-accounts.js in Cloudflare's runtime, and by whatever opens the pages in a browser.
+// test/link.test.js, by page-tests/worker-accounts.js in Cloudflare's runtime, and by page-tests/host-link.js in a browser.
 //
 // The database is a real Postgres (PGlite) with the real tables from db/001.sql, asked in the words of Neon's HTTP address, and
 // as the role that file makes: what the role may not do fails here too. Google is a server that holds a sign-in to Google's rules.
@@ -22,6 +22,11 @@ const ROLE = 'visualize_app';
 export const CLIENT = { id: 'client-of-the-tests', secret: 'secret-of-the-tests' };
 export const SITE = 'https://learn.example.com';
 
+async function at(server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => (server.close(done), server.closeAllConnections())) };
+}
 async function listen(answer) {
   const server = createServer(async (req, res) => {
     let body = '';
@@ -29,9 +34,7 @@ async function listen(answer) {
     const [status, said, headers = {}] = await answer(req, body).catch((err) => [500, `the stand-in failed: ${err.stack}`]);
     res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(typeof said === 'string' ? said : JSON.stringify(said));
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => (server.close(done), server.closeAllConnections())) };
+  return at(server);
 }
 
 /**
@@ -216,3 +219,15 @@ export async function claude(server, { site = SITE } = {}) {
 export const load = async (name) => JSON.parse(await readFile(new URL(`../docs/examples/${name}.json`, import.meta.url), 'utf8'));
 /** What a lesson's page opens, as its script says it. */
 export const bakedIn = (page) => JSON.parse(page.match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
+
+/** The server at an address of its own on this computer, for a real browser: { url, close }. */
+export async function listening(fetch) {
+  const server = createServer(async (req, res) => {
+    const pieces = [];
+    for await (const piece of req) pieces.push(piece);
+    const answer = await fetch(new Request(new URL(req.url, `http://${req.headers.host}`), { method: req.method, headers: Object.entries(req.headers), ...(pieces.length ? { body: Buffer.concat(pieces) } : {}) }));
+    res.writeHead(answer.status, [...answer.headers].flat());
+    res.end(Buffer.from(await answer.arrayBuffer()));
+  });
+  return at(server);
+}

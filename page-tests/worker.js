@@ -1,21 +1,19 @@
 // npm run test:worker
 //
-// Runs the Cloudflare Worker in Cloudflare's own runtime (wrangler dev, with a local KV namespace) and talks to it as
-// Claude would: over Streamable HTTP. Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js
-// is the Worker, pointed at it. Slower than npm test, and npx fetches wrangler the first time.
+// Runs the Cloudflare Worker in Cloudflare's own runtime (wrangler.js) and talks to it as Claude would: over Streamable HTTP.
+// Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js is the Worker, pointed at it. It has no
+// settings for accounts, as on a server whose owner has not set them: worker-accounts.js has the Worker with accounts. Slower
+// than npm test.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { startWorker } from './wrangler.js';
 
 const ROOT = new URL('../', import.meta.url);
-const PORT = 8700 + Math.floor(Math.random() * 200);
-const BASE = `http://127.0.0.1:${PORT}`;
 const load = async (name) => JSON.parse(await readFile(new URL(`docs/examples/${name}.json`, ROOT), 'utf8'));
 const PY = await load('python-basics');
 
@@ -33,32 +31,16 @@ const commons = createServer((req, res) => {
   return send('application/json', JSON.stringify({ query: { pages: [photo('Moved.jpg', 'moved.jpg', 2), photo('Knot.jpg', 'small.jpg', 1), photo('Big.gif', 'big.gif', 3)] } }));
 });
 
-let dev;
-let output = '';
+let worker, BASE;
 before(async () => {
   commons.listen(0, '127.0.0.1');
   await once(commons, 'listening');
-  dev = spawn('npx', ['wrangler', 'dev', 'page-tests/worker-commons.js', '--var', `COMMONS:http://127.0.0.1:${commons.address().port}`, '--port', String(PORT), '--ip', '127.0.0.1'], {
-    cwd: ROOT,
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    shell: process.platform === 'win32',
-    detached: process.platform !== 'win32', // its own process group, so after() can stop wrangler and workerd too
-  });
-  dev.stdout.on('data', (d) => (output += d));
-  dev.stderr.on('data', (d) => (output += d));
-  for (let i = 0; i < 120; i++) {
-    try {
-      if ((await fetch(`${BASE}/health`)).ok) return;
-    } catch {}
-    await sleep(1000);
-  }
-  throw new Error(`wrangler dev did not start:\n${output.slice(-2000)}`);
+  worker = await startWorker('worker-commons.js', { COMMONS: `http://127.0.0.1:${commons.address().port}` });
+  BASE = worker.base;
 });
 after(() => {
   commons.close();
-  if (!dev) return;
-  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(dev.pid), '/t', '/f']);
-  else process.kill(-dev.pid, 'SIGTERM');
+  worker?.close();
 });
 
 async function connect() {
@@ -143,7 +125,7 @@ test('the next day, in another connection, research_plan gives the research in K
   }
 });
 
-test('a test is set from research in KV, and is kept for its link, as a lesson is', { timeout: 60000 }, async () => {
+test('a test is set from research in KV, and leaves nothing there', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
     const saved = await call(client, 'save_research', (await load('photosynthesis-notes')).research);
@@ -152,46 +134,8 @@ test('a test is set from research in KV, and is kept for its link, as a lesson i
     assert.equal(set.data.research, saved.data.research);
     assert.equal(set.data.lesson.blocks[0].questions.length, 10);
     assert.doesNotMatch(set.text, /^File:|Left out/m);
-    const { toClaude, research, link, ...shown } = set.data;
-    assert.deepEqual(bakedIn(await (await fetch(link)).text()), shown);
-    assert.deepEqual((await client.listTools()).tools.find((t) => t.name === 'exam').annotations, { destructiveHint: false });
-  } finally {
-    await client.close();
-  }
-});
-
-// A lesson's link. The page at it is put together from the page built ahead of time, the lesson in KV and the model in the Worker's
-// assets, and what it may run and load is worked out when the Worker is built.
-const bakedIn = (html) => JSON.parse(html.match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
-
-test('in the Workers runtime a lesson opens at its link in any browser, with its 3D model, and no script but its own may run there', { timeout: 60000 }, async () => {
-  const client = await connect();
-  try {
-    const { data: { research } } = await call(client, 'save_research', PY.research);
-    const { text, data } = await call(client, 'teach', { research, lesson: { ...PY.lesson, blocks: [PY.lesson.blocks[0], { type: 'scene', id: 'look', title: 'Inside', picture: 'heart' }] } });
-    assert.ok(data.link.startsWith(`${BASE}/l/`) && /^[0-9a-f]{32}$/.test(data.link.slice(-32)), data.link);
-    assert.ok(text.includes(`Link: ${data.link}\n${data.toClaude}\n`));
-    const page = await fetch(data.link);
-    const html = await page.text();
-    assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/html; charset=utf-8']);
-    const { models, ...shown } = bakedIn(html);
-    assert.deepEqual(shown, { brief: data.brief, lesson: data.lesson, media: data.media });
-    assert.deepEqual(models, { heart: JSON.parse(await readFile(new URL('src/pictures/models/heart.json', ROOT), 'utf8')) });
-    assert.ok(!html.includes(research));
-    const policy = page.headers.get('content-security-policy');
-    for (const [, marks, code] of html.matchAll(/<script([^>]*)>([^]*?)<\/script>/g)) {
-      const nonce = marks.match(/nonce="([0-9a-f]{32})"/)?.[1];
-      assert.ok(policy.includes(nonce ? `'nonce-${nonce}'` : `'sha256-${createHash('sha256').update(code).digest('base64')}'`), code.slice(0, 80));
-    }
-    assert.doesNotMatch(policy, /unsafe-inline|'unsafe-eval'/);
-    assert.match(policy, /frame-ancestors 'none'/);
-    const head = await fetch(data.link, { method: 'HEAD' });
-    assert.deepEqual([head.status, await head.text()], [200, '']);
-    for (const none of [`${BASE}/l/${'0'.repeat(32)}`, `${BASE}/l/x`, data.link.slice(0, -1)]) {
-      const gone = await fetch(none);
-      assert.equal(gone.status, 404);
-      assert.match(await gone.text(), /<h1>There is no lesson here<\/h1>/);
-    }
+    // A tool that writes nothing may say so, and a chat need not ask before it.
+    assert.equal((await client.listTools()).tools.find((t) => t.name === 'exam').annotations.readOnlyHint, true);
   } finally {
     await client.close();
   }
@@ -247,7 +191,7 @@ test('in the Workers runtime find_photos gives each photo with its picture, or w
 test('the plain routes work in the Worker too', { timeout: 30000 }, async () => {
   assert.equal(await (await fetch(`${BASE}/health`)).text(), 'ok\n');
   assert.match(await (await fetch(`${BASE}/`)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));
-  assert.equal((await fetch(`${BASE}/nope`)).status, 404);
+  for (const none of ['/nope', '/lessons', `/l/${'0'.repeat(32)}`, '/signin/google', '/privacy']) assert.equal((await fetch(`${BASE}${none}`)).status, 404, none);
   // The files beside the code (worker/assets) take none of these addresses, also when a browser goes there by itself.
   const goes = { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } };
   assert.match(await (await fetch(`${BASE}/`, goes)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));

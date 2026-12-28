@@ -1,39 +1,46 @@
 // npm run test:host (this file: node --test page-tests/host-link.js)
 //
-// A lesson behind a link of its own, as a student opens it in a browser: the hosted server makes the lesson, and the page at
-// the address it names runs under the policy it comes with. There is no chat, and nothing here stands between the two.
+// A lesson at its link, as a student opens it in a browser: the server on Cloudflare makes the lesson, the student signs in, and
+// the page runs under the policy it comes with, in its sandbox. There is no chat, and nothing here stands between the two.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { useHost, browser, load, loadClip, mediaFor, now, picture, primary, servePython, trackHands, until, SHOTS } from './harness.js';
-import { startHttp } from '../src/http.js';
-import { hostedStore } from '../src/store.js';
+import { claude, googleStandIn, listening, neonStandIn, served, settingsFor } from './stand-ins.js';
+import { pendingLessons } from '../worker/pending.js';
 
 useHost([]);
 
-const store = hostedStore();
-let hosted, client;
+let neon, google, server, hosted, tutor;
+const came = []; // what browsers asked the server for
+let sandboxOnly = false; // the policy of a page is cut down to its sandbox
 before(async () => {
-  hosted = await startHttp({ port: 0, store });
-  client = new Client({ name: 'learn-link-test', version: '0.0.0' });
-  await client.connect(new StreamableHTTPClientTransport(new URL(hosted.url)));
+  [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
+  server = served(settingsFor(neon, google));
+  hosted = await listening(async (request) => {
+    came.push({ way: `${request.method} ${new URL(request.url).pathname}`, signedIn: /__Host-session=/.test(request.headers.get('cookie')) });
+    const answer = await server.fetch(request);
+    const policy = answer.headers.get('content-security-policy');
+    if (sandboxOnly && policy?.startsWith('sandbox ')) answer.headers.set('content-security-policy', policy.split('; ')[0]);
+    return answer;
+  });
+  google.back = [`${hosted.url}/signin/google/back`];
+  tutor = await claude(server, { site: hosted.url });
 });
 after(async () => {
-  await client?.close();
+  await tutor?.close();
   await hosted?.close();
+  await Promise.all([neon?.close(), google?.close()]);
 });
 
 async function taught(example, change = (lesson) => lesson) {
   const { research: brief, lesson } = await load(example);
-  const saved = await client.callTool({ name: 'save_research', arguments: brief });
-  const { content, structuredContent, isError } = await client.callTool({ name: 'teach', arguments: { research: saved.structuredContent.research, lesson: change(lesson) } });
-  assert.notEqual(isError, true, content[0].text);
-  return structuredContent;
+  return (await tutor.taught({ research: brief, lesson: change(lesson) })).data;
 }
 // The one thing the policy turns down: zod, in the MCP Apps bundle, tries once whether it may make code out of text, and checks
 // without that where it may not.
 const TRIED = 'refused: script-src eval';
-// The address in a browser of its own, this wide. use gets the page, and at the end nothing else may have gone wrong there.
+// The address in a browser of its own, this wide, whose student signs in on the way. use gets the page, and at the end nothing else
+// may have gone wrong there.
 async function at(address, { width = 1200, height = 860, theme = 'light', prepare = () => {} }, use) {
   const small = width < 600;
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', isMobile: small, hasTouch: small, deviceScaleFactor: SHOTS ? 2 : 1 });
@@ -46,8 +53,9 @@ async function at(address, { width = 1200, height = 860, theme = 'light', prepar
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => __refused(`${e.effectiveDirective} ${e.blockedURI}`)));
   try {
     await prepare(page);
-    const answer = await page.goto(address);
-    assert.equal(answer.status(), 200);
+    await page.goto(address);
+    await page.getByRole('link', { name: 'Sign in with Google' }).click();
+    await page.waitForURL(address);
     await page.waitForSelector('html[data-ready]');
     await use(page);
     assert.deepEqual(wrong.filter((what) => what !== TRIED), []);
@@ -108,8 +116,8 @@ test('at its link a lesson runs Python, compares a clip and shows a photo, as it
   });
   const { brief, lesson } = await taught('balisong-y2k');
   const id = 'c'.repeat(32);
-  await store.keepLesson(id, { brief, lesson, media: mediaFor('landscape') });
-  await at(`${new URL(hosted.url).origin}/l/${id}`, {
+  await pendingLessons(server.kv).keep(id, { brief, lesson, media: mediaFor('landscape') }, 'lesson');
+  await at(`${hosted.url}/l/${id}`, {
     prepare: async (page) => {
       prepare(page);
       await page.route(/upload\.wikimedia\.org/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: picture(960, 533) }));
@@ -130,12 +138,104 @@ test('at its link a lesson runs Python, compares a clip and shows a photo, as it
   assert.deepEqual(away.filter(({ from }) => from && new URL(from).hostname !== 'cdn.jsdelivr.net'), [], 'Pyodide’s own file asks for its next one, and nothing says where the page is');
 });
 
+test('the code on a lesson’s page can’t use the session, read My lessons or delete anything', { timeout: 60000 }, async () => {
+  const { link } = await taught('quicksort');
+  const tried = async (page) =>
+    page.evaluate(async () => {
+      const told = async (run) => {
+        try {
+          return await run();
+        } catch (err) {
+          return `no: ${err.name}`;
+        }
+      };
+      const mine = location.pathname;
+      const form = Object.assign(document.createElement('form'), { method: 'post', action: `${mine}/delete`, target: '_blank' });
+      document.body.append(form);
+      const all = { credentials: 'include' };
+      return {
+        origin: self.origin,
+        cookie: await told(() => document.cookie),
+        storage: await told(() => localStorage.length),
+        read: await told(async () => (await fetch('/lessons', all)).text()),
+        blind: await told(async () => (await fetch('/lessons', { ...all, mode: 'no-cors' })).type),
+        remove: await told(async () => (await fetch(`${mine}/delete`, { ...all, method: 'POST', mode: 'no-cors' })).type),
+        account: await told(async () => (await fetch('/account/delete', { ...all, method: 'POST', mode: 'no-cors' })).type),
+        form: await told(() => form.submit()),
+        frame: await told(() => new Promise((done) => {
+          const frame = Object.assign(document.createElement('iframe'), { src: '/lessons', onload: () => done(frame.contentDocument?.body.textContent ?? 'closed') });
+          document.body.append(frame);
+        })),
+        tab: await told(async () => {
+          const tab = open('/lessons', 'mine');
+          await new Promise((done) => setTimeout(done, 1500));
+          return tab ? tab.document.body.textContent : 'none';
+        }),
+      };
+    });
+  // As it is served; and with nothing left of its policy but the sandbox, which has to hold by itself.
+  for (const alone of [false, true]) {
+    const ctx = await browser.newContext();
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${hosted.url}/lessons`);
+      await page.getByRole('link', { name: 'Sign in with Google' }).click();
+      await page.getByRole('heading', { name: 'My lessons' }).waitFor();
+      sandboxOnly = alone;
+      await page.goto(link);
+      await page.waitForSelector('html[data-ready]');
+      came.length = 0;
+      const got = await tried(page);
+      assert.deepEqual([got.origin, got.cookie, got.storage], ['null', 'no: SecurityError', 'no: SecurityError']);
+      assert.equal(got.read, 'no: TypeError', 'no answer says that it may read it');
+      assert.match(got.tab, /^(no: SecurityError|none)$/);
+      assert.match(got.frame, /^closed$/);
+      // The tab is the student's own, as any link is, and the code can't look into it. All else that got as far as the server came as
+      // from a stranger.
+      const asked = came.filter(({ way }) => way !== 'GET /favicon.ico');
+      assert.deepEqual(asked.filter(({ signedIn }) => signedIn), [{ way: 'GET /lessons', signedIn: true }]);
+      if (alone) for (const way of ['GET /lessons', `POST ${new URL(link).pathname}/delete`, 'POST /account/delete']) assert.ok(asked.some((one) => one.way === way && !one.signedIn), way);
+      else assert.equal(asked.length, 1, 'and with its whole policy nothing did');
+      assert.equal((await page.goto(link)).status(), 200, 'the lesson is still there');
+      assert.equal(await page.title(), 'Quicksort, with a last-item pivot');
+    } finally {
+      sandboxOnly = false;
+      await ctx.close();
+    }
+  }
+});
+
+test('in its sandbox a lesson opens a question to Claude in a new tab, copies one, and takes a clip in place of the camera', { timeout: 60000 }, async () => {
+  const { link, lesson } = await taught('balisong-y2k');
+  const opens = [];
+  const prepare = (page) => page.context().route('https://claude.ai/**', (r) => (opens.push(r.request().headers()), r.fulfill({ contentType: 'text/html', body: 'Claude' })));
+  await at(link, { prepare }, async (page) => {
+    await primary(page).click();
+    await page.locator('#ask-btn').click();
+    await now(page).locator('.ask-list .btn-row').first().click();
+    const tab = await until(() => page.context().pages()[1], Boolean, 'the new tab');
+    await tab.waitForLoadState();
+    assert.equal(await tab.evaluate(() => self.origin), 'https://claude.ai', 'the sandbox doesn’t go with it: Claude works there as ever');
+    assert.deepEqual(opens.map(({ referer }) => referer), [undefined]);
+    await page.bringToFront();
+    if (!(await now(page).locator('.ask-list').isVisible())) await page.locator('#ask-btn').click();
+    await page.getByRole('button', { name: 'Copy this question' }).nth(1).click();
+    await page.getByText('Copied. Paste it into a new chat.').first().waitFor();
+    await page.locator(`#chips [data-step="${lesson.blocks.find((b) => b.type === 'footage').id}"]`).click();
+    assert.equal(await now(page).getByRole('button', { name: 'Load my clip' }).isVisible(), true);
+    assert.equal(await now(page).getByRole('button', { name: 'Film my try' }).isVisible(), false, 'no browser gives the camera to a page without an origin');
+  });
+});
+
 test('a link that is over says so in plain words, on a phone and a computer', { timeout: 30000 }, async () => {
   for (const [width, theme] of [[390, 'light'], [1200, 'dark']]) {
     const ctx = await browser.newContext({ viewport: { width, height: 480 }, colorScheme: theme, deviceScaleFactor: SHOTS ? 2 : 1 });
     const page = await ctx.newPage();
     try {
-      const answer = await page.goto(`${new URL(hosted.url).origin}/l/${'0'.repeat(32)}`);
+      await page.goto(`${hosted.url}/lessons`);
+      await page.getByRole('link', { name: 'Sign in with Google' }).click();
+      await page.getByRole('heading', { name: 'My lessons' }).waitFor();
+      const answer = await page.goto(`${hosted.url}/l/${'0'.repeat(32)}`);
       assert.equal(answer.status(), 404);
       assert.equal(await page.getByRole('heading').textContent(), 'There is no lesson here');
       assert.ok((await wide(page)) <= 0);

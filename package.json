@@ -24,7 +24,7 @@
     "deploy:site": "node site/tools/deploy.mjs",
     "test": "node --test",
     "test:host": "node --test \"page-tests/host*.js\"",
-    "test:worker": "node --test page-tests/worker.js",
+    "test:worker": "node --test --test-concurrency=1 page-tests/worker.js page-tests/worker-accounts.js",
     "test:python": "node --test page-tests/python.js",
     "bundle": "node scripts/bundle.js"
   },

@@ -68,7 +68,7 @@ export function lessonPages({ page, hashes }) {
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',
         'x-robots-tag': 'noindex, nofollow',
-        'permissions-policy': 'camera=(self), microphone=(), geolocation=()',
+        'permissions-policy': 'camera=(), microphone=(), geolocation=()',
         'cache-control': 'no-store',
       },
     });
