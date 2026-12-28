@@ -22,7 +22,7 @@ const WAYS = {
   file: {
     sign: 'file',
     name: 'Another calendar',
-    needs: 'Apple, Outlook and others: a file to open.',
+    needs: 'A file to open in Apple, Outlook and others.',
     there: (caps) => Boolean(caps.downloadFile),
     start: (host, given, when) => host.downloadFile({ contents: [{ type: 'resource', resource: { uri: `file:///${FILE.name}`, mimeType: FILE.type, text: calendarFile(given, when) } }] }, PATIENT),
     then: (own) => `Open the file and save the event. ${own ? 'On the day, paste the words in it into a new chat with Claude on this computer.' : 'On the day, press the link in it.'}`,
@@ -173,7 +173,7 @@ export function waysBack(c, kit) {
     const ok = await post([{ type: 'text', text: askClaude(words, one.when) }], mine, { dropped: () => node.isConnected && !node.contains(mine), bare: 'It may not have reached the chat.' });
     one.state = ok ? 'done' : ok === null ? 'idle' : 'failed';
     if (ok) {
-      if (!mine.isConnected) mine.textContent = 'Check the chat: send it there if Claude asks.'; // post wrote it on the page they are on
+      if (!mine.isConnected) mine.textContent = 'Check the chat. Send it there if Claude asks.'; // post wrote it on the page they are on
       one.through = { text: mine, when: one.when };
     } else if (ok === null) {
       // Another message is still on its way, and nothing was sent: the ways again, with post's words on it.

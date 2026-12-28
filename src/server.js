@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The learn MCP server over stdio, for an app on the student's own computer (Claude Desktop, Claude Code). Research is
+// The Visualize server over stdio, for an app on the student's own computer (Claude Desktop, Claude Code). Research is
 // kept for 30 days in LEARN_DATA_DIR, or else in the user's own data folder (userDataDir in store.js), so they can come
 // back to it. Each lesson is also written to a private temporary directory as a standalone page.
 // With --http (or `npm run start:http`) it serves the hosted HTTP version instead: see http.js.
@@ -11,9 +11,9 @@ if (process.argv.includes('--http')) {
   const { localStore, userDataDir } = await import('./store.js');
   const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
   const { buildLesson } = await import('./page.js');
-  const { readPictures } = await import('./pictures.js');
+  const { readModels, readPictures } = await import('./pictures.js');
   const store = localStore({ dir: process.env.LEARN_DATA_DIR || userDataDir() });
-  const buildServer = createLearn(store, { page: () => buildLesson(), bake: buildLesson, pictures: await readPictures() });
+  const buildServer = createLearn(store, { page: () => buildLesson(), bake: buildLesson, pictures: await readPictures(), models: await readModels() });
   const server = await buildServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);

@@ -1,5 +1,6 @@
 // The ready-made pictures in 3D (src/pictures/) and how a lesson gets one: research_plan names those that fit the topic, the
-// lesson names one, and teach puts it in. (How pictures are drawn: scene.test.js.)
+// lesson names one, and teach puts it in. (How pictures are drawn: scene.test.js. How these are, and where their
+// names stand: scene-stock-drawn, scene-stock-names and scene-stock-phone-1 to 3, in files of their own so that they run side by side.)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -7,11 +8,8 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createLearn } from '../src/learn.js';
 import { ABOUT, pictureStock } from '../src/lesson/pictures.js';
 import { cleanLesson, readLesson } from '../src/lesson/check.js';
-import { readPictures } from '../src/pictures.js';
+import { readModels, readPictures } from '../src/pictures.js';
 import { checkScene } from '../src/scene/check.js';
-import { draw, print } from '../src/scene/draw.js';
-import { model, present } from '../src/scene/model.js';
-import { CELL, cross, frame, layout, placing, prints } from '../src/scene/names.js';
 import { asSentence } from '../src/scene/sentence.js';
 import { hostedStore } from '../src/store.js';
 
@@ -19,7 +17,6 @@ const PICTURES = await readPictures();
 const NAMES = Object.keys(PICTURES);
 const FORMAT = await readFile(new URL('../docs/lesson-format.md', import.meta.url), 'utf8');
 const { research: BRIEF } = JSON.parse(await readFile(new URL('../docs/examples/quicksort.json', import.meta.url), 'utf8'));
-const measure = (name) => ({ wide: name.length * 7.6 + 8, lines: 1 }); // about as wide as the page's font sets it
 
 async function connect(pictures) {
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
@@ -53,88 +50,7 @@ test('every ready-made picture passes the check, has the name of its file, words
     assert.deepEqual(cleanLesson(lessonWith(picture)), lessonWith(picture), `${name}: nothing in its texts that a reader can’t see`);
     assert.ok(FORMAT.includes(`\`${name}\``), `docs/lesson-format.md lists ${name}`);
   }
-  for (const name of ['heart', 'eye', 'volcano', 'battery', 'ear', 'animal-cell', 'lungs', 'tooth', 'skin', 'leaf', 'earth-layers', 'earthquake-fault', 'car-engine']) assert.ok(PICTURES[name].checked.sources.length >= 2, `${name} says what it was checked against`);
-});
-
-test('every ready-made picture is drawn at three widths and at every step, on the page and in 3D, with its names clear of each other', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (const W of [270, 345, 620]) {
-      const { v, H, names, faults } = layout(m, W, measure);
-      if (!['ear', 'lungs'].includes(name) || W > 300) assert.equal(faults, 0, `${name}, ${W}px: no name’s line crosses another, or passes close to its dot`); // eight names round something small: there one passes close
-      assert.equal(names.length, picture.parts.filter((p) => p.name).length, `${name}, ${W}px: a name for each part`);
-      for (let stage = 0; stage <= m.count; stage++) {
-        for (const drawn of [print, draw]) {
-          const { who, rgba } = drawn(m.at(stage), v, { lit: stage > 0 });
-          assert.equal(rgba.length, W * H * 4);
-          assert.ok(who.filter(Boolean).length > (W * H) / 20, `${name}, ${W}px, step ${stage}, ${drawn.name}: something is there`);
-        }
-      }
-    }
-  }
-});
-
-/** Where the names stand and where everything is, at every step, in a picture so wide and at most so high. A long name takes two lines, as on the page. */
-function placed(m, W, high) {
-  const steps = placing(m, frame(m, W, (name) => (name.length > 13 && name.includes(' ') ? { wide: Math.max(...name.split(' ').map((word) => word.length)) * 7.6 + 8, lines: 2 } : measure(name)), 1, high));
-  for (;;) {
-    const { done, value } = steps.next();
-    if (done) return value;
-  }
-}
-// As a phone, a chat and a wide window show them, the last also with four answers under them, and as low as it gets there.
-const SIZES = [[230, 300], [324, 216], [345, 300], [620, 300], [828, 204], [828, 224], [828, 280], [828, 304]];
-let laid = null;
-const heartAtEverySize = () => (laid ??= SIZES.map(([W, H]) => ({ W, H, ...placed(model(PICTURES.heart), W, H) })));
-
-test('the names of the heart stand on the side of their part, so that the line of one ventricle does not run across the other, at every width', () => {
-  for (const { W, H, names } of heartAtEverySize()) {
-    const on = (side) => names.filter((l) => l.side === side).map((l) => l.id);
-    for (const id of ['ra', 'rv', 'tri1']) assert.ok(on(0).includes(id), `${W} by ${H}: ${id} is on the left, and so is its name`);
-    for (const id of ['la', 'lv', 'mit2']) assert.ok(on(1).includes(id), `${W} by ${H}: ${id} is on the right, and so is its name`);
-  }
-});
-
-test('hardly a name of a ready-made picture has a line that runs further over other named parts than it would from the other side', () => {
-  const far = [];
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    const named = new Set(picture.parts.filter((p) => p.name).map((p) => p.id));
-    const home = (g) => (!g || named.has(g.id) ? g?.id : home(g.home)); // what is in a part and has no name of its own is the part's
-    for (const [W, H] of [[324, 216], [620, 300], [828, 280]]) {
-      const { names, seen } = placed(m, W, H);
-      const [{ page, pieces, W: wide }] = seen;
-      const whose = pieces.map(home);
-      const over = (x, y, [a, b], id) => {
-        const n = Math.round(Math.abs(a - x));
-        const met = Array.from({ length: n }, (_, i) => whose[page[Math.floor((y + ((b - y) * i) / n) / CELL) * wide + Math.floor((x + ((a - x) * i) / n) / CELL)] - 1]);
-        return met.filter((other) => other && other !== id).length;
-      };
-      for (const { id, end: [x, y], tips: [tip] } of names) {
-        if (!tip) continue; // not there yet
-        const [here, there] = [x, W - x].map((from) => over(from, y, tip.page, id));
-        if (here > there + 12) far.push(`${name}, ${W} by ${H}: ${id}, ${here}px and not ${there}px`);
-      }
-    }
-  }
-  assert.deepEqual(far.filter((f) => f.startsWith('heart')), []);
-  assert.ok(far.length <= 6, far.join('; ')); // where eight names stand round something small, some have to
-});
-
-test('the word on a sign of the heart stands in the middle of it, also where an arrow comes out of the sign', () => {
-  for (const { W, H, seen } of heartAtEverySize()) {
-    let signs = 0;
-    prints(seen).at.forEach((words, stage) => {
-      const { page, pieces, W: wide } = seen[stage];
-      for (const { id, text, page: at } of words) {
-        const rows = [...page].flatMap((k, o) => (k && pieces[k - 1].id === id ? [Math.floor(o / wide)] : []));
-        const middle = ((rows[0] + rows.at(-1) + 1) / 2) * CELL;
-        assert.ok(Math.abs(at[1] - middle) <= 2, `${W} by ${H}, step ${stage}: "${text}" stands ${Math.round(at[1] - middle)}px off the middle of ${id}`);
-        signs++;
-      }
-    });
-    assert.ok(signs >= (H < 224 ? 5 : 7), `${W} by ${H}: ${signs} words`); // in the lowest, two signs are too small for a word
-  }
+  for (const name of NAMES) assert.ok(PICTURES[name].checked?.sources.length >= 2, `${name} says what it was checked against`);
 });
 
 test('what is said under a picture is true at every step: it speaks of no moment', () => {
@@ -201,7 +117,7 @@ test('what a picture says it was checked against are pages to read, and none tha
 });
 
 test('research_plan names the pictures that fit the topic, with what each asks and how to take it; for another topic it says that none does', async () => {
-  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start', 'car-engine': 'How a car engine works' };
+  const topics = { heart: 'How the heart pumps blood', eye: 'How our eyes focus', volcano: 'Why do volcanoes erupt?', battery: 'Batteries', cone: 'Volume of a cone', lock: 'Pick a pin tumbler lock', 'plant-cell': 'Osmosis', 'animal-cell': 'How a cell makes proteins', ear: 'How the ear hears', lungs: 'How we breathe', tooth: 'Tooth decay', 'roman-bath': 'Daily life in ancient Rome', speaker: 'How loudspeakers make sound', geyser: 'Geysers', skin: 'The human skin', leaf: 'How a leaf makes sugar', 'earth-layers': 'The layers of the Earth', 'earthquake-fault': 'How earthquakes start', 'car-engine': 'How a car engine works', 'electric-motor': 'How an electric motor works', 'salt-dissolving': 'How salt dissolves in water', 'water-molecules': 'Why ice floats' };
   assert.deepEqual(Object.keys(topics).sort(), NAMES);
   for (const [name, topic] of Object.entries(topics)) assert.deepEqual(await offered(topic), [name], topic);
   const heart = await plan(topics.heart);
@@ -223,8 +139,27 @@ test('research_plan names the pictures that fit the topic, with what each asks a
   assert.doesNotMatch((await call('save_research', BRIEF)).text, /3D picture/);
 });
 
-test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', () => {
-  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA']]);
+test('the tutor is told what the student reads: what is simplified in the model, where a picture has one, and the course’s words of the steps', async () => {
+  const models = await readModels();
+  const { explained, told } = pictureStock(PICTURES, models);
+  for (const name of NAMES) {
+    // As the page takes it (solid/picture.js).
+    const own = Object.hasOwn(models, name) ? JSON.parse(await models[name]()).simplified : null;
+    const line = own || PICTURES[name].simplified;
+    const said = await explained(name);
+    assert.equal(said.split(' Simplified in it: ')[1], line, name);
+    for (const { say = '' } of PICTURES[name].stages ?? []) for (const [, word] of say.matchAll(/ called (?:an? |the )?([\p{L} ]+?)(?=[.,])/gu)) assert.match(told(name), new RegExp(`It names: [^.]*${word}`), `${name}: ${word}`);
+  }
+  assert.match(told('salt-dissolving'), / It names: hydration shell, dissociation\. Use the same words\.$/);
+  assert.match(told('earth-layers'), / It names: convection\. Use the same word\.$/);
+  assert.doesNotMatch(told('heart'), /It names/);
+  // Where the model can't be had the page shows the drawing, and so does this.
+  const { explained: alone } = pictureStock(PICTURES, { heart: async () => { throw new Error('offline'); }, eye: '{"v":1}' });
+  for (const name of ['heart', 'eye']) assert.equal((await alone(name)).split(' Simplified in it: ')[1], PICTURES[name].simplified);
+});
+
+test('a picture’s words name its parts as a sentence does, wherever they stand without the drawing', async () => {
+  const names = new Map([['a', 'Tricuspid valve'], ['b', 'Mitral valve'], ['pin', 'Upper pin'], ['dna', 'DNA'], ['side', 'Side 1']]);
   for (const [text, said] of [
     ['The blood pushes {a} and {b} shut.', 'The blood pushes the tricuspid valve and the mitral valve shut.'],
     ['{a} and {b}', 'The tricuspid valve and the mitral valve'],
@@ -232,11 +167,12 @@ test('a picture’s words name its parts as a sentence does, wherever they stand
     ['The third {pin} still stands, a stiff {pin}, on its {pin}.', 'The third upper pin still stands, a stiff upper pin, on its upper pin.'],
     ['On this page {a} is flat', 'On this page the tricuspid valve is flat'],
     ['Copy {dna}', 'Copy the DNA'],
+    ['{side} goes up. What of the current in {side}? {side} is over the top.', 'Side 1 goes up. What of the current in side 1? Side 1 is over the top.'],
   ]) assert.equal(asSentence(text, names), said);
   // So do all of them as the tools print them: no name with its capital inside a sentence, and no "the" twice.
   const { explained } = pictureStock(PICTURES);
   for (const [name, { parts, guess }] of Object.entries(PICTURES)) {
-    const said = explained(name);
+    const said = await explained(name);
     assert.doesNotMatch(said, /[{}]|undefined|\b(the|a|an|its) the\b/i, name);
     const used = [guess.q, ...guess.options, guess.because].join(' ');
     for (const { id, name: part } of parts.filter((p) => used.includes(`{${p.id}}`))) assert.doesNotMatch(said, new RegExp(`[^.!?] ${part}`), `${name}: "${part}" inside a sentence`);
@@ -265,10 +201,17 @@ test('a topic finds its picture in the words that people use, and not where they
     leaf: ['Photosynthesis', 'Stomata', 'Transpiration', 'Gas exchange in leaves', 'Gas exchange in plants', 'Photosynthesis and respiration', 'Why are leaves green'],
     'earth-layers': ['Earth’s interior', 'What is inside the Earth', 'Plate tectonics', 'Continental drift', 'Why the Earth’s core is hot'],
     'earthquake-fault': ['What is an earthquake', 'Seismic waves', 'The San Andreas Fault', 'Epicentre and hypocentre'],
+    'electric-motor': ['How do motors work', 'What the split ring does', 'The motor effect', 'How electric cars work', 'The force on a current-carrying wire', 'The commutator of a motor'],
+    'salt-dissolving': ['Why does table salt dissolve', 'Solubility', 'Solutes and solvents', 'Ionic bonds', 'Why is the sea salty', 'The crystal lattice of sodium chloride'],
+    'water-molecules': ['Hydrogen bonds', 'States of matter', 'Why does ice float on water', 'The structure of water molecules', 'Covalent bonds', 'Surface tension', 'Solids, liquids and gases', 'What happens when water freezes'],
   };
   for (const [name, topics] of Object.entries(fits)) for (const topic of topics) assert.deepEqual(fitting(topic), [name], topic);
   for (const topic of ['Plant and animal cells', 'Eukaryotic cells', 'Organelles']) assert.deepEqual(fitting(topic), ['animal-cell', 'plant-cell'], topic);
-  for (const topic of ['Respiration in plants', 'How search engines work', 'Steam engines', 'How a jet engine works', 'Diesel engines', 'Engineering ethics', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
+  assert.deepEqual(fitting('The Lorentz force'), ['electric-motor', 'speaker']);
+  for (const topic of ['Chemical bonds', 'Ionic and covalent bonds']) assert.deepEqual(fitting(topic), ['salt-dissolving', 'water-molecules'], topic);
+  assert.deepEqual(fitting('Electric car batteries'), ['battery', 'electric-motor']);
+  assert.deepEqual(fitting('What the salt bridge does'), ['battery']);
+  for (const topic of ['Motorcycle maintenance', 'Motor neurons', 'The structure of a motor neuron', 'The motor cortex', 'Fine motor skills', 'Motor proteins', 'The history of General Motors', 'Outboard motors', 'The Lorentz transformation', 'The commutator of two operators', 'Salted caramel', 'Salty snacks', 'Salt Lake City', 'Gandhi and the Salt March', 'Basalt columns', 'Bath salts', 'The dissolution of the monasteries', 'Parliament is dissolved', 'Dissociative disorders', 'Waterfalls', 'How waterfalls form', 'Watercolour painting', 'The water cycle', 'Water polo', 'Ice ages', 'Ice hockey', 'How to make ice cream', 'The hydrogen bomb', 'Polar bears', 'Polar coordinates', 'The Battle of Waterloo', 'Cohesion in writing', 'Respiration in plants', 'How search engines work', 'Steam engines', 'How a jet engine works', 'Diesel engines', 'Engineering ethics', 'The skin effect in wires', 'Skin in the game', 'Leaf nodes of a tree', 'Leaf springs', 'Gold leaf', 'What happens when a country leaves the EU', 'Rare earths', 'Fault tolerance', 'Sweaters', 'Diaphragm pump', 'Alveolar consonants', 'Teeth of a gear', 'Resonant cavities', 'Enamel pins', 'Ears of corn', 'Play guitar by ear', 'Cellular respiration', 'Aerobic and anaerobic respiration', 'How gear teeth mesh', 'Ear training for musicians', 'Playing by ear', 'What happens at a court hearing', 'Speaker of the House', 'How to become a better speaker', 'John Locke', 'Database locks', 'Lockdown policies', 'Computer vision', 'Camera lenses', 'Pupils and teachers', 'Assault and battery', 'Volume of trade', 'Volume of a sphere', 'Tooth eruption', 'Lavash bread', 'Heartburn', 'The heart sutra']) assert.deepEqual(fitting(topic), [], topic);
 });
 
 test('for a topic in another language the model hears that a picture’s words are English and stay so', async () => {
@@ -277,23 +220,6 @@ test('for a topic in another language the model hears that a picture’s words a
   assert.match(await plan(topic), /Its words are English and can't be changed: take one only for a lesson in English\./);
   assert.match((await call('save_research', { ...BRIEF, topic })).text, /^- a scene with the ready-made 3D picture "volcano", .* and the lesson is in English, as its words are$/m);
   assert.match(FORMAT, /in English, and can't be changed: take one only for a lesson in English/);
-});
-
-// On the narrowest phone, of 320 pixels, a picture is about 250 wide.
-test('at every width of a phone each part that is there has its letter, and no two lines cross, at any step, on the page or in 3D', () => {
-  for (const [name, picture] of Object.entries(PICTURES)) {
-    const m = model(picture);
-    for (let W = 250; W <= 500; W += 10) {
-      const { names } = layout(m, W, measure);
-      for (let stage = 0; stage <= m.count; stage++)
-        for (const side of ['page', 'solid']) {
-          const there = new Set(m.at(stage).filter(present).map((g) => g.id));
-          for (const n of names) if (there.has(n.id)) assert.ok(n.tips[stage]?.[side], `${name}, ${W}px, step ${stage}, ${side}: ${n.id} has no line`);
-          const lines = names.filter((n) => n.tips[stage]?.[side]).map((n) => [n.id, n.end, n.tips[stage][side]]);
-          for (const [i, [a, ...one]] of lines.entries()) for (const [b, ...other] of lines.slice(0, i)) assert.ok(!cross(...one, ...other), `${name}, ${W}px, step ${stage}, ${side}: ${a} and ${b}`);
-        }
-    }
-  }
 });
 
 test('an unknown name is refused with the nearest ones and what to use in their place, with all else that is wrong', async () => {

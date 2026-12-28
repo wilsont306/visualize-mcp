@@ -1,4 +1,4 @@
-// learn's page: copy buttons, the install tabs, the line for one's own topic, and what comes in when it is reached. The page reads whole without this file. The lessons have their own, lessons/show.js.
+// Visualize's page: copy buttons, the install tabs, the line for one's own topic, and what comes in when it is reached. The page reads whole without this file. The lessons have their own, lessons/show.js.
 'use strict';
 
 const one = (q, root = document) => root.querySelector(q);
@@ -31,7 +31,7 @@ for (const button of all('.copy')) {
     const text = one(button.dataset.copy).textContent;
     const copied = await copy(text);
     button.focus({ preventScroll: true });
-    if (!copied) return prompt('Copy this:', text);
+    if (!copied) return prompt('Copy this', text);
     button.classList.add('copied');
     if (label) label.textContent = 'Copied';
     heard.textContent = '';

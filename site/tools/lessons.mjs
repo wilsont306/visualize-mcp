@@ -1,4 +1,4 @@
-// Puts lessons made by learn on the site: node site/tools/lessons.mjs <folder with cell/lesson.html, sort/lesson.html and so on> [folder with photos from Commons that are here already]
+// Puts lessons made by Visualize on the site: node site/tools/lessons.mjs <folder with cell/lesson.html, sort/lesson.html and so on> [folder with photos from Commons that are here already]
 // Each comes as one page that needs nothing else. What all of them share, the look and the script, is written once; the words and photos of each stand beside it. three.js is the site's own. Then it takes the picture that the home page shows of each, and writes down the facts it says about them.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -29,7 +29,7 @@ for (const one of LESSONS) {
   const page = await readFile(join(from, one.name, 'lesson.html'), 'utf8');
   found.push({ ...one, html: between(page, '<html', '>'), style: between(page, '<style>', '</style>'), body: between(page, '<body>', '<script>'), data: JSON.parse(between(page, 'window.__PARAMS__ =', '</script>').replace(/;\s*$/, '')), script: between(page, '<script type="module">', '</script>') });
 }
-for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of learn.`);
+for (const part of ['html', 'style', 'body', 'script']) if (new Set(found.map((one) => one[part])).size > 1) throw new Error(`The lessons differ in their ${part}: make them all with one version of Visualize.`);
 // Nobody is there to ask on the site, so a lesson is told so and leaves out all that a chat answers (MAY_ASK in src/page/lesson.js).
 const ON_SHOW = ' data-ask="off"';
 if (!found[0].script.includes("dataset.ask !== 'off'")) throw new Error('The lesson page no longer goes by data-ask: see how it leaves out what needs a chat.');
@@ -47,8 +47,8 @@ await mkdir(to, { recursive: true });
 const [{ html, style, body, script }] = found, names = [...new Set([...script.matchAll(/\bTHREE\.([A-Z]\w*)/g)].map(([, name]) => name))].sort().join(', ');
 // Names stay as they are: the page hands the functions that run Python to a worker as text, by name
 const small = async (code, loader) => (await transform(code, { loader, minifyWhitespace: true, minifySyntax: true, target: loader === 'js' ? 'es2022' : undefined, legalComments: 'none' })).code;
-await writeFile(join(to, 'lesson.css'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
-await writeFile(join(to, 'lesson.js'), `/* The lesson page of learn, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
+await writeFile(join(to, 'lesson.css'), `/* The lesson page of Visualize, made smaller by site/tools/lessons.mjs. */\n${await small(style, 'css')}`);
+await writeFile(join(to, 'lesson.js'), `/* The lesson page of Visualize, made smaller by site/tools/lessons.mjs. In it: Patrick Hand, Copyright (c) 2010-2012 Patrick Wagesreiter, SIL Open Font License 1.1 (https://openfontlicense.org). */\n${await small(`import { ${names} } from '../vendor/three.js';\nconst THREE = { ${names} };\n${script}`, 'js')}`);
 execFileSync('node', [join(SITE, 'tools/vendor.mjs')], { stdio: 'inherit' }); // the site's three.js has only the names that are used somewhere: now those of these lessons too
 
 /* ---- The photos, kept with the site ---- */
@@ -91,14 +91,14 @@ if (!script.includes(`VERSION = '${PYTHON}'`)) throw new Error('The lessons run 
 for (const { name, data } of found) {
   const runs = runsSome(data);
   const policy = [`default-src 'none'`, `script-src 'self'${runs ? ` blob: 'wasm-unsafe-eval' ${cdn}` : ''}`, `style-src 'self'`, `img-src 'self'`, `font-src 'self'`, ...(runs ? [`worker-src blob:`, `connect-src ${cdn}`] : []), `base-uri 'none'`, `form-action 'none'`].join('; ');
-  await writeFile(join(to, `${name}-words.js`), `// What this lesson says: made by learn, put here by site/tools/lessons.mjs.\nwindow.__PARAMS__ = ${JSON.stringify(data)};\n`);
+  await writeFile(join(to, `${name}-words.js`), `// What this lesson says: made by Visualize, put here by site/tools/lessons.mjs.\nwindow.__PARAMS__ = ${JSON.stringify(data)};\n`);
   await writeFile(join(to, `${name}.html`), `<!doctype html>
 <html${html}${ON_SHOW}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
-<title>${escaped(data.lesson.topic)} | a lesson made by learn</title>
+<title>${escaped(data.lesson.topic)} | a lesson made by Visualize</title>
 <meta name="description" content="${escaped(data.lesson.goal)}">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -110,9 +110,9 @@ for (const { name, data } of found) {
 </head>
 <body>
 <header class="around">
-  <a class="around-home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true">${book}</svg>learn</a>
-  <p>A real lesson, made by learn.</p>
-  <a class="around-get" href="../#install">Get learn</a>
+  <a class="around-home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true">${book}</svg>Visualize</a>
+  <p>A real lesson, made by Visualize.</p>
+  <a class="around-get" href="../#install">Get Visualize</a>
 </header>
 <p class="around-off">This lesson did not load. It needs scripts, and a connection. <a href="${name}.html">Try again</a> <a href="../">Back to the page</a></p>
 ${body.trim().replace(WRITING, 'Loading the lesson…')}

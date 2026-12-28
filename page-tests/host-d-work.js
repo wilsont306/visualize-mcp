@@ -278,7 +278,7 @@ const WALKS = [
     await card.locator('.pro-compare > summary').click();
     await loadClip(host, 'Load the pro clip');
     await button(card, 'Track and compare').click();
-    await until(() => card.locator('.report').innerText(), (t) => t.includes('Match:'), 'the comparison', 40000);
+    await until(() => card.locator('.report').innerText(), (t) => t.includes('% match'), 'the comparison', 40000);
     assert.equal(await card.locator('.report .table-scroll').evaluate((box) => box.scrollWidth <= box.clientWidth), true, 'the figures fit: nothing to scroll to');
     await see('footage, compared');
   }],
@@ -289,7 +289,7 @@ const WALKS = [
 // edge. Each of them is seen on the way: the Line notes on a touch screen only.
 const LINE_NOTES = '.line-notes > span';
 const STANDS = {
-  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-key, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
+  box: [0, '.bars, .algo-key, .algo-ask .actions, .drawing, .photo img, .card-face, .rig-scrub, .rig-stage, .rig-acts, .clip-stage, .code-acts, .code-guess, .lc-acts .btn, .loop-note, .py-down .btn'],
   words: [0, `.card-title > *, .algo-note, .algo-controls .count, .algo-ask p, .algo-code h3, .algo-folds > :first-child summary, figcaption, ${LINE_NOTES}, .lc-h, .field-label, .code-out, .err-card p, .py-down p, .stages .n, .compare tbody th, .try-it p, .went-wrong .n, .checkpoints li, .refs b, .try-note, .pro-compare summary`],
   margin: [-12, '.pseudo, .table-scroll, .line-card, .code-out, .err-card, .stages .btn-row, .step-list .btn-row, .try-it, .went-wrong .btn-row, .refs .btn-row'],
 };
@@ -382,7 +382,17 @@ function measure({ width, touch, stands }) {
   }
   // What holds the work has no ground of its own, or one that goes with the look: never a dark box in a light look. (The
   // drawn figures, the marks and what is chosen have their colours.)
-  for (const e of all('.body *')) if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !['none', fill, surface].includes(ground(e))) say(e, `is on ${ground(e)}`);
+  // drawn figures, the marks and what is chosen have their colours. A 3D model, its names and the words in its corners are on the
+  // paper it is drawn on, which goes with the look too.)
+  const sheet = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--ds-paper)' }));
+  const paper = getComputedStyle(sheet).backgroundColor;
+  sheet.remove();
+  const isLight = (colour) => colour.match(/[\d.]+/g).slice(0, 3).reduce((sum, v) => sum + Number(v), 0) > 380;
+  if (isLight(paper) !== !isLight(getComputedStyle(document.body).color)) off.add(`the paper of the 3D model is ${paper} in this look`);
+  for (const e of all('.body *')) {
+    const inModel = e.closest('.rig-stage');
+    if (!e.matches('.bar, .sw, .clip-stage, video, .seg, .disc, .btn, input[type="range"]') && !(inModel ? ['none', paper] : ['none', fill, surface]).includes(ground(e))) say(e, `is on ${ground(e)}`);
+  }
 
   // What there is to press is as big as the system says. (Beside code the numbers are as tall as its lines. On touch those that
   // are underlined are buttons, and each button has a larger one under the code.)
@@ -464,8 +474,7 @@ for (const [place, { width, touch = false }] of Object.entries(PLACES)) {
       for (const line of off.values()) t.diagnostic(line);
       assert.deepEqual([...off.values()], []);
       const parts = Object.values(STANDS).flatMap(([, list]) => list.split(', '));
-      // (On a phone each part of the 3D model has its name in the picture, and there is no key to them.)
-      assert.deepEqual(parts.filter((part) => !stood.has(part)), [touch ? '.rig-key' : LINE_NOTES], 'every part was seen');
+      assert.deepEqual(parts.filter((part) => !stood.has(part)), touch ? [] : [LINE_NOTES], 'every part was seen');
     });
   }
 }
@@ -693,7 +702,7 @@ test("where the run's words wrap on a narrow phone, no line of its counts starts
         assert.deepEqual(starts.filter(([, signs]) => signs.includes('·')), [], `${JSON.stringify(options)}, ${name}: how the lines start`);
         for (const [words, signs] of starts) if (signs.length > 1) wrapped.add(words);
       }
-      assert.equal(await card.locator('.algo-runs').textContent(), `Comparisons: shuffled ${took(input)} · in order ${took(orders['In order'])} · reversed ${took(orders.Reversed)}`);
+      assert.equal(await card.locator('.algo-runs').textContent(), `${took(input)} comparisons when shuffled · ${took(orders['In order'])} in order · ${took(orders.Reversed)} reversed`);
       assert.deepEqual([...wrapped].sort(), ['.algo-runs', '.count'], `${JSON.stringify(options)}: both take a second line`);
     });
   }
@@ -962,8 +971,8 @@ test('in a how-to longer than the view the step that Next or Previous opens come
     assert.deepEqual(await outOfSight({ tab, card }, ['.steps-rig .rig-stage', '.rig-acts']), [], 'in a view 400px tall, halfway down the list: out of sight');
     await frame.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await settled();
-    const [key, acts] = [await card.locator('.steps-rig .rig-key').boundingBox(), await card.locator('.rig-acts').boundingBox()];
-    assert.ok(key.y + key.height <= acts.y, `at the page's end the buttons are under the model's key: ${JSON.stringify([key, acts])}`);
+    const [model, acts] = [await card.locator('.steps-rig .rig-stage').boundingBox(), await card.locator('.rig-acts').boundingBox()];
+    assert.ok(model.y + model.height <= acts.y, `at the page's end the buttons are under the model: ${JSON.stringify([model, acts])}`);
   });
 });
 
@@ -1019,7 +1028,7 @@ test('without Python an answer is called sent once the chat took it and not chec
         assert.equal(await label(frame), 'Check without running');
         await press(frame);
         await until(() => label(frame), (words) => words === 'Continue', 'the way on');
-        assert.match(await message(), /My guess at what it prints:\n```\n4 pear\n```/, chat);
+        assert.match(await message(), /This is my guess at what it prints\.\n```\n4 pear\n```/, chat);
       };
       // The message that went to the chat or, where none can, the text there to copy.
       const message = () => (took ? Promise.resolve(seen.messages.at(-1)) : frame.locator('#copy-text:visible').inputValue());
@@ -1078,25 +1087,25 @@ test('what Python could not check is not called missed: not in the reminder, by 
       const before = seen.messages.length;
       await press(frame); // Come back tomorrow: this chat has one way, a message
       const words = await sent(before + 1);
-      assert.match(words, missed ? /Aim at what I missed: "What does [^"]*"\. And at what the lesson page could not check: "Grow a list/ : /then practice\. Aim at what the lesson page could not check: "Grow a list/);
+      assert.match(words, missed ? /Aim at what I missed, "What does [^"]*"\. And at what the lesson page could not check, "Grow a list/ : /then practice\. Aim at what the lesson page could not check, "Grow a list/);
       if (!missed) assert.doesNotMatch(words, /missed/);
       const aside = card.locator('.acts').getByText(missed ? 'On what you missed' : 'On what wasn’t checked', { exact: true });
       await until(() => aside.isVisible(), Boolean, 'what more practice is on');
       await button(card, 'Practise more').click();
       const more = await sent(before + 2);
-      assert.ok(more.includes(missed ? ' Ask me about this too: step 1, ' : ', aimed at step 1, ') && more.includes(NAMED), more);
+      assert.ok(more.includes(missed ? ' Also ask me about step 1, ' : '. Aim at step 1, ') && more.includes(NAMED), more);
       assert.equal(/missed/.test(more), missed, more);
       await button(card, 'Test me').click();
       const test = await sent(before + 3);
-      assert.ok(test.includes(' Ask me about this too: step 1, ') && test.includes(NAMED), test);
+      assert.ok(test.includes(' Also ask me about step 1, ') && test.includes(NAMED), test);
       assert.equal(/missed/.test(test), missed, test);
       await frame.locator('#ask-btn').click();
       const asks = await frame.locator('.ask-list:visible').innerText();
       assert.equal(asks.includes('Can you go over what I got wrong?'), missed, asks);
       await frame.locator('.ask-list:visible').getByText('What should I learn next?').click();
       const asked = await sent(before + 4);
-      assert.ok(asked.includes('Not checked, as Python didn’t load: step 1, “Grow a list, then read its end”.'), asked);
-      assert.equal(asked.includes('Still to put right: step 2'), missed, asked);
+      assert.ok(asked.includes('Python didn’t load, so nobody has checked step 1, “Grow a list, then read its end”.'), asked);
+      assert.equal(asked.includes('I still have to put right step 2'), missed, asked);
     });
   }
   // Python is there by the review: right, and there is nothing to come back for; wrong, and it was missed.
@@ -1120,7 +1129,7 @@ test('what Python could not check is not called missed: not in the reminder, by 
       const before = seen.messages.length;
       await press(frame);
       const words = (await until(() => seen.messages, (all) => all.length === before + 1, 'the message')).at(-1);
-      assert.match(words, /Aim at what I missed: "What does this program print\?"/);
+      assert.match(words, /Aim at what I missed, "What does this program print\?"/);
       assert.doesNotMatch(words, /could not check/);
     });
   }
@@ -1694,7 +1703,7 @@ test('filming, and a clip that has loaded, come into view with the main button, 
 });
 
 test("in the footage step a refused camera says why under the button pressed, with a clip in too, until another clip comes", { timeout: 60000 }, async () => {
-  for (const [place, instead] of [['chat', 'Film your try on your phone, then press Load my clip.'], ['phone', 'Load my clip can film your try: press it and pick the camera.']]) {
+  for (const [place, instead] of [['chat', 'Film your try on your phone, then press Load my clip.'], ['phone', 'Load my clip can film your try. Press it and pick the camera.']]) {
     await lessonIn('balisong-y2k', { place }, async (host) => {
       const { frame, card, settled } = host;
       await camera(frame);
@@ -1794,7 +1803,7 @@ test("results in these steps are told without their colour: what differs is unde
     const [first, second] = run().asks;
     const plain = await card.locator('.algo-note').evaluate((e) => getComputedStyle(e).color);
     const seen = new Set([plain]);
-    for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right: /], [second, (o) => o.value !== second.answer, /^Not quite: /]]) {
+    for (const [round, guess, starts] of [[first, (o) => o.value === first.answer, /^Right\. /], [second, (o) => o.value !== second.answer, /^Not quite\. /]]) {
       while (await card.locator('.algo-ask .actions').isHidden()) await press(frame);
       const rule = () => card.locator('.algo-ask').evaluate((e) => getComputedStyle(e).borderLeftColor);
       assert.equal(seen.has(await rule()), false, 'a question has no result');
@@ -1814,7 +1823,7 @@ test("results in these steps are told without their colour: what differs is unde
     await card.locator('.pro-compare > summary').click();
     for (const name of ['Load my clip', 'Load the pro clip']) await loadClip(host, name);
     await button(card, 'Track and compare').click();
-    await until(() => card.locator('.report').innerText(), (words) => words.startsWith('Could not track the clips'), 'why there is no comparison', 40000);
+    await until(() => card.locator('.report').innerText(), (words) => words.startsWith('The clips could not be tracked.'), 'why there is no comparison', 40000);
     const colours = await card.evaluate((step) => ['.report p', '.cell'].map((part) => getComputedStyle(step.querySelector(part)).color));
     assert.equal(colours[0], colours[1]);
   });

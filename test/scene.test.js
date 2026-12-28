@@ -769,6 +769,7 @@ test('every kind of shape can be in every other, cut open, in rows, hidden and o
 });
 
 test('a drawing never holds the page up: it pauses at least every 60 milliseconds', () => {
+  const LIMIT = 60;
   /** The longest a piece of work takes without a pause, in milliseconds. */
   const longest = (work) => {
     let most = 0;
@@ -780,7 +781,12 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
       if (done) return most;
     }
   };
-  const middle = (work) => [1, 2, 3].map(() => longest(work())).sort((a, b) => a - b)[1];
+  // The middle of three, which the third no longer changes when two are quick or two are slow.
+  const middle = (work) => {
+    const two = [longest(work()), longest(work())];
+    if (two[0] < LIMIT === two[1] < LIMIT) return Math.max(...two);
+    return [...two, longest(work())].sort((a, b) => a - b)[1];
+  };
   // As much as a ready-made picture may have: four hearts with their rooms, and eighty parts more, a third of them in or on another.
   const fuller = (points) => points.flatMap((p, i) => Array.from({ length: 8 }, (_, k) => [0, 1].map((d) => mix(p[d], points[(i + 1) % points.length][d], k / 8)))); // as one that is traced has
   const many = [0, 1, 2, 3].flatMap((i) => BAG.map((p) => ({ ...p, id: p.id + i, name: undefined, ...(p.in && { in: p.in + i }), ...(p.points && { points: fuller(p.points).map(([x, y]) => [x + 14 * i, y]) }) })));
@@ -792,7 +798,7 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
   const sizes = ({ name, small }) => ({ wide: measure(name ?? small).wide, high: 25 });
   for (const [name, picture] of [...PICTURES, ...NEW, ['one of the size of a ready-made one', stock]]) {
     const m = model(picture);
-    const once = layout(m, 620, measure).v;
+    const { v: once, seen } = layout(m, 620, measure);
     const v = scaled(once, 2);
     const last = m.at(m.count);
     const works = {
@@ -803,7 +809,7 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
       'the picture itself': () => modelling(picture),
       'the finer one for near': () => modelling(picture, 4),
       'the names near': () => {
-        const [far, slip, back] = [survey(m, m.count, layout(m, 620, measure).seen[m.count]), [12, once.H - 92, 242, once.H - 12], [10, 10, 138, 42]];
+        const [far, slip, back] = [survey(m, m.count, seen[m.count]), [12, once.H - 92, 242, once.H - 12], [10, 10, 138, 42]];
         const it = far.whose.find((who) => who?.p.name);
         return nearby(m, m.count, it, stand(m, m.count, it, far, once, [[18, 42, 602, once.H - 110]]), { far, view: once, slip, back, sizes });
       },
@@ -811,7 +817,7 @@ test('a drawing never holds the page up: it pauses at least every 60 millisecond
     };
     for (const [what, work] of Object.entries(works)) {
       const most = middle(work);
-      assert.ok(most < 60, `${name}, ${what}: ${Math.round(most)} ms without a pause`);
+      assert.ok(most < LIMIT, `${name}, ${what}: ${Math.round(most)} ms without a pause`);
     }
   }
 });

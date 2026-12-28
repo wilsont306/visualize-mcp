@@ -132,7 +132,7 @@ rows. It is the only spacing outside the scale.
 | `--ds-bars` | 160px; 220 at 1050px+ | the bars of a run |
 | `--ds-picture` | 360px; 280 in the chat | the tallest the shapes of a drawing, a step's photo or a clip may be |
 | `--ds-look` | 200px | the same for a picture over a question's words (under 1050px) |
-| `--ds-stage` | 360px; 220 in the chat | the tallest the 3D model may be. In a window under 650px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 130 |
+| `--ds-stage` | 430px; 220 in the chat, 280 in the frame on the home page | the tallest the 3D model may be. In a window under 830px tall, and on a phone in the chat, it takes what the rest of its card leaves of the height the view has, and never less than 180, or 130 on a phone in the chat |
 | `--ds-scene` | 340px | the tallest a picture in 3D may be. In a low window it takes what its question and all its answers leave, and never less than 204, or 190 on a phone |
 
 Touch means the host says `deviceCapabilities.touch` or the pointer is coarse. Icons: one 16-unit grid, outlined, stroke
@@ -154,6 +154,8 @@ documented values, which are also the fallbacks when a host sends none.
 | `--ds-hair` | `--color-border-tertiary` | #1F1E1D 15% | #DEDCD1 15% | rules between rows, the foot's rule, the code block's edge (decorative), the edge of a button that is off | — |
 | `--ds-fill` | `--color-background-secondary` | #F5F4ED | #262624 | hover, code blocks, inline code, the disabled main button | — |
 | `--ds-surface` | `--color-background-primary` | #FFFFFF | #30302E | only where something must be opaque: the ground of the steps' names, a table's sticky column, the run's tag, a sticky bar in full screen | — |
+| `--ds-paper` (ours) | — | #FBFCFE | #1D1E21 | the sheet a 3D model stands on, and the ground of the names in its picture | — |
+| `--ds-marker` (ours) | — | #FFE27A | #FFE27A | the ground of the first of those names, with `--ds-on-marker`, #1D2433, on it | — |
 | `--ds-ring` | `--color-ring-primary` | #141413 70% | #FAF9F5 70% | focus | 3:1 |
 | `--ds-right` | `--color-text-success` | #265B19 | #7AB948 | ✓: its word, mark, disc and rule | 4.5:1 |
 | `--ds-wrong` | `--color-text-danger` | #7F2C28 | #EE8884 | ✗ | 4.5:1 |
@@ -452,7 +454,7 @@ Five kinds. One state set for all of them.
   row too.)
 - The other kinds have the same states. An order and a drawing's parts have a mark on every row, ✓ or ✗ as that row went,
   and ? on all of them where the answer is correct but not sure. An item in order: the disc takes the ring's place. A part
-  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Answer: …" once the
+  to name: its number stays in its square, for the drawing, and the disc comes after the name, then "Should be …" once the
   answer is shown, under the name where the row has no room for it. A typed answer: the disc stands in the field's end, and
   the rule at its side.
 - "Try again" takes the marks away and unlocks the answers. A name that was right stays, with its mark. A practice problem
@@ -489,7 +491,7 @@ Five kinds. One state set for all of them.
   (`--ds-cap` `--ds-text-2`): with steps, stages, an answer and on the back of a card. A text that says the right answer or a name
   that is still a "?", whole or by a part of it ("Respiration" for "Cellular respiration"), comes with the answer. Only the drawing
   stays in view, not its text.
-- A photo that did not come leaves a line: "The photo didn’t come. It shows: …".
+- A photo that did not come leaves a line: "The photo didn’t come. This is what it shows. …".
 
 ### How sure
 
@@ -518,7 +520,7 @@ Five kinds. One state set for all of them.
 - "This question comes back at the end." is said once: on the first miss, of a question, of a guess, of code or of a run's practice,
   or on a right answer that was not sure, once that is settled.
 - "The answer", after a second miss of options or a guess, or Show answer, is a comment of its own under the first: a ✓ disc and the word in
-  `--ds-right`, the answer, "Why: …", the drawing the question reveals, the caption line.
+  `--ds-right`, the answer, "Why?" and the reason, the drawing the question reveals, the caption line.
 - What a check says stands straight under the answer, in the place of what the last check said. What the student asks for
   (a hint, the answer) goes under what is there. "Try again" takes a check's comment away with its marks; a hint stays, as
   it is for the next try, and is in view then: with the question where both fit, else before it.
@@ -559,12 +561,12 @@ Five kinds. One state set for all of them.
   button, the Next line, and "Previous" or "Back" on a card that turns.
 - For the keyboard the list comes right after the button, though it stands further down: Tab on the button goes to the
   first question, Shift+Tab there goes back, and the arrows, Home and End move among the questions.
-- What happened to a question ("Check the chat: …") shows where the list was, over the foot, in view. Where another button
+- What happened to a question ("Check the chat. Send it there if Claude asks.") shows where the list was, over the foot, in view. Where another button
   sent it ("Ask Claude to check it"), it shows right below that button, in view too.
 - **On a page of its own** (the file on the student's disk) there is no chat. There a question
   opens in Claude in a new tab, typed in with what Claude has to know of the lesson, and never sent by itself. The caption
   says so before the press: "A question opens in Claude in a new tab, typed in and ready to send." Each row has a tool at
-  its end, "Copy this question". After the press: "It’s in Claude, in the new tab: send it there. No new tab? Copy it."
+  its end, "Copy this question". After the press: "It’s in Claude, in the new tab. Send it there. No new tab? Copy it."
   with "Copy" (secondary). Any other button that would write to the chat does the same, with "Opens in Claude, in a new
   tab." beside it; in the recap the button is "Open in Claude". A message too long for an address (6,000 characters) is
   offered to copy whole. A chat that takes no messages is not this case: it offers the text to copy.
@@ -619,7 +621,7 @@ Five kinds. One state set for all of them.
 - Sizes: 16px under the goal; columns 1fr and 248 (`--ds-photo`; 296 at 1050px+), 24 apart, where the names keep at least 240
   (`--ds-names`) and the photo takes what is left; rows 36 (44 on touch), names wrap whole; photo radius 8 in its own
   shape; caption and credit `--ds-cap` `--ds-text-2`, the source link underlined. The credit names the author and the licence;
-  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo: author and licence on Wikimedia
+  one that is not known is said to be on Wikimedia Commons, which it links to ("Photo, author and licence on Wikimedia
   Commons"). On a phone the photo comes first, full
   width, then the steps. With more than six steps, the list runs in two columns under the figure, and the photo has its
   words beside it. At 1050px+ the steps stay beside the photo however many there are: up to nine in one column, more in two.
@@ -697,7 +699,7 @@ Five kinds. One state set for all of them.
   characters at 600 with a 3px underline, `--ds-wrong` for yours, `--ds-right` for Python's. A line too many is marked as
   that line, however alike the lines are. A comma, an arrow or "then" between lines typed on one line is spacing, not a
   difference; between two values of one printed line it is a difference. A program that prints nothing has "(nothing)" there.
-- After the verdict on a guess comes "Why:", the lesson's reason, then the notes, each after "Line 3:". A right guess has the
+- After the verdict on a guess comes "Why?" and the lesson's reason, then the notes, each after "Line 3." A right guess has the
   notes folded, under "What its lines do".
 - The main button is the step's own work, then Continue: "Run to check" for a guess, "Run" to run code, "Check" for code to
   change or write. Once code was run, the second button at the foot, "Run again", runs it as it is now. After a guess that
@@ -765,7 +767,7 @@ Five kinds. One state set for all of them.
   from the bars down to Next move, with the keyboard on Next move. With "More controls" open a phone may not have room for
   all of that: then Next move is at the end of the view, with what fits over it.
 - A round's question, once Predict is ticked, is a comment under the caption with a compact button for each answer. What
-  the student picked turns it into "Right:" or "Not quite:", the word and the rule in the result's colour, and then why,
+  the student picked turns it into "Right." or "Not quite.", the word and the rule in the result's colour, and then why,
   with Next move in view.
 - A play button keeps one width whatever its word: Play, Pause, Play again.
 - Pseudocode: `--ds-code`, numbers `--ds-text-2`, the line in play in `--ds-text`/600 with the margin rule. A fold
@@ -840,7 +842,7 @@ grows out of it. `src/scene/` works the picture out and knows no page; `src/page
   twelve of the change are drawn ahead while the student reads; the press plays the step in 1000ms, the change in its
   own time. They are let go once the card is out of view. On a device too slow for either, a step is there
   at once. With reduced motion everything is. The words change first, before anything is drawn.
-- **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D: Body, Plug, …" when
+- **A screen reader** hears the parts' names from the start, the caption with the answers, "Now in 3D you see Body, Plug, …" when
   the thing stands there, and each step's words. The switch is two radio buttons, "Textbook page" and "3D". From then on
   the names are buttons, in reading order: down the left, then down the right. Near a part it hears the name and the line
   about it, and the focus is on "Whole picture"; on the way back it is on the name it left from. The drawing itself is silent.
@@ -961,28 +963,57 @@ stands higher in the picture than the level it has.
 - "Play the move" and the speed are compact, under the model. The step's main button is Next, then Try it, then Continue.
 - Try it is a comment with a `--ds-text-2` rule: what to do, the target, and one field for the count, with "of 10" after it.
   Under the target, "Where did it go wrong?" lists the steps as rows, and each opens its step again.
-- The 3D model in its own card is a figure on `--ds-fill`, radius 8, 4 by 3 up to `--ds-stage`: "Pose 1 of 5" in one lower
-  corner and "Drag to turn" in the other, then the pose's caption and the key. Under it the slider, the speed, "Previous
+- The 3D model in its own card is a figure on `--ds-paper`, with a 1px `--ds-edge` line round it, radius 8, 4 by 3 up to
+  `--ds-stage`, and 7 by 6 on a phone: "Pose 1 of 5" in one lower corner and "Drag to turn" in the other, each on the
+  paper's colour so that it reads over the model, then the pose's caption. Under it the slider, the speed, "Previous
   pose" and "Next pose", in one row where they fit, else the two poses in a row of their own. Under 600px the two poses are
   right under the drawing, over the caption, so that one sees what they change. A speed beside its slider has no label.
+- The card shows its frame, its words and its buttons at once, and the model comes into it a moment later. The page never
+  stops for it.
 - The main button is Play until the move has been seen to its end, then Continue, with "Play again" beside it.
-- A part's edges are drawn in line: dark on a light look, light on a dark one. A ball or a rod has no edge round it, so on
-  a dark look it has a rim in the same line.
-- A part's name is in the picture, `--ds-cap`/600 `--ds-text`: on the part where it fits there, in ink or white by the part's
-  colour (on wood and blue the white has a faint dark shade behind it, for the faces the light falls on), else on the ground beside it with a 1px `--ds-text-2` line to it, of at most 96px and what its part takes up of
-  that. The line has 1px of the ground's colour on both sides, so it can be followed over other parts, and ends in a 6px
-  dot on its own part. It goes with the part as the model turns and plays, and keeps its place by it: it goes to another
-  only where it has no room left, or one that is much better. Of several parts of one kind it stays at the same one while that shows. No two names touch, none covers another
-  part, and a part behind others has none while it is. In a step to follow, the names of the parts it is not about are
-  `--ds-cap`/400 `--ds-text-2`.
-- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "wheel"), named once. Where the
-  lesson's words tell them apart ("turn wheel 2"), each has its own name.
-- The key is for what the picture does not say: parts whose names have no room for most of the move, lines that are many
-  things ("bond to hydrogen, methyl"), and parts a step names that the model does not have. Where more than half the names
-  have no room, the key has them all, and the picture only those the caption, or the step in play, speaks of. Which are where is settled as the move opens, for each size of
-  the picture and the text, so neither changes as it plays. With nothing to say there is no key.
-- Must not: put the pose's words or the controls over the model; count the poses twice; say a name in the picture and in
-  the key.
+- **How it looks.** Smooth solids with a thin ink line round each part, dark in the light look and pale in the dark one,
+  under a soft sun from the upper left, on squared paper that fades out away from the model. A part keeps its colour in
+  both looks. What stands on the paper touches it, and what moves up or down hangs over it. Its shadow is soft.
+- **The camera** stands as near as the whole move allows, so nothing goes out of the picture as it plays and it does not
+  zoom. It goes by the parts that something is said of. A large flat board that nothing is said of may run out of the
+  picture, and so may the ends of a long wire that goes far past all the rest, which get paler towards their ends. The
+  lesson may say from which side the model is first seen.
+- **Names.** Three at most, those the pose gives, the first of them on `--ds-marker`. Where it gives none, those of the parts
+  that its caption speaks of, and in a step to follow, those of the parts the step is about. A name begins with a capital.
+  It is a tag, `--ds-cap`/600 `--ds-text` on `--ds-paper` with a 1px `--ds-text` line round it, beside its part and never on it, with
+  a 1px line to it that ends in a 6px dot. The line has 1px of the paper's colour on both sides, so it can be followed over other parts. The
+  dot is where one sees the part. Where nothing of a part can be seen there is no tag.
+- A tag goes with its part as the model turns and plays, and keeps its place by it: it goes to another only where it has no
+  room left, or one that is much better. No two touch, and none lies on what stands in the corners.
+- A line ends where the part is plainly seen, with nothing see-through before it where there is such a place: on the rim of a
+  wheel, a gear or a ring, as other things sit at its middle, and on the thumb, the fingers or the palm where the words say so.
+- What stands before a part that the pose names stays as it is while the line has a place to end at. Only where there is next
+  to none does it go pale, and no more of it than it takes. An arrow needs none of that.
+- A press on a part, or a mouse that rests on it, says its name. Another press takes it away. The picture's own words, for the
+  keyboard and a screen reader, name all the parts. A screen reader hears after each caption what the picture says in that pose, its
+  names and the words of its arrows. Where a device can't draw it, the list of poses has them after each caption.
+- A swipe up or down on a phone scrolls the page and leaves the model as it was. The keyboard's ring lies inside the picture.
+- A model of many parts is made of fewer pieces, 150,000 triangles for all of it at most. One of few parts is as fine as can be.
+- A drawing out of sight for four seconds gives the graphics card back what it had there, and is drawn again as it comes back.
+- Parts of one colour, one shape and one name are one ("wheel 1" and "wheel 2" are "Wheel"). Where the lesson's words tell
+  them apart ("turn wheel 2"), each has its own name.
+- **Arrows** belong to a pose: green for a push, yellow for a move, white for a current. One begins on the skin of the part it is about, on a hand at the
+  thumb, the fingertips or the palm where its words say so, and along a long part where it is free. It goes the way the lesson says,
+  and is drawn whole over whatever is before it, so that it is always plain. What it says is a tag, with a small arrow of the same colour before
+  it that points the same way. One that shows a turn goes three quarters of the way round its part, just outside it, yellow,
+  the way that part turns next, and only shows faintly through what is before it, so that one sees it go round.
+- **What flows** is drawn as slim white darts with a dark foot that glide along: 18px long at least, and 15 in a low picture.
+  There are three on a ring. Rods that go on from one another, as in a chain, are one way, with a few darts evenly apart. Where
+  one looks along the way, there is a small coin instead, with a dot for the tip and a cross for the tail.
+- A spring ends where it comes to a part, not inside.
+- A part that a pose leaves out fades, with what hangs from it. One that is half there, as a bond half made, is dashed.
+- There is no key. Under the picture beside a step a line says "Also" and the parts the step names that the model does not
+  have.
+- **Motion.** With less motion asked for, what flows stands still unless the move is played. Nothing is drawn while nothing changes, and nothing moves
+  while the picture is out of sight or its tab is hidden. What flows is drawn 30 times a second at most.
+- **Slow devices.** Where a picture takes longer than 55ms to draw, the shadow gets coarser, and then what flows stands still. The
+  model and its names stay as they are.
+- Must not: put the pose's words or the controls over the model; count the poses twice; end a name's line on nothing.
 
 ### The footage step
 
@@ -1008,8 +1039,9 @@ stands higher in the picture than the level it has.
 - A wrong guess at a program has the diff in the caption line's place, as after the guess, a line for each line, labelled "You
   predicted" and "Python printed", then "Why did it print that?". Of more than 10 lines it shows 10 of each, from two before the
   first that differs, with "…" where there are more.
-- Over that heading's new case the caption says where last time was: In "The lamp goes off" (question 2) you said "about the
-  same". Try it on a new case. Or: In "The lamp goes off" you got it right, but weren't sure. Or: You skipped "The lamp goes off".
+- Over that heading's new case the caption says where last time was, and ends with "Try it on a new case.". It is one of three.
+  In "The lamp goes off" (question 2) you said "about the same". In "The lamp goes off" you got it right, but weren't sure. You
+  skipped "The lamp goes off".
 - Under the step's own name it needs no other: You said "about the same". Try it again. "You got this one right, but weren't
   sure. Now show you know it." "You skipped this. Try it now." So also when gone over once more.
 - Must not: show the earlier answer in a code chip, or add a row per review card.
@@ -1022,7 +1054,7 @@ stands higher in the picture than the level it has.
   said, mark and word); folds "Key points" and "Sources (4)"; foot: the one thing most worth doing next ("Review the 2 ↵",
   "Answer the 1 you left"), then as in "The foot of the last card" below.
 - 16px between the parts. From 600px the two folds share a line.
-- The goal is said as the lesson has it, with a question that fits any: "Your goal: Explain why ice floats. How would you
+- The goal is said as the lesson has it, with a question that fits any: "Your goal. Explain why ice floats. How would you
   teach it to a friend?". A practice set asks "How would you solve a problem like these?".
 - Beside "Send to Claude", and under it on a phone, "Claude checks it against the sources and answers in the chat." What
   becomes of the message takes that line's place, so nothing moves. The key points open once it is sent: first recall, then
@@ -1079,14 +1111,14 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
   the list stays, and says to try again in a moment.
 - Missed is what was wrong, skipped or left open. What was right but not sure was not missed, unless the review then went
   wrong; nor was an answer Python could not check, nor one in a test that is the student's to decide. The words name each kind
-  apart, in this order, three questions in all: "Aim at what I missed: … And at what I got right but wasn't sure of: … And at
-  what the lesson page could not check: …" (the first of them that is there begins with "Aim at"). So do "Practise more" and a
+  apart, in this order, three questions in all: "Aim at what I missed, … And at what I got right but wasn't sure of, … And at
+  what the lesson page could not check, …" (the first of them that is there begins with "Aim at"). So do "Practise more" and a
   test. The review can still settle what Python could not check: right, and nothing is left to come back for; wrong, and it
   was missed.
 - A question stands in the words whole, up to about 300 letters. A longer one keeps the sentence that asks and as many of
   those right before it as fit, with "..." for the rest. A code step has its name, whole, and then its task.
 - Google's form takes few letters. Where the words fit in it once and not twice, they stand in the link to Claude alone, and
-  under it "If it opens empty, write: Give me 3 new questions: call research_plan with research r-…, then practice."
+  under it "If it opens empty, write this." and "Give me 3 new questions. Call research_plan with research r-…, then practice."
 - "Another way" goes once nothing is left to come back for.
 - After a test it is a second button beside "Teach me", once the answers were looked at.
 - It is not there on a page of its own, nor where the result named no research.
@@ -1125,7 +1157,7 @@ The rules are in `src/page/comeback.js` (the hour, the words, the link, the file
   right one in another way to write it ("1.250" for 1250), or the more exact one its solution comes to (311.6 for 312). A mistake the question names has it not. A word that turns the right one down or sets another beside it
   ("not the stroma", "reduced NADP+") is "Not quite", with that button as any other. Where else a right answer stands
   whole in what was typed ("stroma fluid"), the page doesn't call it wrong: the "?" disc, "Does yours mean the same?",
-  "The answer: stroma", and right under it "Mine means the same", before the reason. Until it is pressed it isn't counted
+  "The answer is stroma.", and right under it "Mine means the same", before the reason. Until it is pressed it isn't counted
   as correct, and the results say "1 to decide". The page's count and the student's stay apart: "6 of 9 correct · 1
   counted by you". Foot: "Results" and "Next"; on the last "Back to the results", also once that one was counted.
 - A test from Claude is still there when the page loads again, as far as the browser lets it be. The page doesn't speak

@@ -8,7 +8,9 @@ import { ALGORITHMS } from '../engines/algorithms.js';
 import { copyFinder } from '../research/brief.js';
 import { sameText, isNear, isRightNumber, numbersIn } from '../page/answers.js';
 import { LIMITS as SCENE, STOCK, checkWords } from '../scene/words.js';
-import { keepCode, namesLine, onOneLine } from './lines.js';
+import { keepCode, onOneLine, pointsAtLine } from './lines.js';
+import { checkRig, mendRig, tidyRig } from './rig.js';
+import { HAS_SIGN, isPrinted, languageOf, mendSigns } from './signs.js';
 
 // How long each text and list of a lesson may be. schema.js states them in the tools' input schemas, for the model to
 // read; the check below holds a lesson to them. A host may keep an older copy of the page, which reads a lesson with the
@@ -48,7 +50,15 @@ export const LIMITS = {
   accept: 20, // the answers a typed one is held against
   wrong: 4, // likely wrong answers to a typed problem, each with why it is wrong
   solution: 8,
-  parts: 20,
+  parts: 40, // of a 3D model
+  path: [2, 12], // points a tube goes through
+  hole: [0.1, 0.95], // of a ring, as a share of its width
+  kind: 11, // which one of its shape a part is: "right thumb"
+  print: 3, // letters printed on a part
+  names: 3, // parts named in one pose
+  arrows: 4, // in one pose
+  half: 10, // parts half there in one pose: bonds half made
+  says: 28, // a name or an arrow's words in the picture
   keyframes: 40,
   seconds: 60,
   angle: 1080, // how far a hinge turns either way, in degrees
@@ -80,9 +90,6 @@ export const LANGUAGES = ['python'];
 // steps: one block at a time, with review and a recap at the end (the default); page: every block on one page.
 export const PACES = ['steps', 'page'];
 export const PROBLEM_KINDS = ['number', 'text', 'choice'];
-export const PART_SHAPES = ['box', 'cylinder', 'sphere'];
-export const TONES = ['ink', 'metal', 'wood', 'skin', 'accent', 'paper', 'blue', 'green'];
-export const AXES = ['x', 'y', 'z'];
 export const TRACKS = ['hands', 'body'];
 export const SHAPE_KINDS = ['circle', 'ellipse', 'rect', 'path', 'arrow', 'region'];
 export const SHAPE_STYLES = ['thin', 'dashed', 'filled', 'shaded'];
@@ -115,7 +122,6 @@ function shapeBox(s) {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-const isTriple = (v) => Array.isArray(v) && v.length === 3 && v.every(isNum);
 
 // Returns the problems with a lesson, each naming where it is, such as 'blocks[1].items[2].highlight: ...'. An empty
 // list means the lesson can be shown. brief is the saved research the lesson is built from: its sources are what
@@ -213,9 +219,9 @@ export function lessonNotes(lesson) {
   const silent = lesson.blocks.filter((b) => b.type === 'code' && b.task === 'predict' && b.because === undefined).map((b) => `"${b.id}"`);
   if (silent.length) notes.push(`No "because" on ${silent.join(', ')}. Next time say why the code prints this, in this order: the page shows it after the guess and in the review, before the notes on single lines.`);
   const coded = lesson.blocks.some((b) => b.type === 'code'); // a lesson with none has no block to name
-  const byNumber = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && namesLine(t));
-  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(byNumber)).map((b) => `"${b.id}"`);
-  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of lines by number, and the code is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
+  const ofLines = (s) => [s.text, s.tip, s.mistake, s.why].some((t) => t && pointsAtLine(t));
+  const unseen = lesson.blocks.filter((b) => coded && b.type === 'steps' && !b.code && b.items.some(ofLines)).map((b) => `"${b.id}"`);
+  if (unseen.length) notes.push(`${unseen.join(', ')} ${unseen.length === 1 ? 'speaks' : 'speak'} of a line of the code, which is not there to see. Next time name its block in "code", in place of a diagram, and give each step the "lines" it is about.`);
   const early = lesson.blocks.flatMap((b, i) => (b.type === 'steps' && b.code && lesson.blocks.slice(i).some((x) => x.id === b.code && x.task === 'predict') ? [`"${b.id}"`] : []));
   if (early.length) notes.push(`${early.join(', ')} ${early.length === 1 ? 'goes' : 'go'} through code before the student has guessed what it prints. Next time put the steps after the guess.`);
   // A drawing that is no step of its own has no heading.
@@ -423,30 +429,53 @@ export function cleanText(text) {
 
 // A value with every piece of text in it cleaned, and on one line: a line break and the spaces round it become one
 // space, as the page shows them. (Each run of spaces is read once. A search for \s*\n\s* would start again at every space
-// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of the questions that do,
-// without their empty ones; skip, the names of fields
-// left as they are. found gets the path of each text that had characters taken out (not counting line breaks).
-// But for code with lines of its own in what a question or problem asks, offers and says of the answer: it keeps them
-// (lines.js).
+// of a run with no line break in it.) lines holds the paths of the texts that keep their lines as they are, inLines of
+// the questions that do, without their empty ones; skip, the names of fields left as they are. found gets the path of
+// each text that had characters taken out (not counting line breaks). But for code with lines of its own in what a
+// question or problem asks, offers and says of the answer: it keeps them (lines.js).
 const MAY_HOLD_CODE = /^blocks\[\d+\]\.(?:because|(?:questions|problems)\[\d+\]\.(?:again\.)?(?:q|hint|because|(?:options|why|solution)\[\d+\]|wrong\[\d+\]\.why))$/;
-function cleanAll(v, where, { lines = new Set(), inLines = new Set(), skip = [], found = [] }) {
+// Texts that are no sentences, or that something is held against: names, code, what a typed answer has to be. In a pose of a
+// 3D model "names" holds texts by the ids of the parts, and one may be called "solution".
+export const AS_WRITTEN = /(?:^|(?<!\.names)\.)(?:id|type|kind|parent|rig|diagram|on|side|file|search|url|language|algorithm|code|solution|answer|unit|accept\[\d+\]|(?:highlight|hide|targets|references)\[\d+\])$/;
+// mend(text, where) gives a text without its dashes; null where none is to be mended.
+function cleanAll(v, where, how) {
+  const { lines, inLines, skip = [], found = [], mend } = how;
   if (typeof v === 'string') {
-    if (!/[^ -~]/.test(v)) return v; // plain letters and signs, all of them seen
-    const kept = cleanText(v);
-    if (kept !== v.replace(BREAKS, '\n')) found.push(where);
-    if (lines.has(where)) return kept;
-    return MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    let text = v;
+    if (/[^ -~]/.test(v)) { // else plain letters and signs, all of them seen
+      const kept = cleanText(v);
+      if (kept !== v.replace(BREAKS, '\n')) found.push(where);
+      text = lines?.has(where) ? kept : MAY_HOLD_CODE.test(where) ? keepCode(kept, inLines?.has(where)) : kept.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+    }
+    return mend && HAS_SIGN.test(text) && !AS_WRITTEN.test(where) ? mend(text, where) : text;
   }
-  const at = (k) => (where ? `${where}.${k}` : k);
-  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, { lines, inLines, skip, found }));
-  if (isTable(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, at(k), { lines, inLines, skip, found })]));
+  if (Array.isArray(v)) return v.map((x, k) => cleanAll(x, `${where}[${k}]`, how));
+  // A ready-made picture has its own words, which are ours. What a program prints is no sentence.
+  if (isTable(v)) {
+    const asWritten = (k) => k === 'picture' || ((k === 'options' || k === 'items') && isPrinted(v));
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, skip.includes(k) ? x : cleanAll(x, where ? `${where}.${k}` : k, mend && asWritten(k) ? { ...how, mend: null } : how)]));
+  }
   return v;
+}
+const MAY_BE_MENDED = /[.,)] | \(/; // what stands in the place of a dash
+// Takes the dashes out of the texts of a whole, whose language is read when the first of them comes. mended gets where it
+// did.
+function mender(whole, mended = []) {
+  let language;
+  return (text, where) => {
+    if (language === undefined) language = languageOf(whole);
+    const now = mendSigns(text, language);
+    if (now !== text) mended.push(where);
+    return now;
+  };
 }
 
 // A lesson with its text as the student reads it (cleanText). A note's text and code keep their lines; every other text
-// is shown on one line, so it is put on one, but for code in a question. found gets where characters were taken out, worded as checkLesson words
-// where a problem is ("topic", "blocks[0].ask[0]"). The lesson given is not changed.
-export function cleanLesson(lesson, found = []) {
+// is shown on one line, so it is put on one, but for code in a question. The dashes between the parts of its sentences
+// are taken out, with the colons between two whole ones (signs.js). found gets where characters no one sees were taken
+// out, and mended where a sign was, both worded as checkLesson words where a problem is ("topic", "blocks[0].ask[0]").
+// The lesson given is not changed.
+export function cleanLesson(lesson, found = [], mended = []) {
   if (!isTable(lesson)) return lesson;
   const [lines, inLines] = [new Set(), new Set()];
   (Array.isArray(lesson.blocks) ? lesson.blocks : []).forEach((b, i) => {
@@ -457,19 +486,24 @@ export function cleanLesson(lesson, found = []) {
     lines.add(`blocks[${i}].code`).add(`blocks[${i}].solution`);
     (Array.isArray(b.also) ? b.also : []).forEach((_, k) => lines.add(`blocks[${i}].also[${k}].code`));
   });
-  return cleanAll(lesson, '', { lines, inLines, found });
+  const clean = cleanAll(lesson, '', { lines, inLines, found, mend: mender(lesson, mended) });
+  return Array.isArray(clean.blocks) ? { ...clean, blocks: clean.blocks.map((b) => (b?.type === 'rig' ? tidyRig(b) : b)) } : clean;
 }
 
-// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are
-// left as they are.
-export const cleanBrief = (brief) => cleanAll(brief, '', { skip: ['url'] });
+// The research a page shows (its topic, sources, references and safety notes), cleaned the same way. Addresses are left as
+// they are, and so are the names of sources, signs and all. What it tells the student in our own words is mended too.
+const SAID = /^(?:safety|corrections)\[\d+\]\.text$|^references\[\d+\]\.what$|^sources\[\d+\]\.note$/;
+export const cleanBrief = (brief) => {
+  const mend = mender(brief);
+  return cleanAll(brief, '', { skip: ['url'], mend: (text, where) => (SAID.test(where) ? mend(text, where) : text) });
+};
 
 // How the page reads a lesson. A host may keep an older copy of the page and show it a lesson written for a newer one,
 // so where the server is strict the page is lenient: it ignores fields it does not know, takes any number of blocks,
 // and leaves out a block, quiz question or practice problem it still finds a problem with (and then what points at a
 // block left out), to show the rest. A question's or problem's "again" it finds a problem with is dropped, and the
 // question or problem is shown without it (so is an order or label question's "because" or "hint", and a problem's
-// "wrong"); so is
+// "wrong"); so is a part of a 3D model, or a thing in one of its poses, that the page can't show; so is
 // an optional field that the page can do without, on a block (its summary, a steps block's tries, a diagram's text, any
 // block's ask) or on the lesson (its key points), and the rest is shown. It shows nothing when there is no topic or no
 // block left, or when the lesson does not match its research: a block cites a source, or footage a reference, that the
@@ -492,6 +526,7 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
     const found = findProblems(lesson, { brief, wrongPicture, lenient: true, out });
     if (!found.length) break;
     problems.push(...found.map(say));
+    const mend = new Map(); // a 3D model's block -> what of it is left out
     for (const p of found) {
       if (p.research) return nothing();
       if (p.block === undefined) {
@@ -501,9 +536,11 @@ export function readLesson(given, { brief, wrongPicture } = {}) {
         if (!DROPPABLE.includes(field)) return nothing();
         delete lesson[field];
       } else if (p.drop) dropFrom(lesson, p.block, p.item, p.drop);
+      else if (p.goes) mend.set(p.block, [...(mend.get(p.block) ?? []), p.goes]);
       else if (p.item === undefined || found.some((q) => q.block === p.block && q.item === undefined && !q.drop)) out.add(`${p.block}`);
       else out.add(`${p.block}:${p.item}`);
     }
+    lesson.blocks = lesson.blocks.map((b, i) => (mend.has(i) && !out.has(`${i}`) ? mendRig(b, mend.get(i)) : b));
     // A quiz or practice block with none of its questions or problems left is left out as a whole.
     lesson.blocks.forEach((b, i) => {
       const items = itemsOf(b);
@@ -565,7 +602,8 @@ const say = (p) => `${p.where}: ${p.what}`;
 // item the index of the quiz question or practice problem in that block; research marks a lesson that does not match
 // its research, and drop names a field the page can do without, which it drops: of the question or problem it is in
 // ("again", an order or label question's "because" or "hint", a number or text problem's "wrong"), or of the block (its "summary", a
-// steps block's "tries" or "code", a diagram's "text", a code block's "because", any block's "ask").
+// steps block's "tries" or "code", a diagram's "text", a code block's "because", any block's "ask"). goes names what the
+// page leaves out of a 3D model.
 // lenient and out are for readLesson: lenient ignores fields it does not know, and takes any number of blocks and a
 // lesson with no goal; out holds what was left out, which is not checked and cannot be pointed at.
 function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures = true, out = new Set() } = {}) {
@@ -587,7 +625,8 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     if (v === undefined && optional) return true;
     if (typeof v !== 'string' || !v.trim()) return bad(where, 'must be some text'), false;
     const { length } = onOneLine(v); // the rows round code don't count
-    if (length > max) return bad(where, `must be at most ${max} characters, not ${length}`), false;
+    // Where a dash was taken out (cleanLesson) the text may be longer by two letters, which is nothing its writer did.
+    if (length > max + (MAY_BE_MENDED.test(v) ? 2 : 0)) return bad(where, `must be at most ${max} characters, not ${length}`), false;
     return true;
   };
   // The entries of a list to check. A wrong number of them is one problem, and what is wrong inside them is found too, so
@@ -610,6 +649,14 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
   const droppable = (field, check) => {
     const was = unit;
     unit = { ...unit, drop: unit.drop ?? field };
+    check();
+    unit = was;
+  };
+  // What is wrong in one thing of a 3D model is put down to that thing, by its path in the block: the page leaves it out
+  // and shows the rest (mendRig).
+  const leaving = (path, check) => {
+    const was = unit;
+    unit = { ...unit, goes: path };
     check();
     unit = was;
   };
@@ -705,7 +752,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     if (s.kind === 'path' || s.kind === 'arrow' || s.kind === 'region') {
       points = list(`${where}.points`, s.points, s.kind === 'region' ? 3 : 2, LIMITS.points);
       if (!points.length) ok = false;
-      else if (!points.every(isPoint)) ok = bad(`${where}.points`, 'must each be [x, y]');
+      else points.forEach((q, i) => isPoint(q) || (ok = bad(`${where}.points[${i}]`, 'must be [x, y]')));
       for (const flag of ['curve', 'closed']) if (s[flag] !== undefined && typeof s[flag] !== 'boolean') bad(`${where}.${flag}`, 'must be true or false');
     }
     if (!ok) return;
@@ -806,7 +853,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
     note: ['title', 'text', 'image'],
     practice: ['title', 'problems'],
     algorithm: ['title', 'algorithm', 'input'],
-    rig: ['title', 'parts', 'keyframes'],
+    rig: ['title', 'view', 'parts', 'keyframes'],
     footage: ['title', 'track', 'references', 'checkpoints'],
     code: ['title', 'language', 'task', 'prompt', 'code', 'solution', 'hint', 'because', 'notes', 'also'],
     scene: ['title', 'picture'],
@@ -1141,57 +1188,7 @@ function findProblems(lesson, { brief, wrongPicture, lenient = false, pictures =
       if (b.input !== undefined && !list(`${at}.input`, b.input, ...LIMITS.array).every((v) => Number.isInteger(v) && v >= 1 && v <= 99)) bad(`${at}.input`, 'must be whole numbers from 1 to 99');
     }
 
-    if (b.type === 'rig') {
-      // Every part by its name, whatever else is wrong with it: what another may hang from and a keyframe turn. Of two with
-      // one name the first has it: the second is told to take another, and the rest is checked as if it had.
-      const all = (Array.isArray(b.parts) ? b.parts : []).filter(isTable);
-      const parts = new Map();
-      for (const p of all) if (typeof p.id === 'string' && !parts.has(p.id)) parts.set(p.id, p);
-      const given = list(`${at}.parts`, b.parts, 1, LIMITS.parts);
-      const seen = new Set();
-      given.forEach((p, k) => {
-        const where = `${at}.parts[${k}]`;
-        if (!table(where, p, ['id', 'parent', 'shape', 'size', 'at', 'offset', 'axis', 'tone'])) return;
-        if (!isName(p.id)) bad(`${where}.id`, NAME);
-        else if (seen.has(p.id)) bad(`${where}.id`, `"${p.id}" is used by another part`);
-        else seen.add(p.id);
-        oneOf(`${where}.shape`, p.shape, PART_SHAPES);
-        if (!(isTriple(p.size) && p.size.every((v) => v > 0))) bad(`${where}.size`, 'must be [x, y, z], each above 0 (a cylinder: [diameter, length, diameter] along y; a sphere: its diameter three times)');
-        for (const f of ['at', 'offset']) if (p[f] !== undefined && !isTriple(p[f])) bad(`${where}.${f}`, 'must be [x, y, z]');
-        oneOf(`${where}.tone`, p.tone, TONES, { optional: true });
-        if (p.parent === undefined) {
-          if (p.axis !== undefined) bad(`${where}.axis`, 'is for a part with a parent: the hinge it turns on');
-        } else oneOf(`${where}.axis`, p.axis, AXES);
-      });
-      const roots = all.filter((p) => p.parent === undefined);
-      if (given.length && roots.length !== 1) bad(`${at}.parts`, `must have exactly one part with no parent (the root), not ${roots.length}`);
-      given.forEach((p, k) => {
-        if (!isTable(p) || p.parent === undefined) return;
-        if (!parts.has(p.parent)) return bad(`${at}.parts[${k}].parent`, `"${p.parent}" is not a part`);
-        const passed = new Set([p]);
-        for (let q = parts.get(p.parent); q; q = parts.get(q.parent)) {
-          if (passed.has(q)) return bad(`${at}.parts[${k}].parent`, 'the parents go round in a loop');
-          passed.add(q);
-        }
-      });
-      let last = -1;
-      list(`${at}.keyframes`, b.keyframes, 2, LIMITS.keyframes).forEach((f, k) => {
-        const where = `${at}.keyframes[${k}]`;
-        if (!table(where, f, ['t', 'caption', 'joints', 'turn', 'move'])) return;
-        if (!(isNum(f.t) && f.t > last && f.t <= LIMITS.seconds)) bad(`${where}.t`, k === 0 ? 'must be 0 or more, in seconds' : `must be after the keyframe before (${last} s) and at most ${LIMITS.seconds} s`);
-        if (k === 0 && f.t !== 0) bad(`${where}.t`, 'must be 0: the first keyframe is the start');
-        if (isNum(f.t)) last = f.t;
-        text(`${where}.caption`, f.caption, LIMITS.line, { optional: true });
-        for (const g of ['turn', 'move']) if (f[g] !== undefined && !isTriple(f[g])) bad(`${where}.${g}`, 'must be [x, y, z]');
-        if (f.joints !== undefined) {
-          if (!isTable(f.joints)) bad(`${where}.joints`, 'must map part ids to hinge angles in degrees');
-          else for (const [id, v] of Object.entries(f.joints)) {
-            if (!parts.has(id) || parts.get(id).parent === undefined) bad(`${where}.joints.${id}`, 'is not a part with a hinge (a part with a parent)');
-            else if (!(isNum(v) && Math.abs(v) <= LIMITS.angle)) bad(`${where}.joints.${id}`, `must be an angle in degrees, -${LIMITS.angle} to ${LIMITS.angle}`);
-          }
-        }
-      });
-    }
+    if (b.type === 'rig') checkRig(b, at, { bad, text, list, table, oneOf, leaving, isName, NAME, limits: LIMITS, lenient });
 
     if (b.type === 'footage') {
       oneOf(`${at}.track`, b.track, TRACKS);

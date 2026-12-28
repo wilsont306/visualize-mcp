@@ -14,6 +14,7 @@ export const ABOUT = {
   ear: ['ear ', 'ears ', 'eardrum', 'hearing ', 'we hear ', 'cochlea', 'auditory', 'ossicle'],
   'earth-layers': ['layers of the earth', 'layers of earth', 'earth s layers', 'earths layers', 'earth layers', 'inside the earth', 'inside of the earth', 'interior of the earth', 'earth s interior', 'structure of the earth', 'earth s structure', 'center of the earth', 'centre of the earth', 'earth s core', 'earths core', 'earth s crust', 'earth s mantle', 'inner core', 'outer core', 'mantle convection', 'mantle plume', 'tectonic', 'continental drift', 'continents move', 'continents drift', 'seafloor spread', 'sea floor spread', 'subduct', 'lithosphere', 'asthenosphere', 'earth s magnet', 'geomagnet', 'geodynamo'],
   'earthquake-fault': ['earthquake', 'seismic', 'seismolog', 'seismograph', 'seismomet', 'fault line', 'geological fault', 'geologic fault', 'reverse fault', 'thrust fault', 'epicent', 'hypocent', 'elastic rebound', 'san andreas'],
+  'electric-motor': ['electric motor', 'electrical motor', 'motors ', 'motor work ', 'motor works ', 'motor turns ', 'motor spins ', 'motor run ', 'motor runs ', 'simple motor', 'dc motor', 'brushed motor', 'motor effect', 'motor rule', 'electromagnetism', 'split ring', 'commutator', 'left hand rule', 'lorentz', 'magnetic force', 'force on a wire', 'force on a current', 'current carrying', 'wire in a magnetic field', 'current in a magnetic field', 'current loop'],
   eye: ['eye ', 'eyes ', 'eyeball', 'eyesight', 'lens', 'retina', 'cornea', 'pupil ', 'vision ', 'ciliary', 'optic nerve', 'nearsight', 'shortsight', 'short sight', 'farsight', 'longsight', 'long sight', 'myopi', 'how we see ', 'need glasses'],
   geyser: ['geyser', 'old faithful', 'hot spring', 'geotherm', 'superheat'],
   heart: ['heart ', 'hearts ', 'heartbeat', 'cardiac', 'cardio', 'atrium', 'atria', 'atrio', 'ventric', 'systol', 'diastol', 'blood circul', 'blood flow', 'blood pressure', 'circulatory', 'arteries', 'mitral', 'aort'],
@@ -22,15 +23,17 @@ export const ABOUT = {
   lungs: ['lung ', 'lungs ', 'breath', 'respirat', 'diaphragm', 'alveol', 'bronch', 'windpipe', 'trachea', 'gas exchange', 'inhal', 'exhal', 'asthma', 'pneumonia', 'oxygen gets into', 'oxygen get into'],
   'plant-cell': ['plant cell', 'plant and animal cell', 'eukaryot', 'leaf cell', 'cell structure', 'cell biology', 'cell wall', 'cell membrane', 'parts of a cell', 'parts of the cell', 'osmo', 'wilt', 'vacuole', 'turgor', 'plasmolys', 'organelle', 'chloroplast'],
   'roman-bath': ['roman bath', 'romans heat', 'roman build', 'roman engineer', 'roman times', 'ancient rom', 'hypocaust', 'thermae', 'underfloor'],
+  'salt-dissolving': ['dissolve', 'dissolving', 'dissolution of salt', 'dissolution of ion', 'dissolution in water', 'solubil', 'soluble', 'solute', 'solvent', 'solvation', 'hydration shell', 'ion dipole', 'table salt', 'sea salt', 'salt crystal', 'salt in water', 'salt water', 'saltwater', 'sea salty', 'seawater salty', 'ocean salty', 'oceans salty', 'sodium chloride', 'sodium and chlor', 'nacl', 'electrolyte', 'aqueous solution', 'saturated solution', 'chemical bond', 'ionic compound', 'ionic bond', 'ionic and covalent', 'ionic solid', 'ionic crystal', 'crystal lattice', 'dissociation of salt', 'dissociation of ion'],
   skin: ['skin ', 'epiderm', 'dermis ', 'sweat ', 'sweats ', 'sweating ', 'perspir', 'goose bump', 'goosebump', 'integument', 'body temperature', 'thermoregulat', 'vasodilat', 'vasoconstrict'],
   speaker: ['speaker', 'loudspeaker', 'headphone', 'voice coil', 'electromagnet', 'lorentz'],
   tooth: ['tooth ', 'teeth ', 'toothache', 'dentin', 'dental ', 'enamel', 'root canal', 'caries ', 'cavities '],
   volcano: ['volcan', 'stratovolcan', 'supervolcan', 'magma', 'lava ', 'erupt'],
+  'water-molecules': ['water molecule', 'molecule of water', 'molecules of water', 'h2o', 'chemical bond', 'hydrogen bond', 'covalent bond', 'polar bond', 'polar molecule', 'polar covalent', 'nonpolar', 'molecular polarity', 'polarity of mol', 'intermolecular', 'dipole dipole', 'ion dipole', 'dipole moment', 'structure of water', 'structure of ice', 'properties of water', 'polarity of water', 'density of water', 'density of ice', 'heat capacity of water', 'cohesion and adhesion', 'adhesion and cohesion', 'cohesion of water', 'surface tension', 'ice float', 'ice melts ', 'ice expands', 'ice is less dense', 'ice and water', 'ice water and steam', 'water expand', 'water freez', 'freezing water', 'water boils ', 'boiling water', 'boiling point', 'states of matter', 'states of water', 'phases of matter', 'phase change', 'solids liquids', 'solid liquid and gas'],
 };
 // What has one of these words and means something else.
-const ELSEWHERE = ['aerobic respirat', 'alveolar conson', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'computer vision', 'court hearing', 'database lock', 'diaphragm pump', 'diesel engine', 'ear of corn', 'ears of corn', 'enamel pin', 'guitar by ear', 'ear training', 'game engine', 'gear teeth', 'gear tooth', 'gold leaf', 'heart sutra', 'jet engine', 'leaf epiderm', 'leaf node', 'leaf spring', 'leaves of a binary', 'leaves the', 'loose leaf', 'plant epiderm', 'play by ear', 'playing by ear', 'resonant cavit', 'rocket engine', 'respiration in plant', 'saw teeth', 'saw tooth', 'search engine', 'skin effect', 'skin in the game', 'speaker of the house', 'steam engine', 'better speaker', 'public speaker', 'teeth of a gear', 'tooth erupt', 'tooth fairy'];
+const ELSEWHERE = ['aerobic respirat', 'alveolar conson', 'anaerobic respirat', 'assault and battery', 'camera lens', 'cell respirat', 'cellular respirat', 'commutator of matri', 'commutator of operator', 'commutator of two', 'commutator relation', 'commutator subgroup', 'commutators in group', 'commutators in quantum', 'commutators of matri', 'commutators of operator', 'computer vision', 'court hearing', 'database lock', 'diaphragm pump', 'diesel engine', 'dissolved oxygen', 'dissolving a marriage', 'dissolving parliament', 'ear of corn', 'ears of corn', 'enamel pin', 'guitar by ear', 'ear training', 'game engine', 'gear teeth', 'gear tooth', 'general motors', 'gold leaf', 'heart sutra', 'jet engine', 'leaf epiderm', 'leaf node', 'leaf spring', 'leaves of a binary', 'leaves the', 'loose leaf', 'lorentz contract', 'lorentz factor', 'lorentz invarian', 'lorentz transform', 'magnetic dipole', 'molecular motor', 'outboard motor', 'parliament is dissol', 'plant epiderm', 'play by ear', 'playing by ear', 'resonant cavit', 'rocket engine', 'rocket motor', 'respiration in plant', 'saw teeth', 'saw tooth', 'search engine', 'skin effect', 'skin in the game', 'speaker of the house', 'steam engine', 'better speaker', 'public speaker', 'teeth of a gear', 'tooth erupt', 'tooth fairy'];
 // And what means another of the pictures than its words say.
-const RATHER = { 'gas exchange in lea': 'stomata', 'gas exchange in plant': 'stomata', 'photosynthesis and respirat': 'photosynthesis' };
+const RATHER = { 'electric car': 'electric motor', 'gas exchange in lea': 'stomata', 'gas exchange in plant': 'stomata', 'photosynthesis and respirat': 'photosynthesis' };
 const MOST = 3; // pictures named at a time
 
 const words = (text) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ')} `;
@@ -47,8 +50,16 @@ function reader({ parts }) {
   return (text) => asSentence(text, names);
 }
 
-/** What the tools do with pictures, { heart: the picture, … }. */
-export function pictureStock(pictures) {
+// The course's own words, which a step tells last: "The coat is called a hydration shell."
+const CALLED = /\b(?:is|are) called (?:an? |the )?([\p{L}\p{N} -]+?)(?=[.,;:]| and )/gu;
+// What a 3D model says is simplified in it, out of its file, which is too large to be read whole for that.
+const SIMPLIFIED = /"simplified":\s*("(?:[^"\\]|\\.)*")/;
+
+/**
+ * What the tools do with pictures, { heart: the picture, … }. models: the 3D models some of them have, each as text, or as a
+ * function that gives it, or a promise of it.
+ */
+export function pictureStock(pictures, models = {}) {
   const all = Object.keys(pictures);
   const known = (name) => Object.hasOwn(pictures, name);
   /** The names of those that may fit a topic. */
@@ -80,12 +91,25 @@ export function pictureStock(pictures) {
     const { caption, guess, stages = [] } = pictures[name];
     const read = reader(pictures[name]);
     const right = read(guess.options[guess.answer]);
-    return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}`;
+    const names = [...new Set(stages.flatMap(({ say = '' }) => [...say.matchAll(CALLED)].map(([, it]) => it)))];
+    return `"${name}": ${caption} It asks: "${read(guess.q)}" Right: "${right}". ${read(guess.because)}${stages.length ? ` Its steps: ${stages.map((s) => `${s.do} (${s.then.replace(/\.$/, '')})`).join('; ')}.` : ''}${names.length ? ` It names: ${names.join(', ')}. Use the same ${names.length === 1 ? 'word' : 'words'}.` : ''}`;
+  }
+
+  /** The 3D model of a picture that has one, as text. */
+  const modelText = async (name) => (typeof models[name] === 'function' ? models[name]() : models[name]);
+
+  /** What is drawn otherwise than it is, in the words the page has for it: the model's own, where there is one, as it leaves out other things than the drawing. */
+  async function simplifiedIn(name) {
+    if (Object.hasOwn(models, name)) {
+      const own = (await modelText(name).catch(() => ''))?.match(SIMPLIFIED);
+      if (own) return JSON.parse(own[1]);
+    }
+    return pictures[name].simplified;
   }
 
   /** The same for the tutor, with what is drawn otherwise than it is. */
-  function explained(name) {
-    const { simplified } = pictures[name];
+  async function explained(name) {
+    const simplified = await simplifiedIn(name);
     return `${told(name)}${simplified ? ` Simplified in it: ${simplified}` : ''}`;
   }
 
@@ -106,5 +130,5 @@ export function pictureStock(pictures) {
     return { lesson: { ...lesson, blocks }, sources };
   }
 
-  return { has: all.length > 0, fitting, wrong, told, explained, filled };
+  return { has: all.length > 0, fitting, wrong, told, explained, filled, modelText };
 }

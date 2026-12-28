@@ -365,6 +365,8 @@ test('a second case that makes the old mistake right is named: whoever still has
     ['the same sentence with its reason', ['It stayed in place, and people moved along it', 'It shifted right, as people want more trips'], ['It shifted right, as people want more trips', 'It shifted left, as driving costs more']],
     ['the same with another reason', ['It stayed where it was', 'It shifted right, because bikes are cheap'], ['It shifted right, because the bus costs more', 'It stayed where it was']],
     ['valves', ['The mitral valve and the aortic valve are both shut', 'The mitral valve is shut and the aortic valve is open'], ['The aortic valve is open, and the mitral valve is shut', 'The mitral valve and the aortic valve are both shut']],
+    ['the same with a reason after because, or in a sentence of its own', ['It went up. The pull grows', 'It bent to the wall, because the pull went'], ['It bent to the wall. No pull is left', 'It went up. The pull is back']],
+    ['the same name with a full stop in it', ['C. difficile', 'S. aureus'], ['S. aureus', 'C. difficile']],
     ['writing with no spaces', ['价格下降', '价格上升'], ['价格上升', '价格下降']],
   ]) {
     for (const kind of ['choice', 'predict']) {
@@ -389,6 +391,8 @@ test('a second case that keeps the old mistake wrong, or can’t be told, is not
     ['a number, which the same mistake makes anew', ['12 cm', '20 cm'], ['20 cm', '35 cm']],
     ['a side alone, which means nothing without its question', ['Up', 'Down', 'To the left'], ['Down', 'Up']],
     ['yes and no', ['Yes', 'No'], ['No', 'Yes']],
+    ['names that begin with the same letter and a full stop', ['C. difficile', 'S. aureus', 'P. acnes'], ['S. pyogenes', 'C. difficile', 'E. coli']],
+    ['and places with the same short word before them', ['St. Paul', 'St. Louis'], ['St. Cloud', 'St. Paul']],
   ]) assert.deepEqual(secondCases([[first, next]]), [], what);
   assert.deepEqual(againNotes(lessonOf(practice(NUMBER, TEXT, CHOICE))), []);
   assert.deepEqual(againNotes(lessonOf(quiz(option(true, 1)), practice(NUMBER))), [], 'no second case');
@@ -505,20 +509,22 @@ test('teach’s description says each rule for questions and reasons once', () =
     'a new case stands alone': /makes sense by itself/g,
     'a new case has another answer': /different right answer/g,
     'a new case fails who still has the wrong idea': /must get it wrong once more, so don't turn the case round/g,
-    'a new case still offers the old mistake': /with options of its own \("hats are left over: a surplus"\), the old mistake among them/g,
+    'a new case still offers the old mistake': /with options of its own \("a surplus, because hats are left over"\), the old mistake too/g,
     'a new case where few answers are possible': /Where only a few answers are possible, ask what else the idea decides/g,
     'what that example says is true: half of that oxygen ends in the sugar, half in new water': /"Where does the oxygen in the CO₂ go\?" \(into sugar and water, not the gas\)/g,
     'a new case has its reasons too': /The same mistakes are likely, so each has its reason here too/g,
-    'how long a note and a step may be': new RegExp(`One idea per note, in at most ${LIMITS.note} characters, and one action per step, in at most ${LIMITS.step}`, 'g'),
-    'what is taught is asked': /Ask what you teach/g,
-    'several parts are asked': /a cycle or a table always gets one/g,
+    'how long a note and a step may be': new RegExp(`One idea and one new word per note \\(at most ${LIMITS.note} characters\\), one action per step \\(at most ${LIMITS.step}\\)`, 'g'),
+    'what is taught is asked': /Ask what you teach, in the course's words/g,
+    'several parts are asked': /and so does each cycle, table and graph/g,
     'fewer things, each asked': /teach fewer things and ask each/g,
-    'what comes first when both do not fit': /The minutes go first: when they are short/g,
+    'what comes first when both do not fit': /When the minutes are short, teach fewer/g,
+    'a word of the course has one meaning': /From then on, use it, and for nothing else/g,
+    'and names what it should': /course words name what the sources say/g,
     'the course’s words': /Every part, state and step you teach that the course has a word for gets that word/g,
     'an equation names all its parts': /every part of an equation \(ADP and phosphate\)/g,
-    'where a comparison stops': /The note that makes it says in a sentence where it stops/g,
+    'where a comparison stops': /Say where it stops if it would mislead them/g,
     'how code of several lines is written': /stands between two rows of three backticks/g,
-    'where code of a word is shown': /titles, summaries and "ask" show it as code too/g,
+    'where code of a word is shown': /for a word of the code \(`next`\) or one line, in any text but a drawing's labels: titles, summaries and "ask" too/g,
     'a word that means something else': /means something else than it seems, say so/g,
     'a share is not a number': /A share is not a number of people/g,
     'a drawing before it is asked for': /is drawn in a block before you ask for one/g,
@@ -571,6 +577,6 @@ test('the schema names the fields of a second case: its question’s own but kin
 });
 
 test('the lesson format says the same', () => {
-  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "hats are left over: a surplus", the old mistake among them/, /a cycle or a table always gets one/, /what the page can mark: one answer/, /Where only a few answers are possible, ask what else the idea decides/, /\(into sugar and water, not the gas\)/, new RegExp(`A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}\\.`), /The minutes go first/, /says in a sentence where it stops/, /every part of an equation \(ADP and phosphate\)/, /between two rows of three backticks/, /its title is not shown; its `text` stands under it/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
+  for (const words of [/`keyPoints`.* 2 to 4 .*160 characters/, /`wrong\?: \[\{ answer, why \}\]`.* 1 to 4 .*80 characters.*400/, /alike in length and form/, /before a second try/, /makes sense by itself/, /don't turn the case round/, /options of its own, such as "a surplus, because hats are left over", the old mistake too/, /and so does each cycle, table and graph/, /what the page can mark: one answer/, /Where only a few answers are possible, ask what else the idea decides/, /\(into sugar and water, not the gas\)/, new RegExp(`A note is at most ${LIMITS.note} characters and a step at most ${LIMITS.step}\\.`), /When the minutes are short/, /says where the comparison stops if it would mislead them/, /every part of an equation \(ADP and phosphate\)/, /between two rows of three backticks/, /its title is not shown; its `text` stands under it/, /takes nothing over/, /say where it stops/i, /choose between whole ones/]) assert.match(FORMAT, words);
   assert.doesNotMatch(FORMAT, /Choice problems do not take one/);
 });

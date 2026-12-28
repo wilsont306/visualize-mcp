@@ -7,7 +7,7 @@ import { photoMemory } from './media/commons.js';
 const DAYS = 30; // how long research is kept, and each lesson's page on the student's own computer
 const DAY = 24 * 60 * 60 * 1000;
 
-// The files learn makes, by the names it gives them: a brief (r- and 24 hex digits) and a lesson's page. Nothing else is
+// The files Visualize makes, by the names it gives them: a brief (r- and 24 hex digits) and a lesson's page. Nothing else is
 // ever deleted: a folder may hold other things of the user's.
 const BRIEF_FILE = /^r-[0-9a-f]{24}\.json$/;
 const PAGE_FILE = /^lesson-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.html$/;

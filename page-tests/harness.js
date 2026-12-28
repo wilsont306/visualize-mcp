@@ -175,6 +175,26 @@ export async function openHost(capabilities, hostContext = { displayMode: 'inlin
     seen.files.push(p.contents[0].resource);
     return {};
   };
+  // A chat that lets a page ask the server hands on what it asks for (seen.read).
+  seen.read = [];
+  seen.refuse = null; // what a chat that offers it does with it all the same: 'fails', 'hangs', or so many milliseconds that it takes
+  if (capabilities.serverResources) {
+    bridge.onreadresource = async (p) => {
+      seen.read.push(p.uri);
+      if (seen.refuse === 'fails') throw new Error('not allowed');
+      if (seen.refuse === 'hangs') return new Promise(() => {});
+      if (seen.refuse > 0) await new Promise((go) => setTimeout(go, seen.refuse));
+      return client.readResource(p);
+    };
+  }
+  // And one that lets it call tools (seen.called).
+  seen.called = [];
+  if (capabilities.serverTools) {
+    bridge.oncalltool = (p) => {
+      seen.called.push(p.name);
+      return client.callTool(p);
+    };
+  }
   const initialized = new Promise((resolve) => (bridge.oninitialized = resolve));
   await bridge.connect(transport);
   await tab.goto(HOST);
@@ -317,6 +337,10 @@ export async function stopped() {
 // has stopped moving in it. What a test measures by its place, or presses there, is there from now on.
 export async function steady(frame) {
   await answered.get(frame)?.();
+  // A 3D model comes a moment after its card, and again a moment after it comes into view once more; one that is out of sight
+  // may have given its drawing back, and is not waited for (rigview.js, build and give).
+  await frame.evaluate(stopped);
+  await until(() => frame.evaluate(() => [...document.querySelectorAll('.rig-stage:not([data-drawn])')].filter((s) => s.checkVisibility()).length), (n) => n === 0, 'the 3D model to be drawn');
   await frame.evaluate(stopped);
 }
 // Makes the frame this wide, as a chat column, a side panel or a phone would, and waits until the page has laid itself
@@ -648,7 +672,7 @@ export const loadClip = async ({ tab, frame }, name = 'Load my clip') => {
   const buffer = await recordClip(tab);
   const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), now(frame).getByRole('button', { name }).click()]);
   await chooser.setFiles({ name: `${file}.webm`, mimeType: 'video/webm', buffer });
-  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm: \\d+\\.\\d s\\.$`).test(t), `the clip from ${name}, with its length`);
+  await until(() => now(frame).locator('.clip-slot').nth(slot).locator('.count').textContent(), (t) => new RegExp(`^${file}\\.webm is \\d+\\.\\d s long\\.$`).test(t), `the clip from ${name}, with its length`);
 };
 // A stand-in for the hand tracker, which the page fetches from a CDN: it finds a hand in every frame (made up, a little
 // different each time), none ('none'), or fails to start ('down'), as the frame's __tracker says. It counts its starts
@@ -743,7 +767,7 @@ const WALKS = {
     // A tap on a step goes straight to it: the one with a common mistake, the one with a why, then the last, for Try it.
     const items = blockOf('balisong-y2k', 'steps').items;
     const tap = (k) => card.locator('.step-list > li > button').nth(k).click();
-    for (const [aside, has, starts] of [['a common mistake', 'mistake', /^Common mistake: /], ['a why', 'why', /^Why: /]]) {
+    for (const [aside, has, starts] of [['a common mistake', 'mistake', /^Common mistake\. /], ['a why', 'why', /^Why\? /]]) {
       await tap(items.findIndex((item) => item[has]));
       assert.match(await card.locator('.step-extra:visible').textContent(), starts);
       await look(`how-to steps, ${aside}`);

@@ -44,7 +44,7 @@ const plan = async (kind, more = {}) => (await call('research_plan', { topic: 'x
 
 // ---- A word to the student before the search ---------------------------------------------------------------------
 
-const FIRST_WORDS = /Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes\. Don't give away what the lesson will ask them to guess\./;
+const FIRST_WORDS = /Before you search, write the student one or two sentences: what it is in plain words, or what to get ready, and that a lesson is coming in a few minutes\. No dashes or colons in it\. Don't give away what the lesson will ask them to guess\./;
 
 test('the instructions ask for a word to the student before the search, right after the order of the tools', () => {
   const [first] = INSTRUCTIONS.split('\n');
@@ -337,14 +337,14 @@ test('for a skill the reply puts steps with tries first, a rig only for stiff pa
   const suggested = text.split('\n').filter((l) => l.startsWith('- '));
   assert.match(suggested[0], /^- steps\b.*\btries\b/);
   assert.doesNotMatch(suggested[0], /rig/);
-  assert.match(text, /^- a rig .*only for stiff parts that turn on a hinge \(a balisong, gears, a key in a lock\), not for parts that slide, rope, cloth, dough, paper or a whole body$/m);
+  assert.match(text, /^- a rig .*only for stiff parts that turn or slide \(a balisong, gears, a key in a lock\), not for rope, cloth, dough, paper or a whole body$/m);
   assert.doesNotMatch(text, /footage/i, 'no video in the research, so nothing to compare with');
   const filmed = await call('save_research', BALI.research);
   assert.match(filmed.text, /^- footage, when the student wants to film themselves/m);
   assert.doesNotMatch((await call('save_research', QUICK.research)).text, /\brig\b|footage|tries/, 'an algorithm has other suggestions');
 });
 
-test('a rig is what the reply says: a key turns in its lock, and a bolt can’t slide', async () => {
+test('a rig is what the reply says: a key turns in its lock, and a bolt slides', async () => {
   const { data } = await call('save_research', ROPE);
   const opens = (part, frame) => {
     const parts = [{ id: 'case', shape: 'box', size: [4, 4, 1] }, { parent: 'case', shape: 'box', size: [2, 1, 1], ...part }];
@@ -352,9 +352,11 @@ test('a rig is what the reply says: a key turns in its lock, and a bolt can’t 
   };
   const turned = await opens({ id: 'key', axis: 'z' }, { joints: { key: 90 } });
   assert.equal(turned.refused, false, turned.text);
+  const slid = await opens({ id: 'bolt' }, { slide: { bolt: [2, 0, 0] } });
+  assert.equal(slid.refused, false, slid.text);
   const bolt = { id: 'bolt', axis: 'x' };
-  for (const [what, part, frame] of [['its joint', bolt, { joints: { bolt: [2, 0, 0] } }], ['its own move', bolt, { move: { bolt: [2, 0, 0] } }], ['no hinge', { id: 'bolt' }, {}]]) {
-    assert.equal((await opens(part, frame)).refused, true, `a bolt slid by ${what}: if a part can slide now, save_research's reply can offer a rig for it`);
+  for (const [what, part, frame] of [['its joint', bolt, { joints: { bolt: [2, 0, 0] } }], ['its own move', bolt, { move: { bolt: [2, 0, 0] } }], ['a joint and no hinge', { id: 'bolt' }, { joints: { bolt: 90 } }]]) {
+    assert.equal((await opens(part, frame)).refused, true, `a bolt moved by ${what}`);
   }
 });
 
