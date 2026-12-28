@@ -49,7 +49,7 @@ The same tools run in three places:
 
 The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy, takes the ready-made pictures in and puts their finer models beside the code, in `worker/assets` (`src/pictures.js` reads them everywhere else). On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
 
-**Accounts** are on Cloudflare only, in `worker/`. A lesson belongs to one student, and its address alone opens nothing.
+**Accounts** are on Cloudflare only, in `worker/`. A lesson belongs to one student, and its address alone opens nothing. [`accounts.md`](accounts.md) has the owner's steps at Neon, Google and Cloudflare, and what to do about each line of the log.
 
 | File | What it does |
 |---|---|
@@ -59,7 +59,7 @@ The last two share the routes in `src/web.js`. A Worker can't read files, so `sc
 | `worker/database.js` | what is asked of Neon, over HTTP. `db/001.sql` has the tables and the server's own role |
 | `worker/google.js` | Google's sign-in, by hand: the scope `openid` alone, with PKCE, a state and a nonce |
 | `worker/link.js` | the lesson on a page of its own |
-| `worker/pages.js` | the other pages, as plain HTML with no script |
+| `worker/pages.js` | the other pages, as plain HTML with no script. Their look is the lesson page's, from the values in [`design/system.md`](design/system.md), and `test/accounts.test.js` holds the two to the same ones |
 | `worker/trouble.js` | what the log may say of an error |
 
 These hold for them:
@@ -68,7 +68,9 @@ These hold for them:
 - **The database says whose a lesson is, never KV.** KV takes up to a minute to agree with itself, so two accounts may find the same lesson there. The first to write its id into `taken` has it. That row stays for two days when the lesson is deleted, so a copy that KV still shows goes to nobody else.
 - **Nobody who only passes by wakes the database.** With no session cookie there is no look into it or into KV. HEAD takes no lesson.
 - **A lesson's page can't reach the account.** Lesson text and the code in it come from anyone's model. The page's policy begins with `sandbox` and leaves out `allow-same-origin`, so its code has no cookie, may read no answer of the server, and what it sends comes without the session. It can open one of our pages in a new tab, as any link can, and can't look into that tab. `page-tests/host-link.js` tries it, also with nothing left of the policy but the sandbox. Never add `allow-same-origin` or `allow-forms` there, and never send `access-control-allow-origin` from an address of `worker/accounts.js`.
-- **Every change is a POST whose `Origin` is this server.**
+- **Every change is a POST whose `Origin` is this server.** Before a lesson or an account is deleted, a GET at the same address asks.
+- **The way from a lesson to My lessons** is a plain link. `worker/link.js` gives its address to the page as `home`, beside the lesson. A page without it, in a chat or from a file, has no such link. What the student answered is gone when they leave, as the page can keep nothing there.
+- **`/privacy` has to stay true.** It says what each table holds. `test/accounts.test.js` fails when a table gets a new column, so that its text is looked at.
 - **The log gets fixed words only.** Neon's driver writes the whole address of the database into some of its errors, with the password. So nothing that Neon's driver or Google says is logged. `worker/trouble.js` has the words that are. `wrangler.toml` turns no request logs on, as such logs would hold the links.
 - **The lesson stands in the page as data**, in one script, with every `<` written as `\u003c` (`src/bake.js`). The policy lets that script run by a number made for each answer, and the page's own scripts and styles by their hashes, which `scripts/build-worker.js` works out. What the page may load stands there too. A step that needs another address needs it there, and `page-tests/host-link.js` fails when the policy turns something down.
 - A kept lesson follows the page's code. One made by an older version opens in the newer page.
@@ -110,7 +112,7 @@ node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 42 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 43 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -183,6 +185,13 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - In a chat that caps the lesson at 600px, a run's **Next move** is below the edge when the step opens. **Expand** stands at the top.
 - In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
 - Nothing about a student's progress is kept from one lesson to the next. Only a test keeps its answers when the page loads again. What a student missed goes along only in the words of a reminder they set themselves.
+
+**The accounts**
+
+- They are off until the owner has done the steps in [`accounts.md`](accounts.md). Nobody has walked those yet, so a button may have another name.
+- There is no limit on how often someone may ask. A made-up cookie of the right form costs one look into the database, and an account may hold 200 lessons of 1 MB.
+- Google has rules for how a button that says "Sign in with Google" looks, with its G on it. Ours is the page's green one. Google may ask for the other if it ever checks the app.
+- At a link the page can't use the browser's storage. So the settings, and the answers of a test, are gone when the page loads again.
 
 **Around it**
 

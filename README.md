@@ -93,13 +93,13 @@ The server keeps the research behind a lesson for 30 days, so you can ask for mo
 
 This is for a hosted server whose owner has set up accounts. In the chat you never need one.
 
-Each lesson, each set of practice problems and each test then comes with a link. It waits at that link for one day. The first person who opens it and signs in has it. From then on it is in their account, and nobody else can open it.
+Each lesson, each set of practice problems and each test then comes with a link. It waits at that link for one day. The first person who opens it and signs in has it. From then on it is in their account, and nobody else can open it. **My lessons**, over the lesson, leads to all of them.
 
-- **What is kept.** A number from Google that stands for you, your lessons, and one line for each browser you are signed in with. A lesson holds its questions, their answers and its sources. One made from your own notes holds what they teach.
+- **What is kept.** A number from Google that stands for you and the day you first signed in, your lessons and the day you opened each one, and one line for each browser you are signed in with. A lesson holds its questions, their answers and its sources. One made from your own notes holds what they teach.
 - **What is not kept.** Your name, your email address and your password. Google doesn't pass them on. What you answer in a lesson isn't kept either.
 - **Where.** A new lesson waits at Cloudflare. Accounts and their lessons are in a database at Neon.
 - **How long.** A lesson stays until you delete it. One that nobody opens is gone after one day. A browser stays signed in for 90 days.
-- **How to delete.** `/lessons` on the server lists your lessons. There you can delete one, or your account with everything in it. Neon can look back for some hours, so it holds what you deleted for that long.
+- **How to delete.** In **My lessons**, at `/lessons` on the server, you can delete one lesson, or your account with everything in it. It asks once before it does. Neon can look back for some hours, so it holds what you deleted for that long.
 
 `/privacy` on the server says the same.
 
@@ -143,7 +143,7 @@ Anyone with the address can use it. It keeps the research and nothing about who 
 3. `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml`, in place of the one there. That one is this project's own.
 4. `npm run deploy:worker`. It prints the address. Add `/mcp` to it and paste that into Claude.
 
-It then gives lessons in the chat, and no links. For accounts it needs a Postgres database at [Neon](https://neon.com) and a web client for Google's sign-in, whose redirect address is `https://<your host>/signin/google/back`. Run [`db/001.sql`](db/001.sql) in the database. It makes the tables, and a role for the server that can only read, add and delete rows. `select new_app_password();` gives that role its password. Then set three secrets, each with `npx wrangler secret put <name>`.
+It then gives lessons in the chat, and no links. For links and accounts it needs a Postgres database at [Neon](https://neon.com), a web client for Google's sign-in, and three secrets. [docs/accounts.md](docs/accounts.md) goes through it step by step, also for someone who has never done it.
 
 | Secret | |
 |---|---|
