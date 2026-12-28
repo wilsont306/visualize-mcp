@@ -54,7 +54,7 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 
 **killed**
 > Claude just killed (boring) learning. 🪦
-> Type one line. It looks up real sources, builds you an interactive lesson in the chat, and tells you why when you get it wrong.
+> You read the page nine times. Or you ask, and watch it run. What should it show you next? 👇
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #claude #learnontiktok #studytok #ai
 
@@ -71,7 +71,7 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > Independent project, not made by Anthropic. #coding #algorithms #learntocode #claude
 
 **book**
-> Someone turned textbook pages into 3D. The heart, the volcano, the engine: you guess first, then the page shows you why.
+> Someone made textbooks come alive. Ask for the heart, a cell, a volcano: it opens up in 3D, right in the chat.
 > It's called the Visualize MCP. Free and open source, inside Claude. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #biology #claude #ai #opensource
 
@@ -79,12 +79,12 @@ If someone asks for another topic: any topic gets a lesson, and Claude can build
 
 **plug**
 > Someone just created an MCP for learning. An MCP is a plug: it gives Claude something new it can do. This one teaches.
-> Type a topic. It reads real sources, makes you guess, shows you why, then tests you before your exam.
+> Type a topic, like electric motors. It says it in a few sentences, then shows you, then lets you try.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #mcp #claude #ai #studytok #opensource
 
 **notes**
-> Check your notes before your exam does. Give Claude your notes: it checks them against real sources, teaches them back in your order, then tests you.
+> Check your notes before your exam does. Give Claude your notes: it checks them against real sources, then shows you how it really works.
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #examseason #studytips #claude #ai
 
@@ -98,7 +98,7 @@ The mistake in the video is the real one from the project's example. People will
 
 If someone asks: the chapter is a real one (Open Data Structures, chapter 11, counted without formulas and code), and the four sentences are the first step on merge sort, not all of the chapter. The merge sort in 3D is the one on the website's first screen; inside a lesson it runs as flat bars. "Anything" means that any topic gets a lesson with pictures; the detailed 3D models in the video are the 22 ready-made ones.
 
-**open** and **delete** take the same caption with their own first line: "Learning is now open source." and "Delete your study apps."
+**open** and **delete** take the same caption with their own first line, "Learning is now open source." and "Delete your study apps.", and their own topic in the second: how locks work, and heart valves.
 
 No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
 
@@ -114,7 +114,7 @@ The three `apps` reels open with the same words, so what differs is what comes n
 
 Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. All three show the same pictures, so the order is the main thing that differs. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
 
-**First week:** `apps-d`, `race`, `apps-c`. Then `open`, `delete` and `apps`.
+**First week:** `apps-d`, `race`, `apps-c`. Then `book`, `open`, `notes`, `delete`, `plug`, `killed` and `apps`, in the order that won.
 
 ## Why the openings look like this
 

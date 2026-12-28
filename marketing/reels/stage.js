@@ -150,8 +150,8 @@ function drawParticles(t) {
 const FUN = [0xd97757, 0xffb38a, 0xffffff, 0xf0c48a];
 
 function grave() {
-  const L = lines, crash = wordAt(L[0], 'killed') + 0.02, slam = L[0].words.at(-1).s + 0.24, stamp = L[1].words.find((w) => w.hot).s, alive = L.find((l) => l.say.startsWith('It just')).start + 0.12;
-  $('#sky').style.background = css('#05060d', '#12132a', '#4a2436'); $('#sky2').style.background = css('#1d1838', '#a34a3c', '#ffb066');
+  const L = lines, crash = wordAt(L[0], 'killed') + 0.02, slam = L[0].words.at(-1).s + 0.24, stamp = L[1].words.find((w) => w.hot).s, alive = (L.find((l) => l.say.startsWith('It just'))?.start ?? 1e9) + 0.12;
+  const floor = glassStage('#33304a'), plain = $('#sky').style.background, dusk = css('#05060d', '#12132a', '#4a2436'), clear = L.find((l) => l.bar)?.start ?? 1e9; $('#sky2').style.background = css('#1d1838', '#a34a3c', '#ffb066');
   const grass = mat(0x1d2b2b), hill = mesh(ball(30, 96), grass, 0, -30, 0);
   const soil = mesh(ball(1.5, 24), 0x4a3630, 0, -0.05, -1.7); soil.scale.set(1.35, 0.16, 0.5);
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const c = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -192,7 +192,9 @@ function grave() {
     stone.rotation.z = a < 0 ? mix(0.24, 0.03, k) : 0.03 + Math.sin(a * 24) * 0.05 * Math.exp(-a * 7);
     text(t >= stamp ? 1 : 0);
     // Frame 0: the logo fills the screen, spinning away from the camera and into the word.
-    const c = clamp((t + 0.05) / (crash + 0.05)), h = t - crash; drift(flies, t); moon.visible = pop < 0.5; flies.forEach((m) => { m.visible = pop < 0.5; });
+    const c = clamp((t + 0.05) / (crash + 0.05)), h = t - crash, out = t < clear; drift(flies, t); moon.visible = out && pop < 0.5; flies.forEach((m) => { m.visible = out && pop < 0.5; });
+    // Once something is asked for, nothing stands behind the pictures: the plain dark stage of the other reels.
+    $('#sky').style.background = out ? dusk : plain; hill.visible = out; floor.forEach((m) => { m.visible = !out; });
     if (h < 0) { claude.position.set(mix(0.9, 0, c ** 2), mix(3.3, 5.4, c ** 2), mix(3.4, -1.2, c ** 2)); claude.rotation.set(0, (1 - c) * 0.35, (1 - c) * 4); claude.scale.setScalar(1); }
     else { const q = ease(h / 0.42); claude.position.set(mix(0, 1.0, q), mix(5.4, 1.14, q ** 1.5), mix(-1.2, 0, q)); claude.rotation.set(0, 0, (1 - q) * 6); claude.scale.setScalar(mix(1.1, 0.5, q)); } // then it lands and turns into Claude
     claude.visible = h < 0.42; bot.g.visible = !claude.visible; { const b = h - 0.42; if (b > 0 && b < 0.6) { const u = 0.3 * Math.exp(-b * 9) * Math.cos(b * 24); bot.lean.scale.set(1 + u * 0.7, 1 - u, 1); } }
@@ -200,7 +202,7 @@ function grave() {
     const s = t - stamp; const q = s > 0 ? 1 + 0.09 * Math.exp(-s * 10) * Math.cos(s * 30) : 1; stone.scale.set(q * (1 - pop), q * (1 - pop) || 0.001, 1); stone.visible = soil.visible = pop < 1 && !line.panel && t > crash + 0.12;
     world.day = pop; $('#sky2').style.opacity = pop; grass.color.copy(night).lerp(day, pop);
     hemi.intensity = mix(0.6, 1.25, pop); sun.intensity = mix(2.3, 3, pop); sun.color.set(pop > 0.5 ? 0xffd6a0 : 0xffd9c4);
-    for (let i = 0; i < 5; i++) world[`s${i}`].visible = pop < 0.5;
+    for (let i = 0; i < 5; i++) world[`s${i}`].visible = out && pop < 0.5;
     flowers.forEach((f, i) => { const b = back((t - alive - 0.08 - rand(i + 9) * 0.45) / 0.35); f.visible = t > alive; f.scale.setScalar(Math.max(0.001, b * 1.15)); f.rotation.z = Math.sin(t * 2 + i) * 0.09; });
     world.shake = Math.max(a > 0 ? 0.3 * Math.exp(-a * 8) : 0, s > 0 ? 0.13 * Math.exp(-s * 11) : 0, t > alive ? 0.16 * Math.exp(-(t - alive) * 9) : 0);
     world.flash = t > alive ? 0.75 * Math.exp(-(t - alive) * 9) : 0;
@@ -209,7 +211,7 @@ function grave() {
 
 // "Fifty falls. One mistake.": a try is filmed, put next to a pro's (clip.html, on the real page), and mended.
 function plaza() {
-  $('#sky').style.background = css(...SKY.dusk); const place = spot(scene, 'dusk'), board = skateboard(sam.g), under = skateboard(bot.g), DEG = 180 / Math.PI, at = (a) => act(a).start;
+  const floor = glassStage('#33304a'), plain = $('#sky').style.background, scenery = group(scene), place = spot(scenery, 'dusk'), clear = lines.find((l) => l.bar)?.start ?? 1e9, board = skateboard(sam.g), under = skateboard(bot.g), DEG = 180 / Math.PI, at = (a) => act(a).start;
   hemi.intensity = 1.05; hemi.groundColor.set(0x8a6a80); sun.intensity = 2.3; sun.color.set(0xffcfa6); edge.intensity = 2.6; edge.color.set(0xff9a5c); rim.intensity = 2.6; rim.color.set(0xff8f6a);
   const phone = group(bot.arms[0], -0.36, -0.5, 0.16); mesh(box(0.24, 0.44, 0.05, 0.03), mat(0x14161d, { roughness: 0.3 }), 0, 0, 0, phone); mesh(box(0.2, 0.38, 0.02, 0.01), glow(0xffd9a0, 0.6), 0, 0, 0.026, phone);
   const stars = Array.from({ length: 4 }, () => { const m = mesh(new THREE.OctahedronGeometry(0.1), glow(0xffcf3f, 0.7)); m.castShadow = false; return m; }), STEP = at('mistake') / 4, down = new THREE.Vector3();
@@ -243,6 +245,7 @@ function plaza() {
       const kneeing = a === 'myknees', bend = kneeing ? 12 + 26 * Math.max(0, Math.sin(own * 9)) : 9, h = 0.13 + 1.2 * Math.cos(bend / DEG / 2), up = (i) => Math.max(13, Math.abs(sam.arms[i].rotation.z) * DEG);
       sam.pose({ hip: [0, h - 0.02 + 0.008 * Math.sin(t * 2.6), -0.02 - bend * 0.003], feet: [[-0.2, 0.13, 0], [0.2, 0.13, 0.03]], pitch: kneeing ? 16 : 2, twist: look, arms: [0, 1].map((i) => [up(i), kneeing ? 24 : 8, 16]) }); if (kneeing) sam.head.rotation.x += 0.42; loose(-0.35, 0.19, -0.75, 0, 0.12, 0); rolled = a === 'myknees' ? 5 : 0; if (t > at('land')) rolled = 45;
     }
+    { const out = t < clear; $('#sky').style.background = out ? css(...SKY.dusk) : plain; scenery.visible = out; board.visible = out; floor.forEach((m) => { m.visible = !out; }); } // as in the graveyard: nothing behind the pictures
     place.roll(rolled); sam.g.updateMatrixWorld(true); sam.head.getWorldPosition(down); stars.forEach((m, i) => { m.visible = dizzy > 0; const r = t * 5 + i * Math.PI / 2; m.position.set(down.x + 0.72 * Math.cos(r), down.y + 1.12 + 0.08 * Math.sin(r * 2), down.z + 0.6 * Math.sin(r)); m.rotation.set(r, r * 1.3, 0); m.scale.setScalar(Math.max(0.01, dizzy)); });
   };
 }
@@ -256,7 +259,7 @@ function plug() {
   const label = word(p, 'MCP', 0.56, () => glow(0xd97757, 0.35), 0.16); label.position.set(0, 0, 0.45);
   const cord = mat(0x4a5168, { roughness: 0.55, emissive: 0xff7a40, emissiveIntensity: 0 }), cable = mesh(new THREE.BufferGeometry(), cord), pulse = mesh(ball(0.2), new THREE.MeshBasicMaterial({ color: 0xffe2c8 })), from = new THREE.Vector3(0, 5.78, -1.5), top = new THREE.Vector3(), way = new THREE.Vector3(); pulse.castShadow = false;
   // What comes out: things to learn about.
-  const things = [[-1.7, 4.85, -1.0], [-0.75, 4.0, -0.7], [-0.55, 5.05, -1.4], [1.8, 4.75, -1.0], [-1.85, 3.55, -1.2]].map((home, i) => { const g = group(scene, ...home); g.home = new THREE.Vector3(...home); g.i = i; return g; }), FAR = [[-2.6, 2.15, -5], [0.1, 1.75, -5.5], [2.8, 0.75, -5], [2.6, 2.2, -5], [-2.7, 0.8, -5]];
+  const things = [[-1.7, 4.85, -1.0], [-0.75, 4.0, -0.7], [-0.55, 5.05, -1.4], [1.8, 4.75, -1.0], [-1.85, 3.55, -1.2]].map((home, i) => { const g = group(scene, ...home); g.home = new THREE.Vector3(...home); g.i = i; return g; });
   { const [planet, atom, dna, heart, bars] = things, add = (geo, c, x, y, z, g, k = 0.25) => { const m = mesh(geo, glow(c, k), x, y, z, g); m.castShadow = false; return m; };
     add(ball(0.36), 0xf0b35a, 0, 0, 0, planet); const ring = add(new THREE.TorusGeometry(0.58, 0.055, 10, 48), 0xffe3b5, 0, 0, 0, planet); ring.rotation.set(1.25, 0.3, 0); ring.scale.z = 0.4;
     add(ball(0.15), 0xff7a4d, 0, 0, 0, atom); for (let i = 0; i < 3; i++) { const o = group(atom); o.rotation.set(1.1, 0, i * Math.PI / 3); add(new THREE.TorusGeometry(0.44, 0.022, 8, 48), 0x8fc7ff, 0, 0, 0, o); add(ball(0.065), 0xffffff, 0.44, 0, 0, o); }
@@ -275,7 +278,7 @@ function plug() {
     const curve = new THREE.CubicBezierCurve3(top, way, new THREE.Vector3(from.x + 0.35 * swing * Math.sin(t * 5), from.y - 0.7, from.z + 0.3), from); cable.geometry.dispose(); cable.geometry = new THREE.TubeGeometry(curve, 36, 0.085, 10); cord.emissiveIntensity = 0.9 * clamp(a / 0.2) * (0.75 + 0.25 * Math.sin(t * 30)); if (pulse.visible) pulse.position.copy(curve.getPoint(clamp(a / 0.3)));
     // LEARNING wakes as it is said, and burns once the plug is in, from the cable out.
     title.letters.forEach((m, i) => { const w = clamp((t - up - i * 0.03) / 0.1) * 0.45, b = a - 0.26 - Math.abs(i - 3.5) * 0.035, on = clamp(b / 0.08), j = t - up - i * 0.03; m.position.y = m.home.y + (j > 0 ? 0.22 * Math.exp(-j * 7) * Math.abs(Math.sin(j * 13)) : 0) + (b > 0 ? 0.4 * Math.exp(-b * 6) * Math.abs(Math.sin(b * 12)) : 0); m.scale.setScalar(1 + (b > 0 ? 0.3 * Math.exp(-b * 7) * Math.cos(b * 18) : 0)); m.material.color.copy(DIM).lerp(LIT, Math.max(w, on)); m.material.emissive.copy(m.material.color).lerp(HOT, 0.35 * on); m.material.emissiveIntensity = 0.08 + 0.4 * w + 0.45 * on + (b > 0 ? 0.9 * Math.exp(-b * 5) : 0); });
-    things.forEach((g) => { const b = a - 0.05 - g.i * 0.045, s = back(b / 0.32), f = out(b / 0.4); g.visible = b > 0; if (!show) { const [x, y, z] = FAR[g.i]; g.position.set(x, y + 0.16 * Math.sin(t * 1.3 + g.i * 2), z); g.rotation.set(0.2 * Math.sin(t + g.i), g.i === 3 ? 0.5 * Math.sin(t * 2) : t * 0.9 + g.i, 0.2 * Math.sin(t * 1.1 + g.i)); g.scale.setScalar(1.25); return; } g.position.set(mix(X, g.home.x, f), mix(HEAD, g.home.y, f) + Math.sin(f * Math.PI) * 0.9 + 0.08 * Math.sin(t * 2.4 + g.i), mix(0, g.home.z, f)); g.rotation.set(0.15 * Math.sin(t * 2 + g.i), g.i === 3 ? 0.5 * Math.sin(t * 3) : t * 1.6 + g.i, 0.2 * Math.sin(t * 1.7 + g.i) + (1 - f) * 4); g.scale.setScalar(Math.max(0.01, s * 1.12 * (g.i === 3 ? 1 + 0.1 * Math.max(0, Math.sin(t * 11)) : 1))); });
+    things.forEach((g) => { const b = a - 0.05 - g.i * 0.045, s = back(b / 0.32), f = out(b / 0.4); g.visible = b > 0; if (!show) { g.visible = false; return; } g.position.set(mix(X, g.home.x, f), mix(HEAD, g.home.y, f) + Math.sin(f * Math.PI) * 0.9 + 0.08 * Math.sin(t * 2.4 + g.i), mix(0, g.home.z, f)); g.rotation.set(0.15 * Math.sin(t * 2 + g.i), g.i === 3 ? 0.5 * Math.sin(t * 3) : t * 1.6 + g.i, 0.2 * Math.sin(t * 1.7 + g.i) + (1 - f) * 4); g.scale.setScalar(Math.max(0.01, s * 1.12 * (g.i === 3 ? 1 + 0.1 * Math.max(0, Math.sin(t * 11)) : 1))); });
     if (show && a > -0.09 && a < 0.7) { const u = a < 0 ? 0 : 0.3 * Math.exp(-a * 8) * Math.cos(a * 26); bot.lean.scale.set(1 + u * 0.6, 1 - u, 1); }
     world.shake = show && a > 0 ? 0.3 * Math.exp(-a * 9) : 0;
   };
@@ -284,7 +287,7 @@ function plug() {
 function glassStage(tint) {
   $('#sky').style.background = `radial-gradient(circle at 50% 36%,${tint},#12141c 48%,#050609)`;
   const glass = new Reflector(new THREE.CircleGeometry(14, 64), { textureWidth: 540, textureHeight: 960, color: 0x9a9a9a }); glass.rotation.x = -Math.PI / 2; glass.position.y = -0.03; scene.add(glass);
-  const veil = mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 0.6, transparent: true, opacity: 0.6 }), 0, -0.02, 0); veil.rotation.x = -Math.PI / 2;
+  const veil = mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x07080c, roughness: 0.6, transparent: true, opacity: 0.6 }), 0, -0.02, 0); veil.rotation.x = -Math.PI / 2; return [glass, veil];
 }
 
 function lab() {
@@ -425,29 +428,19 @@ function unlock() {
   };
 }
 
-// ---------- the lesson page's 3D pictures, filmed by capture.mjs: <picture>-<part>-<frame>.jpg at 30 a second
+// ---------- what was filmed, in build/shots (film.mjs and capture.mjs)
 const S = '/marketing/reels/build/shots/', pics = {}, pad = (n) => String(n).padStart(3, '0');
 const load = (n, ext = 'png') => pics[n] ?? new Promise((ok, no) => { const i = new Image(); i.onload = () => ok((pics[n] = i)); i.onerror = () => no(new Error(`no shot ${n}`)); i.src = `${S}${n}.${ext}`; });
-// Parts played one after the other, without the still frames between them: '012' is the change to 3D and the first two steps.
-const strip = (id, parts) => [...parts].flatMap((p, i) => Array.from({ length: p === '0' ? 38 : 26 }, (_, f) => `${id}-${p}-${pad(f)}`).slice(i ? 1 : 0, i < parts.length - 1 ? -4 : undefined));
-const FILMS = lines.flatMap((l) => (l.film ?? []).map(([at, id, parts, speed = 1]) => ({ at: typeof at === 'string' ? l.words.find((x) => x.w.toLowerCase().startsWith(at)).s : l.start + at, id, names: strip(id, parts || '0'), speed: parts ? speed : 0 })));
-const still = (film, a) => pics[film.names[clamp(Math.floor(a * 30 * film.speed), 0, film.names.length - 1)]];
-await Promise.all([...new Set(FILMS.flatMap((x) => (x.speed ? x.names : x.names.slice(0, 1))))].map((n) => load(n, 'jpg')));
-const filmNow = (t) => FILMS.findLast((x) => t >= x.at - 1e-6) ?? FILMS[0];
-
 // Whole lessons being used (capture.mjs, use-<id>). A line's `use` is a list of [when, lesson, act, speed]: from then on that
 // lesson plays from the start of that act, also through the next lines, until another one takes over. It holds at the end of the
 // act, or plays on into the next ones when the act is written with a + (stage2+).
 const USED = lines.flatMap((l) => (l.use ?? []).map(([at, id, name, speed = 1]) => ({ act: name.replace('+', ''), on: name.endsWith('+'), at: typeof at === 'string' ? l.words.find((x) => x.w.toLowerCase().startsWith(at)).s : l.start + at, id, speed })));
-const FAN = !lines.some((l) => l.big) && lines.some((l) => l.panel === 'name') ? [['volcano', 'stage2', 60, 82, 280], ['heart', 'stage2', 50, 66, 300], ['quicksort', 'run', 22, 160, 356]] : []; // the lessons that play under the name, and the part of the page that shows: x, y and width
-const TOLD = Object.fromEntries(await Promise.all([...new Set([...USED.map((u) => u.id), ...lines.map((l) => l.chat).filter(Boolean), ...FAN.map(([id]) => id)])].map(async (id) => [id, await (await fetch(`${S}use-${id}.json`)).json()])));
+const TOLD = Object.fromEntries(await Promise.all([...new Set([...USED.map((u) => u.id), ...lines.map((l) => l.chat).filter(Boolean)])].map(async (id) => [id, await (await fetch(`${S}use-${id}.json`)).json()])));
 const frameOf = (u, t) => { const m = TOLD[u.id], from = m.acts[u.act]; if (from === undefined) throw new Error(`${u.id} has no act ${u.act}`); const next = Object.values(m.acts).find((x) => x > from); return clamp(from + Math.floor((t - u.at) * 30 * u.speed + 1e-3), from, (u.on ? m.frames.length : next) - 1); };
-const FANNED = (id, act, a) => frameOf({ id, act, at: 0, speed: 1 }, a);
 {
   const need = new Set(), last = lines.at(-1).end;
   const all = (id, from, to) => { for (let f = from; f <= to; f++) need.add(`use-${id}-${pad(TOLD[id].frames[f])}`); };
   USED.forEach((u, i) => all(u.id, frameOf(u, u.at), frameOf(u, (USED[i + 1]?.at ?? last) + 0.07)));
-  for (const [id, act] of FAN) all(id, FANNED(id, act, 0), FANNED(id, act, 9));
   await Promise.all([...need].map((n) => load(n, 'jpg')));
 }
 const PAGE = { w: 880, h: 950 }, page = Object.assign(document.createElement('canvas'), { width: PAGE.w, height: PAGE.h }); page.style.cssText = 'display:block;position:absolute;left:0;bottom:0';
@@ -561,7 +554,7 @@ const WIDE = {
   // A new picture takes the place of the one before it. After the sentences their card itself becomes the picture: it lies down where the first list lies.
   big: (t) => {
     const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) return; const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, fresh = BIG[i - 1]?.id !== b.id, card = !i && IDEA ? clamp(a / 0.46) : 1;
-    const show = (b, t, grow, alpha, up = 1) => { const img = pics[bigShot(b.id, bigFrame(b, t))], go = ease((t - b.at) / Math.min(1.1, (BIG[BIG.indexOf(b) + 1]?.at ?? next) - b.at)), z = mix(b.from, b.to, go) * grow, w = 1080 * z, h = w * img.height / img.width, y = mix(b.y, b.y2, go) - h / 2; W2.save(); W2.globalAlpha = alpha; if (up !== 1) { W2.translate(0, y + h * 0.826); W2.scale(1, up); W2.translate(0, -y - h * 0.826); } W2.drawImage(img, 540 - w / 2, y, w, h); W2.restore(); return [y, h]; };
+    const show = (b, t, grow, alpha, up = 1) => { const img = pics[bigShot(b.id, bigFrame(b, t))], go = ease((t - b.at) / Math.min(1.1, (BIG[BIG.indexOf(b) + 1]?.at ?? next) - b.at)), z = mix(b.from, b.to, go) * grow, out = world.exit ? ease((t - world.exit.at) / 0.5) : 1, w = out < 1 ? mix(world.exit.w, 1080 * z, out) : 1080 * z, h = w * img.height / img.width, x = out < 1 ? mix(world.exit.x, 540, out) : 540, y = (out < 1 ? mix(world.exit.y, mix(b.y, b.y2, go), out) : mix(b.y, b.y2, go)) - h / 2; W2.save(); W2.globalAlpha = alpha; if (up !== 1) { W2.translate(0, y + h * 0.826); W2.scale(1, up); W2.translate(0, -y - h * 0.826); } W2.drawImage(img, x - w / 2, y, w, h); W2.restore(); return [y, h]; };
     if (fresh && i && a < 0.12) show(BIG[i - 1], b.at - 0.001, 1 + a, 1 - a / 0.12);
     const [y, h] = b.id === 'quicksort' && fresh ? show(b, t, 1, 1, Math.max(0.01, back(a / 0.34))) : show(b, t, fresh && card === 1 ? mix(0.8, 1, back(a / 0.3)) : 1, fresh ? clamp(a / 0.1) : 1);
     if (b.id === 'merge') { W2.save(); W2.globalCompositeOperation = 'destination-in'; const g = W2.createLinearGradient(0, 1150, 0, 1240); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); W2.fillStyle = g; W2.fillRect(0, 0, 1080, 1920); W2.restore(); }
@@ -569,33 +562,35 @@ const WIDE = {
   },
 };
 
+// Until when the scene shows what it has: to the end of that line, or, if the next one asks for a picture, until that comes.
+function until(i) { const l = lines[i + 1], b = l?.bar?.length && BIG.find((x) => x.at >= l.start); return b ? b.at : lines[i].end; }
 // A sheet of paper in the scene that is drawn on like a canvas.
 function sheet(w, h, z, parent, px = 1000) {
   const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0xe2e2e2, side: THREE.DoubleSide, transparent: true }), 0, 0, z, parent); m.castShadow = false; return { m, c: cv.getContext('2d'), tex, w: px, h: cv.height };
 }
 const bars = (c, from, to, w, seed = 0) => { c.fillStyle = '#b9ae98'; for (let y = from, i = seed; y < to; y += 44, i++) c.fillRect(60, y, (w - 120) * (i % 5 === 4 ? 0.55 : 0.93 + 0.07 * rand(i)), 15); };
-// "Someone just made textbooks come alive": the real picture on the page of a book, which turns into 3D on the word.
+// "Someone just made textbooks come alive": the picture is printed on the page of a book, then stands up out of it on the word, and stays when the book goes.
 function book() {
   glassStage('#3d3346'); const dust = drifting(22, 0, 0xffc9a8), alive = wordAt(lines[0], 'come') - 0.05, over = lines[1].end, W = 4.7, H = 6.9, g = group(scene, 0.04, 0.2, -1.9);
   mesh(box(W + 0.34, H + 0.26, 0.2, 0.06), mat(0x8c3b32, { roughness: 0.6 }), 0, H / 2, -0.42, g); mesh(box(W + 0.1, H + 0.06, 0.36, 0.03), mat(0xe6dcc6), 0, H / 2, -0.2, g);
-  const page = sheet(W, H, 0, g); page.m.position.y = H / 2; { const { c, w, h } = page; c.fillStyle = '#f4ecd9'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a342a'; c.font = '700 84px Georgia, "DejaVu Serif", serif'; c.fillText('The Heart', 60, 112); c.fillRect(60, 142, w - 120, 5); bars(c, 880, h - 60, w); }
-  const first = pics[FILMS[0].names[0]], fw = 4.5, fh = fw * first.height / first.width, y = H - 0.78 - fh / 2;
-  const shade = sheet(fw + 0.8, fh + 0.8, 0.03, g, 400); shade.m.position.y = y; { const { c, w, h } = shade; c.shadowColor = '#000'; c.shadowBlur = 30; c.fillStyle = '#000'; c.fillRect(38, 38, w - 76, h - 76); }
-  const fig = sheet(fw, fh, 0.05, g); fig.m.position.y = y;
+  const page = sheet(W, H, 0, g); page.m.position.y = H / 2; { const { c, w, h } = page; c.fillStyle = '#f4ecd9'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a342a'; c.font = '700 84px Georgia, "DejaVu Serif", serif'; c.fillText('The Heart', 60, 112); c.fillRect(60, 142, w - 120, 5); bars(c, 960, h - 60, w); }
+  const first = BIG[0], size = pics[bigShot(first.id, 0)], fw = 4.1, fh = fw * size.height / size.width, y = H - 0.95 - fh / 2, shade = sheet(fw, fh, 0.03, g, 400); shade.m.position.y = y; shade.m.material.depthWrite = false;
+  const fig = sheet(fw, fh, 0.05, g); fig.m.position.y = y; fig.m.material.depthWrite = false; world.exit = { at: over, x: 520, y: 650, w: 1200 };
   const hinge = group(g, -W / 2, H / 2, 0.06), leaf = sheet(W, H, 0, hinge, 500); leaf.m.position.x = W / 2; leaf.m.material.depthTest = false; leaf.m.renderOrder = 9; { const { c, w, h } = leaf; c.fillStyle = '#efe6d0'; c.fillRect(0, 0, w, h); c.scale(0.5, 0.5); bars(c, 90, 2 * h - 60, 2 * w, 3); }
   burst(alive, 80, [0xf4ecd9, 0xd97757, 0xffffff, 0x8fa8ee], { y: 4.9, z: -1.2, up: 6, wide: 7, size: 0.2, life: 1.4, seed: 71 });
   world.tick = (t) => {
-    drift(dust, t); g.visible = t < over; if (!g.visible) return; const a = t - alive, k = clamp(a / 0.45), pop = a > 0 ? back(clamp(a / 0.3)) : 0, film = filmNow(t), img = still(film, t - film.at), { c, w, h } = fig;
-    c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgb(${mix(244, 255, k)},${mix(236, 255, k)},${mix(217, 255, k)})`; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'multiply'; c.drawImage(img, 6, 6, img.width - 12, img.height - 12, 0, 0, w, h); fig.tex.needsUpdate = true;
-    const beat = a > 0.5 ? 0.018 * Math.max(0, Math.sin((t - film.at) * 7)) : 0; fig.m.position.z = 0.05 + 0.75 * pop; fig.m.scale.setScalar(1 + 0.02 * pop + beat); shade.m.material.opacity = 0.5 * pop; shade.m.position.set(0.1 * pop, y - 0.12 * pop, 0.03);
+    drift(dust, t); g.visible = t < over; if (!g.visible) return; const a = t - alive, k = clamp(a / 0.3), pop = a > 0 ? back(clamp(a / 0.3)) : 0, img = pics[bigShot(first.id, a > 0 ? bigFrame(first, t) : 0)], { c, w, h } = fig;
+    c.clearRect(0, 0, w, h); if (k < 1) { c.filter = 'grayscale(1) sepia(0.55) contrast(0.8) brightness(1.12)'; c.drawImage(img, 0, 0, w, h); c.filter = 'none'; } c.globalAlpha = k; c.drawImage(img, 0, 0, w, h); c.globalAlpha = 1; fig.tex.needsUpdate = true;
+    if (pop) { const { c, w, h } = shade; c.clearRect(0, 0, w, h); c.filter = 'brightness(0) blur(9px)'; c.drawImage(img, 0, 0, w, h); c.filter = 'none'; shade.tex.needsUpdate = true; }
+    const beat = a > 0.5 ? 0.018 * Math.max(0, Math.sin(a * 7)) : 0; fig.m.position.z = 0.05 + 0.75 * pop; fig.m.scale.setScalar(1 + 0.12 * pop + beat); shade.m.material.opacity = 0.42 * pop; shade.m.position.set(0.12 * pop, y - 0.2 * pop, 0.03);
     hinge.rotation.y = -mix(1.12, 3.0, clamp((t + 0.02) / 0.42)); hinge.visible = t < 0.4; g.rotation.y = 0.07 * Math.sin(t * 1.3 + 0.6); g.rotation.x = -0.02;
     world.shake = a > 0 ? 0.24 * Math.exp(-a * 8) : 0;
   };
 }
 // "Your notes are wrong": the lecture notes of docs/examples/photosynthesis-notes.txt, shortened, read line by line until one is ringed.
 function notes() {
-  glassStage('#33384a'); const dust = drifting(20, 0, 0xffc9a8), wrong = wordAt(lines[0], 'wrong') - 0.04, right = wordAt(lines[2], 'water'), not = wordAt(lines[2], 'not'), over = lines[2].end, W = 4.7, H = 6.9, g = group(scene, 0.04, 0.2, -1.9), page = sheet(W, H, 0, g); page.m.position.y = H / 2;
+  glassStage('#33384a'); const dust = drifting(20, 0, 0xffc9a8), wrong = wordAt(lines[0], 'wrong') - 0.04, right = wordAt(lines[2], 'water'), not = wordAt(lines[2], 'not'), over = until(3), W = 4.7, H = 6.9, g = group(scene, 0.04, 0.2, -1.9), page = sheet(W, H, 0, g); page.m.position.y = H / 2;
   mesh(box(W + 0.06, H + 0.06, 0.12, 0.03), mat(0xd9d4c4), 0, H / 2, -0.08, g);
   const TEXT = ['Photosynthesis', '1) Light reactions', '- water is split', '- makes ATP and NADPH', '- O2 is given off here,', '   it comes from the CO2'], Y = (i) => (i ? 262 + (i - 1) * 104 : 142);
   burst(wrong, 46, [0xe03a2b, 0xffffff, 0xd97757], { y: 4.4, z: -1.2, up: 5, wide: 7, size: 0.15, life: 1.1, seed: 81 });
@@ -637,8 +632,6 @@ function both(a, key, own) {
     const word = held && own > 0.28 ? (n ? 'PRO · BENT' : 'YOU · STRAIGHT') : n ? 'PRO' : 'YOU'; c.font = '900 42px R'; const w = c.measureText(word).width + 56; c.fillStyle = held && own > 0.28 ? (n ? '#4fe07f' : '#ff3b2e') : '#f3eee4'; c.beginPath(); c.roundRect(x + W / 2 - w / 2, 616, w, 68, 34); c.fill(); c.fillStyle = held && !n && own > 0.28 ? '#fff' : '#12141c'; c.textAlign = 'center'; c.fillText(word, x + W / 2, 665);
   });
 }
-const fans = [0, 1, 2].map(() => { const c = Object.assign(document.createElement('canvas'), { width: 660, height: 710 }); c.style.cssText = 'display:block;width:100%;height:100%'; return c; });
-const ASK = 'Teach me quicksort';
 // The name, before the wall of pictures; what it costs lands under it as it is said.
 const named = (a, nm, site) => {
   const all = lines.filter((l) => l.panel === 'name'), t = a + all[0].start, pill = (word, text) => { const w = all.flatMap((l) => l.words).find((x) => x.w.toLowerCase().startsWith(word)), q = w ? back((t - w.s + 0.04) / 0.22) : 0; return `<span class="pill" style="background:#f3eee4;color:#12141c;font:900 58px/1 R;padding:22px 38px 16px;transform:scale(${Math.max(0, q)})">${text}</span>`; };
@@ -655,16 +648,9 @@ const PANEL = {
   },
   wall: (a, l) => { const n = clamp(Math.floor(a / 0.085) + 1, 1, 9); return `<div class="card" style="width:820px;height:660px;padding:44px 48px;background:#f7f1e1;transform:rotate(-1.5deg)"><div style="font:400 25px/1.42 Georgia,'DejaVu Serif',serif;color:#4a4438;text-align:justify;filter:blur(${0.4 + n * 0.16}px)">${WALL.repeat(2)}</div><div style="position:absolute;right:34px;bottom:30px;background:#e03a2b;color:#fff;font:900 130px/1 R;padding:22px 36px 14px;border-radius:28px;transform:rotate(-5deg) scale(${1 + 0.25 * Math.exp(-((a / 0.085) % 1) * 4) * (n < 9 || a < 0.85 ? 1 : 0)})">×${n}</div></div>`; },
   flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
-  name: (a) => {
-    const { name: nm, site } = reel.brand;
-    if (walled.length) return named(a, nm, site);
-    FAN.forEach(([id, act, x, y, w], i) => {
-      const m = TOLD[id], c = fans[i].getContext('2d'), img = at(`use-${id}-${pad(m.frames[FANNED(id, act, a)])}`), k = img.width / m.size.width; c.fillStyle = '#fff'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x * k, y * k, w * k, w * k * 710 / 660, 0, 0, 660, 710);
-    });
-    const card = (i) => { const q = back((a - 0.3 - [0.12, 0, 0.2][i]) / 0.3), side = i - 1; return `<div class="card fan" style="position:absolute;left:${275 + side * 268}px;top:${385 + Math.abs(side) * 46}px;width:330px;height:355px;border-radius:26px;z-index:${side ? 0 : 1};opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 420 + Math.sin(a * 2 + i) * 6}px) rotate(${side * 7}deg) scale(${side ? 1 : 1.12})"></div>`; };
-    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:${INK.warm};text-shadow:0 2px 14px #000">Free · open source${site ? `<br>${site}` : ''}</span></div>${[0, 1, 2].map(card).join('')}</div>`;
-  },
-  mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">visualize-mcp</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
+  name: (a) => named(a, reel.brand.name, reel.brand.site),
+  // The price alone, landing on the word.
+  price: (a, l) => { const w = lines.flatMap((x) => (x.panel === 'price' ? x.words : [])).find((x) => x.hot), t = lines.find((x) => x.panel === 'price').start + a - w.s + 0.04, q = back(t / 0.24); return `<div style="flex:none;transform:rotate(-4deg) scale(${Math.max(0, q) * (1 + 0.02 * Math.sin(a * 5))})"><span class="pill" style="display:inline-block;background:#d97757;color:#fff;font:900 270px/1 R;padding:64px 96px 34px;border-radius:70px">FREE</span></div>`; },
   count: (a) => { const step = act('mistake').start / 4, n = Math.min(3, Math.floor(a / step)), since = a - n * step; return `<div style="font:900 ${n < 3 ? 430 : 520}px/.9 R;color:${n < 3 ? '#f3eee4' : '#ff7a4d'};-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${n % 2 ? 4 : -4}deg) scale(${1 + 0.3 * Math.exp(-since * 14)})">${47 + n}</div>`; },
   // The page while it films, cut to the picture and the line under it.
   filming: (a) => `<div style="position:relative">${zoom(at(`try-film-${pad(Math.min(23, Math.floor((a + 0.05) * 15)))}`), 880, 1462, 676)}<div class="pill" style="position:absolute;right:26px;top:26px;background:#0a0d16d0;color:#fff;font:900 36px/1 R"><span style="color:#ff4b3a;opacity:${Math.floor(a * 3) % 2 ? 0.25 : 1}">●</span> REC</div></div>`,

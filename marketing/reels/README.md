@@ -2,40 +2,37 @@
 
 Eleven vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: no AI video, no stock, no paid services.
 
-A reel is a list of parts in its own order. Those in the new look have no boxed lesson on screen. One picture carries over from the explanation to the product: it stays where it is, "Teach me …" is typed over it, and each new topic changes it in place. Then it turns out to be one of a wall of them ("it can visualize anything").
+A reel is a list of parts in its own order. In all of them one picture carries over from the explanation to the product: what was on screen stays there while "Teach me …" is typed over it, and each new topic changes the picture in place. Then it turns out to be one of a wall of them ("it can visualize anything"), and the wall stays, dimmed, behind the name.
 
 | Reel | Hook | Order after the hook |
 |---|---|---|
 | `apps-d` | Claude lands on a phone full of study apps. "Someone just killed study apps." | A chapter becomes four sentences, those become merge sort in 3D, ask, anything, name and price |
 | `apps` | The same | Name and price first, then as `apps-d` |
 | `apps-c` | The same, "And gave it away for free." | Ask for merge sort, anything, name and price: no chapter |
-| `open` | A padlock bursts off LEARNING. "Learning is now open source." | Name and price, ask how a lock works, anything |
-| `delete` | App icons wobble and pop. "Delete your study apps." | A flashcard, ask for the cell, anything, name and price |
 | `race` | The letters of QUICKSORT sort themselves. "Quicksort has one embarrassing flaw." | The race, why it is slow and the fix, ask, anything, name and price. 120 checks shuffled, 496 already sorted |
-
-Not yet in the new look (they show the lesson page of 0.7.0 in a frame):
-
-| Reel | Hook | Lesson on screen |
-|---|---|---|
-| `killed` | The Claude logo smashes the word LEARNING. "Nope. Just the boring part." | Quicksort |
-| `book` | A textbook page opens and its heart turns into 3D and beats. "Someone just made textbooks come alive." | The heart |
-| `plug` | A plug marked MCP swings down on a cable from the word LEARNING and into Claude's head. "Someone just created an MCP for learning." | A car engine |
-| `notes` | Claude reads lecture notes line by line and rings one. "Your notes are wrong." | `docs/examples/photosynthesis-notes.*` and its test |
-| `kickflip` | A counter runs from 47 to 50 while he falls four ways. "I fell fifty times. One mistake." | The kickflip |
+| `open` | A padlock bursts off LEARNING. "Learning is now open source." | Name and price, ask how locks work, anything |
+| `delete` | App icons wobble and pop. "Delete your study apps." | A flashcard on heart valves, ask for them, anything, name and price |
+| `book` | The heart on a textbook page stands up and beats. "Someone just made textbooks come alive." | Ask for the heart, anything, name and price |
+| `notes` | Claude reads lecture notes line by line and rings one. "Your notes are wrong." | Ask for photosynthesis, anything, name and price |
+| `plug` | A plug marked MCP swings down on a cable from the word LEARNING and into Claude's head. "Someone just created an MCP for learning." | Name and price, ask for electric motors, anything |
+| `killed` | The Claude logo smashes the word LEARNING. "Nope. Just the boring part." | A page read nine times, ask for quicksort, anything, name and price |
+| `kickflip` | A counter runs from 47 to 50 while he falls four ways. "I fell fifty times. One mistake." | The kickflip lesson, film your try and compare, land it, anything, price |
 
 **What is real.** The 3D models are the ready-made ones of 0.8.0, drawn by the lesson's own code; quicksort's bars and the four-sentence card are the lesson page itself. **The merge sort in 3D is the picture on the website's first screen**: a lesson shows merge sort as flat bars. The message bar is drawn for the video.
 
-In the older reels, lessons on screen are the real lesson page, filmed from what the real server returned (`lessons.json`, `kickflip.json`, `docs/examples` and `src/pictures`), version 0.7.0 with the joint-angle fix in the tracker. The race runs `src/engines/algorithms.js`; both lists run at one speed until the shuffled one finishes, then the rest is slowed down until the score (the counter shows real comparisons throughout). The chat before a lesson, its frame with the name on it, the dots where a finger taps, the flashcard and the wall of text are drawn for the video. The sources in the chat are the ones that lesson cites.
+The race runs `src/engines/algorithms.js`; both lists run at one speed until the shuffled one finishes, then the rest is slowed down until the score (the counter shows real comparisons throughout). The flashcard and the page of text are drawn for the video. The mistake in `notes` is the real one from `docs/examples/photosynthesis-notes.*`. The lesson in `kickflip` is the real page, filmed from what the real server returned (`kickflip.json`), with its own sources in the chat; that chat, its frame and the dots where a finger taps are drawn.
 
 **The skateboard reel.** Both clips in it are animated (`clip.html`, with `skater.js` and `spot.js`), then loaded into the real page, which tracks and compares them itself. The lines on the bodies are the page's own; the rings, the scan line, REC and the words STRAIGHT and BENT are drawn for the video. The page's first finding is a knee that is straighter than the pro's, and in three of the four parts of the move a knee is furthest off. The figures in degrees are left out of the video: a body's joints are still some 15° off on average, measured on these clips, where the true angle is known.
 
 ## Change the order
 
-`order` in a reel lists its parts: `["hook", "short", "runs", "ask", "anything", "name", "end"]`. A part is a list of lines, either the reel's own (`parts` in the reel) or one that all share (`parts` at the top of `reels.json`). Shared by the new ones: `short` (the chapter and its four sentences), `runs` (merge sort), `ask`, `anything`, `name` (with the price) and `end`. The others are for the older reels. Move the names around, run `voice.py` and render: nothing else has to change. `"like": "apps-d"` makes a reel the same as another, but for what else it says.
+`order` in a reel lists its parts: `["hook", "short", "runs", "ask", "anything", "name", "end"]`. A part is a list of lines, either the reel's own (`parts` in the reel) or one that all share (`parts` at the top of `reels.json`). Shared by the new ones: `short` (the chapter and its four sentences), `runs` (merge sort), `ask`, `anything`, `name` (with the price) and `end`. Move the names around, run `voice.py` and render: nothing else has to change. `"like": "apps-d"` makes a reel the same as another, but for what else it says.
 
 **The message bar.** `"bar": [[0.5, "the heart"], [1.4, "engines"]]` in a line types "Teach me the heart" so that it is sent at that second, then the next one. An empty list keeps the bar as it is. Time the picture in `big` 0.05 s later.
 
-**The lesson on screen.** `"panel": "chat"` and `"chat2"` are the question and the sources, with `chat` naming the lesson. `"panel": "show"` plays the filmed page in `use`: `[[0, "heart", "ask", 1], [0.55, "heart", "pick", 1.15]]` starts at that second (or word) with that act, at that speed. `build/shots/use-<lesson>.json` lists the acts. An act holds on its last frame; write `stage2+` to play on into the next.
+**What stays.** `"under": "flash"` in a line keeps that panel (here the flashcard) until the line's first picture comes, so the stage is never empty while the message is typed.
+
+**A lesson page on screen** (only `kickflip`). `"panel": "chat"` and `"chat2"` are the question and the sources, with `chat` naming the lesson. `"panel": "show"` plays the filmed page in `use`: `[[0, "kickflip", "move", 1]]` starts at that second (or word) with that act, at that speed. `build/shots/use-kickflip.json` lists the acts. An act holds on its last frame; write `move+` to play on into the next.
 
 ## The wide scenes
 
@@ -73,14 +70,12 @@ Needs ffmpeg, Playwright with Chromium installed globally, and Python with `koko
 
 ```bash
 node film.mjs                     # films the 3D pictures, cut out
-node capture.mjs                  # films the lesson page (or only parts of it: node capture.mjs use-heart exam)
+node capture.mjs                  # films the lesson page (or only parts of it: node capture.mjs idea-merge)
 python3 voice.py <model folder>   # voices, effects, music, word timing
 node render.mjs killed            # a few minutes on 4 cores; build/killed.mp4
 node render.mjs killed --at 0,1.5 # single frames, to check a change
 ```
 
-**3D pictures by themselves.** The page in `book` shows one, and the line's `film` says which: `[[0, "volcano", ""], ["volcano", "volcano", "012", 1.25]]` holds the textbook page, then from the word "volcano" plays the change to 3D (part 0) and steps 1 and 2 at 1.25 times the speed. `PICTURES` in `capture.mjs` lists the filmed ones; the lesson page has 22.
-
-Don't run `capture.mjs` while a render is loading: it replaces the pictures.
+Don't run `film.mjs` or `capture.mjs` while a render is loading: they replace the pictures.
 
 `posts.md` has the captions, the research behind the format, and the next ideas.

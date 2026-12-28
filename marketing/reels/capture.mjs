@@ -1,7 +1,7 @@
 // Teaches each lesson through the real server, then films the real lesson page as numbered frames for the reels.
 //   node capture.mjs                    everything
-//   node capture.mjs use-heart tries    only these: use-<id>, a whole lesson being used (USE), tries or counted (the skateboard
-//                                       clips), or a picture by itself (PICTURES)
+//   node capture.mjs idea-merge tries   only these: idea-merge (four sentences), big-quicksort-dark (its bars), use-kickflip (that
+//                                       lesson being used), tries and counted (the skateboard clips)
 // The page's own clock is held and moved on by 1/30 s a frame, so a 3D picture is filmed smoothly on a slow machine too.
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -99,58 +99,7 @@ async function counted() {
 }
 // Opens a step by its id, as a press on its mark at the top does.
 const go = (p, id) => p.locator(`[data-step="${id}"]`).first().evaluate((x) => x.click());
-// A textbook picture: its page, how it turns into 3D, and the stages named here, each from one rest to the next.
-// Files: <picture>-<part>-<frame>.jpg, with part 0 the change to 3D and then the stages.
-const PICTURES = { heart: 5 };
-async function picture(id) {
-  const pic = await example(`../../src/pictures/${id}.json`);
-  const p = await open('../../docs/examples/quicksort.json', { change: (ex) => ({ ...ex, lesson: { ...ex.lesson, blocks: [{ id: 'pic', type: 'scene', title: 'See inside', picture: id }, ex.lesson.blocks.find((b) => b.type === 'note')] } }) }, 3);
-  await primary(p).click(); await p.waitForTimeout(1500);
-  const scene = now(p).locator('.scene');
-  await p.addStyleTag({ content: '*{caret-color:transparent!important} :focus{outline:none!important}' });
-  await now(p).locator('label.opt').nth(pic.guess.answer).click(); await p.mouse.move(0, 0); await p.waitForTimeout(500);
-  await p.clock.install(); await p.clock.pauseAt(Date.now() + 60000);
-  const rest = () => scene.evaluate((s) => s.dataset.moving === undefined && s.dataset.turning === undefined && s.dataset.stepping === undefined);
-  for (let part = 0; part <= Math.min(PICTURES[id], pic.stages.length); part++) {
-    await scene.screenshot({ path: `${OUT}${id}-${part}-000.jpg`, type: 'jpeg', quality: 93 });
-    await primary(p).click(); await p.mouse.move(0, 0);
-    for (let f = 1, still = 0; f < 90 && still < 4; f++) {
-      await p.clock.runFor(33); still = (await rest()) ? still + 1 : 0;
-      await scene.screenshot({ path: `${OUT}${id}-${part}-${pad(f)}.jpg`, type: 'jpeg', quality: 93 });
-    }
-    if (part === 0) await p.clock.runFor(1500);
-  }
-  await p.close();
-}
-// The same picture as wide as the video, for a scene of its own: the page in a wide window with large text, so that the parts
-// have their names beside them. Nothing is behind it: no squared paper and no shadow, so that it can stand on any stage. In both
-// looks of the page: big-<picture> and big-<picture>-dark. Files: big-<picture>-NNN.png and .json, with the frame each stage begins at.
-const BIG = { volcano: [3, 2.65, 1500], heart: [4, 1.7, 1080], 'car-engine': [6, 1.7, 1080], 'earthquake-fault': [4, 1.7, 1080], lock: [2, 1.7, 1080], 'animal-cell': [6, 1.7, 1080], speaker: [2, 1.7, 1080], leaf: [6, 1.7, 1080], eye: [5, 1.7, 1080], ear: [6, 1.7, 1080], battery: [6, 1.7, 1080], lungs: [5, 1.7, 1080] }; // how many stages, how large the text, how wide
-async function big(id, dark) {
-  const as = dark ? `${id}-dark` : id;
-  const [stages, text, wide] = BIG[id], pic = await example(`../../src/pictures/${id}.json`);
-  const p = await open('../../docs/examples/quicksort.json', { change: (ex) => ({ ...ex, lesson: { ...ex.lesson, blocks: [{ id: 'pic', type: 'scene', title: 'See inside', picture: id }, ex.lesson.blocks.find((b) => b.type === 'note')] } }) }, 1);
-  await p.evaluate((dark) => {
-    if (dark) document.documentElement.dataset.theme = 'dark';
-    const put = CanvasRenderingContext2D.prototype.putImageData, [r, g, b] = dark ? [0, 0, 0] : [28, 47, 92]; // its shadow: LOOKS in src/scene/look.js
-    CanvasRenderingContext2D.prototype.putImageData = function (img, ...rest) { const d = img.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 255 && d[i] === r && d[i + 1] === g && d[i + 2] === b) d[i + 3] = 0; return put.call(this, img, ...rest); };
-  }, dark);
-  await p.setViewportSize({ width: wide, height: 2200 });
-  await p.addStyleTag({ content: `:root{--kf:${text}!important} .scene{position:fixed!important;left:0;top:0;width:${wide}px!important;max-width:none!important;max-height:${wide * 0.93}px!important;border:0!important;border-radius:0!important;margin:0!important;z-index:99} .scene-sides,.scene-ground{display:none!important} html,body,.scene{background:none!important} .scene{box-shadow:none!important} .shot body{visibility:hidden} .shot .scene{visibility:visible} *{caret-color:transparent!important} :focus{outline:none!important}` });
-  await primary(p).evaluate((x) => x.click()); await p.waitForTimeout(1500); const scene = now(p).locator('.scene');
-  await now(p).locator('label.opt').nth(pic.guess.answer).evaluate((x) => x.click()); await p.waitForTimeout(700);
-  await p.clock.install(); await p.clock.pauseAt(Date.now() + 60000);
-  const film = { frames: [], acts: {} }; let last = null, n = -1;
-  const sharp = async () => { for (let i = 0; i < 400 && !(await scene.evaluate((s) => s.dataset.sharp !== undefined && s.dataset.stepping === undefined && s.dataset.turning === undefined)); i++) { await p.clock.runFor(33); await new Promise((ok) => setTimeout(ok, 30)); } await p.clock.runFor(300); };
-  const roll = async (frames, until) => { for (let f = 0; f < frames; f++) { await p.clock.runFor(33); await shot(true); const b = await scene.screenshot({ omitBackground: true }); await shot(false); if (!last?.equals(b)) { n++; last = b; await writeFile(`${OUT}big-${as}-${pad(n)}.png`, b); } film.frames.push(n); if (until && f > 3 && (await until())) break; } };
-  const shot = (on) => p.evaluate((on) => document.documentElement.classList.toggle('shot', on), on); // only the picture is left on the page
-  const rest = () => scene.evaluate((s) => s.dataset.moving === undefined && s.dataset.turning === undefined && s.dataset.stepping === undefined);
-  await sharp(); film.acts.page = 0; await roll(3);
-  // The page takes two quick presses in one place for one (src/page/presses.js), so each is in another place.
-  for (let i = 0; i <= stages; i++) { film.acts[i ? `s${i}` : 'turn'] = film.frames.length; await primary(p).evaluate((x, i) => x.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 100 + 100 * i, clientY: 100 })), i); await roll(80, rest); await sharp(); await roll(2); }
-  film.acts.end = film.frames.length; await writeFile(`${OUT}big-${as}.json`, JSON.stringify(film)); console.log('big', as, film.frames.length, 'frames', JSON.stringify(film.acts), JSON.stringify(await scene.boundingBox())); await p.close();
-}
-// Quicksort's bars in the same way, cut out and as wide as the video: three frames for each of its moves. The bars keep the
+// Quicksort's bars as they run on the page, cut out and as wide as the video: three frames for each of its moves. The bars keep the
 // page's light colours, which stand out on the dark stage; what stands beside them is pale there.
 async function run() {
   const as = 'quicksort-dark', p = await open('../../docs/examples/quicksort.json', {}, 1);
@@ -164,9 +113,7 @@ async function run() {
 }
 // A lesson's idea in its few sentences, sharp enough to fill the video, and where its title and each sentence stand on it.
 const IDEAS = {
-  volcano: ['./lessons.json', (x) => x.volcano],
   merge: ['../../docs/examples/quicksort.json', (x) => ({ ...x, lesson: { ...x.lesson, blocks: [{ ...x.lesson.blocks[0], title: 'Two sorted piles make one', text: 'Take two sorted piles. Compare the two top cards. Take the smaller one. Repeat until both are gone.' }, ...x.lesson.blocks.slice(1)] } })],
-  quicksort: ['../../docs/examples/quicksort.json', (x) => ({ ...x, lesson: { ...x.lesson, blocks: [{ ...x.lesson.blocks[0], title: 'Line up a class by height', text: 'Line up a class by height. Pick the last child. Everyone shorter goes left, everyone taller goes right. Then do the same with each side.' }, ...x.lesson.blocks.slice(1)] } })],
 };
 async function idea(id) {
   const [file, change] = IDEAS[id], p = await open(file, { change }, 3); await p.setViewportSize({ width: 380, height: 900 });
@@ -185,7 +132,7 @@ async function idea(id) {
 // pictures that differ (use-<id>-NNN.jpg) and use-<id>.json: for each frame its picture, and where the taps and the eye go.
 const SIZE = { width: 400, height: 800 };
 async function used(id, source, play) {
-  const file = source.file ?? './lessons.json', change = source.change ?? ((x) => x[id]), { research } = change(await example(file));
+  const { file, change } = source, { research } = change(await example(file));
   const p = await open(file, { tool: source.tool, change }, 2.2); await p.setViewportSize(SIZE); await p.addStyleTag({ content: '*{caret-color:transparent!important} :focus{outline:none!important}' }); await p.mouse.move(0, 0);
   await p.clock.install(); await p.clock.pauseAt(Date.now() + 60000); await p.clock.runFor(800);
   const film = { size: SIZE, topic: research.topic, sources: research.sources.map((x) => [x.title, x.url ? new URL(x.url).hostname.replace(/^www\./, '') : 'your notes']), frames: [], taps: [], looks: [], acts: {} }; let last = null, n = -1;
@@ -200,41 +147,14 @@ async function used(id, source, play) {
   };
   await play(T); film.acts.end = film.frames.length; await writeFile(`${OUT}use-${id}.json`, JSON.stringify(film)); console.log(id, film.frames.length, 'frames,', n + 1, 'pictures', JSON.stringify(film.acts)); await p.close();
 }
-// The opening card, a guess that is wrong, the page turned into 3D, and why.
-const inside = (stages) => async (T) => {
-  const scene = T.now().locator('.scene'), rest = () => scene.evaluate((s) => s.dataset.moving === undefined && s.dataset.turning === undefined && s.dataset.stepping === undefined);
-  // While it moves the page draws the picture roughly, and sharply, with its words, once it stands: wait for that, as one does.
-  const settle = async (frames) => { for (let i = 0; i < 160 && !(await scene.evaluate((s) => s.dataset.sharp !== undefined && s.dataset.stepping === undefined)); i++) { await T.p.clock.runFor(33); await new Promise((ok) => setTimeout(ok, 40)); } await T.p.clock.runFor(200); await T.roll(frames); };
-  T.act('open'); await T.look(0); await T.roll(16); await T.look(T.next()); await T.roll(4); await T.tap(T.next()); await T.look(0); await T.roll(8);
-  T.act('idea'); await T.roll(16); await T.tap(T.next()); await T.roll(3);
-  T.act('ask'); await T.look(0); await T.roll(26); T.act('pick'); const wrong = T.now().locator('label.opt').nth(0); await T.look(T.now().locator('label.opt').nth(1)); await T.roll(6); await T.tap(wrong); await T.roll(6); await T.tap(T.next());
-  T.act('turn'); await T.look(scene); await T.roll(70, rest); await settle(12);
-  let told = false; // some pictures give the reason only a stage or two later
-  for (let i = 0; i < stages; i++) {
-    T.act(i ? `stage${i + 1}` : 'wrong'); await T.look(i ? scene : T.next()); await T.tap(T.next()); await T.roll(1); await T.look(scene); await T.roll(80, rest); await settle(14); if (told) continue;
-    await T.p.clock.runFor(600); const why = T.now().getByText('Why:').first(); if (!(await why.isVisible())) continue;
-    told = true; T.act('why'); await T.look(why); await T.roll(34);
-  }
-};
 const quiz = (step, wrong) => async (T) => { await T.go(step); await T.p.clock.runFor(900); T.act('quiz'); await T.look(0); await T.roll(16); await T.tap(T.now().locator('label.opt').nth(wrong)); await T.roll(5); await T.tap(T.next()); await T.roll(3); T.act('told'); await T.look(T.next()); await T.roll(26); };
 const USE = {
-  heart: [{}, async (T) => { await inside(2)(T); await quiz('check', 0)(T); }], volcano: [{}, inside(3)], engine: [{}, inside(4)],
-  quicksort: [{ file: '../../docs/examples/quicksort.json', change: (x) => x }, async (T) => {
-    T.act('open'); await T.look(0); await T.roll(16); await T.look(T.next()); await T.roll(4); await T.tap(T.next()); await T.look(0); await T.roll(4); T.act('idea'); await T.roll(16); await T.tap(T.next()); await T.roll(3);
-    T.act('run'); await T.look(0); await T.roll(10); const move = T.now().getByRole('button', { name: 'Next move' }); await T.tap(move, 4); for (let i = 0; i < 36; i++) { await T.roll(2); await move.click(); } await T.p.mouse.move(0, 0); await T.roll(12); await quiz('check', 1)(T); }],
-  notes: [{ file: '../../docs/examples/photosynthesis-notes.json', change: (x) => x }, async (T) => { T.act('open'); await T.look(0); await T.roll(16); await T.look(T.next()); await T.roll(4); await T.tap(T.next()); await T.look(0); await T.roll(8); await quiz('mark', 0)(T); }],
   kickflip: [{ file: './kickflip.json', change: (x) => x }, async (T) => {
     T.act('open'); await T.look(0); await T.roll(16); await T.look(T.next()); await T.roll(4); await T.tap(T.next()); await T.look(0); await T.roll(4); await T.go('move'); await T.p.clock.runFor(900);
     T.act('move'); await T.look(0); const scrub = T.now().locator('input[type=range]'); for (let i = 0; i <= 50; i++) { await scrub.evaluate((x, f) => { x.value = String(Number(x.min || 0) + (Number(x.max) - Number(x.min || 0)) * f); x.dispatchEvent(new Event('input', { bubbles: true })); }, i / 50); await T.roll(1); }
     await T.go('how'); await T.p.clock.runFor(900); T.act('how'); await T.look(0); await T.roll(8); for (let i = 0; i < 3; i++) { await T.look(T.next()); await T.tap(T.next()); await T.roll(6); } await T.roll(16); await quiz('check', 0)(T); }],
-  exam: [{ file: '../../docs/examples/photosynthesis-notes.json', tool: 'exam', change: (ex) => ({ ...ex, exam: TEST }) }, async (T) => {
-    T.act('open'); await T.look(0); await T.roll(14); await T.look(T.next()); await T.tap(T.next()); await T.look(0); T.act('test');
-    for (const [n, q] of TEST.questions.entries()) { const some = n < 3 ? 1 : 0; if (some) { await T.look(0); await T.roll(6); } const right = q.kind === 'choice' && T.now().locator('label.opt').filter({ hasText: q.options[n === 2 ? (q.answer + 1) % q.options.length : q.answer] }).first();
-      if (right) await (some ? T.tap(right, 5) : right.click()); else if (q.kind === 'number' || q.kind === 'text') await T.now().locator('input:not([type=checkbox]):not([type=radio])').first().fill(String(q.answer ?? q.accept[0])); await T.p.mouse.move(0, 0); if (some) await T.roll(5); await T.next().click(); await T.p.clock.runFor(500); }
-    T.act('hand'); await T.roll(10); await T.look(T.next()); await T.tap(T.next()); await T.p.clock.runFor(900); T.act('results'); await T.look(0); await T.roll(20); await T.look(600); await T.roll(30); }],
 };
-const TEST = await example('../../docs/examples/photosynthesis-test.json');
-const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])), ...Object.fromEntries(Object.keys(IDEAS).map((id) => [`idea-${id}`, () => idea(id)])), 'big-quicksort-dark': run, ...Object.fromEntries(Object.keys(BIG).flatMap((id) => [[`big-${id}`, () => big(id)], [`big-${id}-dark`, () => big(id, true)]])), ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
+const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(IDEAS).map((id) => [`idea-${id}`, () => idea(id)])), 'big-quicksort-dark': run, ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
 const jobs = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(JOBS);
 const FILES = { tries: /^try-/, counted: /^tries-/ };
 for (const f of await readdir(OUT)) if (jobs.some((j) => (FILES[j] ?? new RegExp(`^${j}(-\\d+)*\\.`)).test(f))) await rm(OUT + f);
