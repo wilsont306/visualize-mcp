@@ -595,7 +595,7 @@ function notes() {
   const TEXT = ['Photosynthesis', '1) Light reactions', '- water is split', '- makes ATP and NADPH', '- O2 is given off here,', '   it comes from the CO2'], Y = (i) => (i ? 262 + (i - 1) * 104 : 142);
   burst(wrong, 46, [0xe03a2b, 0xffffff, 0xd97757], { y: 4.4, z: -1.2, up: 5, wide: 7, size: 0.15, life: 1.1, seed: 81 });
   world.tick = (t) => {
-    drift(dust, t); g.visible = t < over; if (!g.visible) return; const { c, w, h } = page, a = t - wrong;
+    drift(dust, t); const down = clamp((t - over) / 0.42); g.visible = down < 1; g.position.y = 0.2 - 8.5 * down ** 2; if (!g.visible) return; const { c, w, h } = page, a = t - wrong; // the page drops and uncovers the picture
     c.fillStyle = '#fbf8ee'; c.fillRect(0, 0, w, h); c.fillStyle = '#b9cbe6'; for (let y = 176; y < h; y += 104) c.fillRect(0, y, w, 4); c.fillStyle = '#eba9a2'; c.fillRect(78, 0, 4, h);
     const at = clamp((t + 0.12) / (wrong + 0.12)) * 5, n = Math.min(5, Math.floor(at)); c.fillStyle = a < 0 ? '#f9c9a0' : '#ffd0c9'; c.fillRect(92, Y(n) - 76, a < 0 ? (w - 110) * (n === 5 ? 1 : clamp((at - n) * 1.6)) : w - 110, 98);
     c.fillStyle = '#28365e'; TEXT.forEach((s, i) => { c.font = `700 ${i ? 74 : 104}px K`; c.fillText(s, 104, Y(i)); });
