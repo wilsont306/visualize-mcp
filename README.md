@@ -93,13 +93,13 @@ The server keeps the research behind a lesson for 30 days, so you can ask for mo
 
 This is for a hosted server whose owner has set up accounts. In the chat you never need one.
 
-Each lesson, each set of practice problems and each test then comes with a link. It waits at that link for one day. The first person who opens it and signs in has it. From then on it is in their account, and nobody else can open it. **My lessons**, over the lesson, leads to all of them.
+Each lesson, each set of practice problems and each test then comes with a link. It waits at that link for one day. The first person who opens it and signs in has it. From then on it is in their account, and no other student can open it. **My lessons**, over the lesson, leads to all of them.
 
 - **What is kept.** A number from Google that stands for you and the day you first signed in, your lessons and the day you opened each one, and one line for each browser you are signed in with. A lesson holds its questions, their answers and its sources. One made from your own notes holds what they teach.
 - **What is not kept.** Your name, your email address and your password. Google doesn't pass them on. What you answer in a lesson isn't kept either.
-- **Where.** A new lesson waits at Cloudflare. Accounts and their lessons are in a database at Neon.
+- **Where.** A new lesson waits at Cloudflare. Accounts and their lessons are in a database at Neon. Whoever runs the server can read what is in it.
 - **How long.** A lesson stays until you delete it. One that nobody opens is gone after one day. A browser stays signed in for 90 days.
-- **How to delete.** In **My lessons**, at `/lessons` on the server, you can delete one lesson, or your account with everything in it. It asks once before it does. Neon can look back for some hours, so it holds what you deleted for that long.
+- **How to delete.** In **My lessons**, at `/lessons` on the server, you can delete one lesson, or your account with everything in it. It asks once before it does. Neon can look back for some hours, so it holds what you deleted for that long. The research behind a lesson isn't in your account. You can't delete it, and it goes by itself after 30 days.
 
 `/privacy` on the server says the same.
 
@@ -151,7 +151,7 @@ It then gives lessons in the chat, and no links. For links and accounts it needs
 | `GOOGLE_CLIENT_ID` | from Google's web client |
 | `GOOGLE_CLIENT_SECRET` | from the same place |
 
-While one of them is missing there are no accounts. The server then gives no links and keeps no lessons.
+While one of them is missing there are no accounts. The server then gives no links and keeps no lessons, and `/privacy` names the ones that are missing.
 
 `npm run dev:worker` runs it on your computer first. A lesson can take more processor time than the 10 ms a request gets on the free plan. `npx wrangler tail --format json` shows each request's time as `cpuTime`, and `exceededCpu` where Cloudflare ended one. The paid plan allows more.
 

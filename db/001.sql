@@ -18,7 +18,7 @@ create table if not exists signins (
 );
 create index if not exists signins_of on signins (account);
 
--- The browsers that are signed in. token is the SHA-256 of what the browser holds, so nothing here opens an account.
+-- The browsers that are signed in. token is the SHA-256 of a number only the browser holds, so nothing here opens an account.
 create table if not exists sessions (
   token text primary key check (token ~ '^[0-9a-f]{64}$'),
   account uuid not null references accounts on delete cascade,
@@ -37,15 +37,15 @@ create table if not exists lessons (
 );
 create index if not exists lessons_of on lessons (account, made desc);
 
--- The lessons that were taken in the last days, by their ids alone. A lesson its owner has deleted could still be found
--- where it waited for them, and must not go to someone else.
+-- The lessons that were taken, by their ids alone. A lesson its owner has deleted could still be found where it waited for them,
+-- and must not go to someone else. What is older than two days goes when someone signs in.
 create table if not exists taken (
   id text primary key,
   at timestamptz not null default now()
 );
 
--- The server signs in to the database as this role, which can read, add and delete rows and nothing else. What goes with an
--- account goes by the tables' own rules.
+-- The server signs in to the database as this role, which can read, add and delete rows here. What goes with an account goes by
+-- the tables' own rules. Like any role it may also change its own password and make temporary tables.
 do $$ begin
   if not exists (select from pg_roles where rolname = 'visualize_app') then
     create role visualize_app;
