@@ -554,7 +554,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   // what the student sees.
   const handOver = ({ file, link }, what) =>
     [
-      link && `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. The first time you sign in with Google, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at ${new URL('/lessons', link).href}.`,
+      link && `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at ${new URL('/lessons', link).href}.`,
       file && `Give the student this file in every reply that brings a ${what}, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the ${what} here, open this file in your browser".`,
       `You can't see whether the ${what} opened, so don't say that it did.`,
       `If they can't see it, ${link ? 'give the link again' : file ? 'give the file again' : 'go through it with them in the chat'}, and don't build the ${what} again as a page or an artifact of your own.`,

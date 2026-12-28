@@ -32,7 +32,7 @@ async function serve(more) {
   return { ...server, get: student.ask, call: tutor.call, taught: (lesson = QUICK.lesson) => tutor.taught({ research: QUICK.research, lesson }), close: tutor.close };
 }
 const wordsOf = (what, link) =>
-  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. The first time you sign in with Google, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at https://learn.example.com/lessons. You can't see whether the ${what} opened, so don't say that it did. If they can't see it, give the link again, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
+  `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at https://learn.example.com/lessons. You can't see whether the ${what} opened, so don't say that it did. If they can't see it, give the link again, and don't build the ${what} again as a page or an artifact of your own. Don't ask in the chat what the ${what} is about to ask.`;
 
 // ---- The link and its page ----------------------------------------------------------------------------------------
 

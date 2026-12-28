@@ -151,7 +151,7 @@ Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then s
 
 Some apps show no lesson, or not every time. So on a hosted server with accounts each lesson, each set of practice problems and each test comes with a link that opens it in any browser. Claude gives you that link. It is the same lesson, with its 3D pictures, its Python and its photos, on a phone and on a computer. What you answer there stays there. Claude can't see it. A browser gives the page no camera there, so to compare your try with a professional's you load a clip.
 
-The first time you sign in with Google. From then on the lesson is yours, and nobody else can open it. A new lesson waits at its link for one day. Once you have opened it, it stays until you delete it. On your own computer you get the lesson as a file in place of a link.
+You sign in with Google the first time. From then on the lesson is yours, and nobody else can open it. A new lesson waits at its link for one day. Once you have opened it, it stays until you delete it. On your own computer you get the lesson as a file in place of a link.
 
 Tests: `page-tests/host-link.js`, "a lesson with a 3D picture opens at its link and goes through to the recap", "at its link a lesson runs Python, compares a clip and shows a photo", "the code on a lesson’s page can’t use the session", "in its sandbox a lesson opens a question to Claude in a new tab"; `test/link.test.js`
 
