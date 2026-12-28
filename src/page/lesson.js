@@ -232,7 +232,7 @@ export function start() {
     $('style-pick').removeAttribute('aria-describedby');
     $('style-note').remove(); // on the look lessons keep in the chat
     // In a tab of its own, so that a touch on it doesn't end a lesson or a test half way.
-    if (HOME) $('head').before(el('a', { className: 'home', href: HOME, target: '_blank', rel: 'noopener' }, icon('left'), 'My lessons'));
+    if (HOME) $('head').before(el('a', { className: 'home', href: HOME, target: '_blank', rel: 'noopener', ariaLabel: 'My lessons, in a new tab' }, 'My lessons'));
   }
   let brief = null;
   let research = null; // the id of the research it was made from, where the result has it: Claude makes a test or more practice from the same

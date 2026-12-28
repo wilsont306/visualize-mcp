@@ -8,7 +8,7 @@ import { isLate, Trouble, WAIT } from './trouble.js';
 export const MOST_LESSONS = 200;
 /** How long a browser stays signed in. */
 export const SESSION_DAYS = 90;
-/** How long the id of a lesson is kept at least once the lesson is deleted. Its copy in pending.js is gone by then. */
+/** How long the id of a lesson is kept at least from the day it was first opened, also when it is deleted. Its copy in pending.js is gone by then. */
 export const TAKEN_DAYS = 2;
 
 // How long the first try of a question gets. A database that hangs has the rest of WAIT for the second one.

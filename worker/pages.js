@@ -111,7 +111,7 @@ const signInButton = (to) => main(signInAt(to), 'Sign in with Google');
  */
 export const signIn = ({ to, inApp }) => ({
   title: to === '/lessons' ? 'Sign in to see your lessons' : 'Sign in to open this lesson',
-  body: html`<p>${to === '/lessons' ? 'Visualize keeps your lessons in an account of your own. No other student can open them.' : 'A link like this comes with a lesson from Claude. A new lesson waits here for one day. If you are the first to open it, it is yours to keep, and no other student can open it.'}</p>
+  body: html`<p>${to === '/lessons' ? 'Visualize keeps your lessons in an account of your own. No other student can open them.' : 'If you are the first to open it, it is yours to keep, and no other student can open it.'}</p>
 <p>We keep your lessons and a number from Google that stands for you. We don’t get your name, your email address or your password. ${to === '/lessons' ? link(...KEPT) : link(`${KEPT[0]}?${new URLSearchParams({ to })}`, KEPT[1])}</p>
 <p>You need to be 13 or older. Google may show the address of this website in place of its name.</p>
 ${inApp ? html`<p>If Google says no in this app, open this page in Safari or Chrome.</p>` : ''}`,
@@ -183,7 +183,7 @@ export const deleted = () => ({ title: 'Your account is deleted', body: html`<p>
 
 /**
  * to: where the student came from, to go back to. sessionDays: how long a browser stays signed in. takenDays: how long the number of a
- * deleted lesson is kept at least. researchDays: how long research is kept (src/kv-store.js).
+ * lesson is kept at least from the day it was first opened. researchDays: how long research is kept (src/kv-store.js).
  */
 export const privacy = ({ to, sessionDays, takenDays, researchDays }) => ({
   title: 'What we keep',
@@ -203,7 +203,7 @@ export const privacy = ({ to, sessionDays, takenDays, researchDays }) => ({
 <h2>How to delete it</h2>
 <p>In ${link(...MINE)} you can delete one lesson, or your account with everything in it. It is gone from the website at once. Neon can look back a few hours to mend mistakes, so it holds what you deleted for some hours more.</p>
 <p>The research behind a lesson is not in your account, so you can’t delete it. It goes by itself after ${researchDays} days. For a lesson made from your own notes it holds what your notes say.</p>
-<p>The number of a deleted lesson stays for at least ${takenDays} days, so that nobody else can open its link. It says nothing about you. It goes when someone next signs in here after that. So does the line of a browser whose ${sessionDays} days are over.</p>
+<p>When you open a lesson for the first time, we note its number for at least ${takenDays} days, also if you delete the lesson. That way nobody else can open its link. The number says nothing about you. It goes when someone next signs in here after that. So does the line of a browser whose ${sessionDays} days are over.</p>
 <h2>Children</h2>
 <p>Accounts are not for children under 13.</p>
 <h2>Questions</h2>
