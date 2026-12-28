@@ -1332,8 +1332,10 @@
    "student": "jun",
    "order": [
     "hook",
-    "does-volcano",
-    "what-b",
+    "short",
+    "seen",
+    "more",
+    "name",
     "free-b",
     "end"
    ],
@@ -1376,23 +1378,310 @@
         1150
        ]
       ]
+     }
+    ],
+    "short": [
+     {
+      "who": "sam",
+      "say": "I have to read *all this?*",
+      "shot": "show",
+      "panel": "chapter",
+      "bot": "flat/sam",
+      "sam": "sad/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "ticks",
+        0.3
+       ]
+      ],
+      "after": 0.35,
+      "speed": 1.05
      },
      {
       "who": "bot",
-      "say": "*Watch* this.",
-      "shot": "stone",
-      "bot": "happy/cam/up",
-      "sam": "flat/bot",
+      "say": "Nope. *Give it here.*",
+      "shot": "show2",
+      "panel": "eat",
+      "bot": "happy/up/up",
+      "sam": "shock/bot",
+      "sfx": [
+       [
+        "whoosh",
+        0.1
+       ],
+       [
+        "pop",
+        0.55
+       ],
+       [
+        "pop",
+        0.75
+       ],
+       [
+        "pop",
+        0.95
+       ]
+      ],
+      "after": 0.1,
+      "length": 1.3
+     },
+     {
+      "who": "bot",
+      "say": "Now it's *four sentences.*",
+      "shot": "show3",
+      "panel": "idea",
+      "bot": "happy/up",
+      "sam": "shock/up",
       "sfx": [
        [
         "pop",
-        0.1
+        0.02
+       ],
+       [
+        "ding",
+        "four"
        ]
       ],
-      "after": 0.1
+      "after": 0.1,
+      "length": 2.2
+     },
+     {
+      "who": "sam",
+      "say": "Oh. Like a *bottle of cola.*",
+      "shot": "show",
+      "panel": "idea",
+      "bot": "smug/sam",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "sparkle",
+        "bottle"
+       ]
+      ],
+      "after": 0.25
+     }
+    ],
+    "seen": [
+     {
+      "who": "bot",
+      "say": "Then it builds it in *3D.*",
+      "shot": "show2",
+      "panel": "big",
+      "bot": "happy/up/up",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "sparkle",
+        0.45
+       ]
+      ],
+      "after": 0.1,
+      "length": 2.55,
+      "big": [
+       [
+        0,
+        "volcano",
+        "page",
+        1,
+        0.99,
+        0.99,
+        640
+       ],
+       [
+        0.35,
+        "volcano",
+        "turn",
+        1.1,
+        0.99,
+        0.99,
+        640
+       ],
+       [
+        1.6,
+        "volcano",
+        "s1~",
+        0.68,
+        1.0,
+        1.66,
+        640,
+        610
+       ]
+      ],
+      "tag": "@ Claude + *Visualize MCP*"
+     },
+     {
+      "who": "sam",
+      "say": "No *way.*",
+      "shot": "show3",
+      "panel": "big",
+      "bot": "happy/up",
+      "sam": "shock/up/up",
+      "sfx": [
+       [
+        "boom",
+        0.12
+       ]
+      ],
+      "after": 0.2,
+      "length": 1.85,
+      "big": [
+       [
+        0,
+        "volcano",
+        "s2~",
+        0.68,
+        1.66,
+        1.4,
+        610,
+        735
+       ],
+       [
+        0.95,
+        "volcano",
+        "s2$",
+        1,
+        0.985,
+        0.965,
+        720
+       ]
+      ],
+      "tag": "@ Claude + *Visualize MCP*",
+      "speed": 1.1
+     }
+    ],
+    "more": [
+     {
+      "who": "bot",
+      "say": "It does *hearts.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "pop",
+        0.05
+       ]
+      ],
+      "after": 0.02,
+      "length": 0.95,
+      "big": [
+       [
+        0,
+        "heart",
+        "s1~",
+        0.68,
+        1.05,
+        1.2
+       ]
+      ],
+      "tag": "@ Claude + *Visualize MCP*"
+     },
+     {
+      "who": "bot",
+      "say": "*Engines.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/up",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.02,
+      "length": 1.0,
+      "big": [
+       [
+        0,
+        "car-engine",
+        "s2+",
+        2.2,
+        0.95,
+        1.05
+       ]
+      ],
+      "tag": "@ Claude + *Visualize MCP*"
+     },
+     {
+      "who": "bot",
+      "say": "Even *earthquakes.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "smug/up",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ]
+      ],
+      "after": 0.15,
+      "length": 1.2,
+      "big": [
+       [
+        0,
+        "earthquake-fault",
+        "s2+",
+        1.3,
+        1.35,
+        1.6
+       ]
+      ],
+      "tag": "@ Claude + *Visualize MCP*"
+     }
+    ],
+    "name": [
+     {
+      "who": "bot",
+      "say": "It's called the *Visualize* MCP. It plugs into *Claude.*",
+      "shot": "show",
+      "bot": "happy/up/up",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "pop",
+        0
+       ],
+       [
+        "whoosh",
+        0.25
+       ],
+       [
+        "keys",
+        0.55
+       ]
+      ],
+      "after": 0.4,
+      "panel": "name",
+      "speed": 1.1,
+      "fx": [
+       [
+        "ring",
+        0.32,
+        540,
+        420
+       ],
+       [
+        "spark",
+        0.32,
+        540,
+        420
+       ]
+      ]
      }
     ]
-   }
+   },
+   "light": true
   },
   "apps-c": {
    "world": "crush",

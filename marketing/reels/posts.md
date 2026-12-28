@@ -96,18 +96,26 @@ The mistake in the video is the real one from the project's example. People will
 > It's called the Visualize MCP. Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #opensource #claude #ai
 
+**apps-b** takes its own:
+> This textbook chapter has 12,458 words. The idea in it fits in four sentences. Then you watch it happen in 3D.
+> Ask Claude to teach you something: it reads real sources, says it in a few sentences, and shows you.
+> It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
+> Independent project, not made by Anthropic. #studytok #geology #claude #ai #opensource
+
+If someone asks: the chapter is a real one (Physical Geology, chapter 11, counted without its references), and the four sentences are the lesson's main idea, not all of the chapter.
+
 **open** and **delete** take the same caption with their own first line: "Learning is now open source." and "Delete your study apps."
 
 No real study app is named or shown; keep it that way in the comments too. Expect "it needs Claude" as a reply: say yes, it works inside Claude.
 
 ## Which order wins
 
-The three `apps` reels open with the same two seconds, so what differs is what comes next:
+The three `apps` reels open with the same words, so what differs is what comes next (and `apps-b` is on white, so its look can be the reason too):
 
 | Reel | After the hook | The guess it tests |
 |---|---|---|
 | `apps` | what it is, free, what it does | People want to know what it is first |
-| `apps-b` | what it does, what it is, free | Seeing it work holds them longer |
+| `apps-b` | what it does, what it is, free; on white, with hardly a word to read | Seeing it work holds them longer |
 | `apps-c` | free, what it is, what it does | "Free" is what makes them stay |
 
 Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. Each shows another lesson (heart, volcano, engine), so nobody sees the same video twice; it also means the topic could be the reason one wins. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
