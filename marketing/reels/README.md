@@ -1,13 +1,14 @@
 # Reels
 
-Eleven vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: no AI video, no stock, no paid services.
+Twelve vertical promo videos (1080×1920, 30 fps), drawn in code with three.js: no AI video, no stock, no paid services.
 
 Each reel is the same four parts in its own order: the hook, **what** it is, that it is **free** and open source, and what it **does**.
 
 | Reel | Hook | Order after the hook | Lesson on screen |
 |---|---|---|---|
 | `apps` | Claude lands on a phone full of study apps. "Someone just killed study apps." | what, free, does | The heart |
-| `apps-b` | The same, in the light look | A whole chapter shrinks to four sentences, which turn into 3D; then what, free | A volcano; the heart, an engine and an earthquake go by |
+| `apps-d` | The same | A whole chapter shrinks to four sentences, which turn into 3D; then what, free | A volcano; the heart, an engine and an earthquake go by |
+| `apps-b` | The same as `apps-d`, on white | | |
 | `apps-c` | The same, "And gave it away for free." | free, what, does | A car engine |
 | `delete` | App icons wobble and pop. "Delete your study apps." | A flashcard, does, free, what | The heart |
 | `open` | A padlock bursts off LEARNING. "Learning is now open source." | free, does, what | Quicksort |
@@ -24,17 +25,17 @@ Lessons on screen are the real lesson page, filmed from what the real server ret
 
 ## Change the order
 
-`order` in a reel lists its parts: `["hook", "what", "free", "does-heart", "end"]`. A part is a list of lines, either the reel's own (`parts` in the reel) or one that all share (`parts` at the top of `reels.json`): three ways to say what it is (`what`, `what-b`, `what-c`), three for the price (`free`, `free-b`, `free-c`), one lesson from question to answer for each topic (`does-heart`, `does-volcano`, `does-engine`, `does-quicksort`), and `test`, `any` and `end`. Move the names around, run `voice.py` and render: nothing else has to change.
+`order` in a reel lists its parts: `["hook", "what", "free", "does-heart", "end"]`. A part is a list of lines, either the reel's own (`parts` in the reel) or one that all share (`parts` at the top of `reels.json`): three ways to say what it is (`what`, `what-b`, `what-c`), three for the price (`free`, `free-b`, `free-c`), one lesson from question to answer for each topic (`does-heart`, `does-volcano`, `does-engine`, `does-quicksort`), and `test`, `any` and `end`. Move the names around, run `voice.py` and render: nothing else has to change. `"like": "apps-d"` makes a reel the same as another, but for what else it says.
 
 **The lesson on screen.** `"panel": "chat"` and `"chat2"` are the question and the sources, with `chat` naming the lesson. `"panel": "show"` plays the filmed page in `use`: `[[0, "heart", "ask", 1], [0.55, "heart", "pick", 1.15]]` starts at that second (or word) with that act, at that speed. `build/shots/use-<lesson>.json` lists the acts. An act holds on its last frame; write `stage2+` to play on into the next.
 
-## The light look
+## The wide scenes
 
-`"light": true` in a reel gives it the white of the lesson page instead of the stage at night. Its wide scenes have no frame round them and little to read:
+Four kinds of panel have no frame round them and little to read. They stand on the stage at night (`apps-d`) or, with `"light": true` in the reel, on the white of the lesson page (`apps-b`):
 
 - `chapter` pulls back from the first page of a textbook chapter to all of it, and `eat` lets Claude take the pages. `chapter.json` holds how long each of its 12,458 words is, and each is drawn as a bar of that length. None of the book's text is kept or shown: its licence is non-commercial (CC BY-NC-SA).
 - `idea` is the lesson's own card on that chapter, with its four sentences marked one by one (`node capture.mjs idea-volcano`).
-- `big` plays the page's 3D pictures as wide as the video (`node capture.mjs big-heart`, one for each picture in `BIG`). A line's list says `[when, picture, act, speed, zoom from, zoom to, height, height at the end]`; `s2` is the second step, `s2+` plays on, `s2~` stops before the names show, and `s2$` holds its last picture, with the names. The names only fit at a zoom below 1.
+- `big` plays the page's 3D pictures as wide as the video, cut out: the squared paper and the shadow the page has behind them are left out. Each is filmed twice, in the page's light look for the white stage and in its dark look for the other (`node capture.mjs big-heart big-heart-dark`, for each picture in `BIG`). A line's list says `[when, picture, act, speed, zoom from, zoom to, height, height at the end]`; `s2` is the second step, `s2+` plays on, `s2~` stops before the names show, and `s2$` holds its last picture, with the names. The names only fit at a zoom below 1.
 
 ## Change something else
 

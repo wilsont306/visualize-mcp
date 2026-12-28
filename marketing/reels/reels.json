@@ -1326,7 +1326,7 @@
     ]
    }
   },
-  "apps-b": {
+  "apps-d": {
    "world": "crush",
    "music": 0,
    "student": "jun",
@@ -1680,7 +1680,10 @@
       ]
      }
     ]
-   },
+   }
+  },
+  "apps-b": {
+   "like": "apps-d",
    "light": true
   },
   "apps-c": {

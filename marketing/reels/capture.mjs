@@ -123,23 +123,32 @@ async function picture(id) {
   await p.close();
 }
 // The same picture as wide as the video, for a scene of its own: the page in a wide window with large text, so that the parts
-// have their names beside them. Files: big-<picture>-NNN.jpg, and big-<picture>.json with the frame each stage begins at.
+// have their names beside them. Nothing is behind it: no squared paper and no shadow, so that it can stand on any stage. In both
+// looks of the page: big-<picture> and big-<picture>-dark. Files: big-<picture>-NNN.png and .json, with the frame each stage begins at.
 const BIG = { volcano: [3, 2.65, 1500], heart: [4, 1.7, 1080], 'car-engine': [6, 1.7, 1080], 'earthquake-fault': [4, 1.7, 1080] }; // how many stages, how large the text, how wide
-async function big(id) {
+async function big(id, dark) {
+  const as = dark ? `${id}-dark` : id;
   const [stages, text, wide] = BIG[id], pic = await example(`../../src/pictures/${id}.json`);
   const p = await open('../../docs/examples/quicksort.json', { change: (ex) => ({ ...ex, lesson: { ...ex.lesson, blocks: [{ id: 'pic', type: 'scene', title: 'See inside', picture: id }, ex.lesson.blocks.find((b) => b.type === 'note')] } }) }, 1);
+  await p.evaluate((dark) => {
+    if (dark) document.documentElement.dataset.theme = 'dark';
+    const put = CanvasRenderingContext2D.prototype.putImageData, [r, g, b] = dark ? [0, 0, 0] : [28, 47, 92]; // its shadow: LOOKS in src/scene/look.js
+    CanvasRenderingContext2D.prototype.putImageData = function (img, ...rest) { const d = img.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 255 && d[i] === r && d[i + 1] === g && d[i + 2] === b) d[i + 3] = 0; return put.call(this, img, ...rest); };
+  }, dark);
   await p.setViewportSize({ width: wide, height: 2200 });
-  await p.addStyleTag({ content: `:root{--kf:${text}!important} .scene{position:fixed!important;left:0;top:0;width:${wide}px!important;max-width:none!important;max-height:${wide * 0.93}px!important;border:0!important;border-radius:0!important;margin:0!important;z-index:99} .scene-sides{display:none!important} *{caret-color:transparent!important} :focus{outline:none!important}` });
-  await primary(p).click(); await p.waitForTimeout(1500); const scene = now(p).locator('.scene');
+  await p.addStyleTag({ content: `:root{--kf:${text}!important} .scene{position:fixed!important;left:0;top:0;width:${wide}px!important;max-width:none!important;max-height:${wide * 0.93}px!important;border:0!important;border-radius:0!important;margin:0!important;z-index:99} .scene-sides,.scene-ground{display:none!important} html,body,.scene{background:none!important} .scene{box-shadow:none!important} .shot body{visibility:hidden} .shot .scene{visibility:visible} *{caret-color:transparent!important} :focus{outline:none!important}` });
+  await primary(p).evaluate((x) => x.click()); await p.waitForTimeout(1500); const scene = now(p).locator('.scene');
   await now(p).locator('label.opt').nth(pic.guess.answer).evaluate((x) => x.click()); await p.waitForTimeout(700);
   await p.clock.install(); await p.clock.pauseAt(Date.now() + 60000);
   const film = { frames: [], acts: {} }; let last = null, n = -1;
   const sharp = async () => { for (let i = 0; i < 400 && !(await scene.evaluate((s) => s.dataset.sharp !== undefined && s.dataset.stepping === undefined && s.dataset.turning === undefined)); i++) { await p.clock.runFor(33); await new Promise((ok) => setTimeout(ok, 30)); } await p.clock.runFor(300); };
-  const roll = async (frames, until) => { for (let f = 0; f < frames; f++) { await p.clock.runFor(33); const b = await scene.screenshot({ type: 'jpeg', quality: 92 }); if (!last?.equals(b)) { n++; last = b; await writeFile(`${OUT}big-${id}-${pad(n)}.jpg`, b); } film.frames.push(n); if (until && f > 3 && (await until())) break; } };
+  const roll = async (frames, until) => { for (let f = 0; f < frames; f++) { await p.clock.runFor(33); await shot(true); const b = await scene.screenshot({ omitBackground: true }); await shot(false); if (!last?.equals(b)) { n++; last = b; await writeFile(`${OUT}big-${as}-${pad(n)}.png`, b); } film.frames.push(n); if (until && f > 3 && (await until())) break; } };
+  const shot = (on) => p.evaluate((on) => document.documentElement.classList.toggle('shot', on), on); // only the picture is left on the page
   const rest = () => scene.evaluate((s) => s.dataset.moving === undefined && s.dataset.turning === undefined && s.dataset.stepping === undefined);
   await sharp(); film.acts.page = 0; await roll(3);
-  for (let i = 0; i <= stages; i++) { film.acts[i ? `s${i}` : 'turn'] = film.frames.length; await primary(p).evaluate((x) => x.click()); await roll(80, rest); await sharp(); await roll(2); }
-  film.acts.end = film.frames.length; await writeFile(`${OUT}big-${id}.json`, JSON.stringify(film)); console.log('big', id, film.frames.length, 'frames', JSON.stringify(film.acts), JSON.stringify(await scene.boundingBox())); await p.close();
+  // The page takes two quick presses in one place for one (src/page/presses.js), so each is in another place.
+  for (let i = 0; i <= stages; i++) { film.acts[i ? `s${i}` : 'turn'] = film.frames.length; await primary(p).evaluate((x, i) => x.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 100 + 100 * i, clientY: 100 })), i); await roll(80, rest); await sharp(); await roll(2); }
+  film.acts.end = film.frames.length; await writeFile(`${OUT}big-${as}.json`, JSON.stringify(film)); console.log('big', as, film.frames.length, 'frames', JSON.stringify(film.acts), JSON.stringify(await scene.boundingBox())); await p.close();
 }
 // A lesson's idea in its few sentences, sharp enough to fill the video, and where each sentence stands on it.
 async function idea(id) {
@@ -207,8 +216,8 @@ const USE = {
     T.act('hand'); await T.roll(10); await T.look(T.next()); await T.tap(T.next()); await T.p.clock.runFor(900); T.act('results'); await T.look(0); await T.roll(20); await T.look(600); await T.roll(30); }],
 };
 const TEST = await example('../../docs/examples/photosynthesis-test.json');
-const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])), 'idea-volcano': () => idea('volcano'), ...Object.fromEntries(Object.keys(BIG).map((id) => [`big-${id}`, () => big(id)])), ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
+const JOBS = { tries, counted, ...Object.fromEntries(Object.keys(PICTURES).map((id) => [id, () => picture(id)])), 'idea-volcano': () => idea('volcano'), ...Object.fromEntries(Object.keys(BIG).flatMap((id) => [[`big-${id}`, () => big(id)], [`big-${id}-dark`, () => big(id, true)]])), ...Object.fromEntries(Object.entries(USE).map(([id, how]) => [`use-${id}`, () => used(id, ...how)])) };
 const jobs = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(JOBS);
 const FILES = { tries: /^try-/, counted: /^tries-/ };
-for (const f of await readdir(OUT)) if (jobs.some((j) => (FILES[j] ?? new RegExp(`^${j}[-.]`)).test(f))) await rm(OUT + f);
+for (const f of await readdir(OUT)) if (jobs.some((j) => (FILES[j] ?? new RegExp(`^${j}(-\\d+)*\\.`)).test(f))) await rm(OUT + f);
 try { await Promise.all(jobs.map((j) => JOBS[j]())); } finally { await browser.close(); await client.close(); }

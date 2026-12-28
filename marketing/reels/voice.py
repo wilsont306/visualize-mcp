@@ -95,6 +95,7 @@ def music(kind, d):
 
 cfg = json.load(open(f"{HERE}/reels.json"))
 for name, reel in cfg["reels"].items():
+    if "like" in reel: reel = {**cfg["reels"][reel["like"]], **reel}  # the same reel with something changed
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     t, lines, clips, cues = 0.0, [], [], []
     student = cfg["student"] or reel["student"]; voices = {"sam": cfg["students"][student], "bot": cfg["voices"]["bot"]}
