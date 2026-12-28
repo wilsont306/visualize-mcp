@@ -1330,6 +1330,17 @@
         0.8,
         "the heart"
        ]
+      ],
+      "big": [
+       [
+        0.85,
+        "heart",
+        "s1",
+        1.0,
+        0.98,
+        1.02,
+        760
+       ]
       ]
      },
      {
@@ -1575,7 +1586,7 @@
       "panel": "big",
       "bot": "happy/up/point",
       "sam": "shock/up",
-      "say": "Let me *show* you.",
+      "say": "Here. I'll *show* you.",
       "cut": [
        "show",
        0.88
@@ -1628,7 +1639,7 @@
       ],
       "after": 0.4,
       "bar": [],
-      "say": "Oh. In goes *water.* Out comes *oxygen.*"
+      "say": "So *water* goes in. *Oxygen* comes out."
      }
     ]
    }

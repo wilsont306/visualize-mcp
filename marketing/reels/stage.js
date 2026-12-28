@@ -553,10 +553,10 @@ const WIDE = {
   all: (t) => wall(t),
   // A new picture takes the place of the one before it. After the sentences their card itself becomes the picture: it lies down where the first list lies.
   big: (t) => {
-    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) return; const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, fresh = BIG[i - 1]?.id !== b.id, card = !i && IDEA ? clamp(a / 0.46) : 1;
+    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) return; const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, card = !i && IDEA ? clamp(a / 0.46) : 1;
     const show = (b, t, grow, alpha, up = 1) => { const img = pics[bigShot(b.id, bigFrame(b, t))], go = ease((t - b.at) / Math.min(1.1, (BIG[BIG.indexOf(b) + 1]?.at ?? next) - b.at)), z = mix(b.from, b.to, go) * grow, out = world.exit ? ease((t - world.exit.at) / 0.5) : 1, w = out < 1 ? mix(world.exit.w, 1080 * z, out) : 1080 * z, h = w * img.height / img.width, x = out < 1 ? mix(world.exit.x, 540, out) : 540, y = (out < 1 ? mix(world.exit.y, mix(b.y, b.y2, go), out) : mix(b.y, b.y2, go)) - h / 2; W2.save(); W2.globalAlpha = alpha; if (up !== 1) { W2.translate(0, y + h * 0.826); W2.scale(1, up); W2.translate(0, -y - h * 0.826); } W2.drawImage(img, x - w / 2, y, w, h); W2.restore(); return [y, h]; };
-    if (fresh && i && a < 0.12) show(BIG[i - 1], b.at - 0.001, 1 + a, 1 - a / 0.12);
-    const [y, h] = b.id === 'quicksort' && fresh ? show(b, t, 1, 1, Math.max(0.01, back(a / 0.34))) : show(b, t, fresh && card === 1 ? mix(0.8, 1, back(a / 0.3)) : 1, fresh ? clamp(a / 0.1) : 1);
+    if (i && a < 0.12) show(BIG[i - 1], b.at - 0.001, 1 + a, 1 - a / 0.12);
+    const [y, h] = b.id === 'quicksort' ? show(b, t, 1, 1, Math.max(0.01, back(a / 0.34))) : show(b, t, card === 1 ? mix(0.8, 1, back(a / 0.3)) : 1, clamp(a / 0.1));
     if (b.id === 'merge') { W2.save(); W2.globalCompositeOperation = 'destination-in'; const g = W2.createLinearGradient(0, 1150, 0, 1240); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); W2.fillStyle = g; W2.fillRect(0, 0, 1080, 1920); W2.restore(); }
     if (card < 1) { const k = ease(card), ch = 980 * IDEA.img.height / IDEA.img.width, w = mix(1000, 920, k), hh = mix(ch, 130, k); W2.save(); W2.globalAlpha = 1 - clamp((card - 0.7) / 0.3); W2.translate(mix(540, 525, k), mix(690, y + h * 0.42, k)); W2.rotate(-0.075 * k); W2.fillStyle = '#eef2fb'; W2.beginPath(); W2.roundRect(-w / 2, -hh / 2, w, hh, mix(46, 14, k)); W2.fill(); W2.clip(); W2.globalAlpha *= 1 - clamp((card - 0.2) / 0.4); W2.drawImage(IDEA.img, -w / 2, -hh / 2, w, hh); W2.restore(); }
   },
