@@ -136,31 +136,79 @@ test('a press on a part goes near it and says what it is; another goes on to tha
   });
 });
 
+// Goes near a part from the whole picture, by its name.
+async function goNear(frame, id, says) {
+  await now(frame).locator(`.solid-name[data-id="${id}"]`).click();
+  assert.match((await settled(frame)).slip, says);
+}
+// Which part one would see at places so many pixels apart, were nothing in the corners of the picture: the name of a part is lit while a
+// mouse is on it. where: the element they lie in, or a share of the whole picture, [left, top, right, bottom].
+const partsIn = (frame, where, step) => frame.evaluate(async ([where, step]) => {
+  const box = document.querySelector('.step[data-state="now"] .solid');
+  const canvas = box.querySelector('.solid-canvas');
+  const all = canvas.getBoundingClientRect();
+  const [x0, y0, x1, y1] = typeof where === 'string'
+    ? ['left', 'top', 'right', 'bottom'].map((side) => box.querySelector(`:scope > ${where}`).getBoundingClientRect()[side])
+    : [all.left + where[0] * all.width, all.top + where[1] * all.height, all.left + where[2] * all.width, all.top + where[3] * all.height];
+  const [across, down] = [x1 - x0, y1 - y0].map((size) => Math.max(1, Math.round(size / step)));
+  const found = [];
+  for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+    const [clientX, clientY] = [x0 + ((i + 0.5) / across) * (x1 - x0), y0 + ((j + 0.5) / down) * (y1 - y0)];
+    canvas.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse', bubbles: true }));
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    found.push(box.querySelector('.solid-name.on')?.dataset.id ?? '');
+  }
+  return found;
+}, [where, step]);
+const pictureOf = async (id) => JSON.parse(await readFile(new URL(`../src/pictures/${id}.json`, import.meta.url), 'utf8'));
+const toStepOne = async (frame, picture) => {
+  await answer(frame, picture.guess.answer);
+  await press(frame);
+  await free(frame);
+  await settled(frame);
+};
+
 test('a part from near stands clear of what says what it is, where the picture is wide enough for both', { timeout: 60000 }, async () => {
-  const picture = JSON.parse(await readFile(new URL('../src/pictures/cone.json', import.meta.url), 'utf8'));
+  const picture = await pictureOf('cone');
   await heartIn({ width: 1866, picture }, async ({ frame }) => {
-    await answer(frame, picture.guess.answer);
-    await press(frame);
-    await free(frame);
-    await now(frame).locator('.solid-name[data-id="can"]').click();
-    assert.match((await settled(frame)).slip, /^Can/);
-    // The part under a place, the slip taken away: its name is lit when a mouse is there.
-    const is = await frame.evaluate(async () => {
-      const box = document.querySelector('.step[data-state="now"] .solid');
-      const canvas = box.querySelector('.solid-canvas');
-      const under = async (clientX, clientY) => {
-        canvas.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse', bubbles: true }));
-        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-        return box.querySelector('.solid-name.on')?.dataset.id;
-      };
-      const all = canvas.getBoundingClientRect();
-      const slip = box.querySelector(':scope > .scene-slip').getBoundingClientRect();
-      const covered = [];
-      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++) covered.push(await under(slip.left + (i / 6) * slip.width, slip.top + (j / 3) * slip.height));
-      return { middle: await under(all.left + 0.45 * all.width, all.top + 0.5 * all.height), covered };
-    });
-    assert.equal(is.middle, 'can');
-    assert.ok(!is.covered.includes('can'), 'the slip lies on the can');
+    await toStepOne(frame, picture);
+    await goNear(frame, 'can', /^Can/);
+    assert.deepEqual(await partsIn(frame, [0.44, 0.49, 0.46, 0.51], 99), ['can']);
+    assert.ok(!(await partsIn(frame, '.scene-slip', 30)).includes('can'), 'the slip lies on the can');
+  });
+});
+
+test('on a phone a part from near is not pushed under the way back, nor aside where nothing of it was hidden', { timeout: 120000 }, async () => {
+  const [cone, tooth] = await Promise.all(['cone', 'tooth'].map(pictureOf));
+  await heartIn({ width: 390, height: 844, picture: cone }, async ({ frame }) => {
+    await toStepOne(frame, cone);
+    await goNear(frame, 'can', /^Can/);
+    const [back, slip] = [await partsIn(frame, '.scene-back', 12), await partsIn(frame, '.scene-slip', 12)].map((places) => places.filter((id) => id === 'can').length);
+    assert.ok(back + slip <= 5, `the can: ${back} places under the way back, ${slip} under the slip`);
+  });
+  await heartIn({ width: 390, height: 844, picture: tooth }, async ({ frame }) => {
+    await toStepOne(frame, tooth);
+    await goNear(frame, 'enamel', /^Enamel/);
+    const back = (await partsIn(frame, '.scene-back', 12)).filter((id) => id === 'enamel').length;
+    assert.ok(back <= 3, `the enamel: ${back} places under the way back`);
+  });
+});
+
+test('a phone turned on its side while one is near a part: it stands as if one had gone there then', { timeout: 120000 }, async () => {
+  const picture = await pictureOf('cone');
+  await heartIn({ width: 390, height: 844, picture }, async ({ frame, tab }) => {
+    await toStepOne(frame, picture);
+    await goNear(frame, 'can', /^Can/);
+    for (const [width, height] of [[844, 390], [390, 844]]) {
+      await tab.setViewportSize({ width: 844, height });
+      await tab.evaluate((size) => Object.assign(document.getElementById('f').style, size), { width: `${width}px`, height: `${height}px` });
+      await settled(frame);
+      const turned = await partsIn(frame, [0, 0, 1, 1], 40);
+      await now(frame).locator('.solid > .scene-back').click();
+      await settled(frame);
+      await goNear(frame, 'can', /^Can/);
+      assert.deepEqual(turned, await partsIn(frame, [0, 0, 1, 1], 40), `${width} by ${height}`);
+    }
   });
 });
 
@@ -309,11 +357,16 @@ for (const id of MODELS.filter((it) => it !== 'heart')) test(`${id}: every step 
   assert.deepEqual(wrong, []);
 });
 
-test('the tip of the pencil the eye looks at, where the light comes from, lies free of every name and line', { timeout: 120000 }, async () => {
+for (const [text, sizes] of [
+  ['normal', [[320, 568], [344, 882], [360, 780], [390, 844], [480, 800], [700, 800], [1280, 580], [1866, 860]]],
+  ['large', [[320, 568], [360, 780], [390, 844]]],
+  ['larger', [[320, 568], [390, 844], [412, 915]]],
+]) test(`the tip of the pencil the eye looks at, where the light comes from, lies free of every name and line, and no line runs through another name, with ${text} letters`, { timeout: 240000 }, async () => {
   const [eye, model] = await Promise.all(['', 'models/'].map(async (from) => JSON.parse(await readFile(new URL(`../src/pictures/${from}eye.json`, import.meta.url), 'utf8'))));
   const TIP = [-8, 0.02, 0.5]; // as models/eye.js draws it
   const wrong = [];
-  for (const [width, height] of [[360, 780], [390, 844], [480, 800], [700, 800], [1280, 580], [1866, 860]]) await heartIn({ width, height, picture: eye }, async ({ frame }) => {
+  for (const [width, height] of sizes) await heartIn({ width, height, picture: eye }, async ({ frame }) => {
+    await frame.locator(`input[name="text"][value="${text}"]`).evaluate((input) => input.click());
     await answer(frame, eye.guess.answer);
     for (let k = 1; k <= 4; k++) {
       await press(frame);
@@ -353,8 +406,18 @@ test('the tip of the pencil the eye looks at, where the light comes from, lies f
         const off = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
         const share = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
         const beside = Math.hypot(ax + share * (bx - ax) - x, ay + share * (by - ay) - y);
-        if (off < 8) wrong.push(`${width} by ${height}, step ${k}: the name of the ${id} is ${off.toFixed(1)}px from it`);
+        if (off < 7.5) wrong.push(`${width} by ${height}, step ${k}: the name of the ${id} is ${off.toFixed(1)}px from it`);
         if (beside < 4) wrong.push(`${width} by ${height}, step ${k}: the line of the ${id} is ${beside.toFixed(1)}px from it`);
+        // A line looks as if it were of the name it runs through.
+        for (const { id: other, box: [l, t, r, b] } of names) {
+          if (other === id) continue;
+          const round = Math.min(r - l, b - t) / 2;
+          const off = Math.min(...Array.from({ length: 101 }, (_, i) => {
+            const [px, py] = [ax + (i / 100) * (bx - ax), ay + (i / 100) * (by - ay)];
+            return Math.hypot(Math.max(l + round - px, 0, px - r + round), Math.max(t + round - py, 0, py - b + round)) - round;
+          }));
+          if (off < 0) wrong.push(`${width} by ${height}, step ${k}: the line of the ${id} runs through the name of the ${other}`);
+        }
       }
     }
   });

@@ -869,7 +869,7 @@ properties of its own, and no rule outside `.scene` uses them:
 | Lines in the drawing | 1.5px round a thing, 1px between two parts, 0.5px where a part turns a corner, 2.6px the marker |
 | Lines over it | a name's 1.15px on 3.4px, an arrow's 2px on 5.5px |
 | The switch | 28px high, `--ds-tap-main` to a hand. The side that shows is filled in the ink |
-| The slip near a part | name `--ds-body`/600, line `--ds-cap`, edge 1px, radius `--ds-r-md`; at most a third of the width. Where the picture is wide enough for both, the part moves aside for it. Where only letters have room, one text of `--ds-cap` across the whole foot |
+| The slip near a part | name `--ds-body`/600, line `--ds-cap`, edge 1px, radius `--ds-r-md`; at most a third of the width. Where only letters have room, one text of `--ds-cap` across the whole foot. Where clearly more of the part shows then, it moves aside for the slip and the way back, by a quarter of the picture at most |
 
 A part has one of ten tones, the same for one material all through a picture. In 3D it is the colour; on the flat page, which
 is printed in black and white, it is a grey:

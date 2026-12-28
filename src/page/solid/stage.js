@@ -16,8 +16,12 @@ const REACH = { mouse: 26, touch: 40 }; // so far beside a name's dot a press st
 const FEW = 4; // so many names beside a part one is near to, on a small picture
 const FAR = 48; // a name that had to go farther than this, in pixels, shows that it is tight
 const GAP = 6; // between two names, and to the edge
+const SLIM = 3; // and between them where it is tight
 const PASSES = 5; // so near, in pixels, a line may come to a place that has to stay free
 const BESIDE = 14; // between a part one is near to and what says what it is
+const CLEARLY = 0.08; // a part moves aside only if at least so much less of it is hidden then
+const MIDDLE = 0.25; // and no farther than this share of the picture, so that what its name points at stays in the middle of it
+const SQUARES = 10; // so many places on it are looked at, across and down, to tell how much of it is hidden
 const COVERED = 0.35; // so much of the model before a place hides it
 const SLOW = 45; // frames that take longer than this, in milliseconds, are drawn with fewer dots from then on
 const LOST = 3000; // milliseconds a browser that took the drawing away has to give it back
@@ -34,16 +38,49 @@ export function edgeOf({ x, y, lx, ly, hw, hh, round }) {
   const k = Math.min(1, r / (Math.hypot(x - cx, y - cy) || 1));
   return [cx + (x - cx) * k, cy + (y - cy) * k];
 }
+/** How far a place lies beside a box, in pixels. */
+const beside = ([x, y], [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+/** Whether the way from a to b crosses the one from c to d. */
+const cross = (a, b, c, d) => {
+  const side = ([x0, y0], [x1, y1], [x, y]) => (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0);
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+};
+/** Whether one could take two names for each other: the line of one runs through the other or through its line, or its dot lies under it. */
+export function tangled(a, b) {
+  const [p, q, r, s] = [[a.x, a.y], edgeOf(a), [b.x, b.y], edgeOf(b)];
+  const under = (from, to, { lx, ly, hw, hh }) => {
+    const [x0, y0, x1, y1] = [lx - hw - SLIM, ly - hh - SLIM, lx + hw + SLIM, ly + hh + SLIM];
+    return !beside(from, [x0, y0, x1, y1]) || cross(from, to, [x0, y0], [x1, y1]) || cross(from, to, [x0, y1], [x1, y0]);
+  };
+  return cross(p, q, r, s) || under(p, q, b) || under(r, s, a);
+}
 /**
- * How far a part has to move aside, in pixels, so that nothing lies on it: to the right or up, whichever is less. box: where it lies in a
- * picture of w by h. taken: the corners where something stands, the slip last. Not at all where there is no room for both.
+ * How far a part moves aside, in pixels, to the right and up, so that less of it is hidden by what stands in the corners. places: { x, y,
+ * seen() } all over it, where seen() tells whether nothing else of the model stands before that one. What its name points at is in the
+ * middle of the picture of w by h. taken: the corners, [left, top, right, bottom]. It stays where it is unless clearly fewer of its places
+ * are hidden then, counted twice: all of them, for a part goes on behind what stands before it, and those that one sees, for a move that
+ * shows nothing is only in the way.
  */
-export function clearOf([x0, y0, x1, y1], taken, w, h) {
-  const free = ([dx, dy], all) => all.every(([l, t, r, b]) => x0 + dx > r || x1 + dx < l || y0 + dy > b || y1 + dy < t);
-  const ways = [[0, 0], ...taken.flatMap(([, t, r]) => [[r + BESIDE - x0, 0], [0, t - BESIDE - y1]])]
-    .filter(([dx, dy]) => dx >= 0 && dy <= 0 && (!dx || x1 + dx <= w - GAP) && (!dy || y0 + dy >= GAP))
-    .sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
-  return ways.find((way) => free(way, taken)) ?? ways.find((way) => free(way, taken.slice(-1))) ?? [0, 0];
+export function clearOf(places, taken, w, h) {
+  const under = (x, y, room = 0) => taken.some(([l, t, r, b]) => x > l - room && x < r + room && y > t - room && y < b + room);
+  const out = (x, y) => x < 0 || x > w || y < 0 || y > h;
+  const lost = ({ x, y }, [dx, dy], room) => out(x + dx, y + dy) || under(x + dx, y + dy, room);
+  const count = (way, room) => places.filter((p) => lost(p, way, room)).length;
+  const covered = ([dx, dy]) => places.filter(({ x, y }) => !out(x + dx, y + dy) && under(x + dx, y + dy));
+  const still = [0, 0];
+  const less = Math.max(1, CLEARLY * places.length);
+  const [most, mostCovered] = [count(still) - less, covered(still).length - less];
+  if (mostCovered < 0 || !covered(still).some((p) => p.seen())) return still;
+  const ways = [];
+  for (let dx = 0; dx <= MIDDLE * w; dx += 6) {
+    for (let dy = 0; dy >= -MIDDLE * h; dy -= 6) {
+      const way = [dx, dy];
+      if (under(w / 2 + dx, h / 2 + dy, BESIDE) || covered(way).length > mostCovered || count(way) > most) continue;
+      ways.push({ way, cost: count(way, BESIDE) / places.length + (0.02 * (dx - dy)) / h }); // of two ways as good, the shorter one
+    }
+  }
+  const gone = (from, to) => places.filter((p) => lost(p, from) && !lost(p, to) && p.seen()).length;
+  return ways.sort((a, b) => a.cost - b.cost).find(({ way }) => gone(still, way) - gone(way, still) >= less)?.way ?? still;
 }
 const el = (tag, className, ...inside) => {
   const node = document.createElement(tag);
@@ -90,7 +127,9 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
   let t = 0; // the moment it shows, in steps
   let lit = { from: new Set(), to: new Set(), share: 1 }; // what a step is about, and how far that has taken over from the one before
   let front = null; // while it grows out of the page: { share, look, dist }, the place from which it lies on the page's drawing
-  let near = null; // { id, part, at, dist, aside }, where aside is how far off the middle it stands, in pixels, to be clear of the slip
+  // { id, part, at, dist, aside }, where aside is how far off the middle it stands, in pixels, to be clear of the slip. On the way from
+  // one part to another it is between the two, and to is the next one.
+  let near = null;
   let zoom = 0; // how far one has gone there
   let pointed = null; // the id of the part under a hand, or whose name the keyboard is on
   let easy = 1; // dots to a pixel while something moves: fewer on a slow device
@@ -137,17 +176,33 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     stand(at, dist, [a, b], aside);
   }
 
-  /** How far off the middle a part has to stand to be clear of the slip. */
-  function asideOf(n) {
-    stand(n.at, farOf(n, away()), [yaw, pitch], [0, 0]);
-    const box = [Infinity, Infinity, -Infinity, -Infinity];
+  /** Places all over a part as one sees it from near, when what its name points at is in the middle: { x, y, seen() }. */
+  function placesOf(n) {
+    const size = body.around(n.id)?.radius;
+    if (!size) return []; // a room has no body of its own
+    const dist = farOf(n, away());
+    stand(n.at, dist, [yaw, pitch], [0, 0]);
     const p = new THREE.Vector3();
-    body.places(n.id, (list, i) => {
-      if (p.fromArray(list, i).project(camera).z > 1) return; // behind the eye
+    const each = (use) => body.places(n.id, (2 * Math.min(size, HIGH * dist)) / SQUARES, (at) => {
+      const { z } = p.copy(at).project(camera);
       const [x, y] = [((p.x + 1) / 2) * w, ((1 - p.y) / 2) * h];
-      box.splice(0, 4, Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y));
+      // What can't come into the picture, however far it moves, doesn't count.
+      if (z < 1 && x >= -MIDDLE * w && x <= w && y >= 0 && y <= (1 + MIDDLE) * h) use(x, y);
     });
-    return clearOf(box, taken, w, h);
+    const [low, high] = [[Infinity, Infinity], [-Infinity, -Infinity]];
+    each((...at) => at.forEach((v, k) => ([low[k], high[k]] = [Math.min(low[k], v), Math.max(high[k], v)])));
+    // One in each square of a grid over it, the one closest to its middle: so they stand for what one sees of it, not for its edges.
+    const found = new Map();
+    each((...at) => {
+      const share = at.map((v, k) => clamp((SQUARES * (v - low[k])) / (high[k] - low[k] || 1), 0, SQUARES - 0.01));
+      const key = share.map(Math.floor).join();
+      const off = Math.hypot(...share.map((v) => (v % 1) - 0.5));
+      if (!(found.get(key)?.off <= off)) found.set(key, { at, off });
+    });
+    return [...found.values()].map(({ at: [x, y] }) => {
+      let seen;
+      return { x, y, seen: () => (seen ??= partAt(x, y)?.id === n.id) };
+    });
   }
 
   // ---- Drawing: only when something has changed
@@ -312,11 +367,11 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       const far = (a) => Math.hypot(a.x - mx, a.y - my);
       for (const a of list.filter((it) => !it.off).sort((p, q) => far(p) - far(q)).slice(FEW)) a.off = true;
     }
-    clear = model.free?.filter(({ from, to }) => t >= from && t <= to).map(({ at, room }) => {
+    clear = (model.free ?? []).filter(({ from, to }) => t >= from && t <= to).map(({ at, room }) => {
       const p = new THREE.Vector3(...at);
       return { at: inPicture(p), r: room * (h / (2 * HIGH * camera.position.distanceTo(p))) };
-    }) ?? [];
-    bare = clear.map(({ at: [x, y], r }) => [x - r, y - r, x + r, y + r]);
+    }).filter(({ at, r }) => beside(at, [0, 0, w, h]) < r);
+    arrows = [];
     for (const { id, at, from, to, arrow } of model.signs ?? []) {
       const { node: tag } = tagOf(`${id} ${at}`, id, true);
       const [x, y] = inPicture(new THREE.Vector3(...at));
@@ -325,7 +380,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       if (!arrow || list.at(-1).off) continue;
       const ends = arrow.map((p) => inPicture(new THREE.Vector3(...p)));
       const wide = 0.42 * (h / (2 * HIGH * camera.position.distanceTo(look))); // half as wide as its head
-      bare.push([Math.min(ends[0][0], ends[1][0]) - wide, Math.min(ends[0][1], ends[1][1]) - wide, Math.max(ends[0][0], ends[1][0]) + wide, Math.max(ends[0][1], ends[1][1]) + wide]);
+      arrows.push([Math.min(ends[0][0], ends[1][0]) - wide, Math.min(ends[0][1], ends[1][1]) - wide, Math.max(ends[0][0], ends[1][0]) + wide, Math.max(ends[0][1], ends[1][1]) + wide]);
     }
     const on = list.filter((a) => !a.off);
     apart(on);
@@ -344,7 +399,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     toFront.hidden = Boolean(near || front) || turned() < ASIDE;
   }
   let clear = []; // the places the model wants free: { at, r }. No line may cross them either
-  let bare = []; // what neither names nor signs may cover: those places, and the arrows with a sign, for they say which way it goes
+  let arrows = []; // where the arrows with a sign lie: neither names nor signs may cover them, for they say which way it goes
   let hintSize = null; // it has one only once it is seen
   let taken = []; // the corners where something else stands: [left, top, right, bottom]
   /** Moves names that touch each other, the edge or a taken corner. */
@@ -352,16 +407,16 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const boxOf = (a) => [a.lx - a.hw, a.ly - a.hh, a.lx + a.hw, a.ly + a.hh];
     if (!hintSize?.[0] && hint.isConnected) hintSize = [hint.offsetWidth, hint.offsetHeight];
     const held = hint.isConnected && !near ? [...taken, [w - hintSize[0] - 12, h - hintSize[1] - 8, w, h]] : taken; // no name under the hint either
+    const free = (a, x, y, boxes) => boxes.every(([x0, y0, x1, y1]) => x + a.hw <= x0 - GAP + 1 || x - a.hw >= x1 + GAP - 1 || y + a.hh <= y0 - GAP + 1 || y - a.hh >= y1 + GAP - 1);
     const keep = (a) => {
       a.lx = clamp(a.lx, a.hw + GAP, w - a.hw - GAP);
       a.ly = clamp(a.ly, a.hh + GAP, h - a.hh - GAP);
-      const boxes = [...held, ...bare, ...fixed];
-      const free = (x, y) => boxes.every(([x0, y0, x1, y1]) => x + a.hw <= x0 - GAP + 1 || x - a.hw >= x1 + GAP - 1 || y + a.hh <= y0 - GAP + 1 || y - a.hh >= y1 + GAP - 1);
-      if (free(a.lx, a.ly)) return;
+      const boxes = [...held, ...arrows, ...fixed];
+      if (free(a, a.lx, a.ly, boxes)) return;
       // Over what is in its way, under it or beside it: the nearest place that is free.
       const [best] = boxes
         .flatMap(([x0, y0, x1, y1]) => [[a.lx, y0 - GAP - a.hh], [a.lx, y1 + GAP + a.hh], [x0 - GAP - a.hw, a.ly], [x1 + GAP + a.hw, a.ly], [x1 + GAP + a.hw, y0 - GAP - a.hh], [x1 + GAP + a.hw, y1 + GAP + a.hh]])
-        .filter(([x, y]) => x >= a.hw + GAP && x <= w - a.hw - GAP && y >= a.hh + GAP && y <= h - a.hh - GAP && free(x, y))
+        .filter(([x, y]) => x >= a.hw + GAP && x <= w - a.hw - GAP && y >= a.hh + GAP && y <= h - a.hh - GAP && free(a, x, y, boxes))
         .sort((p, q) => Math.hypot(p[0] - a.lx, p[1] - a.ly) - Math.hypot(q[0] - a.lx, q[1] - a.ly));
       if (best) [a.lx, a.ly] = best;
     };
@@ -375,7 +430,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const wish = on.map((a) => [a.lx, a.ly]);
     on.forEach((a) => keep(a));
     let touch = true;
-    for (let round = 0; round < 24 && touch; round++) {
+    for (let round = 0; round < (clear.length ? 60 : 24) && touch; round++) {
       touch = false;
       for (const a of on) {
         for (const b of on) {
@@ -398,10 +453,41 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
         return Math.hypot(a.x + k * dx - x, a.y + k * dy - y) < PASSES;
       });
     };
-    if (!touch && on.every((a, k) => moved(a, k) < FAR && !crosses(a))) return;
+    let set = []; // the names that have their place
+    // What lies on a place that has to stay free goes to the nearest one beside it, rather up or down than across, for names stand in
+    // columns. What is then in its way goes on in the same manner, from the free place outward, and all others stay where they are.
+    function yields() {
+      const gone = [];
+      const fits = (others) => {
+        const boxes = [...held, ...arrows, ...fixed, ...others.map(boxOf)];
+        return (a) => clear.every(({ at, r }) => beside(at, boxOf(a)) >= r) && free(a, a.lx, a.ly, boxes) && !crosses(a) && !others.some((b) => tangled(a, b));
+      };
+      const off = (a) => Math.min(...clear.map(({ at }) => beside(at, boxOf(a))));
+      return on.map((a) => ({ a, far: off(a) })).sort((p, q) => p.far - q.far).every(({ a }) => {
+        if (fits(gone)(a)) return set.push(a);
+        const good = fits(set);
+        const [x, y] = [a.lx, a.ly];
+        let best = null;
+        let least = FAR;
+        for (let dx = -FAR / 2; dx <= FAR / 2; dx += 2) {
+          for (let dy = -FAR; dy <= FAR; dy++) {
+            const far = Math.hypot(2 * dx, dy);
+            if (far >= least) continue;
+            [a.lx, a.ly] = [x + dx, y + dy];
+            if (Math.abs(a.lx - w / 2) <= w / 2 - a.hw - GAP + 1 && Math.abs(a.ly - h / 2) <= h / 2 - a.hh - GAP + 1 && good(a)) [best, least] = [[a.lx, a.ly], far];
+          }
+        }
+        if (!best) return false;
+        [a.lx, a.ly] = best;
+        gone.push(a);
+        return set.push(a);
+      });
+    }
+    if (!touch && (clear.length ? yields() : on.every((a, k) => moved(a, k) < FAR))) return;
     // Where it is as tight as that, pushing doesn't come right. Then one after the other takes the best of the free places: near to where
     // it wants to be and to what it names, and not over what another one names. The widest come first, for they fit in the fewest.
-    const put = [...held, ...bare, ...fixed];
+    const put = [...held, ...arrows, ...fixed, ...clear.map(({ at: [x, y], r }) => [x - r, y - r, x + r, y + r])];
+    set = [];
     on.forEach((a, k) => ([a.lx, a.ly] = wish[k]));
     for (const a of [...on].sort((p, q) => q.hw - p.hw)) {
       let best = null;
@@ -411,13 +497,19 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
           let cost = Math.hypot(x - a.lx, y - a.ly) + 0.7 * Math.hypot(x - a.x, y - a.y);
           if (cost >= least) continue;
           for (const b of on) if (Math.abs(b.x - x) < a.hw + 12 && Math.abs(b.y - y) < a.hh + 12) cost += 120;
-          if (clear.length && crosses({ ...a, lx: x, ly: y })) cost += 240;
-          if (cost >= least || put.some(([x0, y0, x1, y1]) => x + a.hw > x0 - 3 && x - a.hw < x1 + 3 && y + a.hh > y0 - 3 && y - a.hh < y1 + 3)) continue;
+          if (cost >= least || put.some(([x0, y0, x1, y1]) => x + a.hw > x0 - SLIM && x - a.hw < x1 + SLIM && y + a.hh > y0 - SLIM && y - a.hh < y1 + SLIM)) continue;
+          if (clear.length) {
+            const there = { ...a, lx: x, ly: y };
+            if (crosses(there)) cost += 240;
+            for (const b of set) if (cost < least && tangled(there, b)) cost += 240;
+            if (cost >= least) continue;
+          }
           [best, least] = [[x, y], cost];
         }
       }
       if (best) [a.lx, a.ly] = best;
       put.push(boxOf(a));
+      set.push(a);
     }
   }
 
@@ -433,11 +525,12 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     const was = near && zoom ? near : null;
     const next = { id, part: parts.get(id), at: n ? point(n.at) : at ?? (tiny ? point(tiny.at) : around.center.clone()), dist: n?.near ?? clamp(around.radius * 4.2, 10, 19) };
     pointed = null;
+    near = null; // what the slip says of the new part moves nothing of the old one
     onNear(next.part);
-    next.aside = asideOf(next);
+    next.aside = clearOf(placesOf(next), taken, w, h);
     if (was) {
       // On to another: straight there.
-      near = { ...next, at: was.at.clone(), dist: was.dist, aside: was.aside };
+      near = { ...next, at: was.at.clone(), dist: was.dist, aside: was.aside, to: next };
       const start = zoom;
       await run(GO, (k) => {
         near.at.lerpVectors(was.at, next.at, k);
@@ -445,6 +538,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
         near.aside = was.aside.map((v, i) => v + (next.aside[i] - v) * k);
         zoom = start + (1 - start) * k;
       }, () => mine === trip);
+      if (mine === trip) near = next;
     } else {
       near = next;
       await run(GO, (k) => (zoom = k), () => mine === trip);
@@ -571,7 +665,6 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     say: (words) => canvas.setAttribute('aria-label', words),
     /** The size it is drawn at, whether it is a small one, and the corners that something else stands in. */
     size(W, H, isSmall, corners) {
-      const other = W !== w || H !== h || isSmall !== small;
       [w, h, small, taken] = [W, H, isSmall, corners];
       for (const it of made.values()) it.round = null;
       wide = 0;
@@ -580,7 +673,9 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       camera.updateProjectionMatrix();
       place3d.lineAt(w, h);
       body.lineAt(w, h);
-      if (near && other) near.aside = asideOf(near);
+      // Not on the way back to the whole picture: the slip is gone then, and the switch stands in a corner.
+      const to = near?.to ?? near;
+      if (to && corners.length > 1) to.aside = clearOf(placesOf(to), taken, w, h);
       ask();
     },
     look(dark) {
