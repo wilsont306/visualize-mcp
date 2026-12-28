@@ -107,7 +107,7 @@ for name, reel in cfg["reels"].items():
     if "like" in reel: reel = {**cfg["reels"][reel["like"]], **reel}  # the same reel with something changed
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     t, lines, clips, cues = 0.0, [], [], []
-    student = cfg["student"] or reel["student"]; voices = {"sam": cfg["students"][student], "bot": cfg["voices"]["bot"]}
+    student = cfg["student"] or reel["student"]; voices = {**cfg["students"], **cfg["friends"], "sam": cfg["students"][student], "bot": cfg["voices"]["bot"]}
     # A reel is parts in an order. A part is the reel's own, or one that all reels share.
     parts = {**cfg["parts"], **reel.get("parts", {})}; own = [ln for part in reel["order"] for ln in parts[part]]
     for ln in own:
@@ -124,7 +124,7 @@ for name, reel in cfg["reels"].items():
         t = max(v + len(a) / SR + ln.get("after", 0.08), start + ln.get("length", 0))
         lines.append({**ln, "fx": [[n, round(when(at), 3), *xy] for n, at, *xy in ln.get("fx", [])], "start": round(start, 3), "voice": round(v, 3), "voiceEnd": round(v + len(a) / SR, 3), "end": round(t, 3), "words": words})
     n = int(np.ceil(t * FPS)); L = int(n / FPS * SR); voice = np.zeros(L); fx = np.zeros(L)
-    mouth = {w: np.zeros(n) for w in ("sam", "bot")}
+    mouth = {w: np.zeros(n) for w in {"sam", "bot", *(ln["who"] for ln in own)}}
     for (v, a), ln in zip(clips, lines):
         i = int(v * SR); a = a[:L - i]; voice[i:i + len(a)] += a
         for f in range(n):
@@ -137,5 +137,5 @@ for name, reel in cfg["reels"].items():
     mix = voice * 1.6 + fx * .45 + bed * .34 * duck
     mix[-4800:] *= np.linspace(1, 0, 4800); mix = np.tanh(mix * 1.15); mix = mix / np.abs(mix).max() * .93
     sf.write(f"{BUILD}/{name}.wav", mix, SR)
-    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], **({"sources": reel["sources"]} if "sources" in reel else {}), "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
+    json.dump({"name": name, "world": reel["world"], "student": student, "brand": cfg["brand"], **{key: reel[key] for key in ("sources", "page") if key in reel}, "fps": FPS, "frames": n, "lines": lines, "mouth": {w: [round(float(x), 2) for x in m] for w, m in mouth.items()}}, open(f"{BUILD}/{name}.json", "w"))
     print(name, f"{n / FPS:.1f}s", [f"{l['start']:.1f} {l['say'][:22]}" for l in lines])

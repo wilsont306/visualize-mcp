@@ -1,7 +1,7 @@
 {
  "student": "jun",
  "students": {
-  "note": "Set `student` above to kai, mina, jun or yuna and every reel uses that one. While it is empty, each reel uses its own.",
+  "note": "Set `student` above to one of these and every reel uses that one. While it is empty, each reel uses its own.",
   "kai": {
    "voice": "am_fenrir",
    "speed": 1.32,
@@ -21,6 +21,26 @@
    "voice": "af_sarah",
    "speed": 1.32,
    "pitch": 1.04
+  },
+  "ren": {
+   "voice": "am_echo",
+   "speed": 1.15,
+   "pitch": 0.97
+  },
+  "haru": {
+   "voice": "am_puck",
+   "speed": 1.1,
+   "pitch": 1.0
+  },
+  "minho": {
+   "voice": "am_liam",
+   "speed": 1.3,
+   "pitch": 1.0
+  },
+  "dae": {
+   "voice": "am_eric",
+   "speed": 1.35,
+   "pitch": 1.02
   }
  },
  "brand": {
@@ -2831,6 +2851,140 @@
      }
     ]
    }
+  },
+  "audition": {
+   "page": "cast.html?set=audition",
+   "world": "cast",
+   "music": 0,
+   "student": "jun",
+   "order": [
+    "leads",
+    "friends"
+   ],
+   "parts": {
+    "leads": [
+     {
+      "who": "ren",
+      "say": "Someone just *killed* study apps.",
+      "shot": "ren",
+      "mood": "tired",
+      "arms": [
+       0.25,
+       0.2
+      ],
+      "after": 0.14,
+      "says": "Up all night"
+     },
+     {
+      "who": "haru",
+      "say": "Someone just *killed* study apps.",
+      "shot": "haru",
+      "mood": "smug",
+      "arms": [
+       0.15,
+       2.35
+      ],
+      "after": 0.14,
+      "says": "The cool one"
+     },
+     {
+      "who": "minho",
+      "say": "Someone just *killed* study apps.",
+      "shot": "minho",
+      "mood": "smug",
+      "arms": [
+       0.2,
+       1.9
+      ],
+      "after": 0.14,
+      "says": "Top of the class"
+     },
+     {
+      "who": "dae",
+      "say": "Someone just *killed* study apps.",
+      "shot": "dae",
+      "mood": "up",
+      "arms": [
+       2.4,
+       2.4
+      ],
+      "after": 0.14,
+      "says": "The athlete"
+     }
+    ],
+    "friends": [
+     {
+      "who": "page",
+      "say": "Chapter one of *forty-eight.* Sit down.",
+      "shot": "page",
+      "mood": "cross",
+      "arms": [
+       0.3,
+       1.9
+      ],
+      "after": 0.14,
+      "says": "The old textbook"
+     },
+     {
+      "who": "ping",
+      "say": "You missed *one* day! Come *back!*",
+      "shot": "ping",
+      "mood": "up",
+      "arms": [
+       2.3,
+       2.3
+      ],
+      "after": 0.14,
+      "says": "The needy study app"
+     },
+     {
+      "who": "pivot",
+      "say": "Smaller? *Left.* Bigger? *Right.*",
+      "shot": "pivot",
+      "mood": "smug",
+      "arms": [
+       2.0,
+       2.0
+      ],
+      "after": 0.14,
+      "says": "The number quicksort picks"
+     },
+     {
+      "who": "noodle",
+      "say": "I remember *nothing.*",
+      "shot": "noodle",
+      "mood": "worry",
+      "arms": [
+       0.5,
+       0.5
+      ],
+      "after": 0.14,
+      "says": "Your brain before an exam"
+     }
+    ]
+   }
+  }
+ },
+ "friends": {
+  "page": {
+   "voice": "bm_george",
+   "speed": 1.1,
+   "pitch": 0.9
+  },
+  "ping": {
+   "voice": "af_nova",
+   "speed": 1.35,
+   "pitch": 1.22
+  },
+  "pivot": {
+   "voice": "am_fenrir",
+   "speed": 1.2,
+   "pitch": 0.94
+  },
+  "noodle": {
+   "voice": "bm_fable",
+   "speed": 1.05,
+   "pitch": 1.22
   }
  }
 }

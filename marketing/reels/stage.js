@@ -45,36 +45,7 @@ hemi.intensity = 0.62; sun.intensity = 2.5; sun.color.set(0xffd9b8); rim.intensi
 
 const mesh = (geo, m, x, y, z, parent = scene) => solidMesh(geo, m, x, y, z, parent);
 
-// ---------- Claude and its face
-function face(parent, { gap, y, z, size, mouthY, brow }) {
-  const ink = mat(0x14201f, { roughness: 0.4 });
-  const eyes = [-1, 1].map((s) => {
-    const g = group(parent, s * gap, y, z);
-    const w = mesh(ball(size), mat(0xffffff, { roughness: 0.3 }), 0, 0, 0, g); w.scale.set(0.86, 1.08, 0.35);
-    const p = mesh(ball(size * 0.58), ink, 0, 0, size * 0.27, g); p.scale.z = 0.3;
-    const shine = mesh(ball(size * 0.17), new THREE.MeshBasicMaterial({ color: 0xffffff }), -size * 0.18, size * 0.24, size * 0.46, g);
-    for (const o of [w, p, shine]) o.castShadow = false;
-    return { g, p, shine };
-  });
-  const brows = [-1, 1].map((s) => mesh(box(size * 1.55, size * 0.34, size * 0.4, 0.04), brow, s * gap, y + size * 1.75, z + 0.04, parent));
-  const curve = mesh(new THREE.TorusGeometry(size * 0.72, size * 0.13, 8, 20, Math.PI), ink, 0, mouthY, z + 0.02, parent);
-  curve.material = ink; curve.material.side = THREE.DoubleSide;
-  const open = mesh(ball(size * 0.72), mat(0x5a1420), 0, mouthY, z - 0.01, parent);
-  const tongue = mesh(ball(size * 0.42), mat(0xf07a7a), 0, mouthY - size * 0.3, z + 0.045, parent);
-  for (const o of [curve, open, tongue]) o.castShadow = false;
-  return (p, t, seed, talk) => {
-    const cycle = (t + seed * 1.7) % 3.1; const blink = cycle < 0.13 ? 0.08 + Math.abs(cycle - 0.065) * 10 : 1;
-    eyes.forEach((e) => { e.g.scale.y = Math.min(blink, 1) * p.eye; e.p.position.x = p.lx * size * 0.3; e.p.position.y = p.ly * size * 0.34; e.shine.position.x = -size * 0.18 + p.lx * size * 0.3; e.shine.position.y = size * 0.24 + p.ly * size * 0.34; });
-    brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * p.brow; b.position.y = y + size * (1.62 + p.lift); });
-    const o = Math.max(talk, p.o);
-    curve.visible = o < 0.14;
-    curve.scale.set(1, -p.smile || 0.02, 1); curve.position.y = mouthY + size * 0.3 * p.smile;
-    open.visible = tongue.visible = o >= 0.14;
-    open.scale.set(0.75 + 0.35 * Math.max(0, p.smile) + 0.1 * o, 0.18 + 0.95 * o, 0.2);
-    tongue.scale.set(1, 0.7 * o, 0.12); tongue.position.y = mouthY - size * 0.36 * o;
-  };
-}
-
+// ---------- Claude
 // Claude: a clay block on four legs, two slits for eyes, and no mouth: it talks with its whole body.
 function claudeBot() {
   const g = group(scene, 1.0), lean = group(g), S = { g, lean }, clay = mat(0xde8a62, { roughness: 0.62, emissive: 0xd97040, emissiveIntensity: 0.1 }), ink = mat(0x1a0f0c, { roughness: 0.25 });

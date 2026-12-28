@@ -1,16 +1,48 @@
-<!doctype html><meta charset="utf-8"><title>Pick the student</title>
+<!doctype html><meta charset="utf-8"><title>Pick a character</title>
 <style>@font-face{font-family:R;font-weight:900;src:url(/fonts/rubik-latin-900-normal.woff2)}
-body{margin:0;width:1920px;height:1240px;overflow:hidden;background:linear-gradient(#fdf1d8,#f7d9b0);position:relative}canvas{position:absolute;inset:0}
-.n{position:absolute;transform:translateX(-50%);font:900 58px/1 R;color:#10201f;background:#fff;border-radius:99px;padding:18px 34px 14px;bottom:40px}.n b{color:#e0502e}</style>
+body{margin:0;width:100vw;height:100vh;overflow:hidden;background:radial-gradient(circle at 50% 40%,#39405a,#171a26 72%);position:relative}canvas{position:absolute;inset:0}
+.n{position:absolute;transform:translateX(-50%);width:455px;text-align:center;font:900 60px/1 R;color:#fff;top:905px}.n b{color:#ff8a5c}.n i{display:block;margin-top:18px;font:900 31px/1.25 R;color:#b9c0d4}
+.big{top:150px;width:1000px;font-size:150px}.big i{font-size:54px;margin-top:22px}
+#say{position:absolute;left:0;right:0;top:1660px;text-align:center;font:900 66px/1.25 R;color:#fff;text-shadow:0 4px 18px #000}#say b{background:#d97757;border-radius:12px;padding:4px 14px 0}</style>
+<div id="say"></div>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from 'three'; import { student, CAST } from './cast.js';
-const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(1920, 1240, false); r.shadowMap.enabled = true; document.body.append(r.domElement);
-const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, 1920 / 1240, .1, 100); c.position.set(0, 2.1, 14.5); c.lookAt(0, 1.62, 0);
-s.add(new THREE.HemisphereLight(0xffffff, 0xc9a98a, 2)); const l = new THREE.DirectionalLight(0xfff1da, 2.4); l.position.set(-3, 7, 9); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -7, right: 7, top: 6, bottom: -3 }); l.shadow.normalBias = .03; s.add(l);
+// cast.html?set=leads, first or friends: four of them side by side, on the dark stage of the reels. set=audition: one after another, each saying a line (`audition` in reels.json).
+import * as THREE from 'three'; import { student, CAST } from './cast.js'; import { friend, FRIENDS } from './friends.js';
 await document.fonts.load('900 40px R');
-const mood = { flat: { brow: 0, lift: .4, eye: 1, smile: .9, o: 0, lx: 0, ly: 0 }, up: { brow: -.12, lift: 1, eye: 1.12, smile: .8, o: .5, lx: 0, ly: 0 } };
-Object.keys(CAST).forEach((k, i) => { const p = student(s, k), x = (i - 1.5) * 2.2; p.g.position.x = x; p.g.scale.setScalar(1.22); p.face(mood[i % 2 ? 'up' : 'flat'], 1, 0, 0); p.head.rotation.set(0, (1.5 - i) * .1, (i % 2 ? .07 : -.05)); p.arms[0].rotation.z = -.2; p.arms[1].rotation.z = i === 1 || i === 3 ? 2.5 : .2;
-  const v = new THREE.Vector3(x, 0, 0); c.updateMatrixWorld(); v.project(c); document.body.insertAdjacentHTML('beforeend', `<div class="n" style="left:${(v.x + 1) * 960}px"><b>${i + 1}</b> ${CAST[k].name}</div>`); });
-r.render(s, c); window.seek = () => {}; window.ready = true;
+const SETS = {
+  first: [['kai', ''], ['mina', ''], ['jun', ''], ['yuna', '']],
+  leads: [['ren', 'Up all night,<br>every exam', 'tired', .15, .2], ['haru', 'The cool one.<br>Passes somehow', 'smug', .15, 2.35], ['minho', 'Top of the class.<br>Knows it', 'smug', .15, .2], ['dae', 'The athlete.<br>Loud, all in', 'up', 2.5, 2.5]],
+  friends: [['page', 'Grumpy old textbook.<br>4,142 words a chapter', 'cross', .25, .25], ['ping', 'The needy study app.<br>"Come back!"', 'up', 2.4, 2.4], ['pivot', 'The number quicksort<br>picks. Bossy', 'smug', .2, 2.2], ['noodle', 'Your brain, the night<br>before the exam', 'worry', .3, .3]],
+}, set = new URLSearchParams(location.search).get('set') ?? 'leads', NUMBER = Object.fromEntries([...SETS.leads, ...SETS.friends].map(([k], i) => [k, i + 1]));
+const MOOD = { flat: { brow: 0, lift: .4, eye: 1, smile: .9, o: 0 }, up: { brow: -.12, lift: .7, eye: 1.12, smile: .8, o: .5 }, tired: { brow: -.25, lift: .1, eye: .95, smile: -.15, o: 0 }, smug: { brow: .12, lift: .25, eye: .85, smile: .95, o: 0 }, cross: { brow: .38, lift: -.25, eye: .8, smile: -.7, o: 0 }, worry: { brow: -.4, lift: .55, eye: 1.1, smile: -.8, o: 0 } };
+const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight, false); r.shadowMap.enabled = true; document.body.prepend(r.domElement);
+const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, .1, 100);
+s.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.15)); const l = new THREE.DirectionalLight(0xffe6cc, 2.5); l.position.set(-3, 7, 9); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -7, right: 7, top: 6, bottom: -3 }); l.shadow.normalBias = .03; s.add(l);
+for (const [color, k, x] of [[0x6fa8ff, 2.6, 5], [0xffb48a, 1.6, -6]]) { const e = new THREE.DirectionalLight(color, k); e.position.set(x, 4, -5); s.add(e); }
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.ShadowMaterial({ opacity: .45 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; s.add(floor);
+const make = (k) => { const p = CAST[k] ? student(s, k) : friend(s, k); p.lead = !!CAST[k]; p.name = (CAST[k] ?? FRIENDS[k]).name; p.g.scale.setScalar(p.lead ? 1.16 : 1.06); return p; };
+if (set !== 'audition') {
+  c.position.set(0, 1.9, 13.4); c.lookAt(0, 1.12, 0); c.updateMatrixWorld();
+  SETS[set].forEach(([k, says, mood = 'flat', a = .2, b = .2], i) => {
+    const p = make(k), x = (i - 1.5) * 2.28; p.g.position.x = x; p.g.rotation.y = (1.5 - i) * .11; p.face({ ...MOOD[mood], lx: 0, ly: 0 }, 1, 0, 0); if (p.lead) p.head.rotation.set(0, 0, i % 2 ? .07 : -.05); p.arms[0].rotation.z = -a; p.arms[1].rotation.z = b;
+    const v = new THREE.Vector3(x, 0, 0).project(c); document.body.insertAdjacentHTML('beforeend', `<div class="n" style="left:${(v.x + 1) * innerWidth / 2}px">${NUMBER[k] ? `<b>${NUMBER[k]}</b> ` : ''}${p.name}<i>${says}</i></div>`);
+  });
+  r.render(s, c); window.seek = () => {};
+} else {
+  const { lines, mouth, fps } = await (await fetch('/marketing/reels/build/audition.json')).json(), who = Object.fromEntries(lines.map((x) => [x.who, make(x.who)])), clamp = (k) => Math.min(1, Math.max(0, k)), back = (k) => { k = clamp(k) - 1; return 1 + 2.7 * k ** 3 + 1.7 * k ** 2; };
+  document.body.insertAdjacentHTML('beforeend', '<div class="n big" style="left:50%"></div>'); const label = document.querySelector('.big'), say = document.querySelector('#say');
+  window.seek = (frame) => {
+    const t = frame / fps, line = lines.findLast((x) => t >= x.start - 1e-6), own = t - line.start, p = who[line.who], talk = mouth[line.who][frame] ?? 0, k = back(own / .28), [a, b] = line.arms;
+    for (const q of Object.values(who)) q.g.visible = q === p;
+    p.g.position.set(0, (1 - k) * -.5, 0); p.g.scale.setScalar((p.lead ? 1.16 : 1.06) * (.8 + .2 * k)); p.g.rotation.y = .16 * Math.sin(own * 1.5 - .5); p.face({ ...MOOD[line.mood], o: 0, lx: 0, ly: 0 }, t + .4, 1, talk);
+    p.arms[0].rotation.z = -a * k - .08 * Math.sin(t * 9) * (a > 1 ? 2 : .5); p.arms[1].rotation.z = b * k + .08 * Math.sin(t * 9 + 1) * (b > 1 ? 2 : .5);
+    if (p.lead) p.head.rotation.set(-.05 * talk, 0, .05 * Math.sin(t * 3)); else p.cover.scale.set(1 - .03 * talk, 1 + .05 * talk, 1); if (p.badge) p.badge.scale.setScalar(1 + .16 * Math.abs(Math.sin(t * 8)));
+    const d = 13.4 - .6 * clamp(own / 2.2); c.position.set(Math.sin(.05 * own) * d, 2.2, d); c.lookAt(0, 1.72, 0);
+    label.innerHTML = `<b>${NUMBER[line.who]}</b> ${p.name}<i>${line.says}</i>`; label.style.transform = `translateX(-50%) scale(${.7 + .3 * k})`;
+    say.innerHTML = line.words.map((w) => (t < w.s - .03 ? `<span style="opacity:0">${w.w}</span>` : w.hot ? `<b>${w.w}</b>` : w.w)).join(' '); r.render(s, c);
+  };
+  window.seek(0);
+}
+window.ready = true;
 </script>
