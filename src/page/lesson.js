@@ -5068,7 +5068,7 @@ export function start() {
     unreadable: [`This ${thing} can’t be shown`, 'Claude can make it again. If you see this again, start a new chat.', 'The page couldn’t show it.'],
     failed: [`The ${thing} isn’t ready`, 'Claude was told what went wrong and usually tries again. If it doesn’t, ask it to.'],
     cancelled: [`The ${thing} was stopped`, 'Claude can make it again when you’re ready.', 'It was stopped before it was ready.'],
-    nohost: [`No ${thing} here`, `This page shows a ${thing} in a chat. To open one on its own, use the file named in Claude’s reply.`],
+    nohost: [`No ${thing} here`, `This page shows a ${thing} in a chat. To open one on its own, use the link or the file in Claude’s reply.`],
   });
   let retryText = '';
   const showMessage = (screen, found = '', { tellModel = true } = {}) => {

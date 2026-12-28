@@ -22,7 +22,7 @@ The model writes both; the server only checks them. The rules are in `src/resear
 | `minutes` | optional: how long the student has, when they said so. `teach` says when the lesson takes longer |
 | `exam` | optional: true for a test. The reply then says only what a test needs |
 
-A text is at most 500 characters, and the topic, a title or a prerequisite at most 160. The input schema states these numbers, and a brief past them is refused with every problem listed. A saved brief is kept for 30 days, so `practice` can set new problems from it another day. The page lists the sources the lesson uses: those its blocks and the safety advice cite, and the videos of the references. A lesson that cites nothing, such as an algorithm on its own, lists them all.
+A text is at most 500 characters, and the topic, a title or a prerequisite at most 160. The input schema states these numbers, and a brief past them is refused with every problem listed. A saved brief is kept for 30 days, so `practice` can set new problems from it another day. So is each lesson, set of practice problems and test, as the page shows it. The page lists the sources the lesson uses: those its blocks and the safety advice cite, and the videos of the references. A lesson that cites nothing, such as an algorithm on its own, lists them all.
 
 **The student's own material.** When the student gives notes, slides, a chapter, a worksheet or a photo of the board to learn from, the lesson is on exactly that. The model reads it in the chat; the tools get no file, only what the model writes down from it.
 
@@ -35,7 +35,7 @@ A text is at most 500 characters, and the topic, a title or a prerequisite at mo
 
 The page names such a source in words and with no link, before the others: "Your notes, page 3 · Source 5" under a step, and "Your notes, page 3" with the part's title in the recap's list. Two headings of one page may be two sources with the same `part`: a step names the page once, and their titles tell them apart in the list and in `teach`'s reply. An `algorithm`, `rig`, `footage` or `scene` block takes no `sources` (`teach` gives a scene those of its picture), so the block before it says which part it shows, and cites that part. A picture on the student's own pages can't be shown, since the page can't get at it: the lesson draws what matters in it as a diagram.
 
-Of the material, only what stands in the brief is kept: its facts in short and its exercises, for 30 days, on the student's own computer, or on a hosted server under an id nobody can guess. The reply to `save_research` says so in a line. A server on the student's own computer also writes each lesson there, as a page in a private temporary folder, and keeps it as long. What is past its days is deleted when the server starts, and once a day while it runs.
+Of the material, what stands in the brief is kept, its facts in short and its exercises, and with it the lessons made from it, which hold what the notes teach. Both are kept for 30 days, on the student's own computer, or on a hosted server under ids nobody can guess. Anyone who has a lesson's link can open that lesson. The reply to `save_research` says so in a line. A server on the student's own computer also writes each lesson there, as a page in a private temporary folder, and keeps it as long. What is past its days is deleted when the server starts, and once a day while it runs.
 
 ## Lesson (`teach`)
 

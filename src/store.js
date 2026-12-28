@@ -1,4 +1,4 @@
-// Where research briefs (and, locally, lesson files) are kept.
+// Where research briefs and lessons are kept.
 import { lstat, mkdir, mkdtemp, readdir, readFile, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
@@ -7,14 +7,15 @@ import { photoMemory } from './media/commons.js';
 const DAYS = 30; // how long research is kept, and each lesson's page on the student's own computer
 const DAY = 24 * 60 * 60 * 1000;
 
-// The files Visualize makes, by the names it gives them: a brief (r- and 24 hex digits) and a lesson's page. Nothing else is
-// ever deleted: a folder may hold other things of the user's.
+// The files Visualize makes, by the names it gives them: a brief (r- and 24 hex digits), a lesson behind a link (l- and 32) and
+// a lesson's page. Nothing else is ever deleted: a folder may hold other things of the user's.
 const BRIEF_FILE = /^r-[0-9a-f]{24}\.json$/;
+const LESSON_FILE = /^l-[0-9a-f]{32}\.json$/;
 const PAGE_FILE = /^lesson-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.html$/;
 // Deletes those of dir that were written before a time.
 async function deleteOld(dir, before) {
   const files = await readdir(dir, { withFileTypes: true }).catch(() => []);
-  for (const file of files.filter((f) => f.isFile() && (BRIEF_FILE.test(f.name) || PAGE_FILE.test(f.name)))) {
+  for (const file of files.filter((f) => f.isFile() && [BRIEF_FILE, LESSON_FILE, PAGE_FILE].some((ours) => ours.test(f.name)))) {
     const path = join(dir, file.name);
     try {
       if ((await lstat(path)).mtimeMs <= before) await unlink(path);
@@ -98,7 +99,7 @@ export function localStore({ dir = null, now = Date.now, temps = tmpdir() } = {}
   return {
     ...photoMemory(),
     cleaned,
-    keeps: { days: DAYS, where: "on the student's own computer", pages: true },
+    keeps: { days: DAYS, where: "on the student's own computer" },
     async saveBrief(id, brief) {
       if (kept) {
         try {
@@ -119,60 +120,65 @@ export function localStore({ dir = null, now = Date.now, temps = tmpdir() } = {}
   };
 }
 
-// Hosted: many people share one server, so briefs are kept for a while and then dropped, oldest first past a cap.
+// Hosted: many people share one server, so briefs and lessons are kept for a while and then dropped, oldest first past a cap.
 // With dir, they are also written there, so a restart (or a deploy) does not lose them; without it they live in memory
-// only. ready settles once dir is made, or can't be; the briefs past their days are then deleted in the background, and
-// again once a day. In memory there are at most max briefs, and as many as make up MEMORY letters. No lesson files: a
-// hosted page is shown only in the chat.
+// only. ready settles once dir is made, or can't be; those past their days are then deleted in the background, and again
+// once a day. In memory there are at most max of them, and as many as make up MEMORY letters. A lesson is kept as data, for
+// the page behind its link (link.js).
 const MEMORY = 100e6;
 export function hostedStore({ dir = null, max = 5000, days = DAYS, now = Date.now, memory = MEMORY } = {}) {
   const ttl = days * DAY;
-  const briefs = new Map(); // id -> { brief, at, size }, oldest first
+  const all = new Map(); // name -> { value, at, size }, oldest first
   let held = 0; // letters, in all of them
-  const forget = (id) => {
-    held -= briefs.get(id)?.size ?? 0;
-    briefs.delete(id);
+  const forget = (name) => {
+    held -= all.get(name)?.size ?? 0;
+    all.delete(name);
   };
   const fresh = (at) => now() - at < ttl;
   const clean = () => {
-    for (const [id, { at }] of briefs) if (!fresh(at)) forget(id);
+    for (const [name, { at }] of all) if (!fresh(at)) forget(name);
     return dir ? deleteOld(dir, now() - ttl) : undefined;
   };
   daily(clean);
   const ready = dir ? mkdir(dir, { recursive: true, mode: 0o700 }).then(() => void clean()) : null;
-  function remember(id, brief, at, size) {
-    forget(id);
-    briefs.set(id, { brief, at, size });
+  function remember(name, value, at, size) {
+    forget(name);
+    all.set(name, { value, at, size });
     held += size;
-    while (briefs.size > max || (held > memory && briefs.size > 1)) forget(briefs.keys().next().value);
+    while (all.size > max || (held > memory && all.size > 1)) forget(all.keys().next().value);
+  }
+  // kind: what the value is called in its file.
+  async function keep(kind, name, value) {
+    const at = now();
+    if (dir) {
+      await ready;
+      await writeFile(join(dir, `${name}.json`), JSON.stringify({ at, [kind]: value }), { flag: 'wx', mode: 0o600 });
+    }
+    remember(name, value, at, JSON.stringify(value).length);
+  }
+  async function load(kind, name) {
+    const kept = all.get(name);
+    if (kept && fresh(kept.at)) return kept.value;
+    forget(name);
+    if (!dir) return null;
+    const path = join(dir, `${name}.json`);
+    try {
+      const text = await readFile(path, 'utf8');
+      const { at, [kind]: value } = JSON.parse(text);
+      if (!fresh(at)) return await unlink(path).then(() => null);
+      remember(name, value, at, text.length);
+      return value;
+    } catch {
+      return null;
+    }
   }
   return {
     ...photoMemory({ now }),
     ready,
-    keeps: { days, where: 'on the server, under an id nobody can guess' },
-    async saveBrief(id, brief) {
-      const at = now();
-      if (dir) {
-        await ready;
-        await writeFile(join(dir, `${id}.json`), JSON.stringify({ at, brief }), { flag: 'wx', mode: 0o600 });
-      }
-      remember(id, brief, at, JSON.stringify(brief).length);
-    },
-    async loadBrief(id) {
-      const kept = briefs.get(id);
-      if (kept && fresh(kept.at)) return kept.brief;
-      forget(id);
-      if (!dir) return null;
-      const path = join(dir, `${id}.json`);
-      try {
-        const text = await readFile(path, 'utf8');
-        const { at, brief } = JSON.parse(text);
-        if (!fresh(at)) return await unlink(path).then(() => null);
-        remember(id, brief, at, text.length);
-        return brief;
-      } catch {
-        return null;
-      }
-    },
+    keeps: { days, where: 'on the server, under ids nobody can guess' },
+    saveBrief: (id, brief) => keep('brief', id, brief),
+    loadBrief: (id) => load('brief', id),
+    keepLesson: (id, lesson) => keep('lesson', `l-${id}`, lesson),
+    loadLesson: (id) => load('lesson', `l-${id}`),
   };
 }

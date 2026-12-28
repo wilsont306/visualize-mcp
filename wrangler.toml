@@ -11,7 +11,7 @@ command = "node scripts/build-worker.js"
 directory = "worker/assets"
 binding = "ASSETS"
 
-# Research briefs. The namespace was made once with: npx wrangler kv namespace create LEARN_KV
+# Research briefs, and the lessons behind their links. The namespace was made once with: npx wrangler kv namespace create LEARN_KV
 # To deploy your own copy, make yours the same way and put the id it prints here.
 [[kv_namespaces]]
 binding = "LEARN_KV"

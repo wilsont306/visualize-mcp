@@ -143,7 +143,7 @@ test('the next day, in another connection, research_plan gives the research in K
   }
 });
 
-test('a test is set from research in KV, and leaves nothing there', { timeout: 60000 }, async () => {
+test('a test is set from research in KV, and is kept for its link, as a lesson is', { timeout: 60000 }, async () => {
   const client = await connect();
   try {
     const saved = await call(client, 'save_research', (await load('photosynthesis-notes')).research);
@@ -152,8 +152,46 @@ test('a test is set from research in KV, and leaves nothing there', { timeout: 6
     assert.equal(set.data.research, saved.data.research);
     assert.equal(set.data.lesson.blocks[0].questions.length, 10);
     assert.doesNotMatch(set.text, /^File:|Left out/m);
-    // A tool that writes nothing may say so, and a chat need not ask before it.
-    assert.equal((await client.listTools()).tools.find((t) => t.name === 'exam').annotations.readOnlyHint, true);
+    const { toClaude, research, link, ...shown } = set.data;
+    assert.deepEqual(bakedIn(await (await fetch(link)).text()), shown);
+    assert.deepEqual((await client.listTools()).tools.find((t) => t.name === 'exam').annotations, { destructiveHint: false });
+  } finally {
+    await client.close();
+  }
+});
+
+// A lesson's link. The page at it is put together from the page built ahead of time, the lesson in KV and the model in the Worker's
+// assets, and what it may run and load is worked out when the Worker is built.
+const bakedIn = (html) => JSON.parse(html.match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
+
+test('in the Workers runtime a lesson opens at its link in any browser, with its 3D model, and no script but its own may run there', { timeout: 60000 }, async () => {
+  const client = await connect();
+  try {
+    const { data: { research } } = await call(client, 'save_research', PY.research);
+    const { text, data } = await call(client, 'teach', { research, lesson: { ...PY.lesson, blocks: [PY.lesson.blocks[0], { type: 'scene', id: 'look', title: 'Inside', picture: 'heart' }] } });
+    assert.ok(data.link.startsWith(`${BASE}/l/`) && /^[0-9a-f]{32}$/.test(data.link.slice(-32)), data.link);
+    assert.ok(text.includes(`Link: ${data.link}\n${data.toClaude}\n`));
+    const page = await fetch(data.link);
+    const html = await page.text();
+    assert.deepEqual([page.status, page.headers.get('content-type')], [200, 'text/html; charset=utf-8']);
+    const { models, ...shown } = bakedIn(html);
+    assert.deepEqual(shown, { brief: data.brief, lesson: data.lesson, media: data.media });
+    assert.deepEqual(models, { heart: JSON.parse(await readFile(new URL('src/pictures/models/heart.json', ROOT), 'utf8')) });
+    assert.ok(!html.includes(research));
+    const policy = page.headers.get('content-security-policy');
+    for (const [, marks, code] of html.matchAll(/<script([^>]*)>([^]*?)<\/script>/g)) {
+      const nonce = marks.match(/nonce="([0-9a-f]{32})"/)?.[1];
+      assert.ok(policy.includes(nonce ? `'nonce-${nonce}'` : `'sha256-${createHash('sha256').update(code).digest('base64')}'`), code.slice(0, 80));
+    }
+    assert.doesNotMatch(policy, /unsafe-inline|'unsafe-eval'/);
+    assert.match(policy, /frame-ancestors 'none'/);
+    const head = await fetch(data.link, { method: 'HEAD' });
+    assert.deepEqual([head.status, await head.text()], [200, '']);
+    for (const none of [`${BASE}/l/${'0'.repeat(32)}`, `${BASE}/l/x`, data.link.slice(0, -1)]) {
+      const gone = await fetch(none);
+      assert.equal(gone.status, 404);
+      assert.match(await gone.text(), /<h1>There is no lesson here<\/h1>/);
+    }
   } finally {
     await client.close();
   }
