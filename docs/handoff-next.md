@@ -1,15 +1,14 @@
 # Handoff: what comes after 0.8.0
 
-For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 10:00 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
+For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 10:35 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
 
 ## Where things stand
 
 | What | State |
 |---|---|
 | 0.8.0 | Out everywhere: `main`, npm, the GitHub release, the hosted server, the website |
-| Small fixes for the 3D eye, the can and the VS Code button | Done and tested on `claude/after-080`. Not merged. Its branch has the long history from before 0.8.0, so take only its own changes: `git diff f3674764 dd8dd5eb` put on top of `claude/accounts` meets one conflict, in `docs/HANDOFF.md` |
-| A page for each lesson at an address of its own | Built and tested on `claude/lesson-links` (`b89b051e`): `npm test` 1044 of 1044. Not reviewed, since who can open a lesson and where it is kept change with the accounts. On this branch alone a link opens for anyone who has it, so don't put it live as it is |
-| Accounts, with lessons saved in a Neon database | Built on `claude/accounts`, on top of that lesson page, with tests, docs and pictures. Two reviews are done, and what they found is being mended there. Then one last check. Unfinished work is saved now and then on `claude/unfinished-accounts` |
+| 0.9.0: a link for each lesson, accounts with lessons kept in Neon, and clearer names on two 3D pictures | Ready on `claude/next-090`, with its release note in `docs/releases/0.9.0.md`. Two reviews, a repair and a last check are done. All tests run once more on the joined version |
+| Neon, Google and the three secrets | For the owner to set up, by `docs/accounts.md` on `claude/next-090`. Not done yet |
 
 Nothing of this is live. Merging into `main`, the hosted server, the website, npm and releases each need the owner's yes first.
 
@@ -42,7 +41,13 @@ Claude Code reads only the data of a tool's reply, not its text. What Claude has
 
 ### Before it goes live
 
-Tests with one account trying to open another's lesson, a review for safety and one as a student on a phone, the README and `HANDOFF.md` saying truly what is kept, and the owner's yes.
+1. The owner's yes.
+2. The table at the top of `HANDOFF.md`, then one pull request from `claude/next-090` into `main`, put in as one commit.
+3. The hosted server (see below), npm, the GitHub release. The website only has a small fix, for the name in its VS Code button.
+4. With the three secrets set, step 4 of `docs/accounts.md` on a computer and on an iPhone. Signing in was only tried with stand-ins for Google and Neon, and only in Chromium. Look first at whether Google takes the `workers.dev` address, whether its page opens from a link in the Claude app, and whether the lesson opens after signing in.
+5. The processor time on Cloudflare. `teach` took 11 to 17 ms here, and the free plan gives 10 ms a request. It was about the same in 0.8.0, which runs.
+
+Without the secrets 0.9.0 gives lessons in the chat and no links, so it can go live before they are set.
 
 ## What only the owner can do
 
@@ -50,7 +55,7 @@ Tests with one account trying to open another's lesson, a review for safety and 
 2. Make a web client for signing in with Google in the Google Cloud console.
 3. In Cloudflare, open the Worker `learn-mcp`, then its settings, then variables and secrets. Add the three secrets named above.
 
-`docs/accounts.md` on `claude/accounts` has each click. The code has to be finished first, so there is no hurry.
+`docs/accounts.md` on `claude/next-090` has each click. Its steps 1 to 3 can be done at any time, before or after 0.9.0 is live.
 
 ## Deploying from a machine that can't upload assets
 
@@ -62,7 +67,7 @@ A cloud session with a key store in between gets 401 when `wrangler deploy` uplo
 git clone https://github.com/wilsont306/visualize-mcp
 cd visualize-mcp
 npm install
-git checkout claude/accounts
+git checkout claude/next-090
 npm test
 ```
 
