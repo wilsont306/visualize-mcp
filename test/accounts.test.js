@@ -1,7 +1,7 @@
 // A student's account on the hosted server: signing in, whose lesson it is, My lessons, deleting, and what happens when the database
 // or Google fails. The server is the Worker's own (worker/app.js), run in Node. The database is a real Postgres with the real
 // tables, and Google a stand-in that holds a sign-in to its rules (page-tests/stand-ins.js).
-import { test, before, after, beforeEach } from 'node:test';
+import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { bakedIn, claude, CLIENT, googleStandIn, kvStandIn, load, neonStandIn, served, settingsFor, SITE, visitor } from '../page-tests/stand-ins.js';
@@ -10,11 +10,9 @@ const [QUICK, LEAF, TEST] = [await load('quicksort'), await load('photosynthesis
 const [ANN, BEN] = ['100000000000000000001', '100000000000000000002'];
 const DAY = 24 * 60 * 60;
 
-let neon, google, settings, server, tutor;
-before(async () => {
-  [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
-  settings = settingsFor(neon, google);
-});
+const [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
+const settings = settingsFor(neon, google);
+let server, tutor;
 after(() => Promise.all([neon.close(), google.close()]));
 beforeEach(async () => {
   await tutor?.close();

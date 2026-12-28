@@ -14,7 +14,7 @@
 - **A recap.** You explain the goal in your own words, and Claude checks it in the chat.
 - **Ask.** It opens a short list of questions that fit the step you are on. The one you tap goes to Claude in the chat.
 - **Beside the chat.** A lesson asks to open next to the chat, so you can ask while you read. Where the app can't do that, it sits in the chat.
-- **A link or a file.** Where the app shows no lesson at all, you still get it. Added by its address, Visualize gives each lesson a link that opens in any browser. On your own computer it writes the lesson as a file.
+- **A link or a file.** Where the app shows no lesson at all, you can still get it. On your own computer Visualize writes each lesson as a file. A hosted server with accounts gives each lesson a link. You sign in with Google, and the lesson is kept for you alone.
 - **Sources.** Every written step names what it was made from, with a link to each web page.
 
 A lesson is made of notes with photos from Wikimedia Commons, labelled drawings, how-to steps, runs of six sorting algorithms, Python, tables, cycles, flash cards, quizzes and practice problems. It can have a 3D model that plays a move, built of real parts such as hands, gears, coils and atoms. And there are twenty-two ready-made 3D pictures, such as a heart, a battery and a volcano cut open. For a skill you can also film your try and compare it with a professional's clip. The page tracks hands or body in both.
@@ -57,7 +57,7 @@ On Windows, in PowerShell, `--` needs quotes. Without them the command stops at 
 claude mcp add --scope user --transport stdio visualize "--" npx -y visualize-mcp
 ```
 
-A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply. Open that in a browser. The hosted server gives a link in place of the file.
+A terminal can't show the page, so the server also writes each lesson as an HTML file and names it in its reply. Open that in a browser. The hosted server writes no files. With accounts it gives a link in place of one, and without them a terminal needs this one.
 
 ### Any other app, with npx
 
@@ -80,18 +80,32 @@ Also Node 20.6 or newer. The command is `npx -y visualize-mcp`. In Claude Deskto
 
 The server keeps the research behind a lesson for 30 days, so you can ask for more practice another day. That is the sources, the facts, the common mistakes, and how many minutes you have if you said so. Of your own notes it keeps what they teach, in short, and their questions. The file itself stays in the chat. Claude is told to leave out names and anything private. The server can't check that.
 
-It also keeps each lesson, each set of practice problems and each test for 30 days, as the page shows it. On the hosted server that is what the lesson's link opens. **Anyone who has the link can open the lesson**, with its questions and their answers, and with the names and addresses of its sources. A lesson on your own notes holds what your notes teach, so think of that before you pass its link on. The link has a random number in it that nobody can guess, and there is no list of lessons. It leads to that one lesson and not to the rest of the research. After 30 days it says that the lesson is over.
-
 | Where the server runs | Where the research is |
 |---|---|
 | Windows | `%LOCALAPPDATA%\learn-mcp` |
 | Mac | `~/Library/Application Support/learn-mcp` |
 | Linux | `$XDG_DATA_HOME/learn-mcp`, or `~/.local/share/learn-mcp` |
-| The hosted server | on Cloudflare, under an id nobody can guess. The lessons are there too, each under an id of its own |
+| The hosted server | on Cloudflare, under an id nobody can guess |
 
 `LEARN_DATA_DIR` sets another folder. Where no folder can be written, the research lasts as long as the server runs. On your own computer each lesson is also written as a page into a private temporary folder, and deleted after 30 days.
 
-Your answers go from the page to the chat, not to the server. A lesson opened by its link sends them nowhere, unless you press a button that opens Claude with your words in it. The server counts no visits and keeps nothing about who opened it. The answers of your last five tests also stay in the browser, so that a test is still there when the page loads again. **Come back tomorrow** puts the lesson's subject, up to three of its questions and the id of its research into your own calendar, or into a message to Claude, and only when you press it. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font). At its link it may load from the first three.
+### Your lessons in an account
+
+This is for a hosted server whose owner has set up accounts. In the chat you never need one.
+
+Each lesson, each set of practice problems and each test then comes with a link. It waits at that link for one day. The first person who opens it and signs in has it. From then on it is in their account, and nobody else can open it.
+
+- **What is kept.** A number from Google that stands for you, your lessons, and one line for each browser you are signed in with. A lesson holds its questions, their answers and its sources. One made from your own notes holds what they teach.
+- **What is not kept.** Your name, your email address and your password. Google doesn't pass them on. What you answer in a lesson isn't kept either.
+- **Where.** A new lesson waits at Cloudflare. Accounts and their lessons are in a database at Neon.
+- **How long.** A lesson stays until you delete it. One that nobody opens is gone after one day. A browser stays signed in for 90 days.
+- **How to delete.** `/lessons` on the server lists your lessons. There you can delete one, or your account with everything in it. Neon can look back for some hours, so it holds what you deleted for that long.
+
+`/privacy` on the server says the same.
+
+### What the page sends and loads
+
+Your answers go from the page to the chat, not to the server. A lesson opened from a file or at its link sends them nowhere, unless you press a button that opens Claude with your words in it. Those of your last five tests also stay in the browser, so that a test is still there when the page loads again. At a link they don't. **Come back tomorrow** puts the lesson's subject, up to three of its questions and the id of its research into your own calendar, or into a message to Claude, and only when you press it. The clips you compare stay on your device, and the page uses the camera only when you press **Film my try**. At a link a browser gives it no camera, so there you load a clip. In a chat it may load from four places and no others: `cdn.jsdelivr.net` (Python for a lesson with code, about 13.5 MB before compression, and the hand and body tracker), `storage.googleapis.com` (the tracker's models), Wikimedia Commons (photos) and `assets.claude.ai` (Claude's font). At a link it may load from the first three.
 
 ## Host it
 
@@ -108,30 +122,40 @@ docker build -t learn-mcp .
 docker run -p 3000:3000 -v learn-data:/data learn-mcp
 ```
 
-Put it behind HTTPS and give people `https://<your host>/mcp`. `/` says how to add it, `/health` answers `ok`, and `/l/<id>` is a lesson at its link. The links start with the address the request came to. Behind a proxy that is what it says in `X-Forwarded-Host` and `X-Forwarded-Proto`, so let it set both.
+Put it behind HTTPS and give people `https://<your host>/mcp`. `/` says how to add it, and `/health` answers `ok`.
 
 | Setting | Default | |
 |---|---|---|
 | `PORT` | 3000 | |
 | `HOST` | 127.0.0.1 (0.0.0.0 in the image) | |
-| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps research and lessons when the server starts again. Mount a volume there |
-| `LEARN_KEEP_DAYS` | 30 | how long research and lessons are kept, and so how long a link works |
-| `LEARN_MAX_BRIEFS` | 5000 | the most pieces of research and lessons kept in memory. The oldest go first |
+| `LEARN_DATA_DIR` | memory only (`/data` in the image) | keeps research when the server starts again. Mount a volume there |
+| `LEARN_KEEP_DAYS` | 30 | how long research is kept |
+| `LEARN_MAX_BRIEFS` | 5000 | the most kept in memory. The oldest go first |
 
-Anyone with the address can use it. It keeps the research and the lessons, and nothing about who asked. If research is lost in a restart, `teach` says so and asks for it again. If a lesson can't be kept, it still comes in the chat, without a link, and the log says why.
+Anyone with the address can use it. It keeps the research and nothing about who asked, and writes no lesson files. If research is lost in a restart, `teach` says so and asks for it again.
 
 ### Host it on Cloudflare
 
-`worker/index.js` serves the same routes as a Cloudflare Worker, with the research and the lessons in Workers KV. You need a Cloudflare account. On Windows, run each command on its own line.
+`worker/index.js` serves the same routes as a Cloudflare Worker, with the research in Workers KV. You need a Cloudflare account. On Windows, run each command on its own line.
 
 1. `npm install`
 2. `npx wrangler login`
 3. `npx wrangler kv namespace create LEARN_KV`, then put the `id` it prints into `wrangler.toml`, in place of the one there. That one is this project's own.
 4. `npm run deploy:worker`. It prints the address. Add `/mcp` to it and paste that into Claude.
 
+It then gives lessons in the chat, and no links. For accounts it needs a Postgres database at [Neon](https://neon.com) and a web client for Google's sign-in, whose redirect address is `https://<your host>/signin/google/back`. Run [`db/001.sql`](db/001.sql) in the database. It makes the tables, and a role for the server that can only read, add and delete rows. `select new_app_password();` gives that role its password. Then set three secrets, each with `npx wrangler secret put <name>`.
+
+| Secret | |
+|---|---|
+| `DATABASE_URL` | the address of the database, with the role `visualize_app` and its password in it |
+| `GOOGLE_CLIENT_ID` | from Google's web client |
+| `GOOGLE_CLIENT_SECRET` | from the same place |
+
+While one of them is missing there are no accounts. The server then gives no links and keeps no lessons.
+
 `npm run dev:worker` runs it on your computer first. A lesson can take more processor time than the 10 ms a request gets on the free plan. `npx wrangler tail --format json` shows each request's time as `cpuTime`, and `exceededCpu` where Cloudflare ended one. The paid plan allows more.
 
-The free plan also allows 1,000 writes to Workers KV a day. A lesson takes two, one for its research and one for the lesson, and each set of practice problems or test takes one more. Once they are used up no new research can be kept until the next day, and no lesson gets a link.
+The free plan also allows 1,000 writes to Workers KV a day. The research behind a lesson takes one. With accounts each lesson, each set of practice problems and each test takes one more. Once they are used up no new research can be kept until the next day, and no lesson gets a link.
 
 ## How it works
 
@@ -165,8 +189,10 @@ The page tests need Playwright with its Chromium, in the project or installed gl
 src/learn.js               the six tools with their texts, and the learn prompt
 src/server.js              the server on your own computer, over stdio
 src/http.js, web.js        the hosted server, whose web.js worker/index.js runs on Cloudflare
-src/store.js, kv-store.js  where research and lessons are kept
-src/link.js, bake.js       a lesson at its link, and how a page carries its lesson
+src/store.js, kv-store.js  where research is kept
+src/bake.js                how a page that stands on its own carries its lesson
+worker/                    the server on Cloudflare, with accounts and a lesson at its link
+db/                        the tables of the accounts
 src/research/, lesson/     the rules for research and for a lesson, and what teach says back
 src/engines/               the sorting runs, the 3D poses, the comparison of two clips
 src/media/commons.js       photos from Wikimedia Commons

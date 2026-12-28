@@ -1,6 +1,6 @@
 // A lesson's link: what is kept of a lesson until its student opens it, the page they get then, and what Claude is told of it. Who
 // may open a lesson is in accounts.test.js. The server is the Worker's own, run in Node (page-tests/stand-ins.js).
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -19,11 +19,8 @@ const PROBLEMS = { problems: [{ kind: 'number', q: 'How many are 2 loops and 3 m
 const PAGE = BUILT.LESSON_PAGE;
 const HEART = { topic: 'The heart', goal: 'Say how blood moves.', blocks: [{ type: 'scene', id: 'heart', title: 'The heart', picture: 'heart' }] };
 
-let neon, google, settings;
-before(async () => {
-  [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
-  settings = settingsFor(neon, google);
-});
+const [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
+const settings = settingsFor(neon, google);
 after(() => Promise.all([neon.close(), google.close()]));
 
 // The server with accounts. get asks it for an address as a student who is signed in, and call and taught are Claude's.

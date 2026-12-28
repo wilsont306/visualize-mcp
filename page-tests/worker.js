@@ -4,7 +4,7 @@
 // Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js is the Worker, pointed at it. It has no
 // settings for accounts, as on a server whose owner has not set them: worker-accounts.js has the Worker with accounts. Slower
 // than npm test.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -31,16 +31,13 @@ const commons = createServer((req, res) => {
   return send('application/json', JSON.stringify({ query: { pages: [photo('Moved.jpg', 'moved.jpg', 2), photo('Knot.jpg', 'small.jpg', 1), photo('Big.gif', 'big.gif', 3)] } }));
 });
 
-let worker, BASE;
-before(async () => {
-  commons.listen(0, '127.0.0.1');
-  await once(commons, 'listening');
-  worker = await startWorker('worker-commons.js', { COMMONS: `http://127.0.0.1:${commons.address().port}` });
-  BASE = worker.base;
-});
+commons.listen(0, '127.0.0.1');
+await once(commons, 'listening');
+const worker = await startWorker('worker-commons.js', { COMMONS: `http://127.0.0.1:${commons.address().port}` });
+const BASE = worker.base;
 after(() => {
   commons.close();
-  worker?.close();
+  worker.close();
 });
 
 async function connect() {

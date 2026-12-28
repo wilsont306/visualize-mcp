@@ -3,7 +3,7 @@
 // Accounts in Cloudflare's own runtime (wrangler.js): the Worker as it is deployed, with Neon's driver in it, against stand-ins
 // for Neon and Google (stand-ins.js). Whose a lesson is and all that can go wrong is in test/accounts.test.js. Here it is what the
 // runtime has a part in: the driver, the cookies, the sign-in's proofs, the timeouts, and the page as it is sent.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -12,17 +12,14 @@ import { startWorker } from './wrangler.js';
 
 const PY = await load('python-basics');
 const [ANN, BEN] = ['100000000000000000001', '100000000000000000002'];
-let neon, google, worker, server, tutor;
-before(async () => {
-  const port = 8900 + Math.floor(Math.random() * 100);
-  [neon, google] = await Promise.all([neonStandIn(), googleStandIn({ back: [`http://127.0.0.1:${port}/signin/google/back`] })]);
-  worker = await startWorker('worker-stand-ins.js', { ...settingsFor(neon, google), NEON: neon.endpoint, GOOGLE_SIGN_IN: google.signIn, GOOGLE_TOKEN: google.token }, port);
-  server = { fetch: (request) => fetch(request) };
-  tutor = await claude(server, { site: worker.base });
-});
+const port = 8900 + Math.floor(Math.random() * 100);
+const [neon, google] = await Promise.all([neonStandIn(), googleStandIn({ back: [`http://127.0.0.1:${port}/signin/google/back`] })]);
+const worker = await startWorker('worker-stand-ins.js', { ...settingsFor(neon, google), NEON: neon.endpoint, GOOGLE_SIGN_IN: google.signIn, GOOGLE_TOKEN: google.token }, port);
+const server = { fetch: (request) => fetch(request) };
+const tutor = await claude(server, { site: worker.base });
 after(async () => {
-  await tutor?.close();
-  worker?.close();
+  await tutor.close();
+  worker.close();
   await Promise.all([neon.close(), google.close()]);
 });
 const browser = () => visitor(server, google, { site: worker.base });

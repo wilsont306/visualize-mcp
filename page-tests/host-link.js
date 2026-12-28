@@ -2,7 +2,7 @@
 //
 // A lesson at its link, as a student opens it in a browser: the server on Cloudflare makes the lesson, the student signs in, and
 // the page runs under the policy it comes with, in its sandbox. There is no chat, and nothing here stands between the two.
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { useHost, browser, load, loadClip, mediaFor, now, picture, primary, servePython, trackHands, until, SHOTS } from './harness.js';
 import { claude, googleStandIn, listening, neonStandIn, served, settingsFor } from './stand-ins.js';
@@ -10,26 +10,24 @@ import { pendingLessons } from '../worker/pending.js';
 
 useHost([]);
 
-let neon, google, server, hosted, tutor;
 const came = []; // what browsers asked the server for
 let sandboxOnly = false; // the policy of a page is cut down to its sandbox
-before(async () => {
-  [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
-  server = served(settingsFor(neon, google));
-  hosted = await listening(async (request) => {
-    came.push({ way: `${request.method} ${new URL(request.url).pathname}`, signedIn: /__Host-session=/.test(request.headers.get('cookie')) });
-    const answer = await server.fetch(request);
-    const policy = answer.headers.get('content-security-policy');
-    if (sandboxOnly && policy?.startsWith('sandbox ')) answer.headers.set('content-security-policy', policy.split('; ')[0]);
-    return answer;
-  });
-  google.back = [`${hosted.url}/signin/google/back`];
-  tutor = await claude(server, { site: hosted.url });
+
+const [neon, google] = await Promise.all([neonStandIn(), googleStandIn()]);
+const server = served(settingsFor(neon, google));
+const hosted = await listening(async (request) => {
+  came.push({ way: `${request.method} ${new URL(request.url).pathname}`, signedIn: /__Host-session=/.test(request.headers.get('cookie')) });
+  const answer = await server.fetch(request);
+  const policy = answer.headers.get('content-security-policy');
+  if (sandboxOnly && policy?.startsWith('sandbox ')) answer.headers.set('content-security-policy', policy.split('; ')[0]);
+  return answer;
 });
+google.back = [`${hosted.url}/signin/google/back`];
+const tutor = await claude(server, { site: hosted.url });
 after(async () => {
-  await tutor?.close();
-  await hosted?.close();
-  await Promise.all([neon?.close(), google?.close()]);
+  await tutor.close();
+  await hosted.close();
+  await Promise.all([neon.close(), google.close()]);
 });
 
 async function taught(example, change = (lesson) => lesson) {

@@ -11,7 +11,7 @@ command = "node scripts/build-worker.js"
 directory = "worker/assets"
 binding = "ASSETS"
 
-# Research briefs, and the lessons behind their links. The namespace was made once with: npx wrangler kv namespace create LEARN_KV
+# Research briefs, and new lessons, which wait here for one day until their student opens them. The namespace was made once with: npx wrangler kv namespace create LEARN_KV
 # To deploy your own copy, make yours the same way and put the id it prints here.
 [[kv_namespaces]]
 binding = "LEARN_KV"
@@ -19,3 +19,6 @@ id = "9d95af8c11fb40438f06806a0981ab4f"
 
 [vars]
 LEARN_KEEP_DAYS = "30"
+
+# Accounts need three secrets, and never as text in this file: npx wrangler secret put DATABASE_URL, and the same for
+# GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. While one is missing there are no accounts and no links to lessons.

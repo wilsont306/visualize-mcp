@@ -148,13 +148,13 @@ Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then s
 
 ## A link of its own
 
-Some apps show no lesson, or not every time. So each lesson, each set of practice problems and each test from the hosted server comes with a link that opens it in any browser. Claude gives you that link. It is the same lesson, with its 3D pictures, its Python and its photos, on a phone and on a computer. What you answer there stays there. Claude can't see it.
+Some apps show no lesson, or not every time. So on a hosted server with accounts each lesson, each set of practice problems and each test comes with a link that opens it in any browser. Claude gives you that link. It is the same lesson, with its 3D pictures, its Python and its photos, on a phone and on a computer. What you answer there stays there. Claude can't see it. A browser gives the page no camera there, so to compare your try with a professional's you load a clip.
 
-The link works for 30 days. After that the page says that it is over and how to get the lesson again. Anyone who has the link can open the lesson, so mind whom you give a lesson on your own notes. On your own computer you get the lesson as a file in place of a link.
+The first time you sign in with Google. From then on the lesson is yours, and nobody else can open it. A new lesson waits at its link for one day. Once you have opened it, it stays in **My lessons** until you delete it. There you can also sign out, or delete your account with everything in it. No name and no email address is kept. On your own computer you get the lesson as a file in place of a link.
 
-Tests: `page-tests/host-link.js`, "a lesson with a 3D picture opens at its link and goes through to the recap", "at its link a lesson runs Python, compares a clip and shows a photo" and "a link that is over says so in plain words"; `test/link.test.js`
+Tests: `page-tests/host-link.js`, "a lesson with a 3D picture opens at its link and goes through to the recap", "at its link a lesson runs Python, compares a clip and shows a photo", "the code on a lesson’s page can’t use the session", "in its sandbox a lesson opens a question to Claude in a new tab" and "a link that is over says so in plain words"; `test/accounts.test.js`; `test/link.test.js`
 
-<img src="docs/screenshots/link-390-step-leaf-3d.webp" width="250" alt="A lesson in the browser of a phone, with a leaf cut open in 3D and its parts named"> <img src="docs/screenshots/link-none-390.webp" width="250" alt="There is no lesson here. A lesson's link works for 30 days. This one is over, or a part of the link is missing">
+<img src="docs/screenshots/link-390-step-leaf-3d.webp" width="250" alt="A lesson in the browser of a phone, with a leaf cut open in 3D and its parts named">
 
 ## More practice
 
@@ -224,9 +224,10 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - a word to the student before the search, when to stop searching, and where the research is kept: `test/sooner.test.js`
 - limits the tools state themselves: `test/limits.test.js`
 - the hosted server: `test/http.test.js`
-- a lesson's link: what is kept for it, what its page may do, and what Claude is told of it: `test/link.test.js`
+- a lesson's link: what waits at it, what its page may do, and what Claude is told of it: `test/link.test.js`
+- accounts: whose a lesson is, signing in, sessions, deleting, and a database or Google that doesn't answer: `test/accounts.test.js`
 
-`page-tests/worker.js` (`npm run test:worker`) runs the tools in Cloudflare's runtime.
+`page-tests/worker.js` runs the tools in Cloudflare's runtime, and `page-tests/worker-accounts.js` the accounts. `npm run test:worker` runs both.
 
 ## Run a test, take a picture
 
