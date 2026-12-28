@@ -1,6 +1,6 @@
 # Handoff
 
-For whoever takes this work over. As of 27 December 2026.
+For whoever takes this work over. As of 28 December 2026.
 
 **Visualize** (npm `visualize-mcp`, MIT) is an MCP server that gives lessons in an AI chat. [`README.md`](../README.md) says what it does, how to add it and what it keeps. [`FEATURES.md`](../FEATURES.md) goes through the lesson page, feature by feature. This file says what is live, how the parts hang together, how to test and release them, what was never tried and what is open.
 
@@ -8,12 +8,12 @@ For whoever takes this work over. As of 27 December 2026.
 
 | What | Live | Where |
 |---|---|---|
-| npm package | 0.7.0, since 27 December 2026 | `visualize-mcp` |
-| Claude Desktop bundle | 0.7.0, since 27 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.7.0 |
-| Hosted server | 0.7.0, since 27 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
-| Website | the home page with five subjects and their five example lessons, as it is since 27 December 2026: commit `2da04ad9`, whose files are in `main` too | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
+| npm package | 0.8.0, since 28 December 2026 | `visualize-mcp` |
+| Claude Desktop bundle | 0.8.0, since 28 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.8.0 |
+| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Website | the home page with five subjects and their five example lessons, as it is since 28 December 2026. Its files are `site/` in `main` | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-`main` holds 0.7.0, and the website as it is live. What is new for a student is in [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
+`main` holds 0.8.0, and the website as it is live. What is new for a student is in [`releases/0.8.0.md`](releases/0.8.0.md), [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
 
 ## How the parts hang together
 
@@ -99,7 +99,7 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
 
    ```bash
    npm run bundle
-   gh release create v0.7.0 visualize-mcp.mcpb --target main --title "0.7.0" --notes-file docs/releases/0.7.0.md
+   gh release create v0.8.0 visualize-mcp.mcpb --target main --title "0.8.0" --notes-file docs/releases/0.8.0.md
    ```
 
 4. **The hosted server.** `npx wrangler login` once, then `npm run deploy:worker`. `/health` answers `ok`. Ask for a lesson in Claude, and look at the processor time with `npx wrangler tail --format json` (`cpuTime`): the free plan gives a request 10 ms, and a lesson can take more.
@@ -107,7 +107,7 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
 
 Then change the table at the top of this file.
 
-If 0.7.0 goes wrong on the hosted server, mend it rather than go back. 0.6.0 cannot show the tests that are in chats by then, and it refuses the words of a reminder, which give `research_plan` the id of a research. Lessons and practice would still work.
+If 0.8.0 goes wrong on the hosted server, mend it rather than go back. In a lesson made by then, 0.7.0 leaves out each 3D model that Claude built with the new parts, and says that it couldn’t be shown. The rest of the lesson still works.
 
 ### The website's files
 
@@ -143,7 +143,7 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 
 **The branches**
 
-- 0.6.0 and 0.7.0 each came into `main` as one commit, because the history of the branches they were built on holds about 170 MB of test pictures. The branches that hold them can be deleted once nothing on them is needed.
+- 0.6.0, 0.7.0 and 0.8.0 each came into `main` as one commit, because the history of the branches they were built on holds about 170 MB of test pictures. The branches that hold them can be deleted once nothing on them is needed.
 
 **The page**
 
@@ -156,7 +156,7 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
-- GitHub holds more than a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. They hold working notes, unfinished tries and what comes after 0.7.0. As 0.7.0 is out, the merged ones can be deleted.
+- GitHub holds more than a hundred `claude/...` branches, most of them merged into `claude/release-next`. `git branch -r --no-merged origin/claude/release-next` lists the rest. They hold working notes, unfinished tries and what comes after 0.8.0. As 0.8.0 is out, the merged ones can be deleted.
 - The icon in `assets/`, which the desktop bundle and the README show, is still the E of the first version. The website's is an open book.
 - It is for the owner to decide how the project pays for itself. [`business/plan.md`](business/plan.md) has the choices, [`ideas/README.md`](ideas/README.md) what could be built next.
 

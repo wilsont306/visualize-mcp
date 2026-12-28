@@ -9,7 +9,7 @@ For an agent that runs in T3 Code on the owner's own computer. [`HANDOFF.md`](HA
 
 ## Start
 
-`main` holds 0.7.0. In the owner's clone:
+`main` holds 0.8.0. In the owner's clone:
 
 ```bash
 git checkout main
