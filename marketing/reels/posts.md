@@ -16,7 +16,7 @@ What that suggests (three reels, so a hint, not proof):
 - **A feeling got the most likes.** The next reel should be a feeling, not a feature.
 - Shared recipe: two characters, one line each, a panel that changes with each line, captions word by word.
 
-Ours are 22 to 30 seconds, shorter than all three (quicksort takes 47), because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
+The new ones are 19 to 24 seconds, shorter than all three (quicksort takes 47), because completed views and shares matter most for reach ([Sprout Social](https://sproutsocial.com/insights/Instagram-algorithm/), [Hootsuite](https://blog.hootsuite.com/instagram-algorithm/)).
 
 ## What the top faceless AI accounts do
 
@@ -75,7 +75,7 @@ Send the link in the DM to everyone who comments LEARN. If you can't answer them
 > It's called the Visualize MCP. Free and open source, inside Claude. Comment LEARN and I'll send you the link.
 > Independent project, not made by Anthropic. #studytok #biology #claude #ai #opensource
 
-There are nineteen of these pictures, and the video says so on screen. If someone asks for another topic: any topic gets a lesson, but only these nineteen turn into 3D like this.
+If someone asks for another topic: any topic gets a lesson, and Claude can build a simple 3D model for it out of basic shapes. The detailed ones in the video are the 22 ready-made pictures.
 
 **plug**
 > Someone just created an MCP for learning. An MCP is a plug: it gives Claude something new it can do. This one teaches.
@@ -90,19 +90,13 @@ There are nineteen of these pictures, and the video says so on screen. If someon
 
 The mistake in the video is the real one from the project's example. People will argue in the comments: the oxygen in the air comes from water, shown with marked oxygen in 1941 (the sources are in `docs/examples/photosynthesis-notes.json`). Invite them: "send me your notes, I'll check them." Look at the sources before you answer.
 
-**apps, apps-b, apps-c** (one hook, three orders)
-> Someone just killed study apps. This one doesn't make you memorize the answer. It shows you why it's true.
-> Type any topic: it reads real sources, builds an interactive lesson in the chat, and explains what you got wrong.
-> It's called the Visualize MCP. Free, and the code is public (MIT). Comment LEARN and I'll send you the link.
-> Independent project, not made by Anthropic. #studytok #opensource #claude #ai
-
-**apps-d** and **apps-b** (the same video on a dark and on a white stage; post one of them) take their own:
-> This textbook chapter has 12,458 words. The idea in it fits in four sentences. Then you watch it happen in 3D.
-> Ask Claude to teach you something: it reads real sources, says it in a few sentences, and shows you.
+**apps, apps-c, apps-d** (one hook, three orders)
+> Someone just killed study apps. Give Claude the topic: it says it in a few sentences, then shows you. 🤯
+> Merge sort, the heart, engines, volcanoes. What should it show you next? 👇
 > It's called the Visualize MCP. Free and open source. Comment LEARN and I'll send you the link.
-> Independent project, not made by Anthropic. #studytok #geology #claude #ai #opensource
+> Independent project, not made by Anthropic. #studytok #learntocode #claude #ai #opensource
 
-If someone asks: the chapter is a real one (Physical Geology, chapter 11, counted without its references), and the four sentences are the lesson's main idea, not all of the chapter.
+If someone asks: the chapter is a real one (Open Data Structures, chapter 11, counted without formulas and code), and the four sentences are the first step on merge sort, not all of the chapter. The merge sort in 3D is the one on the website's first screen; inside a lesson it runs as flat bars. "Anything" means that any topic gets a lesson with pictures; the detailed 3D models in the video are the 22 ready-made ones.
 
 **open** and **delete** take the same caption with their own first line: "Learning is now open source." and "Delete your study apps."
 
@@ -110,17 +104,17 @@ No real study app is named or shown; keep it that way in the comments too. Expec
 
 ## Which order wins
 
-The three `apps` reels open with the same words, so what differs is what comes next (and `apps-d` shows the drawings much larger, so its look can be the reason too):
+The three `apps` reels open with the same words, so what differs is what comes next:
 
 | Reel | After the hook | The guess it tests |
 |---|---|---|
-| `apps` | what it is, free, what it does | People want to know what it is first |
-| `apps-d` or `apps-b` | what it does, what it is, free; with hardly a word to read | Seeing it work holds them longer |
-| `apps-c` | free, what it is, what it does | "Free" is what makes them stay |
+| `apps` | name and price, the chapter in four sentences, merge sort, anything | People want to know what it is first |
+| `apps-d` | the chapter in four sentences, merge sort, anything, name and price | Seeing it work holds them longer |
+| `apps-c` | ask, merge sort, anything, name and price; no chapter, five seconds shorter | The picture alone is enough |
 
-Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. Each shows another lesson (heart, volcano, engine), so nobody sees the same video twice; it also means the topic could be the reason one wins. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
+Post them a few days apart at the same hour, and compare how long people watch on average and how many comment LEARN, not only the likes. All three show the same pictures, so the order is the main thing that differs. One round is a hint: try the winning order on another hook before you trust it. The order is one line in `reels.json`.
 
-**First week:** `apps-d` (or `apps-b`), then `apps`, then `apps-c`. Then `book`, `notes` and `plug`, in the order that won.
+**First week:** `apps-d`, `race`, `apps-c`. Then `open`, `delete` and `apps`.
 
 ## Why the openings look like this
 

@@ -21,7 +21,7 @@ async function worker(todo, file) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: cast ? { width: 1920, height: 1240 } : { width: 1080, height: 1920 } });
   page.on('pageerror', (e) => console.error('page:', e.message)); page.on('console', (m) => m.type() === 'error' && console.error(m.text()));
-  await page.goto(url); await page.waitForFunction(() => window.ready, null, { timeout: 20000 });
+  await page.goto(url); await page.waitForFunction(() => window.ready, null, { timeout: 45000 });
   for (let f; (f = todo.shift()) !== undefined;) { await page.evaluate((n) => window.seek(n), f); await page.screenshot({ path: file(f), type: 'jpeg', quality: 94 }); }
   await browser.close();
 }

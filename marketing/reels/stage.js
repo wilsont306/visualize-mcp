@@ -327,13 +327,14 @@ function lab() {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; mesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), 0, 0.31, 0.21, g).castShadow = false; return { v, g, m };
   });
   const shelf = mesh(box(W + 0.5, 0.1, 0.55, 0.04), 0x1a1d28, 0, 4.24, -0.8), from = new THREE.Color(), to = new THREE.Color();
+  const swap = lines.flatMap((l) => (l.shot === 'split' && l.big ? [l.start + l.big[0][0]] : []))[0] ?? 1e9; // then the lesson's own bars come up where these stood
   function explain(t) {
-    const on = world.shot === 'split'; shelf.visible = on; const n = Math.max(0, stages.findLastIndex((x) => t >= x[0])), quick = (stages[n + 1]?.[0] ?? 1e9) - stages[n][0] < 0.12 ? 0.07 : 0.26;
+    const on = world.shot === 'split' && t < swap + 0.06, left = 1 - ease((t - swap + 0.2) / 0.22); shelf.visible = on; const n = Math.max(0, stages.findLastIndex((x) => t >= x[0])), quick = (stages[n + 1]?.[0] ?? 1e9) - stages[n][0] < 0.12 ? 0.07 : 0.26;
     blocks.forEach(({ v, g, m }, i) => {
-      g.visible = on; const b = stages[n][1](v), a = (stages[n - 1] ?? stages[n])[1](v), k = ease((t - stages[n][0] - (quick > 0.1 ? i * 0.012 : 0)) / quick), hop = Math.abs(a[0] - b[0]) > 0.3 ? Math.sin(k * Math.PI) * 0.35 : 0, drop = n ? 1 : back((t - stages[0][0] - i * 0.04) / 0.3);
+      g.visible = on; g.scale.y = Math.max(0.01, left); const b = stages[n][1](v), a = (stages[n - 1] ?? stages[n])[1](v), k = ease((t - stages[n][0] - (quick > 0.1 ? i * 0.012 : 0)) / quick), hop = Math.abs(a[0] - b[0]) > 0.3 ? Math.sin(k * Math.PI) * 0.35 : 0, drop = n ? 1 : back((t - stages[0][0] - i * 0.04) / 0.3);
       g.position.set(mix(a[0], b[0], k), 4.3 + mix(a[1], b[1], k) + hop + (1 - drop) * 3, -0.8 + hop * (i % 2 ? 1.4 : 0.5)); m.material.color.copy(from.set(TINT[a[2]])).lerp(to.set(TINT[b[2]]), k); m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = b[2] === 'p' ? 0.5 : 0.14;
     });
-    for (let i = 0; i < 2; i++) { const l = $(`#g${i}`), x = NOTES.findLast((q) => q[2] === i && t >= q[0] && t < q[1]); l.style.display = on && x ? '' : 'none'; if (!x) continue; const [X, Y] = px(x[3], 4.0, -0.7), q = x[4].startsWith('ROUND') ? 1 : back((t - x[0]) / 0.2); l.innerHTML = `<span class="pill" style="background:#${TINT[x[5]].toString(16).padStart(6, '0')};color:#12141c">${x[4]}</span>`; l.style.left = `${X}px`; l.style.top = `${Y - 24}px`; l.style.transform = `translateX(-50%) scale(${Math.max(0, q)})`; }
+    for (let i = 0; i < 2; i++) { const l = $(`#g${i}`), x = NOTES.findLast((q) => q[2] === i && t >= q[0] && t < q[1]); l.style.display = on && x && t < swap - 0.25 ? '' : 'none'; if (!x) continue; const [X, Y] = px(x[3], 4.0, -0.7), q = x[4].startsWith('ROUND') ? 1 : back((t - x[0]) / 0.2); l.innerHTML = `<span class="pill" style="background:#${TINT[x[5]].toString(16).padStart(6, '0')};color:#12141c">${x[4]}</span>`; l.style.left = `${X}px`; l.style.top = `${Y - 24}px`; l.style.transform = `translateX(-50%) scale(${Math.max(0, q)})`; }
   }
   // Both lists run at one speed until the shuffled one is done; the rest is slowed down so it can be explained.
   const counted = (t) => { const d = start + 120 / rate; return t < d ? (t - start) * rate : 120 + (t - d) * slow; };
@@ -480,26 +481,43 @@ const wide = $('#wide'), W2 = wide.getContext('2d'), has = (p) => lines.some((l)
 // that act, on into the next ones where it is written with a + (then without the names, which only show while nothing moves), or
 // holds the last picture of it, with the names, where it is written with a $, or stops before the names where it is written with a ~.
 const BIG = lines.flatMap((l) => (l.big ?? []).map(([at, id, name, speed = 1, from = 1, to = from, y = 740, y2 = y]) => ({ at: typeof at === 'string' ? wordAt(l, at) : l.start + at, id, act: name.replace(/[+$~]/, ''), on: name.endsWith('+'), bare: name.endsWith('~'), held: name.endsWith('$'), speed, from, to, y, y2 })));
-const FANS = BIG.length && has('name') ? [['quicksort', 's1', 25, 95, 640], ['heart', 's1', 215, 60, 650], ['car-engine', 's1', 230, 0, 620]] : []; // the pictures under the name: x, y and width of the part that shows
-const REEL = Object.fromEntries(await Promise.all([...new Set([...BIG.map((b) => b.id), ...FANS.map(([id]) => id)])].map(async (id) => [id, await (await fetch(`${S}big-${id}-dark.json`)).json()])));
-const NAMES = 5; // so many pictures at the end of each act have the names on them
-const moving = Object.fromEntries(Object.entries(REEL).map(([id, m]) => [id, m.frames.map((_, f) => f).filter((f) => !Object.values(m.acts).some((x) => x > f && x - f <= NAMES))]));
+const REEL = Object.fromEntries(await Promise.all([...new Set(BIG.map((b) => b.id))].map(async (id) => [id, await (await fetch(`${S}big-${id}-dark.json`)).json()])));
+const NAMES = 5; // so many pictures at the end of each act have the names on them, if the film does not say otherwise (film.mjs: none)
+const moving = Object.fromEntries(Object.entries(REEL).map(([id, m]) => [id, m.frames.map((_, f) => f).filter((f) => !Object.values(m.acts).some((x) => x > f && x - f <= (m.names ?? NAMES)))]));
 const bigFrame = (b, t) => { const m = REEL[b.id], from = m.acts[b.act], next = Object.values(m.acts).find((x) => x > from); if (b.held) return next - 1; if (b.on || b.bare) { const run = moving[b.id].filter((f) => f >= from && (b.on || f < next)); return run[clamp(Math.floor((t - b.at) * 30 * b.speed + 1e-3), 0, run.length - 1)]; } return clamp(from + Math.floor((t - b.at) * 30 * b.speed + 1e-3), from, next - 1); };
 const bigShot = (id, f) => `big-${id}-dark-${pad(REEL[id].frames[f])}`;
 {
   const need = new Set(), last = lines.at(-1).end; BIG.forEach((b, i) => { for (let f = bigFrame(b, b.at); f <= bigFrame(b, (BIG[i + 1]?.at ?? last) + 0.07); f++) need.add(bigShot(b.id, f)); });
-  for (const [id, act] of FANS) for (const f of moving[id]) if (f >= REEL[id].acts[act]) need.add(bigShot(id, f)); await Promise.all([...need].map((n) => load(n)));
+  await Promise.all([...need].map((n) => load(n)));
 }
-// "Anything": a wall of the pictures, all moving at once. Each is kept small and cut to what it draws.
-const WALLED = ['volcano', 'lock', 'heart', 'ear', 'car-engine', 'animal-cell', 'eye', 'earthquake-fault', 'speaker', 'leaf', 'battery', 'lungs'], walled = lines.filter((l) => l.panel === 'all');
-const TILES = await Promise.all((walled.length ? WALLED : []).map(async (id) => {
-  const m = await (await fetch(`${S}big-${id}-dark.json`)).json(), run = m.frames.filter((n, f) => f >= m.acts.s1 && !Object.values(m.acts).some((x) => x > f && x - f <= NAMES)), many = Math.ceil((walled.at(-1).end - walled[0].start) * 15) + 1, box = [1e9, 1e9, 0, 0], small = [];
-  for (let k = 0; k < many && 2 * k < run.length; k++) {
-    const img = Object.assign(new Image(), { src: `${S}big-${id}-dark-${pad(run[2 * k])}.png` }); await img.decode(); const c = Object.assign(document.createElement('canvas'), { width: 420, height: Math.round(420 * img.height / img.width) }), d = c.getContext('2d', { willReadFrequently: true }); d.drawImage(img, 0, 0, c.width, c.height); small.push(c);
-    const a = d.getImageData(0, 0, c.width, c.height).data; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (a[(y * c.width + x) * 4 + 3] > 60) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 2); box[3] = Math.max(box[3], y + 2); }
-  }
-  return { small, box };
+// "Anything": the last picture turns out to be one of a wall of them, which reaches over the edges, all moving at once. The wall
+// then stays behind the name and the end card. Each picture is kept small and cut to what it draws; the one it starts from is large.
+const walled = lines.filter((l) => l.panel === 'all'), SEED = walled.length ? BIG.findLast((b) => b.at < walled[0].start) : null, ACROSS_WALL = 5, MIDST = 7, PITCH = [276, 285], TOP_ROW = 137;
+const WALLED = ['heart', 'electric-motor', 'eye', 'earth-layers', 'plant-cell', 'lock', 'animal-cell', 'geyser', 'lungs', 'volcano', 'car-engine', 'ear', 'battery', 'tooth', 'speaker', 'leaf', 'skin', 'roman-bath', 'cone', 'earthquake-fault', 'water-molecules'].filter((id) => id !== SEED?.id); if (SEED) { WALLED.splice(MIDST, 0, SEED.id); WALLED.length = 20; }
+const TILES = await Promise.all((SEED ? WALLED : []).map(async (id, i) => {
+  const all = await load(`wall-${id}`), w = all.width / 8, h = all.height / 6, k = 0.25, c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) }).getContext('2d', { willReadFrequently: true }), box = [w, h, 0, 0]; // sheets of 8 by 6 (film.mjs)
+  for (let n = 0; n < 48; n += 3) c.drawImage(all, n % 8 * w, Math.floor(n / 8) * h, w, h, 0, 0, w * k, h * k);
+  const a = c.getImageData(0, 0, c.canvas.width, c.canvas.height).data; for (let y = 0; y < c.canvas.height; y++) for (let x = 0; x < c.canvas.width; x++) if (a[(y * c.canvas.width + x) * 4 + 3] > 60) { box[0] = Math.min(box[0], x / k); box[1] = Math.min(box[1], y / k); box[2] = Math.max(box[2], (x + 1) / k); box[3] = Math.max(box[3], (y + 1) / k); }
+  const large = i === MIDST ? await Promise.all(Array.from({ length: 48 }, (_, n) => load(`big-${id}-dark-${pad(2 * n)}`))) : null, s = large ? large[0].width / w : 1, [x0, y0, x1, y1] = box.map((v) => v * s);
+  return { box: [x0, y0, x1, y1], w: w * s, h: h * s, fit: Math.min(252 / (x1 - x0), 250 / (y1 - y0)), draw: (n, ...to) => (large ? W2.drawImage(large[n], x0, y0, x1 - x0, y1 - y0, ...to) : W2.drawImage(all, n % 8 * w + x0, Math.floor(n / 8) * h + y0, x1 - x0, y1 - y0, ...to)) };
 }));
+const wall = (t) => { // `k`: from the one picture, as large as it was, to all of them
+  const a = t - walled[0].start, k = ease(a / 0.8), seed = TILES[MIDST], from = 1080 * SEED.to / seed.w, Z = Math.exp(mix(Math.log(from / seed.fit), Math.log(1 + 0.03 * clamp((a - 0.8) / 4)), k)), [bx, by] = [0, 1].map((n) => (seed.box[n] + seed.box[n + 2]) / 2 - [seed.w, seed.h][n] / 2);
+  const X = mix(540 + bx * from, 540, k), Y = mix(SEED.y2 + by * from, TOP_ROW + PITCH[1], k), since = (t - SEED.at) * 15 * SEED.speed;
+  TILES.forEach(({ draw, box: [x0, y0, x1, y1], fit }, i) => {
+    const x = X + (i % ACROSS_WALL - MIDST % ACROSS_WALL) * PITCH[0] * Z, y = Y + (Math.floor(i / ACROSS_WALL) - Math.floor(MIDST / ACROSS_WALL)) * PITCH[1] * Z, w = (x1 - x0) * fit * Z, h = (y1 - y0) * fit * Z; if (x + w / 2 < 0 || x - w / 2 > 1080 || y + h / 2 < 0 || y - h / 2 > 1920) return;
+    W2.globalAlpha = i < ACROSS_WALL ? 1 - clamp((k - 0.8) / 0.15) + clamp((t - walled.at(-1).end) / 0.4) : 1; // the top row is where the bar stands
+    const n = Math.floor((i === MIDST ? since : a * 15 + i * 7) + 1e-3) % 94; draw(n < 48 ? n : 94 - n, x - w / 2, y - h / 2, w, h); // there and back again
+  });
+};
+// The message one writes to Claude, over the picture it brings. A line's `bar` is a list of [when it is sent, what one asks for];
+// it is typed just before that. A line with an empty list keeps the bar as it is.
+const BARS = lines.flatMap((l) => (l.bar ?? []).map(([at, topic]) => ({ at: typeof at === 'string' ? wordAt(l, at) : l.start + at, topic }))), KEY = 0.026;
+const bar = (t, line) => {
+  const el = $('#bar'), first = lines.find((l) => l.bar); el.style.display = line.bar ? 'flex' : 'none'; if (!line.bar) return;
+  const n = Math.max(0, BARS.findLastIndex((b) => t >= b.at - b.topic.length * KEY - 0.1)), { at, topic } = BARS[n], typed = clamp(Math.ceil((t - (at - topic.length * KEY - 0.1)) / KEY), 0, topic.length), q = back((t - first.start) / 0.32), sent = t - at, press = sent > -0.06 && sent < 0.16 ? 0.86 : 1;
+  el.style.transform = `translateX(-50%) translateY(${(1 - q) * -190}px) scale(${sent > 0 ? 1 + 0.035 * Math.exp(-sent * 12) : 1})`; el.innerHTML = `<span style="flex:none">${logoSvg(58, sent > 0 && sent < 0.5 ? sent * 360 : 0)}</span><span style="flex:1">Teach me <b>${topic.slice(0, typed)}</b><i style="opacity:${typed < topic.length || t * 2.4 % 1 < 0.5 ? 1 : 0}"></i></span><em style="flex:none;transform:scale(${press});background:${typed < topic.length ? '#c9ccd4' : '#d97757'}"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></em>`;
+};
 const about = lines.find((l) => l.idea)?.idea, IDEA = about ? { img: await load(`idea-${about}`), ...(await (await fetch(`${S}idea-${about}.json`)).json()) } : null; // a line's `idea` names the lesson, the next one's `oh` the word at which its title lights up
 const CHAPTER = has('chapter') ? await (await fetch('/marketing/reels/chapter.json')).json() : null, PW = 330, PH = 440;
 // The chapter set in pages. Each bar is one of its words, as long as that word is.
@@ -539,16 +557,15 @@ const WIDE = {
     if (oh) { W2.fillStyle = `rgba(255,170,120,${0.95 * oh})`; const [x, y, tw, th] = IDEA.title; W2.beginPath(); W2.roundRect((x + 25) * u, (y - 4) * u, (tw - 17) * u * oh, (th + 5) * u, 16); W2.fill(); }
     W2.restore(); if (!n) return; const r = back((t - from) / 0.25), y = 690 + h / 2 + 108; W2.save(); W2.translate(540, y); W2.scale(r, r); W2.font = '900 50px R'; W2.textAlign = 'center'; W2.fillStyle = '#aeb6c6'; W2.fillText(`${comma(CHAPTER.words)} words`, -250, 18); const k = ease((t - from - 0.1) / 0.3); W2.fillStyle = '#e03a2b'; W2.fillRect(-440, -4, 380 * k, 9); plate(`${n} sentence${n > 1 ? 's' : ''}`, 220, 0, 64, '#d97757'); W2.restore();
   },
-  all: (t) => {
-    const a = t - walled[0].start; TILES.forEach(({ small, box: [x0, y0, x1, y1] }, i) => {
-      const q = back((a - i * 0.035) / 0.26); if (q <= 0) return; const img = small[Math.min(small.length - 1, Math.floor(a * 15 + 1e-3))], w = x1 - x0, h = y1 - y0, s = Math.min(318 / w, 244 / h) * q * (1 + 0.03 * clamp(a / 2));
-      W2.save(); W2.globalAlpha = clamp(q * 2); W2.translate(540 + ((i % 3) - 1) * 346, 285 + Math.floor(i / 3) * 278 + 4 * Math.sin(t * 2.2 + i)); W2.drawImage(img, x0, y0, w, h, -w * s / 2, -h * s / 2, w * s, h * s); W2.restore();
-    });
-  },
+  all: (t) => wall(t),
+  // A new picture takes the place of the one before it. After the sentences their card itself becomes the picture: it lies down where the first list lies.
   big: (t) => {
-    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6), b = BIG[Math.max(0, i)], img = pics[bigShot(b.id, bigFrame(b, t))], next = BIG[i + 1]?.at ?? lines.at(-1).end, fresh = BIG[i - 1]?.id !== b.id, q = fresh ? back((t - b.at) / 0.3) : 1;
-    const go = ease((t - b.at) / Math.min(1.1, next - b.at)), z = mix(b.from, b.to, go) * mix(0.8, 1, q), w = 1080 * z, h = w * img.height / img.width, x = 540 - w / 2, y = mix(b.y, b.y2, go) - h / 2;
-    W2.save(); W2.globalAlpha = fresh ? clamp((t - b.at) / 0.1) : 1; W2.drawImage(img, x, y, w, h); W2.restore();
+    const i = BIG.findLastIndex((b) => t >= b.at - 1e-6); if (i < 0) return; const next = BIG[i + 1]?.at ?? lines.at(-1).end, b = BIG[i], a = t - b.at, fresh = BIG[i - 1]?.id !== b.id, card = !i && IDEA ? clamp(a / 0.46) : 1;
+    const show = (b, t, grow, alpha, up = 1) => { const img = pics[bigShot(b.id, bigFrame(b, t))], go = ease((t - b.at) / Math.min(1.1, (BIG[BIG.indexOf(b) + 1]?.at ?? next) - b.at)), z = mix(b.from, b.to, go) * grow, w = 1080 * z, h = w * img.height / img.width, y = mix(b.y, b.y2, go) - h / 2; W2.save(); W2.globalAlpha = alpha; if (up !== 1) { W2.translate(0, y + h * 0.826); W2.scale(1, up); W2.translate(0, -y - h * 0.826); } W2.drawImage(img, 540 - w / 2, y, w, h); W2.restore(); return [y, h]; };
+    if (fresh && i && a < 0.12) show(BIG[i - 1], b.at - 0.001, 1 + a, 1 - a / 0.12);
+    const [y, h] = b.id === 'quicksort' && fresh ? show(b, t, 1, 1, Math.max(0.01, back(a / 0.34))) : show(b, t, fresh && card === 1 ? mix(0.8, 1, back(a / 0.3)) : 1, fresh ? clamp(a / 0.1) : 1);
+    if (b.id === 'merge') { W2.save(); W2.globalCompositeOperation = 'destination-in'; const g = W2.createLinearGradient(0, 1150, 0, 1240); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); W2.fillStyle = g; W2.fillRect(0, 0, 1080, 1920); W2.restore(); }
+    if (card < 1) { const k = ease(card), ch = 980 * IDEA.img.height / IDEA.img.width, w = mix(1000, 920, k), hh = mix(ch, 130, k); W2.save(); W2.globalAlpha = 1 - clamp((card - 0.7) / 0.3); W2.translate(mix(540, 525, k), mix(690, y + h * 0.42, k)); W2.rotate(-0.075 * k); W2.fillStyle = '#eef2fb'; W2.beginPath(); W2.roundRect(-w / 2, -hh / 2, w, hh, mix(46, 14, k)); W2.fill(); W2.clip(); W2.globalAlpha *= 1 - clamp((card - 0.2) / 0.4); W2.drawImage(IDEA.img, -w / 2, -hh / 2, w, hh); W2.restore(); }
   },
 };
 
@@ -622,6 +639,11 @@ function both(a, key, own) {
 }
 const fans = [0, 1, 2].map(() => { const c = Object.assign(document.createElement('canvas'), { width: 660, height: 710 }); c.style.cssText = 'display:block;width:100%;height:100%'; return c; });
 const ASK = 'Teach me quicksort';
+// The name, before the wall of pictures; what it costs lands under it as it is said.
+const named = (a, nm, site) => {
+  const all = lines.filter((l) => l.panel === 'name'), t = a + all[0].start, pill = (word, text) => { const w = all.flatMap((l) => l.words).find((x) => x.w.toLowerCase().startsWith(word)), q = w ? back((t - w.s + 0.04) / 0.22) : 0; return `<span class="pill" style="background:#f3eee4;color:#12141c;font:900 58px/1 R;padding:22px 38px 16px;transform:scale(${Math.max(0, q)})">${text}</span>`; };
+  return `<div style="width:1000px;flex:none;text-align:center;margin-top:-30px"><div style="font:900 ${Math.min(196, 1700 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:20px;display:flex;justify-content:center;align-items:center;gap:30px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 74px/1 R;padding:22px 50px 14px">MCP</span><span style="font:900 48px/1.1 R;color:${INK.text};text-shadow:0 2px 14px #000">for ${logoSvg(56, a * 60)} Claude${site ? `<br>${site}` : ''}</span></div><div style="margin-top:64px;display:flex;justify-content:center;gap:26px">${pill('free', 'FREE')}${pill('open', 'OPEN SOURCE')}</div></div>`;
+};
 const PANEL = {
   // The tall one: a chat with Claude (`chat` names the lesson), and the lesson's real page over it (`use`), which rises when a
   // chat came before.
@@ -635,12 +657,12 @@ const PANEL = {
   flash: (a) => { const f = clamp((a - 0.95) / 0.32), turn = Math.cos(ease(f) * Math.PI), back2 = turn < 0; return `<div style="position:relative;width:760px;height:520px">${[2, 1].map((i) => `<div style="position:absolute;inset:0;background:${i > 1 ? '#8d93a5' : '#c3c8d6'};border-radius:40px;transform:translate(${i * 16}px,${i * 18}px) rotate(${i * 2}deg)"></div>`).join('')}<div class="card" style="position:absolute;inset:0;border-radius:40px;transform:scaleX(${Math.max(0.02, Math.abs(turn))});display:flex;flex-direction:column;align-items:center;justify-content:center;background:${back2 ? '#e6f4ea' : '#fff'}"><div style="font:900 30px/1 R;letter-spacing:.12em;color:#7a8194;margin-bottom:34px">${back2 ? 'ANSWER' : 'FLASHCARD 1 OF 200'}</div><div style="font:900 ${back2 ? 92 : 66}px/1.15 R;text-align:center">${back2 ? 'Pulmonary<br>and aortic' : 'Which heart valves<br>open in systole?'}</div></div></div>`; },
   name: (a) => {
     const { name: nm, site } = reel.brand;
-    if (FANS.length) FANS.forEach(([id, act, x, y, w], i) => { const c = fans[i].getContext('2d'), run = moving[id].filter((f) => f >= REEL[id].acts[act] && (id !== 'heart' || f < REEL[id].acts.s2)), img = at(bigShot(id, run[Math.floor(a * 30) % run.length])); c.fillStyle = '#232734'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x, y, w, w * 710 / 660, 0, 0, 660, 710); });
-    else FAN.forEach(([id, act, x, y, w], i) => {
+    if (walled.length) return named(a, nm, site);
+    FAN.forEach(([id, act, x, y, w], i) => {
       const m = TOLD[id], c = fans[i].getContext('2d'), img = at(`use-${id}-${pad(m.frames[FANNED(id, act, a)])}`), k = img.width / m.size.width; c.fillStyle = '#fff'; c.fillRect(0, 0, 660, 710); c.drawImage(img, x * k, y * k, w * k, w * k * 710 / 660, 0, 0, 660, 710);
     });
-    const card = (i) => { const q = back((a - 0.3 - [0.12, 0, 0.2][i]) / 0.3), side = i - 1; return `<div class="card fan" style="position:absolute;left:${275 + side * 268}px;top:${(FANS.length ? 462 : 385) + Math.abs(side) * 46}px;width:330px;height:355px;border-radius:26px;z-index:${side ? 0 : 1};opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 420 + Math.sin(a * 2 + i) * 6}px) rotate(${side * 7}deg) scale(${side ? 1 : 1.12})"></div>`; };
-    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:${INK.warm};text-shadow:0 2px 14px #000">Free · open source${site ? `<br>${site}` : ''}</span></div>${FANS.length ? `<div style="position:absolute;left:36px;right:36px;top:322px;height:104px;background:#fff;border:4px solid #d97757;border-radius:34px;display:flex;align-items:center;gap:20px;padding:0 30px;z-index:2;box-shadow:0 16px 40px #2b355026;font:700 40px/1 R;color:#17201f;white-space:nowrap;transform:scale(${Math.max(0, back((a - 0.35) / 0.25))})"><span style="flex:none">${logoSvg(54, a * 40)}</span><span style="padding-top:4px">${ASK.slice(0, clamp(Math.floor((a - 0.55) * 34), 0, ASK.length))}<span style="color:#d97757">|</span></span></div>` : ''}${[0, 1, 2].map(card).join('')}</div>`;
+    const card = (i) => { const q = back((a - 0.3 - [0.12, 0, 0.2][i]) / 0.3), side = i - 1; return `<div class="card fan" style="position:absolute;left:${275 + side * 268}px;top:${385 + Math.abs(side) * 46}px;width:330px;height:355px;border-radius:26px;z-index:${side ? 0 : 1};opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 420 + Math.sin(a * 2 + i) * 6}px) rotate(${side * 7}deg) scale(${side ? 1 : 1.12})"></div>`; };
+    return `<div style="position:relative;width:880px;height:900px;text-align:center"><div style="font:900 ${Math.min(172, 1500 / nm.length)}px/1 R;color:${INK.text};text-shadow:${INK.glow}">${[...nm].map((c, i) => { const q = back((a - i * 0.035) / 0.2); return `<span style="display:inline-block;opacity:${clamp(q * 2)};transform:translateY(${(1 - q) * 70}px) rotate(${(1 - q) * -14}deg)">${c}</span>`; }).join('')}</div><div style="margin-top:14px;display:flex;justify-content:center;align-items:center;gap:26px;transform:scale(${Math.max(0, back((a - 0.45) / 0.25))})"><span class="pill" style="background:#d97757;color:#fff;font:900 60px/1 R;padding:18px 42px 12px">MCP</span><span style="font:900 40px/1.1 R;color:${INK.warm};text-shadow:0 2px 14px #000">Free · open source${site ? `<br>${site}` : ''}</span></div>${[0, 1, 2].map(card).join('')}</div>`;
   },
   mit: () => `<div class="card" style="width:850px;padding:46px 50px;background:#0f141c;color:#e6e9f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:34px"><span style="font:900 46px/1 R">visualize-mcp</span><span class="pill" style="border:3px solid #4fe07f;color:#4fe07f;font:900 32px/1 R">Public</span></div><div style="font:900 60px/1.1 R;margin-bottom:26px">MIT License</div><div style="font:500 34px/1.5 M;color:#aeb6c6">Permission is hereby granted, <span style="background:#d97757;color:#fff;padding:2px 10px;border-radius:8px;white-space:nowrap">free of charge</span>, to any person obtaining a copy of this software…</div></div>`,
   count: (a) => { const step = act('mistake').start / 4, n = Math.min(3, Math.floor(a / step)), since = a - n * step; return `<div style="font:900 ${n < 3 ? 430 : 520}px/.9 R;color:${n < 3 ? '#f3eee4' : '#ff7a4d'};-webkit-text-stroke:36px #0a0d16;paint-order:stroke fill;transform:rotate(${n % 2 ? 4 : -4}deg) scale(${1 + 0.3 * Math.exp(-since * 14)})">${47 + n}</div>`; },
@@ -691,7 +713,7 @@ function draw(frame) {
   if (world.air) camera.position.y += world.air * 0.35;
   drawParticles(t);
   const hit = hits(FX, CUTS, t); if (hit.shake) { camera.position.x += Math.sin(t * 97) * hit.shake * 0.6; camera.position.y += Math.sin(t * 83) * hit.shake; camera.rotation.z += Math.sin(t * 61) * hit.shake * 0.06; }
-  for (const m of DUST) m.visible = !wideOf(line); world.gulp = 0; W2.clearRect(0, 0, 1080, 1920); if (wideOf(line)) WIDE[line.panel](t, line); wide.style.zIndex = wideOf(line) && line.panel !== 'chapter' ? 1 : '';
+  for (const m of DUST) m.visible = !wideOf(line); world.gulp = 0; W2.clearRect(0, 0, 1080, 1920); if (wideOf(line)) WIDE[line.panel](t, line); if (SEED && t >= walled[0].start && line.panel !== 'all') { W2.save(); wall(t); W2.restore(); W2.save(); W2.globalCompositeOperation = 'destination-in'; W2.globalAlpha = mix(1, line.panel === 'name' ? 0.3 : 0.13, ease((t - lines.find((l) => l.start > walled[0].start && l.panel !== 'all').start) / 0.3)); W2.fillRect(0, 0, 1080, 1920); W2.restore(); } bar(t, line); wide.style.zIndex = wideOf(line) && !['chapter', 'all'].includes(line.panel) ? 1 : '';
   if (world.gulp) { const k = Math.sin((t - line.start) * 34) * 0.05; bot.lean.scale.x *= 1.06 + k; bot.lean.scale.y *= 1.02 - k; }
   shoot(scene, camera, hit); drawFx(pen, FX, t);
   bloom.clearRect(0, 0, 270, 480); bloom.drawImage(renderer.domElement, 0, 0, 270, 480); // the light spill, laid over the picture by the page
@@ -699,9 +721,10 @@ function draw(frame) {
 
   // The panel, its tag, and the captions: up to a few words at a time, each landing as it is said.
   const panel = $('#panel'), tag = $('#tag');
-  if (line.panel && !wideOf(line)) {
-    let f = i; while (f > 0 && base(lines[f - 1]) === base(line)) f--;
-    const a = t - lines[f].start; const tall = ['show', 'name'].includes(base(line)); panel.style.top = tall ? '238px' : ''; panel.style.height = tall ? '1020px' : ''; panel.innerHTML = PANEL[base(line)](a, line, line.panel, own); panel.querySelector('.slot')?.append(reelCanvas); if (line.panel === 'show') panel.querySelector('.page').append(page); panel.querySelectorAll('.fan').forEach((x, n) => x.append(fans[n]));
+  const line0 = line.under && t < BIG.find((b) => b.at >= line.start).at ? { ...line, panel: line.under } : line; // what was there before stays until the picture comes
+  if (line0.panel && !wideOf(line0)) {
+    let f = i; while (f > 0 && base(lines[f - 1]) === base(line0)) f--;
+    const a = t - lines[f].start; const tall = ['show', 'name'].includes(base(line0)); panel.style.top = tall ? '238px' : ''; panel.style.height = tall ? '1020px' : ''; panel.innerHTML = PANEL[base(line0)](a, line0, line0.panel, own); panel.querySelector('.slot')?.append(reelCanvas); if (line.panel === 'show') panel.querySelector('.page').append(page); panel.querySelectorAll('.fan').forEach((x, n) => x.append(fans[n]));
     const q = f ? back((a + 0.05) / 0.26) : 1; panel.style.display = 'flex'; panel.style.transform = `translateY(${(1 - q) * 150 + Math.sin(t * 1.7) * 5}px) scale(${0.82 + 0.18 * q}) rotate(${(1 - q) * -7 + Math.sin(t * 1.1) * (tall ? 0.25 : 0.5)}deg) perspective(1500px) rotateY(${(1 - q) * 55 + Math.sin(t * 1.4) * (tall ? 2 : 5)}deg) rotateX(${Math.cos(t * 1.2) * (tall ? 1 : 3)}deg)`; panel.style.opacity = clamp(q * 1.6);
   } else panel.style.display = 'none';
   tag.style.display = line.tag ? '' : 'none';

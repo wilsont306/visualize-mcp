@@ -22,9 +22,13 @@ body{width:1080px;height:1920px;overflow:hidden;font:700 40px/1.2 R;color:#fff;b
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse 75% 62% at 50% 50%,transparent 55%,#000b)}
 #wide{position:absolute;inset:0;width:1080px;height:1920px}
 #ui{z-index:2}
+#bar{position:absolute;top:150px;left:50%;width:920px;height:126px;padding:0 20px 0 34px;display:none;align-items:center;gap:26px;border-radius:40px;background:#fff;color:#17201f;font:700 52px/1 R;white-space:nowrap;box-shadow:0 24px 70px #000a,0 0 90px #d9775755}
+#bar b{color:#d5633f;font-weight:900}
+#bar i{display:inline-block;width:5px;height:54px;margin-left:5px;background:#17201f;vertical-align:-10px}
+#bar em{width:86px;height:86px;border-radius:28px;display:grid;place-content:center}
 #flash{position:absolute;inset:0;background:#fff;opacity:0}
 </style>
 <div id="sky"></div><div id="sky2"></div><canvas id="wide" width="1080" height="1920"></canvas><canvas id="gl" width="1080" height="1920"></canvas><canvas id="bloom" width="270" height="480"></canvas><div id="vig"></div><canvas id="fx" width="1080" height="1920"></canvas>
-<div id="ui"><div id="hud"></div><div id="panel"></div><div id="tag"></div><div id="cap"></div><div id="flash"></div></div>
+<div id="ui"><div id="hud"></div><div id="panel"></div><div id="tag"></div><div id="bar"></div><div id="cap"></div><div id="flash"></div></div>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module" src="/marketing/reels/stage.js"></script>

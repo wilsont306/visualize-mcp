@@ -165,6 +165,7 @@ async function run() {
 // A lesson's idea in its few sentences, sharp enough to fill the video, and where its title and each sentence stand on it.
 const IDEAS = {
   volcano: ['./lessons.json', (x) => x.volcano],
+  merge: ['../../docs/examples/quicksort.json', (x) => ({ ...x, lesson: { ...x.lesson, blocks: [{ ...x.lesson.blocks[0], title: 'Two sorted piles make one', text: 'Take two sorted piles. Compare the two top cards. Take the smaller one. Repeat until both are gone.' }, ...x.lesson.blocks.slice(1)] } })],
   quicksort: ['../../docs/examples/quicksort.json', (x) => ({ ...x, lesson: { ...x.lesson, blocks: [{ ...x.lesson.blocks[0], title: 'Line up a class by height', text: 'Line up a class by height. Pick the last child. Everyone shorter goes left, everyone taller goes right. Then do the same with each side.' }, ...x.lesson.blocks.slice(1)] } })],
 };
 async function idea(id) {

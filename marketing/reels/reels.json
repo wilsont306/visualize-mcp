@@ -1269,6 +1269,342 @@
      ]
     ]
    }
+  ],
+  "anything": [
+   {
+    "who": "bot",
+    "say": "And it can visualize *anything.*",
+    "shot": "show",
+    "panel": "big",
+    "bot": "happy/up/point",
+    "sam": "shock/up",
+    "sfx": [
+     [
+      "keys",
+      0.0
+     ],
+     [
+      "pop",
+      0.55
+     ],
+     [
+      "keys",
+      0.95
+     ],
+     [
+      "pop",
+      1.45
+     ]
+    ],
+    "after": 0.05,
+    "length": 1.75,
+    "bar": [
+     [
+      0.5,
+      "the heart"
+     ],
+     [
+      1.4,
+      "engines"
+     ]
+    ],
+    "big": [
+     [
+      0.55,
+      "heart",
+      "s1",
+      1.3,
+      0.98,
+      1.02,
+      760
+     ],
+     [
+      1.45,
+      "car-engine",
+      "s1",
+      1.6,
+      0.98,
+      1.02,
+      760
+     ]
+    ]
+   },
+   {
+    "who": "sam",
+    "say": "*Anything?*",
+    "shot": "show",
+    "panel": "big",
+    "bot": "smug/sam",
+    "sam": "shock/up",
+    "sfx": [
+     [
+      "keys",
+      0.0
+     ],
+     [
+      "boom",
+      0.45
+     ]
+    ],
+    "after": 0.45,
+    "length": 1.35,
+    "bar": [
+     [
+      0.42,
+      "volcanoes"
+     ]
+    ],
+    "big": [
+     [
+      0.45,
+      "volcano",
+      "s1",
+      1.5,
+      0.98,
+      1.04,
+      760
+     ]
+    ]
+   },
+   {
+    "who": "bot",
+    "say": "Yes. *Anything.*",
+    "shot": "show2",
+    "panel": "all",
+    "bot": "smug/cam/up",
+    "sam": "shock/up/up",
+    "sfx": [
+     [
+      "whoosh",
+      0
+     ],
+     [
+      "sparkle",
+      0.5
+     ]
+    ],
+    "after": 0.7,
+    "length": 1.7,
+    "bar": [
+     [
+      0.35,
+      "anything"
+     ]
+    ],
+    "speed": 0.98
+   }
+  ],
+  "name": [
+   {
+    "who": "bot",
+    "say": "It's called the *Visualize* MCP.",
+    "shot": "show2",
+    "panel": "name",
+    "bot": "happy/up/up",
+    "sam": "happy/up",
+    "sfx": [
+     [
+      "pop",
+      0
+     ],
+     [
+      "whoosh",
+      0.25
+     ]
+    ],
+    "after": 0.1,
+    "speed": 1.1,
+    "fx": [
+     [
+      "ring",
+      0.32,
+      540,
+      600
+     ],
+     [
+      "spark",
+      0.32,
+      540,
+      560
+     ]
+    ]
+   },
+   {
+    "who": "bot",
+    "say": "It's *free.* And it's *open source.*",
+    "shot": "show2",
+    "panel": "name",
+    "bot": "happy/cam/up",
+    "sam": "shock/up/up",
+    "sfx": [
+     [
+      "stamp",
+      "free"
+     ],
+     [
+      "stamp",
+      "open"
+     ]
+    ],
+    "after": 0.35
+   }
+  ],
+  "short": [
+   {
+    "who": "sam",
+    "say": "I have to read *all this?*",
+    "shot": "show",
+    "panel": "chapter",
+    "bot": "flat/sam",
+    "sam": "sad/up",
+    "sfx": [
+     [
+      "whoosh",
+      0
+     ],
+     [
+      "ticks",
+      0.3
+     ]
+    ],
+    "after": 0.35,
+    "speed": 1.05
+   },
+   {
+    "who": "bot",
+    "say": "Nope. *Give it here.*",
+    "shot": "show2",
+    "panel": "eat",
+    "bot": "happy/up/up",
+    "sam": "shock/bot",
+    "sfx": [
+     [
+      "whoosh",
+      0.1
+     ],
+     [
+      "pop",
+      0.55
+     ],
+     [
+      "pop",
+      0.75
+     ],
+     [
+      "pop",
+      0.95
+     ]
+    ],
+    "after": 0.1,
+    "length": 1.3
+   },
+   {
+    "who": "bot",
+    "say": "Start with *four sentences.*",
+    "shot": "show3",
+    "panel": "idea",
+    "bot": "happy/up",
+    "sam": "shock/up",
+    "sfx": [
+     [
+      "pop",
+      0.02
+     ],
+     [
+      "ding",
+      "four"
+     ]
+    ],
+    "after": 0.35,
+    "idea": "merge"
+   }
+  ],
+  "runs": [
+   {
+    "who": "bot",
+    "say": "Now *watch* this.",
+    "shot": "show",
+    "panel": "big",
+    "bot": "happy/up/up",
+    "sam": "shock/up",
+    "sfx": [
+     [
+      "whoosh",
+      0
+     ],
+     [
+      "sparkle",
+      0.4
+     ]
+    ],
+    "after": 0.1,
+    "length": 2.7,
+    "big": [
+     [
+      0,
+      "merge",
+      "s1",
+      1.5,
+      1.04,
+      1.04,
+      728
+     ]
+    ],
+    "tag": "@ Claude + *Visualize MCP*",
+    "speed": 1.1
+   },
+   {
+    "who": "sam",
+    "say": "Oh. It just keeps *merging.*",
+    "shot": "show",
+    "panel": "big",
+    "bot": "smug/sam",
+    "sam": "happy/up",
+    "sfx": [
+     [
+      "ding",
+      "merging"
+     ],
+     [
+      "sparkle",
+      1.35
+     ]
+    ],
+    "after": 0.35,
+    "tag": "@ Claude + *Visualize MCP*"
+   }
+  ],
+  "ask": [
+   {
+    "who": "bot",
+    "say": "You just *ask* for it.",
+    "shot": "show",
+    "panel": "big",
+    "bot": "happy/up/point",
+    "sam": "happy/up",
+    "sfx": [
+     [
+      "whoosh",
+      0
+     ],
+     [
+      "keys",
+      0.3
+     ],
+     [
+      "pop",
+      0.8
+     ]
+    ],
+    "after": 0.2,
+    "length": 1.5,
+    "bar": [
+     [
+      0.8,
+      "merge sort"
+     ]
+    ]
+   }
   ]
  },
  "reels": {
@@ -1278,9 +1614,11 @@
    "student": "jun",
    "order": [
     "hook",
-    "what",
-    "free",
-    "does-heart",
+    "name",
+    "short",
+    "runs",
+    "ask",
+    "anything",
     "end"
    ],
    "parts": {
@@ -1333,10 +1671,10 @@
    "order": [
     "hook",
     "short",
-    "seen",
-    "more",
+    "runs",
+    "ask",
+    "anything",
     "name",
-    "free-b",
     "end"
    ],
    "parts": {
@@ -1379,312 +1717,8 @@
        ]
       ]
      }
-    ],
-    "short": [
-     {
-      "who": "sam",
-      "say": "I have to read *all this?*",
-      "shot": "show",
-      "panel": "chapter",
-      "bot": "flat/sam",
-      "sam": "sad/up",
-      "sfx": [
-       [
-        "whoosh",
-        0
-       ],
-       [
-        "ticks",
-        0.3
-       ]
-      ],
-      "after": 0.35,
-      "speed": 1.05
-     },
-     {
-      "who": "bot",
-      "say": "Nope. *Give it here.*",
-      "shot": "show2",
-      "panel": "eat",
-      "bot": "happy/up/up",
-      "sam": "shock/bot",
-      "sfx": [
-       [
-        "whoosh",
-        0.1
-       ],
-       [
-        "pop",
-        0.55
-       ],
-       [
-        "pop",
-        0.75
-       ],
-       [
-        "pop",
-        0.95
-       ]
-      ],
-      "after": 0.1,
-      "length": 1.3
-     },
-     {
-      "who": "bot",
-      "say": "Now it's *four sentences.*",
-      "shot": "show3",
-      "panel": "idea",
-      "bot": "happy/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "pop",
-        0.02
-       ],
-       [
-        "ding",
-        "four"
-       ]
-      ],
-      "after": 0.1,
-      "length": 2.2
-     },
-     {
-      "who": "sam",
-      "say": "Oh. Like a *bottle of cola.*",
-      "shot": "show",
-      "panel": "idea",
-      "bot": "smug/sam",
-      "sam": "happy/up",
-      "sfx": [
-       [
-        "sparkle",
-        "bottle"
-       ]
-      ],
-      "after": 0.25
-     }
-    ],
-    "seen": [
-     {
-      "who": "bot",
-      "say": "Then it builds it in *3D.*",
-      "shot": "show2",
-      "panel": "big",
-      "bot": "happy/up/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "whoosh",
-        0
-       ],
-       [
-        "sparkle",
-        0.45
-       ]
-      ],
-      "after": 0.1,
-      "length": 2.55,
-      "big": [
-       [
-        0,
-        "volcano",
-        "page",
-        1,
-        0.99,
-        0.99,
-        640
-       ],
-       [
-        0.35,
-        "volcano",
-        "turn",
-        1.1,
-        0.99,
-        0.99,
-        640
-       ],
-       [
-        1.6,
-        "volcano",
-        "s1~",
-        0.68,
-        1.0,
-        1.66,
-        640,
-        610
-       ]
-      ],
-      "tag": "@ Claude + *Visualize MCP*"
-     },
-     {
-      "who": "sam",
-      "say": "No *way.*",
-      "shot": "show3",
-      "panel": "big",
-      "bot": "happy/up",
-      "sam": "shock/up/up",
-      "sfx": [
-       [
-        "boom",
-        0.12
-       ]
-      ],
-      "after": 0.2,
-      "length": 1.85,
-      "big": [
-       [
-        0,
-        "volcano",
-        "s2~",
-        0.68,
-        1.66,
-        1.4,
-        610,
-        735
-       ],
-       [
-        0.95,
-        "volcano",
-        "s2$",
-        1,
-        0.985,
-        0.965,
-        720
-       ]
-      ],
-      "tag": "@ Claude + *Visualize MCP*",
-      "speed": 1.1
-     }
-    ],
-    "more": [
-     {
-      "who": "bot",
-      "say": "It does *hearts.*",
-      "shot": "show",
-      "panel": "big",
-      "bot": "happy/up/point",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "pop",
-        0.05
-       ]
-      ],
-      "after": 0.02,
-      "length": 0.95,
-      "big": [
-       [
-        0,
-        "heart",
-        "s1~",
-        0.68,
-        1.05,
-        1.2
-       ]
-      ],
-      "tag": "@ Claude + *Visualize MCP*"
-     },
-     {
-      "who": "bot",
-      "say": "*Engines.*",
-      "shot": "show",
-      "panel": "big",
-      "bot": "happy/up/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "pop",
-        0
-       ]
-      ],
-      "after": 0.02,
-      "length": 1.0,
-      "big": [
-       [
-        0,
-        "car-engine",
-        "s2+",
-        2.2,
-        0.95,
-        1.05
-       ]
-      ],
-      "tag": "@ Claude + *Visualize MCP*"
-     },
-     {
-      "who": "bot",
-      "say": "Even *earthquakes.*",
-      "shot": "show",
-      "panel": "big",
-      "bot": "smug/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "pop",
-        0
-       ]
-      ],
-      "after": 0.15,
-      "length": 1.2,
-      "big": [
-       [
-        0,
-        "earthquake-fault",
-        "s2+",
-        1.3,
-        1.35,
-        1.6
-       ]
-      ],
-      "tag": "@ Claude + *Visualize MCP*"
-     }
-    ],
-    "name": [
-     {
-      "who": "bot",
-      "say": "It's called the *Visualize* MCP. It plugs into *Claude.*",
-      "shot": "show",
-      "bot": "happy/up/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "pop",
-        0
-       ],
-       [
-        "whoosh",
-        0.25
-       ],
-       [
-        "keys",
-        0.55
-       ]
-      ],
-      "after": 0.4,
-      "panel": "name",
-      "speed": 1.1,
-      "fx": [
-       [
-        "ring",
-        0.32,
-        540,
-        420
-       ],
-       [
-        "spark",
-        0.32,
-        540,
-        420
-       ]
-      ]
-     }
     ]
    }
-  },
-  "apps-b": {
-   "like": "apps-d",
-   "light": true
   },
   "apps-c": {
    "world": "crush",
@@ -1692,9 +1726,9 @@
    "student": "jun",
    "order": [
     "hook",
-    "free-c",
-    "what-c",
-    "does-engine",
+    "asks",
+    "anything",
+    "name",
     "end"
    ],
    "parts": {
@@ -1751,6 +1785,65 @@
       ],
       "after": 0.1
      }
+    ],
+    "asks": [
+     {
+      "who": "bot",
+      "say": "You just *ask* for it.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "keys",
+        0.25
+       ],
+       [
+        "pop",
+        0.88
+       ]
+      ],
+      "after": 0.2,
+      "length": 2.38,
+      "bar": [
+       [
+        0.88,
+        "merge sort"
+       ]
+      ],
+      "big": [
+       [
+        0.93,
+        "merge",
+        "s1",
+        1.5,
+        1.04,
+        1.08,
+        728
+       ]
+      ]
+     },
+     {
+      "who": "sam",
+      "say": "Oh. It just keeps *merging.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "smug/sam",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "ding",
+        "merging"
+       ]
+      ],
+      "after": 0.9,
+      "bar": []
+     }
     ]
    }
   },
@@ -1760,10 +1853,9 @@
    "student": "jun",
    "order": [
     "hook",
-    "free-b",
-    "does-quicksort",
-    "what-b",
-    "any",
+    "name",
+    "asks",
+    "anything",
     "end"
    ],
    "parts": {
@@ -1824,6 +1916,66 @@
       ],
       "after": 0.1
      }
+    ],
+    "asks": [
+     {
+      "who": "bot",
+      "say": "Now you can *ask Claude.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "keys",
+        0.25
+       ],
+       [
+        "pop",
+        1.036
+       ]
+      ],
+      "after": 0.2,
+      "length": 2.54,
+      "bar": [
+       [
+        1.04,
+        "how locks work"
+       ]
+      ],
+      "big": [
+       [
+        1.09,
+        "lock",
+        "s1",
+        1.3,
+        0.98,
+        1.02,
+        760
+       ]
+      ],
+      "under": "name"
+     },
+     {
+      "who": "sam",
+      "say": "Oh. The *pins* line up.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "smug/sam",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "ding",
+        "last"
+       ]
+      ],
+      "after": 0.35,
+      "bar": []
+     }
     ]
    }
   },
@@ -1834,9 +1986,9 @@
    "order": [
     "hook",
     "versus",
-    "does-heart",
-    "free",
-    "what-c",
+    "asks",
+    "anything",
+    "name",
     "end"
    ],
    "parts": {
@@ -1903,6 +2055,190 @@
       "after": 0.1,
       "panel": "flash",
       "tag": "STUDY *APPS*"
+     }
+    ],
+    "asks": [
+     {
+      "who": "bot",
+      "say": "Try *asking Claude* instead.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "keys",
+        0.25
+       ],
+       [
+        "pop",
+        0.828
+       ]
+      ],
+      "after": 0.2,
+      "length": 2.33,
+      "bar": [
+       [
+        0.83,
+        "heart valves"
+       ]
+      ],
+      "big": [
+       [
+        0.88,
+        "heart",
+        "s1",
+        1.1,
+        0.98,
+        1.02,
+        760
+       ]
+      ],
+      "under": "flash"
+     },
+     {
+      "who": "sam",
+      "say": "Oh. *That's* what they do.",
+      "shot": "show",
+      "panel": "big",
+      "bot": "smug/sam",
+      "sam": "happy/up",
+      "sfx": [
+       [
+        "ding",
+        0.3
+       ]
+      ],
+      "after": 0.35,
+      "bar": []
+     }
+    ],
+    "anything": [
+     {
+      "who": "bot",
+      "say": "And it can visualize *anything.*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "happy/up/point",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "keys",
+        0.0
+       ],
+       [
+        "pop",
+        0.55
+       ],
+       [
+        "keys",
+        0.95
+       ],
+       [
+        "pop",
+        1.45
+       ]
+      ],
+      "after": 0.05,
+      "length": 1.75,
+      "bar": [
+       [
+        0.5,
+        "the cell"
+       ],
+       [
+        1.4,
+        "engines"
+       ]
+      ],
+      "big": [
+       [
+        0.55,
+        "animal-cell",
+        "s1",
+        1.3,
+        0.98,
+        1.02,
+        760
+       ],
+       [
+        1.45,
+        "car-engine",
+        "s1",
+        1.6,
+        0.98,
+        1.02,
+        760
+       ]
+      ]
+     },
+     {
+      "who": "sam",
+      "say": "*Anything?*",
+      "shot": "show",
+      "panel": "big",
+      "bot": "smug/sam",
+      "sam": "shock/up",
+      "sfx": [
+       [
+        "keys",
+        0.0
+       ],
+       [
+        "boom",
+        0.45
+       ]
+      ],
+      "after": 0.45,
+      "length": 1.35,
+      "bar": [
+       [
+        0.42,
+        "volcanoes"
+       ]
+      ],
+      "big": [
+       [
+        0.45,
+        "volcano",
+        "s1",
+        1.5,
+        0.98,
+        1.04,
+        760
+       ]
+      ]
+     },
+     {
+      "who": "bot",
+      "say": "Yes. *Anything.*",
+      "shot": "show2",
+      "panel": "all",
+      "bot": "smug/cam/up",
+      "sam": "shock/up/up",
+      "sfx": [
+       [
+        "whoosh",
+        0
+       ],
+       [
+        "sparkle",
+        0.5
+       ]
+      ],
+      "after": 0.7,
+      "length": 1.7,
+      "bar": [
+       [
+        0.35,
+        "anything"
+       ]
+      ],
+      "speed": 0.98
      }
     ]
    }
@@ -3173,11 +3509,10 @@
    "order": [
     "hook",
     "race",
-    "what",
     "split",
-    "quiz",
-    "any",
-    "free-b",
+    "ask",
+    "anything",
+    "name",
     "end"
    ],
    "parts": {
@@ -3326,69 +3661,6 @@
       "bot": "smug/cam",
       "after": 0.2,
       "tag": "*QUICKSORT* · SAME 32 NUMBERS"
-     }
-    ],
-    "what": [
-     {
-      "who": "bot",
-      "say": "Ask the *Visualize* MCP.",
-      "shot": "show",
-      "bot": "happy/up/point",
-      "sam": "flat/up",
-      "sfx": [
-       [
-        "pop",
-        0
-       ],
-       [
-        "keys",
-        0.05
-       ],
-       [
-        "whoosh",
-        0.85
-       ]
-      ],
-      "after": 0.1,
-      "panel": "chat",
-      "chat": "quicksort",
-      "tag": "@ CLAUDE + *VISUALIZE*",
-      "length": 1.75,
-      "ask": "Teach me quicksort"
-     },
-     {
-      "who": "bot",
-      "say": "You get a real lesson. That *runs.*",
-      "shot": "show2",
-      "bot": "happy/up/up",
-      "sam": "shock/up",
-      "sfx": [
-       [
-        "whoosh",
-        0
-       ],
-       [
-        "blips",
-        "that"
-       ]
-      ],
-      "after": 1.1,
-      "panel": "show",
-      "use": [
-       [
-        0,
-        "quicksort",
-        "open+",
-        1.3
-       ],
-       [
-        "that",
-        "quicksort",
-        "run",
-        1.7
-       ]
-      ],
-      "tag": "A REAL LESSON IN @ CLAUDE"
      }
     ],
     "split": [
@@ -3569,95 +3841,58 @@
       "speed": 1.12
      }
     ],
-    "free-b": [
+    "ask": [
      {
-      "who": "bot",
-      "say": "*Visualize* is free. And the code is *open source.*",
-      "shot": "bot",
-      "bot": "happy/cam/up",
-      "sam": "happy/up",
-      "sfx": [
-       [
-        "pop",
-        0
-       ],
-       [
-        "ding",
-        "last"
-       ]
-      ],
-      "after": 0.3,
-      "panel": "mit",
-      "tag": "FREE · *OPEN SOURCE*",
-      "fx": [
-       [
-        "ring",
-        "hot",
-        540,
-        600
-       ],
-       [
-        "spark",
-        "hot",
-        540,
-        600
-       ]
-      ]
-     }
-    ],
-    "quiz": [
-     {
-      "who": "bot",
-      "say": "Then it *quizzes* you on it.",
-      "shot": "show3",
+      "who": "sam",
+      "say": "Why did nobody *show* me that?",
+      "shot": "split",
+      "panel": "big",
+      "act": "asked",
       "bot": "smug/sam",
-      "sam": "flat/up",
-      "sfx": [
-       [
-        "pop",
-        0.5
-       ],
-       [
-        "ding",
-        0.95
-       ]
-      ],
-      "after": 0.1,
-      "panel": "show",
-      "use": [
-       [
-        0,
-        "quicksort",
-        "quiz",
-        1.25
-       ]
-      ],
-      "tag": "A REAL LESSON IN @ CLAUDE",
-      "length": 1.35
+      "sam": "shock/bot",
+      "sfx": [],
+      "after": 0.05,
+      "tag": "*QUICKSORT* · THE FIX"
      },
      {
       "who": "bot",
-      "say": "Wrong? It tells you *why.*",
-      "shot": "show",
+      "say": "You can just *ask* for it.",
+      "shot": "split",
+      "panel": "big",
       "bot": "happy/up/point",
-      "sam": "sad/up",
+      "sam": "happy/up",
       "sfx": [
        [
-        "buzz",
+        "whoosh",
         0
-       ]
-      ],
-      "after": 0.3,
-      "panel": "show",
-      "use": [
+       ],
        [
-        0,
-        "quicksort",
-        "told",
-        1
+        "keys",
+        0.35
+       ],
+       [
+        "pop",
+        0.8
        ]
       ],
-      "tag": "A REAL LESSON IN @ CLAUDE"
+      "after": 1.0,
+      "bar": [
+       [
+        0.8,
+        "quicksort"
+       ]
+      ],
+      "big": [
+       [
+        0.9,
+        "quicksort",
+        "s1",
+        1.0,
+        0.86,
+        0.86,
+        600
+       ]
+      ]
      }
     ]
    }
