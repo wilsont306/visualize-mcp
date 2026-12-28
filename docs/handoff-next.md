@@ -1,6 +1,6 @@
 # Handoff: what comes after 0.8.0
 
-For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 07:10 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
+For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 07:15 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@ For whoever takes this over, a person or an agent such as T3 Code, Codex or a ne
 | 0.8.0 | Out everywhere: `main`, npm, the GitHub release, the hosted server, the website |
 | Small fixes for the 3D eye, the can and the VS Code button | Done and tested on `claude/after-080`. Not merged |
 | A page for each lesson at an address of its own | Being built on `claude/lesson-links`. Unfinished work is saved now and then on `claude/unfinished-lesson-links` |
-| Accounts, with lessons saved in a Neon database | Planned, see below. Not started |
+| Accounts, with lessons saved in a Neon database | Planned, see below. Will be on `claude/accounts` |
 
 Nothing of this is live. Merging into `main`, the hosted server, the website, npm and releases each need the owner's yes first.
 
@@ -30,9 +30,11 @@ Some chats don't show the lesson. In the Code tab of the Claude app on an iPhone
 - `teach` puts a finished lesson in the KV namespace for 24 hours under a random id of at least 128 bits. It does not wait for the database, so a slow or missing database never stops a lesson.
 - The page at `/l/<id>` asks the student to sign in if they are not. Then it moves the lesson into the database under their account, in one insert that only the first account can win. A copy that is never opened is gone after 24 hours.
 - A page "My lessons" lists them. The student can delete a lesson, sign out, and delete the account with everything in it.
-- No passwords: the free plan gives a request 10 ms of processor time, too little to hash one safely. The way to sign in is being looked into (a code by email through Neon's own sign-in, or Google).
-- Kept about a person: the email address, the lessons, and when a session ends. A short privacy page says so in plain words.
-- The database address is a secret of the Worker, `DATABASE_URL`. It is never written into code, a chat, a log or a file.
+- Sign in with Google, done by hand in the Worker with its OpenID Connect code flow (PKCE, state, nonce). No passwords: the free plan gives a request 10 ms of processor time, too little to hash one safely. Codes by email need a domain of one's own, which there isn't yet: Neon's shared mail address is meant for development only.
+- A lesson's page is served with a `sandbox` policy without `allow-same-origin`, so code in a lesson can't use the student's session.
+- Kept about a person: the number Google gives for the account (`sub`), the lessons, and when a session ends. No name, no email address. A short privacy page says so in plain words.
+- Tables in Postgres over `@neondatabase/serverless` by HTTP, lessons as `text`, a role for the app that can do only what it needs. Some errors of that driver hold the whole connection string with its password, so they are never logged as they are.
+- Three secrets of the Worker: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. They are never written into code, a chat, a log or a file. While one is missing, the server works as 0.8.0 does.
 
 ### Before it goes live
 
@@ -41,9 +43,10 @@ Tests with one account trying to open another's lesson, a review for safety and 
 ## What only the owner can do
 
 1. Make a Neon account and a project at [neon.com](https://neon.com). The free plan is enough to start.
-2. In Cloudflare, open the Worker `learn-mcp`, then its settings, then variables and secrets. Add a secret named `DATABASE_URL` and paste the connection string from Neon.
+2. Make a web client for signing in with Google in the Google Cloud console.
+3. In Cloudflare, open the Worker `learn-mcp`, then its settings, then variables and secrets. Add the three secrets named above.
 
-The code has to be finished first, so there is no hurry with either.
+`docs/accounts.md` on the branch will have each click. The code has to be finished first, so there is no hurry.
 
 ## Deploying from a machine that can't upload assets
 
