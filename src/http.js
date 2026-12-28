@@ -6,9 +6,9 @@
 // Settings, from the environment:
 //   PORT             port to listen on (3000)
 //   HOST             address to listen on (127.0.0.1; 0.0.0.0 in the Docker image)
-//   LEARN_DATA_DIR   a directory to keep research and lessons in, so they survive restarts (memory only if unset)
-//   LEARN_KEEP_DAYS  how long research and lessons are kept (30)
-//   LEARN_MAX_BRIEFS how many of both are kept in memory at most, oldest dropped first (5000)
+//   LEARN_DATA_DIR   a directory to keep research in, so it survives restarts (memory only if unset)
+//   LEARN_KEEP_DAYS  how long saved research is kept (30)
+//   LEARN_MAX_BRIEFS how many briefs are kept in memory at most, oldest dropped first (5000)
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

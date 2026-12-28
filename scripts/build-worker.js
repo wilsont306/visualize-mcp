@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { buildLesson } from '../src/page.js';
 import { pageAddresses } from '../src/learn.js';
-import { pageHashes } from '../src/link.js';
+import { pageHashes } from '../worker/link.js';
 import { readModels, readPictures } from '../src/pictures.js';
 
 const html = await buildLesson();

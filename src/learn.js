@@ -235,8 +235,9 @@ While the student works through a lesson, tutor them; don't lecture:
  * page and its address, once for all of them.
  * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs. A lesson goes to the student on a page of its own
  * too, for a chat that can't show it. store.saveLesson(name, html), when present, writes it as a standalone file and returns
- * its path (the local server). store.keepLesson(id, lesson), when present, keeps what the page needs of it (a hosted one),
- * and link.js gives the page at <base>/l/<id>: the factory takes the address the server is reached at, { base }.
+ * its path (the local server). store.keepLesson(id, lesson, what), when present, keeps what the page needs of it and what the
+ * student calls it, for one day (the hosted server on Cloudflare): worker/accounts.js gives the page at <base>/l/<id> to a
+ * student who signs in, and then it stays in their account. The factory takes the address the server is reached at, { base }.
  * store.savePhoto(name, facts) and store.loadPhoto(name), when present, keep what Wikimedia Commons said about a photo.
  * store.keeps, when present, says for how many days and where ({ days, where }), for the reply on a student's own notes.
  * page() gives the lesson page without a lesson (the UI resource); bake(params, models), needed only with saveLesson, gives
@@ -430,7 +431,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
 
   // What is kept of the student's own material, and for how long.
-  const keptNote = (own, theirs) => (own.length ? [`Of ${theirs} ${store.saveLesson || store.keepLesson ? 'this research and the pages of the lessons made from it are' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.${store.keepLesson ? " Anyone who has a lesson's link can open that lesson." : ''}`] : []);
+  const keptNote = (own, theirs) => (own.length ? [`Of ${theirs} ${store.keeps?.pages ? 'this research and the pages of the lessons made from it are' : store.keepLesson ? 'this research is' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.${store.keepLesson ? ' A lesson made from it waits at its link for one day. Once they open it there and sign in, it stays in their account until they delete it.' : ''}`] : []);
   const PROGRAM = 'a program whose output they predict, then one they change';
   async function saveResearch(brief) {
     const problems = checkBrief(brief);
@@ -534,14 +535,15 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   };
 
   // The page of a lesson outside the chat: { file }, its path, where the store writes files; { link }, where it keeps the
-  // lesson for a page at base; {} where neither could be done, as the lesson comes all the same. The link has an id of its
-  // own, of 128 random bits: whoever has it can open the lesson, and gets no further, not to the research.
-  async function pageOf(shown, base) {
+  // lesson for a page at base; {} where neither is done, as the lesson comes all the same. The link has an id of its own, of 128
+  // random bits: the first who opens it with an account has the lesson, and gets no further, not to the research.
+  // what: what the student calls it.
+  async function pageOf(shown, what, base) {
     try {
       if (store.saveLesson) return { file: await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake(shown, await stock.modelsOf(shown.lesson))) };
       if (!store.keepLesson || !base) return {};
       const id = randomHex(16);
-      await store.keepLesson(id, shown);
+      await store.keepLesson(id, shown, what);
       return { link: `${base}/l/${id}` };
     } catch (err) {
       log(`The lesson's ${store.saveLesson ? 'file could not be written' : 'link could not be made'}: ${err.stack ?? err}`);
@@ -549,10 +551,10 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     }
   }
   // Some chats don't show the page, and Claude can't see which. So it hands the page over with each lesson, and says nothing of
-  // what the student sees. what: what they call it.
+  // what the student sees.
   const handOver = ({ file, link }, what) =>
     [
-      link && `Give the student this link in every reply that brings a ${what}, in a plain sentence such as "If you don't see the ${what} here, open it at ${link}".`,
+      link && `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. The first time you sign in with Google, and then it is yours to keep." It waits there for one day.`,
       file && `Give the student this file in every reply that brings a ${what}, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the ${what} here, open this file in your browser".`,
       `You can't see whether the ${what} opened, so don't say that it did.`,
       `If they can't see it, ${link ? 'give the link again' : file ? 'give the file again' : 'go through it with them in the chat'}, and don't build the ${what} again as a page or an artifact of your own.`,
@@ -595,8 +597,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const all = cited(named.blocks).size === 0;
     const used = cited(lesson.blocks);
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: sources.filter((s) => all || used.has(s.id)), references, safety });
-    const alone = await pageOf({ brief: shown, lesson, media }, base);
     const what = practice ? 'practice set' : 'lesson';
+    const alone = await pageOf({ brief: shown, lesson, media }, what, base);
     const scenes = named.blocks.filter((b) => b.type === 'scene');
     const about3D = await Promise.all(scenes.map(async (b) => `- ${await stock.explained(b.picture)}`));
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
@@ -682,7 +684,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const { corrections = [] } = brief;
     const used = new Set([...topics, ...corrections].flatMap((x) => x.sources));
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.has(s.id)), references: [], safety: [], ...(corrections.length ? { corrections: corrections.map(({ text, sources }) => ({ text, sources })) } : {}) });
-    const alone = await pageOf({ brief: shown, lesson, media: {} }, base);
+    const alone = await pageOf({ brief: shown, lesson, media: {} }, 'test', base);
     // By their number on the page, which is what the student says.
     const rounded = questions.flatMap((q, k) => {
       const from = q.kind === 'number' && roundedFrom(q);
@@ -853,8 +855,8 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Test me',
         description: EXAM_DESCRIPTION,
-        // It adds a test, on a page of its own, and takes nothing away.
-        annotations: { destructiveHint: false },
+        // Where it keeps nothing of the test, a chat need not ask before it.
+        annotations: { readOnlyHint: !store.saveLesson && !store.keepLesson, destructiveHint: false },
         inputSchema: inputs.exam,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
