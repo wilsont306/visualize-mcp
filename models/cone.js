@@ -218,7 +218,7 @@ export function make() {
       return [
         { id: 'cone', at: inCone(s, -(0.41 * R + w / 2), 0.41 * H, 0.01), dx: -200, dy: 10, near: 13 },
         { id: 'water', at: inCone(s, 0, s.tip ? 0.45 * high : 0.7 * high, 0.02), dx: 150, dy: -120, near: 12 },
-        { id: 'can', at: V(CAN + R + TIN / 2, 0.82 * H, 0.01), dx: 120, dy: -30, near: 13 },
+        { id: 'can', at: V(CAN + R + TIN / 2, 0.44 * H, 0.01), dx: 120, dy: -30, near: 17 },
       ];
     },
   };

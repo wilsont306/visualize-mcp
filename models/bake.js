@@ -183,7 +183,7 @@ const picked = (list, k, keep) => Float32Array.from(keep.flatMap((i) => Array.fr
 
 /** it: what a model's make() gives: { model, pose(t), names(t), view, floor, steps, squeeze }, t from 0 to its last step. small: the ids of the parts that get their name only from near. */
 export function bake(it, id, { off = OFF, small = [] } = {}) {
-  const { squeeze = { value: 0 }, steps = 1, also, signs = [], free = [], simplified, times } = it;
+  const { squeeze = { value: 0 }, steps = 1, also, signs = [], simplified, times } = it;
   const moments = MOMENTS * steps + 1;
   const thinned = []; // to see what shows from the front
 
@@ -352,7 +352,7 @@ export function bake(it, id, { off = OFF, small = [] } = {}) {
     ...Object.entries(told).map(([id, n]) => ({ id, room: 0.5, ...n })),
   ].map(({ at, beside, ...n }) => ({ ...n, ...(beside ? { beside: once(sides[n.id] ?? [beside]) } : {}), at: moves[n.id] ? once(moves[n.id].map(place)) : [place(at)] }));
   const packed = stream.packed();
-  return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(free.length ? { free: free.map((one) => ({ ...one, at: place(one.at) })) } : {}), ...(simplified ? { simplified } : {}), ...(times ? { times } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
+  return { model: { v: 1, id, moments: MOMENTS, steps, fine: FINE, floor: it.floor, view, names: said, small: close, signs, ...(simplified ? { simplified } : {}), ...(times ? { times } : {}), pieces, lines, numbers: stream.all.length, data: packed.toString('base64') }, faces, points };
 }
 
 if (import.meta.filename === process.argv[1]) {

@@ -220,22 +220,6 @@ export function bodyOf(model) {
       for (const { piece } of solids) if (piece.id === id) box.union(new THREE.Box3().setFromArray(piece.base));
       return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
     },
-    /** Places all over a part as it stands now, about so far from one to the next: each(place), always the same vector. */
-    places(id, far, each) {
-      const [a, b, c, at] = Array.from({ length: 4 }, () => new THREE.Vector3());
-      for (const { piece: { id: own, index }, mesh } of solids) {
-        if (own !== id || !mesh.visible) continue;
-        const { position } = mesh.geometry.attributes;
-        for (let i = 0; i < index.length; i += 3) {
-          [a, b, c].forEach((p, k) => p.fromBufferAttribute(position, index[i + k]));
-          // A large face has as many of them as smaller ones in its place would.
-          const n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / far));
-          for (let j = 1 / 3; j < n; j++) {
-            for (let k = 1 / 3; j + k < n; k++) each(at.set(0, 0, 0).addScaledVector(a, 1 - (j + k) / n).addScaledVector(b, j / n).addScaledVector(c, k / n));
-          }
-        }
-      }
-    },
     free: () => gone.forEach((it) => it.dispose()),
   };
 }

@@ -100,7 +100,6 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     const { W } = page.page;
     const H = high();
     if (!(H > 0)) return; // it is not in the page yet
-    box.classList.toggle('small', small); // first: the slip lies in another corner then
     const was = [sides.hidden, back.hidden];
     sides.hidden = false;
     const taken = box.dataset.near ? [corner(back, H), corner(slip, H, true)] : [corner(sides, H, true)];
@@ -110,6 +109,7 @@ export function solidPicture(given, { load, letters, ...hooks }) {
     const now = [W, H, small, taken.join()].join();
     if (now === sized) return;
     sized = now;
+    box.classList.toggle('small', small);
     stage.size(W, H, small, taken);
   }
 
