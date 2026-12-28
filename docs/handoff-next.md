@@ -1,15 +1,15 @@
 # Handoff: what comes after 0.8.0
 
-For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 08:10 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
+For whoever takes this over, a person or an agent such as T3 Code, Codex or a new Claude session. As of 28 December 2026, 10:00 UTC. [`HANDOFF.md`](HANDOFF.md) has how the project hangs together, how to test and how to release. This file has only what is being worked on now.
 
 ## Where things stand
 
 | What | State |
 |---|---|
 | 0.8.0 | Out everywhere: `main`, npm, the GitHub release, the hosted server, the website |
-| Small fixes for the 3D eye, the can and the VS Code button | Done and tested on `claude/after-080`. Not merged |
+| Small fixes for the 3D eye, the can and the VS Code button | Done and tested on `claude/after-080`. Not merged. Its branch has the long history from before 0.8.0, so take only its own changes: `git diff f3674764 dd8dd5eb` put on top of `claude/accounts` meets one conflict, in `docs/HANDOFF.md` |
 | A page for each lesson at an address of its own | Built and tested on `claude/lesson-links` (`b89b051e`): `npm test` 1044 of 1044. Not reviewed, since who can open a lesson and where it is kept change with the accounts. On this branch alone a link opens for anyone who has it, so don't put it live as it is |
-| Accounts, with lessons saved in a Neon database | Being built on `claude/accounts`, which starts from that lesson page. Unfinished work is saved now and then on `claude/unfinished-accounts` |
+| Accounts, with lessons saved in a Neon database | Built on `claude/accounts`, on top of that lesson page, with tests, docs and pictures. Two reviews are done, and what they found is being mended there. Then one last check. Unfinished work is saved now and then on `claude/unfinished-accounts` |
 
 Nothing of this is live. Merging into `main`, the hosted server, the website, npm and releases each need the owner's yes first.
 
@@ -50,7 +50,7 @@ Tests with one account trying to open another's lesson, a review for safety and 
 2. Make a web client for signing in with Google in the Google Cloud console.
 3. In Cloudflare, open the Worker `learn-mcp`, then its settings, then variables and secrets. Add the three secrets named above.
 
-`docs/accounts.md` on the branch will have each click. The code has to be finished first, so there is no hurry.
+`docs/accounts.md` on `claude/accounts` has each click. The code has to be finished first, so there is no hurry.
 
 ## Deploying from a machine that can't upload assets
 
