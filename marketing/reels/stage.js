@@ -121,7 +121,7 @@ function drawParticles(t) {
 const FUN = [0xd97757, 0xffb38a, 0xffffff, 0xf0c48a];
 
 function grave() {
-  const L = lines, crash = wordAt(L[0], 'killed') + 0.02, slam = L[0].words.at(-1).s + 0.24, stamp = L[1].words.find((w) => w.hot).s, alive = (L.find((l) => l.say.startsWith('It just'))?.start ?? 1e9) + 0.12;
+  const L = lines, crash = wordAt(L[0], 'killed') + 0.02, slam = L[0].words.at(-1).e, stamp = L[1].words.find((w) => w.hot).s, alive = (L.find((l) => l.say.startsWith('It just'))?.start ?? 1e9) + 0.12;
   const floor = glassStage('#33304a'), plain = $('#sky').style.background, dusk = css('#05060d', '#12132a', '#4a2436'), clear = L.find((l) => l.bar)?.start ?? 1e9; $('#sky2').style.background = css('#1d1838', '#a34a3c', '#ffb066');
   const grass = mat(0x1d2b2b), hill = mesh(ball(30, 96), grass, 0, -30, 0);
   const soil = mesh(ball(1.5, 24), 0x4a3630, 0, -0.05, -1.7); soil.scale.set(1.35, 0.16, 0.5);
@@ -214,7 +214,7 @@ function plaza() {
       sam.pose(b); loose(0, m.board.y, 0, m.board.flip / DEG, 0, m.board.pitch / DEG); sam.g.rotation.y = good ? 0.42 : 0.3; sam.head.rotation.x += k < 1.5 ? 0.16 : 0; world.air = good ? m.up * 0.4 : 0; if (t > hit) world.shake = Math.max(world.shake, 0.2 * Math.exp(-(t - hit) * 9));
     } else {
       const kneeing = a === 'myknees', bend = kneeing ? 12 + 26 * Math.max(0, Math.sin(own * 9)) : 9, h = 0.13 + 1.2 * Math.cos(bend / DEG / 2), up = (i) => Math.max(13, Math.abs(sam.arms[i].rotation.z) * DEG);
-      sam.pose({ hip: [0, h - 0.02 + 0.008 * Math.sin(t * 2.6), -0.02 - bend * 0.003], feet: [[-0.2, 0.13, 0], [0.2, 0.13, 0.03]], pitch: kneeing ? 16 : 2, twist: look, arms: [0, 1].map((i) => [up(i), kneeing ? 24 : 8, 16]) }); if (kneeing) sam.head.rotation.x += 0.42; loose(-0.35, 0.19, -0.75, 0, 0.12, 0); rolled = a === 'myknees' ? 5 : 0; if (t > at('land')) rolled = 45;
+      sam.pose({ hip: [0, h - 0.02 + 0.008 * Math.sin(t * 2.6), -0.02 - bend * 0.003], feet: [[-0.2, 0.13, 0], [0.2, 0.13, 0.03]], pitch: kneeing ? 16 : 2, twist: look, arms: [0, 1].map((i) => [up(i), kneeing ? 24 : 8, 16]) }); if (kneeing) sam.head.rotation.x += 0.22; loose(-0.35, 0.19, -0.75, 0, 0.12, 0); rolled = a === 'myknees' ? 5 : 0; if (t > at('land')) rolled = 45;
     }
     { const out = t < clear; $('#sky').style.background = out ? css(...SKY.dusk) : plain; scenery.visible = out; board.visible = out; floor.forEach((m) => { m.visible = !out; }); } // as in the graveyard: nothing behind the pictures
     place.roll(rolled); sam.g.updateMatrixWorld(true); sam.head.getWorldPosition(down); stars.forEach((m, i) => { m.visible = dizzy > 0; const r = t * 5 + i * Math.PI / 2; m.position.set(down.x + 0.72 * Math.cos(r), down.y + 1.12 + 0.08 * Math.sin(r * 2), down.z + 0.6 * Math.sin(r)); m.rotation.set(r, r * 1.3, 0); m.scale.setScalar(Math.max(0.01, dizzy)); });

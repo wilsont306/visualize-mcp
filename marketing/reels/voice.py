@@ -116,8 +116,8 @@ for name, reel in cfg["reels"].items():
         for w, (s, e) in zip(shown, spans):
             hot = hot or w.startswith("*"); words.append({"w": w.replace("*", ""), "s": round(v + s, 3), "e": round(v + e, 3), "hot": hot})
             if w.endswith("*"): hot = False
-        # A time is seconds into the line, "last" or "hot" (the last word, the first in *stars*), or any word of the line.
-        when = lambda at: start + at if not isinstance(at, str) else words[-1]["s"] if at == "last" else next(w["s"] for w in words if (w["hot"] if at == "hot" else w["w"].lower().startswith(at)))
+        # A time is seconds into the line, "last" or "hot" (the last word, the first in *stars*), "end" (when the last word is over), or any word of the line.
+        when = lambda at: start + at if not isinstance(at, str) else words[-1]["s"] if at == "last" else words[-1]["e"] if at == "end" else next(w["s"] for w in words if (w["hot"] if at == "hot" else w["w"].lower().startswith(at)))
         clips.append((v, a)); cues += [(when(at), n) for n, at in ln.get("sfx", [])]
         if lines and lines[-1]["shot"] != ln["shot"]: cues.append((max(0, start - .08), "whip"))
         if "cut" in ln: cues.append((start + ln["cut"][1] - .08, "whip"))

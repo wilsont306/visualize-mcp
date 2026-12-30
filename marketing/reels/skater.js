@@ -1,20 +1,24 @@
 // A student who can bend: hips, knees and elbows, a skateboard, and a kickflip as a function of the time. The reel's own
 // scene and the two clips on the lesson page (clip.html) are both drawn with it.
 import * as THREE from 'three';
-import { mat, mesh, box, ball, pill, group, student } from './cast.js';
+import { mat, mesh, box, ball, pill, group, student, strand, CAST } from './cast.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rad = Math.PI / 180;
 export const THIGH = 0.6, SHIN = 0.6;
-const LEG = { knit: 0xc9a675, hoodie: 0x3a4152 }, SHOE = { knit: 0xffffff, hoodie: 0xff6b4a }, SLEEVE = { knit: 0x3f9b6b, hoodie: 0xfff1dc };
+const LEG = { knit: 0xc9a675, hoodie: 0x3a4152, night: 0x8b90a0 }, SHOE = { knit: 0xffffff, hoodie: 0xff6b4a, night: 0xf2879a }, SLEEVE = { knit: 0x3f9b6b, hoodie: 0xfff1dc, night: 0x566080 }; // for each `wear` in cast.js that skates
 
 // A rounded limb between two points.
 function limb(parent, r, m) { const o = mesh(pill(r, 1), m, 0, 0, 0, parent); o.geometry.scale(1, 1 / (1 + 2 * r), 1); return (a, b) => { const d = b.clone().sub(a), n = d.length(); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(UP, d.normalize()); o.scale.y = n + r * 1.2; }; }
 
-export function skater(scene, who, { wear = 'knit', head = 0.78, helmet = 0xffcf3f } = {}) {
+export function skater(scene, who, { wear = CAST[who].wear, head = 0.78, helmet = 0xffcf3f } = {}) {
   const S = student(scene, who); [...S.legs, ...S.arms].forEach((o) => o.removeFromParent());
   const skin = mat(0xffdfc4), leg = mat(LEG[wear]), sleeve = mat(SLEEVE[wear]), pad = mat(0x23262f, { roughness: 0.5 });
-  S.head.scale.setScalar(head); S.head.position.y = 0.9; S.trunk = S.body; S.body.scale.set(0.84, 1, 0.84);
+  S.head.scale.setScalar(head); S.head.position.y = wear === 'night' ? 1.02 : 0.9; // over the hood
+  S.trunk = S.body; S.body.scale.set(0.84, 1, 0.84);
   S.helmet.visible = true; S.helmet.position.y = 0.62; S.helmet.children[0].material.color.set(helmet); S.hair.scale.set(0.9, 0.72, 0.9);
+  if (wear === 'night') { // what shows of messy hair under a helmet
+    const hair = mat(CAST[who].tone, { roughness: 0.42 }); S.hair.visible = false; for (const [a, b, f, w] of [[-52, -60, 8, .24], [-34, -42, 16, .24], [-14, -20, 11, .24], [6, 0, 18, .24], [26, 22, 12, .24], [46, 50, 9, .24], [-78, -80, -14, .34], [78, 80, -14, .34], [-108, -108, -22, .4], [108, 108, -22, .4], [-145, -145, -24, .5], [145, 145, -24, .5], [180, 180, -24, .5]]) strand(S.head, hair, a, 46, b, f, w, 1.05, { tip: .12 });
+  }
   const pants = [0, 1].map(() => ({ thigh: limb(S.lean, 0.165, leg), shin: limb(S.lean, 0.135, leg), knee: mesh(ball(0.165), leg, 0, 0, 0, S.lean), pad: mesh(box(0.25, 0.26, 0.16, 0.07), pad, 0, 0, 0, S.lean),
     foot: (() => { const f = group(S.lean); mesh(box(0.25, 0.16, 0.44, 0.075), mat(SHOE[wear]), 0, -0.02, 0.07, f); mesh(box(0.27, 0.06, 0.46, 0.03), mat(0xffffff), 0, -0.1, 0.07, f); return f; })() }));
   const hips = mesh(ball(0.33), leg, 0, 0, 0, S.lean); hips.scale.set(1, 0.72, 0.84);

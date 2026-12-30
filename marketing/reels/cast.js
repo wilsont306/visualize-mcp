@@ -65,7 +65,7 @@ function lock(parent, m, points, w, { tip = 0.08, thick = 0.34, root = 0.55 } = 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return mesh(g, m, 0, 0, 0, parent);
 }
-const strand = (parent, m, az0, el0, az1, el1, w, r = 1.09, o) => lock(parent, m, [0, 0.33, 0.66, 1].map((k) => on(az0 + (az1 - az0) * k ** 0.8, el0 + (el1 - el0) * k, r + 0.05 * Math.sin(k * Math.PI))), w, o);
+export const strand = (parent, m, az0, el0, az1, el1, w, r = 1.09, o) => lock(parent, m, [0, 0.33, 0.66, 1].map((k) => on(az0 + (az1 - az0) * k ** 0.8, el0 + (el1 - el0) * k, r + 0.05 * Math.sin(k * Math.PI))), w, o);
 function cap(parent, m, tilt, reach = 0.52) { const c = mesh(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI * reach), m, 0, MID.y, 0, parent); c.material.side = THREE.DoubleSide; c.scale.copy(HEAD).multiplyScalar(1.07); c.rotation.x = -tilt; }
 
 const HAIR = {

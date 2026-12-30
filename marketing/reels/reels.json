@@ -1134,7 +1134,7 @@
        ],
        [
         "slam",
-        1.38
+        "end"
        ],
        [
         "pop",
@@ -2543,7 +2543,7 @@
       "act": "knees",
       "shot": "bot",
       "panel": "duo3",
-      "tag": "THE BIGGEST *DIFFERENCE*",
+      "tag": "YOUR KNEES · *A PRO'S*",
       "sam": "shock/up",
       "bot": "smug/up/point",
       "after": 0.12,

@@ -2,14 +2,15 @@
 <style>body{margin:0;background:#000}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
-// clip.html?try=pro or ?try=stiff (and w, h): window.seek(seconds) draws that moment.
+// clip.html?try=pro (Kai) or ?try=stiff (the student of the reels), and w, h: window.seek(seconds) draws that moment.
 import * as THREE from 'three'; import { skater, skateboard, kickflip, KNEES } from './skater.js'; import { spot, SKY } from './spot.js';
+const { student: me } = await (await fetch('/marketing/reels/reels.json')).json();
 const q = new URLSearchParams(location.search), n = (k, or) => Number(q.get(k) ?? or), pro = q.get('try') === 'pro', W = n('w', 600), H = n('h', 800), light = pro ? 'day' : 'dusk';
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.shadowMap.enabled = true; document.body.append(r.domElement);
 const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, W / H, 0.1, 200);
 { const b = document.createElement('canvas'); b.width = 4; b.height = 256; const x = b.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 170); SKY[light].forEach((k, i) => g.addColorStop(i / 2, k)); x.fillStyle = g; x.fillRect(0, 0, 4, 256); s.background = new THREE.CanvasTexture(b); s.background.colorSpace = THREE.SRGBColorSpace; }
 s.add(new THREE.HemisphereLight(0xffffff, pro ? 0x9aa7a0 : 0xb59aa8, n('hemi', pro ? 1.7 : 2.4))); const l = new THREE.DirectionalLight(pro ? 0xffffff : 0xffd2a6, 2.5); l.position.set(-3, 8, 7); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); Object.assign(l.shadow.camera, { left: -5, right: 5, top: 5, bottom: -3 }); l.shadow.normalBias = 0.03; s.add(l);
-const place = spot(s, light), p = pro ? skater(s, 'kai', { wear: 'hoodie', helmet: 0x23262f, head: 0.66 }) : skater(s, 'jun', { head: 0.66 }), b = skateboard(s); p.g.add(b); p.g.position.set(0, 0, 0); p.g.rotation.y = n('yaw', pro ? 0.4 : 0.25);
+const place = spot(s, light), p = pro ? skater(s, 'kai', { helmet: 0x23262f, head: 0.66 }) : skater(s, me, { head: 0.66 }), b = skateboard(s); p.g.add(b); p.g.position.set(0, 0, 0); p.g.rotation.y = n('yaw', pro ? 0.4 : 0.25);
 c.position.set(0, 2.0, 10.4); c.lookAt(0, 1.72, 0);
 window.seek = (t) => { const k = kickflip(t, KNEES[pro ? 'pro' : 'stiff'], { air: pro ? 0.8 : 0.5 }); p.pose(k.body); b.position.set(0, k.board.y, 0); b.rotation.set(k.board.flip * Math.PI / 180, 0, k.board.pitch * Math.PI / 180); place.roll(t * 3.2);
   p.face({ brow: 0, lift: 0.3, eye: 1, smile: pro ? 0.9 : 0.2, o: 0, lx: 0, ly: -0.4 }, t, 0, 0); p.head.rotation.set(0.12, -0.1, 0); r.render(s, c); return p.bend; };
