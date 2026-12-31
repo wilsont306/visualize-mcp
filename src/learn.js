@@ -68,7 +68,7 @@ const TAKES = 'In minutes, the opening and the recap take 3 together; a question
 
 // Web crypto, so the same code runs in Node and in a Cloudflare Worker.
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
+export const randomHex = (bytes) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
 // A page's address carries a hash of the page. Hosts may keep a copy of a page under its address, so a page that
 // changes needs a new address to be fetched again. Chats keep the address they were given, so a page's earlier
@@ -201,7 +201,7 @@ const IMAGE_DOMAINS = [...new Set([...DOMAINS, ...COMMONS.domains, ...HOST_FONTS
 // How to answer the student, said once in the instructions and again, in the same words, in teach's result: a question
 // about the topic in full, in the chat beside the lesson; an explanation as the lesson's own are written, with the signs a
 // friend's talk has; what the lesson asks them, a hint first.
-const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: a new lesson would take the place of the one open beside the chat.`;
+const TOPIC_RULE = `A question about the topic gets a full answer, from the lesson's Ask list or typed in the chat: a "why", or "explain it like I'm 5". Answer it in the chat: a new lesson would take the place of the one they are in.`;
 const PLAIN_RULE = "Explain as to a bright five-year-old: start from something they have seen or done, say what happens, then why, and give the course's word last. Keep it true and short, with no baby talk and no praise. Write to them as you would talk to a friend, with full stops and commas: no dashes, colons or semicolons.";
 const HINT_RULE = 'Ask before you tell on what the lesson asks them (its questions, problems and code exercises): when they ask for help with one, first ask what they think, or give one hint. Give the full answer once they have tried, or if they ask again.';
 
@@ -233,14 +233,17 @@ While the student works through a lesson, tutor them; don't lecture:
 /**
  * Returns a factory of MCP server instances that share one store. The factory is async: the first instance builds the
  * page and its address, once for all of them.
- * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs; store.saveLesson(name, html), when present,
- * also writes each lesson as a standalone file and returns its path (the local server does; a hosted one does not).
+ * store.saveBrief(id, brief) and store.loadBrief(id) keep research briefs. A lesson goes to the student on a page of its own
+ * too, for a chat that can't show it. store.saveLesson(name, html), when present, writes it as a standalone file and returns
+ * its path (the local server). store.keepLesson(id, lesson, what), when present, keeps what the page needs of it and what the
+ * student calls it, for one day (the hosted server on Cloudflare): worker/accounts.js gives the page at <base>/l/<id> to a
+ * student who signs in, and then it stays in their account. The factory takes the address the server is reached at, { base }.
  * store.savePhoto(name, facts) and store.loadPhoto(name), when present, keep what Wikimedia Commons said about a photo.
  * store.keeps, when present, says for how many days and where ({ days, where }), for the reply on a student's own notes.
- * page() gives the lesson page without a lesson (the UI resource); bake(params), needed only with saveLesson, gives the
- * page with a lesson baked in. Both come from page.js in Node; a Worker, which cannot read files, passes a page built
- * ahead of time, and addresses, what pageAddresses says of it. pictures are the ready-made ones in 3D by name (src/pictures/), which a
- * lesson may take. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
+ * page() gives the lesson page without a lesson (the UI resource); bake(params, models), needed only with saveLesson, gives
+ * the page with a lesson and the 3D models of its pictures baked in. Both come from page.js in Node; a Worker, which cannot
+ * read files, passes a page built ahead of time, and addresses, what pageAddresses says of it. pictures are the ready-made
+ * ones in 3D by name (src/pictures/), which a lesson may take. fetch looks up lesson photos on Wikimedia Commons (tests pass a stand-in).
  * log(message) takes what goes wrong here and is not the model's to mend.
  */
 export function createLearn(store, { page, addresses, bake, pictures = {}, models = {}, fetch: fetchImpl = globalThis.fetch, log = (msg) => console.error(`[learn-mcp] ${msg}`) } = {}) {
@@ -428,7 +431,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
   // ---- Step 2: save the research -----------------------------------------------------------------------------------
 
   // What is kept of the student's own material, and for how long.
-  const keptNote = (own, theirs) => (own.length ? [`Of ${theirs} ${store.keeps?.pages ? 'this research and the pages of the lessons made from it are' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.`] : []);
+  const keptNote = (own, theirs) => (own.length ? [`Of ${theirs} ${store.keeps?.pages ? 'this research and the pages of the lessons made from it are' : store.keepLesson ? 'this research is' : 'only this research is'} kept${store.keeps ? `, for ${plural(store.keeps.days, 'day')}, ${store.keeps.where}` : ''}.${store.keepLesson ? ' A lesson made from it waits at its link for one day. Once they open it there and sign in, it stays in their account until they delete it.' : ''}`] : []);
   const PROGRAM = 'a program whose output they predict, then one they change';
   async function saveResearch(brief) {
     const problems = checkBrief(brief);
@@ -531,30 +534,43 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     return at !== undefined && Date.now() - at < HOUR;
   };
 
-  // The models of a lesson's pictures, for a page that has nobody to ask for them.
-  const { modelText } = stock;
-  const modelsFor = async (lesson) => {
-    const own = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
-    return own.length ? { models: Object.fromEntries(await Promise.all(own.map(async (id) => [id, JSON.parse(await modelText(id))]))) } : {};
-  };
-
-  // The page of a lesson, written as a file where the store keeps files: its path. The page in the chat needs none.
-  async function fileOf(shown) {
-    if (!store.saveLesson) return null;
+  // The page of a lesson outside the chat: { file }, its path, where the store writes files; { link }, where it keeps the
+  // lesson for a page at base; {} where neither is done, as the lesson comes all the same. The link has an id of its own, of 128
+  // random bits: the first who opens it with an account has the lesson, and gets no further, not to the research.
+  // what: what the student calls it.
+  async function pageOf(shown, what, base) {
     try {
-      return await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake({ ...shown, ...await modelsFor(shown.lesson) }));
+      if (store.saveLesson) return { file: await store.saveLesson(`lesson-${crypto.randomUUID()}.html`, await bake(shown, await stock.modelsOf(shown.lesson))) };
+      if (!store.keepLesson || !base) return {};
+      const id = randomHex(16);
+      await store.keepLesson(id, shown, what);
+      return { link: `${base}/l/${id}` };
     } catch (err) {
-      log(`The lesson's file could not be written: ${err.stack ?? err}`);
-      return null;
+      log(`The lesson's ${store.saveLesson ? 'file could not be written' : 'link could not be made'}: ${err.stack ?? err}`);
+      return {};
     }
   }
+  // Some chats don't show the page, and Claude can't see which. So it hands the page over with each lesson, and says nothing of
+  // what the student sees.
+  const handOver = ({ file, link }, what) =>
+    [
+      link && `Give the student this link in every reply that brings a ${what}, in plain sentences such as "If you don't see the ${what} here, open it at ${link}. You sign in with Google the first time, and then it is yours to keep." It waits there for one day, and once they open it, it stays with their other lessons at ${new URL('/lessons', link).href}.`,
+      file && `Give the student this file in every reply that brings a ${what}, with a tool that sends files if you have one, or else by its path, in a plain sentence such as "If you don't see the ${what} here, open this file in your browser".`,
+      `You can't see whether the ${what} opened, so don't say that it did.`,
+      (link || file) && `Nothing they do ${link ? 'at the link' : 'in the file'} comes to you, no question and no answer, so ask them how it went.`,
+      `If they can't see it, ${link ? 'give the link again. If they can\'t or won\'t sign in, or the link doesn\'t open, go through it with them in the chat' : file ? 'give the file again' : 'go through it with them in the chat'}, and don't build the ${what} again as a page or an artifact of your own.`,
+      `Don't ask in the chat what the ${what} is about to ask.`,
+    ].filter(Boolean).join(' ');
+  const pageLines = (alone, what) => [...(alone.file ? [`File: ${alone.file}`] : []), ...(alone.link ? [`Link: ${alone.link}`] : []), handOver(alone, what)];
+  // The same at the head of the data: a chat may give Claude that alone, without the text beside it, as Claude Code does.
+  const handed = (alone, what) => ({ ...alone, toClaude: handOver(alone, what) });
 
   // For the page, so that the student can come back to it from another chat: which research it is from, and whether only this
   // computer has it.
   const from = (id) => ({ research: id, ...(store.saveLesson ? { local: true } : {}) });
 
   // practice: the lesson is the practice tool's set of problems, not a lesson the model wrote.
-  async function render(id, brief, given, { practice = false } = {}) {
+  async function render(id, brief, given, { practice = false, base } = {}) {
     const refused = (problems) =>
       failure(
         (practice
@@ -582,7 +598,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const all = cited(named.blocks).size === 0;
     const used = cited(lesson.blocks);
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: sources.filter((s) => all || used.has(s.id)), references, safety });
-    const file = await fileOf({ brief: shown, lesson, media });
+    const what = practice ? 'practice set' : 'lesson';
+    const alone = await pageOf({ brief: shown, lesson, media }, what, base);
     const scenes = named.blocks.filter((b) => b.type === 'scene');
     const about3D = await Promise.all(scenes.map(async (b) => `- ${await stock.explained(b.picture)}`));
     const count = (type, key) => lesson.blocks.filter((b) => b.type === type).reduce((n, b) => n + b[key].length, 0);
@@ -593,7 +610,9 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const past = asks.includes(true) && !asks[0]; // there is something to go past, straight to a question
     // How the student's questions and progress reach the model. The page's summary is in the model context, which some
     // chats send with the next message and Claude reads through a tool call.
-    const reaching = `The student's questions come to you in the chat as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
+    // From a page outside the chat nothing does (handOver).
+    const outside = Boolean(alone.link || alone.file);
+    const reaching = `${outside ? `From a ${what} in the chat, and only from there, the student's questions come to you` : "The student's questions come to you in the chat"} as plain sentences that name the step they are on and what they did there. The page also keeps a JSON summary of where they are${practice ? ' and their answers' : ', their answers and footage comparisons'}, which updates as they work: some chats send it with their next message, and in others (Claude among them) you read it through a tool call.`;
     // One answer asks for one thing. A lesson that is to be sent again, as it takes too long or has many hard sentences
     // or marks of a machine's writing, has the rest mended in the same go; of one that is fine, the rest is for the next lesson.
     const long = practice ? null : timeNote(lesson, brief);
@@ -609,7 +628,7 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const aboutModels = (notes) => (notes.length && !sentences?.again ? [`For the next 3D model you make${told || left.length ? '' : ' (this lesson can stay as it is)'}:`] : []).concat(notes.map(toMend));
     const lines = [
       practice ? `Practice: ${lesson.topic} (from research ${id}): ${plural(problemCount, 'problem')}` : `Lesson: ${lesson.topic} (from research ${id})`,
-      ...(file ? [`File: ${file}`] : []),
+      ...pageLines(alone, what),
       // A practice set is the server's own one block, with no photos to ask for.
       ...(practice
         ? []
@@ -636,29 +655,29 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
       `Tutor, don't lecture. ${tutored(id) ? 'Answer what they ask about the topic in full, in the chat and as to a bright five-year-old, with no dashes or colons; on what the page asks them, hint before you tell.' : `${TOPIC_RULE} ${PLAIN_RULE} ${HINT_RULE}`} When they question a fact, check it against the cited sources (search again if you need to) and say how sure you are. For more problems, call practice with the same research id.`,
       ...ownNotes(brief, lesson, { practice }),
     ];
-    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ...from(id), brief: shown, lesson, media } };
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ...handed(alone, what), ...from(id), brief: shown, lesson, media } };
   }
 
-  const teach = ({ research, lesson }) => withBrief(research, (brief) => render(research, brief, lesson));
+  const teach = ({ research, lesson }, base) => withBrief(research, (brief) => render(research, brief, lesson, { base }));
 
   // A set as a lesson of one block, and what is wrong with it in the names the model gave it by.
   const setOf = ({ title, problems, sources }) => ({ topic: title, goal: 'More practice.', blocks: [{ type: 'practice', id: 'practice', title: 'Practice', problems, sources }] });
   const ofSet = (problem) => problem.replace(/blocks\[0\]\./g, '').replace(/^topic:/, 'title:');
-  const practice = ({ research, title, problems, sources }) => withBrief(research, (brief) => {
+  const practice = ({ research, title, problems, sources }, base) => withBrief(research, (brief) => {
     // Research takes a longer topic than a heading or a goal holds with the words round it.
     const about = (before, after, max) => `${before}${cut(brief.topic, max - before.length - after.length)}${after}`;
     const lesson = {
       ...setOf({ title: title ?? about('', '', LIMITS.title), problems, sources }), // the page says over it that it is practice
       goal: about('More practice on ', ', new problems each time.', LIMITS.goal),
     };
-    return render(research, brief, lesson, { practice: true });
+    return render(research, brief, lesson, { practice: true, base });
   });
 
   // A test: a lesson of one block, which the page asks with no help and marks once it is handed in. What is wrong with one
   // is told in the names the model gave it by.
   const examOf = ({ title, level, topics, questions }) => ({ topic: title, goal: 'See what you know and what to go over.', blocks: [{ type: 'exam', id: 'exam', level, topics, questions }] });
   const ofExam = (problem) => problem.replace(/blocks\[0\]\.?/g, '').replace(/^topic:/, 'title:');
-  const exam = ({ research, ...given }) => withBrief(research, async (brief) => {
+  const exam = ({ research, ...given }, base) => withBrief(research, async (brief) => {
     const [hidden, mended] = [[], []];
     const { lesson, leftOut, problems } = readExam(cleanLesson(examOf(given), hidden, mended), { brief });
     if (!lesson) return failure(['Test refused. Fix these, then send the whole test again:', ...problems.map((p) => `- ${ofExam(p)}`)].join('\n'));
@@ -668,7 +687,8 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     const { corrections = [] } = brief;
     const used = new Set([...topics, ...corrections].flatMap((x) => x.sources));
     const shown = cleanBrief({ topic: brief.topic, kind: brief.kind, sources: brief.sources.filter((s) => used.has(s.id)), references: [], safety: [], ...(corrections.length ? { corrections: corrections.map(({ text, sources }) => ({ text, sources })) } : {}) });
-    const file = await fileOf({ brief: shown, lesson, media: {} });
+    const alone = await pageOf({ brief: shown, lesson, media: {} }, 'test', base);
+    const outside = Boolean(alone.link || alone.file);
     // By their number on the page, which is what the student says.
     const rounded = questions.flatMap((q, k) => {
       const from = q.kind === 'number' && roundedFrom(q);
@@ -676,15 +696,15 @@ export function createLearn(store, { page, addresses, bake, pictures = {}, model
     });
     const lines = [
       `Test: ${lesson.topic} (from research ${research}): ${plural(questions.length, 'question')} on ${topics.map((t) => `"${t.name}"`).join(', ')}`,
-      ...(file ? [`File: ${file}`] : []),
-      ...(leftOut.length ? ["Left out, by their place in what you sent: the student has the others in front of them, so don't send it again.", ...leftOut.map((p) => `- ${ofExam(p)}`)] : []),
+      ...pageLines(alone, 'test'),
+      ...(leftOut.length ? ["Left out, by their place in what you sent: the test has the others, so don't send it again.", ...leftOut.map((p) => `- ${ofExam(p)}`)] : []),
       ...(hidden.length ? [`Characters a reader can’t see were taken out of: ${hidden.slice(0, 6).map(ofExam).join(', ')}${hidden.length > 6 ? ` and ${hidden.length - 6} more` : ''}.`] : []),
       ...[...plainNotes(lesson, brief, { test: true }).lines, ...markNotes(marksLeft(lesson), { set: 'test', mended: mended.length })].map(ofExam),
       ...(rounded.length ? ["Of these the answer looks rounded, and the page marks a more exact one wrong. If it is rounded, tell them after the test that the more exact one is right too, and next time give a \"tolerance\":", ...rounded] : []),
-      `The student takes it now, on the page: one question at a time, no help, all marked when they hand it in. ${EXAM_RULE}${corrections.length ? ' Tell them now that some lines in what they gave you need changing and that the results will say which. Until then, don\'t say which.' : ''} If they can't see the page, ask them the questions here, one at a time, and mark them all at the end${corrections.length ? ', then say what to change in what they gave you' : ''}.`,
-      'Once it is handed in, the page keeps how each topic went and what they missed in its summary, which some chats send with the next message and others (Claude among them) let you read through a tool call: use it when they ask what to go over. "Teach me" on a topic comes to you as a message: call teach with the same research and a lesson of 3 or 4 blocks on that one topic, whatever teach\'s text says, starting from what they got wrong and ending with two new questions on it.',
+      `The student takes it on the page: one question at a time, no help, all marked when they hand it in. ${EXAM_RULE}${corrections.length ? ' Tell them now that some lines in what they gave you need changing and that the results will say which. Until then, don\'t say which.' : ''} If they can't see the page${outside ? ' that way either' : ''}, ask them the questions here, one at a time, and mark them all at the end${corrections.length ? ', then say what to change in what they gave you' : ''}.`,
+      `Once ${outside ? 'a test in the chat' : 'it'} is handed in, the page keeps how each topic went and what they missed in its summary, which some chats send with the next message and others (Claude among them) let you read through a tool call: use it when they ask what to go over. ${alone.link ? 'Of a test taken at the link there is no summary, so ask them what its results say. ' : alone.file ? 'Of a test taken in the file there is no summary, so ask them what its results say. ' : ''}"Teach me" on a topic comes to you as a message: call teach with the same research and a lesson of 3 or 4 blocks on that one topic, whatever teach's text says, starting from what they got wrong and ending with two new questions on it.`,
     ];
-    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ...from(research), brief: shown, lesson, media: {} } };
+    return { content: [{ type: 'text', text: lines.join('\n') }], structuredContent: { ...handed(alone, 'test'), ...from(research), brief: shown, lesson, media: {} } };
   });
 
   const inputs = {
@@ -772,10 +792,10 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
 - Don't write questions, answers or topics in the chat.`;
 
   // One server instance. A stdio connection uses one for its lifetime; the HTTP entry makes one per request, all sharing
-  // the same store and the same page.
-  async function buildServer() {
+  // the same store and the same page. base: the address a hosted server is reached at, which its links to lessons start with.
+  async function buildServer({ base } = {}) {
     const shown = await pages();
-    const server = new McpServer({ name: 'learn-mcp', version: '0.8.0', title: 'Visualize' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 'learn-mcp', version: '0.9.0', title: 'Visualize' }, { instructions: INSTRUCTIONS });
 
     server.registerTool(
       'research_plan',
@@ -818,7 +838,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
         inputSchema: inputs.teach,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
-      teach,
+      (given) => teach(given, base),
     );
 
     registerAppTool(
@@ -830,7 +850,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
         inputSchema: inputs.practice,
         _meta: { ui: { resourceUri: shown.practice.uri } },
       },
-      practice,
+      (given) => practice(given, base),
     );
 
     registerAppTool(
@@ -839,12 +859,12 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       {
         title: 'Test me',
         description: EXAM_DESCRIPTION,
-        // Where it writes no file, a chat need not ask before it.
-        annotations: { readOnlyHint: !store.saveLesson, destructiveHint: false },
+        // Where it keeps nothing of the test, a chat need not ask before it.
+        annotations: { readOnlyHint: !store.saveLesson && !store.keepLesson, destructiveHint: false },
         inputSchema: inputs.exam,
         _meta: { ui: { resourceUri: shown.lesson.uri } },
       },
-      exam,
+      (given) => exam(given, base),
     );
 
     // What each page asks of the host, on its entry in resources/list and on the page itself (which hosts read first).
@@ -885,7 +905,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
       { description: 'The 3D model of a ready-made picture, for the lesson page', mimeType: 'application/json' },
       async (address, { id }) => {
         if (!Object.hasOwn(models, id)) throw new ResourceNotFoundError(address.href);
-        return { contents: [{ uri: address.href, mimeType: 'application/json', text: await modelText(id) }] };
+        return { contents: [{ uri: address.href, mimeType: 'application/json', text: await stock.modelText(id) }] };
       },
     );
     // A chat may let its page call tools but not read resources: the same model, by a tool that only the page is to see. Where a chat
@@ -902,7 +922,7 @@ The lengths and counts in the schema are checked. A lesson that breaks a rule is
         },
         async ({ id }) =>
           Object.hasOwn(models, id)
-            ? { content: [{ type: 'text', text: 'The model is for the lesson page.' }], structuredContent: { model: await modelText(id) } }
+            ? { content: [{ type: 'text', text: 'The model is for the lesson page.' }], structuredContent: { model: await stock.modelText(id) } }
             : { isError: true, content: [{ type: 'text', text: 'There is no such model.' }] },
       );
     }

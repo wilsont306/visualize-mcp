@@ -13,10 +13,10 @@ const RULES = 'No help and no marks until you hand it in.';
 // questions: as the lesson has them (quiz questions and practice problems). topics: [{ name, step, of }], of being the places
 // of its questions among them, and step, in a short test, the number of the lesson's step. kit: the page's own parts, and for
 // this test view(i), the view of a question; sources(i), what it draws on; toChange, what the student's own notes get wrong,
-// { title, list: [{ text, cites }] }, or null; size, how long it is, in words; for one from Claude
-// ways(c), the ways back tomorrow from its last card (backview.js); and for a short
-// test short: { back(i), more(from) }, back to the lesson (to its last card, or to the step that has the question i is a new case
-// of, on that question), and new questions from Claude.
+// { title, list: [{ text, cites }] }, or null; size, how long it is, in words; for one from Claude ways(c), the ways back tomorrow
+// from its last card (backview.js), and startsOver, whether it begins anew when the page loads again, as nothing is kept of it; and
+// for a short test short: { back(i), more(from) }, back to the lesson (to its last card, or to the step that has the question i is a
+// new case of, on that question), and new questions from Claude.
 export function examSteps({ questions, topics }, kit) {
   const { el, btn, on, track, rich, plain, makeStep, jump, progress, fill, post, tutorNote, say, tell, subject, paced, short, leaves, toChange = null } = kit;
   const n = questions.length;
@@ -68,7 +68,7 @@ export function examSteps({ questions, topics }, kit) {
     const { c } = opening;
     opening.cell.classList.add('opening');
     c.eyebrow('Test');
-    c.body.append(el('p', { className: 'eyebrow plan-h' }, kit.size), el('p', { className: 'rules' }, `${RULES} You can skip, go back, or hand it in early.`));
+    c.body.append(el('p', { className: 'eyebrow plan-h' }, kit.size), el('p', { className: 'rules' }, `${RULES} You can skip, go back, or hand it in early.${kit.startsOver ? ' If you close this page or load it again, the test starts over.' : ''}`));
     opening.refresh = () => {
       if (t.done) c.primary('See how it went', () => go(last));
       else if (t.answers.some((v) => v !== null)) c.primary('Go on', () => go(cards[t.answers.indexOf(null)] ?? last));

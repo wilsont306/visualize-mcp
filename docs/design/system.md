@@ -290,6 +290,10 @@ disabled, current, done (✓), missed (✗), unsure (?).
   what asked for it: the tools, the choice in Settings, or Expand. It goes with the step.
 - Must not: hold the step's name, a count, or anything that changes as the student moves; grow a second row except on a
   phone.
+- At a lesson's link (`worker/link.js`) the way to the student's other lessons stands over the head: a 16px chevron and "My
+  lessons", `--ds-cap`/400 `--ds-text-2`, 4 apart, its words as far left as the title or 20px further in for the chevron. It is
+  36 tall (44 on touch) and lies in the page's own padding, which is as tall as it there. It goes up with the page; the head
+  sticks as ever. In a chat and in a file there is none.
 
 ### The card and its heading
 
@@ -1203,6 +1207,21 @@ All use the card, the type and the spacing above, at most two short sentences an
 - A message the chat did not take: that line, a read-only field with the text, and "Copy" (secondary). Once copied the line
   says "Copied. Paste it into the chat."
 - An empty review: the Review row is not shown.
+
+### The pages of an account
+
+Signing in, My lessons, the questions before something is deleted, what is kept, and what to do when something went wrong
+(`worker/pages.js`). A child has to be able to follow them, so they have less than the lesson page.
+
+- Anatomy: "Visualize" where the lesson's title is, with Sign out at the right on My lessons; one card; its foot with the main
+  button at the right and at most one more at the left. My lessons has two links under the card.
+- Sizes: the card is as wide as the text (34em) and its padding, in the middle. Page padding, card padding, radius, edges and
+  buttons are the lesson page's. Text is `--ds-head` or `--ds-body` and nothing smaller: no caption, also not for a date.
+- My lessons is a ruled list as in Contents: the title at 600, under it what it is and the day. All of the row opens the lesson
+  but the word Delete at its end, `--ds-text-2` and underlined.
+- One green button at most, for the way that loses nothing: "Keep it" is green, "Delete it" is a secondary button.
+- Words: a heading that says what is so, then two or three short sentences, then what to do.
+- Must not: run a script, load a file, show an icon without its word, or name the lesson to someone who isn't signed in.
 
 ---
 

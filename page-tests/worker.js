@@ -1,21 +1,19 @@
 // npm run test:worker
 //
-// Runs the Cloudflare Worker in Cloudflare's own runtime (wrangler dev, with a local KV namespace) and talks to it as
-// Claude would: over Streamable HTTP. Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js
-// is the Worker, pointed at it. Slower than npm test, and npx fetches wrangler the first time.
-import { test, before, after } from 'node:test';
+// Runs the Cloudflare Worker in Cloudflare's own runtime (wrangler.js) and talks to it as Claude would: over Streamable HTTP.
+// Photos come from a stand-in for Wikimedia Commons in this file: worker-commons.js is the Worker, pointed at it. It has no
+// settings for accounts, as on a server whose owner has not set them: worker-accounts.js has the Worker with accounts. Slower
+// than npm test.
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { startWorker } from './wrangler.js';
 
 const ROOT = new URL('../', import.meta.url);
-const PORT = 8700 + Math.floor(Math.random() * 200);
-const BASE = `http://127.0.0.1:${PORT}`;
 const load = async (name) => JSON.parse(await readFile(new URL(`docs/examples/${name}.json`, ROOT), 'utf8'));
 const PY = await load('python-basics');
 
@@ -33,32 +31,13 @@ const commons = createServer((req, res) => {
   return send('application/json', JSON.stringify({ query: { pages: [photo('Moved.jpg', 'moved.jpg', 2), photo('Knot.jpg', 'small.jpg', 1), photo('Big.gif', 'big.gif', 3)] } }));
 });
 
-let dev;
-let output = '';
-before(async () => {
-  commons.listen(0, '127.0.0.1');
-  await once(commons, 'listening');
-  dev = spawn('npx', ['wrangler', 'dev', 'page-tests/worker-commons.js', '--var', `COMMONS:http://127.0.0.1:${commons.address().port}`, '--port', String(PORT), '--ip', '127.0.0.1'], {
-    cwd: ROOT,
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    shell: process.platform === 'win32',
-    detached: process.platform !== 'win32', // its own process group, so after() can stop wrangler and workerd too
-  });
-  dev.stdout.on('data', (d) => (output += d));
-  dev.stderr.on('data', (d) => (output += d));
-  for (let i = 0; i < 120; i++) {
-    try {
-      if ((await fetch(`${BASE}/health`)).ok) return;
-    } catch {}
-    await sleep(1000);
-  }
-  throw new Error(`wrangler dev did not start:\n${output.slice(-2000)}`);
-});
+commons.listen(0, '127.0.0.1');
+await once(commons, 'listening');
+const worker = await startWorker('worker-commons.js', { COMMONS: `http://127.0.0.1:${commons.address().port}` });
+const BASE = worker.base;
 after(() => {
   commons.close();
-  if (!dev) return;
-  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(dev.pid), '/t', '/f']);
-  else process.kill(-dev.pid, 'SIGTERM');
+  worker.close();
 });
 
 async function connect() {
@@ -209,7 +188,7 @@ test('in the Workers runtime find_photos gives each photo with its picture, or w
 test('the plain routes work in the Worker too', { timeout: 30000 }, async () => {
   assert.equal(await (await fetch(`${BASE}/health`)).text(), 'ok\n');
   assert.match(await (await fetch(`${BASE}/`)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));
-  assert.equal((await fetch(`${BASE}/nope`)).status, 404);
+  for (const none of ['/nope', '/lessons', `/l/${'0'.repeat(32)}`, '/signin/google', '/privacy']) assert.equal((await fetch(`${BASE}${none}`)).status, 404, none);
   // The files beside the code (worker/assets) take none of these addresses, also when a browser goes there by itself.
   const goes = { headers: { accept: 'text/html', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } };
   assert.match(await (await fetch(`${BASE}/`, goes)).text(), new RegExp(`${BASE.replace(/[.]/g, '\\.')}/mcp`));

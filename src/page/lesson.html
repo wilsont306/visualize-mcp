@@ -352,6 +352,12 @@ summary::after { content: ''; flex: none; width: var(--ds-icon); height: var(--d
  * would run through it. The head that sticks has a plain ground of its own. (:where, so that a button's states still show.) */
 .top-row:not(.stuck) #title, .top-row + .mode-note, :where(.top-row:not(.stuck)) button { background-color: var(--ds-behind); }
 
+/* At its link a lesson has a way to the student's other ones, over the head. It stands in the page's own padding, which is as tall
+ * as it there, so the head keeps the place it sticks from, and the way goes up with the page. */
+.home { position: absolute; top: 0; left: calc(var(--ds-page) - var(--ds-s2)); display: flex; align-items: center; gap: var(--ds-s1); height: var(--ds-tap); padding-inline: var(--ds-s2); border-radius: var(--ds-r-md); font: var(--ds-regular) var(--ds-cap) var(--font-ui); color: var(--ds-text-2); background-color: var(--ds-behind); text-decoration: none; }
+.nb:has(> .home) { padding-top: max(var(--ds-page), var(--ds-tap)); }
+@media (hover: hover) { .home:hover { background-color: var(--ds-fill); color: var(--ds-text); } }
+
 /* A phone's bar: the title over the track, how each step went in a row of marks, are one button that opens Contents
  * (.segs, with the title laid over it). Its slots stand 4px apart, and where they don't all fit, those around the step you
  * are on show, with how many more at each end cut short (lesson.js, fitTrack). Under 360px Ask is its icon alone.
@@ -1468,7 +1474,7 @@ progress { width: 100%; }
 @layer over {
 [hidden] { display: none; }
 @media print {
-  .ask-list, .ways, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
+  .home, .ask-list, .ways, .acts, .tutor, .ol-cell, .segs, .scene-sides, #bar, .room, .panel { display: none; }
   .cols, .cards, .step[data-state] { display: block; }
 }
 }

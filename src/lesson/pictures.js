@@ -98,6 +98,12 @@ export function pictureStock(pictures, models = {}) {
   /** The 3D model of a picture that has one, as text. */
   const modelText = async (name) => (typeof models[name] === 'function' ? models[name]() : models[name]);
 
+  /** The 3D models of a lesson's pictures, for a page that has nobody to ask for them: { heart: the text, … }. */
+  async function modelsOf(lesson) {
+    const ids = [...new Set((lesson?.blocks ?? []).map((b) => b.picture?.id))].filter((id) => Object.hasOwn(models, id));
+    return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await modelText(id)])));
+  }
+
   /** What is drawn otherwise than it is, in the words the page has for it: the model's own, where there is one, as it leaves out other things than the drawing. */
   async function simplifiedIn(name) {
     if (Object.hasOwn(models, name)) {
@@ -130,5 +136,5 @@ export function pictureStock(pictures, models = {}) {
     return { lesson: { ...lesson, blocks }, sources };
   }
 
-  return { has: all.length > 0, fitting, wrong, told, explained, filled, modelText };
+  return { has: all.length > 0, fitting, wrong, told, explained, filled, modelText, modelsOf };
 }

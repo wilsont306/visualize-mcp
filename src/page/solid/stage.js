@@ -25,6 +25,13 @@ const NS = 'http://www.w3.org/2000/svg';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x) => x * x * (3 - 2 * x);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Where a line that comes from x, y ends on the edge of a name: a box with round corners, of which a letter alone is so round that it is a circle. */
+export function edgeOf({ x, y, lx, ly, hw, hh, round }) {
+  const r = Math.min(round, hw, hh);
+  const [cx, cy] = [clamp(x, lx - hw + r, lx + hw - r), clamp(y, ly - hh + r, ly + hh - r)];
+  const k = Math.min(1, r / (Math.hypot(x - cx, y - cy) || 1));
+  return [cx + (x - cx) * k, cy + (y - cy) * k];
+}
 const el = (tag, className, ...inside) => {
   const node = document.createElement(tag);
   node.className = className;
@@ -213,7 +220,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     line.children[2].setAttribute('r', 3);
     if (!sign) lines.append(line);
     tags.append(tag);
-    const it = { node: tag, line };
+    const it = { node: tag, line, round: null };
     made.set(key, it);
     return it;
   }
@@ -248,7 +255,8 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       const [x, y] = inPicture([n.at, ...n.more][Math.max(0, which)]);
       // Near a part, a name whose place lies under the slip or the way back would point at that.
       const inside = x > 14 && x < w - 14 && y > 14 && y < h - 14 && !(near && taken.some(([x0, y0, x1, y1]) => x > x0 - GAP && x < x1 + GAP && y > y0 - GAP && y < y1 + GAP));
-      const { node: tag, line } = tagOf(n.key, n.id);
+      const it = tagOf(n.key, n.id);
+      const { node: tag, line } = it;
       const state = tag.querySelector('em');
       if (state.textContent !== (n.state ?? '')) state.textContent = n.state ?? '';
       // On a small picture only the letter is seen: who hears the page gets the name.
@@ -261,7 +269,8 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       tag.classList.toggle('on', pointed === n.id);
       let [dx, dy] = n.beside.map((v) => v * fit);
       if (near) [dx, dy] = [(x < w / 2 ? -1 : 1) * 64, y < h / 2 ? -34 : 34];
-      return { id: n.id, tag, line, x, y, hw: tag.offsetWidth / 2, hh: tag.offsetHeight / 2, lx: x + dx, ly: y + dy, off: off || away };
+      it.round ??= parseFloat(getComputedStyle(tag).borderTopLeftRadius);
+      return { id: n.id, tag, line, x, y, hw: tag.offsetWidth / 2, hh: tag.offsetHeight / 2, round: it.round, lx: x + dx, ly: y + dy, off: off || away };
     });
     if (near && small) {
       // There is room for a few: those nearest to the part.
@@ -287,8 +296,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
       tag.style.transform = `translate(${(lx - hw).toFixed(1)}px, ${(ly - hh).toFixed(1)}px)`;
       if (sign) continue;
       line.classList.toggle('off', off);
-      const level = Math.abs(y - ly) < hh;
-      const [ex, ey] = [level ? (x < lx ? lx - hw : lx + hw) : clamp(x, lx - hw + 9, lx + hw - 9), clamp(y, ly - hh, ly + hh)];
+      const [ex, ey] = edgeOf(a);
       for (const path of [line.children[0], line.children[1]]) path.setAttribute('d', `M${x.toFixed(1)} ${y.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}`);
       line.children[2].setAttribute('cx', x.toFixed(1));
       line.children[2].setAttribute('cy', y.toFixed(1));
@@ -514,6 +522,7 @@ export function stageOf(model, { parts, letters, onNear, onFault }) {
     /** The size it is drawn at, whether it is a small one, and the corners that something else stands in. */
     size(W, H, isSmall, corners) {
       [w, h, small, taken] = [W, H, isSmall, corners];
+      for (const it of made.values()) it.round = null;
       wide = 0;
       dots = 0;
       camera.aspect = w / h;

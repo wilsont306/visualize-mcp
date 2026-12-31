@@ -20,7 +20,7 @@ const LINE = 'Guess first. What does a sorted list do?';
 // that after() can close it even when no test here has the name asked for.
 const tmp = await mkdtemp(join(tmpdir(), 'learn-summary-'));
 const client = new Client({ name: 'learn-summary-test', version: '0.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../src/server.js', import.meta.url))], env: { ...getDefaultEnvironment(), TMPDIR: tmp, TEMP: tmp, TMP: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });

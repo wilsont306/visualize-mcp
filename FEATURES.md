@@ -16,6 +16,8 @@ What the lesson page does for a student. Each part names the tests that hold it,
 - [Python you can change](#python-you-can-change)
 - [Ask](#ask)
 - [In the chat, beside it or full screen](#in-the-chat-beside-it-or-full-screen)
+- [A link of its own](#a-link-of-its-own)
+- [My lessons](#my-lessons)
 - [More practice](#more-practice)
 - [Test me](#test-me)
 - [Come back tomorrow](#come-back-tomorrow)
@@ -131,7 +133,7 @@ Tests: `page-tests/python.js`, "a prediction is marked against what the code rea
 
 **Ask** opens a short list of questions that fit the step and what you have done on it, such as a hint, a why, or "Explain it like I'm 5". The one you tap goes to the chat as a message that makes sense on its own, and the answer comes there. The page says what became of the message, and lets you copy one that didn't go through.
 
-A lesson opened as a file has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody. There is no Ask, and nothing in it speaks of Claude.
+A lesson opened as a file, or at its link, has no chat. There a tap opens Claude in a new tab, with the question typed in. Your explanation of the goal takes the lesson's sources with it, the web pages first. A lesson on the website asks nobody. There is no Ask, and nothing in it speaks of Claude.
 
 Tests: `page-tests/host-ask.js`, "Ask opens a list that fits the step", "every question of every list", "the list fits inside the frame at 760px" and "in a host that takes no messages"; `page-tests/host-tutor.js`, "after a send the page says to check the chat"; `page-tests/host-small.js`, "with no chat, a question under Ask opens in Claude in a new tab", "the message of the recap names the web pages the lesson cites first" and "a lesson on show has no Ask"
 
@@ -144,6 +146,28 @@ A lesson asks to open beside the chat, where the app can do that. In the chat it
 Tests: `page-tests/host-side.js`, "a lesson that opens in the chat and is then shown beside it" and "beside a light chat the lesson takes"; `page-tests/host-fit.js`, "inline, the frame is as tall as the step" and "a step taller than the chat lets the view be says so"
 
 <img src="docs/screenshots/side-light.webp" width="400" alt="The lesson as wide as the panel beside the chat, with a question answered right and why"> <img src="docs/screenshots/fit.webp" width="400" alt="A run in a chat that gives it 600 pixels, with a line that says it needs more room, and Expand">
+
+## A link of its own
+
+Some apps show no lesson, or not every time. So on a hosted server with accounts each lesson, each set of practice problems and each test comes with a link that opens it in any browser. Claude gives you that link. It is the same lesson, with its 3D pictures, its Python and its photos, on a phone and on a computer. What you answer there stays there. Claude can't see it. A browser gives the page no camera there, so to compare your try with a professional's you load a clip.
+
+You sign in with Google the first time. From then on the lesson is yours, and no other student can open it. A new lesson waits at its link for one day. Once you have opened it, it stays until you delete it. On your own computer you get the lesson as a file in place of a link.
+
+Tests: `page-tests/host-link.js`, "a lesson with a 3D picture opens at its link and goes through to the recap", "at its link a lesson runs Python, compares a clip and shows a photo", "the code on a lesson’s page can’t use the session", "a test at its link says that it starts over", "a page that opens a window with a new lesson in it can’t go on", "in its sandbox a lesson opens a question to Claude in a new tab"; `test/link.test.js`
+
+<img src="docs/screenshots/link-390-step-leaf-3d.webp" width="250" alt="A lesson in the browser of a phone, with a leaf cut open in 3D and its parts named">
+
+## My lessons
+
+**My lessons** stands over each lesson you open at a link. It opens a list of all you have opened, the newest first, in a tab of its own. So the lesson stays as you left it. A test at its link tells you before it starts that it begins again when the page loads again. A press on one opens it. **Delete** asks once, and then the lesson is gone. In the same place you can sign out, or delete your account with everything in it.
+
+Google asks each time which account it is to be, so on a shared computer you don't land in someone else's. The page you sign in on says what is kept before you do. That is your lessons and a number from Google. No name and no email address is kept, and **What we keep** has the rest, with a way back to the lesson. Someone else with your link reads that the lesson belongs to another account. When the database doesn't answer, the page says that your lessons are safe, with a button to try again.
+
+These pages have the look of the lesson, in light and dark, with one green button and no small text.
+
+Tests: `page-tests/host-account.js`, "a student signs in, finds their lessons, deletes one and then the account", "the pages a student seldom meets keep to the same" and "by keyboard each lesson and its Delete is a stop with a ring"; `test/accounts.test.js`
+
+<img src="docs/screenshots/link-390-step-goal.webp" width="250" alt="The goal of a lesson on a phone, with My lessons over it"> <img src="docs/screenshots/account-sign-in-390-light.webp" width="250" alt="Sign in to open this lesson, with what is kept and one green button"> <img src="docs/screenshots/account-lessons-many-390-light.webp" width="250" alt="My lessons on a phone, five of them, each with its day and Delete"> <img src="docs/screenshots/account-delete-lesson-390-dark.webp" width="250" alt="The question before a lesson is deleted, in dark, with Delete it and Keep it">
 
 ## More practice
 
@@ -213,8 +237,10 @@ What Claude is asked for, and what the server holds it to, is covered by `npm te
 - a word to the student before the search, when to stop searching, and where the research is kept: `test/sooner.test.js`
 - limits the tools state themselves: `test/limits.test.js`
 - the hosted server: `test/http.test.js`
+- a lesson's link: what waits at it, what its page may do, and what Claude is told of it: `test/link.test.js`
+- accounts: whose a lesson is, signing in, sessions, deleting, and a database or Google that doesn't answer: `test/accounts.test.js`
 
-`page-tests/worker.js` (`npm run test:worker`) runs the tools in Cloudflare's runtime.
+`page-tests/worker.js` runs the tools in Cloudflare's runtime, and `page-tests/worker-accounts.js` the accounts. `npm run test:worker` runs both.
 
 ## Run a test, take a picture
 

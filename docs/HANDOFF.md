@@ -10,7 +10,7 @@ For whoever takes this work over. As of 28 December 2026.
 |---|---|---|
 | npm package | 0.8.0, since 28 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.8.0, since 28 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.8.0 |
-| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names |
+| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names. It has no accounts yet and gives no links to lessons, as both came after 0.8.0 |
 | Website | the home page with five subjects and their five example lessons, as it is since 28 December 2026. Its files are `site/` in `main` | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
 `main` holds 0.8.0, and the website as it is live. What is new for a student is in [`releases/0.8.0.md`](releases/0.8.0.md), [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
@@ -25,7 +25,8 @@ A lesson comes about like this:
 4. `find_photos` shows the model photos from Wikimedia Commons (`src/media/commons.js`).
 5. `teach` checks the lesson against the brief (`src/lesson/check.js`) and looks up its photos. It refuses a lesson that breaks a rule and lists every problem. Otherwise it answers with the lesson as data, and tells the model what to write better: hard sentences (`plain.js`), a lesson that takes too long (`time.js`), questions with no reason (`lessonNotes`), a second case that lets the old mistake pass (`again.js`).
 6. The chat opens the lesson page, an MCP Apps resource, and hands it that data. The page is one HTML file that `src/page.js` puts together from `src/page/lesson.html`, `src/page/lesson.js` with every module it imports, three.js and the MCP Apps bundle. Those modules are in `src/page/`, `src/engines/`, `src/lesson/` and `src/scene/`, and one is `src/research/brief.js`: a change to the code of any of them changes the page and its address. The page runs the sorting, the 3D, the Python and the comparison of two clips by itself.
-7. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own. `exam` sets a short mock exam from it: no help until it is handed in, then topic by topic what to go over.
+7. For a chat that shows no lesson there is a page for the browser. On the student's own computer the reply names a file. A hosted server with accounts keeps what the page needs of the lesson, under a random id of its own, and the reply names the link `<origin>/l/<id>`. What the model is told of it is `handOver` in `src/learn.js`.
+8. What the student asks goes from the page to the chat as a message. Where they are and how they did goes into the model's context. `practice` sets more problems from the same brief, on the same page under an address of its own. `exam` sets a short mock exam from it: no help until it is handed in, then topic by topic what to go over.
 
 A test's cards and results are in `src/page/examview.js`, for one from Claude and for the short one at a lesson's end. `kept.js` is what the browser keeps of a test, in `localStorage` under `learn-tests`: raise its `FORM` when an entry's shape changes. `foot.js` says which buttons the last card has.
 
@@ -40,13 +41,43 @@ The page asks the server for the finer model when a lesson needs it, and a lesso
 
 The same tools run in three places:
 
-| Entry | For | Research is kept in |
-|---|---|---|
-| `src/server.js` | the student's own computer, over stdio | their data folder (`src/store.js`) |
-| `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` |
-| `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) |
+| Entry | For | Research is kept in | Lessons are kept in |
+|---|---|---|---|
+| `src/server.js` | the student's own computer, over stdio | their data folder (`src/store.js`) | a private temporary folder, as pages |
+| `src/http.js` | any host that runs Node | memory, and `LEARN_DATA_DIR` | nothing |
+| `worker/index.js` | Cloudflare | Workers KV (`src/kv-store.js`) | their student's account, where the server has accounts |
 
 The last two share the routes in `src/web.js`. A Worker can't read files, so `scripts/build-worker.js` builds the page before each deploy, takes the ready-made pictures in and puts their finer models beside the code, in `worker/assets` (`src/pictures.js` reads them everywhere else). On the student's own computer `teach` also writes the lesson as an HTML file, for a chat that can't show the page.
+
+**Accounts** are on Cloudflare only, in `worker/`. A lesson belongs to one student, and its address alone opens nothing. [`accounts.md`](accounts.md) has the owner's steps at Neon, Google and Cloudflare, and what to do about each line of the log.
+
+| File | What it does |
+|---|---|
+| `worker/app.js` | puts the parts together. There are accounts only while `DATABASE_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are all set. Otherwise lessons come in the chat as in 0.8.0: no links, nothing kept of a lesson, and the addresses below answer 404. `/privacy` names the settings that are missing then. The words Claude gets with a lesson are newer than those of 0.8.0 there too. A running Worker takes a changed setting |
+| `worker/accounts.js` | the addresses: `/l/<id>`, `/lessons`, `/signin/google` and its `/back`, `/signout`, `/account/delete`, `/privacy` |
+| `worker/pending.js` | a new lesson, which waits in Workers KV for one day |
+| `worker/database.js` | what is asked of Neon, over HTTP. `db/001.sql` has the tables and the server's own role |
+| `worker/google.js` | Google's sign-in, by hand: the scope `openid` alone, with PKCE, a state and a nonce |
+| `worker/link.js` | the lesson on a page of its own |
+| `worker/pages.js` | the other pages, as plain HTML with no script. Their look is the lesson page's, from the values in [`design/system.md`](design/system.md), and `test/accounts.test.js` holds the two to the same ones |
+| `worker/trouble.js` | what the log may say of an error |
+
+These hold for them:
+
+- **A call from Claude never touches the database.** `teach`, `practice` and `exam` put the lesson into KV and nothing else. A database that sleeps can't slow a lesson or stop it. When KV takes no lesson, `teach` tries no second time. The lesson comes in the chat without a link, and the log says why.
+- **The database says whose a lesson is, never KV.** KV takes up to a minute to agree with itself, so two accounts may find the same lesson there. The first to write its id into `taken` has it. That row stays for at least two days from then, also when the lesson is deleted. The copy in KV is over after one, so it goes to nobody else. It is cleared when someone signs in, as are sessions that are over, and `/privacy` says so.
+- **Nobody who never signed in wakes the database.** A session's cookie is a random number and a seal on it, an HMAC with `GOOGLE_CLIENT_SECRET`. Without a cookie, or with one whose seal is wrong, there is no look into the database or into KV. This matters because the free plan has 100 CU-hours a month: one look every five minutes would use them up in about 17 days. Someone who has signed in can still do that, and can use up the 5 GB of traffic by opening lessons without end. Nothing limits that yet. HEAD takes no lesson and leaves its text in the database.
+- **A lesson is taken in one request and shown in the next.** The first opening writes it into the account and answers 303 to the same address. Each half then stays nearer to the 10 ms of processor time that Cloudflare's free plan gives a request. The 303 has `cross-origin-opener-policy: same-origin`, so a page that opened the window loses it and can't put lesson after lesson into the account. Don't put that header on the lesson's own page. The HTML standard makes an error of a page that has both that header and a sandbox. Chromium shows it all the same, and no other browser was tried.
+- **Lessons of one account are taken one after the other**, by an advisory lock, so that 200 is the most also when many are opened at once. The tests' database has one connection and can't show it. It was tried on Postgres 16.
+- **A lesson's page can't reach the account.** Lesson text and the code in it come from anyone's model. The page's policy begins with `sandbox` and leaves out `allow-same-origin`, so its code has no cookie, may read no answer of the server, and what it sends comes without the session. It can open one of our pages in a new tab, as any link can, and can't look into that tab. `page-tests/host-link.js` tries it, also with nothing left of the policy but the sandbox. Never add `allow-same-origin` or `allow-forms` there, and never send `access-control-allow-origin` from an address of `worker/accounts.js`.
+- **Every change is a POST whose `Origin` is this server.** Before a lesson or an account is deleted, a GET at the same address asks.
+- **The way from a lesson to My lessons** is a plain link. `worker/link.js` gives its address to the page as `home`, beside the lesson. A page without it, in a chat or from a file, has no such link. It opens in a new tab, as the page can keep nothing there: what the student answered is gone when the page closes or loads again.
+- **`/privacy` has to stay true.** It says what each table holds. `test/accounts.test.js` fails when a table gets a new column, so that its text is looked at.
+- **The log gets fixed words only.** Neon's driver writes the whole address of the database into some of its errors, with the password. So nothing that Neon's driver or Google says is logged. `worker/trouble.js` has the words that are. `wrangler.toml` turns no request logs on, as such logs would hold the links.
+- **The lesson stands in the page as data**, in one script, with every `<` written as `\u003c` (`src/bake.js`). The policy lets that script run by a number made for each answer, and the page's own scripts and styles by their hashes, which `scripts/build-worker.js` works out. What the page may load stands there too. A step that needs another address needs it there, and `page-tests/host-link.js` fails when the policy turns something down.
+- A kept lesson follows the page's code. One made by an older version opens in the newer page.
+
+A lesson weighs 6 to 39 KB, and 4 to 17 KB as Postgres stores it. Its photos are links to Wikimedia Commons, and its ready-made 3D models are the server's own files, so neither is in it. An account holds 200 lessons of at most 1 MB each. With lessons of 17 KB the free 1 GB at Neon holds about 50,000 of them.
 
 Four rules hold this together:
 
@@ -76,14 +107,14 @@ npm install
 npm test                    # the rules, the engines, the tools, the servers over stdio and HTTP
 npm run test:host           # the lesson page in a stand-in chat
 npm run test:python         # the code steps with real Python, fetched once from npm
-npm run test:worker         # the Worker in Cloudflare's runtime
+npm run test:worker         # the Worker in Cloudflare's runtime, without accounts and with them
 node site/tools/check.mjs   # the website, as its visitors use it
 node site/tools/hero.mjs    # the 3D pictures of its first screen; hero.mjs sn2 checks only that one
 ```
 
 The page tests and the last two need Playwright and its Chromium. The page tests find Playwright in the project or in the global npm folder, the last two only in the global one.
 
-On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 41 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
+On 4 processors that also did other work, `npm test` took ten minutes, `check.mjs` 4 and `hero.mjs` 18. All of `test:host` is 43 files. While it was 39 it took an hour and a half, two at a time, and the longest, `host-d-work.js`, 20 minutes. So run the file you need: `node --test page-tests/host-map.js`. `FEATURES.md` names the test for each feature.
 
 `page-tests/harness.js` is the stand-in chat. It is built on `AppBridge`, the official one, holds the page to the addresses it asks for, and sizes the frame as Claude does: as tall as the page asks, up to a cap. A test that measures positions first waits for `steady(frame)`: until then the frame may not yet fit the page.
 
@@ -106,6 +137,8 @@ Publishing can't be undone. The package has one maintainer on npm, and the Cloud
 5. **The website.** `npm run deploy:site` packs `site/` into one script, checks that script and the page on it, uploads it to the Worker and to Pages, and compares both addresses with the files. It stops at the first thing that fails. `node site/tools/deploy.mjs --dry-run` does all but the uploads. `node site/tools/live.mjs` says at any time whether what is live is what lies here.
 
 Then change the table at the top of this file.
+
+The tests of the accounts need neither Neon nor Google. `page-tests/stand-ins.js` stands in for both, and for KV. Its database is PGlite, a Postgres inside Node, with the tables of `db/001.sql` and the server's own role. PGlite has one connection, so what two students do at the same moment was tried by hand on Postgres 16.
 
 If 0.8.0 goes wrong on the hosted server, mend it rather than go back. In a lesson made by then, 0.7.0 leaves out each 3D model that Claude built with the new parts, and says that it couldn’t be shown. The rest of the lesson still works.
 
@@ -136,6 +169,8 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - **A real graphics card.** The 3D was drawn by software.
 - **A screen reader.** The tests read the names and the order of the parts, not what is said aloud.
 - **Python, the hand and body tracker and photos from their real addresses** in the page. Python was the real one, from a local copy. The tracker was a stand-in that makes up a hand in each frame, so no test compares two clips with the real one. The photos were stand-ins too.
+- **Accounts on Cloudflare itself, with Neon and Google.** They were tried in Cloudflare's runtime on a computer, against stand-ins. Google's papers name `openid` together with `profile` or `email`, and we ask for `openid` alone.
+- **The processor time of the accounts on Cloudflare itself.** On a computer, with the 4 ms that any request took there: a lesson at its link 8 to 9 ms and one with a 3D model 12 ms, to take a new one 8 to 9 ms, `teach` 11 to 18 ms, a whole sign-in 10 ms in two requests, `/lessons` 5 to 7 ms, any other page 4 to 7 ms. `cpuTime` in `npx wrangler tail --format json` will tell the real numbers.
 - **A call that takes more than 100 ms of processor time on Cloudflare.** On the hosted server calls take 10 to 30 ms as a rule. The most that Cloudflare counted for any hour of 26 and 27 December 2026 was 99 ms, and it ended no call for taking too long.
 - **The Docker image** of this version was not built, and the bundle was not opened in Claude Desktop.
 
@@ -153,6 +188,15 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - In the balisong example, the times in the professional's clips are guesses and the 3D move is an illustration. The four examples have no photos.
 - Nothing about a student's progress is kept from one lesson to the next. Only a test keeps its answers when the page loads again. What a student missed goes along only in the words of a reminder they set themselves.
 
+**The accounts**
+
+- They are off until the owner has done the steps in [`accounts.md`](accounts.md). Nobody has walked those yet, so a button may have another name.
+- There is no limit on how often someone with an account may ask. One person can keep the database awake, or use up its traffic for the month. Someone who never signed in can't reach it. The cookie of a deleted account still can, as the seal holds no date, but it opens nothing. An account may hold 200 lessons of 1 MB.
+- When the database is down, signing out takes the cookie from the browser, but the session's row stays until its 90 days are over. Someone with a copy of the cookie could still use it.
+- Google shows the server's address in place of the name Visualize until it has checked the app. The owner's steps leave that check out.
+- Google has rules for how a button that says "Sign in with Google" looks, with its G on it. Ours is the page's green one. Google may ask for the other if it ever checks the app.
+- At a link the page can't use the browser's storage. So the settings, and the answers of a test, are gone when the page loads again.
+
 **Around it**
 
 - The server is not in the MCP Registry: `package.json` has no `mcpName`, and there is no `server.json`.
@@ -165,8 +209,9 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - **Python.** The page starts it in a module worker, else in a classic one. Where neither starts, the student's guess is checked in the chat. In a frame with an origin of its own, as in a sandbox, only the classic one starts. Playwright sees a worker's requests but can't answer them reliably, so `page-tests/python.js` serves Python from a local server and sets `globalThis.__PYTHON_BASE__`, which only tests use.
 - **Scrolling.** The chat may still be growing the frame when the page scrolls, which undoes the scroll. `inView` in `src/page/lesson.js` scrolls again after that: use it for whatever comes into view after the content grew.
 - **A refusal costs a whole lesson sent again.** Prefer a remark in `teach`'s reply to a new reason to refuse.
+- **What Claude Code reads.** Where a reply has data beside its text, Claude Code 2.1 gives the model the data and not the text. So what has to reach Claude about the lesson's link stands in both, and first in the data (`toClaude`). The other remarks of `teach`, and the next step that `save_research` names, stand in the text only.
 - **Wikimedia Commons** limits requests by address and answers 429 when there are too many. A call waits that out once, if it fits into its 45 seconds. Otherwise a photo named by its file is shown with a link to its credit, and one that was searched for is left out.
-- **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`.
+- **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`. `npm root -g` finds no Playwright for the page tests there, so set `NODE_PATH` to the folder that holds it, or install it in the project.
 
 ## How the work is done
 

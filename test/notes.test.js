@@ -326,12 +326,14 @@ test('what that reply asks for, teach takes: it names the blocks that take no so
   assert.deepEqual([...seen, 'scene'].sort(), [...BLOCK_TYPES].sort());
 });
 
-test('it says in one line what is kept of their material: only this research, and on their own computer the lessons too, how long and where', async () => {
+test('it says in one line what is kept of their material: only this research, and on their own computer or in an account the lessons too, how long and where', async () => {
   const last = async (store) => (await saved(LEAF.research, (await tools(store)).call)).text.split('\n').at(-1);
   const kv = { put: async () => {}, get: async () => null };
   assert.equal(await last(localStore()), "Of their notes this research and the pages of the lessons made from it are kept, for 30 days, on the student's own computer.");
   assert.equal(await last(hostedStore({ days: 7 })), 'Of their notes only this research is kept, for 7 days, on the server, under an id nobody can guess.');
   assert.equal(await last(kvStore(kv, { days: 1 })), 'Of their notes only this research is kept, for 1 day, on the server, under an id nobody can guess.');
+  // With accounts the lessons are kept too, once they are opened.
+  assert.equal(await last({ ...kvStore(kv), keepLesson: async () => {} }), 'Of their notes this research is kept, for 30 days, on the server, under an id nobody can guess. A lesson made from it waits at its link for one day. Once they open it there and sign in, it stays in their account until they delete it.');
   // A store that doesn't say gets no promise made for it.
   assert.equal(await last({ saveBrief: async () => {}, loadBrief: async () => null }), 'Of their notes only this research is kept.');
 });

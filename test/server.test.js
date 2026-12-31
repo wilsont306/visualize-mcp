@@ -26,7 +26,7 @@ const PY = await load('python-basics');
 // Started before any test is there, so that after() can close it even when no test here has the name asked for.
 const tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
 const client = new Client({ name: 'learn-test', version: '0.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, TEMP: tmp, TMP: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });
@@ -52,7 +52,6 @@ test('the tools are research_plan, find_photos, save_research, teach, practice a
   assert.match(byName.practice._meta.ui.resourceUri, PRACTICE_URI);
   assert.equal(byName.research_plan._meta?.ui, undefined);
   assert.match(client.getInstructions(), /Ask before you tell/);
-  assert.match(client.getInstructions(), /beside the chat/);
   assert.match(client.getInstructions(), /research_plan, then your own web search/);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map((p) => p.name), ['learn']);
@@ -261,13 +260,13 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.equal(r.refused, false, r.text);
     const file = r.text.match(/^File: (.+)$/m)[1];
     assert.equal(dirname(dirname(file)), tmp);
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600); // Windows has no such bits: there the user's own temporary folder is what is private
     const baked = JSON.parse((await readFile(file, 'utf8')).match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
     assert.deepEqual(baked.lesson, ex.lesson);
     const { sources, references = [], safety = [] } = ex.research;
     const used = new Set([...ex.lesson.blocks, ...safety].flatMap((b) => b.sources ?? []).concat(references.map((r) => r.source)));
     assert.deepEqual(baked.brief.sources, sources.filter((s) => used.has(s.id)), 'the sources of what the page shows');
-    assert.deepEqual(r.data, { research: id, local: true, ...baked }, 'the result carries what the page shows, for hosts that render it inline, and that only this computer has the research');
+    assert.deepEqual(r.data, { file, toClaude: r.text.split('\n')[2], research: id, local: true, ...baked }, 'the result carries what the page shows, for hosts that render it inline, that only this computer has the research, and the file for Claude to hand over');
     assert.equal(baked.brief.facts, undefined, 'the page gets only the sources, references and safety notes');
     assert.doesNotMatch(r.text, /^No "(because|title)"/m, 'the example has a reason on every question and a title on every block');
   });

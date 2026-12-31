@@ -3,6 +3,7 @@
 //   POST /mcp     the MCP endpoint (GET and DELETE answer 405: the server keeps no sessions)
 //   GET  /        a short page that says how to add the connector
 //   GET  /health  "ok", for the host's health checks
+// On Cloudflare the pages of a student's account come before these (worker/accounts.js).
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createLearn, MAX_CALL, TOO_LARGE } from './learn.js';
 
@@ -16,12 +17,13 @@ export const CORS = {
 
 const text = (status, body, type = 'text/plain; charset=utf-8') => new Response(body, { status, headers: { 'content-type': type, ...CORS } });
 
-// The address people reach it at, behind the host's proxy.
+// The address people reach it at, behind the host's proxy. It goes into a page and into what Claude reads, so only the signs an
+// address has are left of it.
 function origin(request) {
   const url = new URL(request.url);
   const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim() || url.protocol.replace(':', '');
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
-  return `${proto}://${host}`;
+  return `${proto}://${host}`.replace(/[^\w.:/[\]-]/g, '');
 }
 
 // How many calls one request may hold. Each can be a lesson to check, and all of them together keep the server from others.
@@ -52,7 +54,8 @@ async function readBody(request) {
 }
 
 export function createWebApp({ store, page, addresses, pictures, models, log = (msg) => console.error(`[learn-mcp] ${msg}`) }) {
-  const mcp = createMcpHandler(createLearn(store, { page, addresses, pictures, models, log }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
+  const learn = createLearn(store, { page, addresses, pictures, models, log });
+  const mcp = createMcpHandler(({ requestInfo }) => learn({ base: requestInfo && origin(requestInfo) }), { onerror: (err) => log(err.message), maxRequestBodySize: MAX_CALL });
   async function fetch(request) {
     const { pathname } = new URL(request.url);
     try {
@@ -82,6 +85,6 @@ const HOME = (base) => `<!doctype html><html lang="en"><head><meta charset="utf-
 <p>It looks a topic up on the web first. Then it builds a lesson you play with, right in the chat, with drawings, 3D models, code that runs and questions that say why.</p>
 <h2>Add it to Claude</h2>
 <ol><li>In Claude, open <a href="https://claude.ai/customize/connectors">Plugins</a>, then Add, then <b>Add custom connector</b>.</li>
-<li>Paste this URL: <code>${base.replace(/[<>"&]/g, '')}/mcp</code></li>
+<li>Paste this URL: <code>${base}/mcp</code></li>
 <li>In a chat, turn on web search and ask: <i>Teach me quicksort.</i></li></ol>
 <p>Source: <a href="https://github.com/wilsont306/visualize-mcp">github.com/wilsont306/visualize-mcp</a></p></body></html>`;
