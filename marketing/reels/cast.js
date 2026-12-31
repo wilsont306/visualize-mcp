@@ -86,14 +86,15 @@ function shell(parent, m, { line, cuts, sweep = () => 0, r = 0.1, full = 0.07, t
   const o = mesh(g, m, 0, 0, 0, parent); o.material = m.clone(); o.material.side = THREE.DoubleSide; o.material.roughness = 0.6; return o;
 }
 const between = (keys) => (a) => { const x = Math.abs(a); let i = keys.findIndex((k) => x < k[0]); if (i < 0) return keys.at(-1)[1]; if (!i) return keys[0][1]; const [p, P] = keys[i - 1], [q, Q] = keys[i], k = (x - p) / (q - p); return P + (Q - P) * k * k * (3 - 2 * k); };
-// Like shell, for hair that is combed some way: flow(u) says which lock a point of the head (a unit vector) belongs to, vol(u, az, el) how far the hair stands off there.
-function combed(parent, m, { line, vol, flow, groove = 0.035, tip = () => 0, rough = 0.6 }) {
-  const A = 360, K = 60, pos = [], idx = [], unit = (a, e) => new THREE.Vector3(Math.sin(a * rad) * Math.cos(e * rad), Math.sin(e * rad), Math.cos(a * rad) * Math.cos(e * rad)), ridge = (f) => Math.abs(Math.sin(f * Math.PI)) ** 0.6;
+// Like shell, for hair that is combed some way: flow(u) says which lock a point of the head (a unit vector) belongs to, vol(u, az, el) how far the hair stands off there,
+// bend(az, el) how far it curls round there.
+function combed(parent, m, { line, vol, flow, groove = 0.035, tip = () => 0, bend = () => 0, rough = 0.6 }) {
+  const A = 600, K = 120, pos = [], idx = [], unit = (a, e) => new THREE.Vector3(Math.sin(a * rad) * Math.cos(e * rad), Math.sin(e * rad), Math.cos(a * rad) * Math.cos(e * rad)), ridge = (f) => (Math.sin(f * Math.PI) ** 2 + 0.012) ** 0.3;
   for (let i = 0; i <= A; i++) {
-    const a = i === A ? -180 : -180 + i, e0 = line(a), end = e0 - tip(a) * (ridge(flow(unit(a, e0), a)) - 0.5);
+    const a = i === A ? -180 : -180 + i / A * 360, e0 = line(a), end = e0 - tip(a) * (ridge(flow(unit(a, e0), a)) - 0.5);
     for (let k = 0; k <= K; k++) {
       const q = k / K, el = 90 - (90 - end) * q, u = unit(a, el), edge = q > 0.88 ? Math.sqrt(Math.max(0, 1 - ((q - 0.88) / 0.12) ** 2)) : 1;
-      const v = on(a, el, 0.995 + Math.max(0.015, vol(u, a, el) - groove * (1 - ridge(flow(u, a))) * Math.min(1, q * 5)) * edge); pos.push(v.x, v.y, v.z);
+      const v = on(a + bend(a, el), el, 0.995 + Math.max(0.015, vol(u, a, el) - groove * (1 - ridge(flow(u, a))) * Math.min(1, q * 5)) * edge); pos.push(v.x, v.y, v.z);
       if (i < A && k < K) { const o = i * (K + 1) + k; idx.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
     }
   }
@@ -116,8 +117,8 @@ const HAIR = {
   },
   // Off the forehead on one side, down over the brow on the other: comma hair.
   bangs(p, m) {
-    combed(p, m, { line: keyed([[-180, -26], [-124, -20], [-104, 2], [-82, 6], [-70, -4], [-56, 12], [-42, 30], [-26, 43], [-6, 47], [4, 43], [9, 24], [15, 15], [26, 17], [44, 13], [60, 0], [70, -8], [82, 5], [104, 2], [124, -20], [180, -26]]), flow: (u) => u.z * 2.6 - u.x * 3.4 + 0.1,
-      vol: (u, a, el) => 0.09 + 0.17 * bump(u.x, 0.08, 0.46) * bump(u.z, 0.5, 0.5) * Math.max(0, u.y) ** 0.5 + 0.05 * bump(a, 22, 20) * bump(el, 24, 14) - 0.03 * bump(Math.abs(a), 95, 30) * bump(el, 5, 30), groove: 0.045, tip: (a) => (Math.abs(a) > 100 ? 8 : 0) });
+    combed(p, m, { line: keyed([[-180, -26], [-124, -20], [-104, 2], [-82, 6], [-70, -4], [-56, 12], [-42, 30], [-26, 43], [-6, 47], [3, 44], [17, 14], [28, 18], [44, 14], [60, 0], [70, -8], [82, 5], [104, 2], [124, -20], [180, -26]]), flow: (u) => u.z * 2.6 - u.x * 3.4 + 0.1,
+      vol: (u, a, el) => 0.09 + 0.17 * bump(u.x, 0.08, 0.46) * bump(u.z, 0.5, 0.5) * Math.max(0, u.y) ** 0.5 + 0.07 * bump(a, 24, 20) * bump(el, 26, 14) - 0.03 * bump(Math.abs(a), 95, 30) * bump(el, 5, 30), groove: 0.045, bend: (a, el) => -13 * bump(a, 17, 11) * Math.min(1, Math.max(0, (33 - el) / 18)) ** 1.6, tip: (a) => (Math.abs(a) > 100 ? 8 : 0) });
   },
   // Long on top over short sides.
   twoblock(p, m) {
@@ -255,7 +256,7 @@ function humanFace(head, brow, { lashes, tired }) {
 export const CAST = {
   kai: { name: 'Kai', hair: 'curtain', tone: 0x17151b, wear: 'hoodie' }, mina: { name: 'Mina', hair: 'long', tone: 0x1a1519, wear: 'varsity', lashes: true },
   jun: { name: 'Jun', hair: 'textured', tone: 0x211a1c, wear: 'knit', glasses: true }, yuna: { name: 'Yuna', hair: 'bob', tone: 0x181419, wear: 'overalls', lashes: true },
-  ren: { name: 'Ren', hair: 'neat', tone: 0x17151b, wear: 'night', tired: true }, haru: { name: 'Haru', hair: 'beanie', tone: 0x4a2c1e, brow: 0x2a1c17, wear: 'puffer' },
+  ren: { name: 'Ren', hair: 'bangs', tone: 0x17151b, wear: 'night', tired: true }, haru: { name: 'Haru', hair: 'beanie', tone: 0x4a2c1e, brow: 0x2a1c17, wear: 'puffer' },
   minho: { name: 'Minho', hair: 'comma', tone: 0x1b1719, wear: 'blazer' }, dae: { name: 'Dae', hair: 'crop', tone: 0x1a1618, wear: 'jersey' },
 };
 export function student(scene, who) {
