@@ -86,7 +86,75 @@ function shell(parent, m, { line, cuts, sweep = () => 0, r = 0.1, full = 0.07, t
   const o = mesh(g, m, 0, 0, 0, parent); o.material = m.clone(); o.material.side = THREE.DoubleSide; o.material.roughness = 0.6; return o;
 }
 const between = (keys) => (a) => { const x = Math.abs(a); let i = keys.findIndex((k) => x < k[0]); if (i < 0) return keys.at(-1)[1]; if (!i) return keys[0][1]; const [p, P] = keys[i - 1], [q, Q] = keys[i], k = (x - p) / (q - p); return P + (Q - P) * k * k * (3 - 2 * k); };
+// Like shell, for hair that is combed some way: flow(u) says which lock a point of the head (a unit vector) belongs to, vol(u, az, el) how far the hair stands off there.
+function combed(parent, m, { line, vol, flow, groove = 0.035, tip = () => 0, rough = 0.6 }) {
+  const A = 360, K = 60, pos = [], idx = [], unit = (a, e) => new THREE.Vector3(Math.sin(a * rad) * Math.cos(e * rad), Math.sin(e * rad), Math.cos(a * rad) * Math.cos(e * rad)), ridge = (f) => Math.abs(Math.sin(f * Math.PI)) ** 0.6;
+  for (let i = 0; i <= A; i++) {
+    const a = i === A ? -180 : -180 + i, e0 = line(a), end = e0 - tip(a) * (ridge(flow(unit(a, e0), a)) - 0.5);
+    for (let k = 0; k <= K; k++) {
+      const q = k / K, el = 90 - (90 - end) * q, u = unit(a, el), edge = q > 0.88 ? Math.sqrt(Math.max(0, 1 - ((q - 0.88) / 0.12) ** 2)) : 1;
+      const v = on(a, el, 0.995 + Math.max(0.015, vol(u, a, el) - groove * (1 - ridge(flow(u, a))) * Math.min(1, q * 5)) * edge); pos.push(v.x, v.y, v.z);
+      if (i < A && k < K) { const o = i * (K + 1) + k; idx.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let k = 0; k <= K; k++) { const e = A * (K + 1) + k, v = new THREE.Vector3().fromBufferAttribute(N, k).add(new THREE.Vector3().fromBufferAttribute(N, e)).normalize(); N.setXYZ(k, v.x, v.y, v.z); N.setXYZ(e, v.x, v.y, v.z); }
+  const o = mesh(g, m.clone(), 0, 0, 0, parent); o.material.side = THREE.DoubleSide; o.material.roughness = rough; return o;
+}
+const keyed = (keys) => (a) => { let i = keys.findIndex((k) => a < k[0]); if (i < 0) return keys.at(-1)[1]; if (!i) return keys[0][1]; const [p, P] = keys[i - 1], [q, Q] = keys[i], k = (a - p) / (q - p); return P + (Q - P) * k * k * (3 - 2 * k); };
+const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
 const HAIR = {
+  // Parted in the middle, down to both sides.
+  middle(p, m) {
+    combed(p, m, { line: between([[0, 50], [10, 42], [30, 25], [52, 8], [68, -8], [82, 5], [104, 2], [124, -20], [180, -26]]), flow: (u) => u.z * 4.2 + Math.abs(u.x) * 0.9 + 0.25,
+      vol: (u, a, el) => 0.11 + 0.13 * bump(Math.abs(u.x), 0.34, 0.3) * Math.max(0, u.y) - 0.09 * bump(u.x, 0, 0.05) * (u.z > -0.25 ? 1 : 0) + 0.05 * bump(Math.abs(a), 58, 22) * bump(el, 12, 25), groove: 0.04, tip: (a) => (Math.abs(a) > 100 ? 8 : 5) });
+  },
+  // Parted on one side and combed over.
+  sidepart(p, m) {
+    combed(p, m, { line: keyed([[-180, -26], [-124, -20], [-104, 2], [-82, 5], [-70, -5], [-52, 10], [-30, 23], [0, 32], [18, 43], [26, 50], [36, 36], [52, 14], [68, -5], [82, 5], [104, 2], [124, -20], [180, -26]]), flow: (u) => u.z * 4 - u.x * 1.5 + 0.2,
+      vol: (u, a, el) => 0.1 + 0.17 * bump(u.x, 0.05, 0.42) * bump(u.z, 0.45, 0.6) * Math.max(0, u.y) ** 0.5 - 0.11 * bump(u.x, 0.4, 0.05) * (u.z > -0.1 ? 1 : 0) - 0.035 * bump(Math.abs(a), 95, 30) * bump(el, 5, 30), groove: 0.04, tip: (a) => (Math.abs(a) > 100 ? 8 : 5) });
+  },
+  // Off the forehead on one side, down over the brow on the other: comma hair.
+  bangs(p, m) {
+    combed(p, m, { line: keyed([[-180, -26], [-124, -20], [-104, 2], [-82, 6], [-70, -4], [-56, 12], [-42, 30], [-26, 43], [-6, 47], [4, 43], [9, 24], [15, 15], [26, 17], [44, 13], [60, 0], [70, -8], [82, 5], [104, 2], [124, -20], [180, -26]]), flow: (u) => u.z * 2.6 - u.x * 3.4 + 0.1,
+      vol: (u, a, el) => 0.09 + 0.17 * bump(u.x, 0.08, 0.46) * bump(u.z, 0.5, 0.5) * Math.max(0, u.y) ** 0.5 + 0.05 * bump(a, 22, 20) * bump(el, 24, 14) - 0.03 * bump(Math.abs(a), 95, 30) * bump(el, 5, 30), groove: 0.045, tip: (a) => (Math.abs(a) > 100 ? 8 : 0) });
+  },
+  // Long on top over short sides.
+  twoblock(p, m) {
+    combed(p, m, { line: between([[0, 40], [50, 30], [62, 8], [70, -6], [82, 7], [104, 4], [124, -18], [180, -24]]), flow: () => 0.5, vol: () => 0.04, groove: 0, rough: .95 });
+    combed(p, m, { line: keyed([[-180, 10], [-110, 24], [-66, 20], [-40, 15], [-10, 22], [6, 30], [20, 23], [44, 16], [66, 20], [110, 24], [180, 10]]), flow: (u, a) => (a - 6) / 15 + 0.9 * Math.tanh((a - 6) / 25) * u.y, vol: (u, a, el) => 0.13 + 0.1 * Math.max(0, u.y) ** 2 + 0.04 * bump(el, 38, 18), groove: 0.04, tip: () => 9 });
+  },
+  // Small round curls.
+  curls(p, m) {
+    const soft = m.clone(); soft.roughness = .62;
+    const line = between([[0, 30], [45, 26], [62, 8], [72, 0], [84, 14], [104, 10], [124, -14], [180, -20]]);
+    combed(p, m, { line: (a) => line(a) + 1, flow: () => 0.5, vol: () => 0.075, groove: 0 });
+    for (let i = 0; i < 126; i++) { // the last six fill the front
+      const y = 1 - (i + .5) / 120 * 1.3, f = i - 120, el = f < 0 ? Math.asin(Math.max(-1, y)) / rad : 37 + (f % 2) * 4, az = f < 0 ? ((i * 137.508 + 20) % 360) - 180 : -37 + f * 15, low = Math.min(1, Math.max(0, (el - 8) / 30)), k0 = .62 + .38 * low; if (el < line(az) + 3) continue;
+      const c = on(az, el, 1.0 + .07 * low), N = c.clone().sub(MID).normalize(), T = new THREE.Vector3(0, 1, 0).cross(N); if (T.lengthSq() < .02) T.set(1, 0, 0); T.normalize(); const B = N.clone().cross(T), s = i % 2 ? 1 : -1, off = i * 2.4;
+      lock(p, m, [0, 1, 2, 3, 4, 5, 6].map((k) => { const w = off + s * k * 1.0, r = .098 * k0 * (1 - k * .1); return c.clone().addScaledVector(T, Math.cos(w) * r).addScaledVector(B, Math.sin(w) * r).addScaledVector(N, .01 * k + .015); }), .125 * k0, { tip: .4, thick: .8, root: .6 }).material = soft;
+    }
+  },
+  // Combed up and back.
+  swept(p, m) {
+    combed(p, m, { line: between([[0, 40], [30, 38], [48, 30], [60, 10], [70, -6], [82, 6], [104, 3], [124, -20], [180, -26]]), flow: (u) => u.x * 4.6 + 0.5 + u.z * 0.5 * Math.sign(u.x || 1) * Math.abs(u.x),
+      vol: (u, a, el) => 0.07 + 0.3 * bump(u.x, 0, 0.62) * bump(el, 52, 26) * Math.max(0, Math.cos(a * rad)) ** 0.7 + 0.08 * Math.max(0, u.y) ** 3 - 0.02 * bump(Math.abs(a), 90, 30), groove: 0.045, tip: (a) => (Math.abs(a) > 100 ? 8 : 0) });
+  },
+  // Short all over.
+  short(p, m) {
+    combed(p, m, { line: between([[0, 33], [40, 32], [54, 27], [60, 8], [68, -4], [80, 7], [104, 5], [124, -16], [180, -22]]), flow: (u, a) => a / 11 + 0.5, vol: (u, a, el) => 0.05 + 0.085 * Math.max(0, u.y) ** 0.7 + 0.012 * Math.sin(a * .26 + el * .22) * Math.sin(el * .3 - a * .1), groove: 0.02, tip: (a) => (Math.abs(a) < 52 ? 7 : 3), rough: .75 });
+  },
+  // Over the ears and down the neck.
+  longer(p, m) {
+    combed(p, m, { line: between([[0, 18], [36, 14], [50, 2], [62, -16], [78, -20], [100, -30], [130, -50], [180, -54]]), flow: (u, a) => a / 15 + 0.5 - 0.5 * Math.sin(a * rad) * (1 - u.y),
+      vol: (u, a, el) => 0.09 + 0.12 * Math.max(0, u.y) ** 0.6 + (Math.abs(a) > 90 && el < 0 ? -el / 55 * 0.22 * Math.min(1, (Math.abs(a) - 90) / 30) : 0), groove: 0.045, tip: (a) => (Math.abs(a) > 45 ? 15 : 11) });
+  },
+  // Combed back into a small bun.
+  bun(p, m) {
+    combed(p, m, { line: between([[0, 42], [30, 40], [48, 32], [60, 12], [70, -4], [82, 7], [104, 4], [124, -18], [180, -24]]), flow: (u) => u.x * 5 + 0.5, vol: (u, a, el) => 0.06 + 0.05 * Math.max(0, u.y), groove: 0.03 });
+    const b = mesh(ball(.2, 32), m, 0, 0, 0, p); b.position.copy(on(180, 62, 1.38)); b.scale.set(1, .9, 1); const tie = mesh(new THREE.TorusGeometry(.115, .035, 10, 30), mat(0xf2879a), 0, 0, 0, p); tie.position.copy(on(180, 64, 1.17)); tie.rotation.x = Math.PI / 2 - .5;
+    for (const s of [-1, 1]) strand(p, m, s * 34, 42, s * 56, 2, .07, 1.05, { tip: .1, root: .3 });
+  },
   // Parted in the middle, swept to both sides.
   curtain(p, m) {
     cap(p, m, 0.62);

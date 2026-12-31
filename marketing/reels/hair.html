@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8">
+<!-- Ren with ten haircuts side by side. ?turn=.75 from the side; ?h=neat:Name,middle:Name for only some. -->
+<style>@font-face{font-family:R;font-weight:900;src:url(/fonts/rubik-latin-900-normal.woff2)}body{margin:0;width:1920px;height:1130px;background:radial-gradient(circle at 50% 40%,#39405a,#171a26 72%);font:900 34px R;color:#fff}canvas{position:absolute;width:1920px;height:1130px}b{position:absolute;transform:translateX(-50%);white-space:nowrap}u{position:absolute;height:152px;background:linear-gradient(#171a2600,#171a26 62%)}i{font-style:normal;color:#ff8a5c;margin-right:8px}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { student, CAST } from './cast.js'; await document.fonts.load('900 40px R');
+const q = new URLSearchParams(location.search), H = (q.get('h') ?? 'neat:Light fringe,middle:Middle part,sidepart:Side part,bangs:Comma,twoblock:Two-block,curls:Soft curls,swept:Swept up,short:Short crop,longer:Longer,bun:Small bun').split(',').map((x) => x.split(':')), cols = +q.get('cols') || 5, turn = +(q.get('turn') ?? 0), rows = Math.ceil(H.length / cols), W = 1920 / cols, T = 1130 / rows;
+const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(1920, 1130, false); r.shadowMap.enabled = true; r.setScissorTest(true); document.body.append(r.domElement);
+H.forEach(([h, name], i) => {
+  const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, W / T, .1, 100); c.position.set(0, 2.15, 6.7); c.lookAt(0, 1.93, 0);
+  s.add(new THREE.HemisphereLight(0xffffff, 0x9a8f80, 1.15)); const l = new THREE.DirectionalLight(0xffe6cc, 2.5); l.position.set(-3, 7, 9); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 }); l.shadow.normalBias = .03; s.add(l);
+  for (const [color, k, x] of [[0x6fa8ff, 2.6, 5], [0xffb48a, 1.6, -6]]) { const e = new THREE.DirectionalLight(color, k); e.position.set(x, 4, -5); s.add(e); }
+  CAST[h] = { ...CAST.ren, hair: h }; const p = student(s, h); p.g.position.set(0, 0, 0); p.g.rotation.y = turn; p.face({ brow: 0, lift: .4, eye: 1, smile: .9, o: 0, lx: 0, ly: 0 }, 1, 0, 0);
+  const x = (i % cols) * W, y = Math.floor(i / cols) * T; r.setViewport(x, 1130 - y - T, W, T); r.setScissor(x, 1130 - y - T, W, T); r.render(s, c); document.body.insertAdjacentHTML('beforeend', `<u style="left:${x}px;top:${y + T - 150}px;width:${W}px"></u>`);
+  if (name) document.body.insertAdjacentHTML('beforeend', `<b style="left:${x + W / 2}px;top:${y + T - 64}px"><i>${i + 1}</i>${name}</b>`);
+});
+window.ready = true;
+</script>
