@@ -1,6 +1,6 @@
 # Handoff
 
-For whoever takes this work over. As of 28 December 2026.
+For whoever takes this work over. As of 31 December 2026.
 
 **Visualize** (npm `visualize-mcp`, MIT) is an MCP server that gives lessons in an AI chat. [`README.md`](../README.md) says what it does, how to add it and what it keeps. [`FEATURES.md`](../FEATURES.md) goes through the lesson page, feature by feature. This file says what is live, how the parts hang together, how to test and release them, what was never tried and what is open.
 
@@ -10,10 +10,10 @@ For whoever takes this work over. As of 28 December 2026.
 |---|---|---|
 | npm package | 0.8.0, since 28 December 2026 | `visualize-mcp` |
 | Claude Desktop bundle | 0.8.0, since 28 December 2026 | `visualize-mcp.mcpb` on the GitHub release v0.8.0 |
-| Hosted server | 0.8.0, since 28 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names. It has no accounts yet and gives no links to lessons, as both came after 0.8.0 |
+| Hosted server | 0.9.0, since 31 December 2026 | `https://learn-mcp.wilstang306.workers.dev/mcp`: the Worker `learn-mcp`, with its research in the KV namespace that `wrangler.toml` names. It has no accounts yet and gives no links to lessons: its three secrets are still to come ([`accounts.md`](accounts.md)) |
 | Website | the home page with five subjects and their five example lessons, as it is since 28 December 2026. Its files are `site/` in `main` | `https://learn-mcp.pages.dev` (Pages project `learn-mcp`, the address to share) and `https://visualize-mcp.wilstang306.workers.dev` (Worker `visualize-mcp`), two copies of the same files |
 
-`main` holds 0.8.0, and the website as it is live. What is new for a student is in [`releases/0.8.0.md`](releases/0.8.0.md), [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
+`main` holds 0.9.0. Its website has one fix that is not live yet, the name in the VS Code button. What is new for a student is in [`releases/0.9.0.md`](releases/0.9.0.md), [`releases/0.8.0.md`](releases/0.8.0.md), [`releases/0.7.0.md`](releases/0.7.0.md) and [`releases/0.6.0.md`](releases/0.6.0.md). On npm 0.7.0 comes right after 0.5.0, as 0.6.0 was never published there.
 
 ## How the parts hang together
 
