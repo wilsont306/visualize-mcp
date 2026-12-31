@@ -122,7 +122,7 @@ export const notSignedIn = ({ to, why }) => ({ title: 'You are not signed in', b
 
 const KINDS = { lesson: 'Lesson', 'practice set': 'Practice', test: 'Test' };
 /** lessons: as the database gives them. zone: the time zone of the student's browser, as Cloudflare tells it. */
-export function lessons({ all, zone }) {
+export function lessons({ all, zone = 'UTC' }) {
   let day;
   try {
     day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: zone });

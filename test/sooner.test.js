@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -402,7 +402,7 @@ const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
 // A local server, as an app starts it: with few variables. Returns its client.
 async function local(env) {
   const c = new Client({ name: 'learn-sooner-test', version: '0.0.0' });
-  await c.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, ...env } }));
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, TEMP: tmp, TMP: tmp, ...env } }));
   return c;
 }
 async function withLocal(env, use) {
@@ -517,7 +517,7 @@ test('lessons and research in the temporary folders of earlier servers go after 
   for (const d of await readdir(temps)) await aged(join(temps, d), 31);
   const store = localStore({ temps });
   await store.cleaned;
-  const left = (await readdir(temps, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath ?? f.path, f.name).slice(temps.length + 1));
+  const left = (await readdir(temps, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath ?? f.path, f.name).slice(temps.length + 1).replaceAll(sep, '/'));
   assert.deepEqual(left.sort(), [`learn-mcp-BBBBBB/${page('c')}`, 'learn-mcp-CCCCCC/my-lesson.html', `learn-mcp-other/${page('a')}`, `theirs/${page('a')}`].sort());
   assert.ok(!(await readdir(temps)).includes('learn-mcp-AAAAAA'), 'the empty folder too');
   // What the server writes itself is what is deleted, a month on.

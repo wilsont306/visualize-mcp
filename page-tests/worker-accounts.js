@@ -106,7 +106,6 @@ test('in the Workers runtime a database that does not answer is given up after 1
   assert.equal((await browser().signIn(BEN)).status, 503);
   google.trouble = null;
   assert.equal((await ann.ask(link)).status, 200);
-  const log = worker.output();
-  for (const line of ['The database: no answer in 12 seconds', 'The database: it can’t be reached', 'Google: it does not take GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET']) assert.ok(log.includes(`[learn-mcp] ${line}`), line);
-  assert.ok(!log.includes(new URL(neon.address).password));
+  for (const line of ['The database: no answer in 12 seconds', 'The database: it can’t be reached', 'Google: it does not take GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET']) await worker.wrote(`[learn-mcp] ${line}`);
+  assert.ok(!worker.output().includes(new URL(neon.address).password));
 });

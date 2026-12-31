@@ -26,7 +26,7 @@ const PY = await load('python-basics');
 // Started before any test is there, so that after() can close it even when no test here has the name asked for.
 const tmp = await mkdtemp(join(tmpdir(), 'learn-test-'));
 const client = new Client({ name: 'learn-test', version: '0.0.0' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...getDefaultEnvironment(), TMPDIR: tmp, TEMP: tmp, TMP: tmp, LEARN_DATA_DIR: join(tmp, 'research') } }));
 after(async () => {
   await client.close();
   await rm(tmp, { recursive: true, force: true });
@@ -260,7 +260,7 @@ for (const [name, ex] of [['balisong', BALI], ['quicksort', QUICK], ['python', P
     assert.equal(r.refused, false, r.text);
     const file = r.text.match(/^File: (.+)$/m)[1];
     assert.equal(dirname(dirname(file)), tmp);
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await stat(file)).mode & 0o777, 0o600); // Windows has no such bits: there the user's own temporary folder is what is private
     const baked = JSON.parse((await readFile(file, 'utf8')).match(/window\.__PARAMS__ = (\{.*\});<\/script>/)[1]);
     assert.deepEqual(baked.lesson, ex.lesson);
     const { sources, references = [], safety = [] } = ex.research;

@@ -211,7 +211,7 @@ The five on the website were written anew for 0.6.0: four or five steps each, an
 - **A refusal costs a whole lesson sent again.** Prefer a remark in `teach`'s reply to a new reason to refuse.
 - **What Claude Code reads.** Where a reply has data beside its text, Claude Code 2.1 gives the model the data and not the text. So what has to reach Claude about the lesson's link stands in both, and first in the data (`toClaude`). The other remarks of `teach`, and the next step that `save_research` names, stand in the text only.
 - **Wikimedia Commons** limits requests by address and answers 429 when there are too many. A call waits that out once, if it fits into its 45 seconds. Otherwise a photo named by its file is shown with a link to its credit, and one that was searched for is left out.
-- **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`.
+- **Windows.** PowerShell 5 has no `&&`, and needs quotes round `--`. `npm root -g` finds no Playwright for the page tests there, so set `NODE_PATH` to the folder that holds it, or install it in the project.
 
 ## How the work is done
 
