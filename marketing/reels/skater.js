@@ -16,7 +16,7 @@ export function skater(scene, who, { wear = CAST[who].wear, head = 0.78, helmet 
   S.head.scale.setScalar(head); S.head.position.y = wear === 'night' ? 1.02 : 0.9; // over the hood
   S.trunk = S.body; S.body.scale.set(0.84, 1, 0.84);
   S.helmet.visible = true; S.helmet.position.y = 0.62; S.helmet.children[0].material.color.set(helmet); S.hair.scale.set(0.9, 0.72, 0.9);
-  if (wear === 'night') { // what shows of messy hair under a helmet
+  if (wear === 'night') { // what shows of the hair under a helmet
     const hair = mat(CAST[who].tone, { roughness: 0.42 }); S.hair.visible = false; for (const [a, b, f, w] of [[-52, -60, 8, .24], [-34, -42, 16, .24], [-14, -20, 11, .24], [6, 0, 18, .24], [26, 22, 12, .24], [46, 50, 9, .24], [-78, -80, -14, .34], [78, 80, -14, .34], [-108, -108, -22, .4], [108, 108, -22, .4], [-145, -145, -24, .5], [145, 145, -24, .5], [180, 180, -24, .5]]) strand(S.head, hair, a, 46, b, f, w, 1.05, { tip: .12 });
   }
   const pants = [0, 1].map(() => ({ thigh: limb(S.lean, 0.165, leg), shin: limb(S.lean, 0.135, leg), knee: mesh(ball(0.165), leg, 0, 0, 0, S.lean), pad: mesh(box(0.25, 0.26, 0.16, 0.07), pad, 0, 0, 0, S.lean),

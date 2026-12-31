@@ -68,6 +68,24 @@ function lock(parent, m, points, w, { tip = 0.08, thick = 0.34, root = 0.55 } = 
 export const strand = (parent, m, az0, el0, az1, el1, w, r = 1.09, o) => lock(parent, m, [0, 0.33, 0.66, 1].map((k) => on(az0 + (az1 - az0) * k ** 0.8, el0 + (el1 - el0) * k, r + 0.05 * Math.sin(k * Math.PI))), w, o);
 function cap(parent, m, tilt, reach = 0.52) { const c = mesh(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI * reach), m, 0, MID.y, 0, parent); c.material.side = THREE.DoubleSide; c.scale.copy(HEAD).multiplyScalar(1.07); c.rotation.x = -tilt; }
 
+// Hair in one piece: a smooth shell from the crown down to `line(az)`, in soft locks that end in tips. cuts: where one lock
+// ends and the next begins (degrees round the head); sweep(az): how far a lock is combed round by its tip; r, full: how far it stands off the head.
+function shell(parent, m, { line, cuts, sweep = () => 0, r = 0.1, full = 0.07, tip = 6, groove = 0.03, body = () => 1, sharp = 0.8 }) {
+  const A = 360, K = 44, pos = [], idx = [], wrap = (a) => ((a + 180) % 360 + 360) % 360 - 180;
+  for (let i = 0; i <= A; i++) {
+    const a = -180 + i, n = cuts.findIndex((c, q) => a >= c && a < (cuts[q + 1] ?? 181)), x = cuts[n], y = cuts[n + 1] ?? 180, u = Math.min(1, (a - x) / (y - x)), ridge = Math.sin(u * Math.PI), end = line(a) - tip * (ridge ** sharp - 0.5) * Math.min(1.35, (y - x) / 17);
+    for (let k = 0; k <= K; k++) {
+      const q = k / K, el = 90 - (90 - end) * q, edge = q > 0.84 ? Math.sqrt(Math.max(0, 1 - ((q - 0.84) / 0.16) ** 2)) : 1, thick = (r + full * Math.sin(Math.min(1, q * 1.25) * Math.PI) - groove * (1 - ridge ** 0.6) * Math.min(1, q * q * 2.4)) * edge * (1 + (body(a) - 1) * Math.min(1, q * 1.5));
+      const v = on(wrap(a + sweep(a) * q ** 1.4), el, 0.995 + thick); pos.push(v.x, v.y, v.z);
+      if (i < A && k < K) { const o = i * (K + 1) + k; idx.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // The seam at the back is one line of points twice: the same normal on both.
+  const N = g.attributes.normal; for (let k = 0; k <= K; k++) { const e = A * (K + 1) + k, v = new THREE.Vector3().fromBufferAttribute(N, k).add(new THREE.Vector3().fromBufferAttribute(N, e)).normalize(); N.setXYZ(k, v.x, v.y, v.z); N.setXYZ(e, v.x, v.y, v.z); }
+  const o = mesh(g, m, 0, 0, 0, parent); o.material = m.clone(); o.material.side = THREE.DoubleSide; o.material.roughness = 0.6; return o;
+}
+const between = (keys) => (a) => { const x = Math.abs(a); let i = keys.findIndex((k) => x < k[0]); if (i < 0) return keys.at(-1)[1]; if (!i) return keys[0][1]; const [p, P] = keys[i - 1], [q, Q] = keys[i], k = (x - p) / (q - p); return P + (Q - P) * k * k * (3 - 2 * k); };
 const HAIR = {
   // Parted in the middle, swept to both sides.
   curtain(p, m) {
@@ -103,11 +121,11 @@ const HAIR = {
     lock(p, m, [on(180, 74, 1.06), on(180, 20, 1.14), on(180, -20, 1.18), on(180, -52, 1.1)], .5, { tip: .6 });
     const c = mesh(box(.2, .055, .05, .02), 0xffcf3f, 0, 0, 0, p); c.position.copy(on(47, 33, 1.2)); c.rotation.set(-.4, .75, -.6);
   },
-  // Slept on it.
-  messy(p, m) {
-    HAIR.textured(p, m);
-    [[-70, 62, -30], [-28, 78, -26], [24, 80, 30], [66, 60, 34], [-120, 56, -24], [118, 58, 26], [180, 66, 20]].forEach(([a, e, d]) => lock(p, m, [on(a, e, 1.02), on(a + d * .3, e + 2, 1.24), on(a + d, e - 10, 1.36), on(a + d * 1.5, e - 24, 1.38)], .3, { tip: .02, thick: .6 }));
-    strand(p, m, 4, 78, -16, 2, .2, 1.15, { tip: .04 }); strand(p, m, -30, 74, -40, 0, .2, 1.13, { tip: .04 });
+  // A light, uneven fringe, short at the sides.
+  neat(p, m) {
+    const side = between([[0, 1], [48, 1], [80, .55], [115, .6], [150, .85], [180, .9]]);
+    shell(p, m, { line: (a) => (Math.abs(a) < 62 ? 19 + 4 * Math.sin(a / 13) - (Math.abs(a) > 42 ? (Math.abs(a) - 42) * .7 : 0) : between([[62, 5], [72, -3], [84, 7], [104, 3], [124, -20], [180, -26]])(a)),
+      cuts: [-180, -152, -126, -102, -84, -66, -44, -31, -12, -1, 19, 31, 47, 66, 82, 100, 124, 152], sweep: (a) => (Math.abs(a) < 75 ? -16 * Math.cos(a / 75 * Math.PI / 2) : 0), r: .1, full: .13, tip: 13, groove: .035, body: side, sharp: 1.2 });
   },
   // Off the forehead, with one lock curling back in like a comma.
   comma(p, m) {
@@ -169,7 +187,7 @@ function humanFace(head, brow, { lashes, tired }) {
 export const CAST = {
   kai: { name: 'Kai', hair: 'curtain', tone: 0x17151b, wear: 'hoodie' }, mina: { name: 'Mina', hair: 'long', tone: 0x1a1519, wear: 'varsity', lashes: true },
   jun: { name: 'Jun', hair: 'textured', tone: 0x211a1c, wear: 'knit', glasses: true }, yuna: { name: 'Yuna', hair: 'bob', tone: 0x181419, wear: 'overalls', lashes: true },
-  ren: { name: 'Ren', hair: 'messy', tone: 0x17151b, wear: 'night', tired: true }, haru: { name: 'Haru', hair: 'beanie', tone: 0x4a2c1e, brow: 0x2a1c17, wear: 'puffer' },
+  ren: { name: 'Ren', hair: 'neat', tone: 0x17151b, wear: 'night', tired: true }, haru: { name: 'Haru', hair: 'beanie', tone: 0x4a2c1e, brow: 0x2a1c17, wear: 'puffer' },
   minho: { name: 'Minho', hair: 'comma', tone: 0x1b1719, wear: 'blazer' }, dae: { name: 'Dae', hair: 'crop', tone: 0x1a1618, wear: 'jersey' },
 };
 export function student(scene, who) {
@@ -208,7 +226,6 @@ export function student(scene, who) {
     for (const s of [-1, 1]) { const o = mesh(box(0.085, 0.42, 0.05, 0.02), den, s * 0.2, 0.75, 0.25, b); o.rotation.x = -0.42; mesh(ball(0.036), 0xffe08a, s * 0.19, 0.6, 0.34, b); }
   }
   S.arms = [-1, 1].map((s) => { const a = group(b, s * 0.37, 0.74); mesh(pill(0.115, C.wear === 'overalls' ? 0.14 : 0.42), sleeve, 0, C.wear === 'overalls' ? -0.1 : -0.25, 0, a); if (C.wear === 'overalls') mesh(pill(0.085, 0.36), skin, 0, -0.3, 0, a); if (C.wear !== 'overalls') { const c = mesh(new THREE.TorusGeometry(0.095, 0.035, 8, 20), C.wear === 'varsity' ? mat(0x2f4a9c) : C.wear === 'jersey' ? white : sleeve, 0, -0.5, 0, a); c.rotation.x = Math.PI / 2; } mesh(ball(0.125), skin, 0, -0.6, 0, a);
-    if (C.wear === 'night' && s < 0) { const can = group(a, 0, -0.62, 0.17); mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.32, 24), mat(0x49e08a, { roughness: 0.3, metalness: 0.3 }), 0, 0, 0, can); for (const y of [-.16, .16]) mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 24), mat(0xd5dae2, { metalness: 0.6, roughness: 0.3 }), 0, y, 0, can); print(can, 'ZAP', 0.09, '#0d2b1c', 0, 0, 0.1); }
     return a; });
   S.head = group(b, 0, 0.92);
   const skull = mesh(ball(1, 48), skin, 0, MID.y, 0, S.head); skull.scale.copy(HEAD);
